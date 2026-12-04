@@ -369,15 +369,38 @@ pub fn default_option(options: &[ModelOption]) -> Option<ModelOption> {
     best.cloned()
 }
 
+/// The weight of a model that comes from the catalog of the daemon.
+///
+/// MEASURED (2026-12-04): the weight was the constant 1.  Now the knob
+/// `modelos.peso_origen_daemon` decides it.
+pub fn peso_origen_daemon() -> u8 {
+    crate::effective_config::u64_de("modelos.peso_origen_daemon", 1).min(u8::MAX as u64) as u8
+}
+
+/// The weight of a model that comes from the catalog of the client.
+pub fn peso_origen_cliente() -> u8 {
+    crate::effective_config::u64_de("modelos.peso_origen_cliente", 0).min(u8::MAX as u64) as u8
+}
+
+/// The weight of a model whose tools travel as plain text.
+pub fn peso_formatter_texto() -> u8 {
+    crate::effective_config::u64_de("modelos.peso_formatter_texto", 0).min(u8::MAX as u64) as u8
+}
+
+/// The weight of a model that speaks structured tool calling.
+pub fn peso_formatter_estructurado() -> u8 {
+    crate::effective_config::u64_de("modelos.peso_formatter_estructurado", 1).min(u8::MAX as u64) as u8
+}
+
 /// La puntuación de la opción por defecto (mayor = mejor).
 fn score(option: &ModelOption) -> (u8, u8, usize) {
     let origen = match option.origin {
-        OptionOrigin::Daemon => 1u8,
-        OptionOrigin::Client => 0u8,
+        OptionOrigin::Daemon => peso_origen_daemon(),
+        OptionOrigin::Client => peso_origen_cliente(),
     };
     let con_tools = match option.api {
-        ToolFormatter::Texto => 0u8,
-        _ => 1u8,
+        ToolFormatter::Texto => peso_formatter_texto(),
+        _ => peso_formatter_estructurado(),
     };
     (origen, con_tools, option.threshold_chars)
 }

@@ -583,6 +583,14 @@ pub fn list_servers(state: &McpState) -> Vec<McpServer> {
 /// implementa el registro real, como dice el trait).
 pub const AGY_MCP_CONFIG: &str = "/data/user/0/com.agy/files/.gemini/config/mcp_config.json";
 
+/// The path of the `mcp_config.json` where the MCP servers are declared.
+///
+/// MEASURED (2026-12-04): the path was a constant; now the configuration
+/// decides where the real registry lives.
+pub fn ruta_mcp_config() -> String {
+    crate::effective_config::string_de("seguridad.mcp_config_path", AGY_MCP_CONFIG)
+}
+
 /// El estado REAL a partir del `mcp_config.json` (**puro**: sólo lee texto).
 ///
 /// MEASURED (2026-11-28): el formato es el de Gemini/Antigravity: un mapa
@@ -702,7 +710,7 @@ impl FileRegistry {
     /// El registro real por defecto (la config de Antigravity del móvil).
     pub fn real() -> Self {
         FileRegistry {
-            ruta: PathBuf::from(AGY_MCP_CONFIG),
+            ruta: PathBuf::from(ruta_mcp_config()),
         }
     }
 

@@ -179,6 +179,46 @@ pub const TIMEOUT_LECTURA: Duration = Duration::from_secs(25);
 /// Nodo sintético para el trabajo que se ejecuta en LOCAL (sin `node`).
 pub const NODO_LOCAL: &str = "local";
 
+/// The name of the file of the instance lock.
+pub fn fichero_lock() -> String {
+    crate::effective_config::string_de("red.daemon_fichero_lock", LOCK_FILE)
+}
+
+/// The name of the file of the Unix socket.
+pub fn fichero_socket() -> String {
+    crate::effective_config::string_de("red.daemon_fichero_socket", SOCKET_FILE)
+}
+
+/// The name of the file of the credential of the cockpit.
+pub fn fichero_token_cockpit() -> String {
+    crate::effective_config::string_de("seguridad.daemon_fichero_token_cockpit", COCKPIT_TOKEN_FILE,)
+}
+
+/// The name of the file of the own credential of the daemon.
+pub fn fichero_token_daemon() -> String {
+    crate::effective_config::string_de("seguridad.daemon_fichero_token_daemon", DAEMON_TOKEN_FILE,)
+}
+
+/// The label of the protocol of the daemon socket (the handshake).
+pub fn protocolo() -> String {
+    crate::effective_config::string_de("red.daemon_protocolo", PROTOCOLO)
+}
+
+/// The maximum size of a frame of the daemon socket.
+pub fn max_linea() -> usize {
+    crate::effective_config::u64_de("red.daemon_max_linea", MAX_LINEA as u64) as usize
+}
+
+/// The read timeout of a connection of the daemon socket.
+pub fn timeout_lectura() -> Duration {
+    Duration::from_secs(crate::effective_config::u64_de("red.daemon_timeout_lectura_s", 25,))
+}
+
+/// The synthetic node of the work that runs in this machine.
+pub fn nodo_local() -> String {
+    crate::effective_config::string_de("red.daemon_nodo_local", NODO_LOCAL)
+}
+
 /// Fuente de la cola: cierre `() -> Vec<Task>` compartible entre hilos.
 pub type FuenteCola = Arc<dyn Fn() -> Vec<Task> + Send + Sync>;
 
@@ -416,7 +456,7 @@ pub fn token_valido(esperado: &str, presentado: &str) -> bool {
 /// está definido en el repo; quien quiera separar los dos dominios puede
 /// borrar `cockpit_token` y dejar que el socket use `daemon_token`.
 pub fn credencial_del_estado(state_dir: &Path) -> Result<String, DaemonError> {
-    for nombre in [COCKPIT_TOKEN_FILE, DAEMON_TOKEN_FILE] {
+    for nombre in [fichero_token_cockpit(), fichero_token_daemon()] {
         let ruta = state_dir.join(nombre);
         if let Some(t) = leer_token(&ruta)? {
             return Ok(t);
@@ -424,7 +464,7 @@ pub fn credencial_del_estado(state_dir: &Path) -> Result<String, DaemonError> {
     }
     // No hay ninguna credencial: generamos una propia.
     let token = hex_aleatorio(32);
-    let ruta = state_dir.join(DAEMON_TOKEN_FILE);
+    let ruta = state_dir.join(fichero_token_daemon());
     fs::create_dir_all(state_dir).map_err(|e| DaemonError::io(Some(state_dir), e))?;
     match abrir_exclusivo_0600(&ruta) {
         Ok(mut f) => {
@@ -556,7 +596,7 @@ impl InstanceLock {
     /// Toma el lock de instancia de un `state_dir`.
     pub fn acquire(state_dir: &Path) -> Result<InstanceLock, DaemonError> {
         fs::create_dir_all(state_dir).map_err(|e| DaemonError::io(Some(state_dir), e))?;
-        let path = state_dir.join(LOCK_FILE);
+        let path = state_dir.join(fichero_lock());
         match Self::crear(&path) {
             Ok(l) => Ok(l),
             Err(e) => {
@@ -594,7 +634,7 @@ impl InstanceLock {
         let contenido = json!({
             "pid": pid,
             "started_at": ahora(),
-            "socket": SOCKET_FILE,
+            "socket": fichero_socket(),
         })
         .to_string();
         if let Err(e) = f.write_all(contenido.as_bytes()).and_then(|_| f.sync_all()) {
@@ -710,11 +750,11 @@ pub fn outposts(cola: &[Task]) -> Vec<Value> {
             continue;
         }
         let nodo = if t.node.trim().is_empty() {
-            NODO_LOCAL
+            nodo_local()
         } else {
-            t.node.as_str()
+            t.node.clone()
         };
-        grupos.entry(nodo.to_string()).or_default().push(t);
+        grupos.entry(nodo.clone()).or_default().push(t);
     }
     grupos
         .into_iter()
@@ -722,7 +762,7 @@ pub fn outposts(cola: &[Task]) -> Vec<Value> {
             let lease = tareas.iter().filter_map(|t| t.lease_expira).max();
             json!({
                 "node": nodo,
-                "local": nodo == NODO_LOCAL,
+                "local": nodo == nodo_local(),
                 "count": tareas.len(),
                 "lease_expira": lease,
                 "sessions": tareas
@@ -910,7 +950,7 @@ impl DaemonSocket {
         //    se renombra al nombre final. Así el socket **nunca** es visible
         //    con permisos abiertos (ni una ventana de microsegundos) y el
         //    rename sustituye atómicamente el socket de un daemon muerto.
-        let socket_path = state_dir.join(SOCKET_FILE);
+        let socket_path = state_dir.join(fichero_socket());
         let tmp = socket_temporal(state_dir);
         limpiar_sockets_temporales(state_dir, &tmp);
         let listener = UnixListener::bind(&tmp).map_err(|e| DaemonError::io(Some(&tmp), e))?;
@@ -929,7 +969,7 @@ impl DaemonSocket {
             listener,
             credencial,
             cola,
-            timeout_lectura: TIMEOUT_LECTURA,
+            timeout_lectura: timeout_lectura(),
         })
     }
 
@@ -1012,7 +1052,7 @@ impl DaemonSocket {
         let mut escritor = stream;
 
         // --- 1) HANDSHAKE (fail-closed) -------------------------------------
-        let Some(linea) = leer_linea(&mut lector, MAX_LINEA, limite)? else {
+        let Some(linea) = leer_linea(&mut lector, max_linea(), limite)? else {
             // EOF antes del handshake: ni una respuesta (fail-closed).
             return Err(DaemonError::Closed);
         };
@@ -1037,7 +1077,7 @@ impl DaemonSocket {
         }
         escribir_json(
             &mut escritor,
-            &json!({ "ok": true, "event": "handshake", "protocol": PROTOCOLO }),
+            &json!({ "ok": true, "event": "handshake", "protocol": protocolo() }),
         )?;
         // Tolerancia: si el handshake traía ya un comando, se responde.
         if let Some(cmd) = frame.get("command").and_then(|v| v.as_str()) {
@@ -1047,7 +1087,7 @@ impl DaemonSocket {
 
         // --- 2) RPC en bucle -------------------------------------------------
         loop {
-            let Some(linea) = leer_linea(&mut lector, MAX_LINEA, limite)? else {
+            let Some(linea) = leer_linea(&mut lector, max_linea(), limite)? else {
                 break; // EOF: el cliente se fue.
             };
             if linea.is_empty() {
@@ -1108,7 +1148,7 @@ impl std::fmt::Debug for DaemonSocket {
 
 /// Nombre temporal del socket (único por proceso).
 fn socket_temporal(state_dir: &Path) -> PathBuf {
-    state_dir.join(format!(".{SOCKET_FILE}.{}", std::process::id()))
+    state_dir.join(format!(".{}.{}", fichero_socket(), std::process::id()))
 }
 
 /// Borra los sockets temporales que dejó una ejecución anterior.
@@ -1127,7 +1167,7 @@ fn limpiar_sockets_temporales(state_dir: &Path, propio: &Path) {
         let Some(nombre) = ruta.file_name().and_then(|n| n.to_str()) else {
             continue;
         };
-        if nombre.starts_with(&format!(".{SOCKET_FILE}.")) {
+        if nombre.starts_with(&format!(".{}.", fichero_socket())) {
             let _ = fs::remove_file(&ruta);
         }
     }

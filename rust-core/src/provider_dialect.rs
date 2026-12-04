@@ -84,10 +84,18 @@ pub fn firma_thinking_valida(firma: &str) -> bool {
     if firma.is_empty() {
         return false;
     }
-    if firma.len() == 64 && firma.chars().all(|c| c.is_ascii_hexdigit()) {
+    // MEASURED (2026-12-04): the length of the placeholder and the
+    // minimum length of a real signature were constants.  Now they are
+    // knobs (`modelos.firma_thinking_hex_chars` and
+    // `modelos.firma_thinking_min_chars`).
+    let hex_chars =
+        crate::effective_config::u64_de("modelos.firma_thinking_hex_chars", 64) as usize;
+    if firma.len() == hex_chars && firma.chars().all(|c| c.is_ascii_hexdigit()) {
         return false;
     }
-    firma.len() >= 20
+    let minimo =
+        crate::effective_config::u64_de("modelos.firma_thinking_min_chars", 20) as usize;
+    firma.len() >= minimo
 }
 
 /// ¿Es este bloque un `thinking` con la firma invalida?

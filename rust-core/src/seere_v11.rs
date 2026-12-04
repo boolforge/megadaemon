@@ -9,9 +9,155 @@ use std::process::Command;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub const VERSION: &str = "v11.0-rust-apex";
-pub const STATE_DIR: &str = "/data/user/0/com.agy/files/megadaemon/state";
-pub const SHM_PATH: &str = "/data/user/0/com.agy/files/snatcher_vla_shm.bin";
-pub const ACTION_MAX_TOK: u32 = 256;
+
+/// Directory of the state of the engine (`re.seere_state_dir`).
+///
+/// MEASURED (2026-12-04): the path was a constant, so the operator could
+/// not move the state of the engine.
+fn state_dir_default() -> String {
+    crate::effective_config::string_de(
+        "re.seere_state_dir",
+        "/data/user/0/com.agy/files/megadaemon/state",
+    )
+}
+
+/// Path of the shared memory of the VLA (`re.seere_shm_path`).
+fn shm_path() -> String {
+    crate::effective_config::string_de(
+        "re.seere_shm_path",
+        "/data/user/0/com.agy/files/snatcher_vla_shm.bin",
+    )
+}
+
+/// Tokens of the action turn (`re.seere_action_max_tok`).
+fn action_max_tok() -> u32 {
+    crate::effective_config::u64_de("re.seere_action_max_tok", 256) as u32
+}
+
+/// Tokens of the final turn (`re.seere_final_max_tok`).
+fn final_max_tok() -> u32 {
+    crate::effective_config::u64_de("re.seere_final_max_tok", 256) as u32
+}
+
+/// Host of the local LLM (`re.seere_llm_host`).
+fn llm_local_host() -> String {
+    crate::effective_config::string_de("re.seere_llm_host", "127.0.0.1")
+}
+
+/// Port of the local LLM (`re.seere_llm_port`).
+fn llm_local_port() -> u16 {
+    crate::effective_config::u64_de("re.seere_llm_port", 8081) as u16
+}
+/// Top-p sampling of the local engine (`modelos.top_p`).
+fn top_p() -> f64 {
+    crate::effective_config::f64_de("modelos.top_p", 0.95)
+}
+
+/// Min-p sampling of the local engine (`modelos.min_p`).
+fn min_p() -> f64 {
+    crate::effective_config::f64_de("modelos.min_p", 0.05)
+}
+
+/// Repeat penalty of the local engine (`modelos.repeat_penalty`).
+fn repeat_penalty() -> f64 {
+    crate::effective_config::f64_de("modelos.repeat_penalty", 1.0)
+}
+
+/// DRY multiplier of the local engine (`modelos.dry_multiplier`).
+fn dry_multiplier() -> f64 {
+    crate::effective_config::f64_de("modelos.dry_multiplier", 0.8)
+}
+
+/// DRY base of the local engine (`modelos.dry_base`).
+fn dry_base() -> f64 {
+    crate::effective_config::f64_de("modelos.dry_base", 1.75)
+}
+
+/// DRY allowed length of the local engine (`modelos.dry_allowed_length`).
+fn dry_allowed_length() -> u64 {
+    crate::effective_config::u64_de("modelos.dry_allowed_length", 2)
+}
+
+/// Seed of the local engine (`modelos.seed`).
+fn seed() -> u64 {
+    crate::effective_config::u64_de("modelos.seed", 42)
+}
+
+/// Temperature of the local engine (`modelos.temperatura`).
+fn temperatura() -> f32 {
+    crate::effective_config::f64_de("modelos.temperatura", 0.0) as f32
+}
+
+/// Max factor of the wait between the attempts of the local engine
+/// (`modelos.llm_espera_factor_max`).
+fn espera_factor_max() -> u64 {
+    crate::effective_config::u64_de("modelos.llm_espera_factor_max", 16)
+}
+
+/// Base wait between the attempts of the local engine, in milliseconds
+/// (`modelos.llm_espera_base_ms`).
+fn espera_base_ms() -> u64 {
+    crate::effective_config::u64_de("modelos.llm_espera_base_ms", 150)
+}
+
+/// Max attempts of a call to the local engine (`modelos.llm_intentos_max`).
+fn intentos_max() -> u32 {
+    crate::effective_config::u64_de("modelos.llm_intentos_max", 12) as u32
+}
+
+/// Read timeout of the local engine, in seconds
+/// (`modelos.llm_timeout_lectura_s`).
+fn timeout_lectura_s() -> u64 {
+    crate::effective_config::u64_de("modelos.llm_timeout_lectura_s", 30)
+}
+
+/// Write timeout of the local engine, in seconds
+/// (`modelos.llm_timeout_escritura_s`).
+fn timeout_escritura_s() -> u64 {
+    crate::effective_config::u64_de("modelos.llm_timeout_escritura_s", 5)
+}
+
+/// Size of the read buffer of the local engine, in bytes
+/// (`modelos.llm_buffer_bytes`).
+fn buffer_bytes() -> usize {
+    crate::effective_config::u64_de("modelos.llm_buffer_bytes", 8192) as usize
+}
+
+/// Margin kept free in the context of the local engine
+/// (`modelos.llm_margen_contexto`).
+fn margen_contexto() -> f64 {
+    crate::effective_config::f64_de("modelos.llm_margen_contexto", 0.85)
+}
+
+/// Floor of the budget of the local engine, in characters
+/// (`modelos.llm_presupuesto_min_chars`).
+fn presupuesto_min_chars() -> usize {
+    crate::effective_config::u64_de("modelos.llm_presupuesto_min_chars", 1024) as usize
+}
+
+/// Fraction of the budget of the local engine for the last message
+/// (`modelos.llm_cola_fraccion`).
+fn cola_fraccion() -> f64 {
+    crate::effective_config::f64_de("modelos.llm_cola_fraccion", 0.5)
+}
+
+/// Floor of the trimmed budget of the local engine, in characters
+/// (`modelos.llm_recorte_min_chars`).
+fn recorte_min_chars() -> usize {
+    crate::effective_config::u64_de("modelos.llm_recorte_min_chars", 512) as usize
+}
+
+/// Floor of a trimmed message of the local engine, in characters
+/// (`modelos.llm_mensaje_min_chars`).
+fn mensaje_min_chars() -> usize {
+    crate::effective_config::u64_de("modelos.llm_mensaje_min_chars", 64) as usize
+}
+
+/// Characters kept of the error of the local engine
+/// (`modelos.llm_error_snippet_chars`).
+fn error_snippet_chars() -> usize {
+    crate::effective_config::u64_de("modelos.llm_error_snippet_chars", 240) as usize
+}
 
 /// Directorio de estado EFECTIVO de la instancia (`MEGADAEMON_STATE_DIR`).
 ///
@@ -281,15 +427,12 @@ pub fn sys_prompt_with(mode: &str, lang: &str, re_opcodes: bool) -> String {
 
 /// Syncs single-source-of-truth GBNF and static prompt files to disk so Python and Rust never diverge.
 pub fn export_shared_ssot_files() -> Result<(), String> {
-    let _ = fs::create_dir_all(STATE_DIR);
-    fs::write(format!("{}/seere.gbnf", STATE_DIR), build_act_grammar())
+    let state = state_dir_default();
+    let _ = fs::create_dir_all(&state);
+    fs::write(format!("{}/seere.gbnf", state), build_act_grammar()).map_err(|e| e.to_string())?;
+    fs::write(format!("{}/seere_final.gbnf", state), build_final_grammar())
         .map_err(|e| e.to_string())?;
-    fs::write(
-        format!("{}/seere_final.gbnf", STATE_DIR),
-        build_final_grammar(),
-    )
-    .map_err(|e| e.to_string())?;
-    fs::write(format!("{}/seere_bin.gbnf", STATE_DIR), build_bin_grammar())
+    fs::write(format!("{}/seere_bin.gbnf", &state), build_bin_grammar())
         .map_err(|e| e.to_string())?;
     fs::write(
         format!("{}/seere_prompt_es.txt", STATE_DIR),
@@ -297,7 +440,7 @@ pub fn export_shared_ssot_files() -> Result<(), String> {
     )
     .map_err(|e| e.to_string())?;
     fs::write(
-        format!("{}/seere_prompt_en.txt", STATE_DIR),
+        format!("{}/seere_prompt_en.txt", state),
         sys_prompt("REACT", "en"),
     )
     .map_err(|e| e.to_string())?;
@@ -342,7 +485,7 @@ pub fn detect_lang(text: &str) -> &'static str {
 
 pub fn host_fingerprint() -> String {
     let uid = crate::sys::uid_actual();
-    let shm_sz = fs::metadata(SHM_PATH).map(|m| m.len()).unwrap_or(0);
+    let shm_sz = fs::metadata(shm_path()).map(|m| m.len()).unwrap_or(0);
     let npu = if Path::new("/dev/vertex10").exists() {
         "vertex10"
     } else {
@@ -1295,7 +1438,7 @@ pub struct Arsenal {
 
 impl Arsenal {
     pub fn new(dry: bool, allow_exec: bool, allow_external: bool) -> Self {
-        let _ = fs::create_dir_all(STATE_DIR);
+        let _ = fs::create_dir_all(state_dir_default());
         Self {
             dry,
             allow_exec,
@@ -1630,13 +1773,13 @@ impl Arsenal {
     }
 
     pub fn shm_op(&self, op: &str, arg: &str) -> String {
-        let meta = match fs::metadata(SHM_PATH) {
+        let meta = match fs::metadata(shm_path()) {
             Ok(m) => m,
-            Err(_) => return format!("ERR_SHM_MISSING:{}", SHM_PATH),
+            Err(_) => return format!("ERR_SHM_MISSING:{}", shm_path()),
         };
         let size = meta.len() as usize;
         if op == "i" {
-            return format!("SHM:{} size={}", SHM_PATH, size);
+            return format!("SHM:{} size={}", shm_path(), size);
         }
         let parts: Vec<&str> = arg.split_whitespace().collect();
         if parts.len() < 2 {
@@ -1653,7 +1796,7 @@ impl Arsenal {
         }
         if op == "r" {
             let n = parts[1].parse::<usize>().unwrap_or(64).clamp(1, 4096);
-            let mut f = match File::open(SHM_PATH) {
+            let mut f = match File::open(shm_path()) {
                 Ok(file) => file,
                 Err(e) => return format!("ERR:{}", e),
             };
@@ -1692,7 +1835,7 @@ impl Arsenal {
             if off + bytes.len() > size {
                 return "ERR_OVERFLOW".into();
             }
-            if let Ok(mut f) = OpenOptions::new().read(true).write(true).open(SHM_PATH) {
+            if let Ok(mut f) = OpenOptions::new().read(true).write(true).open(shm_path()) {
                 let _ = f.seek(SeekFrom::Start(off as u64));
                 let _ = f.write_all(&bytes);
                 let _ = f.flush();
@@ -1703,7 +1846,7 @@ impl Arsenal {
     }
 
     pub fn mem_op(&self, op: &str, arg: &str) -> String {
-        let mem_file = format!("{}/seere_mem.json", STATE_DIR);
+        let mem_file = format!("{}/seere_mem.json", state_dir_default());
         let mut map: HashMap<String, String> = fs::read_to_string(&mem_file)
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())
@@ -1894,7 +2037,7 @@ impl Arsenal {
 
     pub fn note_add(&self, text: &str) -> String {
         let clean = strip_control(text);
-        let notes_file = format!("{}/lessons.ndjson", STATE_DIR);
+        let notes_file = format!("{}/lessons.ndjson", state_dir_default());
         if let Ok(mut f) = OpenOptions::new()
             .create(true)
             .append(true)
@@ -1966,7 +2109,7 @@ pub struct LlmEndpoint {
 
 pub fn llm_endpoint() -> LlmEndpoint {
     let base = std::env::var("SEERE_LLM")
-        .unwrap_or_else(|_| format!("http://{}:{}", LLM_LOCAL_HOST, LLM_LOCAL_PORT));
+        .unwrap_or_else(|_| format!("http://{}:{}", llm_local_host(), llm_local_port()));
     parse_endpoint(&base)
 }
 
@@ -1991,10 +2134,13 @@ pub fn parse_endpoint(base: &str) -> LlmEndpoint {
         {
             (
                 hostport[..i].to_string(),
-                hostport[i + 1..].parse().unwrap_or(LLM_LOCAL_PORT),
+                hostport[i + 1..].parse().unwrap_or(llm_local_port()),
             )
         }
-        _ => (hostport.to_string(), if tls { 443 } else { LLM_LOCAL_PORT }),
+        _ => (
+            hostport.to_string(),
+            if tls { 443 } else { llm_local_port() },
+        ),
     };
     LlmEndpoint {
         host,
@@ -2028,13 +2174,16 @@ pub fn call_llama_oai(
         "messages": messages,
         "max_tokens": max_tok,
         "temperature": temp,
-        "top_p": 0.95,
-        "min_p": 0.05,
-        "repeat_penalty": 1.0,
-        "dry_multiplier": 0.8,
-        "dry_base": 1.75,
-        "dry_allowed_length": 2,
-        "seed": 42,
+        // MEASURED (2026-12-04): the sampling of the local engine was
+        // hardcoded.  Now every value is a knob and the factory default is
+        // the value the engine REALLY used.
+        "top_p": top_p(),
+        "min_p": min_p(),
+        "repeat_penalty": repeat_penalty(),
+        "dry_multiplier": dry_multiplier(),
+        "dry_base": dry_base(),
+        "dry_allowed_length": dry_allowed_length(),
+        "seed": seed(),
         "stream": false,
         "cache_prompt": true,
         "stop": ["<|im_end|>", "</s>", "<|eot_id|>", "---FIN---", "\n\n\n"]
@@ -2072,7 +2221,7 @@ pub fn call_llama_oai(
     // 400 crudo llegaba al usuario.  El error dice CUANTO cabe: el
     // presupuesto se calcula con `n_ctx / n_prompt_tokens` y se sigue
     // recortando hasta que quepa o no quede nada que recortar.
-    for attempt in 0..12u32 {
+    for attempt in 0..intentos_max() {
         let body = if presupuesto == usize::MAX {
             serde_json::to_string(&payload).map_err(|e| e.to_string())?
         } else {
@@ -2090,8 +2239,8 @@ pub fn call_llama_oai(
                     // Lo que cabe segun el propio error (con margen), y si no
                     // lo dice, la mitad de lo que habia.
                     let nuevo = presupuesto_del_error(&last_err, usado)
-                        .unwrap_or_else(|| (usado / 2).max(1_024))
-                        .max(1_024)
+                        .unwrap_or_else(|| (usado / 2).max(presupuesto_min_chars()))
+                        .max(presupuesto_min_chars())
                         .min(usado);
                     if nuevo < presupuesto {
                         presupuesto = nuevo;
@@ -2101,7 +2250,10 @@ pub fn call_llama_oai(
                     // es el motivo real, no un 400 crudo.
                     break;
                 }
-                std::thread::sleep(Duration::from_millis(150 * (1 << attempt).min(16)));
+                let factor = (1u64 << attempt.min(30)).min(espera_factor_max().max(1));
+                std::thread::sleep(Duration::from_millis(
+                    espera_base_ms().saturating_mul(factor),
+                ));
             }
         }
     }
@@ -2126,7 +2278,7 @@ fn presupuesto_del_error(err: &str, chars: usize) -> Option<usize> {
         return None;
     }
     let fraccion = (n_ctx as f64) / (n_prompt as f64);
-    Some(((chars as f64) * fraccion * 0.85) as usize)
+    Some(((chars as f64) * fraccion * margen_contexto()) as usize)
 }
 
 /// Un numero que aparece en el error como `"clave":1234`.
@@ -2187,8 +2339,12 @@ fn recortar_para_contexto(messages: &[Value], presupuesto: usize) -> Vec<Value> 
     let cabeza: usize = out[..n - 1].iter().map(chars_de).sum();
     // The tail (the last message) gets half of the budget: it is what the
     // user just wrote.
-    let para_cola = (presupuesto / 2).max(512);
-    let para_cabeza = presupuesto.saturating_sub(para_cola).max(512);
+    // MEASURED (2026-12-04): the share of the last message and the floors
+    // of the trimming were constants.  Now they are knobs.
+    let para_cola = ((presupuesto as f64 * cola_fraccion()) as usize).max(recorte_min_chars());
+    let para_cabeza = presupuesto
+        .saturating_sub(para_cola)
+        .max(recorte_min_chars());
     if let Some(obj) = out[n - 1].as_object_mut() {
         if let Some(txt) = obj.get("content").and_then(|c| c.as_str()).map(|s| s.to_string()) {
             let (rec, _) = crate::providers::recortar_prompt(&txt, para_cola);
@@ -2211,7 +2367,7 @@ fn recortar_para_contexto(messages: &[Value], presupuesto: usize) -> Vec<Value> 
             if largo == 0 {
                 continue;
             }
-            let nuevo_max = largo.saturating_sub(sobra).max(64);
+            let nuevo_max = largo.saturating_sub(sobra).max(mensaje_min_chars());
             if let Some(obj) = m.as_object_mut() {
                 if let Some(txt) = obj.get("content").and_then(|c| c.as_str()).map(|s| s.to_string())
                 {
@@ -2230,8 +2386,10 @@ fn http_post_chat(ep: &LlmEndpoint, body: &str) -> Result<(String, String, u32),
     let addr = format!("{}:{}", ep.host, ep.port);
     let mut stream =
         TcpStream::connect(&addr).map_err(|e| format!("LLM_UNREACHABLE:{}:{}", addr, e))?;
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
-    let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
+    // MEASURED (2026-12-04): the timeouts of the local engine were
+    // constants.  Now they are knobs.
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(timeout_lectura_s())));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(timeout_escritura_s())));
 
     let req = format!(
         "POST {} HTTP/1.1\r\nHost: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\nAccept: application/json\r\n\r\n{}",
@@ -2245,12 +2403,12 @@ fn http_post_chat(ep: &LlmEndpoint, body: &str) -> Result<(String, String, u32),
         .map_err(|e| format!("LLM_WRITE:{}", e))?;
 
     let mut raw: Vec<u8> = Vec::new();
-    let mut buf = [0u8; 8192];
+    let mut buf = vec![0u8; buffer_bytes()];
     let mut header_end: Option<usize> = None;
     // Fase 1: cabeceras
     loop {
         let n = stream
-            .read(&mut buf)
+            .read(&mut buf[..])
             .map_err(|e| format!("LLM_READ:{}", e))?;
         if n == 0 {
             break;
@@ -2295,7 +2453,7 @@ fn http_post_chat(ep: &LlmEndpoint, body: &str) -> Result<(String, String, u32),
 
     if status >= 400 {
         let snippet = String::from_utf8_lossy(&body_bytes);
-        let snippet: String = snippet.chars().take(240).collect();
+        let snippet: String = snippet.chars().take(error_snippet_chars()).collect();
         return Err(format!("LLM_HTTP_{}: {}", status, snippet.trim()));
     }
 
@@ -2544,13 +2702,14 @@ pub fn run_seere(prompt: &str, cfg: &SeereConfig) -> Value {
         let is_last = (turn == max_turns) || !cfg.allow_tools;
         let use_final = is_last || want_answer;
         let budget = if use_final {
-            FINAL_MAX_TOK
+            final_max_tok()
         } else {
-            ACTION_MAX_TOK
+            action_max_tok()
         };
         let active_g = if use_final { &g_final } else { &g_react };
 
-        let (raw, finish_r, tk) = match call_llama_oai(&msgs, budget, 0.0, Some(active_g)) {
+        let (raw, finish_r, tk) = match call_llama_oai(&msgs, budget, temperatura(), Some(active_g))
+        {
             Ok(res) => res,
             Err(e) => {
                 final_ans = Some(format!("ERR_LLM_UNREACHABLE: {}", e));

@@ -86,6 +86,51 @@ pub const FICHEROS_SERVICE_D: &[&str] = &[
 ];
 
 // ---------------------------------------------------------------------------
+// THE KNOBS OF THE SELF-REPAIR
+// ---------------------------------------------------------------------------
+
+/// The legacy port of the MCP (if something listens there, it is one too many).
+fn puerto_legacy() -> u16 {
+    crate::effective_config::u64_de("sistema.self_repair_puerto_legacy", PUERTO_LEGACY as u64)
+        .min(65535) as u16
+}
+
+/// The name of the script of the tunnel.
+fn nombre_cloudflared() -> String {
+    crate::effective_config::string_de("sistema.self_repair_nombre_cloudflared", NOMBRE_CLOUDFLARED)
+}
+
+/// The name of the script of the watchdog of the tunnel.
+fn nombre_watchdog() -> String {
+    crate::effective_config::string_de("sistema.self_repair_nombre_watchdog", NOMBRE_WATCHDOG)
+}
+
+/// The name of the script of the ADB bridge.
+fn nombre_adb_tcp() -> String {
+    crate::effective_config::string_de("sistema.self_repair_nombre_adb_tcp", NOMBRE_ADB_TCP)
+}
+
+/// How old the last publication of the telemetry may be (seconds).
+fn telemetria_max_vieja_s() -> i64 {
+    crate::effective_config::u64_de(
+        "sistema.self_repair_telemetria_max_vieja_s",
+        TELEMETRIA_MAX_VIEJA_S as u64,
+    ) as i64
+}
+
+/// The files of `service.d` whose copy is a second service.
+fn ficheros_service_d() -> Vec<String> {
+    let v = crate::effective_config::vector_de("sistema.self_repair_ficheros_service_d");
+    match v {
+        Some(l) if !l.is_empty() => l,
+        _ => FICHEROS_SERVICE_D
+            .iter()
+            .map(|x| x.to_string())
+            .collect::<Vec<String>>(),
+    }
+}
+
+// ---------------------------------------------------------------------------
 // PROCESOS
 // ---------------------------------------------------------------------------
 
@@ -629,7 +674,7 @@ pub fn rol_de(p: &Proceso, cfg: &Config) -> Option<Rol> {
     if p.termina_en("97-megadaemon-keeper.sh") {
         return Some(Rol::Keeper);
     }
-    if p.termina_en(NOMBRE_WATCHDOG) {
+    if p.termina_en(&nombre_watchdog()) {
         return Some(Rol::Watchdog);
     }
     if p.termina_en("cloudflared") {
@@ -904,7 +949,7 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
 
     // --- 4) EL 8765 (LEGACY) TIENE LISTENER ------------------------------
     let puertos = sis.puertos_listen();
-    let legacy = puertos.contains(&PUERTO_LEGACY);
+    let legacy = puertos.contains(&puerto_legacy());
     v.push(Diagnostico::nuevo(
         Sintoma::PuertoLegacyVivo,
         legacy,
@@ -990,7 +1035,7 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
             .and_then(|c| serde_json::from_str::<Value>(&c).ok())
             .and_then(|v| v.get("ts").and_then(|x| x.as_i64()));
         match ultima {
-            Some(ts) if sis.ahora() - ts <= TELEMETRIA_MAX_VIEJA_S => {
+            Some(ts) if sis.ahora() - ts <= telemetria_max_vieja_s() => {
                 Diagnostico::nuevo(
                     Sintoma::TelemetriaNoPublicada,
                     false,
@@ -1001,8 +1046,9 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
                 Sintoma::TelemetriaNoPublicada,
                 true,
                 format!(
-                    "la ultima publicacion de telemetria es de hace {} s (deberia ser <= {TELEMETRIA_MAX_VIEJA_S} s)",
-                    sis.ahora() - ts
+                    "la ultima publicacion de telemetria es de hace {} s (deberia ser <= {} s)",
+                    sis.ahora() - ts,
+                    telemetria_max_vieja_s()
                 ),
             ),
             None => Diagnostico::nuevo(
@@ -1108,11 +1154,11 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
     // --- 9) FALTAN FICHEROS DEL STACK ------------------------------------
     let mut faltan: Vec<String> = Vec::new();
     for (nombre, ruta) in [
-        ("99-megadaemon.sh", cfg.ruta_supervisor()),
-        ("97-megadaemon-keeper.sh", cfg.ruta_keeper()),
-        ("98-cloudflared.sh", cfg.ruta_cloudflared.clone()),
-        ("91-adb-tcp.sh", cfg.ruta_adb_tcp.clone()),
-        (NOMBRE_WATCHDOG, cfg.ruta_watchdog.clone()),
+        ("99-megadaemon.sh".to_string(), cfg.ruta_supervisor()),
+        ("97-megadaemon-keeper.sh".to_string(), cfg.ruta_keeper()),
+        (nombre_cloudflared(), cfg.ruta_cloudflared.clone()),
+        (nombre_adb_tcp(), cfg.ruta_adb_tcp.clone()),
+        (nombre_watchdog(), cfg.ruta_watchdog.clone()),
     ] {
         if !sis.existe(&ruta) {
             faltan.push(format!("{nombre} ({ruta})"));
@@ -1482,9 +1528,9 @@ pub fn limpiar_copias_service_d(sis: &dyn Sistema, cfg: &Config) -> Vec<String> 
     for nombre in entradas {
         // La copia de cualquier script de service.d (`.bak*`) es un SEGUNDO
         // servicio: Magisk ejecuta todo lo ejecutable de `service.d`.
-        let es_copia = FICHEROS_SERVICE_D
+        let es_copia = ficheros_service_d()
             .iter()
-            .any(|f| nombre.starts_with(f) && nombre.len() > f.len());
+            .any(|f| nombre.starts_with(f.as_str()) && nombre.len() > f.len());
         if !es_copia {
             continue;
         }
@@ -1602,7 +1648,7 @@ pub fn reiniciar_daemon(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
 /// Para el listener del 8765 (el MCP legacy sobra).
 pub fn parar_legacy(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
     let mut acciones = Vec::new();
-    if !sis.puertos_listen().contains(&PUERTO_LEGACY) {
+    if !sis.puertos_listen().contains(&puerto_legacy()) {
         return acciones;
     }
     // Se para el proceso del MCP legacy (el que tiene el 8765).

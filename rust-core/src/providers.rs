@@ -205,6 +205,46 @@ pub fn retries_efectivo() -> u32 {
     crate::effective_config::u64_de("proveedores.reintentos", MAX_RETRIES as u64) as u32
 }
 
+/// The EFFECTIVE connect timeout of the provider transport (seconds).
+///
+/// MEASURED (2026-12-04): the connect timeout was a constant (10 s), so
+/// nobody could adjust it.  Now the engine reads it on every call.
+pub fn timeout_conexion_efectivo() -> Duration {
+    Duration::from_secs(crate::effective_config::u64_de("proveedores.timeout_conexion_s", 10))
+}
+
+/// The EFFECTIVE write timeout of the provider transport (seconds).
+///
+/// MEASURED (2026-12-04): the write timeout was a constant (10 s).  Now the
+/// engine reads it on every call.
+pub fn timeout_escritura_efectivo() -> Duration {
+    Duration::from_secs(crate::effective_config::u64_de("proveedores.timeout_escritura_s", 10))
+}
+
+/// The EFFECTIVE base wait between the retries of a provider (ms).
+///
+/// MEASURED (2026-12-04): the backoff base was a constant (250 ms).  Now the
+/// engine reads it on every call.
+pub fn backoff_base_efectivo() -> u64 {
+    crate::effective_config::u64_de("proveedores.backoff_base_ms", 250)
+}
+
+/// The EFFECTIVE hard ceiling of the max_tokens sent to a provider.
+///
+/// MEASURED (2026-12-04): the ceiling was a constant (32.768).  Now the
+/// engine reads it on every call.
+pub fn max_tokens_cap_efectivo() -> u32 {
+    crate::effective_config::u64_de("proveedores.max_tokens_cap", MAX_TOKENS_CAP as u64) as u32
+}
+
+/// The EFFECTIVE max_tokens used when the caller does not ask for one.
+///
+/// MEASURED (2026-12-04): the default was a constant (4.096).  Now the
+/// engine reads it on every call.
+pub fn default_max_tokens_efectivo() -> u32 {
+    crate::effective_config::u64_de("proveedores.default_max_tokens", DEFAULT_MAX_TOKENS as u64) as u32
+}
+
 /// Error TIPADO de una llamada a proveedor.
 ///
 /// v16: antes todo era `String`.  Con `String` no se puede distinguir
@@ -554,7 +594,7 @@ pub fn parse_provider_reply(provider: &str, body: &str) -> Result<ParsedReply, P
     if clean.trim().is_empty() && reasoning.trim().is_empty() && tool_calls.is_empty() {
         return Err(ProviderError::Parse {
             provider: provider.to_string(),
-            detail: format!("respuesta sin contenido: {}", truncar(trimmed, 200)),
+            detail: format!("respuesta sin contenido: {}", truncar(trimmed, error_detalle_chars())),
         });
     }
     // Si el proveedor sólo devuelve razonamiento, el razonamiento ES la
@@ -968,16 +1008,16 @@ pub fn extract_error_detail(body: &str) -> String {
                 .or_else(|| e.as_str())
                 .map(|s| s.to_string());
             if let Some(m) = m {
-                return truncar(&m, 200);
+                return truncar(&m, error_detalle_chars());
             }
         }
         for campo in ["message", "detail"] {
             if let Some(m) = v.get(campo).and_then(|m| m.as_str()) {
-                return truncar(m, 200);
+                return truncar(m, error_detalle_chars());
             }
         }
     }
-    truncar(t, 200)
+    truncar(t, error_detalle_chars())
 }
 
 /// Convierte un status HTTP + cuerpo en un error TIPADO (y redactable).
@@ -1081,8 +1121,10 @@ pub struct UreqTransport {
 impl Default for UreqTransport {
     fn default() -> Self {
         UreqTransport {
-            connect_timeout: Duration::from_secs(10),
-            write_timeout: Duration::from_secs(10),
+            // MEASURED (2026-12-04): the connect and write timeouts were
+            // constants (10 s each).  Now they are knobs.
+            connect_timeout: timeout_conexion_efectivo(),
+            write_timeout: timeout_escritura_efectivo(),
         }
     }
 }
@@ -1271,7 +1313,8 @@ impl<'a> ChatDeps<'a> {
             // MEASURED (2026-12-04): the retries are the knob now
             // (`proveedores.reintentos`), not a constant.
             retries: retries_efectivo(),
-            backoff_ms: 250,
+            // MEASURED (2026-12-04): the backoff base was a constant.
+            backoff_ms: backoff_base_efectivo(),
             dormir: dormir_espera,
             local: &SEERE_LOCAL,
         }
@@ -1576,7 +1619,7 @@ pub fn spend_report() -> Value {
         "total_calls": total_calls,
         "total_tokens": total_tokens,
         "hoy": daily,
-        "precios": crate::delegate::pricing_report(30),
+        "precios": crate::delegate::pricing_report(precio_historial_dias()),
     })
 }
 
@@ -1712,11 +1755,17 @@ pub struct ChatPolicy {
 impl Default for ChatPolicy {
     fn default() -> Self {
         ChatPolicy {
-            allow_paid_fallback: false,
-            max_tokens_cap: MAX_TOKENS_CAP,
-            max_retries: 2,
-            backoff_base_ms: 250,
-            timeout_secs: 45,
+            // MEASURED (2026-12-04): the whole policy was hardcoded.  Now
+            // every field is a knob and the factory default is the value
+            // the code REALLY used.
+            allow_paid_fallback: crate::effective_config::bool_de(
+                "proveedores.allow_paid_fallback",
+                false,
+            ),
+            max_tokens_cap: max_tokens_cap_efectivo(),
+            max_retries: retries_efectivo(),
+            backoff_base_ms: backoff_base_efectivo(),
+            timeout_secs: timeout_efectivo().as_secs() as u32,
             budget: None,
         }
     }
@@ -1765,10 +1814,11 @@ impl ChatPolicy {
     }
 
     fn cap(&self) -> u32 {
+        let tope = max_tokens_cap_efectivo();
         if self.max_tokens_cap == 0 {
-            MAX_TOKENS_CAP
+            tope
         } else {
-            self.max_tokens_cap.min(MAX_TOKENS_CAP)
+            self.max_tokens_cap.min(tope)
         }
     }
 
@@ -1776,7 +1826,7 @@ impl ChatPolicy {
     /// encima del tope.
     pub fn clamp_tokens(&self, max_tokens: u32) -> u32 {
         if max_tokens == 0 {
-            return DEFAULT_MAX_TOKENS.min(self.cap());
+            return default_max_tokens_efectivo().min(self.cap());
         }
         max_tokens.min(self.cap())
     }
@@ -1971,8 +2021,11 @@ pub fn validate_provider_id(id: &str) -> Result<String, String> {
     if s.is_empty() {
         return Err("el id del proveedor está vacío".to_string());
     }
-    if s.len() > 64 {
-        return Err("el id del proveedor es demasiado largo (>64)".to_string());
+    if s.len() > id_max_chars() {
+        return Err(format!(
+            "el id del proveedor es demasiado largo (>{})",
+            id_max_chars()
+        ));
     }
     if s == "." || s == ".." {
         return Err("el id del proveedor no puede ser '.' ni '..'".to_string());
@@ -2035,7 +2088,7 @@ fn mask_key(k: &str) -> String {
     // v13.2 (HW-12): antes se revelaban 6+4 = 10 caracteres (casi toda la
     // key).  Ahora como máximo 2+2.
     let chars: Vec<char> = k.chars().collect();
-    if chars.len() < 12 {
+    if chars.len() < clave_min_chars() {
         return "***".to_string();
     }
     let head: String = chars[..2].iter().collect();
@@ -2352,7 +2405,7 @@ fn resolve_gh_token() -> Option<String> {
     let cache = GH_TOKEN_CACHE.get_or_init(|| Mutex::new(None));
     if let Ok(guard) = cache.lock() {
         if let Some((ts, tok)) = guard.as_ref() {
-            if ts_now().saturating_sub(*ts) < 300 {
+            if ts_now().saturating_sub(*ts) < gh_token_cache_s() {
                 return Some(tok.clone());
             }
         }
@@ -2439,7 +2492,11 @@ pub fn call_openai_http(
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt}
         ],
-        "max_tokens": if max_tokens == 0 { DEFAULT_MAX_TOKENS } else { max_tokens.min(MAX_TOKENS_CAP) },
+        "max_tokens": if max_tokens == 0 {
+            default_max_tokens_efectivo()
+        } else {
+            max_tokens.min(max_tokens_cap_efectivo())
+        },
         "temperature": temperature
     });
 
@@ -2508,14 +2565,92 @@ pub const PROMPT_LIMITE_ESTRICTO: usize = 16_000;
 /// Proveedor al que corresponde [`PROMPT_LIMITE_ESTRICTO`].
 pub const PROMPT_LIMITE_ESTRICTO_PROVEEDOR: &str = "pollinations-free";
 
-/// Lee el presupuesto de prompt del entorno (`MD_PROMPT_MAX_CHARS`).
+/// The EFFECTIVE prompt budget that leaves toward a provider (characters).
 ///
-/// `0` desactiva el recorte (useful para depurar, no para producción).
+/// MEASURED (2026-12-04): the budget was a constant (12.000) and the
+/// environment variable was the only way to move it.  Now the knob
+/// `proveedores.prompt_max_chars` is the source of truth (the environment
+/// variable still wins, for a deployed instance).
 pub fn prompt_max_chars() -> usize {
     std::env::var("MD_PROMPT_MAX_CHARS")
         .ok()
         .and_then(|v| v.trim().parse::<usize>().ok())
-        .unwrap_or(PROMPT_MAX_CHARS)
+        .unwrap_or_else(|| {
+            crate::effective_config::u64_de("proveedores.prompt_max_chars", PROMPT_MAX_CHARS as u64)
+                as usize
+        })
+}
+
+/// The EFFECTIVE floor of the message budget (the tools come out of it).
+pub fn prompt_min_chars() -> usize {
+    crate::effective_config::u64_de("proveedores.prompt_min_chars", 1024) as usize
+}
+
+/// The EFFECTIVE floor of the budget of the last (user) message.
+pub fn prompt_ultimo_min_chars() -> usize {
+    crate::effective_config::u64_de("proveedores.prompt_ultimo_min_chars", 512) as usize
+}
+
+/// The EFFECTIVE floor of a trimmed history message.
+pub fn prompt_mensaje_min_chars() -> usize {
+    crate::effective_config::u64_de("proveedores.prompt_mensaje_min_chars", 64) as usize
+}
+
+/// The EFFECTIVE characters reserved for the "characters omitted" marker.
+pub fn prompt_marcador_reserva() -> usize {
+    crate::effective_config::u64_de("proveedores.prompt_marcador_reserva", 120) as usize
+}
+
+/// The EFFECTIVE percent of the prompt budget that is kept in the head.
+pub fn prompt_cabeza_pct() -> usize {
+    crate::effective_config::u64_de("proveedores.prompt_cabeza_pct", 35) as usize
+}
+
+/// The EFFECTIVE fraction of the prompt budget that the tools get.
+pub fn prompt_tools_fraccion() -> (usize, usize) {
+    let num = crate::effective_config::u64_de("proveedores.prompt_tools_numerador", 2) as usize;
+    let den = crate::effective_config::u64_de("proveedores.prompt_tools_denominador", 3) as usize;
+    (num, den.max(1))
+}
+
+/// The EFFECTIVE max characters kept of the description of a tool.
+pub fn tool_descripcion_max_chars() -> usize {
+    crate::effective_config::u64_de("proveedores.tool_descripcion_max_chars", 200) as usize
+}
+
+/// The EFFECTIVE characters kept of the error detail of a provider.
+pub fn error_detalle_chars() -> usize {
+    crate::effective_config::u64_de("proveedores.error_detalle_chars", 200) as usize
+}
+
+/// The EFFECTIVE characters kept of the detail of a failed provider.
+pub fn traza_detalle_chars() -> usize {
+    crate::effective_config::u64_de("proveedores.traza_detalle_chars", 120) as usize
+}
+
+/// The EFFECTIVE max characters of the id of a provider.
+pub fn id_max_chars() -> usize {
+    crate::effective_config::u64_de("proveedores.id_max_chars", 64) as usize
+}
+
+/// The EFFECTIVE min characters of an API key before it is masked.
+pub fn clave_min_chars() -> usize {
+    crate::effective_config::u64_de("proveedores.clave_min_chars", 12) as usize
+}
+
+/// The EFFECTIVE seconds the cached GitHub token is reused.
+pub fn gh_token_cache_s() -> u64 {
+    crate::effective_config::u64_de("proveedores.gh_token_cache_s", 300)
+}
+
+/// The EFFECTIVE max passes of the merge loop of the turns of Gemini.
+pub fn gemini_fusion_pasos() -> u32 {
+    crate::effective_config::u64_de("proveedores.gemini_fusion_pasos", 8) as u32
+}
+
+/// The EFFECTIVE days of the price history of the spend report.
+pub fn precio_historial_dias() -> u64 {
+    crate::effective_config::u64_de("proveedores.precio_historial_dias", 30)
 }
 
 /// Recorta el prompt al presupuesto conservando la **cabeza** (instrucciones)
@@ -2549,7 +2684,7 @@ pub fn recortar_mensajes(
         return (msgs, 0);
     }
     // Las tools también las cuenta el proveedor: salen del presupuesto.
-    let presupuesto_msgs = max_chars.saturating_sub(tools_chars).max(1_024);
+    let presupuesto_msgs = max_chars.saturating_sub(tools_chars).max(prompt_min_chars());
     let chars_de = |m: &Value| -> usize {
         m.get("content")
             .and_then(|c| c.as_str())
@@ -2565,7 +2700,7 @@ pub fn recortar_mensajes(
     // Lo que ocupan los mensajes que NO son el último.
     let otros: usize = out[..n - 1].iter().map(chars_de).sum();
     // El último (el del usuario) se recorta con el presupuesto que queda.
-    let para_ultimo = presupuesto_msgs.saturating_sub(otros).max(512);
+    let para_ultimo = presupuesto_msgs.saturating_sub(otros).max(prompt_ultimo_min_chars());
     let mut quitados = 0usize;
     if let Some(texto) = out[n - 1]
         .get("content")
@@ -2596,7 +2731,7 @@ pub fn recortar_mensajes(
                 .and_then(|c| c.as_str())
                 .map(|s| s.to_string())
             {
-                let nuevo_max = largo.saturating_sub(por_recortar).max(64);
+                let nuevo_max = largo.saturating_sub(por_recortar).max(prompt_mensaje_min_chars());
                 let (recortado, quitados_msg) = recortar_prompt(&texto, nuevo_max);
                 por_recortar = por_recortar.saturating_sub(quitados_msg);
                 quitados += quitados_msg;
@@ -2662,7 +2797,7 @@ pub fn recortar_tools(tools: &[Value], max_chars: usize) -> (Vec<Value>, usize) 
                 t.get_mut("description")
             };
             if let Some(Value::String(d)) = desc {
-                let corto: String = d.chars().take(200).collect();
+                let corto: String = d.chars().take(tool_descripcion_max_chars()).collect();
                 *d = corto;
             }
             out.push(t);
@@ -2679,9 +2814,11 @@ pub fn recortar_prompt(texto: &str, max_chars: usize) -> (String, usize) {
         return (texto.to_string(), 0);
     }
     // Se reserva sitio para el marcador (queda accounted en el presupuesto).
-    const MARCADOR_RESERVA: usize = 120;
-    let util = max_chars.saturating_sub(MARCADOR_RESERVA).max(2);
-    let cabeza = util * 35 / 100;
+    // MEASURED (2026-12-04): the reserve and the head percent were
+    // constants; now they are knobs.
+    let marcador_reserva = prompt_marcador_reserva();
+    let util = max_chars.saturating_sub(marcador_reserva).max(2);
+    let cabeza = util * prompt_cabeza_pct().min(100) / 100;
     let cola = util - cabeza;
     let quitados = n - cabeza - cola;
     (
@@ -3389,7 +3526,7 @@ pub fn parse_anthropic_reply(provider: &str, body: &str) -> Result<ParsedReply, 
     if limpio.trim().is_empty() && razonamiento.trim().is_empty() && tool_calls.is_empty() {
         return Err(ProviderError::Parse {
             provider: provider.to_string(),
-            detail: format!("respuesta sin contenido: {}", truncar(trimmed, 200)),
+            detail: format!("respuesta sin contenido: {}", truncar(trimmed, error_detalle_chars())),
         });
     }
     Ok(ParsedReply {
@@ -3542,7 +3679,7 @@ pub fn openai_a_gemini_contents(msgs: &[Value]) -> (Vec<Value>, Vec<String>) {
     //
     // Bucle acotado: cada vuelta quita turnos inválidos o funde turnos
     // del mismo rol => termina siempre.
-    for _ in 0..8 {
+    for _ in 0..gemini_fusion_pasos() {
         let mut cambios = false;
 
         // (3.a) Fundir turnos contiguos del MISMO rol.
@@ -4247,8 +4384,9 @@ fn execute_chat_core(
         // pasaba del límite y `pollinations-free` respondía HTTP 413.  Ahora
         // las tools se recortan ANTES (con la mitad del presupuesto) y los
         // mensajes con lo que queda.
+        let (tools_num, tools_den) = prompt_tools_fraccion();
         let (tools_a_enviar, tools_quitadas) =
-            recortar_tools(tools, presupuesto.saturating_mul(2) / 3);
+            recortar_tools(tools, presupuesto.saturating_mul(tools_num) / tools_den);
         let tools_chars: usize = tools_a_enviar
             .iter()
             .map(|t| {
@@ -4564,7 +4702,7 @@ fn execute_chat_core(
                 false,
                 Some(&e.to_string()),
             );
-            errors.push(format!("{}: {}", p.id, truncar(&e.to_string(), 200)));
+            errors.push(format!("{}: {}", p.id, truncar(&e.to_string(), error_detalle_chars())));
             // Patrón 5: la traza dice **cuánto pidió esperar** el proveedor
             // (para que el diagnóstico no parezca un 429 sin explicación).
             let espera = match e.retry_after() {
@@ -4574,7 +4712,7 @@ fn execute_chat_core(
             trace.push(format!(
                 "{} => {}{}",
                 p.id,
-                truncar(&e.to_string(), 120),
+                truncar(&e.to_string(), traza_detalle_chars()),
                 espera
             ));
         }
@@ -5073,7 +5211,13 @@ mod presupuesto_tests {
 
     #[test]
     fn el_presupuesto_se_puede_ajustar_por_entorno() {
-        // 0 = sin recorte (depuracion).
-        assert!(prompt_max_chars() <= PROMPT_MAX_CHARS || prompt_max_chars() == 0);
+        // 0 = sin recorte (depuracion).  El presupuesto sale del entorno o
+        // del knob `proveedores.prompt_max_chars`.
+        let p = prompt_max_chars();
+        let cfg = crate::effective_config::u64_de(
+            "proveedores.prompt_max_chars",
+            PROMPT_MAX_CHARS as u64,
+        ) as usize;
+        assert!(p == 0 || p == cfg, "el presupuesto sale del entorno o del knob");
     }
 }

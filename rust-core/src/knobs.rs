@@ -224,6 +224,13 @@ pub fn todas() -> Vec<&'static Knob> {
     let mut v: Vec<&'static Knob> = Vec::new();
     v.extend(crate::effective_config::proveedores::KNOBS.iter());
     v.extend(crate::effective_config::tuning::KNOBS.iter());
+    v.extend(crate::effective_config::modelos::KNOBS.iter());
+    v.extend(crate::effective_config::seguridad::KNOBS.iter());
+    v.extend(crate::effective_config::proveedores::KNOBS.iter());
+    v.extend(crate::effective_config::autorreparacion::KNOBS.iter());
+    v.extend(crate::effective_config::bus::KNOBS.iter());
+    v.extend(crate::effective_config::diagnostico::KNOBS.iter());
+    v.extend(crate::effective_config::telemetria::KNOBS.iter());
     v
 }
 

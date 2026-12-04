@@ -30,6 +30,45 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 const RATE_WINDOW_SECS: u64 = 60;
 const RATE_MAX_REQUESTS: u32 = 60;
 
+// ---------------------------------------------------------------------------
+// THE KNOBS OF THE CREDENTIAL AND OF THE RATE LIMIT
+// ---------------------------------------------------------------------------
+
+/// The window of the rate limit (seconds).
+fn rate_ventana_s() -> u64 {
+    crate::effective_config::u64_de("seguridad.rate_ventana_s", RATE_WINDOW_SECS)
+}
+
+/// The shortest length that a key may have to be accepted.
+fn api_key_longitud_min() -> usize {
+    crate::effective_config::u64_de("seguridad.api_key_longitud_min", 16) as usize
+}
+
+/// The shortest target that may be used to revoke a key.
+fn api_key_revocar_min_chars() -> usize {
+    crate::effective_config::u64_de("seguridad.api_key_revocar_min_chars", 8) as usize
+}
+
+/// The length below which a key is masked completely.
+fn api_key_enmascarar_min_chars() -> usize {
+    crate::effective_config::u64_de("seguridad.api_key_enmascarar_min_chars", 16) as usize
+}
+
+/// How many characters of the beginning of a key are shown.
+fn api_key_enmascarar_prefijo() -> usize {
+    crate::effective_config::u64_de("seguridad.api_key_enmascarar_prefijo", 12) as usize
+}
+
+/// How many characters of the end of a key are shown.
+fn api_key_enmascarar_sufijo() -> usize {
+    crate::effective_config::u64_de("seguridad.api_key_enmascarar_sufijo", 4) as usize
+}
+
+/// How many random bytes the generated key has.
+fn api_key_bytes_aleatorios() -> usize {
+    crate::effective_config::u64_de("seguridad.api_key_bytes_aleatorios", 32) as usize
+}
+
 /// Límite de peticiones por IP y ventana, configurable por entorno.
 ///
 /// v14 (AUDIT-OPS-01): el límite fijo de 60/min hace que TODOS los agentes
@@ -147,7 +186,7 @@ impl ApiKeyConfig {
         let file_key = fs::read_to_string(&path)
             .ok()
             .map(|s| s.trim().to_string())
-            .filter(|s| s.len() >= 16);
+            .filter(|s| s.len() >= api_key_longitud_min());
         // v14: el env manda sólo si contiene una key REAL.  Antes una
         // basura de 5 caracteres en `megadaemon.env` (p. ej. "none")
         // tapaba la key buena del fichero de estado => el daemon
@@ -155,7 +194,7 @@ impl ApiKeyConfig {
         // la misma basura.  Mismo criterio de longitud que el fichero.
         let env_key = env_key
             .map(|s| s.trim().to_string())
-            .filter(|s| s.len() >= 16);
+            .filter(|s| s.len() >= api_key_longitud_min());
 
         if let Some(k) = env_key {
             if let Some(fk) = file_key.as_deref() {
@@ -240,7 +279,7 @@ impl ApiKeyConfig {
     /// Crea una key nueva con el prefijo de la casa y la deja en el disco
     /// con permisos 600.
     pub fn generate_and_store(state_dir: &str) -> Result<String, String> {
-        let key = format!("mdaemon_sk_live_{}", random_hex(32));
+        let key = format!("mdaemon_sk_live_{}", random_hex(api_key_bytes_aleatorios()));
         let path = format!("{}/megadaemon_api.key", state_dir);
         fs::create_dir_all(state_dir).map_err(|e| format!("mkdir {}: {}", state_dir, e))?;
         escribir_secreto(&path, &format!("{}\n", key))?;
@@ -278,7 +317,7 @@ fn load_extra_keys(state_dir: &str) -> Vec<String> {
 /// adicionales, sin tocar la clave principal: los demás agentes siguen
 /// funcionando y esta se revoca quitando su línea.
 pub fn generate_extra_key(state_dir: &str, label: &str) -> Result<String, String> {
-    let key = format!("mdaemon_sk_live_{}", random_hex(32));
+    let key = format!("mdaemon_sk_live_{}", random_hex(api_key_bytes_aleatorios()));
     let path = extra_keys_path(state_dir);
     fs::create_dir_all(state_dir).map_err(|e| format!("mkdir {}: {}", state_dir, e))?;
     let mut existing = fs::read_to_string(&path).unwrap_or_default();
@@ -310,8 +349,11 @@ pub fn generate_extra_key(state_dir: &str, label: &str) -> Result<String, String
 /// Devuelve `true` si se revocó algo.
 pub fn revoke_extra_key(state_dir: &str, target: &str) -> Result<bool, String> {
     let target = target.trim();
-    if target.len() < 8 {
-        return Err("target demasiado corto: se necesitan al menos 8 caracteres".into());
+    if target.len() < api_key_revocar_min_chars() {
+        return Err(format!(
+            "target demasiado corto: se necesitan al menos {} caracteres",
+            api_key_revocar_min_chars()
+        ));
     }
     let path = extra_keys_path(state_dir);
     let existing = fs::read_to_string(&path).unwrap_or_default();
@@ -379,10 +421,12 @@ pub fn list_extra_keys(state_dir: &str, reveal: bool) -> Vec<(String, String)> {
 
 /// Enmascara una clave dejando sólo el prefijo y los 4 últimos caracteres.
 fn mask_key(k: &str) -> String {
-    if k.len() <= 16 {
+    if k.len() <= api_key_enmascarar_min_chars() {
         return "*".repeat(k.len());
     }
-    format!("{}...{}", &k[..12], &k[k.len() - 4..])
+    let pre = api_key_enmascarar_prefijo().min(k.len());
+    let suf = api_key_enmascarar_sufijo().min(k.len() - pre);
+    format!("{}...{}", &k[..pre], &k[k.len() - suf..])
 }
 
 /// Octetos aleatorios de /dev/urandom (fallback: reloj + pid).
@@ -490,7 +534,7 @@ impl RateLimiter {
             Err(p) => p.into_inner(),
         };
         let entry = map.entry(*ip).or_insert((now, 0));
-        if now.duration_since(entry.0).as_secs() >= RATE_WINDOW_SECS {
+        if now.duration_since(entry.0).as_secs() >= rate_ventana_s() {
             *entry = (now, 1);
             return true;
         }
@@ -607,7 +651,7 @@ pub fn forbidden_body(state_dir: &str, presented: Option<&str>) -> String {
         .unwrap_or_default()
         .trim()
         .to_string();
-    let env_ok = env_key.len() >= 16;
+    let env_ok = env_key.len() >= api_key_longitud_min();
     // Si no hay fichero de key NI key en el env ⇒ el daemon **no tiene
     // ninguna**: rechaza TODAS las credenciales y el 403 debe decirlo con
     // la ruta exacta (si no, el enjambre busca a ciegas).
@@ -654,7 +698,7 @@ pub fn token_required_body(state_dir: &str) -> String {
             .unwrap_or_default()
             .trim()
             .len()
-            >= 16;
+            >= api_key_longitud_min();
     let mut v = serde_json::json!({
         "error": "unauthorized",
         // MEASURED (2026-12-04, the boss): the UI must not decide anything: it

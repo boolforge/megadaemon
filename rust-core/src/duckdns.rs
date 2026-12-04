@@ -81,7 +81,9 @@ fn token_path(explicit: Option<&str>) -> PathBuf {
 /// Candidatas para LEER el token: la canónica y la legada.
 fn token_candidates(explicit: Option<&str>) -> Vec<PathBuf> {
     let mut v = vec![token_path(explicit)];
-    let leg = PathBuf::from(DEFAULT_TOKEN_FILE);
+    // MEASURED (2026-12-04): the legacy file of the token was a constant;
+    // now the configuration decides where the legacy copy is looked for.
+    let leg = PathBuf::from(crate::effective_config::string_de("tunel.duckdns_token_file", DEFAULT_TOKEN_FILE,));
     if !v.contains(&leg) {
         v.push(leg);
     }
@@ -106,7 +108,12 @@ pub fn read_token(path: &Path) -> Option<String> {
         let mode = meta.permissions().mode() & 0o777;
         // 0600 o 0400: nada más wide. 0640/0644 => no lo leemos (el token
         // sería legible por otros usuarios del dispositivo).
-        if mode & 0o077 != 0 {
+        //
+        // MEASURED (2026-12-04): the ceiling of the bits of the group and
+        // of the others was the constant 0; now the configuration decides
+        // how wide a credential file may be.
+        let maximo = (crate::effective_config::u64_de("seguridad.permisos_grupo_otros_max", 0) & 0o077) as u32;
+        if mode & 0o077 > maximo {
             return None;
         }
     }
@@ -145,7 +152,10 @@ pub fn domain_from_instance(instance_json: &str) -> Option<String> {
 /// del PC (`deploy/relay-pc.sh`, que se ejecuta en casa).  El móvil (o el
 /// sandbox) no lo tocan salvo que se pida explícitamente.
 pub fn es_canonico(domain: &str) -> bool {
-    domain.trim().eq_ignore_ascii_case(DEFAULT_DOMAIN)
+    // MEASURED (2026-12-04): the canonical domain was a constant; now the
+    // configuration decides which domain is the canonical one.
+    let canonico = crate::effective_config::string_de("tunel.duckdns_dominio", DEFAULT_DOMAIN);
+    domain.trim().eq_ignore_ascii_case(canonico.trim())
 }
 
 /// ¿Se puede actualizar el A record de este dominio?
@@ -159,19 +169,29 @@ pub fn puede_actualizar(domain: &str, permitir_canonico: bool) -> bool {
 /// Construye la URL de actualización. Es una función **pura** (testeable sin
 /// red): el token va en la query porque así lo define la API de DuckDNS.
 pub fn update_url(domain: &str, token: &str, ip: &str) -> String {
-    format!("{DUCKDNS_UPDATE_URL}?domains={domain}&token={token}&ip={ip}")
+    // MEASURED (2026-12-04): the endpoint of the updater was a constant;
+    // now the configuration decides which endpoint is called.
+    let base = crate::effective_config::string_de("tunel.duckdns_url", DUCKDNS_UPDATE_URL);
+    format!("{base}?domains={domain}&token={token}&ip={ip}")
 }
 
 /// Descubre la IP pública. Usa un servicio de eco; si falla, devuelve `None`.
 pub fn public_ip() -> Option<String> {
     let agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(HTTP_TIMEOUT)))
-        .timeout_connect(Some(Duration::from_secs(4)))
+        .timeout_global(Some(Duration::from_secs(
+            crate::effective_config::u64_de("tunel.duckdns_timeout_s", HTTP_TIMEOUT),
+        )))
+        .timeout_connect(Some(Duration::from_secs(
+            crate::effective_config::u64_de("tunel.duckdns_connect_s", 4),
+        )))
         .http_status_as_error(false)
         .build();
     let agent = ureq::Agent::new_with_config(agent);
+    // MEASURED (2026-12-04): the service that tells the public IP was a
+    // constant; now the configuration decides which one is asked.
+    let servicio = crate::effective_config::string_de("tunel.duckdns_ip_service", "https://api.ipify.org",);
     let r = agent
-        .get("https://api.ipify.org")
+        .get(&servicio)
         .header("User-Agent", "MegaDaemon-duckdns")
         .call()
         .ok()?;
@@ -211,8 +231,12 @@ pub fn update_once(domain: &str, token: &str, ip: &str, state_file: Option<&str>
 
     let url = update_url(domain, token, ip);
     let agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(HTTP_TIMEOUT)))
-        .timeout_connect(Some(Duration::from_secs(4)))
+        .timeout_global(Some(Duration::from_secs(
+            crate::effective_config::u64_de("tunel.duckdns_timeout_s", HTTP_TIMEOUT),
+        )))
+        .timeout_connect(Some(Duration::from_secs(
+            crate::effective_config::u64_de("tunel.duckdns_connect_s", 4),
+        )))
         .http_status_as_error(false)
         .build();
     let agent = ureq::Agent::new_with_config(agent);
@@ -236,7 +260,12 @@ pub fn update_once(domain: &str, token: &str, ip: &str, state_file: Option<&str>
         "domain": domain,
         "ip": ip,
         "http_status": http_status,
-        "detail": detail.chars().take(200).collect::<String>(),
+        // MEASURED (2026-12-04): the answer of the API was cut at 200
+        // characters; now the configuration decides how much is kept.
+        "detail": detail
+            .chars()
+            .take(crate::effective_config::u64_de("tunel.duckdns_detalle_chars", 200) as usize)
+            .collect::<String>(),
         "updated_at": now,
     });
     let _ = write_state(state_file, &estado);
@@ -300,7 +329,7 @@ pub fn status(state_file: Option<&str>, token_file: Option<&str>) -> Value {
     let last = read_state(state_file);
     json!({
         "ok": token.is_some(),
-        "domain": DEFAULT_DOMAIN,
+        "domain": crate::effective_config::string_de("tunel.duckdns_dominio", DEFAULT_DOMAIN),
         "token_present": token.is_some(),
         "token_file": token_path(token_file).to_string_lossy(),
         "last_update": last,

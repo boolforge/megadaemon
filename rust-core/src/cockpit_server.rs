@@ -1673,6 +1673,36 @@ fn system_load() -> Value {
 
 /// Techo de clientes concurrentes del cockpit (protege la RAM del móvil).
 const MAX_CLIENT_THREADS: usize = 64;
+
+// ---------------------------------------------------------------------------
+// THE TUNING KNOBS OF THE COCKPIT (only the tuning, never the auth)
+// ---------------------------------------------------------------------------
+
+/// The ceiling of concurrent clients of the cockpit.
+fn max_client_threads() -> usize {
+    crate::effective_config::u64_de("sistema.cockpit_max_clientes", MAX_CLIENT_THREADS as u64)
+        as usize
+}
+
+/// The ceiling of the body of a request (bytes).
+fn max_body_bytes() -> usize {
+    crate::effective_config::u64_de("sistema.cockpit_max_cuerpo_bytes", 8 * 1024 * 1024) as usize
+}
+
+/// The timeout of the read of a request (seconds).
+fn timeout_lectura_s() -> u64 {
+    crate::effective_config::u64_de("sistema.cockpit_timeout_lectura_s", 60)
+}
+
+/// The timeout of the write of a response (seconds).
+fn timeout_escritura_s() -> u64 {
+    crate::effective_config::u64_de("sistema.cockpit_timeout_escritura_s", 60)
+}
+
+/// The timeout of the write of the refusal when there are too many clients (s).
+fn timeout_rechazo_s() -> u64 {
+    crate::effective_config::u64_de("sistema.cockpit_timeout_rechazo_s", 2)
+}
 /// Clientes concurrentes en curso.
 static ACTIVE_CLIENTS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
@@ -1725,8 +1755,8 @@ fn decodificar_chunked(buf: &[u8]) -> Option<(Vec<u8>, usize)> {
 }
 
 fn handle_client(mut stream: TcpStream) {
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(60)));
-    let _ = stream.set_write_timeout(Some(Duration::from_secs(60)));
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(timeout_lectura_s())));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(timeout_escritura_s())));
 
     let mut buf = vec![0u8; 65536];
     let mut total_read = 0usize;
@@ -1814,8 +1844,8 @@ fn handle_client(mut stream: TcpStream) {
     // Cap single HTTP body at 100 MB (allows large .7z, .exe, .apk, .iso uploads cleanly)
     // v13.2 (HW-05): 100 MB por conexión y un hilo por conexión = DoS local
     // trivial (basta con mandar un Content-Length enorme).
-    const MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
-    if content_length > MAX_BODY_BYTES {
+    let max_body = max_body_bytes();
+    if content_length > max_body {
         send_http_response(
             &mut stream,
             413,
@@ -1852,7 +1882,7 @@ fn handle_client(mut stream: TcpStream) {
                 break;
             }
             if total_read == buf.len() {
-                if buf.len() >= MAX_BODY_BYTES {
+                if buf.len() >= max_body {
                     break;
                 }
                 buf.resize(buf.len() * 2, 0);
@@ -4778,10 +4808,10 @@ fn spawn_listener_thread(listener: TcpListener) {
             // ninguna capacidad: por debajo del techo el comportamiento
             // es idéntico.
             let prev = ACTIVE_CLIENTS.fetch_add(1, Ordering::Relaxed);
-            if prev >= MAX_CLIENT_THREADS {
+            if prev >= max_client_threads() {
                 ACTIVE_CLIENTS.fetch_sub(1, Ordering::Relaxed);
                 let mut s = stream;
-                let _ = s.set_write_timeout(Some(Duration::from_secs(2)));
+                let _ = s.set_write_timeout(Some(Duration::from_secs(timeout_rechazo_s())));
                 let _ = s.write_all(
                         b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
                     );

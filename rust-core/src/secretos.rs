@@ -119,7 +119,13 @@ pub fn sha16(texto: &str) -> String {
     use sha2::{Digest, Sha256};
     let mut h = Sha256::new();
     h.update(texto.as_bytes());
-    hex(&h.finalize())[..16].to_string()
+    let hex = hex(&h.finalize());
+    // MEASURED (2026-12-04): the fingerprint was cut at 16 characters, a
+    // constant.  Now the knob `proveedores.secretos_sha_chars` decides it
+    // (never longer than the digest itself).
+    let n = (crate::effective_config::u64_de("proveedores.secretos_sha_chars", 16) as usize)
+        .min(hex.len());
+    hex[..n].to_string()
 }
 
 fn hex(b: &[u8]) -> String {
@@ -257,8 +263,14 @@ pub struct UreqTransport;
 impl Transport for UreqTransport {
     fn get(&self, url: &str, bearer: &str) -> Result<(u16, String), String> {
         let config = ureq::Agent::config_builder()
-            .timeout_global(Some(std::time::Duration::from_secs(30)))
-            .timeout_connect(Some(std::time::Duration::from_secs(10)))
+            // MEASURED (2026-12-04): the timeouts of the Drive request were
+            // constants (30 s and 10 s).  Now they are knobs.
+            .timeout_global(Some(std::time::Duration::from_secs(
+                crate::effective_config::u64_de("proveedores.secretos_timeout_s", 30),
+            )))
+            .timeout_connect(Some(std::time::Duration::from_secs(
+                crate::effective_config::u64_de("proveedores.secretos_timeout_conexion_s", 10),
+            )))
             .http_status_as_error(false)
             .build();
         let agent = ureq::Agent::new_with_config(config);

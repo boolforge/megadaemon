@@ -906,6 +906,22 @@ pub struct GeminiPrompt {
 /// importa) y se deja constancia en la traza (`prompt_truncado`).
 pub const MAX_PROMPT_CHARS: usize = 120_000;
 
+/// The EFFECTIVE prompt budget of the gateway (characters).
+///
+/// MEASURED (2026-12-04): the budget was a constant (120.000).  Now the
+/// knob `modelos.max_prompt_chars` decides it.
+pub fn max_prompt_chars() -> usize {
+    crate::effective_config::u64_de("modelos.max_prompt_chars", MAX_PROMPT_CHARS as u64) as usize
+}
+
+/// The EFFECTIVE ceiling of the output tokens asked to a model.
+///
+/// MEASURED (2026-12-04): the ceiling was the constant 32.768.  Now the
+/// knob `modelos.max_output_tokens` decides it.
+pub fn max_output_tokens() -> u32 {
+    crate::effective_config::u64_de("modelos.max_output_tokens", 32_768).min(u32::MAX as u64) as u32
+}
+
 // ==================================================================
 // ENVOLTORIO v1internal (MEASURED 2026-11-26, móvil)
 // ==================================================================
@@ -1065,8 +1081,8 @@ pub fn gemini_prompt(body: &Value) -> Result<GeminiPrompt, GatewayError> {
         // mismo que usa el resto del daemon (4.096) y, si el cliente NO
         // manda `maxOutputTokens`, se avisa en la traza (no se finge que el
         // modelo terminó bien).
-        .unwrap_or(crate::providers::DEFAULT_MAX_TOKENS as u64)
-        .clamp(1, 32_768) as u32;
+        .unwrap_or(crate::providers::default_max_tokens_efectivo() as u64)
+        .clamp(1, max_output_tokens().max(1) as u64) as u32;
     let tools_requested = body
         .get("tools")
         .and_then(|t| t.as_array())
@@ -1089,17 +1105,17 @@ pub fn gemini_prompt(body: &Value) -> Result<GeminiPrompt, GatewayError> {
     // `role:"tool"`), acotada al mismo tope.
     let mensajes = acotar_mensajes(
         gemini_a_mensajes_openai(&Value::Array(contents.clone())),
-        MAX_PROMPT_CHARS,
+        max_prompt_chars(),
     );
     // MEASURED (2026-11-26, móvil): el LS manda 758 KB de contexto.  Se
     // acota a [`MAX_PROMPT_CHARS`] conservando la COLA (lo más reciente) y
     // se deja constancia (`truncado`).
     let completo = parts_out.join("\n\n");
     let bytes_prompt = completo.chars().count();
-    let (recortado, truncado) = if bytes_prompt > MAX_PROMPT_CHARS {
+    let (recortado, truncado) = if bytes_prompt > max_prompt_chars() {
         let cola: String = completo
             .chars()
-            .skip(bytes_prompt - MAX_PROMPT_CHARS)
+            .skip(bytes_prompt - max_prompt_chars())
             .collect();
         (cola, true)
     } else {
@@ -1982,7 +1998,7 @@ mod tests {
         let body = json!({"contents":[{"role":"user","parts":[{"text":"x"}]}],
                           "generationConfig":{"maxOutputTokens": 999999}});
         let g = gemini_prompt(&body).unwrap();
-        assert!(g.max_tokens <= 32_768);
+        assert!(g.max_tokens <= max_output_tokens());
     }
 
     #[test]
@@ -2169,14 +2185,14 @@ mod tests {
     #[test]
     fn un_prompt_enorme_se_recorta_conservando_la_cola() {
         // MEASURED (2026-11-26, móvil): el LS manda 758 KB de contexto.
-        let enorme = "a".repeat(MAX_PROMPT_CHARS + 5_000) + "FINAL";
+        let enorme = "a".repeat(max_prompt_chars() + 5_000) + "FINAL";
         let body = json!({
             "contents": [{"role": "user", "parts": [{"text": enorme}]}]
         });
         let g = gemini_prompt(&body).unwrap();
         assert!(g.truncado, "un prompt de 125k debe recortarse");
         assert_eq!(g.bytes_prompt, enorme.chars().count());
-        assert!(g.prompt.chars().count() <= MAX_PROMPT_CHARS);
+        assert!(g.prompt.chars().count() <= max_prompt_chars());
         // Se conserva la COLA: lo más reciente.
         assert!(g.prompt.ends_with("FINAL"));
         // Un prompt normal NO se toca.

@@ -151,16 +151,47 @@ pub fn tool_formatter(modelo: &str, endpoint: &str) -> ToolFormatter {
     }
 }
 
+/// The EFFECTIVE default threshold of compaction (in characters).
+///
+/// MEASURED (2026-12-04): the default was a constant (12.000).  Now the
+/// knob `modelos.umbral_compactacion_chars` decides it.
+pub fn umbral_por_defecto() -> usize {
+    crate::effective_config::u64_de("modelos.umbral_compactacion_chars", UMBRAL_POR_DEFECTO as u64)
+        as usize
+}
+
+/// The EFFECTIVE threshold of compaction of a family of models.
+///
+/// MEASURED (2026-12-04): the thresholds were the constant table above;
+/// now every family has its own knob and the table is only the fallback
+/// of the families without one.
+fn umbral_de_familia(familia: &str) -> Option<usize> {
+    let valor = match familia {
+        "local" => crate::effective_config::u64_de("modelos.umbral_local_chars", 6_000) as usize,
+        "qwen" => crate::effective_config::u64_de("modelos.umbral_qwen_chars", 8_000) as usize,
+        "llama" => crate::effective_config::u64_de("modelos.umbral_llama_chars", 8_000) as usize,
+        "gemini" => crate::effective_config::u64_de("modelos.umbral_gemini_chars", 12_000) as usize,
+        "claude" => crate::effective_config::u64_de("modelos.umbral_claude_chars", 12_000) as usize,
+        "openai" => crate::effective_config::u64_de("modelos.umbral_openai_chars", 12_000) as usize,
+        "grok" => crate::effective_config::u64_de("modelos.umbral_grok_chars", 12_000) as usize,
+        _ => return None,
+    };
+    Some(valor)
+}
+
 /// El umbral de compactación de un modelo (en caracteres).
 ///
 /// Sale del catálogo, no de una constante hardcodeada en el llamador.
 pub fn umbral_compactacion(modelo: &str) -> usize {
     let f = familia(modelo);
+    if let Some(v) = umbral_de_familia(&f) {
+        return v;
+    }
     UMBRALES
         .iter()
         .find(|(nombre, _)| *nombre == f)
         .map(|(_, v)| *v)
-        .unwrap_or(UMBRAL_POR_DEFECTO)
+        .unwrap_or_else(umbral_por_defecto)
 }
 
 /// El perfil completo de un modelo en un endpoint.
@@ -238,11 +269,17 @@ mod tests {
     fn el_umbral_de_compactacion_sale_del_catalogo() {
         // MEASURED: el defecto es el presupuesto que cabe en el proveedor
         // mas estricto (16.000 con margen => 12.000).
-        assert_eq!(umbral_compactacion("gemini-3.8-flash"), 12_000);
-        assert_eq!(umbral_compactacion("claude-sonnet-4"), 12_000);
-        assert_eq!(umbral_compactacion("modelo-raro"), UMBRAL_POR_DEFECTO);
+        assert_eq!(
+            umbral_compactacion("gemini-3.8-flash"),
+            umbral_de_familia("gemini").unwrap()
+        );
+        assert_eq!(
+            umbral_compactacion("claude-sonnet-4"),
+            umbral_de_familia("claude").unwrap()
+        );
+        assert_eq!(umbral_compactacion("modelo-raro"), umbral_por_defecto());
         // Los motores offline/workshop tienen menos ventana.
-        assert!(umbral_compactacion("local-seere") < UMBRAL_POR_DEFECTO);
+        assert!(umbral_compactacion("local-seere") < umbral_por_defecto());
     }
 
     #[test]

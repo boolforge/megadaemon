@@ -63,9 +63,69 @@ pub const PUERTO_GATEWAY: u16 = 9090;
 /// en loopback están exentas de token) responden ahí igual que en 9090.
 pub const PUERTOS_SERVIDOS: &[u16] = &[8080, 9090];
 
+/// The endpoint of Cloud Code inside the language server.
+///
+/// MEASURED (2026-12-04): the endpoint, the condition of the GUI and the
+/// ports of the daemon were constants; now the configuration decides them.
+pub fn cloudcode_url() -> String {
+    crate::effective_config::string_de("instrumentacion_agy.endpoint_url", CLOUCODE_URL)
+}
+
+/// The condition that the GUI uses to enable the custom models.
+pub fn gate_condicion() -> String {
+    crate::effective_config::string_de("instrumentacion_agy.endpoint_gate", GATE_CONDICION)
+}
+
+/// The port of the gateway of the daemon on the phone.
+pub fn puerto_gateway() -> u16 {
+    crate::effective_config::u64_de("instrumentacion_agy.endpoint_puerto", PUERTO_GATEWAY as u64).min(65535) as u16
+}
+
+/// The ports that the daemon really serves (the main one and its aliases).
+pub fn puertos_servidos() -> Vec<u16> {
+    let v: Vec<u16> = crate::effective_config::vector_de("instrumentacion_agy.endpoint_puertos_servidos")
+        .map(|l| l.iter().filter_map(|s| s.trim().parse::<u16>().ok()).collect())
+        .unwrap_or_default();
+    if v.is_empty() {
+        vec![8080, 9090]
+    } else {
+        v
+    }
+}
+
+/// The root of the data of the app on the phone.
+pub fn raiz_app() -> String {
+    crate::effective_config::string_de("instrumentacion_agy.endpoint_raiz_app", RAIZ_APP)
+}
+
+/// The candidates of the binary of the language server.
+pub fn candidatas_ls() -> Vec<String> {
+    let v = crate::effective_config::vector_de("instrumentacion_agy.endpoint_candidatas_ls").unwrap_or_default();
+    if v.is_empty() {
+        CANDIDATAS_LS.iter().map(|s| s.to_string()).collect()
+    } else {
+        v
+    }
+}
+
+/// The length of the local secret of the agent (hex characters).
+pub fn largo_secreto() -> usize {
+    crate::effective_config::u64_de("seguridad.agy_largo_secreto", LARGO_SECRETO as u64) as usize
+}
+
+/// The prefix of the route that the language server uses to reach the gateway.
+pub fn prefijo_agente() -> String {
+    crate::effective_config::string_de("protocolos.agy_prefijo_agente", PREFIJO_AGENTE)
+}
+
+/// The file (0600) where the local secret of the agent lives.
+pub fn fichero_secreto() -> String {
+    crate::effective_config::string_de("seguridad.agy_fichero_secreto", "agy_proxy.secret")
+}
+
 /// ¿El daemon escucha en ese puerto?
 pub fn puerto_servido(p: u16) -> bool {
-    PUERTOS_SERVIDOS.contains(&p)
+    puertos_servidos().contains(&p)
 }
 
 /// ¿Hay **algo** escuchando en `127.0.0.1:p` AHORA?
@@ -96,9 +156,8 @@ pub fn puerto_usable(p: u16) -> bool {
 
 /// Puertos con listener ahora mismo (para la Web UI).
 pub fn puertos_con_listener() -> Vec<u16> {
-    let mut out: Vec<u16> = PUERTOS_SERVIDOS
-        .iter()
-        .copied()
+    let mut out: Vec<u16> = puertos_servidos()
+        .into_iter()
         .filter(|p| puerto_con_listener(*p))
         .collect();
     out.sort_unstable();
@@ -112,7 +171,7 @@ fn error_puerto_muerto(p: u16) -> String {
         "puerto_muerto: MegaDaemon does not listen on {} (it serves {:?}). \
          If the agent points at a port without a listener, the app gives \
          ERR_LLM_UNREACHABLE and the model never arrives.",
-        p, PUERTOS_SERVIDOS
+        p, puertos_servidos()
     )
 }
 
@@ -151,13 +210,15 @@ const CANDIDATAS_LS: &[&str] = &[
 /// en el árbol de la app (con presupuesto acotado y cacheado: el árbol de
 /// la app es enorme).
 pub fn ruta_ls() -> PathBuf {
-    for rel in CANDIDATAS_LS {
-        let p = PathBuf::from(RAIZ_APP).join(rel);
+    let candidatas = candidatas_ls();
+    for rel in &candidatas {
+        let p = PathBuf::from(raiz_app()).join(rel.as_str());
         if p.exists() {
             return p;
         }
     }
-    descubrir_ls().unwrap_or_else(|| PathBuf::from(RAIZ_APP).join(CANDIDATAS_LS[0]))
+    let primera = candidatas.first().cloned().unwrap_or_default();
+    descubrir_ls().unwrap_or_else(|| PathBuf::from(raiz_app()).join(primera))
 }
 
 /// Cache del descubrimiento (la búsqueda en el árbol de la app no es gratis).
@@ -169,7 +230,7 @@ fn descubrir_ls() -> Option<PathBuf> {
         return v.clone();
     }
     let mut mejor: Option<(u64, PathBuf)> = None;
-    let base = PathBuf::from(RAIZ_APP);
+    let base = PathBuf::from(raiz_app());
     let nombres = ["liblanguage_server.so", "language_server"];
     fn visitar(dir: &Path, prof: usize, nombres: &[&str], mejor: &mut Option<(u64, PathBuf)>) {
         if prof > 3 {
@@ -231,17 +292,17 @@ pub fn ruta_manifest() -> PathBuf {
         "standalone_runtime/manifest.json",
         "agy_standalone/manifest.json",
     ] {
-        let p = PathBuf::from(RAIZ_APP).join(rel);
+        let p = PathBuf::from(raiz_app()).join(rel);
         if p.exists() {
             return p;
         }
     }
-    PathBuf::from(RAIZ_APP).join("runtime/manifest.json")
+    PathBuf::from(raiz_app()).join("runtime/manifest.json")
 }
 
 /// Ruta del bundle web que decide si los modelos personalizados se ofrecen.
 pub fn ruta_gate() -> PathBuf {
-    PathBuf::from(RAIZ_APP).join("web/generated/main.js")
+    PathBuf::from(raiz_app()).join("web/generated/main.js")
 }
 
 /// Longitud del secreto local del agente (hex).
@@ -287,10 +348,10 @@ pub fn secreto_agente() -> String {
 
 fn secreto_agente_real() -> String {
     let dir = crate::cockpit_server::state_dir();
-    let ruta = std::path::PathBuf::from(&dir).join("agy_proxy.secret");
+    let ruta = std::path::PathBuf::from(&dir).join(fichero_secreto());
     if let Ok(s) = std::fs::read_to_string(&ruta) {
         let t = s.trim().to_string();
-        if t.len() == LARGO_SECRETO && t.chars().all(|c| c.is_ascii_hexdigit()) {
+        if t.len() == largo_secreto() && t.chars().all(|c| c.is_ascii_hexdigit()) {
             return t;
         }
     }
@@ -308,7 +369,7 @@ fn secreto_agente_real() -> String {
             .map(|b| format!("{b:02x}"))
             .collect::<String>()
             .chars()
-            .take(LARGO_SECRETO)
+            .take(largo_secreto())
             .collect::<String>()
     } else {
         // Plan B (sin /dev/urandom): el commit de la build (estable entre
@@ -317,9 +378,9 @@ fn secreto_agente_real() -> String {
         let t = sha
             .chars()
             .filter(|c| c.is_ascii_hexdigit())
-            .take(LARGO_SECRETO)
+            .take(largo_secreto())
             .collect::<String>();
-        if t.len() == LARGO_SECRETO {
+        if t.len() == largo_secreto() {
             t
         } else {
             let n = std::time::SystemTime::now()
@@ -329,7 +390,7 @@ fn secreto_agente_real() -> String {
             format!(
                 "{:0width$x}",
                 n ^ (std::process::id() as u64).wrapping_mul(0x9E3779B97F4A7C15),
-                width = LARGO_SECRETO
+                width = largo_secreto()
             )
         }
     };
@@ -348,13 +409,14 @@ fn secreto_agente_real() -> String {
 /// `http://127.0.0.1:<puerto>/mda/<15 hex>` → 41 bytes exactos con un
 /// puerto de 4 dígitos (21 + 5 + 15), los mismos que la URL original.
 pub fn url_destino(puerto: u16) -> String {
-    let base = format!("http://127.0.0.1:{puerto}{PREFIJO_AGENTE}/");
+    let base = format!("http://127.0.0.1:{puerto}{}/", prefijo_agente());
     let hex = secreto_agente();
     let mut s = format!("{base}{hex}");
-    if s.len() > CLOUCODE_URL.len() {
-        s.truncate(CLOUCODE_URL.len());
+    let largo = cloudcode_url().len();
+    if s.len() > largo {
+        s.truncate(largo);
     } else {
-        s.push_str(&"x".repeat(CLOUCODE_URL.len() - s.len()));
+        s.push_str(&"x".repeat(largo - s.len()));
     }
     s
 }
@@ -365,12 +427,13 @@ pub fn url_destino(puerto: u16) -> String {
 /// **quitar el prefijo** antes de enrutar.
 pub fn quitar_prefijo_agente(path: &str) -> Option<String> {
     let p = path.trim();
-    let pref = format!("{PREFIJO_AGENTE}/");
+    let pref = format!("{}/", prefijo_agente());
     let resto = p.strip_prefix(pref.as_str())?;
     // `get(..16)` devuelve None si no hay 16 bytes o si el 16 no cae en un
     // borde de carácter (nada de `split_at`, que entra en pánico).
-    let secreto = resto.get(..LARGO_SECRETO)?;
-    let cola = &resto[LARGO_SECRETO..];
+    let largo = largo_secreto();
+    let secreto = resto.get(..largo)?;
+    let cola = &resto[largo..];
     if !secreto.chars().all(|c| c.is_ascii_hexdigit()) {
         return None;
     }
@@ -394,7 +457,7 @@ pub fn quitar_prefijo_agente(path: &str) -> Option<String> {
 /// ¿La URL destino conserva la longitud exacta de la original?
 pub fn url_destino_valido(puerto: u16) -> bool {
     let u = url_destino(puerto);
-    u.len() == CLOUCODE_URL.len() && u.contains(&secreto_agente())
+    u.len() == cloudcode_url().len() && u.contains(&secreto_agente())
 }
 
 /// Catálogo de modelos en formato Gemini (`GET /v1beta/models`).
@@ -445,7 +508,8 @@ pub fn estado() -> Value {
 
     let (occ, parcheado, url_en_disco, sha) = match std::fs::read(&ls) {
         Ok(d) => {
-            let original = CLOUCODE_URL.as_bytes();
+            let original_url = cloudcode_url();
+            let original = original_url.as_bytes();
             let occ = d.windows(original.len()).filter(|w| *w == original).count();
             // MEASURED (2026-11-28): el parche puede haberse aplicado con
             // CUALQUIERA de los puertos servidos (8080 o 9090).  Mirar sólo
@@ -453,8 +517,8 @@ pub fn estado() -> Value {
             // parcheado de verdad ⇒ el Web UI no podía ni mostrar el estado.
             let mut parcheado = false;
             let mut url_en_disco: Option<String> = None;
-            for p in PUERTOS_SERVIDOS {
-                let destino = url_destino(*p);
+            for p in puertos_servidos() {
+                let destino = url_destino(p);
                 if d.windows(destino.len()).any(|w| w == destino.as_bytes()) {
                     parcheado = true;
                     url_en_disco = Some(destino);
@@ -468,7 +532,8 @@ pub fn estado() -> Value {
 
     let gate_info = match std::fs::read_to_string(&gate) {
         Ok(t) => {
-            let occ = t.matches(GATE_CONDICION).count();
+            let condicion = gate_condicion();
+            let occ = t.matches(&condicion).count();
             json!({
                 "ruta": gate.to_string_lossy(),
                 "ocurrencias": occ,
@@ -493,12 +558,12 @@ pub fn estado() -> Value {
             "ruta": ls.to_string_lossy(),
             "ocurrencias_url_original": occ,
             "parcheado": parcheado,
-            "url_original": CLOUCODE_URL,
-            "url_destino": url_destino(PUERTO_GATEWAY),
+            "url_original": cloudcode_url(),
+            "url_destino": url_destino(puerto_gateway()),
             "url_en_disco": url_en_disco,
-            "puertos_servidos": PUERTOS_SERVIDOS,
+            "puertos_servidos": puertos_servidos(),
             "puertos_con_listener": puertos_con_listener(),
-            "longitud_conservada": url_destino_valido(PUERTO_GATEWAY),
+            "longitud_conservada": url_destino_valido(puerto_gateway()),
             "sha256": sha,
             "sha256_manifesto": manifest_sha,
             "sha256_coincide_manifesto": match (&sha, &manifest_sha) {
@@ -538,23 +603,24 @@ pub fn plan_endpoint(puerto: u16) -> Value {
             });
         }
     };
+    let original_url = cloudcode_url();
     let occ = datos
-        .windows(CLOUCODE_URL.len())
-        .filter(|w| *w == CLOUCODE_URL.as_bytes())
+        .windows(original_url.len())
+        .filter(|w| *w == original_url.as_bytes())
         .count();
     json!({
         "ok": true,
         "ruta": ruta_ls().to_string_lossy(),
         "ocurrencias": occ,
-        "de": CLOUCODE_URL,
+        "de": original_url,
         "a": url,
         "puerto": puerto,
         "puerto_servido": servido,
         "puerto_usable": usable,
         "aviso": aviso,
-        "longitud_original": CLOUCODE_URL.len(),
+        "longitud_original": original_url.len(),
         "longitud_destino": url.len(),
-        "conserva_longitud": url.len() == CLOUCODE_URL.len(),
+        "conserva_longitud": url.len() == original_url.len(),
         "respaldo": format!("{}.bak-megadaemon", ruta_ls().to_string_lossy()),
         "nota": "the manifest (runtime/manifest.json) is updated with the new sha256",
     })
@@ -578,14 +644,15 @@ pub fn aplicar_endpoint(puerto: u16, confirmar: bool) -> Result<Value, String> {
         return Err(format!(
             "url_destino_invalida: {} bytes ({} are needed)",
             url_destino(puerto).len(),
-            CLOUCODE_URL.len()
+            cloudcode_url().len()
         ));
     }
     let ruta = ruta_ls();
     let respaldo = ruta.with_extension("so.bak-megadaemon");
     let mut datos = std::fs::read(&ruta).map_err(|e| e.to_string())?;
     let destino = url_destino(puerto);
-    let antes = CLOUCODE_URL.as_bytes();
+    let original_url = cloudcode_url();
+    let antes = original_url.as_bytes();
     let despues = destino.as_bytes();
 
     let mut pos = 0usize;
@@ -695,7 +762,7 @@ fn manifiestos() -> Vec<PathBuf> {
         "standalone_runtime/manifest.json",
         "agy_standalone/manifest.json",
     ] {
-        let p = PathBuf::from(RAIZ_APP).join(rel);
+        let p = PathBuf::from(raiz_app()).join(rel);
         if p.exists() {
             out.push(p);
         }
@@ -711,12 +778,13 @@ pub fn plan_gate() -> Value {
     let ruta = ruta_gate();
     match std::fs::read_to_string(&ruta) {
         Ok(t) => {
-            let occ = t.matches(GATE_CONDICION).count();
+            let gate = gate_condicion();
+            let occ = t.matches(&gate).count();
             json!({
                 "ok": true,
                 "ruta": ruta.to_string_lossy(),
                 "ocurrencias": occ,
-                "de": GATE_CONDICION,
+                "de": gate,
                 "a": "!0",
                 "nota": "`!0` is true in JS: it enables the custom models in any binary",
                 "riesgo": "web bundle regenerated by the app => it can lose the patch",
@@ -734,11 +802,12 @@ pub fn aplicar_gate(confirmar: bool) -> Result<Value, String> {
     let ruta = ruta_gate();
     let respaldo = ruta.with_extension("js.bak-megadaemon");
     let texto = std::fs::read_to_string(&ruta).map_err(|e| e.to_string())?;
-    let occ = texto.matches(GATE_CONDICION).count();
+    let gate = gate_condicion();
+    let occ = texto.matches(&gate).count();
     if occ == 0 {
         return Err("sin_cambios: the gate condition does not appear".to_string());
     }
-    let nuevo = texto.replace(GATE_CONDICION, "!0");
+    let nuevo = texto.replace(&gate, "!0");
     if !respaldo.exists() {
         std::fs::copy(&ruta, &respaldo).map_err(|e| format!("backup: {e}"))?;
         crate::antigravity_clone::devolver_al_dueno_de_la_app(&respaldo);
@@ -802,7 +871,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     let puerto: u16 = args
         .get("puerto")
         .and_then(|v| v.as_u64())
-        .unwrap_or(PUERTO_GATEWAY as u64) as u16;
+        .unwrap_or(puerto_gateway() as u64) as u16;
 
     let v = match accion.as_str() {
         "estado" => estado(),

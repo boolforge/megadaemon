@@ -133,8 +133,84 @@ fn seccion_protocolos() -> Value {
 /// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
 /// section is filled with the tunables of its modules; every knob is
 /// read by the code that uses it.
-fn seccion_modelos() -> Value {
-    json!({})
+crate::seccion_knobs! {
+    seccion_modelos, mod modelos {
+        /// Default threshold of compaction of a conversation, in characters.
+        umbral_compactacion_chars: u64 = 12000, rango 0..=100000000;
+        /// Threshold of compaction of the local models, in characters.
+        umbral_local_chars: u64 = 6000, rango 0..=100000000;
+        /// Threshold of compaction of the Qwen models, in characters.
+        umbral_qwen_chars: u64 = 8000, rango 0..=100000000;
+        /// Threshold of compaction of the Llama models, in characters.
+        umbral_llama_chars: u64 = 8000, rango 0..=100000000;
+        /// Threshold of compaction of the Gemini models, in characters.
+        umbral_gemini_chars: u64 = 12000, rango 0..=100000000;
+        /// Threshold of compaction of the Claude models, in characters.
+        umbral_claude_chars: u64 = 12000, rango 0..=100000000;
+        /// Threshold of compaction of the OpenAI models, in characters.
+        umbral_openai_chars: u64 = 12000, rango 0..=100000000;
+        /// Threshold of compaction of the Grok models, in characters.
+        umbral_grok_chars: u64 = 12000, rango 0..=100000000;
+        /// Weight of a model that comes from the catalog of the daemon.
+        peso_origen_daemon: u64 = 1, rango 0..=1000000;
+        /// Weight of a model that comes from the catalog of the client.
+        peso_origen_cliente: u64 = 0, rango 0..=1000000;
+        /// Weight of a model whose tools travel as plain text.
+        peso_formatter_texto: u64 = 0, rango 0..=1000000;
+        /// Weight of a model that speaks structured tool calling.
+        peso_formatter_estructurado: u64 = 1, rango 0..=1000000;
+        /// Character budget of the prompt that the gateway forwards.
+        max_prompt_chars: u64 = 120000, rango 0..=100000000;
+        /// Ceiling of the output tokens asked to a model.
+        max_output_tokens: u64 = 32768, rango 0..=1000000;
+        /// Min characters of a valid thinking signature.
+        firma_thinking_min_chars: u64 = 20, rango 0..=100000000;
+        /// Length of the placeholder hex signature that is rejected.
+        firma_thinking_hex_chars: u64 = 64, rango 0..=100000000;
+        /// Units a context block keeps before it starts losing them.
+        contexto_unidades_minimas: u64 = 3, rango 0..=1000000;
+        /// Read timeout of the local engine, in seconds.
+        llm_timeout_lectura_s: u64 = 30, rango 0..=86400;
+        /// Write timeout of the local engine, in seconds.
+        llm_timeout_escritura_s: u64 = 5, rango 0..=86400;
+        /// Max attempts of a call to the local engine.
+        llm_intentos_max: u64 = 12, rango 0..=1000000;
+        /// Base wait between the attempts of the local engine, in
+        /// milliseconds.
+        llm_espera_base_ms: u64 = 150, rango 0..=3600000;
+        /// Max factor of the wait between the attempts of the local engine.
+        llm_espera_factor_max: u64 = 16, rango 0..=1000000;
+        /// Floor of the budget of the local engine, in characters.
+        llm_presupuesto_min_chars: u64 = 1024, rango 0..=100000000;
+        /// Margin kept free in the context of the local engine.
+        llm_margen_contexto: f64 = 0.85, rango 0.0..=1.0;
+        /// Fraction of the budget of the local engine for the last message.
+        llm_cola_fraccion: f64 = 0.5, rango 0.0..=1.0;
+        /// Floor of the trimmed budget of the local engine, in characters.
+        llm_recorte_min_chars: u64 = 512, rango 0..=100000000;
+        /// Floor of a trimmed message of the local engine, in characters.
+        llm_mensaje_min_chars: u64 = 64, rango 0..=100000000;
+        /// Size of the read buffer of the local engine, in bytes.
+        llm_buffer_bytes: u64 = 8192, rango 0..=1073741824;
+        /// Characters kept of the error of the local engine.
+        llm_error_snippet_chars: u64 = 240, rango 0..=100000000;
+        /// Top-p sampling of the local engine.
+        top_p: f64 = 0.95, rango 0.0..=1.0;
+        /// Min-p sampling of the local engine.
+        min_p: f64 = 0.05, rango 0.0..=1.0;
+        /// Repeat penalty of the local engine.
+        repeat_penalty: f64 = 1.0, rango 0.0..=10.0;
+        /// DRY multiplier of the local engine.
+        dry_multiplier: f64 = 0.8, rango 0.0..=10.0;
+        /// DRY base of the local engine.
+        dry_base: f64 = 1.75, rango 0.0..=10.0;
+        /// DRY allowed length of the local engine.
+        dry_allowed_length: u64 = 2, rango 0..=1000000;
+        /// Seed of the local engine.
+        seed: u64 = 42, rango 0..=1000000;
+        /// Temperature of the local engine.
+        temperatura: f64 = 0.0, rango 0.0..=10.0;
+    }
 }
 
 /// The factory values of the section `forense`.
@@ -210,28 +286,63 @@ fn seccion_general() -> Value {
 ///
 /// MEASURED (2026-12-04): one function per section, so the knobs can grow
 /// without a single giant json! (which would blow the recursion limit).
-fn seccion_seguridad() -> Value {
-    json!({
-        // MEASURED (2026-12-04): the factory default is the value the
-        // code REALLY used: without the environment the key was NOT
-        // forced (the key is asked for when there is one configured).
-        "exigir_api_key": false,
-        // MEASURED (2026-12-04): the factory default is the value the
-        // code REALLY used (60/min), so wiring the knob does not change
-        // the behavior of an instance that never touched it.
-        "rate_max_peticiones": 60,
-        // MEASURED (2026-12-04): the factory default is the value the
-        // code REALLY used: the limit did NOT apply to the loopback
-        // (the local UI and the internal proxy must not compete for the
-        // bucket of the remote agents).
-        "rate_loopback": false,
-        "origenes_permitidos": [],
-        // MEASURED (2026-12-04): the session token was synchronized with
-        // the local browser ALWAYS, so the knob was decoration.  Now it
-        // decides: with it off the browser gets NO token and has to
-        // exchange the API key for a session token.
-        "sincronizar_token_navegador": true
-    })
+crate::seccion_knobs! {
+    seccion_seguridad, mod seguridad {
+        /// MEASURED (2026-12-04): the factory default is the value the
+        /// code REALLY used: without the environment the key was NOT
+        /// forced (the key is asked for when there is one configured).
+        exigir_api_key: bool = false;
+        /// MEASURED (2026-12-04): the factory default is the value the
+        /// code REALLY used (60/min), so wiring the knob does not change
+        /// the behavior of an instance that never touched it.
+        rate_max_peticiones: u64 = 60, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the factory default is the value the
+        /// code REALLY used: the limit did NOT apply to the loopback
+        /// (the local UI and the internal proxy must not compete for the
+        /// bucket of the remote agents).
+        rate_loopback: bool = false;
+        /// Origins that the cockpit accepts (empty means none).
+        origenes_permitidos: lista = [];
+        /// MEASURED (2026-12-04): the session token was synchronized with
+        /// the local browser ALWAYS, so the knob was decoration.  Now it
+        /// decides: with it off the browser gets NO token and has to
+        /// exchange the API key for a session token.
+        sincronizar_token_navegador: bool = true;
+        /// MEASURED (2026-12-04): a credential file was rejected when it
+        /// was readable by the group or by the others (bits 0o077).  The
+        /// knob is the maximum of those bits that is still accepted: 0
+        /// keeps the behavior the code REALLY had (0600 or 0400 only).
+        permisos_grupo_otros_max: u64 = 0, rango 0..=1000000;
+        /// MEASURED (2026-12-04): the names of the credential files of the
+        /// daemon socket were constants.
+        daemon_fichero_token_cockpit: str = "cockpit_token";
+        /// The name of the file of the own credential of the daemon.
+        daemon_fichero_token_daemon: str = "daemon_token";
+        /// MEASURED (2026-12-04): the local secret of the proxy of the
+        /// agent had a fixed length of 15 hex characters (the URL of the
+        /// language server has a fixed size: the patch is rejected if it
+        /// does not fit).
+        agy_largo_secreto: u64 = 15, rango 0..=1000000;
+        /// The file (0600) where that secret lives.
+        agy_fichero_secreto: str = "agy_proxy.secret";
+        /// MEASURED (2026-12-04): the path of the `mcp_config.json` of
+        /// Antigravity was a constant.
+        mcp_config_path: str = "/data/user/0/com.agy/files/.gemini/config/mcp_config.json";
+        /// How many random bytes the generated key has.
+        api_key_bytes_aleatorios: u64 = 32, rango 0..=1000000;
+        /// The length below which a key is masked completely.
+        api_key_enmascarar_min_chars: u64 = 16, rango 0..=100000000;
+        /// How many characters of the beginning of a key are shown.
+        api_key_enmascarar_prefijo: u64 = 12, rango 0..=1000000;
+        /// How many characters of the end of a key are shown.
+        api_key_enmascarar_sufijo: u64 = 4, rango 0..=1000000;
+        /// The shortest length that a key may have to be accepted.
+        api_key_longitud_min: u64 = 16, rango 0..=10080;
+        /// The shortest target that may be used to revoke a key.
+        api_key_revocar_min_chars: u64 = 8, rango 0..=100000000;
+        /// The window of the rate limit (seconds).
+        rate_ventana_s: u64 = 60, rango 0..=86400;
+    }
 }
 
 /// The factory values of the section `instrumentacion_agy`.
@@ -324,6 +435,56 @@ crate::seccion_knobs! {
         /// now the engine reads it and the factory default is what the code
         /// really used.
         reintentos: u64 = 2, rango 0..=10, por motor;
+        /// Connect timeout of the provider HTTP transport, in seconds.
+        timeout_conexion_s: u64 = 10, rango 0..=86400;
+        /// Write timeout of the provider HTTP transport, in seconds.
+        timeout_escritura_s: u64 = 10, rango 0..=86400;
+        /// Base wait between the retries of a provider, in milliseconds.
+        backoff_base_ms: u64 = 250, rango 0..=3600000;
+        /// Hard ceiling of the max_tokens that are sent to a provider.
+        max_tokens_cap: u64 = 32768, rango 0..=1000000;
+        /// The max_tokens used when the caller does not ask for one.
+        default_max_tokens: u64 = 4096, rango 0..=1000000;
+        /// Whether the cascade may fall back to a PAID provider.
+        allow_paid_fallback: bool = false;
+        /// Character budget of the prompt that leaves toward a provider.
+        prompt_max_chars: u64 = 12000, rango 0..=100000000;
+        /// Floor of the message budget once the tools are discounted.
+        prompt_min_chars: u64 = 1024, rango 0..=100000000;
+        /// Floor of the budget of the last (user) message.
+        prompt_ultimo_min_chars: u64 = 512, rango 0..=100000000;
+        /// Floor of a trimmed history message.
+        prompt_mensaje_min_chars: u64 = 64, rango 0..=100000000;
+        /// Characters reserved for the "characters omitted" marker.
+        prompt_marcador_reserva: u64 = 120, rango 0..=1000000;
+        /// Percent of the prompt budget that is kept in the head.
+        prompt_cabeza_pct: u64 = 35, rango 0..=100;
+        /// Numerator of the fraction of the prompt budget for the tools.
+        prompt_tools_numerador: u64 = 2, rango 0..=1000000;
+        /// Denominator of the fraction of the prompt budget for the tools.
+        prompt_tools_denominador: u64 = 3, rango 0..=1000000;
+        /// Max characters kept of the description of a tool.
+        tool_descripcion_max_chars: u64 = 200, rango 0..=100000000;
+        /// Characters kept of the error detail of a provider.
+        error_detalle_chars: u64 = 200, rango 0..=100000000;
+        /// Characters kept of the detail of a provider that failed.
+        traza_detalle_chars: u64 = 120, rango 0..=100000000;
+        /// Max characters of the id of a provider.
+        id_max_chars: u64 = 64, rango 0..=100000000;
+        /// Min characters of an API key before it is masked.
+        clave_min_chars: u64 = 12, rango 0..=100000000;
+        /// Seconds the cached GitHub token is reused.
+        gh_token_cache_s: u64 = 300, rango 0..=86400;
+        /// Max passes of the merge loop of the turns of Gemini.
+        gemini_fusion_pasos: u64 = 8, rango 0..=1000000;
+        /// Read timeout of the Drive request of the secret store.
+        secretos_timeout_s: u64 = 30, rango 0..=86400;
+        /// Connect timeout of the Drive request of the secret store.
+        secretos_timeout_conexion_s: u64 = 10, rango 0..=86400;
+        /// Characters of the fingerprint (sha) of a key.
+        secretos_sha_chars: u64 = 16, rango 0..=100000000;
+        /// Days of the price history shown in the spend report.
+        precio_historial_dias: u64 = 30, rango 0..=1000000;
     }
 }
 
@@ -1342,5 +1503,33 @@ mod tests {
         assert_eq!(u64_de("general.puerto_cockpit", 0), 9191);
         // The file of the test is left as it was.
         let _ = escribir(&json!({"general": {"puerto_cockpit": 9090}}));
+    }
+}
+crate::seccion_knobs! {
+    seccion_autorreparacion, mod autorreparacion {
+        /// Interval of the cycle of the self-repair, in minutes.
+        ciclo_min: u64 = 10, rango 0..=10080;
+        /// Cooldown of the self-repair after a restoration, in minutes.
+        enfriamiento_min: u64 = 30, rango 0..=10080;
+        /// Max restorations of the self-repair per hour.
+        max_por_hora: u64 = 3, rango 0..=1000000;
+    }
+}
+crate::seccion_knobs! {
+    seccion_bus, mod bus {
+        /// Period of the cycle of the worker of the bus, in minutes.
+        ciclo_min: u64 = 10, rango 0..=10080;
+    }
+}
+crate::seccion_knobs! {
+    seccion_diagnostico, mod diagnostico {
+        /// Period of the publication of the diagnostic state, in minutes.
+        publicar_min: u64 = 30, rango 0..=10080;
+    }
+}
+crate::seccion_knobs! {
+    seccion_telemetria, mod telemetria {
+        /// Period of the publication of the telemetry state, in minutes.
+        publicar_min: u64 = 15, rango 0..=10080;
     }
 }
