@@ -7,6 +7,9 @@
 #
 # Cuando un fichero "pendiente" se nativiza: se borra del repo y se quita de
 # aquí (el gate avisa de los que sobran). El medidor imprime el %.
+deploy/99-megadaemon.rust.sh|30|queda|LANZADOR del supervisor en RUST (megadaemon-core supervisor): el script completo queda como respaldo hasta que el movil lo pruebe.
+deploy/97-megadaemon-keeper.rust.sh|20|queda|LANZADOR del keeper en RUST (megadaemon-core keeper): el script completo queda como respaldo.
+deploy/98-cloudflared.rust.sh|21|queda|LANZADOR del tunel en RUST (megadaemon-core tunel): el script completo queda como respaldo.
 deploy/91-adb-tcp.sh|89|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 deploy/96-megadaemon-cuidado.sh|180|queda|CUIDADO AUTOMATICO: arranca con el movil (Magisk service.d) y deja el shim en todos los entornos + refresca la credencial de Drive + publica el estado de las credenciales para los nodos.  Es shell porque el refresco necesita HTTPS (curl) y el crate forense no tiene TLS.
 deploy/97-megadaemon-keeper.sh|422|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
