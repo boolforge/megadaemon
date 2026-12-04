@@ -75,7 +75,7 @@ fn campo<'a>(evento: &EventoHook<'a>, claves: &[&str]) -> &'a str {
     for clave in claves {
         for (nombre, valor) in evento.campos {
             if nombre == clave && !valor.is_empty() {
-                return *valor;
+                return valor;
             }
         }
     }

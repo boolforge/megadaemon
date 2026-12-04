@@ -308,7 +308,7 @@ pub fn intervalo_con_dispersion(
         return intervalo_ms;
     }
     let maximo_extra = ((intervalo_ms as f64) * pct / 100.0).floor() as u64;
-    if maximo_extra <= 0 {
+    if maximo_extra == 0 {
         return intervalo_ms;
     }
     let extra = 1 + (hash_estable(proveedor, cuenta) % maximo_extra);
