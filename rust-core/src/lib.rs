@@ -174,6 +174,7 @@ pub mod es_eid;
 pub mod lotes_credito;
 pub mod memoria_no_autoridad;
 pub mod permiso_agente;
+pub mod politica_reintento;
 pub mod regimen_cuenta;
 pub mod rescate;
 // MEASURED (2026-12-01): el bus de eventos en vivo (el "broadcast" del daemon:
