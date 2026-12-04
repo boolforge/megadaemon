@@ -101,8 +101,10 @@ pub fn por_defecto() -> Value {
         "auto_update": {
             "activo": true,
             // MEASURED (2026-12-04): the factory default is the value the
-            // auto-updater REALLY used (360 min).
-            "intervalo_min": 360,
+            // auto-updater REALLY used: the caller (`main.rs`) asks for 30
+            // min, so the default is 30 and wiring the knob does not change
+            // the rhythm of anybody.
+            "intervalo_min": 30,
             "reiniciar_despues": true
         },
         "energia": {

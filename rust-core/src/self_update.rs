@@ -369,6 +369,14 @@ pub fn intervalo_de_auto_update(minutos: u64) -> u64 {
         }
     }
     let knob = crate::config_efectiva::u64_de("auto_update.intervalo_min", 0);
+    intervalo_con(knob, minutos)
+}
+
+/// El intervalo que decide el MANDO (0 = el valor del que llama).
+///
+/// MEASURED (2026-12-04): el llamador (`main.rs`) pasa 30 min, asi que el
+/// valor de fabrica del mando (30) NO cambia el ritmo de nadie.
+pub fn intervalo_con(knob: u64, minutos: u64) -> u64 {
     if knob > 0 {
         knob
     } else {
@@ -1146,8 +1154,13 @@ mod tests {
         // MEASURED (2026-12-04): the knob `auto_update.intervalo_min` was
         // documentation without a reader.  Without it (and without the
         // environment) the caller's value is used, exactly as before.
-        assert_eq!(super::intervalo_de_auto_update(360), 360);
-        assert_eq!(super::intervalo_de_auto_update(10), 30);
+        assert_eq!(super::intervalo_con(0, 30), 30);
+        assert_eq!(super::intervalo_con(0, 10), 30);
+        assert_eq!(super::intervalo_con(120, 30), 120);
+        // Con la configuracion de fabrica el intervalo es el que dice el
+        // mando (30 min, el mismo que antes de que el mando existiera).
+        let knob = crate::config_efectiva::u64_de("auto_update.intervalo_min", 30);
+        assert_eq!(super::intervalo_de_auto_update(30), super::intervalo_con(knob, 30));
     }
 
     use super::*;
