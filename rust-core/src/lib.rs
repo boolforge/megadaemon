@@ -262,6 +262,7 @@ pub mod self_update;
 pub mod selfsigned_cert;
 pub mod service_bus;
 pub mod service_identity;
+pub mod shell_policy;
 pub mod shm;
 pub mod signing;
 pub mod signing_vault;
