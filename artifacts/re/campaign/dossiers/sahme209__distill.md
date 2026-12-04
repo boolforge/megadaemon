@@ -50,7 +50,7 @@ El motor define un patron de proteccion que marca como importantes las lineas de
 - **Puerto directo:** `src/engine.rs` (`PROTECT`) -> `rust-core/src/tool_policy.rs`.
 - **Puerto directo:** `src/hook.rs` (`rewrite`) -> `rust-core/src/hooks_bridge.rs`.
 - **Puerto directo:** `src/permissions.rs` (`decide`) -> `rust-core/src/veredicto_permisos.rs`.
-- **Puerto materializado (2026-12-04)**: la pieza vive en `rust-core/src/veredicto_permisos.rs`, con 8 tests propios, en el commit 6ed8c0b. Va en un modulo propio y no en `gates.rs` porque ese modulo lo comparten varias piezas del gate y no se edita a lo bruto.
+- **Puerto aplicado (2026-12-04)**: la pieza vive en `rust-core/src/veredicto_permisos.rs`, con 8 tests propios, en el commit 6ed8c0b. Va en un modulo propio y no en `gates.rs` porque ese modulo lo comparten varias piezas del gate y no se edita a lo bruto.
 
 ## Riesgos
 

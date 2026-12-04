@@ -37,5 +37,7 @@ Rust, workspace: `crates/daemon` (el servidor HTTP/WS + PTY), `crates/forest` (l
 **Puerto directo:** `crates/daemon/src/pty.rs` (`spawn_registered`, `resume_or_attach`, `ensure_cwd`) -> `rust-core/src/persistent_shell.rs`.
 **Puerto directo:** `crates/daemon/src/plan_gate.rs` (`PlanGate`, `decide`, `DEFAULT_HOLD`) -> `rust-core/src/gates.rs`.
 
+
+**Puerto aplicado (2026-12-04):** la pieza vive en `crates/gates/src/plan_gate.rs`, con 14 tests propios y mutation check, en el commit `dcb51655`. Va en un modulo propio y no en `gates.rs` porque ese modulo lo comparten varias piezas y no se edita a lo bruto. Puerta de revision de planes: aprobar, devolver con critica o sin decision (vacio); la puerta puede retrasar un plan pero nunca lo aprueba en silencio.
 ## Riesgos
 - **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).

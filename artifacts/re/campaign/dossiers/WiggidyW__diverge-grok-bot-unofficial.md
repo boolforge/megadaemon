@@ -38,15 +38,15 @@ Dos crates Rust independientes (`grok-bot-unofficial-agent/`, `grok-bot-unoffici
 - **El valor transferible es bajo**: 67 ficheros, 0 estrellas, sin tests visibles; las tres ideas son de diseño de protocolo, no de ingeniería.
 - **Acoplamiento total a Diverge**: los dos crates dependen de la plataforma Diverge (manifiestos, chunks, requests), el puerto se limita a los patrones de protocolo (aprobación, estado diferido, MCP por identidad) y los crates quedan atados a Diverge.
 
-## Puertos ya en codigo (ola 1 de la tanda 6)
+## Puertos ya en codigo (tanda 6)
 
-El bloque de arriba es el MAPA (fichero upstream :: simbolo -> modulo destino).
-Esto es lo que ya esta escrito en el daemon, con su test:
+**Puerto aplicado**: SI. Estas ideas ya estan DENTRO de rust-core, adaptadas
+y con su test (el bloque de Puerto directo de arriba es el mapa; aqui esta
+el codigo):
 
-| modulo trasplantado | simbolos | test | upstream |
-|---|---|---|---|
-| `crates/gates/src/aprobaciones.rs` | `Aprobaciones / Accion / texto` | `se_pide_una_vez_y_no_se_repite / al_soltar_el_conjunto_se_retiran_todas` | WiggidyW/diverge-grok-bot-unofficial: grok-bot-unofficial-agent/src/approvals.rs |
+| modulo trasplantado | simbolos | test | upstream | commit |
+|---|---|---|---|---|
+| `crates/gates/src/aprobaciones.rs` | `Aprobaciones / Accion / texto` | `se_pide_una_vez_y_no_se_repite / al_soltar_el_conjunto_se_retiran_todas` | WiggidyW/diverge-grok-bot-unofficial: grok-bot-unofficial-agent/src/approvals.rs | `ad16f78` |
 
 Validacion: crate AISLADO (`#[path]` al fichero real) con `cargo test --offline --lib`.
 Nunca `cargo` contra `rust-core` (tumba el nodo por OOM).
-

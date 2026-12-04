@@ -41,9 +41,9 @@ Rust puro, 42 ficheros, sin runtime de Python. SQLite, hashing y criptografía c
 
 **Puerto directo:** `src/setup.rs` (`ensure_node`, `install_node_tarball`, `prepend_path`) -> `rust-core/src/self_update.rs` (instalación por capas que degrada con motivo impreso). (reimplementar la idea: 200-400 líneas; sin permiso de copiar).
 
-**Ya está en código:** `rust-core/src/citas_digest.rs` (commit `ed5cc41`), 8 tests propios en verde (crate aislado); destino `rust-core/src/agent_mejora.rs`. Citas con digest: cada afirmacion apunta a `ruta:inicio-fin` y a la revision con la que se leyo; si el fichero cambio, la cita se marca obsoleta y no se sirve.
+**Puerto aplicado:** `rust-core/src/citas_digest.rs` (commit `ed5cc41`), 8 tests propios en verde (crate aislado); destino `rust-core/src/agent_mejora.rs`. Citas con digest: cada afirmacion apunta a `ruta:inicio-fin` y a la revision con la que se leyo; si el fichero cambio, la cita se marca obsoleta y no se sirve.
 
-**Ya está en código:** `rust-core/src/citas_digest.rs` (commit `ed5cc41`), 8 tests propios en verde (crate aislado); destino `rust-core/src/agent_mejora.rs`. citas con digest: la afirmacion apunta a ruta:linea y a su revision
+**Puerto aplicado:** `rust-core/src/citas_digest.rs` (commit `ed5cc41`), 8 tests propios en verde (crate aislado); destino `rust-core/src/agent_mejora.rs`. citas con digest: la afirmacion apunta a ruta:linea y a su revision
 
 ## Riesgos
 - **No hay fichero `LICENSE` en el repo**: no hay cesión de derechos, así que **no hay permiso de copiar**; el puerto práctico es **reimplementar** (200-400 líneas por idea).

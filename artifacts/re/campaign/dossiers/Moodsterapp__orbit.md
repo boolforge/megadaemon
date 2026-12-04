@@ -45,7 +45,7 @@ Las **evaluaciones** son un banco de pruebas real: cada tarea define un setup, l
 - **Puerto directo:** `src-tauri/src/permits.rs` (`asks`) -> `rust-core/src/clase_consecuencia.rs`.
 - **Puerto directo:** `evals/runner.js` (`DENY`) -> `rust-core/src/diagnostico.rs`.
 - **Puerto directo:** `src-tauri/src/fit.rs` (`estimate`) -> `rust-core/src/model_options.rs`.
-- **Puerto materializado (2026-12-04)**: la pieza vive en `rust-core/src/clase_consecuencia.rs`, con 7 tests propios, en el commit 6ed8c0b. Va en un modulo propio y no en `tool_policy.rs` porque ese modulo lo comparten varias piezas y no se edita a lo bruto.
+- **Puerto aplicado (2026-12-04)**: la pieza vive en `rust-core/src/clase_consecuencia.rs`, con 7 tests propios, en el commit 6ed8c0b. Va en un modulo propio y no en `tool_policy.rs` porque ese modulo lo comparten varias piezas y no se edita a lo bruto.
 
 ## Riesgos
 

@@ -40,3 +40,17 @@ Workspace Rust con crates separados bajo `rust/`: `account-pool`, `admin`, `conf
 - **Producto en zona gris frente a los términos del proveedor**: el README declara que es un gateway no oficial de la suscripción de ChatGPT/Codex. La arquitectura es buena, pero el *caso de uso* (compartir una suscripción entre dispositivos evadiendo límites por usuario) puede chocar con los términos de OpenAI. Para MegaDaemon: reutilizar los patrones (digest, admission, docs de cambio), no el producto.
 - **Escopo**: 720 ficheros, panel web, instalador Python, implementación de referencia en Swift — mucho más de lo que MegaDaemon necesita; el valor real son cuatro o cinco ideas, no el código.
 - **Maturity**: 0 estrellas, creado el 2026-10-30; sin historial público de issues que dé confianza. Verificar cada idea antes de adoptarla.
+
+## Puertos ya en codigo (tanda 6)
+
+**Puerto aplicado**: SI. Estas ideas ya estan DENTRO de rust-core, adaptadas
+y con su test (el bloque de Puerto directo de arriba es el mapa; aqui esta
+el codigo):
+
+| modulo trasplantado | simbolos | test | upstream | commit |
+|---|---|---|---|---|
+| `rust-core/src/admision_clave.rs` | `Clave / PoliticaClave / LimitesClave / comprobar_clave` | `una_clave_valida_da_su_ambito / un_registro_corrupto_no_es_una_clave_no_autorizada` | ximatai/codexone: rust/execution/src/admission.rs + rust/execution/src/model.rs | `ce483c8` |
+
+Validacion: crate AISLADO (`#[path]` al fichero real) con `cargo test --offline --lib`.
+Nunca `cargo` contra `rust-core` (tumba el nodo por OOM).
+

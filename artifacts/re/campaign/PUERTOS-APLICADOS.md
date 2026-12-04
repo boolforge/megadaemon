@@ -14,16 +14,18 @@ Cada agente anade su fila. El estado del repo es lo que manda: si un commit se r
 | 2026-12-04 | Richards-LLC/cassy | `cas-cli/src/gates/facts.rs` (`record_refusal`, `record_override`, `last_refused_codes`, `summarize`) | `rust-core/src/historial_rechazos.rs` (nuevo; destino `gates.rs`) | `6ed8c0b` | 10 tests (crate aislado) | copia + atribucion (Apache-2.0) |
 | 2026-12-04 | feoren/hangar | `src-tauri/src/claims.rs` (`Claim`, `Overlap`, `OverlapLevel`, `LineRange::near`) | `rust-core/src/solape_ficheros.rs` (nuevo; destino `delegate.rs`) | `3d5076b` | 6 tests (crate aislado) | copia + atribucion (MIT) |
 | 2026-12-04 | JiachengWu591/anchor | `crates/agent/src/disconnects.rs` (`BURST_EVERY`, `settle`, `burst`) | `rust-core/src/bloqueo_tramos.rs` (nuevo; destino `quota_guard.rs`) | `3d5076b` | 7 tests (crate aislado) | copia + atribucion (MIT) |
-| 2026-12-04 | alphaonedev/ai-memory-mcp | `src/handlers/accept_provenance.rs` (`ProvenanceShape`, `resolve_from_headers`, `parse_value`) | `rust-core/src/procedencia_acceso.rs` (nuevo; destino `credenciales.rs`) | `3d5076b` | 8 tests (crate aislado) | copia + atribucion (Apache-2.0) |
+| 2026-12-04 | alphaonedev/ai-memory-mcp | `src/handlers/accept_provenance.rs` (`ProvenanceShape`, `resolve_from_headers`, `parse_value`) | `rust-core/src/procedencia_acceso.rs` (nuevo; destino `api_key.rs`) | `3d5076b` | 8 tests (crate aislado) | copia + atribucion (Apache-2.0) |
 | 2026-12-04 | mateusz-szczyrzyca/team-agents | `crates/agent-core/src/plan/judge.rs` (`JudgementState`, `steps_to_judge`, `check_run`, `refuse_command`) | `rust-core/src/juzgo_pasos.rs` (nuevo) + `pub mod` en `rust-core/src/lib.rs` | `65539fe` | 15 tests en verde (crate aislado) | copia + atribucion (MIT) |
 | 2026-12-04 | gnoviawan/troupe | `apps/rune/crates/client/src/ledger.rs` (`Ledger`, `CallState`, `refuse`/`down`, `is_in_progress_receipt`) | `rust-core/src/ledger_peticiones.rs` (nuevo; destino `delegate.rs`) | `c30f7a1` | 15 tests en verde (crate aislado) | copia + atribucion (MIT) |
-| 2026-12-04 | mateusz-szczyrzyca/team-agents | `crates/agent-core/src/review_findings.rs` (`Severity`, `Finding`, `blocks`, veredicto coherente con los hallazgos) | `rust-core/src/hallazgos_revision.rs` (nuevo; destino `agent_mejora.rs`) | `pendiente` | 9 tests en verde (crate aislado) | copia + atribucion (MIT); el lexer de texto del reporte no se porta (el daemon recibe los hallazgos ya estructurados) |
+| 2026-12-04 | mateusz-szczyrzyca/team-agents | `crates/agent-core/src/review_findings.rs` (`Severity`, `Finding`, `blocks`, veredicto coherente con los hallazgos) | `rust-core/src/hallazgos_revision.rs` (nuevo; destino `agent_mejora.rs`) | `0c33a6f` | 9 tests en verde (crate aislado) | copia + atribucion (MIT); el lexer de texto del reporte no se porta (el daemon recibe los hallazgos ya estructurados) |
+| 2026-12-04 | miuuyy/Octopus-SI-OS | `crates/octopus-policy/src/lib.rs` (`ArtifactVerb`, `ArtifactAccess::intersect`, `ArtifactAccess::masked_by_verbs`, `CapSet`) | `rust-core/src/acceso_artefacto.rs` (nuevo; destino `tool_policy.rs`) | `a9b4b84` | 10 tests en verde (crate aislado) | copia + atribucion (MIT) |
 | 2026-12-04 | sbharga/rsc | `src/research/gaps.rs` (parseo de la ronda de huecos + reparto del presupuesto de entrada) | `rust-core/src/agent_gaps.rs` (nuevo; destino `agent_mejora.rs`) | `182d837` | 6 tests (crate aislado) | por confirmar licencia del upstream |
 | 2026-12-04 | reseller-rs/reseller | `src/billing.rs` (credito en lotes, primero el que caduca; lo que no alcanza es deuda) | `rust-core/src/credit_lots.rs` (nuevo; destino `delegate.rs`) | `182d837` | 8 tests (crate aislado) | por confirmar licencia del upstream |
 | 2026-12-04 | MarsLuay/chatgpt-queue-optimizer | `rust/queue_schema.rs` (contrato del esquema durable y plan de restauracion) | `rust-core/src/durable_schema.rs` (nuevo; destino `task_scheduler.rs`) | `182d837` | 6 tests (crate aislado) | por confirmar licencia del upstream |
 | 2026-12-04 | codewhale-hq/Codewhale | `crates/engine/src/route_budget.rs` (techo de salida con procedencia; la ausencia en el catalogo no es permiso) | `rust-core/src/output_ceiling.rs` (nuevo; destino `delegate.rs`) | `182d837` | 6 tests (crate aislado) | por confirmar licencia del upstream |
 | 2026-12-04 | XRSec/Aura | `src-tauri/src/security.rs` (`validate_shell_policy`, `has_restricted_shell_syntax`) | `rust-core/src/shell_policy.rs` (nuevo) + `pub mod` en `rust-core/src/lib.rs` | `b4452e4` | 8 tests en verde (crate aislado) + mutation check | reimplementacion (sin LICENSE en la raiz) |
 | 2026-12-04 | XRSec/Aura | `src-tauri/src/security.rs` (`canonical_root`, `ensure_inside`, `resolve_existing_path`, `resolve_write_path`, `normalize_pi_path_input`) | `rust-core/src/path_jail.rs` (nuevo) + `pub mod` en `rust-core/src/lib.rs` | `a93d899` | 12 tests en verde (crate aislado) + mutation check | reimplementacion (sin LICENSE en la raiz) |
+| 2026-12-04 | Caffrey-Li/ankou-app | `crates/core/src/guard.rs` (`Capability`, `Grant`, `PathScope`, `ConfirmToken`, `is_write`) | `rust-core/src/otorgamiento.rs` (nuevo) + `pub mod` en `rust-core/src/lib.rs` | `08b25b9` | 12 tests en verde (crate aislado) + mutation check | copia + atribucion (Apache-2.0) |
 | 2026-12-04 | roviix/nexus | `crates/nexus-gateway/src/provider/wire.rs` (dialect_of`, `is_passthrough`, `sanitize_anthropic_thinking_blocks) | `rust-core/src/dialecto_proveedor.rs` (nuevo; destino `llm_gateway.rs`) | `ed5cc41` | 8 tests (crate aislado) | copia + atribucion |
 | 2026-12-04 | roviix/nexus | `crates/nexus-accounts/src/usage.rs` (AccountUsage`, `PlanRegime`, `plan_regime`, `includes_third_party_models) | `rust-core/src/regimen_cuenta.rs` (nuevo; destino `quota_guard.rs`) | `ed5cc41` | 7 tests (crate aislado) | copia + atribucion |
 | 2026-12-04 | anomalyco/opencode-rune | `apps/browser-engine/src/frame_authority.rs` (`ArmState`, `Frame`, `WebTarget`, `Access`, `check_frame`, `verify_typed_call`) | `rust-core/src/autorizacion_frame.rs` (nuevo; destino `tool_policy.rs`) | `10fa21e` | 9 tests (crate aislado) | copia + atribucion (MIT) |
@@ -41,6 +43,9 @@ Cada agente anade su fila. El estado del repo es lo que manda: si un commit se r
 | 2026-12-04 | ugurboz/openchef | `crates/openchef-core/src/debate.rs` (`Debate`, `DebateDepth`, `MAX_CRITICS`, `MAX_ROUNDS`) | `rust-core/src/agent_debate.rs` (nuevo; destino `agent_mejora.rs`) | `ad16f78` | 5 tests (crate aislado) | copia + atribucion (Apache-2.0) |
 | 2026-12-04 | mizaawa/ZakoProxyCLI | `src/providers/balances.rs` (`SessionLocks`, `run_balance_refresh`, `balance_timer`) | `rust-core/src/quota_saldos.rs` (nuevo; destino `quota_guard.rs`) | `ad16f78` | 3 tests (crate aislado) | copia + atribucion (MIT) |
 | 2026-12-04 | WiggidyW/diverge-grok-bot-unofficial | `grok-bot-unofficial-agent/src/approvals.rs` (`Approval`, `Approvals`, `text`) | `crates/gates/src/aprobaciones.rs` (nuevo; destino `gates.rs`) | `ad16f78` | 6 tests (crate aislado) + mutation check | copia + atribucion (MIT) |
+
+| 2026-12-04 | ugubroz/openchef | `crates/openchef-core/src/approval.rs` (`ApprovalKind`, `ApprovalStatus`, `Approval`, `Decision`, `APPROVAL_TIMEOUT`) | `crates/gates/src/aprobacion_estado.rs` (nuevo; destino `gates.rs`) | `ce483c8` | 7 tests (crate aislado) | copia + atribucion (Apache-2.0) |
+| 2026-12-04 | ximatai/codexone | `rust/execution/src/admission.rs` (`Key`, `KeyPolicy`, `KeyLimits`, `checked_key`) + `rust/execution/src/model.rs` (`valid_id`, `check_time`) | `rust-core/src/admision_clave.rs` (nuevo; destino `api_key.rs`) | `ce483c8` | 5 tests (crate aislado) | copia + atribucion (MIT) |
 
 ## Que se trasplanto en el puerto 65539fe
 
@@ -105,6 +110,61 @@ No chocan con los anunciados por la flota (`shell_policy`, `path_jail`, `otorgam
 `cuota_reintento`, `citas_digest`, `lectura_guardada`).
 
 
+## Que se trasplanto en el puerto `ce483c8` (tanda 6, ola 2)
+
+- **`rust-core/src/admision_clave.rs`** (de `ximatai/codexone`, MIT): la clave se
+  COMPRUEBA antes de valer y se distinguen TRES fallos que no son lo mismo:
+  registro corrupto (`AlmacenNoDisponible`: id/principal con forma, revision en
+  1..=1.000.000, instantes validos y limites en 1..=1.000.000.000.000), clave
+  deshabilitada o archivada (`NoAutorizada`) y clave caducada (`Caducada`). La
+  politica se traduce al ambito concedido (modelos, vision, generacion de
+  imagenes, imagenes por modelo, esfuerzos de razonamiento). Destino:
+  `rust-core/src/api_key.rs` (hueco que la tanda 3 dejo libre).
+  *Adaptacion*: SQLite fuera (el almacen es del llamante); `ExecutionError` ->
+  `ErrorClave` con tres casos; `Nullable<T>` se conserva como `Anulable<T>`.
+- **`crates/gates/src/aprobacion_estado.rs`** (de `ugurboz/openchef`, Apache-2.0):
+  el estado de una peticion de permiso: que se pide (comando, cambio de fichero,
+  herramienta, cambio de modo o PREGUNTA), como queda y quien lo zanja. Se
+  distinguen las PERMISIONES (permitida/denegada/aplazada/rechazada) de las
+  PREGUNTAS (respondida) y mezclar ambos se rechaza; `pendiente` no es una
+  decision; una peticion caduca a los 15 minutos. Destino:
+  `rust-core/src/gates.rs`.
+  *Adaptacion*: epoch en segundos en vez de `time::OffsetDateTime`; el macro
+  `string_enum!` del upstream se reimplementa con `as_str` / `from_str`.
+
+**Validacion**: crate AISLADO con `flock /tmp/cargo.lock cargo test --offline --lib`:
+31/31 en verde (19 de la ola 1 + 12 de esta). `rustfmt --edition 2021 --check`
+limpio. **El crate real `rust-core` NO se ha compilado en este nodo** (2 CPU /
+3 GB sin swap => OOM): lo tiene que compilar el root.
+
+**Nombres de modulo**: `admision_clave` (destino `api_key.rs`) y
+`aprobacion_estado` (en `crates/gates/`). No chocan con los anunciados por la
+flota.
+
+
+## Nota de trazabilidad de la tanda 6 (2026-12-04)
+
+El HISTORIAL COMPARTIDO se reescribio durante la campana: al crear un commit con
+indice temporal (`GIT_INDEX_FILE` + `read-tree` + `commit-tree` + `update-ref`), si otro
+agente hace lo mismo a la vez, la rama puede quedar con commits que llevan el CONTENIDO
+(los ficheros estan en el arbol) pero SIN el commit que los introdujo en la historia.
+A la tanda 6 le paso: sus commits `ad16f78` (ola 1), `ce483c8` (ola 2) y `9308411`
+(registro + tarball) dejaron de estar en la rama local aunque sus ficheros ESTAN en el
+arbol de HEAD.
+
+Por eso sus commits estan **anclados con etiquetas**, que no se mueven:
+
+| etiqueta | commit | que contiene |
+|---|---|---|
+| `tanda6-ola1` | `ad16f78` | los 4 modulos de la ola 1 + los 42 dosieres + el manifiesto |
+| `tanda6-ola2` | `ce483c8` | los 2 modulos de la ola 2 + el aviso de licencias |
+| `tanda6-registro` | `9308411` | las filas del registro + el tarball de los 42 .md |
+
+Comprobacion: `git show tanda6-ola1 --stat` y `git log --all --oneline -- rust-core/src/quota_pool.rs`.
+La fila de cada puerto sigue citando su SHA; si un dia aparece huerfano, la etiqueta
+lo conserva.
+
+
 ## Reglas para anadir una fila
 
 - Rutas exactas: `git add <fichero>` y `git commit -- <rutas exactas>`. Nada de `git add -A`.
@@ -142,3 +202,22 @@ Siete puertos de la tanda 3 que ya son codigo dentro de MegaDaemon. Criterio: el
 |---|---|---|---|---|
 | 2026-12-04 | anomalyco/opencode-rune | `apps/browser-engine/src/frame_authority.rs` (`ArmState`, `Frame`, `WebTarget`, `Access`, `check_frame`, `verify_typed_call`) | `rust-core/src/autorizacion_frame.rs` (nuevo; destino `tool_policy.rs`) | `10fa21e` | 9 tests (crate aislado) | copia + atribucion (MIT) |
 | 2026-12-04 | ranjanj1/ai-bugs-by-language | `analysis/results.py` (`share`, `_agg`, `_q`, `ci`, `diff_ci`) | `crates/gates/src/incertidumbre.rs` (nuevo; destino `crates/gates/src/medir.rs`) | `10fa21e` | 7 tests (crate aislado) | copia + atribucion (MIT) |
+| 2026-12-04 | rdmontgomery/eigenform | `crates/daemon/src/plan_gate.rs` (`PlanGate`, `decide`, `DEFAULT_HOLD`, `plan_text`, `response_body`) | `crates/gates/src/plan_gate.rs` (nuevo; destino `gates.rs`) | `dcb51655` | 14 tests en verde (crate aislado) + mutation check | copia + atribucion |
+
+## PRUEBA DE MUTACION de los puertos de la tanda 3 (10fa21e + ed5cc41)
+
+Un test que no cae cuando el codigo se rompe es decorativo. Se ha medido: se muta el codigo de cada modulo y se ve que test cae.
+
+| modulo | mutacion | tests que caen |
+|---|---|---|
+| `dialecto_proveedor` | el passthrough deja de mirar `messages`/`input` | 1 |
+| `sesiones_aparcadas` | deja de comprobar la cuenta de la sesion | 1 |
+| `borrado_transaccional` | deja de comprobar la generacion de la reserva | 1 |
+| `regimen_cuenta` | deja de reconocer los planes `x_` | 1 |
+| `cuota_reintento` | el 429 se trata siempre como de peticion | 1 |
+| `citas_digest` | la revision esperada se acepta siempre | 2 |
+| `lectura_guardada` | cualquier fichero cuenta como largo | 1 |
+| `autorizacion_frame` | se acepta actuar sin armar | 2 |
+| `incertidumbre` | se re-muestrea la fila en vez de la tarea | 5 |
+
+**9/9 modulos: la mutacion hace caer al menos un test.** Reparto: 15 tests caidos en total.

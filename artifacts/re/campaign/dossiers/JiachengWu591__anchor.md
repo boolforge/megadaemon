@@ -45,8 +45,9 @@ El **controlador de lineas** (en el core) decide el cambio con criterios explici
 - La **separacion de rutas y de identidad** aplica a rust-core/src/provider_retry.rs: si hay varias rutas (movil, PC, nube, servicio de reenvio), la **identidad de salida** deberia ser estable para el usuario, aunque la ruta cambie por debajo.
 
 - **Puerto directo:** `crates/agent/src/exitguard.rs` (`NET_SETTLE`) -> `rust-core/src/provider_retry.rs`.
-- **Puerto directo:** `crates/agent/src/disconnects.rs` (`burst`) -> `rust-core/src/quota_guard.rs`.
+- **Puerto directo:** `crates/agent/src/disconnects.rs` (`burst`) -> `rust-core/src/bloqueo_tramos.rs`.
 - **Puerto directo:** `crates/agent/src/health.rs` (`CHAIN_EVERY`) -> `rust-core/src/telemetria.rs`.
+- **Puerto aplicado (2026-12-04)**: la pieza vive en `rust-core/src/bloqueo_tramos.rs`, con 7 tests propios, en el commit 3d5076b. Va en un modulo propio y no en `quota_guard.rs` porque ese modulo lo comparten varias piezas y no se edita a lo bruto.
 
 ## Riesgos
 

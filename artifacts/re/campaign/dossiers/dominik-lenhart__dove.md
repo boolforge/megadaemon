@@ -43,7 +43,7 @@ Dove une varias cuentas IMAP y Gmail tras un unico endpoint MCP. Una busqueda cu
 - **Puerto directo:** `src/audit.rs` (`record_hash`) -> `rust-core/src/auditoria_cadena.rs`.
 - **Puerto directo:** `src/attachment_text.rs` (`extract_message`) -> `rust-core/src/contexto.rs`.
 - **Puerto directo:** `src/calendar.rs` (`parse`) -> `rust-core/src/gasto_datos.rs`.
-- **Puerto materializado (2026-12-04)**: la pieza vive en `rust-core/src/auditoria_cadena.rs`, con 6 tests propios, en el commit 6ed8c0b. Va en un modulo propio y no en `recordings.rs` porque ese modulo lo comparten varias piezas y no se edita a lo bruto.
+- **Puerto aplicado (2026-12-04)**: la pieza vive en `rust-core/src/auditoria_cadena.rs`, con 6 tests propios, en el commit 6ed8c0b. Va en un modulo propio y no en `recordings.rs` porque ese modulo lo comparten varias piezas y no se edita a lo bruto.
 
 ## Riesgos
 

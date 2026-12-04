@@ -96,8 +96,10 @@ El flujo: una interface declara un contrato → la política **forma** el grant 
 
 - `crates/octopus-tool-registry/src/schema_narrowing.rs` (`args_schema_narrows`) -> `rust-core/src/tool_policy.rs`.
 - `crates/octopus-ledger-store/src/durable_ledger.rs` (`try_append`) -> `rust-core/src/delegate.rs`.
-- `crates/octopus-policy/src/lib.rs` (`ArtifactAccess`) -> `rust-core/src/tool_policy.rs`.
+- `crates/octopus-policy/src/lib.rs` (`ArtifactAccess`, `masked_by_verbs`) -> `rust-core/src/acceso_artefacto.rs`.
 - `crates/octopus-verifiers/src/lib.rs` (`pin_verifier_package`) -> `rust-core/src/script_sandbox.rs`.
+
+**Puerto aplicado (2026-12-04).** La combinacion de permisos sobre artefactos ya esta dentro: `rust-core/src/acceso_artefacto.rs` (modulo nuevo, declarado en `rust-core/src/lib.rs`), commit `a9b4b84`, 10/10 tests en verde en crate aislado. Lo que se porta del upstream es la parte que de verdad faltaba en el daemon: la **interseccion** de dos accesos (combinar solo puede reducir: un permiso que falta en uno falta en el resultado) y el **enmascarado por techo** (un derecho que el techo no admite se elimina aunque el ambito lo autorizara; el mas estrecho gana y ampliar es imposible), mas el valor por defecto con criterio (enlazar un artefacto como contexto concede leer y nada mas) y el `ConjuntoVerbos` con interseccion, resta y comparacion de subconjuntos. El crate real `rust-core` lo compila el root: en este nodo (2 CPU, 3 GB sin swap) compilarlo tumba el proceso por OOM.
 
 ## Riesgos
 

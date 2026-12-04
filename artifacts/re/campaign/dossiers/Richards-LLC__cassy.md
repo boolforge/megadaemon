@@ -47,7 +47,7 @@ Lo mas notable para MegaDaemon esta en los ficheros de auditoria de gates: cas-c
 - **Puerto directo:** `cas-cli/src/gates/declarations.rs` (`GateDeclaration`) -> `rust-core/src/board.rs`.
 - **Puerto directo:** `cas-cli/src/gates/mod.rs` (`ApprovalPolicy`) -> `rust-core/src/providers.rs`.
 - **Puerto directo:** `cas-cli/src/gates/facts.rs` (`record_refusal`) -> `rust-core/src/historial_rechazos.rs`.
-- **Puerto materializado (2026-12-04)**: la pieza vive en `rust-core/src/historial_rechazos.rs`, con 10 tests propios, en el commit 6ed8c0b. Va en un modulo propio y no en `gates.rs` porque ese modulo lo comparten varias piezas del gate y no se edita a lo bruto.
+- **Puerto aplicado (2026-12-04)**: la pieza vive en `rust-core/src/historial_rechazos.rs`, con 10 tests propios, en el commit 6ed8c0b. Va en un modulo propio y no en `gates.rs` porque ese modulo lo comparten varias piezas del gate y no se edita a lo bruto.
 
 ## Riesgos
 

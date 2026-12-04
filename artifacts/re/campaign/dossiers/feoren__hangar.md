@@ -39,9 +39,10 @@ El frontend tiene una pantalla de cuenta (src/AccountSettings.tsx) con inicio de
 - El **cifrado de extremo a extremo para lo compartido** encaja con `rust-core/src/mesh.rs`: si el movil y el PC comparten notas, tareas o estado del agente, ese trafico va cifrado con acuerdo de claves y firma, y el crate de protocolo separado del de criptografia es la forma de organizarlo. `rust-core/src/secretos.rs` y `signing_vault.rs` son los aliados naturales.
 - La **separacion protocolo/criptografia** como criterio de organizacion encaja con `rust-core/src/protocol_acp/`, que ya separa sesion, transporte, permisos y updates: la misma idea aplicada a la parte de reparto de tareas.
 
-- **Puerto directo:** `src-tauri/src/claims.rs` (`Overlap`) -> `rust-core/src/delegate.rs`.
+- **Puerto directo:** `src-tauri/src/claims.rs` (`Overlap`) -> `rust-core/src/solape_ficheros.rs`.
 - **Puerto directo:** `crates/hangar-team-protocol/src/lib.rs` (`ENVELOPE_VERSION`) -> `rust-core/src/service_identity.rs`.
 - **Puerto directo:** `src/ActivityCalendar.tsx` (`ActivityCalendar`) -> `rust-core/src/webui.rs`.
+- **Puerto aplicado (2026-12-04)**: la pieza vive en `rust-core/src/solape_ficheros.rs`, con 6 tests propios, en el commit 3d5076b. Va en un modulo propio y no en `delegate.rs` porque ese modulo lo comparten varias piezas y no se edita a lo bruto.
 
 ## Riesgos
 

@@ -39,9 +39,10 @@ El resto de la arquitectura es la de un motor de memoria con varias capas: una b
 - El **criterio de puerta con umbral minimo medido** es el modelo para las dependencias de MegaDaemon: si el motor de re (re_engine.rs, re_decompilers.rs) se apoya en un motor externo para una garantia concreta, deberia existir una prueba que mida esa garantia y un umbral escrito, de modo que la dependencia se pueda retirar si deja de aportar.
 - El **invariante de no bloquear durante una operacion pesada** encaja con el reindexado del daemon: el daemon reindexa el movil mientras el agente consulta (app_intel.rs, apk_inventory.rs, sqlite_mitm.rs). La regla de que la p95 de consulta se mantenga por debajo de un numero mientras se reconstruye el indice es la que evita que el daemon se cuelgue en el movil.
 
-- **Puerto directo:** `src/handlers/accept_provenance.rs` (`resolve_from_headers`) -> `rust-core/src/credenciales.rs`.
+- **Puerto directo:** `src/handlers/accept_provenance.rs` (`resolve_from_headers`) -> `rust-core/src/procedencia_acceso.rs`.
 - **Puerto directo:** `src/cli/model_attest.rs` (`enroll_signable_bytes`) -> `rust-core/src/signing_vault.rs`.
 - **Puerto directo:** `src/handlers/memories.rs` (`get_memory`) -> `rust-core/src/store_manager.rs`.
+- **Puerto aplicado (2026-12-04)**: la pieza vive en `rust-core/src/procedencia_acceso.rs`, con 8 tests propios, en el commit 3d5076b. Va en un modulo propio y no en `api_key.rs` porque ese modulo lo comparten varias piezas y no se edita a lo bruto.
 
 ## Riesgos
 

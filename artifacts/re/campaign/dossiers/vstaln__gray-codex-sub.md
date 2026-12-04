@@ -41,9 +41,9 @@ Rust puro, 36 ficheros, dependencias mínimas (`Cargo.toml` con lo justo). `plug
 
 **Puerto directo:** `src/plan/store.rs` (`PoolView`, `mutate_pool`, `has_plan_pool`) -> `rust-core/src/delegate.rs` (pool de cuentas con vista y mutación controlada).
 
-**Ya está en código:** `rust-core/src/sesiones_aparcadas.rs` (commit `ed5cc41`), 6 tests propios en verde (crate aislado); destino `rust-core/src/subagentes.rs`. Sesiones reutilizables: encaje estricto (cuenta, superficie, modelo, esfuerzo) y una sesion aparcada solo se reanuda con la respuesta pura de su llamada.
+**Puerto aplicado:** `rust-core/src/sesiones_aparcadas.rs` (commit `ed5cc41`), 6 tests propios en verde (crate aislado); destino `rust-core/src/subagentes.rs`. Sesiones reutilizables: encaje estricto (cuenta, superficie, modelo, esfuerzo) y una sesion aparcada solo se reanuda con la respuesta pura de su llamada.
 
-**Ya está en código:** `rust-core/src/sesiones_aparcadas.rs` (commit `ed5cc41`), 6 tests propios en verde (crate aislado); destino `rust-core/src/subagentes.rs`. sesiones reutilizables con encaje estricto y llamada aparcada
+**Puerto aplicado:** `rust-core/src/sesiones_aparcadas.rs` (commit `ed5cc41`), 6 tests propios en verde (crate aislado); destino `rust-core/src/subagentes.rs`. sesiones reutilizables con encaje estricto y llamada aparcada
 
 ## Riesgos
 - **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`).

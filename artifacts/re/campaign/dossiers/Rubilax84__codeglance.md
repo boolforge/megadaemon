@@ -34,9 +34,9 @@ Módulos en `src/`: `repo/` (descubrimiento de repos y worktrees), `outline/` (c
 
 **Puerto directo:** `src/recall/mod.rs` (`Recall`, `search_sessions`, `session_dir`) -> `rust-core/src/compaction_epoch.rs` (recuperar la sesión anterior tras una compactación).
 
-**Ya está en código:** `rust-core/src/lectura_guardada.rs` (commit `ed5cc41`), 11 tests propios en verde (crate aislado); destino `rust-core/src/hooks_bridge.rs`. Guard de lectura: el hook puede negar la lectura de un fichero largo de una vez y dice cual es el camino corto (rango de lineas o indice).
+**Puerto aplicado:** `rust-core/src/lectura_guardada.rs` (commit `ed5cc41`), 11 tests propios en verde (crate aislado); destino `rust-core/src/hooks_bridge.rs`. Guard de lectura: el hook puede negar la lectura de un fichero largo de una vez y dice cual es el camino corto (rango de lineas o indice).
 
-**Ya está en código:** `rust-core/src/lectura_guardada.rs` (commit `ed5cc41`), 11 tests propios en verde (crate aislado); destino `rust-core/src/hooks_bridge.rs`. guard de lectura: no tragarse un fichero largo de una vez
+**Puerto aplicado:** `rust-core/src/lectura_guardada.rs` (commit `ed5cc41`), 11 tests propios en verde (crate aislado); destino `rust-core/src/hooks_bridge.rs`. guard de lectura: no tragarse un fichero largo de una vez
 
 ## Riesgos
 - **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`). La parte de Core ML es específica de macOS y se sustituye por el indexador léxico.
