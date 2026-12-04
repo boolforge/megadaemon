@@ -35,35 +35,30 @@ def api(url):
 
 
 def get_tree(owner, repo):
+    """Arbol recursivo del repo en su RAMA POR DEFECTO.
+
+    La cache se indexa por repo, pero el arbol depende de la rama: si la cache
+    guarda el arbol de una rama secundaria (main en un repo cuyo default es
+    v2-dev), las rutas que SI existen dan por rotas y las que no existen dan
+    por buenas. Por eso el cache guarda la rama y se invalida cuando la rama
+    por defecto de la API no coincide.
+    """
     cache = os.path.join(META, '%s_%s.tree.json' % (owner, repo))
+    rama_api = rama_por_defecto(owner, repo)
     if os.path.exists(cache):
         try:
             d = json.load(open(cache, encoding='utf-8'))
-            if d.get('tree'):
+            if d.get('tree') and d.get('branch') == rama_api:
                 return set(x.get('path', '') for x in d['tree'])
         except Exception:
             pass
-    meta = os.path.join(META, '%s_%s.json' % (owner, repo))
-    branch = None
-    if os.path.exists(meta):
-        try:
-            branch = json.load(open(meta, encoding='utf-8')).get('default_branch')
-        except Exception:
-            branch = None
-    if not branch:
-        try:
-            branch = api('https://api.github.com/repos/%s/%s' % (owner, repo)).get('default_branch')
-        except Exception:
-            branch = None
-    if not branch:
-        branch = 'main'
-    url = 'https://api.github.com/repos/%s/%s/git/trees/%s?recursive=1' % (owner, repo, branch)
+    url = 'https://api.github.com/repos/%s/%s/git/trees/%s?recursive=1' % (owner, repo, rama_api)
     for _ in range(3):
         try:
             d = api(url)
             if 'tree' in d:
                 json.dump({'sha': d.get('sha'), 'url': d.get('url'), 'tree': d.get('tree'),
-                           'truncated': d.get('truncated')},
+                           'truncated': d.get('truncated'), 'branch': rama_api},
                           open(cache, 'w', encoding='utf-8'), ensure_ascii=False)
                 return set(x.get('path', '') for x in d['tree'])
         except urllib.error.HTTPError as e:
@@ -75,6 +70,23 @@ def get_tree(owner, repo):
         except Exception:
             time.sleep(1)
     return set()
+
+
+def rama_por_defecto(owner, repo):
+    """La rama por defecto REAL segun la API (no un 'main' supuesto)."""
+    meta = os.path.join(META, '%s_%s.json' % (owner, repo))
+    rama = None
+    if os.path.exists(meta):
+        try:
+            rama = json.load(open(meta, encoding='utf-8')).get('default_branch')
+        except Exception:
+            rama = None
+    if rama:
+        return rama
+    try:
+        return api('https://api.github.com/repos/%s/%s' % (owner, repo)).get('default_branch') or 'main'
+    except Exception:
+        return 'main'
 
 
 def main():
