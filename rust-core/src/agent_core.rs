@@ -1446,6 +1446,16 @@ fn ahora_ms() -> u64 {
         .unwrap_or(0)
 }
 
+/// The sequence number of the runs of this process.
+///
+/// MEASURED (2026-12-04, CI): two runs saved in the SAME millisecond had the
+/// same id and one overwrote the other; with the counter the id is unique.
+fn secuencia_run() -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static N: AtomicU64 = AtomicU64::new(0);
+    N.fetch_add(1, Ordering::Relaxed)
+}
+
 /// Saves a run: the OBJECTIVE, the plan and the OUTPUTS of every task.
 ///
 /// MEASURED (2026-12-04, el jefe): "ni muestra salidas ni las guarda".  The
@@ -1457,7 +1467,7 @@ pub fn guardar_run(goal: &str, p: &Plan, results: &[Value]) -> String {
     if std::fs::create_dir_all(&dir).is_err() {
         return String::new();
     }
-    let id = format!("run-{}", ahora_ms());
+    let id = format!("run-{}-{:06}", ahora_ms(), secuencia_run());
     let tareas: Vec<Value> = p
         .tasks
         .iter()
