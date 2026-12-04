@@ -75,13 +75,19 @@ is pending for MegaDaemon.  It is imperative:
   `account_name` in `raw_contacts`) and the names are resolved when a
   conversation is READ.  NEXT: the import on the phone and the verification of
   the view with the real conversations.
-- **A23** open - Signal and its forks (Molly `im.molly.app` is installed on the
-  phone; Signal is not): their `signal.db` is SQLCipher-encrypted and the
-  passphrase is `pref_database_encrypted_secret` of
-  `shared_prefs/MasterKeys.xml`, wrapped by a key of the AndroidKeyStore.
-  NEXT: an extractor that reports the state honestly and reads the database when
-  the key is available (a `sqlcipher` binary on the device), in
-  `/workspace/scratch/signal`.
+- **A23** doing - Signal and its forks (Molly `im.molly.app` is installed on the
+  phone; Signal is not).  MEASURED (2026-12-04, the phone): their `signal.db`
+  is SQLCipher-encrypted and the passphrase is
+  `pref_database_encrypted_secret` of `shared_prefs/im.molly.app.xml`, wrapped
+  by a key of the AndroidKeyStore (`MasterKeys.xml` holds `master_secret` and
+  `encryption_iv`); a key of the TEE cannot be exported, so nothing is
+  decrypted and nothing is invented.  The extractor
+  (`rust-core/src/signal_extract.rs`, tools `signal_estado` and `signal_sync`)
+  reads the database when it is plain SQLite and reports `encrypted` with the
+  reason when it is not.  Molly has the setting **Data at rest > Database
+  encryption**: with it off the database is plain and MegaDaemon reads it.
+  NEXT: the owner turns that setting off (or a `sqlcipher` binary with the
+  passphrase), then `signal_sync` and the names of the contacts.
 - **A15** open - The conversations of ChatGPT, Gemini, MiniMax, Perplexity,
   Grok, Mistral (Vibe), Copilot and Poe do not show up either.  MEASURED on the
   phone (2026-12-04): `sync_conversations` answers 0 conversations for chatgpt,

@@ -45,6 +45,10 @@ pub mod attachments;
 // the id of the other party; the contacts of the phone are imported and
 // their names are resolved when a conversation is read.
 pub mod contacts;
+// MEASURED (2026-12-04, the boss): Signal and Molly have to show the names
+// too.  The extractor reads their database when it is plain SQLite and
+// reports the encryption (SQLCipher) honestly when it is not.
+pub mod signal_extract;
 pub mod key_admission;
 pub mod memory_admission;
 pub mod aegis;

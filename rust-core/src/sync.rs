@@ -866,6 +866,19 @@ pub fn tool_definitions() -> Value {
             }
         },
         {
+            "name": "signal_estado",
+            "description": "What the device has of Signal and of its forks (Molly, ...): which of them are installed, where their database is, how big it is and whether it is encrypted, without any secret. The clients that are not in the list are discovered by their database.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "signal_sync",
+            "description": "Reads the conversations of Signal and of its forks from the device when their database is plain SQLite and puts them into the conversation store, with the phone of the other party so the contacts give its name. An encrypted database (SQLCipher) is reported as it is: nothing is invented. The first import reads the newest messages of every thread; the next ones only what is newer than the cursor of that thread. The text is stored as it is, without translating it.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "max_messages": { "type": "integer", "default": crate::signal_extract::NEWEST_PER_CHAT, "description": "The newest messages read per thread in the first import (and the cap of new messages per run afterwards)." } }
+            }
+        },
+        {
             "name": "contacts_status",
             "description": "What the device has of the contacts (the providers of Android) and what the store of MegaDaemon holds, without any secret.",
             "inputSchema": { "type": "object", "properties": {} }
@@ -951,6 +964,12 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         "telegram_estado" => Some(crate::telegram_extract::estado()),
         "telegram_sync" => Some(crate::telegram_extract::extraer(if n("max_messages") == 0 {
             crate::telegram_extract::NEWEST_PER_CHAT
+        } else {
+            n("max_messages")
+        })),
+        "signal_estado" => Some(crate::signal_extract::estado()),
+        "signal_sync" => Some(crate::signal_extract::extraer(if n("max_messages") == 0 {
+            crate::signal_extract::NEWEST_PER_CHAT
         } else {
             n("max_messages")
         })),

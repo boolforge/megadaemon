@@ -281,6 +281,28 @@ lower case.
 | Telegram and its forks | the name the owner saved in the app (`user_contacts_v7`: `fname` + `sname`), then `users.name` (`first;;;last`); `peer_phone` from `user_phones_v7` joined by `key` | the name of the contact when the title is an id or the raw name |
 | Signal, Molly and the rest | `peer_phone` when the app knows it | the name of the contact |
 
+### Signal and its forks (Molly)
+
+`rust-core/src/signal_extract.rs` discovers every package of the device with a
+`databases/signal.db` (the official client, `im.molly.app`, `org.mollyim.molly`,
+`org.mollyim.mollytester` and the forks that nobody knew) and reads the
+messages, the threads and the recipients when the database is plain SQLite.
+
+MEASURED (2026-12-04, the phone): Molly keeps `signal.db` **encrypted with
+SQLCipher** (its first 16 bytes are not the magic of SQLite). The passphrase is
+`pref_database_encrypted_secret` of `shared_prefs/im.molly.app.xml`, wrapped by
+a key of the AndroidKeyStore (`shared_prefs/MasterKeys.xml` holds
+`master_secret` and `encryption_iv`), and a key of the TEE cannot be exported:
+the daemon does not decrypt it and does not invent anything, it reports
+`encrypted` with the reason. The owner has the switch that makes it readable:
+Molly has the setting **Data at rest > Database encryption**; with it off the
+database is plain SQLite.
+
+| Tool | What it does |
+|---|---|
+| `signal_estado` | which clients are installed, where their database is and whether it is encrypted |
+| `signal_sync` | reads the conversations of every client whose database can be read (the newest messages per thread the first time, then only what is newer than the cursor) |
+
 The title is replaced ONLY when the stored one is a handle (a number, a JID, an
 id or the raw `first;;;last`); a real name is never overwritten. The raw handle
 stays in `handle` and the contact in `contact`, so the UI paints the name and,
