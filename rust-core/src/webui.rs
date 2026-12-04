@@ -211,6 +211,7 @@ fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
         ("GET", "/api/v2/alerts", t("routes.get.api.v2.alerts")),
         ("GET", "/api/v2/re", t("routes.get.api.v2.re")),
         ("GET", "/api/v2/agentic", t("routes.get.api.v2.agentic")),
+        ("GET", "/api/v2/agent-runs", t("routes.get.api.v2.agent-runs")),
         ("POST", "/api/v2/secretos", t("routes.post.api.v2.secretos")),
         ("POST", "/api/v2/trabajos", t("routes.post.api.v2.trabajos")),
         ("GET", "/api/v2/trabajos", t("routes.get.api.v2.trabajos")),
