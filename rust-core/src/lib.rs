@@ -159,6 +159,7 @@ pub mod format_oracle;
 pub mod freezer;
 pub mod frida_dbi;
 pub mod frida_hooks;
+pub mod fusion_rrf;
 pub mod gasto_datos;
 pub mod gates;
 pub mod ghidra;
