@@ -79,7 +79,7 @@ Un workspace de terminal para agentes de codificacion (Claude Code, opencode) en
 **Puerto directo:**
 
 - `apps/native/src/agents.rs` (`agents`) -> `rust-core/src/subagentes.rs`.
-- `apps/native/src/bin/wings-plugin-worker.rs` (`plugin-worker`) -> `rust-core/src/plugin_data.rs`.
+- `apps/native/src/bin/wings-plugin-worker.rs` (`main`) -> `rust-core/src/plugin_data.rs`.
 - `apps/native/src/actions.rs` (`actions`) -> `rust-core/src/coordination.rs`.
 - `apps/native/src/diff/comments.rs` (`comments`) -> `rust-core/src/board.rs`.
 

@@ -90,10 +90,10 @@ Un gateway de IA autoalojado en Rust: cualquier CLI de codificacion (Claude Code
 
 **Puerto directo:**
 
-- `crates/provider-capabilities-rs/src/api.rs` (`api`) -> `rust-core/src/provider_catalog.rs`.
-- `crates/gateway-model-resolver-rs/src/lib.rs` (`resolver`) -> `rust-core/src/llm_gateway.rs`.
-- `src/rtk_compression.rs` (`rtk_compression`) -> `rust-core/src/contexto.rs`.
-- `src/quota_antigravity.rs` (`quota_antigravity`) -> `rust-core/src/quota_guard.rs`.
+- `crates/provider-capabilities-rs/src/api.rs` (`model_capabilities`) -> `rust-core/src/provider_catalog.rs`.
+- `crates/gateway-model-resolver-rs/src/port.rs` (`resolve_provider_alias`) -> `rust-core/src/llm_gateway.rs`.
+- `src/rtk_compression.rs` (`compress`) -> `rust-core/src/contexto.rs`.
+- `src/quota_antigravity.rs` (`CACHE_TTL`) -> `rust-core/src/quota_guard.rs`.
 
 ## Riesgos
 

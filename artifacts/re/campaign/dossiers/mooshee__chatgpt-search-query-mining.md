@@ -68,8 +68,8 @@ Una skill de agente (para Codex y otros hosts que consumen Agent Skills) que con
 **Puerto directo:**
 
 - `src/main.rs` (`query-miner`) -> `rust-core/src/agent_mejora.rs`.
-- `skills/chatgpt-query-research/SKILL.md` (`SKILL`) -> `rust-core/src/skills.rs`.
-- `skills/chatgpt-query-research/agents/openai.yaml` (`openai.yaml`) -> `rust-core/src/delegate.rs`.
+- `skills/chatgpt-query-research/SKILL.md` (`chatgpt-query-research`) -> `rust-core/src/skills.rs`.
+- `skills/chatgpt-query-research/agents/openai.yaml` (`display_name`) -> `rust-core/src/delegate.rs`.
 
 ## Riesgos
 

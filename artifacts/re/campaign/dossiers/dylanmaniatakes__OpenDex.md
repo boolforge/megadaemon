@@ -76,8 +76,8 @@ Un espacio de trabajo de escritorio para chatear con modelos y trabajar sobre pr
 **Puerto directo:**
 
 - `src/context.rs` (`context`) -> `rust-core/src/agent_loop.rs`.
-- `src/providers/wire.rs` (`wire`) -> `rust-core/src/provider_catalog.rs`.
-- `src/workspace_bridge.rs` (`workspace_bridge`) -> `rust-core/src/coordination.rs`.
+- `src/providers/wire.rs` (`completion_message`) -> `rust-core/src/provider_catalog.rs`.
+- `src/workspace_bridge.rs` (`Bridge`) -> `rust-core/src/coordination.rs`.
 - `src/backup.rs` (`backup`) -> `rust-core/src/state_dir.rs`.
 
 ## Riesgos

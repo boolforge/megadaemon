@@ -80,8 +80,8 @@ Un lector de noticias de IA de fuentes oficiales, con Vue 3 en el front y un bac
 
 - `crates/news-core/src/lib.rs` (`lib`) -> `crates/gates/`.
 - `scripts/check_coverage.py` (`check_coverage`) -> `crates/gates/`.
-- `crates/news-server/src/lib.rs` (`lib`) -> `rust-core/src/cockpit_server.rs`.
-- `crates/news-core/tests/wasm-smoke.mjs` (`wasm-smoke`) -> `crates/gates/`.
+- `crates/news-server/src/lib.rs` (`LEASE_MS`) -> `rust-core/src/cockpit_server.rs`.
+- `crates/news-core/tests/wasm-smoke.mjs` (`normalize`) -> `crates/gates/`.
 
 ## Riesgos
 

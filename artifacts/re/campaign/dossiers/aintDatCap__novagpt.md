@@ -77,8 +77,8 @@ Un servidor MCP en Rust que conecta ChatGPT con los ficheros, repositorios Git y
 
 - `.agents/skills/rust-api-design/references/api-guidelines-checklist.md` (`api-guidelines-checklist`) -> `crates/gates/`.
 - `.agents/skills/rust-style-clippy/references/clippy-lint-policy.md` (`clippy-lint-policy`) -> `crates/gates/`.
-- `.agents/skills/security-audit/MEMORY-SAFETY-AND-BINARY.md` (`MEMORY-SAFETY-AND-BINARY`) -> `rust-core/src/re_engine.rs`.
-- `scripts/check_codex_curation.py` (`check_codex_curation`) -> `crates/gates/`.
+- `.agents/skills/security-audit/MEMORY-SAFETY-AND-BINARY.md` (`Validation rules`) -> `rust-core/src/re_engine.rs`.
+- `script/dev.py` (`Runner`) -> `rust-core/src/supervisor.rs`.
 
 ## Riesgos
 

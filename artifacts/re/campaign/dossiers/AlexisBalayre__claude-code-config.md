@@ -87,8 +87,8 @@ Una configuracion completa de Claude Code que se copia en cualquier repo: reglas
 
 **Puerto directo:**
 
-- `.claude/hooks/commands/` (`hooks`) -> `crates/gates/`.
-- `.claude/project.env` (`project.env`) -> `rust-core/src/config_efectiva.rs`.
+- `.claude/hooks/commands/gate-lock.md` (`gate-lock`) -> `crates/gates/`.
+- `.claude/project.env` (`SOURCE_EXTENSIONS`) -> `rust-core/src/config_efectiva.rs`.
 - `.claude/agents/review-validator.md` (`review-validator`) -> `rust-core/src/agent_mejora.rs`.
 - `tools/hooks-rs/src/statusline.rs` (`statusline`) -> `rust-core/src/cockpit_server.rs`.
 

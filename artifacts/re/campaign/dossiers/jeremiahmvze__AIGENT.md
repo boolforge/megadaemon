@@ -72,7 +72,7 @@ Un lanzador pequeño (y auto-declarado como vibe-coded) para macOS y Windows que
 **Puerto directo:**
 
 - `Sources/AIGENT/Profiles.swift` (`Profiles`) -> `rust-core/src/state_dir.rs`.
-- `windows/src/core.rs` (`core`) -> `rust-core/src/antigravity_sessions.rs`.
+- `windows/src/core.rs` (`defaults_for`) -> `rust-core/src/antigravity_sessions.rs`.
 - `Sources/AIGENT/Views.swift` (`Views`) -> `rust-core/src/cockpit_server.rs`.
 
 ## Riesgos

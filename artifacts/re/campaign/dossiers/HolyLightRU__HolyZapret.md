@@ -76,9 +76,9 @@ Un lanzador de Windows para eludir bloqueos de internet (Discord, YouTube, Teleg
 **Puerto directo:**
 
 - `launcher/rayoflight/src/flows/store.rs` (`store`) -> `rust-core/src/delegate.rs`.
-- `launcher/rayoflight/src/bgcheck.rs` (`bgcheck`) -> `rust-core/src/quota_guard.rs`.
+- `launcher/rayoflight/src/bgcheck.rs` (`hello`) -> `rust-core/src/quota_guard.rs`.
 - `launcher/rayoflight/src/sim.rs` (`sim`) -> `crates/gates/`.
-- `launcher/rayoflight/src/flows/confirm.rs` (`confirm`) -> `rust-core/src/agent_motor.rs`.
+- `launcher/rayoflight/src/flows/confirm.rs` (`Verdict`) -> `rust-core/src/agent_motor.rs`.
 
 ## Riesgos
 
