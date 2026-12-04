@@ -96,6 +96,7 @@ pub mod brightness;
 pub mod brillo_events;
 pub mod bundle;
 pub mod bus_ejecutor;
+pub mod buzon_hooks;
 pub mod cache_keepalive;
 pub mod cache_prompt;
 pub mod call_recorder;

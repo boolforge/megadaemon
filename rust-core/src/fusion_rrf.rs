@@ -88,8 +88,6 @@ const NIVEL_ALTO: f32 = 0.35;
 const NIVEL_MEDIO: f32 = 0.20;
 /// Nivel bajo de peso.
 const NIVEL_BAJO: f32 = 0.08;
-/// Nivel nulo de peso.
-const NIVEL_CERO: f32 = 0.00;
 
 impl Pesos {
     /// Pesos por defecto para un tipo de consulta, ya normalizados.
