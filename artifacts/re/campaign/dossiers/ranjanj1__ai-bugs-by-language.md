@@ -39,6 +39,8 @@ Rust para el runner y el scorer (`tools/`), y el resto del repo es el corpus: `t
 
 **Puerto directo:** `TASKS.sha256` (digest del banco de tareas) -> `crates/gates/src/arnes.rs` (fijar el banco con hash para que las preguntas no cambien después).
 
+**Ya está en código:** `rust-core/src/incertidumbre.rs` (commit `10fa21e`), 7 tests propios en verde (crate aislado); destino `crates/gates/src/medir.rs`. El gate mide con intervalo: bootstrap por tareas re-muestreadas, cuantiles 2,5 % y 97,5 %, y la diferencia entre dos grupos con las MISMAS tareas re-muestreadas.
+
 ## Riesgos
 - **Licencia MIT** (dato de cabecera): puerto directo del código, con la atribución en el aviso de licencias del daemon (`docs/ACP_VENDOR_LICENSE.md`). El `LICENSE` de la raíz es MIT; la API de GitHub devuelve NOASSERTION porque no detecta el SPDX.
 - **Un solo modelo, una sola configuración y un solo día**: 216 programas con Claude Haiku 5.5 y esfuerzo alto. Los intervalos son anchos (0 %–33 %) y las conclusiones **no generalizan** a otros modelos, esfuerzo o tareas. Lerlo como evidencia puntual, no como verdad.
