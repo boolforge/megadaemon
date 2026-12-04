@@ -149,7 +149,7 @@ pub mod judge_steps;
 pub mod kind_proveedor;
 pub mod lease_tarea;
 pub mod ledger_peticiones;
-pub mod acceso_artefacto;
+pub mod artifact_access;
 pub mod deobf;
 pub mod deobfuscate;
 pub mod device_inventory;
