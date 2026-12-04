@@ -565,8 +565,9 @@ mod tests {
             .map(|d| d.as_nanos())
             .unwrap_or(0);
         let base = std::env::temp_dir().join(format!(
-            "md-otorgamiento-{}-{}",
+            "md-otorgamiento-{}-{}-{}",
             std::process::id(),
+            nanos,
             CONTADOR.fetch_add(1, Ordering::SeqCst)
         ));
         let raiz = base.join("raiz");
@@ -774,7 +775,7 @@ mod tests {
 
     #[test]
     fn una_capacidad_de_lectura_no_pide_confirmacion() {
-        let (base, raiz) = escenario();
+        let (base, _raiz) = escenario();
         let mut registro = RegistroOtorgamientos::nuevo();
         assert_eq!(
             registro.pedir_confirmacion("lector", Capacidad::Conversacion, Path::new("nota.txt")),
