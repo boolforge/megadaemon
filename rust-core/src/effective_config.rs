@@ -30,7 +30,8 @@
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// Fichero de configuración canónico.
 pub const FICHERO: &str = "config.json";
@@ -40,49 +41,73 @@ pub fn ruta() -> PathBuf {
     PathBuf::from(format!("{}/{FICHERO}", crate::cockpit_server::state_dir()))
 }
 
-/// Cache del fichero: `(mtime, valor)` para no releer en cada acceso.
-static CACHE: Mutex<Option<(u64, Value)>> = Mutex::new(None);
+/// Cache del fichero: `((mtime, bytes), valor)` para no releer en cada acceso.
+static CACHE: Mutex<Option<((u64, u64), Value)>> = Mutex::new(None);
+
+/// The factory values, built ONCE (`fabrica()`).
+static FABRICA: OnceLock<Value> = OnceLock::new();
+
+/// How many times the factory was built (the tests prove that it is one).
+static FABRICAS_CONSTRUIDAS: AtomicUsize = AtomicUsize::new(0);
+
+/// The EFFECTIVE configuration, cached until the file changes:
+/// `((mtime, bytes), value)`.
+static EFECTIVA: Mutex<Option<((u64, u64), Arc<Value>)>> = Mutex::new(None);
 
 /// **Valores de fábrica** (la configuración documentada).
 ///
 /// Todo lo que el daemon puede ajustar está aquí.  Si algo se puede tocar,
 /// se toca desde aquí: no hay ajustes escondidos en `env::var` sueltos para
 /// lo que el usuario pueda necesitar cambiar.
+/// The factory values (a clone: the caller owns it).
 pub fn por_defecto() -> Value {
-    // MEASURED (2026-12-04, the boss: the knobs have to grow a lot): one
-    // function per section, assembled here.  A single json! with thousands
-    // of keys would blow the recursion limit of the compiler.
-    let mut v = json!({});
-    for (nombre, seccion) in [
-        ("general", seccion_general()),
-        ("tuning", seccion_tuning()),
-        ("seguridad", seccion_seguridad()),
-        ("instrumentacion_agy", seccion_instrumentacion_agy()),
-        ("auto_update", seccion_auto_update()),
-        ("energia", seccion_energia()),
-        ("proveedores", seccion_proveedores()),
-        ("cuota", seccion_cuota()),
-        ("agente", seccion_agente()),
-        ("delegacion", seccion_delegacion()),
-        ("auto_mejora", seccion_auto_mejora()),
-        ("cola", seccion_cola()),
-        ("conversations", seccion_conversations()),
-        ("drive", seccion_drive()),
-        ("re", seccion_re()),
-        ("tunel", seccion_tunel()),
-        ("ui", seccion_ui()),
-        ("red", seccion_red()),
-        ("protocolos", seccion_protocolos()),
-        ("modelos", seccion_modelos()),
-        ("forense", seccion_forense()),
-        ("movil", seccion_movil()),
-        ("sistema", seccion_sistema()),
-        ("datos", seccion_datos()),
-        ("backups", seccion_backups()),
-    ] {
-        v[nombre] = seccion;
-    }
-    v
+    fabrica().clone()
+}
+
+/// The factory values, built ONCE and shared.
+///
+/// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): every read
+/// of a knob rebuilt the WHOLE factory (every section) and merged the file;
+/// with thousands of knobs that is milliseconds per read.  It is built once.
+fn fabrica() -> &'static Value {
+    FABRICA.get_or_init(|| {
+        FABRICAS_CONSTRUIDAS.fetch_add(1, Ordering::Relaxed);
+
+        // MEASURED (2026-12-04, the boss: the knobs have to grow a lot): one
+        // function per section, assembled here.  A single json! with thousands
+        // of keys would blow the recursion limit of the compiler.
+        let mut v = json!({});
+        for (nombre, seccion) in [
+            ("general", seccion_general()),
+            ("tuning", seccion_tuning()),
+            ("seguridad", seccion_seguridad()),
+            ("instrumentacion_agy", seccion_instrumentacion_agy()),
+            ("auto_update", seccion_auto_update()),
+            ("energia", seccion_energia()),
+            ("proveedores", seccion_proveedores()),
+            ("cuota", seccion_cuota()),
+            ("agente", seccion_agente()),
+            ("delegacion", seccion_delegacion()),
+            ("auto_mejora", seccion_auto_mejora()),
+            ("cola", seccion_cola()),
+            ("conversations", seccion_conversations()),
+            ("drive", seccion_drive()),
+            ("re", seccion_re()),
+            ("tunel", seccion_tunel()),
+            ("ui", seccion_ui()),
+            ("red", seccion_red()),
+            ("protocolos", seccion_protocolos()),
+            ("modelos", seccion_modelos()),
+            ("forense", seccion_forense()),
+            ("movil", seccion_movil()),
+            ("sistema", seccion_sistema()),
+            ("datos", seccion_datos()),
+            ("backups", seccion_backups()),
+        ] {
+            v[nombre] = seccion;
+        }
+        v
+    })
 }
 
 /// The factory values of the section `red`.
@@ -769,16 +794,12 @@ fn leer_fichero() -> Value {
     let Ok(meta) = std::fs::metadata(&ruta) else {
         return json!({});
     };
-    let mtime = meta
-        .modified()
-        .ok()
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    // Cache: si el mtime no ha cambiado, no se relee.
+    // The key of the cache is (mtime, size): an edit inside the same second
+    // that changes the size is seen too.
+    let clave = (mtime_de(&meta), meta.len());
     if let Ok(c) = CACHE.lock() {
-        if let Some((t, v)) = c.as_ref() {
-            if *t == mtime {
+        if let Some((k, v)) = c.as_ref() {
+            if *k == clave {
                 return v.clone();
             }
         }
@@ -791,9 +812,18 @@ fn leer_fichero() -> Value {
         o.remove("$esquema");
     }
     if let Ok(mut c) = CACHE.lock() {
-        *c = Some((mtime, v.clone()));
+        *c = Some((clave, v.clone()));
     }
     v
+}
+
+/// The mtime of a file in seconds (0 when it cannot be known).
+fn mtime_de(meta: &std::fs::Metadata) -> u64 {
+    meta.modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 /// **Configuración efectiva**: fábrica + fichero + entorno.
@@ -801,11 +831,39 @@ fn leer_fichero() -> Value {
 /// El entorno gana sólo en las claves que tienen equivalente documentado
 /// (puerto, intervalo, umbrales...).  El resto sale del fichero.
 pub fn leer() -> Value {
-    let mut cfg = por_defecto();
+    (*efectiva()).clone()
+}
+
+/// The EFFECTIVE configuration, shared (cheap: an `Arc`).
+///
+/// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): every read
+/// of a knob rebuilt the whole factory and merged the file; with thousands of
+/// knobs that is milliseconds per read.  It is cached until the file changes
+/// (or `escribir` invalidates it).
+fn efectiva() -> Arc<Value> {
+    let clave = clave_fichero();
+    let mut g = EFECTIVA.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some((k, v)) = g.as_ref() {
+        if *k == clave {
+            return v.clone();
+        }
+    }
+    let mut cfg = fabrica().clone();
     let fichero = leer_fichero();
     fusionar(&mut cfg, &fichero);
     aplicar_entorno(&mut cfg);
-    cfg
+    let arco = Arc::new(cfg);
+    *g = Some((clave, arco.clone()));
+    arco
+}
+
+/// The key of the file of configuration: `(mtime, size)`; `(0, 0)` when it
+/// does not exist.
+fn clave_fichero() -> (u64, u64) {
+    match std::fs::metadata(ruta()) {
+        Ok(meta) => (mtime_de(&meta), meta.len()),
+        Err(_) => (0, 0),
+    }
 }
 
 /// Aplica las variables de entorno sobre la configuración (capa de arranque).
@@ -970,6 +1028,9 @@ pub fn escribir(cambios: &Value) -> Result<Value, String> {
     if let Ok(mut c) = CACHE.lock() {
         *c = None;
     }
+    if let Ok(mut c) = EFECTIVA.lock() {
+        *c = None;
+    }
     Ok(leer())
 }
 
@@ -980,8 +1041,8 @@ pub fn escribir(cambios: &Value) -> Result<Value, String> {
 /// these getters was stuck at its default, in other words, the whole dotted
 /// access of the configuration engine did not work.  Now the path is split.
 pub fn valor(ruta: &str) -> Option<Value> {
-    let cfg = leer();
-    let mut cur = &cfg;
+    let cfg = efectiva();
+    let mut cur = &*cfg;
     for p in ruta.split('.') {
         cur = cur.get(p)?;
     }
@@ -1253,5 +1314,28 @@ mod tests {
     #[test]
     fn los_umbrales_por_defecto_son_validos() {
         assert!(validar(&json!({})).is_ok());
+    }
+
+    #[test]
+    fn la_fabrica_se_construye_una_sola_vez() {
+        // MEASURED (2026-12-04): every read of a knob rebuilt the whole
+        // factory; with thousands of knobs that is milliseconds per read.
+        let _ = por_defecto();
+        let antes = FABRICAS_CONSTRUIDAS.load(Ordering::Relaxed);
+        for _ in 0..50 {
+            let _ = u64_de("proveedores.timeout_s", 45);
+            let _ = leer();
+        }
+        let despues = FABRICAS_CONSTRUIDAS.load(Ordering::Relaxed);
+        assert_eq!(despues, antes, "the factory was rebuilt on a read");
+        assert!(despues <= 1, "the factory is built once per process");
+    }
+
+    #[test]
+    fn una_escritura_se_ve_en_la_siguiente_lectura() {
+        let _ = escribir(&json!({"general": {"puerto_cockpit": 9191}}));
+        assert_eq!(u64_de("general.puerto_cockpit", 0), 9191);
+        // The file of the test is left as it was.
+        let _ = escribir(&json!({"general": {"puerto_cockpit": 9090}}));
     }
 }
