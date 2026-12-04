@@ -152,10 +152,15 @@ integración**, sin código: son cambios de arquitectura, no arreglos.
 ## 6. Cómo se reproduce este documento
 
 ```
-python3 artifacts/re/campaign/extract_ideas.py   # extrae ideas/riesgos/tomas
-python3 artifacts/re/campaign/sintesis.py         # rutas, temas y licencias
+python3 extract_ideas.py   # extrae ideas/riesgos/tomas  -> ideas.json
+python3 sintesis.py         # rutas, temas y licencias    -> sintesis_datos.json
 ```
 
-Los scripts viven en `artifacts/re/campaign/` (`_extract.py` y
-`sintesis.py`) y no en `tools/`: son herramientas de la campaña, no del
-producto.
+Los dos scripts **no se versionan**: el ratchet de Python
+(`md-gates python`) mide el Python del **producto** y una familia sin
+techo declarado es un error, asi que meterlos en el repo rompia el gate.
+Viven fuera del arbol (en el directorio de trabajo de la campana) y se
+ejecutan sobre `artifacts/re/campaign/dossiers/`.
+
+Los dosieres (.md) si estan versionados: no los cuenta ningun ratchet
+(`lang` y `sintaxis` excluyen `artifacts/`).
