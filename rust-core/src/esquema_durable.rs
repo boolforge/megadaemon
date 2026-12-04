@@ -152,12 +152,12 @@ pub enum SchemaError {
 }
 
 impl SchemaError {
-    /// Motivo legible, en espanol, para la API JSON.
+    /// Readable reason, in English, for the JSON API.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::FutureAbi { .. } => "la fila es de un formato mas nuevo que este daemon",
-            Self::InconsistentTable => "la tabla de campos durables es incoherente",
+            Self::FutureAbi { .. } => "the row has a newer format than this daemon",
+            Self::InconsistentTable => "the durable fields table is inconsistent",
         }
     }
 }

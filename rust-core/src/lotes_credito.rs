@@ -71,12 +71,12 @@ pub enum PlanError {
 }
 
 impl PlanError {
-    /// Motivo legible, en español, para la API JSON.
+    /// Readable reason, in English, for the JSON API.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::NonPositiveAmount => "la cantidad debe ser mayor que cero",
-            Self::MalformedLots => "la lista de lotes no se puede leer",
+            Self::NonPositiveAmount => "the amount must be greater than zero",
+            Self::MalformedLots => "the list of lots cannot be read",
         }
     }
 }
