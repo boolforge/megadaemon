@@ -44,6 +44,14 @@ is pending for MegaDaemon.  It is imperative:
   owner), `nep.timeline.re_telegram` and `app.auriel.realm.nekochat` are
   installed, and the extractor only knows the official package.  NEXT: the
   extractor of the family with the real packages and databases of this phone.
+- **A15** open - The conversations of ChatGPT, Gemini, MiniMax, Perplexity,
+  Grok, Mistral (Vibe), Copilot and Poe do not show up either.  MEASURED on the
+  phone (2026-12-04): `sync_conversations` answers 0 conversations for chatgpt,
+  copilot, gemini, mistral, perplexity and poe (claude 22, deepseek 102 and kimi
+  24 work), and Grok and MiniMax are not even in the list of services; the apps
+  are installed (`ai.mistral.chat`, `ai.perplexity.app.android`, `ai.x.grok`,
+  `com.google.android.apps.bard`).  NEXT: per app, where the conversations are
+  (local store or server) and the reader, in `/workspace/scratch/ceros`.
 - **A2** open - Opening one conversation must show every message with its
   original text (no translation) in a thread layout like the original app
   (roles, dates, attachments).  NEXT: thread view + server-side pagination.
@@ -243,9 +251,22 @@ is pending for MegaDaemon.  It is imperative:
   found [SRC:1]` (the model reports itself as "Local SEERE v12 (Offline Rust
   GBNF)").  NEXT: the diagnosis and the fix prepared in
   `/workspace/scratch/local_llm`.
-- **N2** open - A better local LLM: which model and which runtime serve a phone
-  with 8 GB of RAM and an Exynos 2100.  NEXT: the research in
-  `/workspace/scratch/research/local-llm` (is SEERE the best?).
+- **N2** done - The research answered: SEERE is NOT the best local LLM for this
+  phone.  SEERE is a harness (GBNF grammar + ReAct loop) over
+  `Qwen2.5-Coder-0.5B-Q4_K_M`, and its grammar only admits `A: <OP> <args>` or
+  `R: <text>`: it cannot return a JSON plan by construction (that is why it
+  answers "with exact values from uptime" and `ERR_RC127`).  The recommendation
+  is `Qwen3-0.6B-Instruct Q4_K_M` (378 MB, Apache-2.0) served by the deployed
+  `llama-server` with `-c 4096 -t 4 -ngl 0` and `GGML_CPU_KLEIDIAI=ON`, with a
+  `json_schema` per request for the planner.  Expected: decode 30-46 tok/s,
+  prefill 100-120 tok/s, RAM 0.9-1.3 GB (extrapolated; `llama-bench` on the
+  phone closes it).  The NPU of the 2100 is INT8-only through NNAPI without
+  attention ops (impossible for a decoder) and the Mali-G78 doubles the prefill
+  but halves the decode: CPU only.
+- **N5** open - Put the recommendation into the phone: the model, the runtime
+  with KleidiAI, the `json_schema` for the planner and the measurement with
+  `llama-bench`.  NEXT: the work of the local-LLM agent in
+  `/workspace/scratch/local_llm`.
 - **N3** open - Parallelism with the NPU, the GPU and the CPU for an optimized
   local LLM; improve the NPU support and the CPU support.
 - **N4** open - The local LLM is scheduled by the usage of the phone and the
