@@ -708,7 +708,7 @@ pub fn inventario_api() -> Value {
     let mut v1 = vec![];
     let mut v1_usadas = 0;
     for (method, path) in v1_routes_desde_fuente(SOURCE_COCKPIT) {
-        let usada = pedidas.iter().any(|a| ruta_consumida(a, path));
+        let usada = pedidas.iter().any(|a| ruta_consumida(a, &path));
         if usada {
             v1_usadas += 1;
         }
