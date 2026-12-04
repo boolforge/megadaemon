@@ -1,0 +1,24 @@
+# CRATE AISLADO (own workspace): it must build on its own, on a laptop and on
+# the phone, without touching the profile of the daemon crate.
+[workspace]
+
+[package]
+name = "megadaemon-npu-vs4l"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Client of the Samsung Exynos NPU driver (VS4L, /dev/vertex10): the ABI below NNAPI"
+license = "MIT"
+
+[lib]
+name = "md_npu_vs4l"
+path = "src/lib.rs"
+
+[[bin]]
+name = "md-npu-vs4l"
+path = "src/main.rs"
+
+[dependencies]
+# The ONLY dependency: the ioctl and mmap syscalls.  Everything else (the ABI,
+# the graph builder, the NCP parser) is pure Rust and unit tested.
+libc = "0.2"
