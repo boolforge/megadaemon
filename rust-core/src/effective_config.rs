@@ -1050,6 +1050,24 @@ crate::seccion_knobs! {
         rrf_level_low: f64 = 0.08, rango 0.0..=1.0;
         /// The tau of the recency signal of the fusion (days).
         rrf_recency_tau_days: f64 = 30.0, rango 0.0..=10000.0;
+        /// Path of the database file, relative to the state directory.
+        db_path: str = "datos/datos.db";
+        /// Mode of the database: 0 = legacy only, 1 = both, 2 = database only.
+        modo: u64 = 2, rango 0..=2;
+        /// Largest text kept in clear before it is stored compressed.
+        texto_plano_max_bytes: u64 = 1024, rango 256..=65536;
+        /// zstd level of the compressed texts.
+        zstd_nivel: u64 = 3, rango 1..=19;
+        /// Messages per chunk of a conversation.
+        chunk_mensajes: u64 = 12, rango 2..=64;
+        /// Largest number of characters per chunk of a conversation.
+        chunk_chars: u64 = 4000, rango 500..=32000;
+        /// Raw bytes per chunk of an attachment (the granularity of Drive).
+        chunk_adjunto_bytes: u64 = 262144, rango 65536..=1048576;
+        /// Largest number of rows per page in the reads of the API.
+        filas_pagina: u64 = 200, rango 10..=5000;
+        /// Largest number of results of the full-text search.
+        busqueda_max: u64 = 200, rango 1..=5000;
     }
 }
 

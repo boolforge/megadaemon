@@ -358,6 +358,9 @@ pub mod swift_container;
 pub mod swift_sba1;
 pub mod swift_sba1_header;
 pub mod swift_v1;
+// MEASURED (2026-12-04): the single database (SQLite WAL + FTS5) that will
+// hold EVERYTHING.  Phase 1: the engine alone, nothing calls it yet.
+pub mod data_db;
 pub mod sync;
 pub mod sync_chats;
 pub mod sync_web;
