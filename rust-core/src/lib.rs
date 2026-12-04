@@ -216,6 +216,7 @@ pub mod npu_nnapi;
 pub mod npu_vs4l;
 pub mod otp;
 pub mod output_ceiling;
+pub mod path_jail;
 pub mod pattern;
 pub mod pc;
 pub mod peers;

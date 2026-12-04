@@ -39,7 +39,7 @@ Ganancia: un servidor MCP de MegaDaemon seguro por construccion (containment can
 
 **Puerto directo:**
 - `src-tauri/src/runtime.rs` (`now_ms, home_dir, expand_home) -> `rust-core/src/mcp_server.rs`
-- `src-tauri/src/security.rs` (`canonical_root, normalize_windows_shell_path, normalize_pi_path_input) -> `rust-core/src/secretos.rs`
+- `src-tauri/src/security.rs` (`canonical_root, ensure_inside, resolve_existing_path, resolve_write_path, normalize_pi_path_input`) -> `rust-core/src/path_jail.rs` (YA TRASPLANTADO: 12 tests, crate aislado validado)
 - `src-tauri/src/security.rs` (`validate_shell_policy, has_restricted_shell_syntax`) -> `rust-core/src/shell_policy.rs` (YA TRASPLANTADO: 697 lineas, 8 tests, crate aislado validado)
 - `src-tauri/src/config.rs` (`create_mcp_path, provider_defaults, instruction_defaults) -> `rust-core/src/api_registry.rs`
 - `src-tauri/src/pi.rs` (`default_mcp_enabled, empty_schema, is_ignorable_schema_format_warning) -> `rust-core/src/service_identity.rs`
