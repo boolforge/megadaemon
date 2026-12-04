@@ -1921,7 +1921,7 @@ fn claude_lee(eventos: &[SseEvent]) -> Respuesta {
 /// Adds the exchange to the store, so the thread shows what was said.
 fn guarda_intercambio(id: &str, pregunta: &str, respuesta: &str) -> bool {
     let ahora = now_secs() as f64;
-    let guardada = crate::sync::get_conversation("claude", id);
+    let guardada = crate::sync::get_conversation("claude", id, None);
     let mut conv = match guardada.get("conversation").cloned() {
         Some(c) => c,
         None => json!({

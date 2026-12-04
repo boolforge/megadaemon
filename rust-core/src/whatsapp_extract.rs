@@ -668,6 +668,36 @@ fn telefono_de_jid(jid: &str) -> String {
     }
 }
 
+/// The account of the device for WhatsApp (its own JID).
+///
+/// MEASURED (2026-12-04, the phone): the store of this version of WhatsApp
+/// has NO `settings` table and the `jid` table has NO row 0 (the messages
+/// the owner sent point to the row 0, which is not there): the own JID
+/// cannot be read.  The account is then recorded as "not read" and the
+/// source says where it was looked for.  Nothing is invented.
+fn cuenta_propia(conn: &rusqlite::Connection) -> crate::accounts::Ref {
+    if let Ok(mut stmt) = conn.prepare("SELECT value FROM settings WHERE key = 'jid' LIMIT 1") {
+        if let Ok(filas) = stmt.query_map([], |r| r.get::<_, Option<String>>(0)) {
+            for valor in filas.flatten() {
+                let valor = valor.trim().to_string();
+                if !valor.is_empty() {
+                    return crate::accounts::register(
+                        "whatsapp",
+                        crate::accounts::Kind::Phone,
+                        &valor,
+                        "whatsapp/msgstore.db:settings.jid",
+                    );
+                }
+            }
+        }
+    }
+    crate::accounts::unread(
+        "whatsapp",
+        crate::accounts::Kind::Phone,
+        "whatsapp/msgstore.db (the own JID is not in the store of this version)",
+    )
+}
+
 /// Reads the conversations of an open database.
 pub fn leer_conversaciones(
     conn: &rusqlite::Connection,
@@ -675,6 +705,9 @@ pub fn leer_conversaciones(
     desde_ts: i64,
     max_mensajes: usize,
 ) -> Result<(Vec<Value>, i64), String> {
+    // MEASURED (2026-12-04, the boss): every conversation carries its
+    // account: the account of the device for WhatsApp.
+    let cuenta = cuenta_propia(conn);
     // The chats: identifier, title and JID.
     let mut chats: BTreeMap<String, (String, String)> = BTreeMap::new();
     if !esquema.tabla_chat.is_empty() {
@@ -858,6 +891,7 @@ pub fn leer_conversaciones(
         out.push(json!({
             "service": "whatsapp",
             "id": conv_id,
+            "account": cuenta.to_json(),
             "title": titulo,
             "updated_at": (ts / 1000) as f64,
             "model": "",

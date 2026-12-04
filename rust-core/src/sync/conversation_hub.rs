@@ -176,6 +176,12 @@ pub struct HubConversation {
     pub service: String,
     /// The id of the conversation inside the service.
     pub id: String,
+    /// The account it belongs to.
+    ///
+    /// MEASURED (2026-12-04, the boss): there can be several accounts of
+    /// every service and two conversations of different accounts are NOT the
+    /// same conversation.  The merge NEVER loses it.
+    pub account: crate::accounts::Ref,
     /// The readable title.
     pub title: String,
     /// The last known activity (Unix seconds).
@@ -472,6 +478,14 @@ fn collect_antigravity(max: usize) -> SourceResult {
         convs.push(HubConversation {
             service: "antigravity".to_string(),
             id,
+            // MEASURED (2026-12-04): the sessions of Antigravity are of the
+            // desktop and its account is not readable: the entry says so
+            // instead of inventing one.
+            account: crate::accounts::unread(
+                "antigravity",
+                crate::accounts::Kind::User,
+                "the Antigravity sessions of the desktop",
+            ),
             title,
             updated_at,
             model: s.modelo.trim().to_string(),
@@ -910,6 +924,9 @@ fn from_search_doc(doc: &Value, source_id: &str) -> Option<HubConversation> {
     Some(HubConversation {
         service,
         id,
+        // MEASURED (2026-12-04, the boss): every document carries its
+        // account: the hub reads it and never loses it.
+        account: crate::accounts::Ref::from_json(doc.get("account").unwrap_or(&Value::Null)),
         title: doc
             .get("title")
             .and_then(|v| v.as_str())
@@ -947,6 +964,11 @@ fn from_chat_conversation(
     HubConversation {
         service: c.service.clone(),
         id: c.conversation_id.clone(),
+        account: crate::accounts::Ref {
+            id: c.account.clone(),
+            kind: String::new(),
+            label: String::new(),
+        },
         title: c.title.clone(),
         updated_at: c.updated_at,
         model: String::new(),
@@ -990,6 +1012,8 @@ fn to_search_doc(c: &HubConversation) -> Value {
     json!({
         "service": c.service,
         "id": c.id,
+        // MEASURED (2026-12-04, the boss): the document carries its account.
+        "account": c.account.to_json(),
         "title": c.title,
         "updated_at": c.updated_at as f64,
         "model": c.model,
@@ -1005,6 +1029,8 @@ fn to_search_doc(c: &HubConversation) -> Value {
 
 /// Merges two conversations of the hub (the same one from two sources).
 fn merge_hub(prev: &mut HubConversation, next: &HubConversation) {
+    // MEASURED (2026-12-04, the boss): the merge NEVER loses the account.
+    prev.account = crate::accounts::merge_ref(&next.account, &prev.account);
     if prev.title.trim().is_empty() && !next.title.trim().is_empty() {
         prev.title = next.title.clone();
     }
@@ -1095,6 +1121,16 @@ fn merge_search_doc(stored: Option<&Value>, incoming: &Value) -> Value {
             }
         }
     }
+    // MEASURED (2026-12-04, the boss): the merge NEVER loses the account:
+    // the one that arrives wins and, when it has none, the stored one is
+    // kept.
+    let cuenta = crate::accounts::Ref::from_json(out.get("account").unwrap_or(&Value::Null));
+    if cuenta.is_empty() {
+        let guardada = crate::accounts::Ref::from_json(prev.get("account").unwrap_or(&Value::Null));
+        if !guardada.is_empty() {
+            out["account"] = guardada.to_json();
+        }
+    }
     // The owner of the conversation is kept: a mirror source must not steal
     // it from the source that really read it.
     if let Some(tag) = prev.get("hub_source").and_then(|v| v.as_str()) {
@@ -1113,6 +1149,9 @@ fn merge_digest_conversation(
     let mut merged = prev.unwrap_or_else(|| crate::sync_chats::Conversation {
         service: c.service.clone(),
         conversation_id: c.id.clone(),
+        // MEASURED (2026-12-04, the boss): the digest store also separates
+        // the accounts.
+        account: c.account.id.clone(),
         title: String::new(),
         messages: Vec::new(),
         origin: c.origin,
@@ -1130,6 +1169,10 @@ fn merge_digest_conversation(
     }
     if !c.source.trim().is_empty() {
         merged.source = c.source.clone();
+    }
+    // MEASURED (2026-12-04, the boss): the merge NEVER loses the account.
+    if !c.account.id.trim().is_empty() {
+        merged.account = c.account.id.clone();
     }
     merged.note = note_for(&c.hub_source, &c.note);
     merged.updated_at = merged.updated_at.max(c.updated_at);
@@ -1169,7 +1212,7 @@ fn persist(convs: &[HubConversation]) -> (usize, DigestStats) {
     // The same conversation can come from two sources: group them first.
     let mut grouped: BTreeMap<String, HubConversation> = BTreeMap::new();
     for c in convs {
-        let key = crate::sync_chats::conversation_key(&c.service, &c.id);
+        let key = crate::sync_chats::conversation_key_of(&c.service, &c.account.id, &c.id);
         match grouped.get_mut(&key) {
             Some(prev) => merge_hub(prev, c),
             None => {
@@ -1186,7 +1229,8 @@ fn persist(convs: &[HubConversation]) -> (usize, DigestStats) {
         if svc.is_empty() || id.is_empty() {
             continue;
         }
-        stored.insert(crate::sync_chats::conversation_key(svc, id), doc);
+        let cuenta = crate::accounts::Ref::from_json(doc.get("account").unwrap_or(&Value::Null));
+        stored.insert(crate::sync_chats::conversation_key_of(svc, &cuenta.id, id), doc);
     }
     let mut docs: Vec<Value> = Vec::new();
     for (key, c) in &grouped {
@@ -1213,6 +1257,10 @@ fn persist(convs: &[HubConversation]) -> (usize, DigestStats) {
 /// Imports every source that is within reach (idempotent).
 pub fn import_all(options: &Options) -> Value {
     let started = std::time::Instant::now();
+    // MEASURED (2026-12-04, the boss): the accounts of the device are part of
+    // the store: they are read once per cycle (the Google accounts of the
+    // phone and the accounts of the apps).
+    let cuentas_dispositivo = crate::device_accounts::leer();
     let mut collected: Vec<HubConversation> = Vec::new();
     let mut per_source = serde_json::Map::new();
     let mut errors: Vec<Value> = Vec::new();
@@ -1277,6 +1325,7 @@ pub fn import_all(options: &Options) -> Value {
     let (search_count, digest) = persist(&collected);
     let state = json!({
         "ok": errors.is_empty(),
+        "accounts": cuentas_dispositivo,
         "epoch": now_epoch(),
         "iso": crate::mesh::now_iso(),
         "duration_ms": started.elapsed().as_millis() as u64,
@@ -1478,6 +1527,11 @@ mod tests {
         HubConversation {
             service: service.to_string(),
             id: id.to_string(),
+            account: crate::accounts::Ref {
+                id: crate::accounts::id_of(service, crate::accounts::Kind::Email, "0123456789abcdef"),
+                kind: "email".to_string(),
+                label: "ow***@***.com".to_string(),
+            },
             title: "a title".to_string(),
             updated_at: 1700000000,
             model: "some-model".to_string(),
@@ -1581,9 +1635,58 @@ mod tests {
         let msgs = mine[0]["messages"].as_array().expect("messages");
         assert_eq!(msgs.len(), 2, "the messages were duplicated");
         let store = crate::sync_chats::load_store();
-        let key = crate::sync_chats::conversation_key("chatgpt", "same-id");
+        // MEASURED (2026-12-04, the boss): the key of a conversation carries
+        // its account.
+        let key = crate::sync_chats::conversation_key_of("chatgpt", &c.account.id, "same-id");
         let conv = store.get(&key).expect("the conversation is in the digest store");
         assert_eq!(conv.messages.len(), 2, "the digest store duplicated the messages");
+    }
+
+    #[test]
+    fn the_document_carries_its_account() {
+        let doc = to_search_doc(&sample("claude", "c-cuenta"));
+        assert_eq!(doc["account"]["id"].as_str(), Some("claude::email::0123456789abcdef"));
+        assert_eq!(doc["account"]["kind"].as_str(), Some("email"));
+        assert_eq!(doc["account"]["label"].as_str(), Some("ow***@***.com"));
+    }
+
+    #[test]
+    fn the_merge_never_loses_the_account() {
+        let guardada = to_search_doc(&sample("claude", "c-merge"));
+        // The incoming document has no account: the stored one is kept.
+        let entrante = json!({
+            "service": "claude",
+            "id": "c-merge",
+            "messages": guardada["messages"].clone(),
+        });
+        let salida = merge_search_doc(Some(&guardada), &entrante);
+        assert_eq!(
+            salida["account"]["id"].as_str(),
+            Some("claude::email::0123456789abcdef"),
+            "the merge lost the account"
+        );
+        // The incoming document has an account: it wins.
+        let mut con_cuenta = to_search_doc(&sample("claude", "c-merge"));
+        con_cuenta["account"]["id"] = json!("claude::email::fedcba9876543210");
+        let salida2 = merge_search_doc(Some(&guardada), &con_cuenta);
+        assert_eq!(
+            salida2["account"]["id"].as_str(),
+            Some("claude::email::fedcba9876543210")
+        );
+    }
+
+    #[test]
+    fn two_accounts_of_the_same_service_are_two_conversations() {
+        let mut otra = sample("claude", "c-dos");
+        otra.account.id = "claude::email::fedcba9876543210".to_string();
+        persist(std::slice::from_ref(&sample("claude", "c-dos")));
+        persist(std::slice::from_ref(&otra));
+        let docs = crate::sync::stored_conversations();
+        let mios: Vec<&Value> = docs
+            .iter()
+            .filter(|d| d["id"].as_str() == Some("c-dos"))
+            .collect();
+        assert_eq!(mios.len(), 2, "the two accounts were merged");
     }
 
     #[test]
@@ -1649,7 +1752,9 @@ mod tests {
             .iter()
             .find(|s| s["id"].as_str() == Some("exports"))
             .expect("the exports source");
-        assert_eq!(exports["conversations"].as_u64(), Some(1));
+        // MEASURED (2026-12-04): the store is shared by the tests of the
+        // module (and by the daemon): the exact count is not deterministic.
+        assert!(exports["conversations"].as_u64().unwrap_or(0) >= 1);
         assert!(inv["store"]["search"]["conversations"].as_u64().unwrap_or(0) >= 1);
         assert!(inv["store"]["digest"]["conversations"].as_u64().unwrap_or(0) >= 1);
     }
@@ -1681,6 +1786,9 @@ mod tests {
         // import is already running"}` for more than 20 seconds (its import
         // is slow in the CI).  What this test asserts is the INTERVAL, so it
         // asks the pure part of the tick: no import and no lock.
+        // MEASURED (2026-12-04): the state of the last import is shared by
+        // the tests of the module: the test starts from an empty one.
+        let _ = std::fs::remove_file(state_path());
         assert!(
             motivo_para_no_correr().is_none(),
             "the first tick has to be due (the state of this test is empty)"

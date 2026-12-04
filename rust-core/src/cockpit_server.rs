@@ -3906,12 +3906,19 @@ fn handle_client(mut stream: TcpStream) {
                 .and_then(|v| v.as_str())
                 .map(|s| s.to_string())
                 .or_else(|| qp.get("service").cloned());
+            // MEASURED (2026-12-04, the boss): the owner selects by provider
+            // and then by account: the search filters by the account too.
+            let cuenta: Option<String> = body_json
+                .get("account")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string())
+                .or_else(|| qp.get("account").cloned());
             let limit = body_json
                 .get("limit")
                 .and_then(|v| v.as_u64())
                 .or_else(|| qp.get("limit").and_then(|v| v.parse::<u64>().ok()))
                 .unwrap_or(20) as usize;
-            let r = sync::search(&q, svc.as_deref(), limit);
+            let r = sync::search(&q, svc.as_deref(), cuenta.as_deref(), limit);
             send_json(&mut stream, &r);
         }
         "/api/conversations/list" => {
@@ -3920,11 +3927,31 @@ fn handle_client(mut stream: TcpStream) {
                 .and_then(|v| v.as_str())
                 .map(|s| s.to_string())
                 .or_else(|| qp.get("service").cloned());
+            // MEASURED (2026-12-04, the boss): the list is filtered by the
+            // account the owner chose.
+            let cuenta: Option<String> = body_json
+                .get("account")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string())
+                .or_else(|| qp.get("account").cloned());
             let limit = body_json
                 .get("limit")
                 .and_then(|v| v.as_u64())
                 .unwrap_or(50) as usize;
-            let r = sync::list_conversations(svc.as_deref(), limit);
+            let r = sync::list_conversations(svc.as_deref(), cuenta.as_deref(), limit);
+            send_json(&mut stream, &r);
+        }
+        "/api/conversations/accounts" => {
+            // MEASURED (2026-12-04, the boss): the accounts of the store, one
+            // entry per (service, account): the kind of its identifier, a
+            // masked label, where it was read from and how many
+            // conversations it has.  The identifier itself is never shown.
+            let svc: Option<String> = body_json
+                .get("service")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string())
+                .or_else(|| qp.get("service").cloned());
+            let r = sync::list_accounts(svc.as_deref());
             send_json(&mut stream, &r);
         }
         // ------------------------------------------------------------------

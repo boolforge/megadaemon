@@ -190,6 +190,14 @@ pub struct Conversation {
     pub service: String,
     /// Identificador de la conversación **dentro del servicio**.
     pub conversation_id: String,
+    /// La cuenta a la que pertenece la conversación.
+    ///
+    /// MEASURED (2026-12-04, el jefe): hay varias cuentas de cada servicio y
+    /// dos conversaciones de cuentas distintas NO son la misma conversación.
+    /// La cuenta es el id `servicio::tipo::hash` (el hash del identificador
+    /// de la cuenta: el valor en claro nunca se guarda).
+    #[serde(default)]
+    pub account: String,
     /// Título legible (nombre del chat, del canal, ...).
     #[serde(default)]
     pub title: String,
@@ -214,7 +222,7 @@ pub struct Conversation {
 impl Conversation {
     /// Clave de almacenamiento de la conversación.
     pub fn key(&self) -> String {
-        conversation_key(&self.service, &self.conversation_id)
+        conversation_key_of(&self.service, &self.account, &self.conversation_id)
     }
 
     /// Número de mensajes **verificados** (los no verificados no cuentan).
@@ -246,6 +254,20 @@ pub struct Cursor {
 /// Clave idempotente de una conversación.
 pub fn conversation_key(service: &str, conversation_id: &str) -> String {
     format!("{}::{}", service, conversation_id)
+}
+
+/// Clave idempotente de una conversación **con su cuenta**.
+///
+/// MEASURED (2026-12-04, el jefe): "hay varias cuentas de cada servicio y sin
+/// eso el almacén es un caos".  La clave es `servicio::cuenta::id`: una
+/// conversación sin cuenta (importada antes de que existieran las cuentas)
+/// conserva su clave de siempre.
+pub fn conversation_key_of(service: &str, account: &str, conversation_id: &str) -> String {
+    if account.trim().is_empty() {
+        conversation_key(service, conversation_id)
+    } else {
+        format!("{}::{}::{}", service, account, conversation_id)
+    }
 }
 
 /// Clave idempotente de un mensaje.
@@ -652,6 +674,12 @@ pub fn merge_conversation(existing: Option<Conversation>, incoming: Conversation
         sort_messages(&mut c.messages);
         return c;
     };
+
+    // MEASURED (2026-12-04, el jefe): el merge NUNCA pierde la cuenta: la
+    // que llega gana y, si no trae cuenta, se conserva la que había.
+    if !incoming.account.trim().is_empty() {
+        prev.account = incoming.account.clone();
+    }
 
     // Los mensajes se indexan por id (clave idempotente).
     let mut index: BTreeMap<String, ChatMessage> = BTreeMap::new();
@@ -1411,6 +1439,7 @@ fn telegram_from_conn(
         conversations.push(Conversation {
             service: "telegram".to_string(),
             conversation_id: format!("chat_{}", chat_id),
+            account: String::new(),
             title,
             messages: msgs,
             origin: Origin::LocalDb,
@@ -1549,6 +1578,7 @@ pub fn whatsapp_metadata_from_path(path: &Path, limit: usize) -> AdapterReport {
         conversations.push(Conversation {
             service: "whatsapp".to_string(),
             conversation_id: "chats".to_string(),
+            account: String::new(),
             title: "WhatsApp (chats)".to_string(),
             messages: msgs,
             origin: Origin::LocalDb,
@@ -1718,6 +1748,7 @@ pub fn notifications_conversations(
             Some(Conversation {
                 service: service.to_string(),
                 conversation_id: format!("notif:{}", short_hash(&title)),
+                account: String::new(),
                 title: if title.is_empty() {
                     format!("{} (notificaciones)", service)
                 } else {
@@ -1861,6 +1892,7 @@ pub fn parse_discord_export(text: &str, cursor: &Cursor, limit: usize) -> Adapte
         conversations.push(Conversation {
             service: "discord".to_string(),
             conversation_id: id.to_string(),
+            account: String::new(),
             title: if title.is_empty() {
                 format!("canal {}", id)
             } else {
@@ -1914,6 +1946,7 @@ pub fn parse_discord_api_messages(
         conversations.push(Conversation {
             service: "discord".to_string(),
             conversation_id: channel_id.to_string(),
+            account: String::new(),
             title: if channel_name.is_empty() {
                 format!("canal {}", channel_id)
             } else {
@@ -2111,6 +2144,7 @@ pub fn parse_grok_export(text: &str, cursor: &Cursor, limit: usize) -> AdapterRe
         out.push(Conversation {
             service: "grok".to_string(),
             conversation_id: if id.is_empty() {
+            account: String::new(),
                 format!("grok-{}", short_hash(&title))
             } else {
                 id
@@ -2210,6 +2244,8 @@ pub fn from_sync_conversation(v: &Value, service: &str, origin: Origin) -> Optio
     Some(Conversation {
         service: service.to_string(),
         conversation_id: id.to_string(),
+        // MEASURED (2026-12-04, el jefe): la cuenta viaja con la conversación.
+        account: crate::accounts::Ref::from_json(v.get("account").unwrap_or(&Value::Null)).id,
         title,
         messages: msgs,
         origin,
@@ -2840,6 +2876,7 @@ pub fn pull_grok(cursor: &Cursor, limit: usize) -> AdapterReport {
         merged.conversations.push(Conversation {
             service: "grok".to_string(),
             conversation_id: id,
+            account: String::new(),
             title,
             messages: msgs,
             origin: Origin::WebApi,
@@ -2968,14 +3005,14 @@ fn pull_ai_web(service: &str, cursor: &Cursor) -> AdapterReport {
     // `web_pull` guarda en el almacén de `sync.rs`; aquí se lee de vuelta para
     // convertirlo al modelo unificado (así NO se duplica el extractor).
     let mut convs: Vec<Conversation> = vec![];
-    let listing = crate::sync::list_conversations(Some(service), 1000);
+    let listing = crate::sync::list_conversations(Some(service), None, 1000);
     if let Some(items) = listing.get("conversations").and_then(|c| c.as_array()) {
         for it in items {
             let id = it.get("id").and_then(|x| x.as_str()).unwrap_or("");
             if id.is_empty() {
                 continue;
             }
-            let full = crate::sync::get_conversation(service, id);
+            let full = crate::sync::get_conversation(service, id, None);
             if let Some(c) = full.get("conversation") {
                 if let Some(c) = from_sync_conversation(c, service, Origin::WebApi) {
                     let fresh: Vec<ChatMessage> = c
@@ -3329,14 +3366,14 @@ pub fn get_conversation(service: &str, conversation_id: &str) -> Value {
 pub fn migrate_legacy() -> Value {
     let mut out: Vec<Conversation> = vec![];
     for service in crate::sync::SERVICES {
-        let listing = crate::sync::list_conversations(Some(service), 1000);
+        let listing = crate::sync::list_conversations(Some(service), None, 1000);
         if let Some(items) = listing.get("conversations").and_then(|c| c.as_array()) {
             for it in items {
                 let id = it.get("id").and_then(|x| x.as_str()).unwrap_or("");
                 if id.is_empty() {
                     continue;
                 }
-                let full = crate::sync::get_conversation(service, id);
+                let full = crate::sync::get_conversation(service, id, None);
                 if let Some(c) = full.get("conversation") {
                     if let Some(u) = from_sync_conversation(c, service, Origin::LocalDb) {
                         out.push(u);
@@ -3706,6 +3743,7 @@ mod tests {
         let meta = Conversation {
             service: "signal".into(),
             conversation_id: "c1".into(),
+            account: String::new(),
             title: "Luis".into(),
             messages: vec![],
             origin: Origin::Notifications,
@@ -3731,6 +3769,7 @@ mod tests {
         let conv = Conversation {
             service: "telegram".into(),
             conversation_id: "chat_42".into(),
+            account: String::new(),
             title: "Ana".into(),
             messages: vec![ChatMessage {
                 id: "1".into(),

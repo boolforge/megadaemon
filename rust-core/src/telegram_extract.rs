@@ -1079,6 +1079,35 @@ fn sql_mensajes(
     }
 }
 
+/// The account of the device for Telegram (its own phone).
+///
+/// MEASURED (2026-12-04, the phone): the cache of the client of Telegram
+/// has no table with the phone of the account (the shared preferences only
+/// have the country): the own phone cannot be read.  The account is then
+/// recorded as "not read" and the source says where it was looked for.
+fn cuenta_propia(conn: &rusqlite::Connection) -> crate::accounts::Ref {
+    if let Ok(mut stmt) = conn.prepare("SELECT value FROM settings WHERE key = 'phone' LIMIT 1") {
+        if let Ok(filas) = stmt.query_map([], |r| r.get::<_, Option<String>>(0)) {
+            for valor in filas.flatten() {
+                let valor = valor.trim().to_string();
+                if !valor.is_empty() {
+                    return crate::accounts::register(
+                        "telegram",
+                        crate::accounts::Kind::Phone,
+                        &valor,
+                        "telegram/cache.db:settings.phone",
+                    );
+                }
+            }
+        }
+    }
+    crate::accounts::unread(
+        "telegram",
+        crate::accounts::Kind::Phone,
+        "telegram/cache.db (the own phone is not in the store of this version)",
+    )
+}
+
 /// Reads the conversations of an open database.
 ///
 /// `cursores` is the cursor of every chat of the last import: the chats
@@ -1105,6 +1134,9 @@ pub fn leer_conversaciones_con_media(
     max_mensajes: usize,
     media: &BTreeMap<i64, PathBuf>,
 ) -> Result<Lectura, String> {
+    // MEASURED (2026-12-04, the boss): every conversation carries its
+    // account: the account of the device for Telegram.
+    let cuenta = cuenta_propia(conn);
     let mut lectura = Lectura::default();
     let chats = lista_chats(conn, esquema);
     let titulos = titulos(conn, esquema);
@@ -1199,6 +1231,7 @@ pub fn leer_conversaciones_con_media(
         lectura.conversaciones.push(json!({
             "service": "telegram",
             "id": format!("telegram:chat_{}", chat),
+            "account": cuenta.to_json(),
             "title": titulo,
             "updated_at": ultimo as f64,
             "model": "",

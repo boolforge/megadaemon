@@ -22,7 +22,7 @@
 //!    expone su procedencia (`source` = fichero exacto del que salió).
 
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
@@ -222,8 +222,24 @@ fn run_extractor(args: &[String]) -> Result<(String, String), String> {
 }
 
 /// Clave idempotente de una conversación.
-fn key(service: &str, id: &str) -> String {
-    format!("{}::{}", service, id)
+///
+/// MEASURED (2026-12-04, the boss): "hay varias cuentas de cada servicio y
+/// sin eso el almacén es un caos".  La clave era `servicio::id` y las
+/// conversaciones de dos cuentas del mismo servicio se mezclaban.  Ahora la
+/// clave es `servicio::cuenta::id`: la cuenta de una conversación que no
+/// tiene cuenta (importada antes de que existieran las cuentas) es vacía y
+/// su clave es la de siempre.
+fn key(service: &str, account: &str, id: &str) -> String {
+    if account.trim().is_empty() {
+        format!("{}::{}", service, id)
+    } else {
+        format!("{}::{}::{}", service, account, id)
+    }
+}
+
+/// La cuenta que lleva un documento del almacén.
+fn account_of(doc: &Value) -> crate::accounts::Ref {
+    crate::accounts::Ref::from_json(doc.get("account").unwrap_or(&Value::Null))
 }
 
 /// Convierte un NDJSON de conversaciones en el mapa `clave -> conversación`.
@@ -255,7 +271,8 @@ fn load_store() -> HashMap<String, Value> {
             if svc.is_empty() || id.is_empty() {
                 continue;
             }
-            map.insert(key(svc, id), v);
+            let cuenta = account_of(&v);
+            map.insert(key(svc, &cuenta.id, id), v);
         }
     }
     map
@@ -360,7 +377,8 @@ pub fn run_sync(services: Option<Vec<String>>, include_cookies: bool) -> Value {
         if svc.is_empty() || id.is_empty() {
             continue;
         }
-        let k = key(&svc, &id);
+        let cuenta = account_of(&v);
+        let k = key(&svc, &cuenta.id, &id);
         let existed = store.contains_key(&k);
         if existed {
             updated += 1;
@@ -480,7 +498,16 @@ pub fn ingest_conversations(convs: Vec<Value>) -> usize {
         if svc.is_empty() || id.is_empty() {
             continue;
         }
-        store.insert(key(&svc, &id), c);
+        let cuenta = account_of(&c);
+        if !cuenta.is_empty() {
+            // La misma conversación importada antes (sin cuenta) se
+            // reemplaza: el almacén no guarda las dos.
+            let viejo = key(&svc, "", &id);
+            if viejo != key(&svc, &cuenta.id, &id) {
+                store.remove(&viejo);
+            }
+        }
+        store.insert(key(&svc, &cuenta.id, &id), c);
     }
     let total = store.len();
     let _ = save_store(&store);
@@ -544,6 +571,9 @@ pub fn status() -> Value {
         "total_conversations": total_c,
         "total_messages": total_m,
         "total_chars": total_chars,
+        // MEASURED (2026-12-04, the boss): the accounts of the store (there
+        // can be several of every service).
+        "accounts": crate::accounts::load().len(),
         "meta": read_sync_meta(),
         "supported_services": SERVICES,
         // MEASURED (2026-12-04): the UI has to know WHICH services can
@@ -567,7 +597,12 @@ fn tokenize(s: &str) -> Vec<String> {
 }
 
 /// Búsqueda full-text sobre el almacén.
-pub fn search(query: &str, service: Option<&str>, limit: usize) -> Value {
+pub fn search(
+    query: &str,
+    service: Option<&str>,
+    account: Option<&str>,
+    limit: usize,
+) -> Value {
     let terms = tokenize(query);
     if terms.is_empty() {
         return json!({ "ok": true, "query": query, "hits": [], "note": "consulta vacía" });
@@ -579,6 +614,12 @@ pub fn search(query: &str, service: Option<&str>, limit: usize) -> Value {
             if v.get("service").and_then(|x| x.as_str()) != Some(svc) {
                 continue;
             }
+        }
+        // MEASURED (2026-12-04, the boss): el dueño elige por proveedor y
+        // luego por cuenta: la búsqueda también filtra por cuenta.
+        let cuenta = account_of(v);
+        if !crate::accounts::matches(&cuenta, account) {
+            continue;
         }
         let title = v.get("title").and_then(|x| x.as_str()).unwrap_or("");
         let msgs = v
@@ -646,6 +687,7 @@ pub fn search(query: &str, service: Option<&str>, limit: usize) -> Value {
                 "snippet": format!("...{}", snippet),
                 "score": (best * 1000.0).round() / 1000.0,
                 "peer_phone": v.get("peer_phone").cloned().unwrap_or(Value::Null),
+                "account": cuenta.to_json(),
             });
             // The hit shows the NAME of the other party, like the list.
             crate::contacts::decorate(&mut hit);
@@ -690,7 +732,7 @@ fn snippet_de(v: &Value) -> String {
 }
 
 /// Lista conversaciones de un servicio.
-pub fn list_conversations(service: Option<&str>, limit: usize) -> Value {
+pub fn list_conversations(service: Option<&str>, account: Option<&str>, limit: usize) -> Value {
     let store = load_store();
     let mut items: Vec<Value> = store
         .values()
@@ -698,6 +740,8 @@ pub fn list_conversations(service: Option<&str>, limit: usize) -> Value {
             Some(s) => v.get("service").and_then(|x| x.as_str()) == Some(s),
             None => true,
         })
+        // MEASURED (2026-12-04, the boss): la lista se filtra por cuenta.
+        .filter(|v| crate::accounts::matches(&account_of(v), account))
         .map(|v| {
             // MEASURED (2026-12-04, the boss): the list shows the NAME of the
             // other party (the contacts of the phone), not the bare number.
@@ -710,6 +754,7 @@ pub fn list_conversations(service: Option<&str>, limit: usize) -> Value {
                 "messages": v.get("messages").and_then(|m| m.as_array()).map(|a| a.len()).unwrap_or(0),
                 "source": v.get("source").cloned().unwrap_or(Value::Null),
                 "peer_phone": v.get("peer_phone").cloned().unwrap_or(Value::Null),
+                "account": account_of(v).to_json(),
                 "snippet": snippet_de(v),
             });
             crate::contacts::decorate(&mut item);
@@ -727,9 +772,28 @@ pub fn list_conversations(service: Option<&str>, limit: usize) -> Value {
 }
 
 /// Devuelve una conversación completa.
-pub fn get_conversation(service: &str, id: &str) -> Value {
+///
+/// MEASURED (2026-12-04, the boss): hay varias cuentas de cada servicio, así
+/// que la conversación se busca por servicio + id (y por cuenta cuando el
+/// dueño la elige).  Si más de una responde, gana la más reciente.  La
+/// respuesta lleva la cuenta de la conversación.
+pub fn get_conversation(service: &str, id: &str, account: Option<&str>) -> Value {
     let store = load_store();
-    match store.get(&key(service, id)) {
+    let encontrada: Option<Value> = store
+        .values()
+        .filter(|v| v.get("service").and_then(|x| x.as_str()) == Some(service))
+        .filter(|v| v.get("id").and_then(|x| x.as_str()) == Some(id))
+        .filter(|v| match account {
+            Some(a) if !a.trim().is_empty() => account_of(v).id == a.trim(),
+            _ => true,
+        })
+        .max_by(|a, b| {
+            let ta = a.get("updated_at").and_then(|x| x.as_f64()).unwrap_or(0.0);
+            let tb = b.get("updated_at").and_then(|x| x.as_f64()).unwrap_or(0.0);
+            ta.partial_cmp(&tb).unwrap_or(std::cmp::Ordering::Equal)
+        })
+        .cloned();
+    match encontrada {
         Some(v) => {
             // MEASURED (2026-12-04, the boss): the thread shows the
             // attachments of every message.  The daemon signs the url of
@@ -757,6 +821,79 @@ pub fn get_conversation(service: &str, id: &str) -> Value {
             json!({ "ok": false, "error": "not_found", "hint": "that conversation does not exist" })
         }
     }
+}
+
+/// The accounts of the store: one entry per (service, account).
+///
+/// MEASURED (2026-12-04, the boss): the owner selects by provider and then
+/// by account.  This is the list of the accounts of the store with the
+/// number of conversations of each one: the accounts that the documents
+/// carry but that were never registered are counted too, so nothing is
+/// missing from the list.
+pub fn list_accounts(service: Option<&str>) -> Value {
+    let mut cuentas: BTreeMap<String, (Value, usize)> = BTreeMap::new();
+    for (id, a) in crate::accounts::load() {
+        if let Some(s) = service {
+            if a.service != s {
+                continue;
+            }
+        }
+        cuentas.entry(id).or_insert((a.to_json(), 0));
+    }
+    for doc in stored_conversations() {
+        let svc = doc.get("service").and_then(|x| x.as_str()).unwrap_or("");
+        if let Some(s) = service {
+            if svc != s {
+                continue;
+            }
+        }
+        let cuenta = account_of(&doc);
+        if cuenta.is_empty() {
+            continue;
+        }
+        let id = cuenta.id.clone();
+        let e = cuentas.entry(id.clone()).or_insert_with(|| {
+            (
+                json!({
+                    "id": id,
+                    "service": svc,
+                    "kind": cuenta.kind,
+                    "label": cuenta.label,
+                    "hash": "",
+                    "source": "the conversations of the store",
+                    "last_seen": 0,
+                }),
+                0,
+            )
+        });
+        e.1 += 1;
+    }
+    let mut items: Vec<Value> = cuentas
+        .into_iter()
+        .map(|(id, (a, n))| {
+            let mut a = a;
+            a["id"] = json!(id);
+            a["conversations"] = json!(n);
+            a
+        })
+        .collect();
+    items.sort_by(|a, b| {
+        a["service"]
+            .as_str()
+            .unwrap_or("")
+            .cmp(b["service"].as_str().unwrap_or(""))
+            .then_with(|| {
+                a["label"]
+                    .as_str()
+                    .unwrap_or("")
+                    .cmp(b["label"].as_str().unwrap_or(""))
+            })
+    });
+    json!({
+        "ok": true,
+        "total": items.len(),
+        "accounts": items,
+    })
 }
 
 // --------------------------------------------------------------------------- //
@@ -787,9 +924,25 @@ pub fn tool_definitions() -> Value {
                 "properties": {
                     "query": { "type": "string" },
                     "service": { "type": "string", "enum": ["chatgpt","claude","gemini","deepseek","kimi","perplexity","mistral","copilot","poe"] },
+                    "account": { "type": "string", "description": "Only the conversations of this account (the id of list_accounts). Omitted: every account." },
                     "limit": { "type": "integer", "default": crate::effective_config::u64_de("datos.sync_search_default_limit", 20), "maximum": crate::effective_config::u64_de("datos.sync_search_limit_max", 200) }
                 },
                 "required": ["query"]
+            }
+        },
+        {
+            "name": "sync_accounts",
+            "description": "Reads the accounts of the device (the provider of the contacts: the Google accounts of the phone and the accounts of the apps) into the store of the accounts. One entry per (service, account) with the kind of its identifier (user, phone, google_id, email), a masked label, where it was read from and when it was seen. The identifier itself is never stored: only its hash.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "list_accounts",
+            "description": "Lists the accounts of the store: one entry per (service, account) with the kind of its identifier (user, phone, google_id, email), a masked label, where it was read from, when it was seen for the last time and how many conversations it has. The identifier itself is never shown: only its hash.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "service": { "type": "string", "description": "Only the accounts of this service. Omitted: every service." }
+                }
             }
         },
         {
@@ -799,12 +952,13 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "get_conversation",
-            "description": "One FULL conversation with ALL its messages (service + id): what the Web UI opens.",
+            "description": "One FULL conversation with ALL its messages (service + id): what the Web UI opens. It returns the account of the conversation (there can be several accounts of every service).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "service": { "type": "string" },
-                    "id": { "type": "string" }
+                    "id": { "type": "string" },
+                    "account": { "type": "string", "description": "The account of the conversation (the id of list_accounts). Omitted: the newest one." }
                 },
                 "required": ["service", "id"]
             }
@@ -829,11 +983,12 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "list_conversations",
-            "description": "Lists the synchronized conversations (title, service, messages, date).",
+            "description": "Lists the synchronized conversations (title, service, account, messages, date).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "service": { "type": "string" },
+                    "account": { "type": "string", "description": "Only the conversations of this account (the id of list_accounts). Omitted: every account." },
                     "limit": { "type": "integer", "default": crate::effective_config::u64_de("datos.sync_list_default_limit", 50), "maximum": crate::effective_config::u64_de("datos.sync_list_limit_max", 1000) }
                 }
             }
@@ -964,12 +1119,18 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         }
         "search_conversations" => {
             let svc = s("service");
+            let cuenta = s("account");
             Some(search(
                 &s("query"),
                 if svc.is_empty() {
                     None
                 } else {
                     Some(svc.as_str())
+                },
+                if cuenta.is_empty() {
+                    None
+                } else {
+                    Some(cuenta.as_str())
                 },
                 if n("limit") == 0 {
                     crate::effective_config::u64_de("datos.sync_search_default_limit", 20) as usize
@@ -979,6 +1140,15 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             ))
         }
         "conversation_stats" => Some(status()),
+        "sync_accounts" => Some(crate::device_accounts::leer()),
+        "list_accounts" => {
+            let svc = s("service");
+            Some(list_accounts(if svc.is_empty() {
+                None
+            } else {
+                Some(svc.as_str())
+            }))
+        }
         "whatsapp_estado" => Some(crate::whatsapp_extract::estado()),
         "whatsapp_sync" => Some(crate::whatsapp_extract::extraer(if n("max_messages") == 0 {
             crate::whatsapp_extract::NEWEST_PER_CHAT
@@ -1013,16 +1183,31 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             } else {
                 s("id")
             };
-            Some(get_conversation(&s("service"), &id))
+            let cuenta = s("account");
+            Some(get_conversation(
+                &s("service"),
+                &id,
+                if cuenta.is_empty() {
+                    None
+                } else {
+                    Some(cuenta.as_str())
+                },
+            ))
         }
         "claude_reply" => Some(crate::sync_web::service_reply(args)),
         "list_conversations" => {
             let svc = s("service");
+            let cuenta = s("account");
             Some(list_conversations(
                 if svc.is_empty() {
                     None
                 } else {
                     Some(svc.as_str())
+                },
+                if cuenta.is_empty() {
+                    None
+                } else {
+                    Some(cuenta.as_str())
                 },
                 if n("limit") == 0 {
                     crate::effective_config::u64_de("datos.sync_list_default_limit", 50) as usize
@@ -1106,7 +1291,7 @@ mod tests {
 
     #[test]
     fn la_busqueda_ignora_consultas_vacias() {
-        let r = search("   ", None, 10);
+        let r = search("   ", None, None, 10);
         assert_eq!(r["hits"].as_array().unwrap().len(), 0);
         assert_eq!(r["ok"], json!(true));
     }

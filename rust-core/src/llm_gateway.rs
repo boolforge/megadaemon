@@ -310,6 +310,7 @@ pub fn tools_para_el_chat() -> Vec<Value> {
         "quota_status",
         "search_conversations",
         "list_conversations",
+        "list_accounts",
         "conversation_stats",
     ];
     let defs = crate::mcp_ext::tool_definitions();

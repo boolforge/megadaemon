@@ -1256,6 +1256,10 @@ pre {
 .conv-chip.is-active { background: var(--conv-accent); border-color: var(--conv-accent); color: var(--conv-ink); font-weight: 600; }
 .conv-chip.is-empty { opacity: .55; }
 .conv-chip__n { font-variant-numeric: tabular-nums; font-size: var(--fs-xs); padding: 1px 6px; border-radius: var(--r-pill); background: var(--conv-hover); }
+.conv-servicios--cuentas { padding-top: 0; }
+.conv-servicios--cuentas .conv-chip { min-height: 30px; font-size: var(--fs-xs); }
+.conv-chip__tipo { font-size: var(--fs-xs); color: var(--conv-muted); text-transform: uppercase; letter-spacing: .04em; }
+.conv-chip__tipo { font-size: var(--fs-xs); color: var(--conv-muted); text-transform: uppercase; letter-spacing: .04em; }
 .conv-app { display: grid; grid-template-columns: 1fr; gap: var(--sp-3); color: var(--conv-fg); }
 .conv-panel { background: var(--conv-card); border: 1px solid var(--conv-line); border-radius: var(--r-md); overflow: hidden; }
 .conv-panel__head { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; padding: var(--sp-3); border-bottom: 1px solid var(--conv-line); }

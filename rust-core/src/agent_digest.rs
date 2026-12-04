@@ -467,6 +467,7 @@ mod tests {
         crate::sync_chats::Conversation {
             service: servicio.to_string(),
             conversation_id: id.to_string(),
+            account: String::new(),
             title: format!("Chat {}", id),
             messages: vec![crate::sync_chats::ChatMessage {
                 id: format!("m{}", ts),

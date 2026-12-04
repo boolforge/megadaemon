@@ -650,7 +650,7 @@ fn cmd_search(args: &[String]) -> String {
             "hint": "uso: search <texto>",
         }));
     }
-    pretty(&crate::sync::search(&query, None, 20))
+    pretty(&crate::sync::search(&query, None, None, 20))
 }
 
 /// `list [servicio]`
@@ -666,7 +666,7 @@ fn cmd_list(args: &[String]) -> String {
             }));
         }
     }
-    pretty(&crate::sync::list_conversations(service.as_deref(), 50))
+    pretty(&crate::sync::list_conversations(service.as_deref(), None, 50))
 }
 
 /// `overview` — resumen del dispositivo.

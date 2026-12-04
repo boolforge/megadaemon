@@ -45,7 +45,7 @@ pub struct Respuesta {
 /// conversation: the messages in order and, in each one, its attachments in
 /// order.  It is the same list that the UI paints.
 pub fn busca(service: &str, id: &str, n: usize) -> Option<Value> {
-    let guardada = crate::sync::get_conversation(service, id);
+    let guardada = crate::sync::get_conversation(service, id, None);
     let conv = guardada.get("conversation")?;
     let msgs = conv["messages"].as_array()?;
     let mut i = 0usize;

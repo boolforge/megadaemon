@@ -1334,7 +1334,7 @@ fn main() {
         "conv-search" => {
             let q = args.get(2).cloned().unwrap_or_default();
             let svc = args.get(3).cloned();
-            let r = megadaemon_core::sync::search(&q, svc.as_deref(), 20);
+            let r = megadaemon_core::sync::search(&q, svc.as_deref(), None, 20);
             println!("{}", serde_json::to_string_pretty(&r).unwrap_or_default());
         }
 

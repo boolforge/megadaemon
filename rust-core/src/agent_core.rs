@@ -1077,7 +1077,7 @@ fn execute_inner(kind: &str, payload: &Value) -> Value {
             let limit = payload.get("limit").and_then(|v| v.as_u64()).unwrap_or(
                 crate::effective_config::u64_de("agente.busqueda_conversaciones_limite", 10),
             ) as usize;
-            let r = crate::sync::search(q, svc, limit);
+            let r = crate::sync::search(q, svc, None, limit);
             json!({ "ok": true, "summary": format!("{} resultados para '{}'", r["total_hits"], q), "detail": r })
         }
         "apk.inventory" => {

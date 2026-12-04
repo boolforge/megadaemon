@@ -32,6 +32,18 @@ pub mod accelerator_policy;
 pub mod smart_router;
 #[path = "sync/conversation_hub.rs"]
 pub mod conversation_hub;
+// MEASURED (2026-12-04, the boss): "every synced account is distinguished by
+// its identifier (user, phone, id of the Google account, email) and the
+// owner selects by provider and then by account".  The accounts of the
+// services live in their own module: the store keeps one entry per
+// (service, account) with the hash of the identifier and a masked label.
+#[path = "sync/accounts.rs"]
+pub mod accounts;
+// MEASURED (2026-12-04, the phone): the provider of the contacts keeps one
+// row per account of the device (the Google accounts and the accounts of
+// the apps).  This module reads them into the store of the accounts.
+#[path = "sync/device_accounts.rs"]
+pub mod device_accounts;
 pub mod acp_schema;
 pub mod acp_session_store;
 pub mod adb_client;

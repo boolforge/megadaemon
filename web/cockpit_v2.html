@@ -1166,6 +1166,15 @@
 
       <div class="conv-servicios" id="conv-servicios" role="tablist" aria-label="Services"></div>
 
+      <!-- MEASURED (2026-12-04, the boss): "every synced account is
+           distinguished by its identifier (user, phone, id of the Google
+           account, email) and the owner selects by provider and then by
+           account".  The second row of chips is the accounts of the selected
+           provider ("All the accounts" and one per account) and the list is
+           filtered by the one that is chosen.  The UI only calls and paints. -->
+      <div class="conv-servicios conv-servicios--cuentas" id="conv-cuentas" role="tablist" aria-label="Accounts"></div>
+
+
       <div class="conv-app" id="conv-app" data-skin="all">
         <div class="conv-panel conv-panel--lista">
           <div class="conv-panel__head">
@@ -2596,7 +2605,11 @@ const CONV_SERVICIOS = [
   { id: "poe", label: "Poe" }
 ];
 
-const convEstado = { servicio: "all", items: [], total: 0, abierto: null, responden: [], preview: null };
+/* MEASURED (2026-12-04, the boss): "every synced account is distinguished by
+   its identifier and the owner selects by provider and then by account".
+   `cuenta` is the account that is chosen ("" = every account) and `cuentas`
+   is the label of every account of the store (by id). */
+const convEstado = { servicio: "all", cuenta: "", cuentas: {}, items: [], total: 0, abierto: null, responden: [], preview: null };
 
 function convTool(nombre, args) {
   return callTool(nombre, args || {});
@@ -2647,8 +2660,56 @@ async function convCargarServicios() {
   }
 }
 
+/* The accounts of the selected provider (the second row of chips).
+   MEASURED (2026-12-04, the boss): there can be several accounts of every
+   service and the owner selects by provider and then by account.  The label
+   of an account is masked: the identifier itself is never shown. */
+async function convCargarCuentas() {
+  const caja = $("#conv-cuentas");
+  if (!caja) return;
+  const args = {};
+  if (convEstado.servicio !== "all") args.service = convEstado.servicio;
+  try {
+    const r = await convTool("list_accounts", args);
+    const lista = r.accounts || [];
+    convEstado.cuentas = {};
+    const filas = [{ id: "", label: "All the accounts", n: 0, kind: "" }];
+    lista.forEach(function (a) {
+      const id = a.id || "";
+      convEstado.cuentas[id] = a.label || id;
+      filas.push({ id: id, label: a.label || id, n: a.conversations || 0, kind: a.kind || "" });
+    });
+    if (convEstado.cuenta && !filas.some(function (f) { return f.id === convEstado.cuenta; })) {
+      convEstado.cuenta = "";
+    }
+    caja.innerHTML = filas.map(function (f) {
+      const act = f.id === convEstado.cuenta;
+      return "<button class='conv-chip" + (act ? " is-active" : "") + "' role='tab' aria-selected='" + (act ? "true" : "false") + "' data-conv-cuenta='" + esc(f.id) + "' title='" + esc(f.id) + "'>" +
+        "<span class='conv-chip__nombre'>" + esc(f.label) + "</span>" +
+        (f.kind ? "<span class='conv-chip__tipo'>" + esc(f.kind) + "</span>" : "") +
+        "<span class='conv-chip__n'>" + esc(f.n) + "</span></button>";
+    }).join("");
+  } catch (e) {
+    caja.innerHTML = "<div class='empty'><div class='empty__title'>The accounts did not load</div><div class='empty__reason'>" + esc(String(e && e.message || e)) + "</div></div>";
+  }
+}
+
+/* The owner chooses the account: the list is filtered by it. */
+function convElegirCuenta(id) {
+  convEstado.cuenta = id || "";
+  convEstado.abierto = null;
+  $$("#conv-cuentas [data-conv-cuenta]").forEach(function (b) {
+    const act = (b.getAttribute("data-conv-cuenta") || "") === convEstado.cuenta;
+    b.classList.toggle("is-active", act);
+    b.setAttribute("aria-selected", act ? "true" : "false");
+  });
+  convListar();
+}
+
 function convElegirServicio(id) {
   convEstado.servicio = id;
+  // A new provider: the account of the previous one does not apply.
+  convEstado.cuenta = "";
   convEstado.abierto = null;
   const app = $("#conv-app");
   if (app) {
@@ -2667,6 +2728,7 @@ function convElegirServicio(id) {
   }
   const r = $("#conv-resultados");
   if (r) r.innerHTML = "";
+  convCargarCuentas();
   convListar();
 }
 
@@ -2676,6 +2738,8 @@ async function convListar() {
   lista.innerHTML = "<p class='muted small'>(loading…)</p>";
   const args = { limit: 200 };
   if (convEstado.servicio !== "all") args.service = convEstado.servicio;
+  // MEASURED (2026-12-04, the boss): the list is filtered by the account.
+  if (convEstado.cuenta) args.account = convEstado.cuenta;
   try {
     const l = await convTool("list_conversations", args);
     convEstado.items = l.conversations || [];
@@ -2706,10 +2770,13 @@ function convPintarLista() {
     // party; the number it came from stays small, under it.
     const handle = c.title_resolved && c.handle ? " · " + c.handle : "";
     const base = svc + (c.model && c.model !== "default" ? " · " + c.model : "");
+    // The account of the conversation (the label is masked): two accounts of
+    // the same service are told apart here.
+    const cuenta = (c.account && (c.account.label || convEstado.cuentas[c.account.id])) || "";
     // A number that is not in the contacts is recognized by what it says:
     // the list shows the beginning of the last message.
-    const prev = (c.snippet ? svc + " · " + c.snippet : base) + handle;
-    return "<button class='conv-item" + (activo ? " is-active" : "") + "' data-conv-service='" + esc(svc) + "' data-conv-id='" + esc(id) + "'>" +
+    const prev = (c.snippet ? svc + " · " + c.snippet : base) + handle + (cuenta ? " · " + cuenta : "");
+    return "<button class='conv-item" + (activo ? " is-active" : "") + "' data-conv-service='" + esc(svc) + "' data-conv-id='" + esc(id) + "' data-conv-account='" + esc((c.account && c.account.id) || "") + "'>" +
       "<span class='conv-item__avatar' aria-hidden='true'>" + esc(titulo.slice(0, 1).toUpperCase()) + "</span>" +
       "<span class='conv-item__cuerpo'>" +
       "<span class='conv-item__fila'><span class='conv-item__titulo'>" + esc(titulo) + "</span><span class='conv-item__fecha'>" + esc(convFecha(c.updated_at)) + "</span></span>" +
@@ -2718,7 +2785,7 @@ function convPintarLista() {
   }).join("");
 }
 
-async function convAbrir(service, id) {
+async function convAbrir(service, id, cuenta) {
   const det = $("#conv-detalle");
   const app = $("#conv-app");
   if (!det) return;
@@ -2731,7 +2798,9 @@ async function convAbrir(service, id) {
   const agy = $("#conv-agy");
   if (agy) agy.innerHTML = "";
   try {
-    const r = await convTool("get_conversation", { service: service, id: id });
+    const args = { service: service, id: id };
+    if (cuenta) args.account = cuenta;
+    const r = await convTool("get_conversation", args);
     convPintarHilo(r.conversation || {});
   } catch (e) {
     det.innerHTML = "<div class='empty'><div class='empty__title'>It could not be opened</div><div class='empty__reason'>" + esc(String(e && e.message || e)) + "</div></div>";
@@ -2755,9 +2824,10 @@ function convPintarHilo(c) {
   const msgs = c.messages || [];
   const titulo = (c.title || "").trim() || "(untitled)";
   if (head) {
+    const cuenta = (c.account && (c.account.label || convEstado.cuentas[c.account.id])) || "";
     head.innerHTML = "<button class='btn btn--sm btn--ghost conv-volver' id='conv-volver'>Back</button>" +
       "<div class='conv-hilo__titulo'><span class='conv-hilo__nombre'>" + esc(titulo) + "</span>" +
-      "<span class='conv-hilo__meta'>" + esc(svc + (c.model ? " · " + c.model : "") + (c.handle ? " · " + c.handle : "") + " · " + msgs.length + " message(s)") + "</span></div>";
+      "<span class='conv-hilo__meta'>" + esc(svc + (c.model ? " · " + c.model : "") + (c.handle ? " · " + c.handle : "") + (cuenta ? " · " + cuenta : "") + " · " + msgs.length + " message(s)") + "</span></div>";
   }
   let html = "";
   if (!msgs.length) {
@@ -3018,6 +3088,8 @@ async function convBuscar() {
   fuera.innerHTML = "<p class='muted small'>(searching…)</p>";
   const args = { query: q, limit: 50 };
   if (convEstado.servicio !== "all") args.service = convEstado.servicio;
+  // MEASURED (2026-12-04, the boss): the search filters by the account too.
+  if (convEstado.cuenta) args.account = convEstado.cuenta;
   try {
     const r = await convTool("search_conversations", args);
     const hits = r.hits || [];
@@ -3065,6 +3137,7 @@ async function convSincronizarContactos() {
 
 async function loadConversaciones() {
   await convCargarServicios();
+  await convCargarCuentas();
   await convListar();
 }
 
@@ -8766,11 +8839,18 @@ function bindEvents() {
       if (b) convElegirServicio(b.getAttribute("data-conv-servicio"));
     });
   }
+  const convCuentas = $("#conv-cuentas");
+  if (convCuentas) {
+    convCuentas.addEventListener("click", function (e) {
+      const b = e.target.closest("[data-conv-cuenta]");
+      if (b) convElegirCuenta(b.getAttribute("data-conv-cuenta"));
+    });
+  }
   const convLista = $("#conv-lista");
   if (convLista) {
     convLista.addEventListener("click", function (e) {
       const b = e.target.closest("[data-conv-id]");
-      if (b) convAbrir(b.getAttribute("data-conv-service"), b.getAttribute("data-conv-id"));
+      if (b) convAbrir(b.getAttribute("data-conv-service"), b.getAttribute("data-conv-id"), b.getAttribute("data-conv-account"));
     });
   }
   const convResultados = $("#conv-resultados");

@@ -427,6 +427,9 @@ pub fn leer_conversaciones(
     cursores: &BTreeMap<i64, i64>,
     max_mensajes: usize,
 ) -> Result<Lectura, String> {
+    // MEASURED (2026-12-04, the boss): every conversation carries its
+    // account: the account of the device for Signal.
+    let cuenta = cuenta_propia(conn, paquete);
     let mut lectura = Lectura::default();
     let receptores = receptores(conn, esquema);
     let hilos = hilos(conn, esquema);
@@ -545,6 +548,7 @@ pub fn leer_conversaciones(
         lectura.conversaciones.push(json!({
             "service": "signal",
             "id": format!("signal:{}:thread_{}", paquete, chat),
+            "account": cuenta.to_json(),
             "title": titulo,
             "updated_at": segundos(ultimo) as f64,
             "model": "",
@@ -693,6 +697,38 @@ fn paquetes() -> Vec<String> {
         }
     }
     out
+}
+
+/// The account of the device for Signal (its own number).
+///
+/// MEASURED (2026-12-04, the phone): the database of Signal is encrypted
+/// with SQLCipher and the key is in the keystore of the device: the number
+/// of the account CANNOT be read and the cipher is not attacked.  The
+/// account is recorded as "not read" and the source says so.
+fn cuenta_propia(conn: &rusqlite::Connection, paquete: &str) -> crate::accounts::Ref {
+    if let Ok(mut stmt) = conn.prepare("SELECT e164 FROM recipients LIMIT 1") {
+        if let Ok(filas) = stmt.query_map([], |r| r.get::<_, Option<String>>(0)) {
+            for valor in filas.flatten() {
+                let valor = valor.trim().to_string();
+                if !valor.is_empty() {
+                    return crate::accounts::register(
+                        "signal",
+                        crate::accounts::Kind::Phone,
+                        &valor,
+                        &format!("{}/databases/signal.db:recipients.e164", paquete),
+                    );
+                }
+            }
+        }
+    }
+    crate::accounts::unread(
+        "signal",
+        crate::accounts::Kind::Phone,
+        &format!(
+            "{}/databases/signal.db (the database is encrypted: the account of the device could not be read)",
+            paquete
+        ),
+    )
 }
 
 /// What the device has of one package (no secrets).
