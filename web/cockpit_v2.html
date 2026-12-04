@@ -379,6 +379,17 @@
 
       <div class="card">
         <div class="card__head">
+          <h2 class="card__title">Self-tuning</h2>
+          <button class="btn btn--sm btn--ghost" id="btn-tuning-revert">Revert last</button>
+          <button class="btn btn--sm btn--primary" id="btn-tuning-run">Run the cycle</button>
+        </div>
+        <span class="small muted">the agent applies its own adjustments: bounded, reversible and written down</span>
+        <div class="mt-3" id="tuning-estado"><p class="muted small">(loading…)</p></div>
+        <div class="table-wrap mt-3" id="tuning-historial"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
           <h2 class="card__title">Spend per provider</h2>
           <span class="small muted">persistent ledger: calls, tokens and real cost</span>
         </div>
@@ -5022,6 +5033,7 @@ async function loadAutoConfig() {
           "<td class='small muted'>" + esc(c.reason || "") + "</td></tr>";
       }).join("") + "</tbody></table></div>"
     : '<div class="empty"><div class="empty__title">The engine has not changed the configuration yet</div><div class="empty__reason">Press Learn and apply and the changes appear here with their reason.</div></div>';
+  await loadTuning();
 }
 
 async function autoConfigRun() {
@@ -5038,6 +5050,93 @@ async function autoConfigRun() {
   await loadAutoConfig();
 }
 
+/* MEASURED (2026-12-04, the boss): "apply the improvement adjustments yourself
+   instead of me doing it by hand".  This panel only CALLS the engine and paints
+   what comes back: what it would adjust now, what no knob can fix, what it
+   already adjusted (with the previous value) and the two actions. */
+async function loadTuning() {
+  const estado = $("#tuning-estado");
+  const hist = $("#tuning-historial");
+  if (!estado || !hist) return;
+  const d = (await apiCall("/api/v2/tuning", () => fetch("/api/v2/tuning", { cache: "no-store", headers: authHeaders() }))) || {};
+  const props = d.proposals || [];
+  const sinMando = d.no_knob || [];
+  const saltados = d.skipped || [];
+  estado.innerHTML =
+    '<div class="small muted">' + esc("cycle " + (d.cycle || 0) + " · window " + (d.window_min || 0) + " min · it acts when a pattern fails at least " + (d.min_failures || 0) + " time(s)") + '</div>' +
+    (props.length
+      ? '<div class="table-wrap mt-2"><table class="table"><thead><tr><th>Knob</th><th>New value</th><th>Why</th></tr></thead><tbody>' +
+        props.map(function (p) {
+          return '<tr><td class="mono small">' + esc(p.key || "") + '</td><td class="mono small">' + esc(String(p.value)) + '</td><td class="small muted">' + esc(p.reason || "") + '</td></tr>';
+        }).join("") + '</tbody></table></div>'
+      : '<div class="small muted mt-2">' + esc("nothing to adjust right now: without failures in the window there is no proposal") + '</div>') +
+    (sinMando.length
+      ? '<div class="mt-2"><div class="small strong">' + esc("No knob fixes this") + '</div>' +
+        sinMando.map(function (n) {
+          return '<div class="small muted">' + esc((n.pattern || "") + " · " + (n.failures || 0) + " failure(s) · " + (n.reason || "")) + '</div>';
+        }).join("") + '</div>'
+      : "") +
+    (saltados.length
+      ? '<div class="mt-2"><div class="small strong">' + esc("Not touched") + '</div>' +
+        saltados.map(function (s) {
+          return '<div class="small muted">' + esc((s.key || "") + " · " + (s.reason || "")) + '</div>';
+        }).join("") + '</div>'
+      : "");
+  const h = (d.history || []).slice().reverse();
+  hist.innerHTML = h.length
+    ? '<table class="table"><thead><tr><th>When</th><th>Knob</th><th>Change</th><th>Why</th><th></th></tr></thead><tbody>' +
+      h.map(function (e) {
+        const cuando = e.ts ? new Date(e.ts * 1000).toISOString().replace("T", " ").slice(0, 19) + "Z" : "";
+        const revertido = e.reverted_at ? " (reverted)" : "";
+        return '<tr><td class="small">' + esc(cuando) + '</td>' +
+          '<td class="mono small">' + esc(e.key || "") + '</td>' +
+          '<td class="small">' + esc(String(e.from) + " -> " + String(e.to) + revertido) + '</td>' +
+          '<td class="small muted">' + esc(e.reason || "") + '</td>' +
+          '<td>' + (e.reverted_at ? "" : '<button class="btn btn--sm btn--ghost" data-tuning-veto="' + esc(e.key || "") + '">Veto</button>') + '</td></tr>';
+      }).join("") + '</tbody></table>'
+    : '<div class="empty"><div class="empty__title">The engine has not adjusted anything yet</div><div class="empty__reason">It only acts when a pattern of failure repeats inside the window.</div></div>';
+}
+
+async function tuningRun() {
+  const res = await apiCall("/api/v2/tuning/run", () => fetch("/api/v2/tuning/run", {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: "{}"
+  }));
+  if (res && res.ok !== false) {
+    toast("ok", "The cycle ran", (res.applied || 0) + " adjustment(s) applied");
+  } else {
+    toast("warn", "The cycle did not run", (res && res.reason) || (res && res.error) || "");
+  }
+  await loadTuning();
+  await loadAutoConfig();
+}
+
+async function tuningRevert() {
+  const ok = await confirmModal("Revert the last adjustment",
+    "<p>The knob goes back to the value it had before the engine changed it. The engine does not touch that key again.</p>",
+    "Revert");
+  if (!ok) return;
+  const res = await apiCall("/api/v2/tuning/revert", () => fetch("/api/v2/tuning/revert", {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ n: 1 })
+  }));
+  toast(res && res.ok !== false ? "ok" : "warn", "Reverted", (res && res.reverted || 0) + " knob(s) back to the previous value");
+  await loadTuning();
+  await loadAutoConfig();
+}
+
+async function tuningVeto(key) {
+  if (!key) return;
+  const res = await apiCall("/api/v2/tuning/veto", () => fetch("/api/v2/tuning/veto", {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ key: key, minutes: 240, reason: "vetoed from the Web UI" })
+  }));
+  toast(res && res.ok !== false ? "ok" : "warn", "Veto", key + " is not touched for " + (res && res.minutes || 240) + " min");
+  await loadTuning();
+}
 /* MEASURED (2026-12-03): "quiero ver las keys y poder cambiar la
    configuracion".  Estas dos acciones lo hacen desde la propia UI. */
 async function delegacionGuardarConfig(id) {
@@ -7981,6 +8080,15 @@ function bindEvents() {
   $("#btn-deleg-auto").addEventListener("click", delegacionMejorarAhora);
   $("#btn-auto-config-refresh").addEventListener("click", loadAutoConfig);
   $("#btn-auto-config-run").addEventListener("click", autoConfigRun);
+  if ($("#btn-tuning-run")) { $("#btn-tuning-run").addEventListener("click", tuningRun); }
+  if ($("#btn-tuning-revert")) { $("#btn-tuning-revert").addEventListener("click", tuningRevert); }
+  const tuningHist = $("#tuning-historial");
+  if (tuningHist) {
+    tuningHist.addEventListener("click", function (ev) {
+      const b = ev.target.closest("[data-tuning-veto]");
+      if (b) { tuningVeto(b.getAttribute("data-tuning-veto")); }
+    });
+  }
   $("#btn-alerts-check").addEventListener("click", function () { alertAction("check"); });
   $("#btn-re-refresh").addEventListener("click", loadRe);
   // Antigravity (motor agéntico del móvil)
