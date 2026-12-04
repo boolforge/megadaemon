@@ -1,7 +1,7 @@
 # cobhc95/LitePilot
 
 - URL: https://github.com/cobhc95/LitePilot
-- License: unknown (no LICENSE file in the tree) | Language: Rust | Stars: 3 | Last push: 2026-11-29T08:56:42Z
+- License: none (no LICENSE file in the tree) | Language: Rust | Stars: 3 | Last push: 2026-11-29T08:56:42Z
 - Size: 86 files
 
 ## Que es
@@ -28,8 +28,14 @@ Rust nativo (~1,06 MB) sin Tauri: `src/core/` (`attach.rs`, `backup.rs`, `config
 - **Memoria creada por una frase del agente, con procedencia**: `rust-core/src/agent_core.rs` / `acp_sesion_store.rs`; el "recuerda que…" explícito con su origen es más auditable que la memoria implícita.
 - **Diagnóstico y reparación automáticos** (`src/core/diag.rs`, `fix.rs`, `tidy.rs`): módulos "diagnóstico" y "repara" separados, que MegaDaemon podría tener en `cockpit_doctor.rs`.
 
+- **Puerto directo:** `src/core/update.rs` (`is_newer / Download::parse`) -> `rust-core/src/self_update.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `src/core/memory.rs` (`parse_command / forget_named / looks_secret / MAX_CHARS`) -> `rust-core/src/agent_core.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `src/windows/backup_crypt.rs` (`respaldo cifrado local`) -> `rust-core/src/backup_crypto.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `src/core/resident.rs` (`proceso residente`) -> `rust-core/src/supervisor.rs` (reimplementar: no hay permiso de copiar).
+
 ## Riesgos
-- **Sin licencia en el árbol**: el README no declara licencia; hay que comprobar el LICENSE antes de reutilizar nada.
+
+- **Sin fichero LICENSE en el árbol: no hay cesión de derechos y por tanto NO HAY PERMISO DE COPIAR.** Las líneas de puerto de arriba son el mapa (fichero upstream :: símbolo -> módulo destino), no una orden de copia: el puerto práctico es reimplementar la idea en destino (200-400 líneas por idea).
 - **Windows-only y con GUI propia** (wndproc, RichEdit, RTF): nada de eso es portable a Android/Tauri; el valor son tres ideas de producto.
 - **"PC diagnostics" en modo lectura** con login de Claude/ChatGPT: superficie de privacidad importante; en MegaDaemon hay que decidir explícitamente si el daemon puede leer el dispositivo y con qué gate (`gates.rs`).
 - **0.1 alpha, 3 estrellas**: verificar cada idea contra el código.

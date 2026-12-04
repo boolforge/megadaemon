@@ -1,7 +1,7 @@
 # LamantinAI/albert
 
 - URL: https://github.com/LamantinAI/albert
-- License: NOASSERTION | Language: Rust | Stars: 8 | Last push: 2026-11-29T22:38:22Z
+- License: BSL-1.1 | Language: Rust | Stars: 8 | Last push: 2026-11-29T22:38:22Z
 - Size: 1044 files
 
 ## Que es
@@ -27,8 +27,14 @@ Rust (~3,4 MB) con `albert-core/` como núcleo, más 18 migraciones SQL numerada
 - **`albert-core/src/acl/mod.rs` y `accounts/grants.rs`**: ACL y grants por cuenta; MegaDaemon tiene `rust-core/src/capability.rs` / `capacidades.rs` y `credenciales.rs`: el par (capability + grant por consumidor) es el modelo que ya se necesita para emitir permisos por dispositivo.
 - **`cogitator/compaction/engine.rs`**: compactación de contexto como módulo propio, con sus propias métricas — directamente relevante para `agent_digest.rs`.
 
+- **Puerto directo:** `albert-core/src/cogitator/child/launch/budget.rs` (`budget [presupuesto en el lanzamiento]`) -> `rust-core/src/quota_guard.rs`.
+- **Puerto directo:** `albert-core/src/cogitator/compaction/engine.rs` (`compact_with_options / compact_before`) -> `rust-core/src/compaction_epoch.rs`.
+- **Puerto directo:** `albert-core/migrations/0005_message_delivery_evidence.sql` (`evidencia de entrega como tabla`) -> `rust-core/src/messaging.rs`.
+- **Puerto directo:** `albert-core/src/acl/mod.rs + albert-core/src/accounts/grants.rs` (`ACL y grants por cuenta`) -> `rust-core/src/capacidades.rs`.
+
 ## Riesgos
-- **Licencia NOASSERTION**: hay `LICENSING.md` pero la API no lo reconoce como SPDX; hay que leerlo (el repo es una composición de varios sustratos, cada uno con su licencia: `kaeru`, `Octo`). El riesgo de licencias aquí es real y debe revisarse antes de nada.
+
+- **BSL-1.1 (source-available, no OSI):** uso con condiciones, hay que leer el fichero antes de portar (el cambio de licencia va con el uso).
 - **Arquitectura de "sustratos"**: Albert es una composición de proyectos separados; tomar ideas es fácil, tomar código es un laberinto de licencias.
 - **Postgres + Docker**: MegaDaemon es embebido/local; la leción (migraciones con nombre, evidencia de entrega) se traslada, el stack no.
 - **1044 ficheros**: hay que leer por módulos; lo que explica el cambio es la migración.

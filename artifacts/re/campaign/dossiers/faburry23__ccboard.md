@@ -28,8 +28,14 @@ Rust + Tauri v2 (`app/src-tauri/`) con el binario de línea de comandos en `crat
 - **Ejecutar trabajo caro sólo con la vista visible** en la GUI de Antigravity y en la Web UI: evita que un board con muchos paneles queme CPU/batería en el móvil, que es un objetivo explícito del proyecto.
 - **Consultas SQL de sólo lectura desde el CLI**: `crates/cli` expone `ccboard query` en modo lectura; MegaDaemon podría exponer lo mismo sobre su SQLite (sesiones, telemetría) sin dar nunca una ruta de escritura.
 
+- **Puerto directo:** `app/src/lib/activeLoop.ts` (`loopShouldRun / useActiveLoop`) -> `rust-core/src/webui.rs`.
+- **Puerto directo:** `app/src/lib/layout/tree.ts` (`árbol de paneles`) -> `rust-core/src/board.rs`.
+- **Puerto directo:** `app/src/panes/commands/manifest.ts` (`manifiesto de panel`) -> `rust-core/src/board_schema.rs`.
+- **Puerto directo:** `docs/SECURITY.md` (`comando ccboard audit con rutas reales`) -> `rust-core/src/telemetria.rs`.
+
 ## Riesgos
-- **MIT**: reutilización legal con atribución.
+
+- **MIT:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **En desarrollo**: el propio README dice "in development, macOS first. There is no installer yet". Tomar las ideas, no la maturity.
 - **Acoplamiento con Claude Code**: lee el formato del log de sesiones de Claude Code; en MegaDaemon el equivalente sería el log ACP de las sesiones propias (`acp_sesion_store.rs`), que sí es terreno propio.
 - **Superficie de UI muy grande** (470 ficheros, la mayoría tests de frontend): la valuable parte son tres ideas de diseño, no el volumen de código.

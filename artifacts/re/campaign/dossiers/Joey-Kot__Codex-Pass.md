@@ -29,8 +29,14 @@ Rust (~866 KB) organizado por capas: `src/protocol.rs` + `src/protocol/` (`chat.
 - **Precios en fichero externo** para `quota_guard.rs`: un `prices.toml`/JSON versionado, versionado junto a la config, que permita estimar coste por modelo sin tocar el binario, con "desconocido" explícito cuando falte el dato.
 - **Traducción de protocolo aislada en un módulo propio** (`src/protocol/`): el mismo criterio que `provider_catalog.rs` necesita.
 
+- **Puerto directo:** `src/proxy/audit.rs` (`Audit::begin / capture / terminal_outcome`) -> `rust-core/src/telemetria.rs`.
+- **Puerto directo:** `src/report/price.rs` (`PriceFile / Prices::resolve / CostEstimate`) -> `rust-core/src/price_table.rs`.
+- **Puerto directo:** `src/protocol/sse.rs` (`capa SSE`) -> `rust-core/src/llm_gateway.rs`.
+- **Puerto directo:** `src/report/web/` (`dashboard web de uso`) -> `rust-core/src/webui.rs`.
+
 ## Riesgos
-- **MIT**: reutilización legal con atribución.
+
+- **MIT:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **Zona gris de ToS** (uso de credenciales de ChatGPT para un proxy): el producto es un "pass" de suscripción; para MegaDaemon se puede tomar el patrón de informes, no el producto.
 - **Scope grande**: 244 ficheros, la mitad del dashboard web en JavaScript. El valor está en tres o cuatro ideas de arquitectura.
 - **0 estrellas y reciente**: sin validación externa; verificar cada idea.

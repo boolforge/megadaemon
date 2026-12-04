@@ -1,7 +1,7 @@
 # doit9816/codex-account-switcher
 
 - URL: https://github.com/doit9816/codex-account-switcher
-- License: unknown (no LICENSE file in the tree) | Language: Rust | Stars: 3 | Last push: 2026-12-03T18:13:07Z
+- License: none (no LICENSE file in the tree) | Language: Rust | Stars: 3 | Last push: 2026-12-03T18:13:07Z
 - Size: 70 files
 
 ## Que es
@@ -30,8 +30,14 @@ Tauri v2 (Rust en `src-tauri/`, React/TS en `src/`), `rusqlite` para el estado, 
 - **Frontera explícita "portable vs ligado a la máquina"** en el motor de backup: `rust-core/src/backup_profile.rs`, `backup_inventory.rs` y `backup_crypto.rs` ya separan perfiles; aplicar una lista de exclusión de material ligado al host (installation_id, sandboxes, secretos de sesión) con el bundle cifrado por defecto sería coherente con el diseño actual.
 - **Informe de operación estructurado con contadores y resumen legible**: el patrón de `SessionVisibilityRepairReport` (no sólo booleanos) encaja en `rust-core/src/devlog.rs` y en los informes de `agent_digest.rs`: reportar *qué se tocó, qué se saltó y por qué* en vez de "OK/fail".
 
+- **Puerto directo:** `src-tauri/src/codex_sessions.rs` (`repair_session_visibility`) -> `rust-core/src/antigravity_sessions.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `src-tauri/src/codex_sessions.rs` (`SessionVisibilityRepairReport`) -> `rust-core/src/telemetria.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `src-tauri/src/codex_sessions.rs` (`ThreadsTableColumns`) -> `rust-core/src/acp_sesion_store.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `src-tauri/src/routing.rs` (`capa de routing y SSE`) -> `rust-core/src/llm_gateway.rs` (reimplementar: no hay permiso de copiar).
+
 ## Riesgos
-- **Sin licencia declarada**: no hay LICENSE; uso únicamente como referencia conceptual.
+
+- **Sin fichero LICENSE en el árbol: no hay cesión de derechos y por tanto NO HAY PERMISO DE COPIAR.** Las líneas de puerto de arriba son el mapa (fichero upstream :: símbolo -> módulo destino), no una orden de copia: el puerto práctico es reimplementar la idea en destino (200-400 líneas por idea).
 - **Manejo de credenciales por diseño**: el producto existe para conmutar credenciales entre cuentas. Aunque el README declara explícitamente que no automatiza login ni salta verificaciones, cualquier reutilización en MegaDaemon debe respetar la política de secretos de `rust-core/src/secretos.rs` y `credenciales.rs`: nunca escribir tokens en claro en disco, ni en logs, ni en bundles sin cifrar.
 - **Reparación de BDs ajenas**: reescribir columnas en `state_5.sqlite` de Codex es frágil frente a cambios de esquema de OpenAI; el patrón (detectar columnas antes de tocar) es lo que hay que copiar, no el SQL concreto.
 - **Superficie de ataque**: un proxy local + malla peer-to-peer + exportación de credenciales es una combinación de alto riesgo; para MegaDaemon sólo es recomendable el patrón de "reparación con informe", no la malla.

@@ -27,8 +27,14 @@ Rust mínimo (~19,5 KB de código fuente): `src/main.rs`, `src/cli.rs`, `src/ext
 - **Salida poliformato del CLI**: `mdctl` podría hablar JSON (para agentes), texto plano (para humanos) y CSV/SQLite (para informes) con los mismos datos, con un modo "sólo stdout" para tuberías.
 - **Estado del servicio publicado como fichero JSON**: `cockpit_server.rs` podría exponer `/status.json` con el estado real (upstreams vivos, gates, cuota) para que otros agentes lo consulten sin integrarse.
 
+- **Puerto directo:** `src/extract.rs` (`is_subscription / decode_entities`) -> `rust-core/src/util_text.rs`.
+- **Puerto directo:** `src/clash.rs` (`render / preserve_link_options`) -> `rust-core/src/config_efectiva.rs`.
+- **Puerto directo:** `src/cli.rs` (`Options::parse`) -> `rust-core/src/main.rs`.
+- **Puerto directo:** `scripts/benchmark.py` (`medicion de RSS y CPU`) -> `rust-core/src/telemetria.rs`.
+
 ## Riesgos
-- **MIT**: reutilización legal con atribución.
-- **El dominio (nodos de proxy / "el eufemismo local para saltar la censura") es sensible y politically cargado**: el repo incluye un descargo legal extenso y muy específico (obligaciones de cumplir la ley china, prohibición de usos prohibidos,etc.). Para MegaDaemon, Adoptar la *técnica* (binario mínimo, pipeline de datos) es inocuo; adoptar el *producto* no lo es, y el propio README dice que el contenido viene de terceros sin garantía.
+
+- **MIT:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
+- **El dominio (nodos de proxy / "el eufemismo local para saltar la censura") es sensible y politically cargado**: el repo incluye un descargo legal extenso y muy específico (obligaciones de cumplir la ley china, prohibiciones de uso,etc.). Para MegaDaemon, Adoptar la *técnica* (binario mínimo, pipeline de datos) es inocuo; adoptar el *producto* no lo es, y el propio README dice que el contenido viene de terceros sin garantía.
 - **Sin servidor, sin estado, sin auth**: el diseño es stateless y eso es intencionado; no hay nada que añadir a un daemon con gates.
 - **27 ficheros, 0 tests de integración**: los fixtures de `tests/fixtures/` son lo único que ata el parser al mundo real; es un buen recordatorio de guardar el HTML real como fixture.

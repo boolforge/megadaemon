@@ -1,7 +1,7 @@
 # getployz/ployz
 
 - URL: https://github.com/getployz/ployz
-- License: NOASSERTION | Language: Rust | Stars: 11 | Last push: 2026-12-03T23:59:12Z
+- License: Apache-2.0 (core/) + AGPL-3.0-only (dashboard/) | Language: Rust | Stars: 11 | Last push: 2026-12-03T23:59:12Z
 - Size: 3918 files
 
 ## Que es
@@ -28,8 +28,14 @@ Monorepo: `core/` en Rust (~28 MB, con `.goreleaser.yaml`, `.config/nextest.toml
 - **`CONTEXT-FORMAT.md`**: un formato canónico para el contexto que se inyecta al agente (en MegaDaemon, el prompt del daemon y el digest de `agent_digest.rs`) — con reglas explícitas de formato, el LLM lo parsea mejor y el daemon puede validarlo.
 - **Onboarding en una URL** para la Web UI del móvil: una página `/agents.md` con lo mínimo que un agente necesita para_no_hacer nada destructivo.
 
+- **Puerto directo:** `core/crates/ployz-agent-tools/src/docs/split.rs` (`split / resolve_links / Section`) -> `rust-core/src/skills.rs`.
+- **Puerto directo:** `core/crates/ployz-agent-tools/src/docs.rs` (`Docs::search / Lookup`) -> `rust-core/src/skills.rs`.
+- **Puerto directo:** `.claude/skills/verify-volume-delete/SKILL.md` (`skill de verificación por evento`) -> `rust-core/src/skills.rs`.
+- **Puerto directo:** `core/CONTEXT.md` (`contrato de contexto del nucleo`) -> `rust-core/src/contexto.rs`.
+
 ## Riesgos
-- **Licencia NOASSERTION**: la API no reconoce SPDX; hay que leer el LICENSE antes de cualquier reutilización. Sólo ideas.
+
+- **Apache-2.0 (core/) + AGPL-3.0-only (dashboard/), licencia por directorio:** PUERTO DIRECTO con atribución para lo que vive en core/; lo que venga de dashboard/ deja el conjunto enlazado copyleft y hay que decirlo en la licencia del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **Scope enorme** (3918 ficheros, 149 MB): es un producto comercial completo (PaaS). Lo transferible es el *esqueleto documental*, no el producto.
 - **Skills de verificación como puertas**: veinte skills de verificación son veinte partes de la suite; en MegaDaemon el equivalente serían tests reales, no skills — el riesgo es que la verificación se quede en prosa.
 - **La calidad de las skills no es verificable desde aquí**: no se ha leído su contenido; se documenta la estructura, no su eficacia.

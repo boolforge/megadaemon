@@ -29,8 +29,14 @@ Rust con Tauri v2 para la píldora (`desktop/` con `tauri.conf.json`, `src/main.
 - **Keep-awake con gracias explícitas** (`KEEP_AWAKE_WAIT_GRACE_SECS = 600`, `KEEP_AWAKE_QUEUED_GRACE_SECS = 300`): en un móvil, mantener el dispositivo despierto durante una tarea larga y soltarlo con margen tras la cola; el mismo esquema sirve para `rust-core/src/android.rs`.
 - **Píldora flotante pegada a la app anfitriona** en lugar de una app aparte: aplicable a la GUI de Antigravity en MegaDaemon (integrarse en la ventana del host en vez de exigir una app nueva).
 
+- **Puerto directo:** `src/gate.rs` (`Window / RateLimits::from_value`) -> `rust-core/src/quota_guard.rs`.
+- **Puerto directo:** `src/scheduler.rs` (`Scheduler::tick / STALE_QUEUEING_SECS / RESET_MARGIN_MIN`) -> `rust-core/src/task_scheduler.rs`.
+- **Puerto directo:** `src/store.rs` (`Store de runs y horarios`) -> `rust-core/src/state_dir.rs`.
+- **Puerto directo:** `src/platform/uia.rs` (`adjuntar la pila a la ventana`) -> `rust-core/src/automation_runtime.rs`.
+
 ## Riesgos
-- **MIT**: reutilización legal con atribución.
+
+- **MIT:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **Automatización de UI (UI Automation en Windows, `platform/uia.rs`)**: frágil y específico de cada app; en MegaDaemon ya existe un camino más robusto (el endpoint de Antigravity, `antigravity_endpoint.rs`), así que la lección es de UX, no de técnica.
 - **El propio README declara el método**: "built almost entirely by AI coding agents". Es una advertencia sobre el proceso (buena señal de transparencia, mala señal de revisión humana); conviene auditar el código antes de tomar detalle.
 - **Producto de un solo propósito** (73 ficheros): útil como referencia de estructura de scheduler, no como base de código.

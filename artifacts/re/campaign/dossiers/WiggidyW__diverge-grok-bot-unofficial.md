@@ -26,8 +26,27 @@ Dos crates Rust independientes (`grok-bot-unofficial-agent/`, `grok-bot-unoffici
 - **Servidor MCP por consumidor con su propia key** en `rust-core/src/mcp_server.rs`: emitir un access key por consumidor con su alcance, revocable por separado, en lugar de un token global de la GUI.
 - **Carpeta de informes de investigación** (`reports/`): un modo barato de documentar "lo que descubrimos del protocolo ajeno" antes de implementar, que encaja con el gate de propiedad intelectual de MegaDaemon (documentar la idea, con su fuente).
 
+- **Puerto directo:** `grok-bot-unofficial-agent/src/approvals.rs` (`Approvals / Approval`) -> `rust-core/src/gates.rs`.
+- **Puerto directo:** `grok-bot-unofficial-agent/src/convert.rs` (`emision de chunks con peticion de vuelta`) -> `rust-core/src/agent_loop.rs`.
+- **Puerto directo:** `grok-bot-unofficial-tool/src/mcp.rs` (`Server / ServerHandler / call_tool`) -> `rust-core/src/mcp_server.rs`.
+- **Puerto directo:** `grok-bot-unofficial-agent/src/setup.rs` (`estado diferido hasta que el Bot este listo`) -> `rust-core/src/agent_motor.rs`.
+
 ## Riesgos
-- **MIT**: reutilización legal con atribución.
+
+- **MIT:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **Zona grisethical y de ToS**: el README es explícito ("not made, endorsed or supported by the makers of Grok Bot", el tráfico se descifra dentro del contenedor). Descifrar el tráfico de una app de terceros, aunque sea en local, no es una técnica que MegaDaemon deba replicar. Documentado aquí por su estructura, no por su técnica.
 - **El valor transferible es bajo**: 67 ficheros, 0 estrellas, sin tests visibles; las tres ideas son de diseño de protocolo, no de ingeniería.
-- **Acoplamiento total a Diverge**: los dos crates dependen de la plataforma Diverge (manifiestos, chunks, requests), así que el código no es reutilizable tal cual.
+- **Acoplamiento total a Diverge**: los dos crates dependen de la plataforma Diverge (manifiestos, chunks, requests), el puerto se limita a los patrones de protocolo (aprobación, estado diferido, MCP por identidad) y los crates quedan atados a Diverge.
+
+## Puertos ya en codigo (ola 1 de la tanda 6)
+
+El bloque de arriba es el MAPA (fichero upstream :: simbolo -> modulo destino).
+Esto es lo que ya esta escrito en el daemon, con su test:
+
+| modulo trasplantado | simbolos | test | upstream |
+|---|---|---|---|
+| `crates/gates/src/aprobaciones.rs` | `Aprobaciones / Accion / texto` | `se_pide_una_vez_y_no_se_repite / al_soltar_el_conjunto_se_retiran_todas` | WiggidyW/diverge-grok-bot-unofficial: grok-bot-unofficial-agent/src/approvals.rs |
+
+Validacion: crate AISLADO (`#[path]` al fichero real) con `cargo test --offline --lib`.
+Nunca `cargo` contra `rust-core` (tumba el nodo por OOM).
+

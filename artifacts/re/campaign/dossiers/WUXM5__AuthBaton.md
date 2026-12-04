@@ -29,8 +29,14 @@ Híbrido: núcleo Rust (2,1 MB de Rust: daemon y lógica de cuentas) + app macOS
 - **Sondeo adaptativo de cuota**: `quota_guard.rs` puede pasar de "consulta cada 5 min" a "consulta cada 30 s" cuando el proveedor está por debajo del umbral, y devolver a la cadencia base al reponer.
 - **Integración por hooks en vez de proxy**: `integrations/claude-code/authmanager/hooks/hooks.json` muestra cómo"<span>administrar credenciales sin interceptar el tráfico</span>", que es exactamente lo que MegaDaemon podría hacer con `hooks_bridge.rs` y `mcp_control.rs` (preservar la auditoría del cliente oficial en lugar de reescribirla).
 
+- **Puerto directo:** `macos/Sources/AuthManager/CodexQueue.swift` (`AccountDirectory.relayOrder`) -> `rust-core/src/quota_guard.rs`.
+- **Puerto directo:** `macos/Sources/AuthManager/CodexQueue.swift` (`AccountDirectory.switchBack`) -> `rust-core/src/quota_guard.rs`.
+- **Puerto directo:** `macos/Sources/AuthManager/CodexQueue.swift` (`RelayWingKind`) -> `rust-core/src/webui.rs`.
+- **Puerto directo:** `integrations/claude-code/authmanager/hooks/hooks.json` (`hooks de Claude Code`) -> `rust-core/src/hooks_bridge.rs`.
+
 ## Riesgos
-- **MIT**: reutilización legal con atribución; de nuevo, sólo ideas.
+
+- **MIT:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **Producto no oficial y en zona gris**: el README lo dice ("not affiliated with OpenAI or Anthropic... relies on the official clients' local storage formats and undocumented interfaces"). El caso de uso (rotar cuentas para no agotar cuota) puede violar los términos de los servicios. Para MegaDaemon: ideas de scheduling y de reconciliación, no la rotación de cuentas.
 - **Arquitectura multi-lenguaje y multi-plataforma**: Rust + Swift + TypeScript-Workers + extensión Chrome; el coste de mantenerlo es alto y no es transferible a un daemon en Rust.
 - **Datos sensibles**: el producto gestiona tokens de acceso y tiene un backend cloud que emite tokens; cualquier lectura de este repo exige extremar el cuidado con `secretos.rs` de MegaDaemon.

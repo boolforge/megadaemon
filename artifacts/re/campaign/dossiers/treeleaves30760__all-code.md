@@ -29,8 +29,14 @@ Rust puro (~3,7 MB) con un puente HTTP local. `src/agents/`: un módulo por agen
 - **Alias por nivel para `model_catalog.rs`**: un catálogo con `strongest`/`default`/`cheapest` por familia de proveedor, con el mismo criterio de "sólo tocar lo reconocible" para no romper modelos nuevos.
 - **`doctor.rs`** (un "doctor" que diagnostica la configuración) es un módulo que MegaDaemon podría tener en `rust-core/src/cockpit_doctor.rs` — ya existe un nombre equivalente, así que la idea es "ofrecer un comando de diagnóstico accionable", no inventar una nueva función.
 
+- **Puerto directo:** `src/bridge/failover.rs` (`retry_hint / DEFAULT_COOLDOWN / MAX_COOLDOWN`) -> `rust-core/src/provider_retry.rs`.
+- **Puerto directo:** `src/bridge/failover.rs` (`criterio de failover solo por cuota`) -> `rust-core/src/llm_gateway.rs`.
+- **Puerto directo:** `src/bridge/tiers.rs` (`ModelTiers / model_id / alias_tier`) -> `rust-core/src/model_options.rs`.
+- **Puerto directo:** `src/bridge/affinity.rs` (`afinidad de sesión`) -> `rust-core/src/antigravity_sessions.rs`.
+
 ## Riesgos
-- **MIT**: reutilización legal con atribución.
+
+- **MIT:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **Producto multi-agente muy amplio** (350 ficheros, 9 agentes soportados): la parte que interesa a MegaDaemon es el puente (`src/bridge/`), no el lanzador.
 - **Dependencia de credenciales ajenas** (el `auth.json` de `codex login`): el mismo tema de ToS que en otros de la tanda; para MegaDaemon el aprendizaje es la política de failover, no el producto.
 - **Riesgo de "documentar para copiar"**: la regla del proyecto obliga a citar idea y fichero, no código; estos ficheros describen la política en prosa, lo cual facilita documentarlo sin transcribir.

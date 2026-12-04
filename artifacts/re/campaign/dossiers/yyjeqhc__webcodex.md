@@ -32,8 +32,14 @@ Workspace Rust con una app de escritorio Tauri v2 (`apps/desktop/src-tauri/`) y 
 - **Diagnóstico y traza de ciclo de vida como módulos con API propia**: `diagnostics.rs`, `lifecycle_log.rs` y `deadline.rs` son separables de la lógica principal; en MegaDaemon el equivalente es `devlog.rs` + `telemetria.rs`, que podrían quedar así de limpios.
 - **Supervisión de procesos con plazos**: `process/supervisor.rs` + `deadline.rs` encajan con el motor de delegación de `rust-core/src/agent_motor.rs`, donde cada subagente debería tener un deadline explícito y un supervisor que lo recoja si se cuelga.
 
+- **Puerto directo:** `apps/desktop/src-tauri/src/runner_capability_grant.rs` (`observe / AuthorizationSnapshot`) -> `rust-core/src/gates.rs`.
+- **Puerto directo:** `apps/desktop/src-tauri/src/runner_capability_grant.rs` (`read_user_token`) -> `rust-core/src/secretos.rs`.
+- **Puerto directo:** `apps/desktop/src-tauri/src/runner_capability_grant.rs` (`GrantRequest [deny_unknown_fields]`) -> `rust-core/src/mcp_server.rs`.
+- **Puerto directo:** `apps/desktop/src-tauri/src/process/supervisor.rs` (`supervisor de procesos`) -> `rust-core/src/supervisor.rs`.
+
 ## Riesgos
-- **Apache-2.0**: reutilización legal con atribución y notificación de cambios; la regla del proyecto sigue mandando: documentar la idea, no transcribir código.
+
+- **Apache-2.0:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **Very active, 3164 ficheros, ~37 MB de Rust**: su propiaComplexity es alta; el valor está en los patrones de gate, no en el repo entero.
 - **Superficie de ataque**: control del ordenador + acceso a repos + provisión de capacidades son privileges escapes por definición. Para MegaDaemon, adoptar sólo el patrón de gate; no la funcionalidad.
 - **Madurez**: el instalador unificado está "under development" según el propio README (`docs/unified-deployment-validation.md`): no dar por hecho que el flujo de despliegue está resuelto.

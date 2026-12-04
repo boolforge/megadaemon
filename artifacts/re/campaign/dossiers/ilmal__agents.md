@@ -28,8 +28,14 @@ Rust 2024 con tres crates: `crates/core/` (audit, guard, ids, model, policy, ren
 - **"Todos los checks se ejecutan y se registran todos los motivos"**: los gates de MegaDaemon deberían devolver la lista completa de razones, no la primera; encaja con un informe de gate accionable en la Web UI.
 - **Plantillas de agente como permisos**: `examples/templates/*.yaml` con capacidades declaradas por rol (analista de catálogo, resumidor de docs, conciliador de reembolsos, reparador de repos) es un modelo de "permisos por rol" aplicable a `rust-core/src/capability.rs` / `capacidades.rs` y a los perfiles de `delegate.rs`.
 
+- **Puerto directo:** `crates/core/src/policy.rs` (`TemplateAllow / CallerPolicy / MAX_PAYLOAD_BYTES`) -> `rust-core/src/gates.rs`.
+- **Puerto directo:** `crates/core/src/audit.rs` (`Entry / next / digest / GENESIS`) -> `rust-core/src/logs.rs`.
+- **Puerto directo:** `crates/core/src/guard.rs` (`L2: juez con modelo separado`) -> `rust-core/src/gates.rs`.
+- **Puerto directo:** `crates/control/src/gateway.rs` (`pasarela de tools`) -> `rust-core/src/mcp_control.rs`.
+
 ## Riesgos
-- **MIT**: reutilización legal con atribución.
+
+- **MIT:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **Estado "early"** (el propio README lo marca) y 0 estrellas: el diseño es lo valioso, no la madurez.
 - **Requiere Kubernetes + Postgres**: no es portable a un daemon en un móvil; sólo la arquitectura de dos capas y la auditoría se trasladan.
 - **El L2 (juez con modelo) introduce coste y no determinismo**: en MegaDaemon eso debe quedar limitado a casos concretos y auditado con la misma cadena de hash, o deja de ser una frontera.

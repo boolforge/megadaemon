@@ -1,7 +1,7 @@
 # minhdn-del/dnminh-ai-workspace
 
 - URL: https://github.com/minhdn-del/dnminh-ai-workspace
-- License: NOASSERTION | Language: Rust | Stars: 0 | Last push: 2026-11-30T18:35:33Z
+- License: CC-BY-NC-SA-4.0 | Language: Rust | Stars: 0 | Last push: 2026-11-30T18:35:33Z
 - Size: 3399 files
 
 ## Que es
@@ -26,8 +26,14 @@ Workspace Rust con `crates/cockpit-core/` (la lógica: modelos por proveedor y m
 - **Protocolo de automatización de escritorio** para `rust-core/src/antigravity_intercept.rs` y `automation_runtime.rs`: el contrato entre "qué queremos hacer en la GUI" y "cómo lo hacemos" debería ser un protocolo, no un módulo colgado.
 - **Historial de conmutaciones de proveedor** (`antigravity_switch_history.rs`): un log de "qué cuenta/proveedor se usó y cuándo" es exactamente lo que `telemetria.rs` necesita para explicar un gasto o un fallo.
 
+- **Puerto directo:** `crates/cockpit-core/src/modules/atomic_write.rs` (`write_string_atomic / write_secret_string_atomic / quarantine_file / restore_from_backup`) -> `rust-core/src/credenciales.rs`.
+- **Puerto directo:** `crates/cockpit-core/src/modules/account_index_repair.rs` (`collect_account_file_ids / backup_existing_index`) -> `rust-core/src/api_registry.rs`.
+- **Puerto directo:** `crates/cockpit-core/src/modules/automation_protocol.rs` (`protocolo de automatizacion de escritorio`) -> `rust-core/src/automation_runtime.rs`.
+- **Puerto directo:** `crates/cockpit-core/src/models/quota.rs` (`modelos de cuota por proveedor`) -> `rust-core/src/quota_guard.rs`.
+
 ## Riesgos
-- **Licencia NOASSERTION**: hay `NOTICE.md` pero la API no reconoce SPDX; leerlo antes de nada.
+
+- **CC-BY-NC-SA-4.0 (no OSI, no comercializable):** uso con condiciones, hay que leer el fichero antes de portar (no admite uso comercial y exige compartir igual).
 - **Derivado de otro proyecto** ("the DNMINH desktop adaptation of Cockpit Tools", con `README.upstream.md`): hay que leer el aviso de atribución y saber qué es propio y qué es upstream. Riesgo real de mezclar licencias.
 - **Windows + navegador real**: la arquitectura de perfiles de Chrome/Edge con directorios de datos propios es intrínsecamente de escritorio; MegaDaemon en Android no puede aplicarla tal cual.
 - **3399 ficheros, 32 MB**: el grueso es un producto completo; el valor real son tres módulos.

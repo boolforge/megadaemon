@@ -1,7 +1,7 @@
 # revincolabs/kilat-code
 
 - URL: https://github.com/revincolabs/kilat-code
-- License: unknown (no LICENSE file in the tree) | Language: Rust | Stars: 0 | Last push: 2026-12-02T00:26:55Z
+- License: none (no LICENSE file in the tree) | Language: Rust | Stars: 0 | Last push: 2026-12-02T00:26:55Z
 - Size: 214 files
 
 ## Que es
@@ -29,8 +29,14 @@ Tauri v2 con backend Rust en `src-tauri/src/` (~325 KB) y frontend Svelte/TS. Ap
 - **Un worktree Git por agente** ("optionally each in its own git worktree"): MegaDaemon tiene `rust-core/src/delegate.rs`; el aislamiento por worktree es la forma barata de que varios subagentes no se pisen en el repo.
 - **Perfil de identidad vs. setup del usuario** para `api_registry.rs` / `skills.rs` / `mcp_control.rs`: las skills, plugins, MCP y hooks se configuran una vez; las credenciales, por consumidor.
 
+- **Puerto directo:** `src-tauri/src/agents/launch.rs` (`Plan / claude / codex / SCRUB_ENV`) -> `rust-core/src/agent_adapters.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `remote/src/lib/pairing.ts` (`emparejamiento por QR [hosts, KEY]`) -> `rust-core/src/android.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `remote/src/lib/crypto.ts` (`cifrado del canal con el móvil`) -> `rust-core/src/secretos.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `remote/PROTOCOL.md` (`protocolo del control remoto`) -> `rust-core/src/protocol_acp.rs` (reimplementar: no hay permiso de copiar).
+
 ## Riesgos
-- **Sin licencia en el árbol**: el README no declara licencia; comprobar antes de reutilizar nada.
-- **Producto comercial con sitio y app móvil**: el código del cliente móvil (Svelte + Kotlin) es unaGYANTERÍA grande que no se puede "reutilizar" sin decisión de licencia.
+
+- **Sin fichero LICENSE en el árbol: no hay cesión de derechos y por tanto NO HAY PERMISO DE COPIAR.** Las líneas de puerto de arriba son el mapa (fichero upstream :: símbolo -> módulo destino), no una orden de copia: el puerto práctico es reimplementar la idea en destino (200-400 líneas por idea).
+- **Producto comercial con sitio y app móvil**: el código del cliente móvil (Svelte + Kotlin) es una carga grande; el puerto se limita al patrón de emparejamiento por QR y al traspaso de conversación como contexto.
 - **Suplantación de identidad multi-cuenta**: el producto existe paraIdentifier cómo rotar cuentas de suscripción; los ToS de OpenAI/Anthropic son el riesgo real. Para MegaDaemon: el patrón de traspaso de contexto y el de emparejamiento móvil, no la rotación.
 - **Windows-first**: `packaging/winget` y el tamaño "3 MB en Windows" no aplican a Android.

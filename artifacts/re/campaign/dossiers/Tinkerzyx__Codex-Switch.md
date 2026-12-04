@@ -29,8 +29,14 @@ Tauri v2 en `codex-switch-app/src-tauri/` con `core/` (`auth_files.rs`, `usage.r
 - **Línea base y verificación de aceptación versionadas** para la GUI de Antigravity y el móvil: un `docs/acceptance/` por versión con lo que se considera soportado, que es la forma de evitar que la Web UI y el daemon se desincronicen.
 - **Sincronización de proyectos** (`project_sync.rs`): transferable a `rust-core/src/project_inventory.rs` si MegaDaemon lo tiene.
 
+- **Puerto directo:** `codex-switch-app/src-tauri/src/core/auth_files.rs` (`validate / signature / check_store`) -> `rust-core/src/credenciales.rs`.
+- **Puerto directo:** `codex-switch-app/src-tauri/src/platform/web_session.rs` (`IsolatedWebSession / isolated_session`) -> `rust-core/src/antigravity_clone.rs`.
+- **Puerto directo:** `codex-switch-app/src-tauri/src/login-transition.js` (`esperar a que los ficheros se estabilicen`) -> `rust-core/src/agent_loop.rs`.
+- **Puerto directo:** `docs/MACOS-1.7.8-VERIFICATION.md` (`verificación de aceptacion por versión`) -> `rust-core/src/gates.rs`.
+
 ## Riesgos
-- **MIT**: reutilización legal con atribución.
+
+- **MIT:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **El backend CloudBase (admin, pagos, mantenimiento) es un producto comercial**: nada de eso es transferible; el valor está en las tres ideas de cliente local.
 - **Plataforma Windows-first con macOS "en porting"**: la parte de `platform/windows.rs` y de captura de ventana no es portable; el móvil de MegaDaemon es Android.
 - **1 estrella**: sin historial público que dé confianza; verificar antes de adoptar.

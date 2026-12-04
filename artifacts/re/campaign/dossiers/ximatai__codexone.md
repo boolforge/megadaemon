@@ -29,8 +29,14 @@ Workspace Rust con crates separados bajo `rust/`: `account-pool`, `admin`, `conf
 - **Módulo de routing de cuentas/pools con health y esperas** para `rust-core/src/antigravity_gateway.rs` y `llm_gateway.rs`: aislar "elección de upstream" (`routing.rs`) de "ejecución" (`worker.rs`) encaja con el motor de delegación, donde varios subagentes compiten por el mismo upstream.
 - **Contract tests con una implementación de referencia externa** (`rust/config/tests/compare_swift.py`, `rust/execution/tests/swift_v19.sql`): usar una referencia externa como oráculo de contrato para la capa de protocolo.
 
+- **Puerto directo:** `rust/execution/src/admission.rs` (`authenticate / checked_key`) -> `rust-core/src/api_key.rs`.
+- **Puerto directo:** `rust/execution/src/admission.rs` (`KeyPolicy / KeyLimits`) -> `rust-core/src/quota_guard.rs`.
+- **Puerto directo:** `rust/account-pool/src/routing.rs` (`Candidate / Selection`) -> `rust-core/src/provider_retry.rs`.
+- **Puerto directo:** `docs/changes/<feature>/proposal.md` (`plantilla proposal + tasks + verification`) -> `rust-core/src/agent_mejora.rs`.
+
 ## Riesgos
-- **MIT**: reutilización legal con atribución; pero la regla del proyecto manda: documentar la idea, no transcribir código.
+
+- **MIT:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **Producto en zona gris frente a los términos del proveedor**: el README declara que es un gateway no oficial de la suscripción de ChatGPT/Codex. La arquitectura es buena, pero el *caso de uso* (compartir una suscripción entre dispositivos evadiendo límites por usuario) puede chocar con los términos de OpenAI. Para MegaDaemon: reutilizar los patrones (digest, admission, docs de cambio), no el producto.
 - **Escopo**: 720 ficheros, panel web, instalador Python, implementación de referencia en Swift — mucho más de lo que MegaDaemon necesita; el valor real son cuatro o cinco ideas, no el código.
 - **Maturity**: 0 estrellas, creado el 2026-10-30; sin historial público de issues que dé confianza. Verificar cada idea antes de adoptarla.

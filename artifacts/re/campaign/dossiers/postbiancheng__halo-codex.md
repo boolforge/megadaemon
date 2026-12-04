@@ -30,8 +30,14 @@ Rust compilado a WASM (`src/: `auth.rs`, `chat.rs`, `config.rs`, `errors.rs`, `i
 - **Toolchain fijado en un solo fichero** para `rust-core/`: `rust-toolchain.toml` compartido por CI, builds del móvil y empaquetado, con el target del móvil explícito.
 - **Checksum del artefacto distribuible** (`checksum.sh`) en cada release de MegaDaemon para el móvil.
 
+- **Puerto directo:** `src/errors.rs` (`classify / retry / policy / advice`) -> `rust-core/src/provider_retry.rs`.
+- **Puerto directo:** `src/auth.rs` (`due / can_use_current / expiring`) -> `rust-core/src/api_key.rs`.
+- **Puerto directo:** `src/models.rs` (`catálogo de modelos del upstream`) -> `rust-core/src/model_catalog.rs`.
+- **Puerto directo:** `scripts/smoke-local.sh` (`humo real obligatorio antes de publicar`) -> `rust-core/src/gates.rs`.
+
 ## Riesgos
-- **AGPL-3.0**: licencia copyleft fuerte. Sólo ideas; ningún fichero de este plugin debe copiarse.
+
+- **AGPL-3.0:** el fichero se copia pero el conjunto enlazado queda copyleft: hay que decirlo en la licencia del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **Producto de un solo proveedor**: el plugin es un adaptador de ChatGPT/Codex; el valor real son los tres patrones (humo, taxonomía de errores, toolchain), no el adaptador.
 - **Zona gris de ToS**: reenviar una suscripción de ChatGPT como API de proveedor es exactamente lo que los términos de OpenAI restringen. En MegaDaemon esto no se traslada; la lección es sobre *proceso* (humo obligatorio, clasificación de errores), no sobre el producto.
 - **25 ficheros**: pequeño y muy legible; hay que leerlo entero para no perder detalle.

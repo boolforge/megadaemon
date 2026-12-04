@@ -1,7 +1,7 @@
 # lencx/ChatGPT
 
 - URL: https://github.com/lencx/ChatGPT
-- License: unknown (no LICENSE file in the tree) | Language: Rust | Stars: 54699 | Last push: 2024-08-29T17:58:11Z
+- License: none (no LICENSE file in the tree) | Language: Rust | Stars: 54699 | Last push: 2024-08-29T17:58:11Z
 - Size: 74 files
 
 ## Que es
@@ -29,7 +29,13 @@ Tauri v2 (backend Rust en `src-tauri/`) + React/TypeScript/Vite/Tailwind en `src
 - **Construcción en dos fases (ventana + WebView)**: aplicable a `rust-core/src/antigravity_bridge.rs` para montar la ventana del host y la WebView del guest como objetos separados y gestionarlos por separado (por ejemplo, para el "gate de la GUI" descrito en `antigravity_gateway.rs`).
 - **Rutas de script configurables**: en `rust-core/src/skills.rs` o en el cargador de `hooks_bridge.rs`, aceptar plantillas desde disco en vez de incrustar cadenas, para que los hooks de JavaScript se puedan editar sin recompilar.
 
+- **Puerto directo:** `src-tauri/scripts/ask.js` (`ChatAsk.sync`) -> `rust-core/src/antigravity_bridge.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `src-tauri/scripts/ask.js` (`ChatAsk.submit`) -> `rust-core/src/antigravity_bridge.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `src-tauri/src/core/setup.rs` (`init`) -> `rust-core/src/antigravity_bridge.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `src-tauri/src/core/template.rs` (`Template::new`) -> `rust-core/src/hooks_bridge.rs` (reimplementar: no hay permiso de copiar).
+
 ## Riesgos
-- **Sin licencia declarada**: el árbol no contiene fichero LICENSE, así que no hay permiso de reutilización explícito. Tratar el patrón como idea (reimplementable) y no como código copiable. El propio repo está mantenido en la rama `v2-dev` y el autor declara que la app oficial de OpenAI lo ha sustituido.
+
+- **Sin fichero LICENSE en el árbol: no hay cesión de derechos y por tanto NO HAY PERMISO DE COPIAR.** Las líneas de puerto de arriba son el mapa (fichero upstream :: símbolo -> módulo destino), no una orden de copia: el puerto práctico es reimplementar la idea en destino (200-400 líneas por idea).
 - **Muy viejo para el stack actual**: último push en 2024-08; las APIs de Tauri v1/v2 y los selectores del DOM de chatgpt.com están obsoletos. Copiar los selectores sería inútil: el valor está en la *técnica* del setter nativo, no en los selectores.
 - **Fragilidad intrínseca**: pilotar el DOM de una web de terceros rompe en cuanto cambia el markup. Si MegaDaemon lo adopta, debe ir detrás de un modo degradado (fallback por API/ACP) y nunca ser el único camino.

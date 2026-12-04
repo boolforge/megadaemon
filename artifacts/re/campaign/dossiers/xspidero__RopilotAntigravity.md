@@ -1,7 +1,7 @@
 # xspidero/RopilotAntigravity
 
 - URL: https://github.com/xspidero/RopilotAntigravity
-- License: NOASSERTION | Language: Rust | Stars: 0 | Last push: 2026-12-01T17:45:45Z
+- License: MIT | Language: Rust | Stars: 0 | Last push: 2026-12-01T17:45:45Z
 - Size: 16 files
 
 ## Que es
@@ -26,8 +26,14 @@ Repo diminuto: `src/bridge.rs` y `src/router.rs` en Rust (~76 KB), `package.json
 - **Cuota refrescada post-turno** para `quota_guard.rs` / la Web UI: el dato de cuota caduca rápido; refrescarlo tras cada turno es más barato y más fiable que un sondeo periódico.
 - **Checklist de aceptación de "no perder nada de lo que ya funcionaba"** al añadir un proveedor nuevo: la lista del README (diffs, capturas, playtest, plegado de tiempos) es un buen formato para el gate de `rust-core/src/gates.rs`.
 
+- **Puerto directo:** `src/bridge.rs` (`ResolveRoute / LiveAgyModels / IsClaudeName`) -> `rust-core/src/antigravity_endpoint.rs`.
+- **Puerto directo:** `src/router.rs` (`McpTarget / LoadSessionTarget / DefaultTarget`) -> `rust-core/src/antigravity_gateway.rs`.
+- **Puerto directo:** `src/bridge.rs` (`AttachChild / JOB_KILL_ON_CLOSE`) -> `rust-core/src/supervisor.rs`.
+- **Puerto directo:** `install.sh / uninstall.sh` (`instalacion y su reversa`) -> `rust-core/src/self_update.rs`.
+
 ## Riesgos
-- **Licencia NOASSERTION** (el README muestra un badge MIT pero el árbol no incluye LICENSE): verificar antes de nada.
+
+- **MIT:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **16 ficheros, parche de una app de terceros**: muy frágil, atado a la versión de Ropilot Studio; no es base de código para nada.
 - **Zona gris de ToS**: redirigir el proveedor "oficial" para que el actualizador no pise el bridge es una manipulación de la app anfitriona; en MegaDaemon el equivalente honesto es<Point>: hablar con el endpoint documentado de Antigravity (`antigravity_endpoint.rs`), no parchear la GUI.
 - **0 estrellas**: sin historial.

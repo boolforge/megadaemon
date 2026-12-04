@@ -28,8 +28,30 @@ Workspace Rust: `crates/openchef-api/` (contratos: `approvals.rs`, `chat.rs`, `c
 - **Esquema JSON para los informes del daemon** en `rust-core/src/agent_digest.rs`: un `digest.schema.json` versionado, validado en CI, para que la Web UI y el móvil consuman un contrato estable.
 - **`doctor.rs` y `commands/doctor.rs`** para `rust-core/src/cockpit_doctor.rs`: ya existe el nombre en MegaDaemon; la idea concreta a adoptar es el criterio "un comando por capacidad" en el CLI.
 
+- **Puerto directo:** `crates/openchef-core/src/debate.rs` (`Debate / DebateDepth / MAX_CRITICS / MAX_ROUNDS`) -> `rust-core/src/agent_mejora.rs`.
+- **Puerto directo:** `crates/openchef-core/src/approval.rs` (`Approval / ApprovalKind / ApprovalStatus / APPROVAL_TIMEOUT`) -> `rust-core/src/gates.rs`.
+- **Puerto directo:** `crates/openchef-api/src/quota.rs` (`PoolQuota / QuotaResult`) -> `rust-core/src/quota_guard.rs`.
+- **Puerto directo:** `crates/openchef-api/schema/report.schema.json` (`esquema JSON del informe de run`) -> `rust-core/src/agent_digest.rs`.
+
+- **Puerto directo:** `crates/openchef-quota/src/health.rs` (`Health` / `health_of`) -> `rust-core/src/quota_pool.rs`.
+
 ## Riesgos
-- **Apache-2.0**: reutilización legal con atribución.
+
+- **Apache-2.0:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **WIP sin release** ("under active development and has not been released yet", "expect rough edges"): verificar cada idea contra el código real.
 - **Producto ligado a CLIs de terceros** (Claude Code, Codex): el orquestador de MegaDaemon habla ACP, así que las ideas se trasladan pero el andamiaje no.
 - **478 ficheros**: hay que entrar por `core/` y `api/`; el resto es CLI y TUI.
+
+## Puertos ya en codigo (ola 1 de la tanda 6)
+
+El bloque de arriba es el MAPA (fichero upstream :: simbolo -> modulo destino).
+Esto es lo que ya esta escrito en el daemon, con su test:
+
+| modulo trasplantado | simbolos | test | upstream |
+|---|---|---|---|
+| `rust-core/src/quota_pool.rs` | `salud_de / InformeCuota / EstadoSonda` | `la_salud_se_calcula_de_la_peor_ventana / sin_ventanas_no_se_inventa_que_esta_bien` | ugurboz/openchef: crates/openchef-quota/src/health.rs + crates/openchef-api/src/quota.rs |
+| `rust-core/src/agent_debate.rs` | `Debate / ProfundidadDebate / Importancia` | `la_tabla_depende_de_la_importancia / la_profundidad_se_valida_y_se_avisa` | ugurboz/openchef: crates/openchef-core/src/debate.rs |
+
+Validacion: crate AISLADO (`#[path]` al fichero real) con `cargo test --offline --lib`.
+Nunca `cargo` contra `rust-core` (tumba el nodo por OOM).
+

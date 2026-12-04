@@ -29,8 +29,14 @@ Monorepo Rust con Tauri v2: `src-tauri/crates/` es un workspace con crates separ
 - **Protocolo de "falso rojo / falso verde" para la flota de agentes**: en `rust-core/src/agent_motor.rs` y en las reglas de trabajo del repo, adoptar la tabla de diagnóstico del `gate-and-dispatch.md` (orden de causas, comandos de gate completos, `env -u HTTP_PROXY`) como checklist obligatorio antes de tocar código. Es la misma clase de problema ya registrada en la directiva de unsafe/calidad de MegaDaemon.
 - **Separar el "estimator de coste" de la "facturación real"**: `aidog_core/src/gateway/estimate/` (algo, anchors, backoff, calendar, rate_limit) es un módulo de estimación con su propia base de datos, separado de `billing.rs`; en MegaDaemon el equivalente sería `rust-core/src/quota_guard.rs` + `telemetria.rs`.
 
+- **Puerto directo:** `src-tauri/crates/aidog_adapter/src/platform/trait_def.rs` (`PlatformAdapter`) -> `rust-core/src/provider_catalog.rs`.
+- **Puerto directo:** `src-tauri/crates/aidog_adapter/src/platform/registry.rs` (`adapter_for`) -> `rust-core/src/provider_catalog.rs`.
+- **Puerto directo:** `src-tauri/crates/aidog_adapter/src/platform/registry.rs` (`every_registry_platform_has_adapter_registration`) -> `rust-core/src/gates.rs`.
+- **Puerto directo:** `src-tauri/crates/aidog_adapter/src/converter/mod.rs` (`convert_request / convert_response / parse_sse`) -> `rust-core/src/llm_gateway.rs`.
+
 ## Riesgos
-- **AGPL-3.0**: la licencia más restrictiva de la lista. Si MegaDaemon (o cualquier parte de él) se distribuye, incorporar código derivado de AiDog puede obligar a publicar el proyecto completo. **Conclusión operativa: no copiar código de aidog; sólo documentar ideas y reimplementar desde cero.** Riesgo real si alguien "reutiliza" los crates por copiar-pegar.
+
+- **AGPL-3.0:** el fichero se copia pero el conjunto enlazado queda copyleft: hay que decirlo en la licencia del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **Repo enorme y activo** (12178 ficheros, ~10 MB de Rust): la arquitectura es buena pero el coste de estudiarla a fondo es alto; el valor está en el patrón del adaptador, no en el resto.
 - **Chinese-first**: documentación, i18n y mensajes en chino simplificado; traducir las ideas al resto es trabajo extra.
 - **Funcionalidades de alto riesgo** (MITM con CA propia en `capabilities/mitm-ca.json`, headless kernel con interfaz de administración): no son ideas para MegaDaemon, son superficie de ataque.

@@ -1,7 +1,7 @@
 # CryAdmin/CryGUARD
 
 - URL: https://github.com/CryAdmin/CryGUARD
-- License: unknown (no LICENSE file in the tree) | Language: Rust | Stars: 0 | Last push: 2026-12-03T20:51:39Z
+- License: none (no LICENSE file in the tree) | Language: Rust | Stars: 0 | Last push: 2026-12-03T20:51:39Z
 - Size: 30 files
 
 ## Que es
@@ -28,8 +28,14 @@ Rust (binarios `gui.rs` y `ctl.rs`, librería común en `lib.rs`), Windows Filte
 - **Política en dos niveles con listas por fichero para el bloqueo de exfiltración**: `rust-core/src/tool_policy.rs` y `rust-core/src/antispam.rs` podrían aplicar el mismo esquema (modo "sólo dominios permitidos" por defecto + listas `allow.txt`/`deny.txt` editables), que es más auditable que un switch dentro del binario.
 - **Estado de política legible de un vistazo**: el patrón de tres estados (activo-sin-VPN / activo-con-VPN / inactivo) es transferible al indicador de estado de los gates en `rust-core/src/gates.rs` y a la Web UI, donde hoy un gate se ve como un booleano y no como un estado compuesto.
 
+- **Puerto directo:** `windows/src/dns.rs` (`resolved.txt [acumulacion de IPs cada 5 min]`) -> `rust-core/src/antigravity_intercept.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `windows/src/ai.rs` (`ANTHROPIC_V4 / DOMAINS`) -> `rust-core/src/provider_catalog.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `windows/src/clients.rs` (`re-escaneo de binarios cada 5 s`) -> `rust-core/src/app_intel.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `windows/src/state.rs` (`estado de tres colores`) -> `rust-core/src/gates.rs` (reimplementar: no hay permiso de copiar).
+
 ## Riesgos
-- **Sin licencia**: no hay fichero LICENSE; ninguna reutilización directa está autorizada.
+
+- **Sin fichero LICENSE en el árbol: no hay cesión de derechos y por tanto NO HAY PERMISO DE COPIAR.** Las líneas de puerto de arriba son el mapa (fichero upstream :: símbolo -> módulo destino), no una orden de copia: el puerto práctico es reimplementar la idea en destino (200-400 líneas por idea).
 - **Solo Windows (pf en macOS según el README, sin código visible)**: el núcleo WFP no es portable a Linux/Android, que es donde vive la mayor parte de MegaDaemon (ADB, Android, Tauri en el móvil). Como mucho se hereda la *idea*, no el código.
 - **Dependencia de un VPN concreto**: aunque el README dice que funciona con cualquier cliente en modo TUN, el repo incluye `incy.rs` acoplado a un cliente propio, y el producto se distribuye junto a un bot de Telegram (@CryingVPN_bot). Riesgo de copiar un acoplamiento comercial.
-- **Contenido de evasión de red**: aunque la intención es legítima ("garantizar que la IA sale por VPN"), la técnica (resolver fuera del VPN para conocer las IPs reales) es también la base de muchas herramientas de evasión de restricciones. Documentarlo aquí es descriptivo; no debe reutilizarse para saltar límites de plataforma.
+- **Contenido de evasión de red**: aunque la intención es legítima ("garantizar que la IA sale por VPN"), la técnica (resolver fuera del VPN para conocer las IPs reales) es también la base de muchas herramientas de evasión de restricciones. El puerto se limita al patrón de resolución por DNS externo y a las listas por fichero; la variante de evasión de restricciones no entra en rust-core.

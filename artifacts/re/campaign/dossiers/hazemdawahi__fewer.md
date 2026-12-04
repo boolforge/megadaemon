@@ -26,8 +26,14 @@ Rust (~4,9 MB) con un plugin de Claude Code declarado en `.claude-plugin/marketp
 - **Criterio de validez "misma respuesta"**: cualquier medición de prompt (como la ablación de `ootk-thoth-engine`) debe medir a la vez el ahorro y la equivalencia de la respuesta; si sólo se mide el ahorro, cualquier compresión tramposa "gana".
 - **Continuidad de memoria tras un `/clear`**: MegaDaemon tiene `acp_sesion_store.rs`; el patrón "el estado del agente sobrevive al reset de contexto y la sesión nueva lo retoma" es exactamente lo que necesita el store de sesiones para que una conversación no pierda el contexto tras compactar.
 
+- **Puerto directo:** `bench/bench.py` (`arnés de benchmark [9 tareas x 12 repeticiones]`) -> `rust-core/src/telemetria.rs`.
+- **Puerto directo:** `bench/results/<host>/results/T1-fewer-1.json` (`resultado crudo por tarea y repetición`) -> `rust-core/src/agent_mejora.rs`.
+- **Puerto directo:** `bench/results/<host>/facts.json` (`características de la máquina`) -> `rust-core/src/telemetria.rs`.
+- **Puerto directo:** `.claude-plugin/marketplace.json` (`distribución como plugin`) -> `rust-core/src/skills.rs`.
+
 ## Riesgos
-- **Apache-2.0**: reutilización legal con atribución y notice.
+
+- **Apache-2.0:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **Mide sobre Claude Code, no sobre MegaDaemon**: las cifras (86%) son de otro cliente y otro modelo; lo transferible es el *método* de medición, no el número.
 - **Interposición en otro producto**: el enfoque (inyectar en Claude Code) depende de APIs internas de ese cliente; MegaDaemon ya tiene su propio ACP, así que la applicability es conceptual.
 - **428 ficheros, la mayoría resultados de benchmark**: cuidado con el coste de repo; los resultados se pueden regenerar, no versionar (en MegaDaemon, guardarlos en artefactos, no en git).

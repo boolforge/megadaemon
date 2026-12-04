@@ -30,8 +30,14 @@ Rust (~10 MB) con binario único, PostgreSQL (y ClickHouse opcional para el arch
 - **Facturación explicable como ecuación** para `quota_guard.rs` y los informes de coste: cada línea de gasto debe poder abrirse como "precio × cantidad × multiplicador × divisa", con una skill de revisión de seguridad de la facturación (`.cursor/skills/billing-safety-review`) como control.
 - **`.sqlx/` con las consultas verificadas offline** (`.sqlx/query-<hash>.json`): cada query SQL tiene su fichero de verificación; es una forma de versionar el acceso a base de datos que también sirve para el store de sesiones.
 
+- **Puerto directo:** `crates/okapi-gateway/src/chat/routing.rs` (`eligible_candidates / recovery_secs / forecast_shape`) -> `rust-core/src/provider_retry.rs`.
+- **Puerto directo:** `crates/okapi-gateway/src/routing_prefs.rs` (`RoutingPrefs / MaxPrice / parse`) -> `rust-core/src/provider_catalog.rs`.
+- **Puerto directo:** `crates/okapi-console/src/activity.rs` (`ActivityQuery / my_activity`) -> `rust-core/src/logs.rs`.
+- **Puerto directo:** `crates/okapi-api/src/token_usage/envelope.rs` (`envelope / usage_from_chat`) -> `rust-core/src/gasto_datos.rs`.
+
 ## Riesgos
-- **AGPL-3.0**: licencia copyleft fuerte. Sólo ideas; nada de código ni de texto.
+
+- **AGPL-3.0:** el fichero se copia pero el conjunto enlazado queda copyleft: hay que decirlo en la licencia del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **Producto comercial de relay con pagos y cupones**: gran parte del repo (consola, portal, pagos, planes) no aplica a un daemon personal; el valor está en routing, verificación y auditoría.
 - **2224 ficheros** y ~10 MB de Rust: hay que entrar por los módulos de routing/auditoría, no por el catálogo de providers.
 - **Postgres + ClickHouse + Lua**: stack pesado para un daemon en un móvil; las ideas se trasladan, la arquitectura no.

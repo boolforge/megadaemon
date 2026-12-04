@@ -1,7 +1,7 @@
 # ArunasishRoychowdhuty/arunex-dretro-mcp
 
 - URL: https://github.com/ArunasishRoychowdhuty/arunex-dretro-mcp
-- License: unknown (no LICENSE file in the tree) | Language: Rust | Stars: 0 | Last push: 2026-12-02T03:33:12Z
+- License: none (no LICENSE file in the tree) | Language: Rust | Stars: 0 | Last push: 2026-12-02T03:33:12Z
 - Size: 6 files
 
 ## Que es
@@ -24,8 +24,14 @@ Todo vive en `src/main.rs`. La superficie de herramientas está organizada en tr
 - **`--workspace` como raíz acotada** para las tools de fichero: cualquier tool de filesystem debería refuseir cualquier ruta fuera de la raíz configurada, con normalización (symlinks, `..`) hecha en el servidor.
 - **Un único binario que sirve a varios hosts** (Codex, ChatGPT, Claude Code) reduce el número de superficies de despliegue de MegaDaemon en el móvil.
 
+- **Puerto directo:** `src/main.rs` (`antigravity_update_conversation / antigravity_delete_conversation [confirm: true]`) -> `rust-core/src/mcp_server.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `src/main.rs` (`fs_move_path / fs_delete_path [confirm: true]`) -> `rust-core/src/gates.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `src/main.rs` (`workspace_read_file / workspace_search [--workspace]`) -> `rust-core/src/tool_policy.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `src/main.rs` (`stdio + Streamable HTTP en el mismo binario`) -> `rust-core/src/mcp_server.rs` (reimplementar: no hay permiso de copiar).
+
 ## Riesgos
-- **Sin licencia**: no hay fichero LICENSE; sólo ideas.
+
+- **Sin fichero LICENSE en el árbol: no hay cesión de derechos y por tanto NO HAY PERMISO DE COPIAR.** Las líneas de puerto de arriba son el mapa (fichero upstream :: símbolo -> módulo destino), no una orden de copia: el puerto práctico es reimplementar la idea en destino (200-400 líneas por idea).
 - **Muy poco código (6 ficheros)**: es un "atajo" funcional, no un proyecto con historia. La cobertura de casos es desconocida y el manejo de `confirm` no está verificado en el código.
 - **Superficie de riesgo intrínseca**: control del escritorio + borrado de ficheros + lectura de artefactos, todo expuesto por MCP. En MegaDaemon esto debe pasar por `gates.rs`, no por un argumento opcional.
 - **`--allow-full-fs` por defecto en stdio** es una decisión discutible: para un daemon de teléfono, lo razonable es lo contrario (acotado por defecto siempre).

@@ -28,8 +28,14 @@ Rust (~3,16 MB) con `src/anthropic/` (`schema.rs`, `sse.rs`, `error.rs`), `src/o
 - **Monitor de gateway con modo mock** para `telemetria.rs` y la Web UI: poder ver sesiones, peticiones, errores, tokens y throughput del daemon, y poder probarlo sin tocar la red.
 - **`count_tokens.rs` / `compaction.rs` / `continuation.rs`** como módulos explícitos: contar tokens, compactar contexto y continuar una sesión son operaciones de primer nivel; MegaDaemon las tiene dispersas en `agent_digest.rs` y `acp_sesion_store.rs` y merece la pena separarlas.
 
+- **Puerto directo:** `src/monitor.rs` (`MonitorStore / request_started / request_completed / Throughput`) -> `rust-core/src/telemetria.rs`.
+- **Puerto directo:** `src/providers/codex/auth/token_store.rs` (`CodexTokenStore / save_auth / load_auth`) -> `rust-core/src/api_key.rs`.
+- **Puerto directo:** `src/providers/codex/count_tokens.rs` (`conteo de tokens del upstream`) -> `rust-core/src/agent_digest.rs`.
+- **Puerto directo:** `src/providers/codex/compaction.rs` (`compactacion en el proveedor`) -> `rust-core/src/compaction_epoch.rs`.
+
 ## Riesgos
-- **MIT**: reutilización legal con atribución.
+
+- **MIT:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **Producto de relay de suscripción**: el caso de uso (usar Claude Code con un ChatGPT Pro) roza los términos de ambos servicios. Para MegaDaemon se toman los patrones de documentación, monitor y módulos, no el producto.
 - **Translated-anything**: la traducción entre protocolos es donde aparecen los bugs silenciosos; la lección para MegaDaemon es *más* verificación (fixtures, paridad), no menos.
 - **733 estrellas pero 191 ficheros**: es el repo más popular de la tanda, y aun así es un producto de una función; conviene no sobreestimar su Generalidad.

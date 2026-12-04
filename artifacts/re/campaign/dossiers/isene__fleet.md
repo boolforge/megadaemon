@@ -1,7 +1,7 @@
 # isene/fleet
 
 - URL: https://github.com/isene/fleet
-- License: unknown (no LICENSE file in the tree; the README shows an "Unlicense" badge) | Language: Rust | Stars: 1 | Last push: 2026-12-03T21:40:15Z
+- License: none (no LICENSE file in the tree; el README muestra un badge Unlicense) | Language: Rust | Stars: 1 | Last push: 2026-12-03T21:40:15Z
 - Size: 23 files
 
 ## Que es
@@ -26,8 +26,14 @@ Rust (~329 KB) con módulos por función: `src/main.rs`, `src/config.rs`, `src/s
 - **Regla "nunca escribas en la ventana que el usuario está usando"**: aplicable a la GUI de Antigravity y al bridge (`antigravity_bridge.rs`): el daemon no debe inyectar texto en un campo que el usuario pueda estar editando, salvo autorización expresa.
 - **Buzón de traspasos**: la idea de una carpeta/pane donde aterrizan capturas y ficheros venidos del móvil (el flujo "móvil → daemon → agente") encaja con `rust-core/src/android.rs` y `adb_client.rs`.
 
+- **Puerto directo:** `src/inbox.rs` (`Cache / scan / nudge / pending`) -> `rust-core/src/cola_mensajes.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `src/sessions.rs` (`Session / scan / PROC_SWEEP_SECS`) -> `rust-core/src/subagentes.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `src/winmap.rs` (`mapa sesión-ventana-terminal`) -> `rust-core/src/antigravity_bridge.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `server/fleet-mcp.py` (`bus de mensajes como MCP`) -> `rust-core/src/mcp_server.rs` (reimplementar: no hay permiso de copiar).
+
 ## Riesgos
-- **Licencia no confirmada**: el README muestra un badge "Unlicense" pero no hay fichero LICENSE en el árbol; comprobar antes de reutilizar.
+
+- **Sin fichero LICENSE en el árbol: no hay cesión de derechos y por tanto NO HAY PERMISO DE COPIAR.** Las líneas de puerto de arriba son el mapa (fichero upstream :: símbolo -> módulo destino), no una orden de copia: el puerto práctico es reimplementar la idea en destino (200-400 líneas por idea).
 - **23 ficheros, muy acoplado a Claude Code**: el descubrimiento de sesiones y el mapeo a ventanas son específicos de ese cliente; en MegaDaemon el equivalente es ACP (`acp_schema.rs`), donde ya se tiene el modelo de sesión.
 - **Servidor Python aparte** para el bus: una pieza más en la cadena; en MegaDaemon (todo Rust) el bus debería vivir en el daemon.
 - **1 estrella**: sin validación externa.

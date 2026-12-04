@@ -25,8 +25,14 @@ Rust puro en 21 ficheros: `src/main.rs`, `src/tui.rs`, `src/ui.rs`, `src/switch.
 - **Verificador de offsets/integridad como gate**: un gate que compruebe que el store de sesiones es coherente (índices y punteros) antes de cualquier operación destructiva, en lugar de asumirlo. Encaja con `rust-core/src/gates.rs`.
 - **Previsualización obligatoria de toda escritura fuera del daemon**: la UI de MegaDaemon (Web UI y móvil) debería listar cada fichero que va a tocar y pedir confirmación explícita antes de escribir, tal como muestra esta TUI antes de aplicar el switch.
 
+- **Puerto directo:** `src/history.rs` (`rewrite_first_line / rewrite_head`) -> `rust-core/src/acp_sesion_store.rs`.
+- **Puerto directo:** `src/history.rs` (`verify / rollback / Manifest`) -> `rust-core/src/backup_plan.rs`.
+- **Puerto directo:** `src/switch.rs` (`preview / plan_messages / guard_processes / migrate_history`) -> `rust-core/src/gates.rs`.
+- **Puerto directo:** `src/backup.rs` (`BackupInfo::create / restore / prune`) -> `rust-core/src/backup_engine.rs`.
+
 ## Riesgos
-- **MIT**: reutilización legal con atribución.
+
+- **MIT:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **Depende del formato interno de Codex** (que no es público): cualquier cambio upstream rompe la migración. En MegaDaemon esto no aplica a su propio store, pero sí a cualquier lectura de sesiones de terceros (`antigravity_sessions.rs`).
 - **TUI con fuente embebida** (`font.rs`, `console_font.rs`): mucho trabajo para poco en un daemon de servidor; no es transferible a la GUI de MegaDaemon.
 - **21 ficheros, 0 estrellas**: la idea es buena y está bien argumentada en el README, pero la implementación no ha sido auditada aquí.

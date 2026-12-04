@@ -1,7 +1,7 @@
 # jeremychone/rust-genai
 
 - URL: https://github.com/jeremychone/rust-genai
-- License: Apache-2.0 | Language: Rust | Stars: 960 | Last push: 2026-12-03T21:52:22Z
+- License: MIT OR Apache-2.0 | Language: Rust | Stars: 960 | Last push: 2026-12-03T21:52:22Z
 - Size: 386 files
 
 ## Que es
@@ -29,8 +29,14 @@ Rust puro (`1,7 MB), sin async runtime propio: la API es async y agnóstica. `Ca
 - **Adaptadores genéricos N configurables por entorno** (`GENAI_{n}_ENDPOINT`): el mismo mecanismo para que un usuario registre su propio endpoint compatible con OpenAI en `api_registry.rs` sin tocar el catálogo.
 - **`docs/migration/`** como precedente: documentar los saltos de versión de la API pública de MegaDaemon (gates, hooks, MCP) para que los clientes externos no se rompan en silencio.
 
+- **Puerto directo:** `src/adapter/adapter_kind.rs` (`AdapterKind`) -> `rust-core/src/provider_catalog.rs`.
+- **Puerto directo:** `src/adapter/adapter_kind.rs` (`adapter_kind_str_maps`) -> `rust-core/src/provider_catalog.rs`.
+- **Puerto directo:** `src/adapter/adapters/anthropic/adapter_shared.rs` (`base compartida de familia`) -> `rust-core/src/llm_gateway.rs`.
+- **Puerto directo:** `docs/for-llm/api-reference-for-llm.md` (`referencia de API para LLM`) -> `rust-core/src/skills.rs`.
+
 ## Riesgos
-- **Apache-2.0**: reutilización legal con atribución y notice; de nuevo, sólo ideas.
+
+- **MIT OR Apache-2.0:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **Es una librería, no un daemon**: encaja en la capa de proveedores, pero MegaDaemon tiene capas que la librería no cubre (gates, delegación, sesiones).
 - **Superficie grande**: 40 adaptadores significan 40 superficies de bugs; el "namespace" y el fallback genérico son el mitigation, pero cada proveedor nativo requiere mantener su streaming y su reasoning round-trip (`examples/c11-openai-resp-reasoning-roundtrip.rs` es el test que lo revela).
 - **Dependencia de crates.io**: si MegaDaemon adoptase la librería entera, ataría su versión de API a la de genai; lo recomendable es reimplementar el *patrón* (enum + namespace + base OpenAI) en `provider_catalog.rs`.

@@ -30,8 +30,14 @@ Python con `pyproject.toml` (paquete `src/ootk/`), plantilla web propia (`static
 - **Convención declarada en la salida**: en `rust-core/src/telemetria.rs` o en el informe que produce `agent_digest.rs`, emitir una cabecera que fije la convención usada (versiones de prompt, modelo efectivo, modo de gate) para que el LLM y el operador no interpreten mal los datos.
 - **Tablas de referencia como datos puros versionados** (`src/ootk/book_t.py`, `rules.py`): el mismo enfoque sirve para el catálogo de herramientas de `tool_policy.rs` o el catálogo de modelos de `model_catalog.rs`.
 
+- **Puerto directo:** `src/ootk/report.py` (`COMPONENTS / choose_components`) -> `rust-core/src/agent_mejora.rs`.
+- **Puerto directo:** `src/ootk/analysis.py` (`analyze_elemental_balance / calculate_elemental_dignities`) -> `rust-core/src/agent_mejora.rs`.
+- **Puerto directo:** `src/ootk/shuffle.py` (`operation_number`) -> `rust-core/src/agent_loop.rs`.
+- **Puerto directo:** `src/ootk/report.py` (`MAPPING_LABEL / MAPPING_NOTE`) -> `rust-core/src/agent_digest.rs`.
+
 ## Riesgos
-- **Licencia MIT**: reutilización legal, pero hay que mantener el aviso de copyright en cualquier código copiado; la regla del proyecto exige no copiar código, sólo la idea.
+
+- **MIT:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **Dominio ajeno**: la mitad del valor es el conocimiento esotérico (Liber 777, Book T), que no aporta a MegaDaemon; lo transferible es la *estructura* (datos puros / capa de análisis / render / experimentos).
 - **Escala**: 1 star, ~1 MB de Python, un solo autor; no hay tests visibles ni CI en la lista de ficheros. Tratar como fuente de ideas, no como referencia de calidad de ingeniería.
 - **Postgres obligatorio** para el diario: no es un componente a imitar, sólo uno a evitar si MegaDaemon quiere algo embebido.

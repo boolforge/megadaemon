@@ -1,7 +1,7 @@
 # jemraider21/space-tether-chatgpt
 
 - URL: https://github.com/jemraider21/space-tether-chatgpt
-- License: unknown (no LICENSE file in the tree) | Language: Rust | Stars: 0 | Last push: 2026-11-29T01:05:52Z
+- License: none (no LICENSE file in the tree) | Language: Rust | Stars: 0 | Last push: 2026-11-29T01:05:52Z
 - Size: 47 files
 
 ## Que es
@@ -29,8 +29,14 @@ Workspace Rust con crates: `crates/space-tether-core/` (CLI: `main.rs` + tests `
 - **Crate común de datos compartidos** entre daemon, MCP y GUI: el modelo de `crates/space-tether-common/` (agentes, proveedores, uso, herramientas) es el mismo que necesitaría MegaDaemon para que la Web UI, el MCP y el daemon no divergan (`agent_core.rs`, `model_catalog.rs`, `telemetria.rs`).
 - **`skills/` muy específicas y ejecutables** (`diagnose-crash`, `cosmic-config-ron`): skills con alcance mínimo, escritas para una tarea concreta, como las `verify-*/` de ployz.
 
+- **Puerto directo:** `crates/space-tether-common/src/crash.rs` (`Crash::from_journal / diagnose / history / record / notify`) -> `rust-core/src/diagnostico.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `crates/space-tether-crash/src/main.rs` (`main [servicio de usuario]`) -> `rust-core/src/cockpit_doctor.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `crates/space-tether-applet/src/focus.rs` (`peticion de activacion de ventana al compositor`) -> `rust-core/src/antigravity_bridge.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `crates/space-tether-common/src/usage.rs` (`uso y cuotas observadas`) -> `rust-core/src/quota_guard.rs` (reimplementar: no hay permiso de copiar).
+
 ## Riesgos
-- **Sin licencia**: el árbol no muestra LICENSE; sólo ideas.
+
+- **Sin fichero LICENSE en el árbol: no hay cesión de derechos y por tanto NO HAY PERMISO DE COPIAR.** Las líneas de puerto de arriba son el mapa (fichero upstream :: símbolo -> módulo destino), no una orden de copia: el puerto práctico es reimplementar la idea en destino (200-400 líneas por idea).
 - **Depende de COSMIC/libcosmic y Wayland**: no es portable a un móvil Android; lo transferible son los patrones, no el escritorio.
 - **47 ficheros, 0 estrellas, recién creado**: sin historial ni issues públicos que den confianza; el README referencia además un PDF de especificación que no se ha leído en esta tanda.
 - **Servicios systemd de usuario**: la integración con el sistema de ficheros de MegaDaemon en Android es otra historia.

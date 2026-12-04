@@ -27,9 +27,28 @@ Rust (~558 KB) con `src/` (`api.rs`, `network.rs`, `playground.rs`, `profiles.rs
 - **`docs/releases/` como changelog legible** para el daemon: notas por versión con los cambios de comportamiento (no sólo "bugfix"), que es lo que el usuario del daemon necesita para no romperse.
 - **Gate de coherencia de versión entre varios binarios** (`check-release-version.py`) para MegaDaemon, que tiene varios (daemon, CLI, GUI de móvil, MCP): un `mdctl version --check` que compare todos los componentes.
 
+- **Puerto directo:** `src/profiles.rs` (`Profile / ProfileTemplate / automatic_template / model_family`) -> `rust-core/src/agent_digest.rs`.
+- **Puerto directo:** `src/profiles.rs` (`source_profile / bound_source`) -> `rust-core/src/config_efectiva.rs`.
+- **Puerto directo:** `scripts/check-runtime-profiles.py` (`gate de perfiles en runtime`) -> `rust-core/src/gates.rs`.
+- **Puerto directo:** `src/providers/balances.rs` (`run_balance_refresh / SessionLocks`) -> `rust-core/src/quota_guard.rs`.
+
 ## Riesgos
-- **MIT**: reutilización legal con atribución.
+
+- **MIT:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **Los perfiles incluidos son plantillas de prompt de jailbreak** ("coldcoffee", "kimi-break", "ai-jailbreak", "dsh-purge"): su propósito es eludir las salvaguardas de los proveedores. **No deben adoptarse ni copiarse en MegaDaemon.** Se documenta aquí el *mecanismo* (perfiles por familia + procedencia + gate), nunca el contenido.
 - **Producto comercial de relay con pagos**: la consola, el sistema de recargas y los saldos no son aplicables a un daemon personal.
 - **Chino como lengua de primera clase**: la documentación y los mensajes están en chino; traducir el patrón (no el producto) es trabajo extra.
 - **270 ficheros**: el núcleo interesante es `src/proxy.rs`, `src/profiles.rs` y `src/providers.rs`.
+
+## Puertos ya en codigo (ola 1 de la tanda 6)
+
+El bloque de arriba es el MAPA (fichero upstream :: simbolo -> modulo destino).
+Esto es lo que ya esta escrito en el daemon, con su test:
+
+| modulo trasplantado | simbolos | test | upstream |
+|---|---|---|---|
+| `rust-core/src/quota_saldos.rs` | `CierresSesion / RelojRefresco` | `las_credenciales_de_un_solo_uso_se_serializan_por_proveedor / el_reloj_pasa_inmediato_y_luego_cada_cinco_minutos_sin_rafaga` | mizaawa/ZakoProxyCLI: src/providers/balances.rs |
+
+Validacion: crate AISLADO (`#[path]` al fichero real) con `cargo test --offline --lib`.
+Nunca `cargo` contra `rust-core` (tumba el nodo por OOM).
+

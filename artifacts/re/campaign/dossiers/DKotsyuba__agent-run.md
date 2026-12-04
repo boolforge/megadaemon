@@ -27,8 +27,14 @@ Workspace Rust con crates separados: `crates/agent-run-adapters/` (auth, codex, 
 - **Un dispatcher y tres superficies** para `rust-core/src/mcp_server.rs`, `mcp_control.rs` y el CLI: la misma semántica expuesta por CLI, MCP stdio y socket JSON-RPC, para que la Web UI, el móvil y los agentes hablen con el mismo núcleo.
 - **Resultados verificados en SQLite** en `rust-core/src/acp_sesion_store.rs`: no "el hijo terminó con 0", sino "el resultado fue verificado contra X", que es la diferencia entre un log y una prueba.
 
+- **Puerto directo:** `crates/agent-run-adapters/src/worker_scope.rs` (`scope_claude_worker_mcp / scope_opencode_worker_mcp / CODEX_SHELL_EXCLUDE`) -> `rust-core/src/secretos.rs`.
+- **Puerto directo:** `crates/agent-run-adapters/src/command_policy.rs` (`validate_denied_commands / materialize_refusal_commands / REFUSAL`) -> `rust-core/src/tool_policy.rs`.
+- **Puerto directo:** `crates/agent-run-adapters/src/redact.rs` (`redacción de secretos`) -> `rust-core/src/redact_forma.rs`.
+- **Puerto directo:** `family.toml` (`contrato de entrega + cargo xtask family verify`) -> `rust-core/src/gates.rs`.
+
 ## Riesgos
-- **MIT**: reutilización legal con atribución.
+
+- **MIT:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **Scope grande** (801 ficheros, 11 MB de Rust): hay que leer por partes; el valor real está en `worker_scope.rs` y `command_policy.rs`.
 - **El proyecto declara su propio estándar**: `family.toml` describe un estándar de la "familia Agent MCP" del propio autor; no es un estándar externo, así que no hay que adoptarlo, sólo la idea de verificar un contrato de entrega.
 - **Dependencia de CLIs externos**: los motores (Codex, Claude) son dependencias externas y sus formatos cambian; en MegaDaemon las credenciales y formatos son propios (ACP), lo que reduce el riesgo.

@@ -27,8 +27,14 @@ Rust (~133 KB) con Tauri v2 para la UI de ajustes (`settings-ui/`, React/TS) y e
 - **Recopilación automática de licencias** (`Collect-All-Licenses.py` equivalente): MegaDaemon distribuye binarios; un comando que agregue las licencias de todas las dependencias (y detecte AGPL, que es lo que obliga a tener cuidado con aidog) es un gate real.
 - **SHA256SUMS en cada release**: trivial y evita[{...}] fricción en la instalación.
 
+- **Puerto directo:** `src/settings.rs` (`Config / atomic_write / save / load`) -> `rust-core/src/config_efectiva.rs`.
+- **Puerto directo:** `src/clicks.rs` (`Clicks / probe / Ticket`) -> `rust-core/src/automation_runtime.rs`.
+- **Puerto directo:** `src/tray.rs` (`indicador de bandeja`) -> `rust-core/src/webui.rs`.
+- **Puerto directo:** `docs/PRIVACY.md / docs/COMPATIBILITY.md` (`contratos de privacidad y de alcance`) -> `rust-core/src/devlog.rs`.
+
 ## Riesgos
-- **MIT**: reutilización legal con atribución.
+
+- **MIT:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **Depende de internals de la app de ChatGPT para Windows**: la detección (`src/clicks.rs`) se romperá con cualquier cambio de la UI. Es inherente al enfoque.
 - **Windows-only, 54 ficheros**: útil como referencia de "utility pequeña y bien delimitada", no como base de código.
 - **Sin licencia de firma**: el README avisa de que Windows mostrará avisos de seguridad; MegaDaemon, que se distribuye en un móvil, tiene un problema distinto (firma de APK) que este repo no resuelve.

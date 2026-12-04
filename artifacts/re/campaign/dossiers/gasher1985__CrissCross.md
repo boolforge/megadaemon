@@ -1,7 +1,7 @@
 # gasher1985/CrissCross
 
 - URL: https://github.com/gasher1985/CrissCross
-- License: unknown (no LICENSE file in the tree) | Language: Rust | Stars: 0 | Last push: 2026-11-30T19:45:59Z
+- License: none (no LICENSE file in the tree) | Language: Rust | Stars: 0 | Last push: 2026-11-30T19:45:59Z
 - Size: 182 files
 
 ## Que es
@@ -29,8 +29,14 @@ Núcleo en Rust (`hub-rs/: ~1,4 MB) con servidor MCP por stdio (`server/stdio.rs
 - **Tests diferenciales generados desde una implementación de referencia** para el puente de Antigravity (`antigravity_endpoint.rs`): vectores de entrada/salida generados por el binario real y guardados como fixtures (como el `bench/` de cliproxy-rs).
 - **Capa de paridad de librerías estándar** (`py/`): reimplementar una dependencia nativa (por ejemplo el parser de URLs o de rutas de Windows) en Rust y validarla con vectores de la original evita surprises en el móvil.
 
+- **Puerto directo:** `hub-rs/src/autopilot.rs` (`Autopilot / TurnRunner / MAX_ATTEMPTS / SETTLE_SECONDS`) -> `rust-core/src/agent_motor.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `hub-rs/src/hub.rs` (`Hub / WaitOutcome / ParticipantStatus`) -> `rust-core/src/cola_mensajes.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `hub-rs/src/server/stdio.rs` (`transporte MCP del hub`) -> `rust-core/src/mcp_server.rs` (reimplementar: no hay permiso de copiar).
+- **Puerto directo:** `hub-rs/testdata/cli_differential.py` (`test diferencial contra la implementación de referencia`) -> `rust-core/src/llm_gateway.rs` (reimplementar: no hay permiso de copiar).
+
 ## Riesgos
-- **Sin licencia**: el árbol no muestra LICENSE; sólo ideas.
+
+- **Sin fichero LICENSE en el árbol: no hay cesión de derechos y por tanto NO HAY PERMISO DE COPIAR.** Las líneas de puerto de arriba son el mapa (fichero upstream :: símbolo -> módulo destino), no una orden de copia: el puerto práctico es reimplementar la idea en destino (200-400 líneas por idea).
 - **Producto de propósito práctico y bien acotado**: la sala de chat entre Claude y ChatGPT es una demo; el valor es el patrón del bus y del autopilot, no el producto.
 - **Comparte datos entre servicios de terceros**: enviar conversaciones e imágenes de un proveedor a otro tiene implicaciones de privacidad que en MegaDaemon (que ya tiene una política de secretos) habría que filtrar por `secretos.rs` y `redact.rs`.
 - **Depende de CLIs headless de terceros** (`codex exec`, `claude -p`): el MCP de MegaDaemon ya es un daemon, así que la analogía es `mcp_server.rs`, no el CLI.

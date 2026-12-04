@@ -25,6 +25,7 @@
 //! 4. **The i18n catalogs**: the same keys and the same `{...}` placeholders.
 //! 5. **The keys the code uses** exist in `i18n/en.json`.
 
+pub mod aprobaciones;
 pub mod arnes;
 pub mod autotest;
 pub mod estado;

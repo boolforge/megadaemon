@@ -1,7 +1,7 @@
 # AAnakinJ/baguette
 
 - URL: https://github.com/AAnakinJ/baguette
-- License: NOASSERTION | Language: Rust | Stars: 0 | Last push: 2026-12-03T21:07:31Z
+- License: FSL-1.1-ALv2 | Language: Rust | Stars: 0 | Last push: 2026-12-03T21:07:31Z
 - Size: 202 files
 
 ## Que es
@@ -30,8 +30,14 @@ Rust puro con `crates/baguette-core/` como núcleo (~645 KB) y app de escritorio
 - **Guard de acciones irreversibles + timeline con undo** (`guard.rs`, `timeline.rs`) y **redact** (`redact.rs`): MegaDaemon tiene `rust-core/src/antispam.rs`, `tool_policy.rs` y `backup_ab.rs`; el patrón de "acción irreversible requiere permiso explícito, y cada acción deja una entrada que se puede deshacer" es directamente aplicable.
 - **`skillscan.rs` (antivirus de skills)**: antes de que MegaDaemon ejecute una skill o un MCP de terceros, escanearla. Encaja con `rust-core/src/skills.rs` y `mcp_control.rs`.
 
+- **Puerto directo:** `crates/baguette-core/src/budget.rs` (`Caps / CapCheck / effective_cap`) -> `rust-core/src/quota_guard.rs`.
+- **Puerto directo:** `crates/baguette-core/src/engine/verify.rs` (`ReportItem / ItemStatus / Verdict`) -> `rust-core/src/agent_mejora.rs`.
+- **Puerto directo:** `crates/baguette-core/src/engine/verify.rs` (`proven [evidencia exigida]`) -> `rust-core/src/gates.rs`.
+- **Puerto directo:** `crates/baguette-core/src/engine/grill.rs` (`preguntas que cambian el resultado`) -> `rust-core/src/agent_loop.rs`.
+
 ## Riesgos
-- **Licencia NOASSERTION**: la API de GitHub no reconoce una SPDX; sin un LICENSE legible no se puede afirmar permiso de reutilización. Sólo ideas.
+
+- **FSL-1.1-ALv2 (source-available, no OSI):** uso con condiciones, hay que leer el fichero antes de portar (vuelve a Apache-2.0 a los dos años).
 - **Producto comercial en fase early access** (0 estrellas, creado hace días): las ideas están sin validar por usuarios reales; el propio README lo dice ("every feature is free").
 - **Dependencia del CLI oficial de Claude Code**: el motor ejecuta `claude`; en MegaDaemon la analogía es el ACP (`agent_adapters.rs`), no el CLI de Anthropic: la idea (brief → ejecutar con tope → verificar con evidencia) se traslada, el código no.
 - **El "juez" que verifica consume tokens y puede leer caché ajena** (`judge_warm`): cualquier revisión automática hereda ese coste; en MegaDaemon hay que presupuestarlo en `quota_guard.rs`.

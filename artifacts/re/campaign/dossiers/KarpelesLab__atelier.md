@@ -29,8 +29,14 @@ Rust puro (~5 MB) con binario estático libc-free. Módulos: `src/agent/` (el bu
 - **`src/acp/relay.rs` y `src/acp/present.rs`**: la separación entre el protocolo ACP y su presentación es exactamente la que MegaDaemon tiene en `acp_schema.rs` y `acp_sesion_store.rs`; revisar ese módulo como referencia de diseño (no de código).
 - **TUI append-only**: "One input line plus a status strip; everything else prints to the terminal scrollback and is never redrawn" — aplicable a cualquier CLI del daemon.
 
+- **Puerto directo:** `src/agent/prompt.rs` (`system_message / turn_block / gather_turn_context / next_request`) -> `rust-core/src/agent_loop.rs`.
+- **Puerto directo:** `src/acp/relay.rs` (`Relay / Child / route / answer`) -> `rust-core/src/acp_sesion_store.rs`.
+- **Puerto directo:** `src/agent/subagent/worktree.rs` (`worktree por subagente`) -> `rust-core/src/subagentes.rs`.
+- **Puerto directo:** `docs/configuration.md` (`ficheros de instruccion jerarquicos con imports @path`) -> `rust-core/src/skills.rs`.
+
 ## Riesgos
-- **MIT**: reutilización legal con atribución.
+
+- **MIT:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **Feature creep**: 242 ficheros y 25 documentos de capacidades; el README promete "deliberately small" pero el conjunto es amplio. Para MegaDaemon conviene tomar el patrón de `docs/` (un doc por capacidad) y no el resto.
 - **Dependencia de CLIs externos** (Claude Code, Codex) y de language servers del lenguaje del proyecto: en un móvil Android no hay language server ⇒ la degradación textual es el caso normal, no el excepcional.
 - **0 estrellas, creado en 2026-09**: sin historial público de issues; verificar antes de adoptar.

@@ -29,8 +29,14 @@ Rust nativo (~234 KB) sin Tauri: `src/` con `main.rs`, `config.rs`, `dialogs.rs`
 - **Validación por proveedor con marca de experimentalidad** en `rust-core/src/provider_catalog.rs`: cada fuente de cuota declara su nivel de fiabilidad; la UI lo muestra. Con un `docs/provider-validation.md` equivalente.
 - **Fixtures JSON con las respuestas reales de cada proveedor** en `rust-core/tests/fixtures/`: las formas de respuesta del endpoint de Antigravity y de los proveedores deben guardarse como fixtures, no inventarse.
 
+- **Puerto directo:** `src/providers/claude.rs` (`UsageData / RateLimits / parse_helper_output`) -> `rust-core/src/quota_guard.rs`.
+- **Puerto directo:** `src/state.rs` (`QuotaWindow / remaining_percent / Pace / STALE_AFTER_SECS`) -> `rust-core/src/telemetria.rs`.
+- **Puerto directo:** `src/state.rs` (`format_window_row`) -> `rust-core/src/webui.rs`.
+- **Puerto directo:** `tests/fixtures/codex_ratelimits_multi.json` (`fixture de respuesta real de cuota`) -> `rust-core/src/quota_guard.rs`.
+
 ## Riesgos
-- **MIT**: reutilización legal con atribución.
+
+- **MIT:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
 - **Windows-only y muy atado a la UI del diálogo de Claude** (`helpers/claude-usage/usage.ts`): en MegaDaemon (Android) el análogo es el endpoint de Antigravity, no un scraping de diálogo.
 - **Datos de cuota scraped de interfaces no documentadas**: frágil ante cambios; de ahí la importancia de la marca de experimentalidad.
 - **59 ficheros**: pequeño y muy legible; el valor son las tres reglas, no el código.

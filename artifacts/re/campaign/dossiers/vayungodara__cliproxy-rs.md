@@ -29,8 +29,14 @@ Workspace Rust con crates bajo `crates/cliproxy/` (el binario principal, con sub
 - **Descubrimiento multi-vía de instancias locales** para `rust-core/src/cockpit_server.rs` y `antigravity_gateway.rs`: el daemon podría descubrir otros MegaDaemon en la LAN (mDNS + DNS + interfaces) para formar un clúster, con el mismo contrato de tres vías.
 - **TUI de operación con golden tests** para el CLI de MegaDaemon: `src/tui/golden.rs` es un patrón barato (comparar la salida renderizada contra un golden) para la parte textual del daemon.
 
+- **Puerto directo:** `crates/cliproxy/src/discovery/mdns.rs` (`Browser / Collector / Responder`) -> `rust-core/src/cockpit_server.rs`.
+- **Puerto directo:** `crates/cliproxy/src/tui/golden.rs` (`render / tabs_render_like_go`) -> `rust-core/src/board.rs`.
+- **Puerto directo:** `crates/cliproxy/tests/fixtures/discovery_go_packets.json` (`corpus de paridad`) -> `rust-core/src/llm_gateway.rs`.
+- **Puerto directo:** `bench/gate.sh / bench/claude-cache-replay.py` (`gate de benchmark con replay`) -> `rust-core/src/telemetria.rs`.
+
 ## Riesgos
-- **MIT**: reutilización legal con atribución.
-- **Riesgo de "paridad" mal entendida**: replicar un gateway de otro proyecto es copiar su comportamiento; la regla del proyecto (documentar, no copiar) limita esto a las *técnicas* (fixtures, gates, descubrimiento), no a los endpoints concretos.
+
+- **MIT:** PUERTO DIRECTO con atribución en el aviso de licencias del daemon (patrón `docs/ACP_VENDOR_LICENSE.md`).
+- **Riesgo de "paridad" mal entendida**: replicar un gateway de otro proyecto es copiar su comportamiento; el puerto se limita a las *técnicas* (fixtures de paridad, gates de benchmark, descubrimiento), no a los endpoints concretos.
 - **Alcance**: 1259 ficheros con Go, Python, Svelte y shell mezclados; el harness de benchmark es lo aprovechable, no el gateway.
 - **Legal/ToS**: el objetivo (usar modelos alternativos en clientes oficiales) roza los términos de uso de esos clientes; para MegaDaemon el aprendizaje es técnico, no de producto.
