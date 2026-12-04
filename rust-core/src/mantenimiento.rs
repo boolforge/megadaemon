@@ -49,6 +49,7 @@ use crate::movil::instalador::{auto_update, canal, fix, instalar};
 /// puede pedir sin adivinar.
 pub const ACCIONES: &[&str] = &[
     "estado",
+    "historial",
     "comprobar",
     "actualizar",
     "verificar",
@@ -98,6 +99,9 @@ pub fn dispatch(args: &Value) -> Value {
 fn ejecutar(accion: &str, args: &Value, cfg: &crate::movil::instalador::Config) -> Value {
     match accion {
         "estado" | "state" => estado(cfg),
+        // MEASURED (2026-12-04, el jefe): "en update y demas, deberia aparecer
+        // historial de versiones".  El panel daba tres eslabones y nada mas.
+        "historial" | "history" => auto_update::historial(cfg),
         "comprobar" | "check" => con_accion("comprobar", auto_update::estado(cfg)),
         "actualizar" | "update" => {
             let mut opts = auto_update::Opciones::default();

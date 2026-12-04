@@ -305,6 +305,75 @@ pub fn actualizar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
     veredicto(eslabones)
 }
 
+/// El **HISTORIAL** de versiones: las que hay en disco (con su fecha y su
+/// tamaño), cuál está activa, cuál está en servicio y el rastro de lo que ha
+/// pasado (el log del auto-actualizador).
+///
+/// MEASURED (2026-12-04, el jefe): el panel de actualización daba TRES
+/// eslabones y nada más: ni qué versiones había, ni cuándo se instaló cada
+/// una, ni qué pasó.  Esto es lo que faltaba para poder responder "¿qué
+/// tengo instalado y por qué no se ha actualizado?" sin salir de la UI.
+pub fn historial(cfg: &super::Config) -> serde_json::Value {
+    use serde_json::json;
+    let dir = directorio_de_versiones(cfg);
+    let activa = current_sha(cfg);
+    let en_servicio = crate::self_update::sha_de_arranque().to_string();
+    let mut versiones: Vec<serde_json::Value> = Vec::new();
+    for short in listar_versiones(cfg) {
+        let bin = dir.join(&short).join(super::NOMBRE_BINARIO);
+        let meta = std::fs::metadata(&bin).ok();
+        let bytes = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+        let when = meta
+            .as_ref()
+            .and_then(|m| m.modified().ok())
+            .map(|t| {
+                let s: u64 = t
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+                s
+            })
+            .unwrap_or(0);
+        let sha = if bin.is_file() {
+            crate::self_update::sha256_de_fichero(&bin).unwrap_or_default()
+        } else {
+            String::new()
+        };
+        let sha16 = &sha[..16.min(sha.len())];
+        versiones.push(json!({
+            "short": short,
+            "bytes": bytes,
+            "when": when,
+            "sha16": sha16,
+            "activa": activa.as_deref() == Some(short.as_str()),
+            "en_servicio": !sha.is_empty() && en_servicio.starts_with(sha16),
+            "ruta": bin.display().to_string(),
+            "instalado": bin.is_file(),
+        }));
+    }
+    // El rastro: lo que el auto-actualizador ha ido dejando escrito.
+    let sd = crate::cockpit_server::state_dir();
+    let mut rastro: Vec<String> = Vec::new();
+    for nombre in ["auto_update.log", "update.log"] {
+        let ruta = std::path::Path::new(&sd).join(nombre);
+        if let Ok(texto) = std::fs::read_to_string(&ruta) {
+            for l in texto.lines().rev().take(25) {
+                rastro.push(format!("{nombre}: {l}"));
+            }
+        }
+    }
+    rastro.reverse();
+    json!({
+        "ok": true,
+        "activa": activa,
+        "en_servicio_sha16": &en_servicio[..16.min(en_servicio.len())],
+        "desfasado": crate::self_update::desfasado(),
+        "versiones": versiones,
+        "rastro": rastro,
+        "directorio": dir.display().to_string(),
+    })
+}
+
 /// **Publica la versión**: copia el binario instalado al directorio versionado
 /// y apunta el enlace `current` a él.
 ///
