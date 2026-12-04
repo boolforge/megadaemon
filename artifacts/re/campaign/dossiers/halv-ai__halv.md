@@ -1,4 +1,3 @@
-```bash
 # halv-ai/halv
 
 - URL: https://github.com/halv-ai/halv
@@ -6,12 +5,15 @@
 - Size: 945 files
 
 ## Que es
+
 App de escritorio para Claude Code, Codex y otros agentes de codigo. Corre un proxy Headroom local entre los agentes y sus proveedores, recorta los tokens de contexto de cada peticion y muestra los dolares ahorrados a precios de API. Aade terminales, pestanas por proyecto y estado en vivo de cada agente. macOS, Windows y Linux. Hay una parte cloud opcional (routing JEV, rotacion de cuentas y relay telefonico) que se puede contratar; todas las funciones locales son gratuitas.
 
 ## Stack
+
 Tauri v2 (src-tauri/) con un shell React (src/, src-tauri/src/auth/, src-tauri/src/exec/, src-tauri/src/sidecar/, src-tauri/src/agent_sessions/) y un frontend en TypeScript con pnpm. El runtime de compresion Headroom se distribuye congelado (scripts/headroom-runtime.lock.json) y se construye desde un fork privado; en desarrollo se usa un binario headroom del PATH o el que apunte HALV_HEADROOM_BINARY. Tests: pnpm test (unitarios + contrato de empaquetado), cargo test con --skip live_, y una suite visual de Playwright (playwright.config.ts, shots). Documentacion: ARCHITECTURE.md, SECURITY.md, RELEASING.md, REPRODUCING.md, THIRD_PARTY_NOTICES.md.
 
 ## Arquitectura
+
 - src-tauri/src/agent_sessions/mod.rs - la gestion de sesiones de agente (394 simbolos): claude_transcript_exists, claude_transcript_adoptable, adopt_claude_transcript, codex_rollout_exists, queue_message, begin_flush, ResumeMissing, CodexInitPhase, CodexInitTimeout, StderrTail. Distingue "no hay transcripcion" de "hay que adoptar la existente" y "la sesion se perdio".
 - src-tauri/src/exec/mod.rs - el modelo de ejecucion y permisos: SandboxPermissions, ApprovalPolicy, SandboxMode, WorkspaceRoots, ResolvedWritePath, PatchSafety, con workspace_write_enabled, for_cwd, new_with_access, roots, with_danger_full_access. El nombre PatchSafety indica que hay un analisis de los parches de ficheros antes de aplicarlos.
 - src-tauri/src/sidecar/mod.rs - el sidecar (el proxy Headroom): SidecarPortFile, BundledHeadroomLock, SidecarStatus, SidecarInstallStage, SidecarInstallErrorCode, con read_saved_sidecar_port, write_saved_sidecar_port, random_default_port, is_halv_headroom_agent, single. Hay un **lock del runtime**: se verifica que el sidecar en ejecucion es el esperado.
@@ -27,7 +29,7 @@ Tauri v2 (src-tauri/) con un shell React (src/, src-tauri/src/auth/, src-tauri/s
 2. **Los permisos de ejecucion son un modelo, no un flag.** exec/mod.rs -> SandboxPermissions, ApprovalPolicy, SandboxMode, WorkspaceRoots, ResolvedWritePath, PatchSafety: hay raices de escritura resueltas y un analisis de seguridad del parche. El enum PatchSafety es la idea: el parche se clasifica antes de aplicarse.
 3. **El ahorro se le explica al propio agente.** savings_mcp.rs expone el ahorro en dolares como herramienta MCP, con launch_config y launch_config_with_executable: el agente sabe cuanto ha costado la sesion y puede tomar decisiones de economica. Convertir la telemetria de coste en una herramienta del agente es una idea que MegaDaemon puede aplicar directamente (price_table.rs).
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - rust-core/src/gates.rs + rust-core/src/tool_policy.rs: el modelo SandboxPermissions / ApprovalPolicy / WorkspaceRoots es mas expresivo que un booleano de permiso. Con el ResolvedWritePath y el PatchSafety, el gate decide sobre rutas ya resueltas, no sobre cadenas.
 - rust-core/src/llm_gateway.rs: el sidecar verificado (is_halv_headroom_agent + lock + puerto guardado) es el patron para arrancar y validar el proxy de gateway de MegaDaemon, que hoy es un componente critico sin garantia de integridad.
@@ -36,11 +38,13 @@ Tauri v2 (src-tauri/) con un shell React (src/, src-tauri/src/auth/, src-tauri/s
 
 Ganancia: un gate de permisos con modelo real (raices resueltas y parches clasificados), un proxy de gateway cuya integridad se verifica antes de usarlo, y coste de sesion visible para el propio agente.
 
+**Puerto directo:**
+- `sidecar/mod.rs` -> `rust-core/src/gates.rs`
+- `exec/mod.rs` -> `rust-core/src/llm_gateway.rs`
+
 ## Riesgos
 
-- **Apache-2.0**: permisiva para el shell, pero el runtime Headroom viene de un fork PRIVADO (scripts/headroom-runtime.lock.json) y la release requiere ese runtime congelado. El motor de compresion, que es lo interesante, NO esta en este repo. Conclusión: solo se puede tomar la arquitectura de la app, no el motor.
+- **Reutilizacion:** Apache-2.0. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).
 - **Doble dependencia (fork privado + upstream)**: una app que depende de un binario congelado que no se puede reconstruir desde el repo es un problema de mantenimiento y de verificabilidad.
 - **Riesgo de la parte cloud**: routing, rotacion de cuentas y relay remoto cambian la frontera de confianza. Si MegaDaemon replica algo, que sea la parte local.
 - **Madurez**: 5 estrellas, 945 ficheros, y la app tiene un producto comercial detras. Tratarlo como referencia de arquitectura de sesion y sidecar.
-```
-

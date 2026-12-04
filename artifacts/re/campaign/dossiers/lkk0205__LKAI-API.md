@@ -1,4 +1,3 @@
-```bash
 # lkk0205/LKAI-API
 
 - URL: https://github.com/lkk0205/LKAI-API
@@ -6,12 +5,15 @@
 - Size: 462 files
 
 ## Que es
+
 Pasarela de API LLM local (Tauri 2 + Rust + React 19) que convierte OpenAI, Anthropic, Gemini y Ollama a una unica interfaz compatible con OpenAI, para que ChatBox, NextChat, Codex, Claude Code, Qwen Code o cualquier SDK de OpenAI la usen sin cambiar nada. Pero no es un simple reenviador: cada peticion se registra completa (cuerpo, parametros, tool calls, tokens, latencia, cliente, Trace ID), y antes de salir pasa por un **motor de auditoria de seguridad** con 25 reglas, 6 niveles de riesgo y puntuacion 0-100, con cuatro politicas (solo registrar, avisar, enmascarar, bloquear). Ademas ofrece RAG con busqueda hibrida (vectores + FTS5), wiki por proyecto, un puente de herramientas locales hacia MCP, y endpoints MCP propios.
 
 ## Stack
+
 Tauri 2 con React 19 y Vite en src/ (componentes como ChannelForm.tsx, KnowledgeConnectionPanel.tsx, MappingSection.tsx, TokenHeatmap.tsx, WebAdminGate.tsx, RouteMapCard.tsx), y el backend Rust en src-tauri/src/. Persistencia en SQLite con sqlx, migraciones con .sql, y PDFium como recurso nativo para procesar PDF (src-tauri/resources/pdfium/). Servidor HTTP con axum, streaming SSE nativo con un finalizador propio, y un cliente MCP. Documentacion de uso en lkapi_usage_guide_20260718.md y lkapi_build_complete_20260718.md.
 
 ## Arquitectura
+
 - src-tauri/src/core/route_plan.rs - el plan de ruta: AuthRouteProfile, RouteCandidate, EndpointKind, UpstreamProtocol, GroupTier, AuthNonStreamFraming, con from_downstream_protocol, as_str, id, name, priority. El enrutado se decide con un plan declarativo, no con ifs dispersos.
 - src-tauri/src/server/handlers.rs - los handlers: StreamLogContext, NativeStreamFinalizer, NativeSseUsageParser, ResponseScanBuffer, StoredNativeError, con audit_original, maybe_route_plan, auth_routeplan_rollout_enabled, row_not_found_is_authentication_failure_not_storage_error, is_key_lookup_storage_error. **La distincion entre "no existe la clave" y "fallo de almacenamiento"** es un detalle de correccion que casi nadie hace y que evita diagnosticar mal los fallos.
 - src-tauri/src/endpoint_executor/driver.rs - la ejecucion: PhysicalAttemptTrace, StreamFailureMeta, SlowUpstream, RequestElapsed, StreamSnapshot, StreamLogFinalizer, con dispatch_channel_with_key_failover, budget_failure, local_failure_code, failure_kind, extract_reasoning_effort, channel_key_slots. El failover entre claves del mismo canal con traza de cada intento fisico.
@@ -27,7 +29,7 @@ Tauri 2 con React 19 y Vite en src/ (componentes como ChannelForm.tsx, Knowledge
 2. **Enmascarar o bloquear tambien la respuesta, no solo la peticion.** El ResponseScanBuffer y la idea de ResponseScanBuffer / audit_original con headers indican que se escanea lo que vuelve del proveedor. Una fuga suele estar en lo que el modelo devuelve (una clave que el agente haonditionado en el prompt).
 3. **Los permisos de conocimiento son por clave y por proyecto, con grant por defecto y denegacion por defecto en el ambito.** knowledge_access_tests.rs: una clave de solo wiki puede conectarse por MCP y consultar la wiki, pero no otras cosas; el servicio de assets rechaza el path traversal. Es un modelo de autorizacion por capacidad que MegaDaemon necesita en su servidor MCP.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - rust-core/src/gates.rs + crates/gates: el modelo de reglas con severidad, puntuacion y politica por politica (registrar / avisar / enmascarar / bloquear) es la evolucion del gate de MegaDaemon.
 - rust-core/src/redact_forma.rs + rust-core/src/crypto_scan.rs: el escaneo bidireccional (peticion y respuesta) para detectar secretos.
@@ -36,12 +38,15 @@ Tauri 2 con React 19 y Vite en src/ (componentes como ChannelForm.tsx, Knowledge
 
 Ganancia: un gate con reglas puntuadas y politica graduable, deteccion de secretos en ambas direcciones, y autorizacion MCP por capacidad y proyecto.
 
+**Puerto directo:**
+- `src-tauri/src/core/route_plan.rs` (`as_str, from_downstream_protocol, as_str) -> `rust-core/src/gates.rs`
+- `src-tauri/src/server/handlers.rs` (`is_key_lookup_storage_error, audit_original, audit_original_with_headers) -> `rust-core/src/redact_forma.rs`
+- `src-tauri/src/endpoint_executor/driver.rs` (`extract_reasoning_effort, channel_key_slots, dispatch_channel_with_key_failover) -> `rust-core/src/mcp_server.rs`
+- `src-tauri/src/auth_provider/codex_login.rs` (`open_browser, set_step, present_device_authorization) -> `rust-core/src/llm_gateway.rs`
+
 ## Riesgos
 
-- **MIT**: sin friccion.
+- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).
 - **Complejidad muy alta**: 462 ficheros, 4 subsistemas (gateway, auditoria, RAG, wiki) mas MCP. Adoptar el modelo de auditoria (gates) es razonable; adoptar el producto no.
-- **PDFium como recurso binario**: hay que revisar la licencia de PDFium (Apache/BSD con terceros) y la forma de distribuirlo.
 - **Migraciones de base de datos con politica de respaldo**: el README describe backups previos a la migracion y aislamiento de bases rotas (lkapi.db.broken-*). Es una buena practica que MegaDaemon deberia aplicar a su esquema.
 - **Madurez**: 0 estrellas. Tomar el modelo de auditoria por reglas y el escaneo bidireccional.
-```
-

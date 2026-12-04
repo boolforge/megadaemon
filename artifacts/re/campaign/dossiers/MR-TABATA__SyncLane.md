@@ -1,4 +1,3 @@
-```bash
 # MR-TABATA/SyncLane
 
 - URL: https://github.com/MR-TABATA/SyncLane
@@ -6,12 +5,15 @@
 - Size: 103 files
 
 ## Que es
+
 App gratuita y open source para macOS que guarda en tu Mac todas las conversaciones con IA (Claude Code, Codex, GitHub Copilot CLI, Gemini, ChatGPT, Antigravity CLI) en un unico sitio, buscables por palabra clave o fecha, y que ademas expone un servidor MCP de solo lectura para que la propia IA te responda a la pregunta de como resolvimos esto la semana pasada. Los datos se quedan en un SQLite local; por defecto no se envia nada a ningun servidor. La pieza interesante es el contraste: la IA que trabaja contigo puede tambien recordar lo que trabajaste con ella.
 
 ## Stack
+
 Tauri 2 (src-tauri/) con frontend web (src/, web/), una extension de Chrome (extension/) para capturar las conversaciones web de Gemini y ChatGPT, y una CLI en Rust (src/importer.rs) para la importacion manual. Persistencia con rusqlite (SQLite) e indice de texto completo con soporte de substring en japones, SHA-256 (sha2) para el enmascarado de secretos, flate2 y zip para la importacion de exportaciones de claude.ai, keyring para credenciales, y clap para la CLI. Arte en art/, documentacion en docs/, tests en tests/ y skills/ para el uso con agentes.
 
 ## Arquitectura
+
 - src/importer.rs - la recoleccion: ImportReport, Pb, CodexParsed, CopilotParsed, con collect_claude_incremental, collect_claude_file, import_claude, import_gemini, gemini_group_suffix, gemini_logs, import_gemini_file. Cada 30 segundos recoge lo nuevo de cada fuente; cada herramienta escribe en un formato distinto y cada uno tiene su parser.
 - src/db.rs - el almacen: Counts, RoleCounts, TimelineEvent, SearchOrder, SearchHits, Scored, con default_db_path, open, open_readonly, session_events, open_memory, configure, ensure_sync_session_meta, has_tool_calls. Se guardan las entradas del usuario y las respuestas en texto, pero ni los resultados de herramientas ni el razonamiento: una decision de privacidad deliberada, documentada en el README.
 - src/mcp.rs - el servidor MCP de solo lectura: Scope, Origin, Row, FakeTransport, Counting, con serve, serve_with, handle_message, initialize, tools, call_tool. La API JSON-RPC esta implementada a mano.
@@ -27,7 +29,7 @@ Tauri 2 (src-tauri/) con frontend web (src/, web/), una extension de Chrome (ext
 2. **Decidir que no se guarda es parte del diseno.** El README lo dice de forma explicita: se guardan tus entradas y las respuestas en texto del modelo; no se guardan los resultados de las herramientas ni el razonamiento. Es una decision de minimizacion de datos tomada en el momento de ingestar, no despues. Por eso existe sync/mask.rs con reglas de allow y block.
 3. **La importacion es idempotente y con limites explicitos.** claude_ai.rs -> import_with_limits, has_problems y la nota de que reimportar la misma exportacion no duplica. Un recolector de historico que se ejecuta cada 30 segundos tiene que ser idempotente por construccion.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - rust-core/src/mcp_server.rs + rust-core/src/mcp_ext.rs: exponer el historico de sesiones del daemon como herramientas MCP de solo lectura para que un agente pueda consultar como se resolvio un problema en el pasado.
 - rust-core/src/sync_chats.rs + rust-core/src/acp_sesion_store.rs: el patron de recoleccion incremental por fuente con parsers por herramienta y deduplicacion, mas la regla de no guardar razonamiento ni salidas de herramientas.
@@ -36,11 +38,15 @@ Tauri 2 (src-tauri/) con frontend web (src/, web/), una extension de Chrome (ext
 
 Ganancia: memoria compartida entre sesiones expuesta por MCP, con minimizacion de datos decidida en la ingestion e importacion idempotente.
 
+**Puerto directo:**
+- `src/importer.rs` (`collect_claude_incremental, collect_claude_file, import_claude) -> `rust-core/src/mcp_server.rs`
+- `src/db.rs` (`default_db_path, open, open_readonly) -> `rust-core/src/sync_chats.rs`
+- `src/mcp.rs` (`serve, serve_with, handle_message) -> `rust-core/src/redact_forma.rs`
+- `src/sync/mask.rs` (`from_text, contains, from_text) -> `rust-core/src/sync.rs`
+
 ## Riesgos
 
-- **MIT**: sin friccion.
+- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).
 - **Solo macOS y solo lectura**: la extension de Chrome y la CLI tienen limites (la CLI no va en el dmg) y la cobertura de fuentes es parcial.
 - **Privacidad en el historico**: un historial de conversaciones contiene secretos, prompts y rutas. El enmascarado por reglas cubre lo obvio, pero un patron no previsto se guarda. En MegaDaemon el filtro tiene que ser de allowed-list (secretos.rs).
 - **Madurez**: 103 ficheros, 0 estrellas, publicado en japones. Tomar el patron de la ingestion idempotente y la regla de minimizacion.
-```
-

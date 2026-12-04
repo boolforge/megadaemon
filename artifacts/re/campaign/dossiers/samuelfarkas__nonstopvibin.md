@@ -1,4 +1,3 @@
-```bash
 # samuelfarkas/nonstopvibin
 
 - URL: https://github.com/samuelfarkas/nonstopvibin
@@ -6,12 +5,15 @@
 - Size: 722 files
 
 ## Que es
+
 Proxy local para macOS y Linux que agrupa tus cuentas de Claude, ChatGPT/Codex y OpenCode Go en "perfiles" separados (trabajo, personal, side-project), muestra cuanto queda de cada limite (5 horas, semanal, por modelo), deja que elijas la politica de enrutado (fill first o round robin) y registra cada request que hacen tus agentes. Powered by CLIProxyAPI. Es, con los otros seis "quota dashboards" del lote, un intento de resolver el mismo problema: varias cuentas y varios limites.
 
 ## Stack
+
 Workspace Rust con crates: nsv-core, nsv-domain, nsv-accounts, nsv-agents, nsv-store, nsv-server, nsv-gateway, nsv-net, nsv-files, nsv-shell, nsv-desktop, nsv-testkit y nsv-cli. GUI de bandeja de menu en Rust nativo (muda, ksni, gtk, objc2-app-kit) con frontend React (public/). Seguridad: aes-gcm, minisign-verify, getrandom, y gitleaks.toml / .gitleaks-source.toml para evitar filtrar secretos. tokio + hyper + hyper-util + rusqlite para la red y el almacenamiento. Documentacion en docs/ (providers.md, server.md) y AGENTS.md.
 
 ## Arquitectura
+
 - crates/accounts/src/scheduler.rs - el corritmo de cuotas: Timing, Host, Tracked, Next, Cadence, Collection, Track, con due, refresh_quotas, publish_facts. Decide cuando releer cada proveedor y cuando publicar sus hechos.
 - crates/accounts/src/quota.rs - lectura de cuotas: QuotaSource, UpstreamRequest, Answer, ParseError, QuotaProvider, Reading, QuotaError, con usable, quota_cooldown y reset_cooldown.
 - crates/accounts/src/sign_in.rs - login por proveedor con maquina de estados: SignInOptions, SignIn, State, SandboxSignIn, Target, Progress.
@@ -28,19 +30,23 @@ Workspace Rust con crates: nsv-core, nsv-domain, nsv-accounts, nsv-agents, nsv-s
 2. **Hechos publicados con marca de frescura, no lecturas repetidas.** crates/store/src/db.rs -> publish_if_stale y publish_facts: el scheduler decide cuando releer (Cadence, due) y la store guarda lo ya publicado (ProfileFacts) para que la UI no dispare peticiones al proveedor. Patron "cache con control de edad" reutilizable en la UI de MegaDaemon.
 3. **El key del agente lo emite un credential helper local, no se escribe en el config del agente.** crates/agents/src/setup.rs -> install, status, restore: la app configura Claude Code, Codex o pi para que consulten la key al vuelo. Es la integracion correcta con herramientas de terceros: no tocas sus ficheros de credenciales.
 
-## Que podria tomar MegaDaemon
+## Qué podría tomar MegaDaemon
 
 - rust-core/src/api_registry.rs + rust-core/src/api_key.rs: el patron de "el cliente pide la key a un helper local del daemon" encaja con la idea de que MegaDaemon sea el broker de credenciales de los agentes que lanza. Es la pieza que hace que varios agentes puedan compartir cuota sin filtrar keys.
 - rust-core/src/quota_guard.rs + rust-core/src/price_table.rs: el modelo de cuotas con ventanas de 5 horas y semanales, cooldowns y lectura desde el propio proveedor es lo queMegaDaemon necesita para no pasarse de limite en su motor de delegacion.
-- rust-core/src/coordinacion.rs / peers.rs: la separacion en perfiles/pools con fallo cerrado (fail-closed, nunca spill-over) es una politica de seguridad aplicable al reparto de trabajo entre los agentes de MegaDaemon.
+- rust-core/src/coordination.rs / peers.rs: la separacion en perfiles/pools con fallo cerrado (fail-closed, nunca spill-over) es una politica de seguridad aplicable al reparto de trabajo entre los agentes de MegaDaemon.
 
 Ganancia: reparto de cuota entre agentes con garantias de aislamiento, caches con control de edad para no castigar a las APIs, y una unica via de emissio de credenciales.
 
+**Puerto directo:**
+- `crates/core/src/pool/owner.rs` (`running, alive, holding) -> `rust-core/src/api_registry.rs`
+- `crates/accounts/src/scheduler.rs` (`report, now, signing_in) -> `rust-core/src/api_registry.rs`
+- `crates/store/src/db.rs` (`secret_id, accounts_setting, reset_request_setting) -> `rust-core/src/quota_guard.rs`
+- `crates/agents/src/setup.rs` (`from_environment, custom, configured) -> `rust-core/src/coordination.rs`
+
 ## Riesgos
 
-- **MIT**: la licencia es la mas permisiva del lote y permite reutilizacion con atribucion. Hay que revisar igualmente los ficheros de licenses/ y el THIRD_PARTY_NOTICES porque envuelve CLIProxyAPI.
+- **Reutilizacion:** MIT. **Puerto directo**: el fichero se copia tal cual a rust-core y la atribucion se anota en el aviso de licencias del daemon (patron `docs/ACP_VENDOR_LICENSE.md`).
 - **Dependencia de una libreria externa**: "Powered by CLIProxyAPI" significa que parte de la funcionalidad (la parte mas delicada) no esta en este repo y hay que auditar alla.
 - **Gestion de credenciales de terceros**: login por proveedor, tokens de OAuth, cifrado AES-GCM de los secretos en disco. Riesgo alto de fuga si se replica sin el mismo cuidado (el repo tiene gitleaks, senal de que lo han suffered).
 - **Riesgo de condiciones de servicio**: igual que el resto de la familia "subscription to API", automatizar el consumo de una suscripcion personal saltandose sus limites puede violar los ToS del proveedor y provocar revocacion de cuenta.
-```
-
