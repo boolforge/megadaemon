@@ -198,6 +198,10 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         // lines, whatever the daemon said.  This route serves the four
         // values the UI really applies when it starts.
         ("GET", "/api/v2/ui-config"),
+        // MEASURED (2026-12-04): the owner wants the daemon to answer INSIDE
+        // a conversation through the own systems of the service.  Without
+        // confirm=true this route only shows the request that WOULD be sent.
+        ("POST", "/api/v2/conversations/reply"),
     ]
 }
 
@@ -232,6 +236,7 @@ pub fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
         ("GET", "/api/v2/tuning", t("routes.get.api.v2.tuning")),
         ("POST", "/api/v2/tuning/run", t("routes.post.api.v2.tuning.run")),
         ("POST", "/api/v2/tuning/revert", t("routes.post.api.v2.tuning.revert")),
+        ("POST", "/api/v2/conversations/reply", t("routes.post.api.v2.conversations.reply")),
         ("POST", "/api/v2/tuning/veto", t("routes.post.api.v2.tuning.veto")),
         ("GET", "/api/v2/gates", t("routes.get.api.v2.gates")),
         ("GET", "/api/v2/alerts", t("routes.get.api.v2.alerts")),
@@ -6721,6 +6726,10 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
                 work_rules_set(&node, &b)
             }
             ("POST", "/api/v2/market/route") => work_route(&b),
+            // MEASURED (2026-12-04): the answer goes out through the own
+            // systems of the service.  Without confirm=true the route only
+            // shows the request that WOULD be sent: nothing leaves.
+            ("POST", "/api/v2/conversations/reply") => crate::sync_web::service_reply(&b),
             _ => json!({
                 "ok": false,
                 "error": "unknown_route",

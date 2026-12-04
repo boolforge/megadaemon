@@ -1,0 +1,31 @@
+[package]
+name = "megadaemon-webhttp"
+version = "1.0.0"
+edition = "2021"
+description = "HTTP and SSE core of MegaDaemon: one request builder, one stream reader and the rules that keep the secrets out of the logs."
+license = "MIT"
+
+# WHY A CRATE OF ITS OWN
+# ----------------------
+# MEASURED (2026-12-04): sync_web.rs only had http_get.  Without a POST and
+# without a reader of streams NOTHING could be sent to any service, and the
+# part that decides how a request is built, how much of the answer may be
+# read and how a secret is shown does NOT need the device.  This crate is
+# that part: it compiles in seconds and it is tested with a local server
+# (tests/local_server.rs) that never touches the network.
+[lib]
+name = "megadaemon_webhttp"
+path = "src/lib.rs"
+
+[dependencies]
+# The fingerprint of a secret (sha16): the only crypto of the crate and it
+# is only used to TELL one secret from another one, never to protect it.
+# sha2 is already in the tree of the daemon, so the repository does not grow
+# a new dependency.
+sha2 = "0.10"
+
+[profile.release]
+opt-level = 2
+lto = true
+codegen-units = 1
+strip = true

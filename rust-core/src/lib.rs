@@ -36,6 +36,11 @@ pub mod acp_schema;
 pub mod acp_session_store;
 pub mod adb_client;
 pub mod adb_tool;
+// MEASURED (2026-12-04, the boss): the thread of a conversation has to show
+// the attachments of every message (the image, the audio and the files).
+// This module finds an attachment in the store and reads its bytes from the
+// device, with the ranges that a player needs.
+pub mod attachments;
 pub mod key_admission;
 pub mod memory_admission;
 pub mod aegis;

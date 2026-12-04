@@ -19,6 +19,12 @@ zstd = { version = "0.13", default-features = false, features = ["arrays"] }
 # SAME checks in-process (/api/v2/gates) and the binary `md-gates` is a thin
 # wrapper over the same code (one code base, two builds).
 megadaemon-gates = { path = "../crates/gates" }
+# MEASURED (2026-12-04): the layer that talks to the cloud only had a GET:
+# without a POST and without a reader of streams NOTHING could be sent to any
+# service.  The rules of the request and of the stream live in this crate,
+# which is tested with a LOCAL server (no network) and never touches a real
+# service.
+megadaemon-webhttp = { path = "../crates/webhttp" }
 # `dlopen`/`dlsym`/`dlclose` con API segura: encapsula el `unsafe` de la
 # resolucion de simbolos y elimina el `transmute` de puntero a funcion que
 # tenia el crate escrito a mano (ver `src/sys/ffi.rs`).

@@ -546,6 +546,10 @@ pub fn status() -> Value {
         "total_chars": total_chars,
         "meta": read_sync_meta(),
         "supported_services": SERVICES,
+        // MEASURED (2026-12-04): the UI has to know WHICH services can
+        // answer through their own systems before it paints the box of the
+        // reply: the daemon says it, the UI only paints it.
+        "reply_services": crate::sync_web::servicios_que_responden(),
     })
 }
 
@@ -696,7 +700,26 @@ pub fn list_conversations(service: Option<&str>, limit: usize) -> Value {
 pub fn get_conversation(service: &str, id: &str) -> Value {
     let store = load_store();
     match store.get(&key(service, id)) {
-        Some(v) => json!({ "ok": true, "conversation": v }),
+        Some(v) => {
+            // MEASURED (2026-12-04, the boss): the thread shows the
+            // attachments of every message.  The daemon signs the url of
+            // each one (an <img> or an <audio> cannot send the headers of
+            // the API) and the UI only paints it.
+            let mut conv = v.clone();
+            if let Some(msgs) = conv["messages"].as_array_mut() {
+                let mut n = 0usize;
+                for m in msgs.iter_mut() {
+                    let Some(lista) = m["attachments"].as_array_mut() else {
+                        continue;
+                    };
+                    for a in lista.iter_mut() {
+                        a["local_url"] = json!(crate::attachments::url_firmada(service, id, n));
+                        n += 1;
+                    }
+                }
+            }
+            json!({ "ok": true, "conversation": conv })
+        }
         None => {
             json!({ "ok": false, "error": "not_found", "hint": "that conversation does not exist" })
         }
@@ -751,6 +774,24 @@ pub fn tool_definitions() -> Value {
                     "id": { "type": "string" }
                 },
                 "required": ["service", "id"]
+            }
+        },
+        {
+            "name": "claude_reply",
+            "description": "Answers INSIDE a conversation of Claude through the service itself (its own /completion endpoint, with the session already harvested). SAFETY: without confirm=true NOTHING is sent: the answer is the request that WOULD be sent (a dry run). The text goes verbatim: it is never translated and never modified.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "service": { "type": "string", "enum": ["claude"], "default": "claude" },
+                    "id": { "type": "string", "description": "the id of the conversation" },
+                    "text": { "type": "string", "description": "the message, verbatim" },
+                    "confirm": { "type": "boolean", "default": false, "description": "true sends it for real; without it nothing is sent" },
+                    "org": { "type": "string", "description": "the organization id (optional)" },
+                    "model": { "type": "string", "description": "the model (optional)" },
+                    "effort": { "type": "string", "enum": ["low", "medium", "high"] },
+                    "thinking_mode": { "type": "string", "enum": ["off", "auto"], "description": "the service rejects on" }
+                },
+                "required": ["id", "text"]
             }
         },
         {
@@ -894,6 +935,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             };
             Some(get_conversation(&s("service"), &id))
         }
+        "claude_reply" => Some(crate::sync_web::service_reply(args)),
         "list_conversations" => {
             let svc = s("service");
             Some(list_conversations(

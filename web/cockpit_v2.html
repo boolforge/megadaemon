@@ -1187,6 +1187,24 @@
           <div class="conv-hilo__head" id="conv-hilo-head"></div>
           <div class="conv-hilo" id="conv-detalle"><p class="muted small">(open a conversation to read it)</p></div>
           <div id="conv-agy" class="mt-2"></div>
+          <!-- MEASURED (2026-12-04, the boss): the daemon has to answer
+               INSIDE the conversation, through the own systems of the
+               service.  The box only shows for the services that can answer
+               and the first step ALWAYS shows what will be sent: nothing
+               leaves the daemon until the user confirms it. -->
+          <div class="conv-reply" id="conv-reply" hidden>
+            <div class="field">
+              <label class="field__label" for="conv-reply-text">Reply in this conversation</label>
+              <textarea class="textarea" id="conv-reply-text" rows="3" placeholder="write to the service…"></textarea>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn--sm" id="conv-reply-preview">See what will be sent</button>
+              <button class="btn btn--sm btn--primary" id="conv-reply-send" disabled>Send it</button>
+            </div>
+            <div class="small muted mt-1" id="conv-reply-note">Nothing is sent until you confirm it.</div>
+            <div id="conv-reply-request"></div>
+            <div id="conv-reply-answer"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -2536,7 +2554,7 @@ const CONV_SERVICIOS = [
   { id: "poe", label: "Poe" }
 ];
 
-const convEstado = { servicio: "all", items: [], total: 0, abierto: null };
+const convEstado = { servicio: "all", items: [], total: 0, abierto: null, responden: [], preview: null };
 
 function convTool(nombre, args) {
   return callTool(nombre, args || {});
@@ -2565,6 +2583,7 @@ async function convCargarServicios() {
   try {
     const s = await convTool("conversation_stats", {});
     const servicios = s.services || s.servicios || {};
+    convEstado.responden = s.reply_services || s.servicios_que_responden || [];
     const filas = [{ id: "all", label: "All", n: s.total_conversations || 0 }];
     CONV_SERVICIOS.forEach(function (x) {
       const v = servicios[x.id] || {};
@@ -2711,14 +2730,207 @@ function convPintarHilo(c) {
       const rol = String(m.role || m.author || m.from || "message").toLowerCase();
       const mio = rol === "me" || rol === "user";
       const txt = (m.content !== undefined ? m.content : (m.text !== undefined ? m.text : ""));
+      // MEASURED (2026-12-04, the boss): the thread has to show the
+      // attachments of every message: the image, the audio, the file and the
+      // transcription when there is one.
+      const adjs = Array.isArray(m.attachments) ? m.attachments : [];
+      let adjHtml = "";
+      adjs.forEach(function (a) {
+        adjHtml += convAdjuntoHtml(a);
+      });
       html += "<div class='conv-msg " + (mio ? "conv-msg--mio" : "conv-msg--otro") + "'>" +
         "<div class='conv-msg__cab'><span class='conv-msg__rol'>" + esc(rol) + "</span>" +
         (ts > 0 ? "<span class='conv-msg__hora'>" + esc(convHora(ts)) + "</span>" : "") + "</div>" +
-        "<div class='conv-msg__texto'>" + esc(String(txt)) + "</div></div>";
+        "<div class='conv-msg__texto'>" + esc(String(txt)) + "</div>" + adjHtml + "</div>";
     });
   }
   det.innerHTML = html;
   det.scrollTop = det.scrollHeight;
+  convReplyEstado(c);
+}
+
+/* One attachment of a message: the image, the audio, the file and the
+   transcription when there is one.
+   The url is the one that the daemon signed (an <img> or an <audio> cannot
+   send the headers of the API): the UI only paints it. */
+function convAdjuntoHtml(a) {
+  const nombre = a.name || a.file_name || a.title || a.id || "file";
+  const mime = String(a.mime || a.mime_type || a.content_type || "");
+  const clase = String(a.kind || "");
+  const texto = a.transcription || a.transcript || a.extracted_content || "";
+  const tipo = clase || (mime.indexOf("audio/") === 0 ? "audio" : (mime.indexOf("image/") === 0 ? "image" : "file"));
+  let src = "";
+  if (a.local_url) {
+    // The daemon signs it: an <img> or an <audio> cannot send the headers
+    // of the API.
+    src = String(a.local_url);
+  } else if (a.url) {
+    src = convUrlSegura(a.url);
+  }
+  let html = "";
+  if (tipo === "image" && src) {
+    html += "<div class='conv-adjunto'><img class='conv-adjunto__img' src='" + esc(src) + "' alt='" + esc(nombre) + "' loading='lazy'></div>";
+  } else if (tipo === "audio" && src) {
+    html += "<div class='conv-adjunto'><audio class='conv-adjunto__audio' controls preload='none' src='" + esc(src) + "'></audio></div>";
+  } else if (src) {
+    html += "<div class='conv-adjunto'><a class='conv-adjunto__link' href='" + esc(src) + "' target='_blank' rel='noopener'>" + esc(nombre) + "</a></div>";
+  } else {
+    html += "<div class='conv-adjunto'><span class='conv-adjunto__nombre'>" + esc(nombre) + "</span></div>";
+  }
+  if (texto) {
+    html += "<div class='conv-adjunto__texto'>" + esc(String(texto)) + "</div>";
+  }
+  return html;
+}
+
+/* A URL of the outside is only painted when it is http(s): anything else
+   could be a script. */
+function convUrlSegura(u) {
+  const s = String(u || "");
+  if (/^https?:\/\//i.test(s)) return s;
+  return "";
+}
+
+/* The reply box: the daemon answers through the own systems of the service.
+   It only shows for the services that can answer (the daemon says which
+   ones) and it ALWAYS asks before sending anything. */
+function convPuedeResponder(svc) {
+  return (convEstado.responden || []).some(function (x) {
+    return x && x.service === svc && x.can_reply !== false;
+  });
+}
+
+/* Shows or hides the box of the reply for the conversation that is open. */
+function convReplyEstado(c) {
+  const caja = $("#conv-reply");
+  if (!caja) return;
+  const svc = (c && c.service) || "";
+  if (!convPuedeResponder(svc)) {
+    // The box is only HIDDEN: its children (the text and the buttons) have
+    // to stay, because the next conversation may be of a service that can
+    // answer.
+    caja.hidden = true;
+    convEstado.preview = null;
+    return;
+  }
+  caja.hidden = false;
+  convEstado.preview = null;
+  const send = $("#conv-reply-send");
+  if (send) send.disabled = true;
+  const nota = $("#conv-reply-note");
+  if (nota) nota.textContent = "Nothing is sent until you confirm it: the first step shows the exact request.";
+  const req = $("#conv-reply-request");
+  if (req) req.innerHTML = "";
+  const ans = $("#conv-reply-answer");
+  if (ans) ans.innerHTML = "";
+  const txt = $("#conv-reply-text");
+  if (txt) txt.value = "";
+}
+
+/* The route of the reply: without confirm=true the daemon only shows what
+   WOULD be sent; with confirm=true it sends it for real. */
+async function convReplyRuta(texto, confirm) {
+  const cuerpo = {
+    service: convEstado.abierto.service,
+    id: convEstado.abierto.id,
+    text: texto,
+    confirm: !!confirm
+  };
+  return apiCall("/api/v2/conversations/reply", function () {
+    return fetch("/api/v2/conversations/reply", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(cuerpo)
+    });
+  });
+}
+
+/* Paints the request that the daemon WOULD send: the method, the URL, the
+   headers (with the secrets already redacted by the daemon) and the body. */
+function convReplyPintarPeticion(r) {
+  const caja = $("#conv-reply-request");
+  if (!caja) return;
+  const q = (r && r.request) || {};
+  let html = "<div class='notice'><div class='notice__title'>This is exactly what will be sent</div>";
+  html += "<div class='small mono'>" + esc(q.method || "POST") + " " + esc(q.url || "") + "</div>";
+  html += "<pre class='small mono'>" + esc(JSON.stringify(q.headers || {}, null, 2)) + "</pre>";
+  html += "<pre class='small mono'>" + esc(JSON.stringify(q.body || {}, null, 2)) + "</pre>";
+  html += "</div>";
+  caja.innerHTML = html;
+}
+
+/* The first step: ask the daemon what it WOULD send. */
+async function convReplyPreview() {
+  const txt = $("#conv-reply-text");
+  const caja = $("#conv-reply-request");
+  const nota = $("#conv-reply-note");
+  const send = $("#conv-reply-send");
+  if (!txt || !caja || !convEstado.abierto) return;
+  const texto = (txt.value || "").trim();
+  if (!texto) {
+    if (nota) nota.textContent = "There is no text to send.";
+    return;
+  }
+  if (nota) nota.textContent = "Asking the daemon what it would send…";
+  caja.innerHTML = "";
+  if (send) send.disabled = true;
+  try {
+    const r = await convReplyRuta(texto, false);
+    if (!r || r.ok === false) {
+      if (nota) nota.textContent = "The request could not be prepared: " + String((r && (r.error || r.reason)) || "the daemon did not answer");
+      return;
+    }
+    convEstado.preview = { texto: texto, id: convEstado.abierto.id };
+    convReplyPintarPeticion(r);
+    if (send) send.disabled = false;
+    if (nota) nota.textContent = "Nothing has been sent yet. Press Send it to send exactly that.";
+  } catch (e) {
+    if (nota) nota.textContent = "The request could not be prepared: " + String(e && e.message || e);
+  }
+}
+
+/* The second step: send it for real. */
+async function convReplySend() {
+  const nota = $("#conv-reply-note");
+  const send = $("#conv-reply-send");
+  const ans = $("#conv-reply-answer");
+  if (!convEstado.abierto) return;
+  const prev = convEstado.preview;
+  const campo = $("#conv-reply-text");
+  const texto = prev ? prev.texto : ((campo && campo.value) || "").trim();
+  if (!texto) {
+    if (nota) nota.textContent = "There is no text to send.";
+    return;
+  }
+  if (send) send.disabled = true;
+  if (nota) nota.textContent = "Sending…";
+  if (ans) ans.innerHTML = "";
+  try {
+    const r = await convReplyRuta(texto, true);
+    if (!r || r.ok === false) {
+      if (ans) {
+        ans.innerHTML = "<div class='empty'><div class='empty__title'>It could not be sent</div>" +
+          "<div class='empty__reason'>" + esc(String((r && (r.reason || r.error)) || "the service did not answer")) + "</div></div>";
+      }
+      if (nota) nota.textContent = "Nothing was sent.";
+      return;
+    }
+    convEstado.preview = null;
+    await convAbrir(convEstado.abierto.service, convEstado.abierto.id);
+    const caja = $("#conv-reply-answer");
+    if (caja) {
+      caja.innerHTML = "<div class='notice'><div class='notice__title'>The service answered</div>" +
+        "<div class='conv-msg__texto'>" + esc(String(r.text || "")) + "</div></div>";
+    }
+    const n2 = $("#conv-reply-note");
+    if (n2) n2.textContent = "Sent. The conversation above is the one of the store.";
+  } catch (e) {
+    if (ans) {
+      ans.innerHTML = "<div class='empty'><div class='empty__title'>It could not be sent</div>" +
+        "<div class='empty__reason'>" + esc(String(e && e.message || e)) + "</div></div>";
+    }
+    if (nota) nota.textContent = "Nothing was sent.";
+  }
 }
 
 async function convAgyDetalle(id) {
@@ -8199,6 +8411,8 @@ function bindEvents() {
   if ($("#conv-refrescar")) { $("#conv-refrescar").addEventListener("click", function () { loadConversaciones(); }); }
   if ($("#conv-buscar")) { $("#conv-buscar").addEventListener("click", function () { convBuscar(); }); }
   if ($("#conv-importar")) { $("#conv-importar").addEventListener("click", function () { convImportar(); }); }
+  if ($("#conv-reply-preview")) { $("#conv-reply-preview").addEventListener("click", function () { convReplyPreview(); }); }
+  if ($("#conv-reply-send")) { $("#conv-reply-send").addEventListener("click", function () { convReplySend(); }); }
   if ($("#conv-query")) {
     $("#conv-query").addEventListener("keydown", function (e) {
       if (e.key === "Enter") { e.preventDefault(); convBuscar(); }

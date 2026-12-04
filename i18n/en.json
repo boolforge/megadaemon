@@ -94,5 +94,6 @@
   "routes.post.api.v2.models": "Refreshes the live model catalog: it fetches the real prices and registers the free models.",
   "routes.get.api.v2.agent-runs": "The runs of the agent: the objective, the plan and the output of every task.",
   "routes.get.api.v2.agent-logs": "The logs of the agent: one text file per run with the objective, the plan, the timing and the output of every task.",
-  "routes.get.api.v2.protocols": "The map of every protocol and API the system speaks: what it is, how it is spoken, what can be done with it and at what risk."
+  "routes.get.api.v2.protocols": "The map of every protocol and API the system speaks: what it is, how it is spoken, what can be done with it and at what risk.",
+  "routes.post.api.v2.conversations.reply": "Answers inside a conversation through the own systems of the service (Claude today). Without confirm=true it only shows the request that WOULD be sent: nothing leaves the daemon."
 }

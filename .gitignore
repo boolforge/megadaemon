@@ -57,6 +57,10 @@ rust-core/target-test/
 crates/hooks-payload/target/
 crates/hooks-payload/dist/
 
+# El crate del HTTP y del SSE: se compila aparte (pruebas rapidas, sin red) y
+# su target nunca se sube.
+crates/webhttp/target/
+
 # MEDIDO (2026-12-03): el payload de inyeccion (crates/injector-payload)
 # se compila aparte y su target/ se quedaba SIN IGNORAR: un 'git add -A'
 # de cualquier agente se habria llevado el target entero al repo.

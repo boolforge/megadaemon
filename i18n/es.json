@@ -94,5 +94,6 @@
   "routes.post.api.v2.models": "Refresca el catalogo de modelos en vivo: trae los precios reales y registra los modelos gratis.",
   "routes.get.api.v2.agent-runs": "Las ejecuciones del agente: el objetivo, el plan y la salida de cada tarea.",
   "routes.get.api.v2.agent-logs": "Los logs del agente: un fichero de texto por ejecucion con el objetivo, el plan, los tiempos y la salida de cada tarea.",
-  "routes.get.api.v2.protocols": "El mapa de todos los protocolos y APIs que habla el sistema: que es cada uno, como se habla, que se puede hacer con el y con que riesgo."
+  "routes.get.api.v2.protocols": "El mapa de todos los protocolos y APIs que habla el sistema: que es cada uno, como se habla, que se puede hacer con el y con que riesgo.",
+  "routes.post.api.v2.conversations.reply": "Responde dentro de una conversacion por los propios sistemas del servicio (hoy Claude). Sin confirm=true solo muestra la peticion que se enviaria: no sale nada del daemon."
 }

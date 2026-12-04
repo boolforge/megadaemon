@@ -1939,6 +1939,56 @@ fn handle_client(mut stream: TcpStream) {
     let path: &str = ruta_agente.as_deref().unwrap_or(path);
     let qs = parse_query_params(query);
 
+    // v15 — The attachments of a conversation: the bytes of an image, of
+    // an audio or of a file, with the ranges that a player needs to seek.
+    //
+    // MEASURED (2026-12-04, the boss): the thread of a conversation showed
+    // the text and nothing else.
+    //
+    // THE SIGNATURE IS THE CREDENTIAL: an <img> or an <audio> cannot send
+    // the headers of the API (the browser only sends cookies), so the
+    // daemon signs the url with its own secret.  The signature covers the
+    // service, the conversation, the number of the attachment and the hour:
+    // without the secret of the daemon it is useless and it expires with
+    // the hour.
+    //
+    // THE ROUTE NEVER RECEIVES A PATH: it receives the service, the id of
+    // the conversation and the number of the attachment, and the daemon
+    // looks it up in ITS OWN store.  A client can only ask for what the
+    // daemon already knows.
+    if path == "/api/attachments" {
+        let service = qs.get("service").cloned().unwrap_or_default();
+        let id = qs.get("id").cloned().unwrap_or_default();
+        let n: usize = qs
+            .get("n")
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(0);
+        let firma = qs.get("s").cloned().unwrap_or_default();
+        if !crate::attachments::firma_valida(&service, &id, n, &firma) {
+            send_http_response(
+                &mut stream,
+                401,
+                "application/json",
+                b"{\"error\":\"unauthorized\",\"hint\":\"the url of the attachment is not signed (or it expired)\"}",
+            );
+            return;
+        }
+        let rango = cabeceras_peticion
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case("range"))
+            .map(|(_, v)| v.clone());
+        match crate::attachments::sirve(&service, &id, n, rango.as_deref()) {
+            Ok(r) => {
+                send_http_response_with(&mut stream, r.status, &r.mime, &r.bytes, &r.extra);
+            }
+            Err(e) => {
+                let cuerpo = json!({ "error": e }).to_string();
+                send_http_response(&mut stream, 404, "application/json", cuerpo.as_bytes());
+            }
+        }
+        return;
+    }
+
     // ------------------------------------------------------------------
     // v13.2.5 (Fase 4): API key para acceso remoto.  Se evalúa ANTES que
     // el token local, porque es la primera barrera cuando el cockpit está

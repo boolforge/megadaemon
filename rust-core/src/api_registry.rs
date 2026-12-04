@@ -63,6 +63,11 @@ impl Clase {
 /// GENERATED from the server source and checked by a test: the table and
 /// the code have to say the same thing.
 pub const RUTAS_V1: &[(&str, Clase)] = &[
+    // MEASURED (2026-12-04, the boss): the thread of a conversation shows the
+    // attachments of every message.  It is a CAPABILITY: it answers under
+    // /api/v2/attachments (the old path keeps working and says which one is
+    // the canonical).
+    ("/api/attachments", Clase::Capacidad),
     ("/api/alerts", Clase::Superada("/api/v2/alerts")),
     (
         "/api/antigravity/diagnostico",

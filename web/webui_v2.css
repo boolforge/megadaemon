@@ -1288,6 +1288,21 @@ pre {
 .conv-hit__cab { display: flex; justify-content: space-between; gap: var(--sp-2); align-items: center; }
 .conv-hit__titulo { font-weight: 600; }
 .conv-hit__texto { margin-top: 4px; font-size: var(--fs-xs); color: var(--conv-muted); white-space: pre-wrap; word-break: break-word; }
+/* The box of the reply: the daemon answers through the own systems of the
+   service, so the box asks before it sends anything. */
+.conv-reply { border-top: 1px solid var(--conv-line); padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); }
+.conv-reply[hidden] { display: none; }
+.conv-reply .textarea { width: 100%; min-height: 72px; resize: vertical; }
+.conv-reply pre { max-height: 220px; overflow: auto; margin: 4px 0 0; }
+
+/* The attachments of a message: the image, the audio, the file and the
+   transcription when there is one. */
+.conv-adjunto { margin-top: 6px; }
+.conv-adjunto__img { display: block; max-width: 100%; max-height: 320px; border-radius: var(--r-pill); }
+.conv-adjunto__audio { width: 100%; max-width: 420px; }
+.conv-adjunto__link { text-decoration: underline; word-break: break-all; }
+.conv-adjunto__nombre { font-size: var(--fs-xs); color: var(--conv-muted); }
+.conv-adjunto__texto { margin-top: 4px; font-size: var(--fs-xs); color: var(--conv-muted); white-space: pre-wrap; word-break: break-word; }
 .conv-app[data-skin="whatsapp"] { --conv-mio: rgba(37, 211, 102, .22); --conv-accent: #25d366; --conv-ink: #04150e; }
 .conv-app[data-skin="telegram"] { --conv-mio: rgba(42, 157, 244, .22); --conv-accent: #2a9df4; --conv-ink: #04121c; }
 .conv-app[data-skin="antigravity"] { --conv-mio: rgba(167, 139, 250, .24); --conv-accent: #a78bfa; --conv-ink: #140b2e; }

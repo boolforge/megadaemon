@@ -22,9 +22,18 @@
 //! servicio responde 401/403, se reporta el error exacto y se sigue; nunca
 //! se fabrican conversaciones vacías para "rellenar".
 
+use megadaemon_webhttp::{
+    describe_headers, redact, ChunkReader, Head, HttpError, Limits, Request, SseEvent, SseReader,
+};
 use serde_json::{json, Value};
 use std::fs;
+use std::io::Read;
 use std::path::Path;
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
 
 /// Sesión cosechada de un servicio.
 #[derive(Clone, Debug)]
@@ -417,6 +426,309 @@ fn user_agent() -> String {
     crate::effective_config::string_de("conversations.user_agent", UA)
 }
 
+// --------------------------------------------------------------------------- //
+// POST y lector de streams
+// --------------------------------------------------------------------------- //
+//
+// MEASURED (2026-12-04): this layer only had a GET: without a POST and
+// without a reader of streams NOTHING could be sent to any service.  The
+// transport is still the `curl` of the device (Cloudflare tells the TLS
+// fingerprints apart: with a Rust client the service answers 401/403 even
+// with a valid cookie), but the rules of the request and of the stream live
+// in `megadaemon_webhttp`, which is tested with a local server and never
+// touches the network.
+
+/// The `curl` of the device, read while it answers.
+///
+/// The output of the process is read by a thread and handed over through a
+/// channel: that is what lets the daemon read a stream of events AS THEY
+/// ARRIVE (what an SSE needs) without leaving a zombie behind.
+struct Curler {
+    rx: Receiver<std::io::Result<Vec<u8>>>,
+    err: Arc<Mutex<String>>,
+    child: Option<Child>,
+}
+
+impl Drop for Curler {
+    fn drop(&mut self) {
+        if let Some(mut c) = self.child.take() {
+            let _ = c.kill();
+            let _ = c.wait();
+        }
+    }
+}
+
+impl Curler {
+    /// Starts the `curl` of the device with the command given.
+    fn start(cmd: &str) -> Result<Curler, String> {
+        let mut child = Command::new("su")
+            .arg("-mm")
+            .arg("-c")
+            .arg(cmd)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("could not start the curl of the device: {}", e))?;
+        let salida = child.stdout.take();
+        let errores = child.stderr.take();
+        let (tx, rx) = mpsc::channel::<std::io::Result<Vec<u8>>>();
+        let err = Arc::new(Mutex::new(String::new()));
+        let err_hilo = Arc::clone(&err);
+        thread::spawn(move || {
+            if let Some(mut s) = salida {
+                let mut buf = [0u8; 8192];
+                loop {
+                    match s.read(&mut buf) {
+                        Ok(0) => break,
+                        Ok(n) => {
+                            if tx.send(Ok(buf[..n].to_vec())).is_err() {
+                                break;
+                            }
+                        }
+                        Err(e) => {
+                            let _ = tx.send(Err(e));
+                            break;
+                        }
+                    }
+                }
+            }
+            // The end of the stream: an empty piece.
+            let _ = tx.send(Ok(Vec::new()));
+        });
+        thread::spawn(move || {
+            if let Some(mut s) = errores {
+                let mut buf = [0u8; 1024];
+                let mut acc = String::new();
+                loop {
+                    match s.read(&mut buf) {
+                        Ok(0) => break,
+                        Ok(n) => {
+                            if acc.len() < 4096 {
+                                acc.push_str(&String::from_utf8_lossy(&buf[..n]));
+                            }
+                        }
+                        Err(_) => break,
+                    }
+                }
+                if let Ok(mut w) = err_hilo.lock() {
+                    *w = acc;
+                }
+            }
+        });
+        Ok(Curler {
+            rx,
+            err,
+            child: Some(child),
+        })
+    }
+
+    /// The next piece of the output (None when it ends).
+    fn next_piece(&mut self, deadline: Instant) -> Result<Option<Vec<u8>>, String> {
+        let now = Instant::now();
+        if now >= deadline {
+            return Err("timeout".into());
+        }
+        match self.rx.recv_timeout(deadline - now) {
+            Ok(Ok(pieza)) => Ok(if pieza.is_empty() { None } else { Some(pieza) }),
+            Ok(Err(e)) => Err(format!("network error: {}", e)),
+            Err(RecvTimeoutError::Timeout) => Err("timeout".into()),
+            Err(RecvTimeoutError::Disconnected) => Ok(None),
+        }
+    }
+
+    /// What the `curl` said when it failed.
+    fn error(&self) -> String {
+        self.err
+            .lock()
+            .map(|s| s.trim().to_string())
+            .unwrap_or_default()
+    }
+}
+
+/// The body of the answer of the `curl`, piece by piece.
+struct CurlerBody {
+    curler: Curler,
+    pending: Vec<u8>,
+    deadline: Instant,
+}
+
+impl ChunkReader for CurlerBody {
+    fn read_chunk(&mut self, max: usize) -> Result<Option<Vec<u8>>, HttpError> {
+        if !self.pending.is_empty() {
+            let n = max.max(1).min(self.pending.len());
+            let out = self.pending[..n].to_vec();
+            self.pending.drain(..n);
+            return Ok(Some(out));
+        }
+        match self.curler.next_piece(self.deadline) {
+            Ok(Some(pieza)) => Ok(Some(pieza)),
+            Ok(None) => Ok(None),
+            Err(e) if e == "timeout" => Err(HttpError::Timeout),
+            Err(e) => Err(HttpError::Io(e)),
+        }
+    }
+}
+
+/// The command of the `curl` of a POST.
+///
+/// The request is the object of `megadaemon_webhttp`: the SAME object that
+/// the dry run shows, so what the user confirms is what goes out.
+fn curl_post_cmd(req: &Request, timeout_ms: u64, streaming: bool) -> Option<String> {
+    let curl = crate::sync::curl_path()?;
+    let seg = (timeout_ms / 1000).max(1);
+    let mut cmd = format!(
+        "{} -sS --compressed -m {} -D -",
+        crate::android::sh_quote(&curl),
+        seg
+    );
+    if streaming {
+        // Without the buffer of curl the body arrives as it is produced.
+        cmd.push_str(" -N");
+    }
+    for (name, value) in &req.headers {
+        cmd.push_str(&format!(
+            " -H {}",
+            crate::android::sh_quote(&format!("{}: {}", name, value))
+        ));
+    }
+    if !req.body.is_empty() {
+        let body = String::from_utf8_lossy(&req.body).into_owned();
+        // --data-binary sends the body as it is; a body that starts with an
+        // @ would be read from a file, so that case goes with --data-raw.
+        let flag = if body.starts_with('@') {
+            "--data-raw"
+        } else {
+            "--data-binary"
+        };
+        cmd.push_str(&format!(" {} {}", flag, crate::android::sh_quote(&body)));
+    }
+    cmd.push_str(&format!(" {}", crate::android::sh_quote(&req.url)));
+    Some(cmd)
+}
+
+/// Reads the head of the answer of the `curl` and returns the bytes that
+/// come after it.
+fn head_curl(curler: &mut Curler, deadline: Instant) -> Result<(Head, Vec<u8>), String> {
+    let mut raw: Vec<u8> = Vec::new();
+    loop {
+        if let Some(pos) = megadaemon_webhttp::find_head_end(&raw) {
+            let head = megadaemon_webhttp::parse_head(&raw[..pos]).map_err(|e| e.to_string())?;
+            return Ok((head, raw[pos + 4..].to_vec()));
+        }
+        if raw.len() > 64 * 1024 {
+            return Err("the head of the answer is too big".into());
+        }
+        match curler.next_piece(deadline)? {
+            Some(pieza) => raw.extend_from_slice(&pieza),
+            None => return Err("the connection closed before the head".into()),
+        }
+    }
+}
+
+/// Removes the values of the headers from a text.
+///
+/// It is the last line of defense: a message of the device, a body of an
+/// error, a log.
+fn sin_secretos(texto: &str, req: &Request) -> String {
+    let secretos: Vec<&str> = req.headers.iter().map(|(_, v)| v.as_str()).collect();
+    redact(texto, &secretos)
+}
+
+/// A POST with the `curl` of the device.  Returns (status, body).
+///
+/// It is the POST of the layer: the next services (Kimi, DeepSeek, Grok,
+/// ChatGPT) answer with the same transport and only change the body.
+pub fn http_post(
+    req: &Request,
+    timeout_ms: u64,
+    max_bytes: usize,
+) -> Result<(u16, String), String> {
+    let Some(cmd) = curl_post_cmd(req, timeout_ms, false) else {
+        return Err("there is no curl in the device".into());
+    };
+    let deadline = Instant::now() + Duration::from_millis(timeout_ms);
+    let mut curler = Curler::start(&cmd)?;
+    let (head, pending) = match head_curl(&mut curler, deadline) {
+        Ok(x) => x,
+        Err(e) => {
+            let detalle = curler.error();
+            let msg = if detalle.is_empty() {
+                e
+            } else {
+                format!("{} ({})", e, detalle)
+            };
+            return Err(sin_secretos(&msg, req));
+        }
+    };
+    let mut acc: Vec<u8> = Vec::new();
+    if !pending.is_empty() {
+        if pending.len() > max_bytes {
+            return Err(format!(
+                "the answer is bigger than the cap of {} bytes",
+                max_bytes
+            ));
+        }
+        acc.extend_from_slice(&pending);
+    }
+    loop {
+        match curler.next_piece(deadline) {
+            Ok(Some(pieza)) => {
+                if acc.len() + pieza.len() > max_bytes {
+                    return Err(format!(
+                        "the answer is bigger than the cap of {} bytes",
+                        max_bytes
+                    ));
+                }
+                acc.extend_from_slice(&pieza);
+            }
+            Ok(None) => break,
+            Err(e) => return Err(sin_secretos(&e, req)),
+        }
+    }
+    Ok((head.status, String::from_utf8_lossy(&acc).into_owned()))
+}
+
+/// A POST whose answer is a stream of events.
+///
+/// The reader of the stream is the one of `megadaemon_webhttp`: the same
+/// that the tests of that crate use against a local server.
+fn http_post_sse(
+    req: &Request,
+    timeout_ms: u64,
+    max_bytes: usize,
+) -> Result<(u16, Vec<SseEvent>), String> {
+    let Some(cmd) = curl_post_cmd(req, timeout_ms, true) else {
+        return Err("there is no curl in the device".into());
+    };
+    let limits = Limits::new(timeout_ms, max_bytes);
+    let deadline = Instant::now() + Duration::from_millis(timeout_ms);
+    let mut curler = Curler::start(&cmd)?;
+    let (head, pending) = match head_curl(&mut curler, deadline) {
+        Ok(x) => x,
+        Err(e) => {
+            let detalle = curler.error();
+            let msg = if detalle.is_empty() {
+                e
+            } else {
+                format!("{} ({})", e, detalle)
+            };
+            return Err(sin_secretos(&msg, req));
+        }
+    };
+    let fuente = Box::new(CurlerBody {
+        curler,
+        pending,
+        deadline,
+    });
+    let mut reader = SseReader::new(fuente, limits);
+    let eventos: Vec<SseEvent> = reader.by_ref().collect();
+    if let Some(e) = reader.error() {
+        return Err(sin_secretos(&e.to_string(), req));
+    }
+    Ok((head.status, eventos))
+}
+
 /// Pull por API de un servicio. Devuelve (conversaciones, mensaje de error).
 fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>) {
     match service {
@@ -488,15 +800,20 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
                                         .filter_map(|p| p.as_str())
                                         .collect::<Vec<&str>>()
                                         .join("\n");
-                                    if text.trim().is_empty() {
+                                    let adjs = chatgpt_adjuntos(&msg);
+                                    if text.trim().is_empty() && adjs.is_empty() {
                                         continue;
                                     }
-                                    msgs.push(json!({
+                                    let mut mensaje = json!({
                                         "role": role,
                                         "content": text,
                                         "ts": msg["create_time"].as_f64().unwrap_or(0.0),
                                         "meta": {"model": msg["metadata"]["model_slug"].clone()},
-                                    }));
+                                    });
+                                    if !adjs.is_empty() {
+                                        mensaje["attachments"] = Value::Array(adjs);
+                                    }
+                                    msgs.push(mensaje);
                                 }
                             }
                         }
@@ -687,15 +1004,20 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
                         if let Ok(cv2) = serde_json::from_str::<Value>(&body3) {
                             for m in cv2["chat_messages"].as_array().cloned().unwrap_or_default() {
                                 let text = m["text"].as_str().unwrap_or("").to_string();
-                                if text.trim().is_empty() {
+                                let adjs = claude_adjuntos(&m);
+                                if text.trim().is_empty() && adjs.is_empty() {
                                     continue;
                                 }
-                                msgs.push(json!({
+                                let mut mensaje = json!({
                                     "role": m["sender"].as_str().unwrap_or("user"),
                                     "content": text,
                                     "ts": m["created_at"].as_str().unwrap_or("").parse::<f64>().unwrap_or(0.0),
                                     "meta": {},
-                                }));
+                                });
+                                if !adjs.is_empty() {
+                                    mensaje["attachments"] = Value::Array(adjs);
+                                }
+                                msgs.push(mensaje);
                             }
                         }
                     }
@@ -1000,7 +1322,11 @@ pub fn decode_base64(s: &str) -> Option<String> {
     String::from_utf8(bytes).ok()
 }
 
-fn base64_decode_bytes(s: &str) -> Option<Vec<u8>> {
+/// Decodes base64 into the BYTES it carries.
+///
+/// It is the one that serves a file: a file is not text and a String would
+/// corrupt it.
+pub fn base64_decode_bytes(s: &str) -> Option<Vec<u8>> {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut rev = [255u8; 256];
     for (i, c) in TABLE.iter().enumerate() {
@@ -1025,6 +1351,647 @@ fn base64_decode_bytes(s: &str) -> Option<Vec<u8>> {
         }
     }
     Some(out)
+}
+
+// --------------------------------------------------------------------------- //
+// Responder por el servicio
+// --------------------------------------------------------------------------- //
+//
+// MEASURED (2026-12-04): the first answer that goes out through the own
+// systems of a service is Claude: its surface is the best documented of the
+// inventory and the cookies that it needs are ALREADY harvested by this
+// module.
+//
+// SAFETY (not negotiable): nothing is sent unless `confirm` is true.  With
+// no confirmation the answer is the request that WOULD be sent (a dry run)
+// and not a single byte leaves the daemon.  The text is sent VERBATIM: it is
+// never translated and never modified.
+
+/// The model used when the caller does not say which one.
+///
+/// NOT VERIFIED (2026-12-04): there is no endpoint of models in claude.ai;
+/// the id comes from the captured traffic and the server may reject it.
+const CLAUDE_MODELO: &str = "claude-sonnet-5";
+
+/// The effort used when the caller does not say.
+const CLAUDE_EFFORT: &str = "medium";
+
+/// The `thinking_mode` used when the caller does not say.
+const CLAUDE_THINKING: &str = "off";
+
+/// The deadline of an answer of a service.
+const RESPUESTA_TIMEOUT_MS: u64 = 120_000;
+
+/// The cap of the bytes that may be read from the stream of a service.
+const RESPUESTA_MAX_BYTES: usize = 4 * 1024 * 1024;
+
+/// The services that can answer through their own systems, and why the
+/// others cannot (yet).
+pub fn servicios_que_responden() -> Vec<Value> {
+    vec![
+        json!({
+            "service": "claude",
+            "can_reply": true,
+            "note": "its own /completion endpoint, with the session already harvested",
+        }),
+        json!({
+            "service": "chatgpt",
+            "can_reply": false,
+            "note": "the web route needs the proof of work of Sentinel; the Codex OAuth route is not implemented",
+        }),
+        json!({
+            "service": "deepseek",
+            "can_reply": false,
+            "note": "the POST needs the proof of work solved first",
+        }),
+        json!({
+            "service": "kimi",
+            "can_reply": false,
+            "note": "the Connect-RPC framing is known but the body of the turn is not",
+        }),
+        json!({
+            "service": "grok",
+            "can_reply": false,
+            "note": "the endpoint of the send is not verified",
+        }),
+    ]
+}
+
+/// True when a service can answer through its own systems.
+pub fn puede_responder(servicio: &str) -> bool {
+    matches!(servicio, "claude")
+}
+
+/// Answers inside a conversation of a service, through the service itself.
+///
+/// The text is sent VERBATIM: it is never translated and never modified.
+pub fn service_reply(args: &Value) -> Value {
+    let servicio = args
+        .get("service")
+        .and_then(|v| v.as_str())
+        .unwrap_or("claude")
+        .trim()
+        .to_string();
+    if !puede_responder(&servicio) {
+        return json!({
+            "ok": false,
+            "error": "service_not_repliable",
+            "service": servicio,
+            "hint": "today only claude answers through its own systems",
+            "reply_services": servicios_que_responden(),
+        });
+    }
+    claude_reply(args)
+}
+
+/// Answers inside a Claude conversation, through Claude itself.
+///
+/// Nothing is sent unless `confirm` is true: without it the answer is the
+/// request that WOULD be sent, with the secrets redacted.
+pub fn claude_reply(args: &Value) -> Value {
+    let id = args
+        .get("id")
+        .or_else(|| args.get("conversation_id"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let texto = args
+        .get("text")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let confirm = args
+        .get("confirm")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    if id.is_empty() {
+        return json!({
+            "ok": false,
+            "error": "missing_id",
+            "hint": "the id of the conversation is needed",
+        });
+    }
+    if texto.trim().is_empty() {
+        return json!({
+            "ok": false,
+            "error": "empty_text",
+            "hint": "there is no text to send",
+        });
+    }
+    let thinking = args
+        .get("thinking_mode")
+        .and_then(|v| v.as_str())
+        .unwrap_or(CLAUDE_THINKING)
+        .trim()
+        .to_string();
+    if thinking != "off" && thinking != "auto" {
+        // MEASURED: the service answers 400 when the mode is "on".
+        return json!({
+            "ok": false,
+            "error": "bad_thinking_mode",
+            "thinking_mode": thinking,
+            "hint": "the service rejects thinking_mode=on: use off or auto",
+        });
+    }
+    let effort = args
+        .get("effort")
+        .and_then(|v| v.as_str())
+        .unwrap_or(CLAUDE_EFFORT)
+        .trim()
+        .to_string();
+    if !["low", "medium", "high"].contains(&effort.as_str()) {
+        return json!({
+            "ok": false,
+            "error": "bad_effort",
+            "effort": effort,
+            "hint": "low, medium or high",
+        });
+    }
+    let modelo = args
+        .get("model")
+        .and_then(|v| v.as_str())
+        .unwrap_or(CLAUDE_MODELO)
+        .trim()
+        .to_string();
+    if modelo.is_empty() {
+        return json!({
+            "ok": false,
+            "error": "bad_model",
+            "hint": "the model cannot be empty",
+        });
+    }
+
+    // The session: the cookies that this module already harvested.
+    let vault = load_vault();
+    let Some(session) = vault.iter().find(|s| s.service == "claude") else {
+        return json!({
+            "ok": false,
+            "error": "no_session",
+            "hint": "there is no harvested session of claude: run harvest_sessions first",
+        });
+    };
+    if session.cookie.trim().is_empty() {
+        return json!({
+            "ok": false,
+            "error": "no_session",
+            "hint": "the harvested session of claude has no cookie: it may have expired",
+        });
+    }
+
+    // The organization: the first one that the service returns.
+    let org = match args
+        .get("org")
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+    {
+        Some(o) => o,
+        None => match claude_organizacion(&session.cookie) {
+            Ok(o) => o,
+            Err(e) => {
+                return json!({
+                    "ok": false,
+                    "error": "no_organization",
+                    "reason": e,
+                    "hint": "the session of claude may have expired",
+                })
+            }
+        },
+    };
+
+    let req = claude_request(
+        &org,
+        &id,
+        &texto,
+        &modelo,
+        &effort,
+        &thinking,
+        &session.cookie,
+    );
+
+    if !confirm {
+        // The dry run: the exact request, with the secrets redacted.
+        let cabeceras: serde_json::Map<String, Value> = describe_headers(&req.headers)
+            .into_iter()
+            .map(|(n, v)| (n, Value::String(v)))
+            .collect();
+        let cuerpo = serde_json::from_str::<Value>(&String::from_utf8_lossy(&req.body)).unwrap_or(
+            Value::String(String::from_utf8_lossy(&req.body).into_owned()),
+        );
+        return json!({
+            "ok": true,
+            "sent": false,
+            "dry_run": true,
+            "service": "claude",
+            "conversation_id": id,
+            "request": {
+                "method": req.method,
+                "url": req.url,
+                "headers": Value::Object(cabeceras),
+                "body": cuerpo,
+            },
+            "note": "nothing was sent: confirm=true sends it for real",
+        });
+    }
+
+    // The real thing.
+    match http_post_sse(&req, RESPUESTA_TIMEOUT_MS, RESPUESTA_MAX_BYTES) {
+        Ok((status, eventos)) => {
+            if status != 200 {
+                return json!({
+                    "ok": false,
+                    "error": "http_error",
+                    "status": status,
+                    "conversation_id": id,
+                    "hint": "the service did not accept the request: the session may have expired",
+                });
+            }
+            let respuesta = claude_lee(&eventos);
+            if !respuesta.error.is_empty() {
+                return json!({
+                    "ok": false,
+                    "error": "service_error",
+                    "reason": respuesta.error,
+                    "conversation_id": id,
+                    "events": respuesta.events,
+                });
+            }
+            // The exchange joins the store: the thread shows what was said.
+            let guardado = guarda_intercambio(&id, &texto, &respuesta.text);
+            json!({
+                "ok": true,
+                "sent": true,
+                "service": "claude",
+                "conversation_id": id,
+                "text": respuesta.text,
+                "thinking_summary": respuesta.thinking,
+                "model": respuesta.model,
+                "assistant_message_uuid": respuesta.assistant_uuid,
+                "stop_reason": respuesta.stop_reason,
+                "quota": respuesta.quota,
+                "events": respuesta.events,
+                "stored": guardado,
+            })
+        }
+        Err(e) => json!({
+            "ok": false,
+            "error": "send_failed",
+            "reason": e,
+            "conversation_id": id,
+        }),
+    }
+}
+
+/// The organization of the account: the first one that the service returns.
+fn claude_organizacion(cookie: &str) -> Result<String, String> {
+    let (st, body) = http_get("https://claude.ai/api/organizations", cookie, "", UA);
+    if st != 200 {
+        return Err(format!("HTTP {} asking for the organizations", st));
+    }
+    let Ok(v) = serde_json::from_str::<Value>(&body) else {
+        return Err("the answer is not JSON".into());
+    };
+    let org = v
+        .as_array()
+        .and_then(|a| a.first())
+        .and_then(|o| o["uuid"].as_str())
+        .unwrap_or("")
+        .to_string();
+    if org.is_empty() {
+        return Err("the account has no organizations".into());
+    }
+    Ok(org)
+}
+
+/// The request that answers inside a Claude conversation.
+///
+/// The headers are the ones that the captured traffic of the web client
+/// sends; the body is the minimum that the service accepts.
+fn claude_request(
+    org: &str,
+    conv: &str,
+    texto: &str,
+    modelo: &str,
+    effort: &str,
+    thinking: &str,
+    cookie: &str,
+) -> Request {
+    let url = format!(
+        "https://claude.ai/api/organizations/{}/chat_conversations/{}/completion",
+        org, conv
+    );
+    let body = json!({
+        "prompt": texto,
+        "model": modelo,
+        "effort": effort,
+        "thinking_mode": thinking,
+        "turn_message_uuids": {
+            "human_message_uuid": uuid_v4(),
+            "assistant_message_uuid": uuid_v4(),
+        },
+        "rendering_mode": "messages",
+        "timezone": "UTC",
+        "locale": "en-US",
+        "attachments": [],
+        "files": [],
+        "sync_sources": [],
+        "tools": [],
+    });
+    Request::post(&url)
+        .header("Accept", "text/event-stream")
+        .header("Content-Type", "application/json")
+        .header("anthropic-client-platform", "web_claude_ai")
+        .header("anthropic-device-id", &device_id())
+        .header("Cookie", cookie)
+        .header("Origin", "https://claude.ai")
+        .header("Referer", &format!("https://claude.ai/chat/{}", conv))
+        .header("User-Agent", UA)
+        .header("Sec-Fetch-Dest", "empty")
+        .header("Sec-Fetch-Mode", "cors")
+        .header("Sec-Fetch-Site", "same-origin")
+        .json(&body.to_string())
+}
+
+/// The attachments of a message of ChatGPT.
+///
+/// MEASURED: the parts of the content of a message are NOT only text: an
+/// image is an object with its content_type and its asset_pointer, and the
+/// metadata of the content carries the name, the size and the type of every
+/// file.  Before, the normalization kept the strings and DROPPED the rest:
+/// the thread could not show the images.
+fn chatgpt_adjuntos(msg: &Value) -> Vec<Value> {
+    let mut out: Vec<Value> = vec![];
+    let parts = msg["content"]["parts"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let meta = &msg["content"]["metadata"];
+    let files = meta["attachments"].as_object();
+    for p in &parts {
+        if p.is_string() {
+            continue;
+        }
+        let ct = p["content_type"].as_str().unwrap_or("");
+        if ct.is_empty() || ct == "text" {
+            continue;
+        }
+        let pointer = p["asset_pointer"].as_str().unwrap_or("");
+        let mut nombre = pointer.to_string();
+        let mut mime = String::new();
+        let mut size = Value::Null;
+        if let Some(f) = files {
+            if let Some(info) = f.get(pointer) {
+                if let Some(n) = info["file_name"].as_str() {
+                    nombre = n.to_string();
+                }
+                if let Some(m) = info["mime_type"].as_str() {
+                    mime = m.to_string();
+                }
+                if let Some(s) = info["file_size"].as_i64() {
+                    size = json!(s);
+                }
+            }
+        }
+        if mime.is_empty() {
+            mime = "application/octet-stream".to_string();
+        }
+        let kind = if ct.starts_with("image") {
+            "image"
+        } else if ct.contains("audio") {
+            "audio"
+        } else {
+            "file"
+        };
+        out.push(json!({
+            "kind": kind,
+            "name": if nombre.is_empty() { "file".to_string() } else { nombre },
+            "mime": mime,
+            "size": size,
+            "id": pointer,
+        }));
+    }
+    out
+}
+
+/// The attachments of a message of Claude.
+///
+/// NOT VERIFIED (2026-12-04): the shape of the attachments of a message is
+/// not documented (the research only documents the ones of the REQUEST).
+/// Whatever comes is read defensively: the name, the type, the size and the
+/// text that was extracted from the file (that text is the transcription of
+/// an audio and the content of a document).
+fn claude_adjuntos(m: &Value) -> Vec<Value> {
+    let mut out: Vec<Value> = vec![];
+    let Some(lista) = m["attachments"].as_array() else {
+        return out;
+    };
+    for a in lista {
+        let nombre = a["file_name"]
+            .as_str()
+            .or_else(|| a["name"].as_str())
+            .unwrap_or("")
+            .to_string();
+        let mime = a["file_type"]
+            .as_str()
+            .or_else(|| a["mime_type"].as_str())
+            .unwrap_or("")
+            .to_string();
+        let texto = a["extracted_content"]
+            .as_str()
+            .or_else(|| a["transcription"].as_str())
+            .unwrap_or("")
+            .to_string();
+        let size = a["file_size"]
+            .as_i64()
+            .map(|s| json!(s))
+            .unwrap_or(Value::Null);
+        let kind = if mime.starts_with("image/") {
+            "image"
+        } else if mime.starts_with("audio/") {
+            "audio"
+        } else {
+            "file"
+        };
+        out.push(json!({
+            "kind": kind,
+            "name": if nombre.is_empty() { "file".to_string() } else { nombre },
+            "mime": if mime.is_empty() { "application/octet-stream".to_string() } else { mime },
+            "size": size,
+            "transcription": texto,
+        }));
+    }
+    out
+}
+
+/// What the stream of the service said.
+struct Respuesta {
+    text: String,
+    thinking: String,
+    model: String,
+    assistant_uuid: String,
+    stop_reason: String,
+    quota: Value,
+    events: usize,
+    error: String,
+}
+
+/// Reads the events of the answer of Claude.
+///
+/// IMPORTANT: the index of the block of text DEPENDS on the thinking mode
+/// (0 with off, 1 with auto), so it is NOT fixed here: the type of the delta
+/// is what tells a text from a summary of the reasoning.  The block of
+/// thinking never carries the real reasoning: it carries a summary.
+fn claude_lee(eventos: &[SseEvent]) -> Respuesta {
+    let mut r = Respuesta {
+        text: String::new(),
+        thinking: String::new(),
+        model: String::new(),
+        assistant_uuid: String::new(),
+        stop_reason: String::new(),
+        quota: Value::Null,
+        events: eventos.len(),
+        error: String::new(),
+    };
+    for ev in eventos {
+        let Ok(v) = serde_json::from_str::<Value>(&ev.data) else {
+            continue;
+        };
+        let tipo = v["type"]
+            .as_str()
+            .or(ev.event.as_deref())
+            .unwrap_or("")
+            .to_string();
+        match tipo.as_str() {
+            "message_start" => {
+                let msg = &v["message"];
+                if let Some(m) = msg["model"].as_str() {
+                    r.model = m.to_string();
+                }
+                if let Some(u) = msg["uuid"].as_str() {
+                    r.assistant_uuid = u.to_string();
+                }
+            }
+            "content_block_delta" => {
+                let dt = v["delta"]["type"].as_str().unwrap_or("");
+                match dt {
+                    "text_delta" => {
+                        if let Some(t) = v["delta"]["text"].as_str() {
+                            r.text.push_str(t);
+                        }
+                    }
+                    "thinking_summary_delta" => {
+                        let s = v["delta"]["summary"]["summary"]
+                            .as_str()
+                            .or_else(|| v["delta"]["summary"].as_str());
+                        if let Some(t) = s {
+                            r.thinking.push_str(t);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            "message_delta" => {
+                let sr = v["delta"]["stop_reason"]
+                    .as_str()
+                    .or_else(|| v["stop_reason"].as_str());
+                if let Some(s) = sr {
+                    r.stop_reason = s.to_string();
+                }
+            }
+            "message_limit" => {
+                if !v["windows"].is_null() {
+                    r.quota = v["windows"].clone();
+                }
+            }
+            "error" => {
+                let e = &v["error"];
+                let msg = e["message"]
+                    .as_str()
+                    .or_else(|| e.as_str())
+                    .unwrap_or("the service reported an error");
+                r.error = msg.to_string();
+            }
+            _ => {}
+        }
+    }
+    r
+}
+
+/// Adds the exchange to the store, so the thread shows what was said.
+fn guarda_intercambio(id: &str, pregunta: &str, respuesta: &str) -> bool {
+    let ahora = now_secs() as f64;
+    let guardada = crate::sync::get_conversation("claude", id);
+    let mut conv = match guardada.get("conversation").cloned() {
+        Some(c) => c,
+        None => json!({
+            "service": "claude",
+            "id": id,
+            "title": "",
+            "updated_at": ahora,
+            "model": "",
+            "messages": [],
+            "source": "claude.ai/api",
+        }),
+    };
+    let mut msgs = conv["messages"].as_array().cloned().unwrap_or_default();
+    msgs.push(json!({ "role": "user", "content": pregunta, "ts": ahora, "meta": {} }));
+    msgs.push(json!({
+        "role": "assistant",
+        "content": respuesta,
+        "ts": ahora,
+        "meta": {},
+    }));
+    conv["messages"] = Value::Array(msgs);
+    conv["updated_at"] = json!(ahora);
+    crate::sync::ingest_conversations(vec![conv]);
+    true
+}
+
+/// A UUID v4 (the web client generates the ids of the turn).
+fn uuid_v4() -> String {
+    let mut bytes = [0u8; 16];
+    if let Ok(mut f) = fs::File::open("/dev/urandom") {
+        let _ = f.read_exact(&mut bytes);
+    } else {
+        // Without entropy the id is not unique: it is only the identifier of
+        // a turn, so it is better than nothing.
+        let now = now_secs().to_le_bytes();
+        bytes[..8].copy_from_slice(&now);
+    }
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    let mut out = String::with_capacity(36);
+    for (i, b) in bytes.iter().enumerate() {
+        if matches!(i, 4 | 6 | 8 | 10) {
+            out.push('-');
+        }
+        out.push_str(&format!("{:02x}", b));
+    }
+    out
+}
+
+/// The id of the device that the web client sends.
+///
+/// It is not a secret (it is the fingerprint of the client) but it is
+/// stable: the web client persists it and so does the daemon.
+fn device_id() -> String {
+    let path = sync_dir().join("device_id");
+    if let Ok(txt) = fs::read_to_string(&path) {
+        let t = txt.trim().to_string();
+        if t.len() >= 32 {
+            return t;
+        }
+    }
+    let id = uuid_v4();
+    let _ = fs::create_dir_all(sync_dir());
+    let _ = fs::write(&path, &id);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(&path, fs::Permissions::from_mode(0o600));
+    }
+    id
 }
 
 #[cfg(test)]
