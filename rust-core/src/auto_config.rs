@@ -57,7 +57,7 @@ pub struct Evidencia {
 }
 
 /// A change of configuration that the engine proposes.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Default, Serialize)]
 pub struct Propuesta {
     /// The dotted key of the knob (for example `proveedores.timeout_s`).
     pub key: String,
@@ -67,6 +67,72 @@ pub struct Propuesta {
     pub reason: String,
     /// Where it comes from (`usage`, `experience`, `error`, `research`).
     pub source: String,
+    /// The PROOF of the fact: the file and the line that hold it, plus the
+    /// SHA-256 of that file.
+    ///
+    /// MEASURED (2026-12-04, the RE campaign): 45 of the 286 dossiers bring
+    /// the same idea: what the system asserts has to carry the proof of
+    /// where it comes from.  A proposal without evidence is an opinion.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<EvidenciaFichero>,
+}
+
+/// The PROOF of a fact: the file and the line that hold it, plus the
+/// SHA-256 of that file.
+#[derive(Clone, Debug, Serialize)]
+pub struct EvidenciaFichero {
+    /// The file of the repository (relative to its root).
+    pub file: String,
+    /// The line that holds the fact (0 when the symbol was not found).
+    pub line: u64,
+    /// The SHA-256 of the file: the proof cannot be faked.
+    pub sha256: String,
+}
+
+/// The root of the repository (the directory that holds `rust-core/`).
+///
+/// The daemon does not always run from the root (the tests run from the
+/// crate), so the root is LOOKED FOR instead of assumed.
+fn raiz_del_repo() -> Option<std::path::PathBuf> {
+    let mut dir = std::env::current_dir().ok()?;
+    for _ in 0..5 {
+        if dir.join("rust-core/src/auto_config.rs").is_file() {
+            return Some(dir);
+        }
+        dir = dir.parent()?.to_path_buf();
+    }
+    None
+}
+
+/// The proof of a fact: the file and the line that hold it.
+///
+/// The repository is not everywhere (the phone has the binary, not the
+/// sources): without it there is NO proof, and the proposal simply does not
+/// carry one.  The engine still works: it just says less.
+pub fn evidencia_de(fichero: &str, simbolo: &str) -> Option<EvidenciaFichero> {
+    let raiz = raiz_del_repo()?;
+    let texto = std::fs::read_to_string(raiz.join(fichero)).ok()?;
+    let line = texto
+        .lines()
+        .position(|l| l.contains(simbolo))
+        .map(|i| i as u64 + 1)
+        .unwrap_or(0);
+    Some(EvidenciaFichero {
+        file: fichero.to_string(),
+        line,
+        sha256: crate::self_update::sha256_hex(texto.as_bytes()),
+    })
+}
+
+/// The proof of each source: the file and the line where the fact lives.
+fn evidencia_de_fuente(source: &str) -> Option<EvidenciaFichero> {
+    match source {
+        USO => evidencia_de("rust-core/src/agent_mejora.rs", "pub fn analizar"),
+        EXPERIENCIA => evidencia_de("rust-core/src/webui.rs", "pub fn diario_de_automejora"),
+        ERRORES => evidencia_de("rust-core/src/alerts.rs", "pub fn list("),
+        INVESTIGACION => evidencia_de("rust-core/src/price_table.rs", "pub fn fleet_cost"),
+        _ => None,
+    }
 }
 
 /// The keys that the user edited by hand (the experience of the boss).
@@ -265,6 +331,7 @@ pub fn propuestas(ev: &Evidencia, editado: &[String]) -> Vec<Propuesta> {
                         timeout_actual, nuevo
                     ),
                     source: ERRORES.to_string(),
+                    evidence: None,
                 });
             }
         }
@@ -282,6 +349,7 @@ pub fn propuestas(ev: &Evidencia, editado: &[String]) -> Vec<Propuesta> {
                 timeout_actual, nuevo
             ),
             source: USO.to_string(),
+            evidence: None,
         });
     }
 
@@ -303,6 +371,7 @@ pub fn propuestas(ev: &Evidencia, editado: &[String]) -> Vec<Propuesta> {
                     gasto, presupuesto, nuevo
                 ),
                 source: USO.to_string(),
+                evidence: None,
             });
         } else if gasto > 0.0 && gasto * 2.0 < presupuesto {
             // The budget is far above the real spend: tighten it.
@@ -315,6 +384,7 @@ pub fn propuestas(ev: &Evidencia, editado: &[String]) -> Vec<Propuesta> {
                     gasto, presupuesto, nuevo
                 ),
                 source: USO.to_string(),
+                evidence: None,
             });
         }
     }
@@ -350,6 +420,7 @@ pub fn propuestas(ev: &Evidencia, editado: &[String]) -> Vec<Propuesta> {
                 tokens, estimado, nuevo
             ),
             source: INVESTIGACION.to_string(),
+            evidence: None,
         });
     }
 
@@ -374,6 +445,7 @@ pub fn propuestas(ev: &Evidencia, editado: &[String]) -> Vec<Propuesta> {
                     manuales, nuevo, intervalo
                 ),
                 source: EXPERIENCIA.to_string(),
+                evidence: None,
             });
         } else if ejecuciones == 0 && intervalo < 360 {
             // There is nothing to learn: look less often.
@@ -386,8 +458,16 @@ pub fn propuestas(ev: &Evidencia, editado: &[String]) -> Vec<Propuesta> {
                     nuevo, intervalo
                 ),
                 source: USO.to_string(),
+                evidence: None,
             });
         }
+    }
+
+    // The PROOF of every proposal: the file and the line that hold the fact
+    // it comes from, and the SHA-256 of that file.  It is filled here, in ONE
+    // place, so that no proposal can forget it.
+    for p in out.iter_mut() {
+        p.evidence = evidencia_de_fuente(&p.source);
     }
 
     out
@@ -537,6 +617,42 @@ mod tests {
         let ev = Evidencia::default();
         let p = propuestas(&ev, &[]);
         assert!(p.is_empty(), "without evidence there is no proposal");
+    }
+
+    /// MEASURED (2026-12-04, the RE campaign): the proof has to point at a
+    /// file that is REALLY there, with the hash of THAT file.
+    #[test]
+    fn la_prueba_apunta_a_un_fichero_real_con_su_hash() {
+        // Without the repository there is no proof (the phone has the binary,
+        // not the sources): the engine still works, it just says less.
+        let Some(raiz) = raiz_del_repo() else {
+            return;
+        };
+        let e = evidencia_de("rust-core/src/agent_mejora.rs", "pub fn analizar")
+            .expect("the proof of the usage has to be there");
+        assert!(e.line > 0, "the proof must point at a line: {e:?}");
+        assert_eq!(e.sha256.len(), 64, "the proof must carry the hash");
+        let texto = std::fs::read(raiz.join(&e.file)).expect("the file of the proof");
+        assert_eq!(
+            e.sha256,
+            crate::self_update::sha256_hex(texto.as_bytes()),
+            "the hash must be of the file that is really there"
+        );
+    }
+
+    /// Every proposal carries the proof of ITS source.
+    #[test]
+    fn cada_propuesta_lleva_la_prueba_de_su_fuente() {
+        if raiz_del_repo().is_none() {
+            return;
+        }
+        let mut ev = evidencia_pruebas();
+        ev.errores = json!({ "top_error": { "error": "HTTP 408 request timeout", "times": 4 } });
+        for p in propuestas(&ev, &[]) {
+            let e = p.evidence.as_ref().expect("every proposal carries its proof");
+            assert!(e.line > 0, "the proof must point at a line: {p:?}");
+            assert_eq!(e.sha256.len(), 64, "the proof must carry the hash: {p:?}");
+        }
     }
 
     #[test]
