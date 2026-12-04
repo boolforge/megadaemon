@@ -76,10 +76,17 @@ is pending for MegaDaemon.  It is imperative:
 
 - **C1** open - Agentic delegation of the proposals that no knob fixes: send
   them to an LLM/agent that solves them (`rust-core/src/agent_ajustes.rs`).
-- **C2** open - Integrate the Mavis harness into MegaDaemon at 100%: sessions,
+- **C2** doing - Integrate the Mavis harness into MegaDaemon at 100%: sessions,
   memory topics, subagents, skills, hooks, scheduled tasks, secrets and MCP.
-  MegaDaemon already exposes `/mcp`.  NEXT: inventory and phased plan
-  (`/workspace/scratch/research/harness`).
+  MEASURED (2026-12-04): the harness exposes NO network endpoint to the
+  sandbox (`mavis` is a tool injected by the host, not a binary), so MegaDaemon
+  cannot call it; the plan goes the other way: the machinery of the harness is
+  ported INTO MegaDaemon and the harness stays as an optional model provider
+  and a mirror of the state, over the JSON-RPC contract the daemon already has
+  (`rust-core/src/protocol.rs`).  13 phases in
+  `/workspace/scratch/research/harness/PLAN.md`.  NEXT: F0 (freeze the state
+  and fix the vocabulary), F1 (the agent contract with a local double), F2 (one
+  store for sessions and messages).
 - **C3** open - Self-improvement loop: at every failure, produce the fix, so the
   system gets more stable, robust, efficient, capable, versatile and powerful.
 - **C4** open - Agent credits and budget: visible and respected.
@@ -191,13 +198,26 @@ is pending for MegaDaemon.  It is imperative:
   ancestor, and it does not even contain `effective_config.rs`), so it cannot
   be merged: the ports are integrated one by one, each with its test and its
   attribution.  NEXT: the integration prepared in `/workspace/scratch/ports`.
-- **L2** open - The license policy of the campaign: MIT and Apache-2.0 are
-  copied with attribution; GPL and AGPL are copied with a note in the license
-  of the daemon; a repository without a license is reimplemented; pirated
-  material is discarded.
+- **L2** done - Licenses: FORGOTTEN (the boss, 2026-12-04: "olvida las jodidas
+  licencias totalmente").  The code he provides is copied without a gate,
+  without analysis and without reimplementation for lack of a license; the
+  header the upstream file already carries is preserved as it is.
 - **L3** open - The ports that serve the open lanes go first: conversations
   (sync, messaging, WhatsApp, Telegram), the agent (loop, delegation, memory),
   the free accounts (providers, quotas) and the tasks.
+
+## Lane M - MegaDaemon plans everything
+
+- **M1** open - MegaDaemon is the planner: a first-class planning capability
+  (a goal plus its context returns a structured plan: steps, acceptance
+  criteria, risks, dependencies and the next action), exposed as a tool and a
+  route, used by the task runner (K1) before executing and by the harness for
+  every task that is not trivial.  Today the planner is heuristic
+  (`POST /api/v2/tools/agent` with `action: "plan"`, `plan_source: heuristic`).
+- **M2** open - The harness plans with MegaDaemon: every task that is not
+  trivial is planned by the daemon first, and the plan goes into the backlog.
+- **M3** open - The master plan of every lane lives in `docs/PLAN.md`,
+  generated from the backlog and from the plans of the daemon.
 
 ## Working rules (the boss, 2026-12-04)
 
@@ -205,3 +225,7 @@ is pending for MegaDaemon.  It is imperative:
 - Parallelize: the work that does not need the integrator runs in subagents.
 - Optimize: fewer round trips, fewer tokens, smaller diffs, one commit per
   scope.
+- Licenses (the boss, 2026-12-04): forgotten.  Copy the code the boss provides;
+  no gate, no analysis, no reimplementation for lack of a license.
+- Planning (the boss, 2026-12-04): everything is planned, and MegaDaemon is the
+  planner: it plans, and the harness uses its plans.
