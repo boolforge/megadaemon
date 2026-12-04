@@ -84,10 +84,10 @@ pub enum Motivo {
 impl std::fmt::Display for Motivo {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::IntentosAgotados => write!(f, "se agotaron los intentos"),
-            Self::CuotaAgotada => write!(f, "la cuota o el saldo estan agotados"),
-            Self::EstadoNoTransitorio => write!(f, "el error es del cliente y no es transitorio"),
-            Self::PoliticaDeshabilitada => write!(f, "la politica no reintenta este tipo de fallo"),
+            Self::IntentosAgotados => write!(f, "the retries were exhausted"),
+            Self::CuotaAgotada => write!(f, "the quota or the balance is exhausted"),
+            Self::EstadoNoTransitorio => write!(f, "the error comes from the client and is not transient"),
+            Self::PoliticaDeshabilitada => write!(f, "the policy does not retry this kind of failure"),
         }
     }
 }
@@ -264,7 +264,7 @@ pub fn senales_del_cuerpo(cuerpo: &str) -> Vec<String> {
                 if let Some(valor) = tras.trim_start().strip_prefix('"') {
                     if let Some(fin) = valor.find('"') {
                         let texto = valor[..fin].trim().to_ascii_lowercase();
-                        if !texto.is_empty() && !salida.iter().any(|senal| *senal == texto) {
+                        if !texto.is_empty() && !salida.contains(&texto) {
                             salida.push(texto);
                         }
                     }
