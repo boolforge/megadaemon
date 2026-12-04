@@ -41,6 +41,10 @@ pub mod adb_tool;
 // This module finds an attachment in the store and reads its bytes from the
 // device, with the ranges that a player needs.
 pub mod attachments;
+// MEASURED (2026-12-04, the boss): the conversations showed the number or
+// the id of the other party; the contacts of the phone are imported and
+// their names are resolved when a conversation is read.
+pub mod contacts;
 pub mod key_admission;
 pub mod memory_admission;
 pub mod aegis;

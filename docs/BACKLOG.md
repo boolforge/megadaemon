@@ -64,6 +64,24 @@ is pending for MegaDaemon.  It is imperative:
   of the conversations and the recordings).  The repo only PLANS `whisper-cli`.
   NEXT: the research and the implementation of the speech-to-text in
   `/workspace/scratch/asr`.
+- **A22** doing - The contacts of the phone are copied into MegaDaemon and
+  every conversation shows the NAME of the other party instead of a number or
+  an id (WhatsApp, Telegram and its forks, Signal, Molly and the rest).
+  MEASURED (2026-12-04, the boss): "copy the contacts of the mobile phone into
+  MegaDaemon and make WhatsApp, Telegram, Nagram and the others able to see the
+  names, so I do not just see the damn number or id".  The reader
+  (`rust-core/src/contacts.rs`) copies `contacts2.db` with its WAL, reads
+  `raw_contacts` + `accounts` + `data` (the Samsung provider has no
+  `account_name` in `raw_contacts`) and the names are resolved when a
+  conversation is READ.  NEXT: the import on the phone and the verification of
+  the view with the real conversations.
+- **A23** open - Signal and its forks (Molly `im.molly.app` is installed on the
+  phone; Signal is not): their `signal.db` is SQLCipher-encrypted and the
+  passphrase is `pref_database_encrypted_secret` of
+  `shared_prefs/MasterKeys.xml`, wrapped by a key of the AndroidKeyStore.
+  NEXT: an extractor that reports the state honestly and reads the database when
+  the key is available (a `sqlcipher` binary on the device), in
+  `/workspace/scratch/signal`.
 - **A15** open - The conversations of ChatGPT, Gemini, MiniMax, Perplexity,
   Grok, Mistral (Vibe), Copilot and Poe do not show up either.  MEASURED on the
   phone (2026-12-04): `sync_conversations` answers 0 conversations for chatgpt,

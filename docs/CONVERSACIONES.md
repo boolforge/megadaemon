@@ -19,6 +19,7 @@
 7. [The UI view](#7-the-ui-view)
 8. [What each service contributes today](#8-what-each-service-contributes-today)
 9. [What is missing](#9-what-is-missing)
+10. [The names of the contacts](#10-the-names-of-the-contacts)
 
 ---
 
@@ -239,3 +240,61 @@ limits of the catalog:
 Nothing in this section is a plan: each row is either a gap visible in the
 code as it stands today or a measurement that could not be taken from the
 repository.
+
+---
+
+## 10. The names of the contacts
+
+MEASURED (2026-12-04, the boss): "copy the contacts of the mobile phone into
+MegaDaemon and make WhatsApp, Telegram, Nagram and the others able to see the
+names, so I do not just see the damn number or id".
+
+### Where the names come from
+
+`rust-core/src/contacts.rs` copies the database of the provider of contacts of
+the device (`contacts2.db` with its `-wal` and its `-shm`, 0600, under
+`<state>/contacts/`) and reads it as root:
+
+| Table | What it gives |
+|---|---|
+| `raw_contacts` | one row per contact: `display_name`, `account_id`, `starred`, `deleted` |
+| `accounts` | `_id`, `account_name`, `account_type` (Google, Samsung, the SIM, WhatsApp) |
+| `data` + `mimetypes` | the name (`.../name`), the phones (`.../phone_v2`), the emails (`.../email_v2`), the nickname and the organization |
+
+MEASURED on the phone (2026-12-04): the provider is the Samsung one
+(`com.samsung.android.providers.contacts`), with 1,929 contacts and 9,465 rows
+of data. That provider has **no** `account_name`/`account_type` columns in
+`raw_contacts` (the account is joined through `accounts`), so the reader
+introspects the real columns instead of assuming the AOSP ones.
+
+### How a conversation gets its name
+
+The index is consulted when a conversation is READ, not when it is imported: a
+contact that is added to the phone shows its name at once, without importing
+again. A handle is matched by its digits (the whole number and its last
+`conversations.contacts_match_digits` digits, 9 by default) or by its email in
+lower case.
+
+| Service | What the extractor stores | What the reader shows |
+|---|---|---|
+| WhatsApp | `peer_phone` = the digits of the JID (`34600000000@s.whatsapp.net`); the title is the `subject` of a group or the JID | the name of the contact when the title is a JID |
+| Telegram and its forks | the name the owner saved in the app (`user_contacts_v7`: `fname` + `sname`), then `users.name` (`first;;;last`); `peer_phone` from `user_phones_v7` joined by `key` | the name of the contact when the title is an id or the raw name |
+| Signal, Molly and the rest | `peer_phone` when the app knows it | the name of the contact |
+
+The title is replaced ONLY when the stored one is a handle (a number, a JID, an
+id or the raw `first;;;last`); a real name is never overwritten. The raw handle
+stays in `handle` and the contact in `contact`, so the UI paints the name and,
+small, the number it came from.
+
+### The tools and the knobs
+
+| Tool | What it does |
+|---|---|
+| `contacts_status` | what the device has and what the store holds (no secrets) |
+| `contacts_sync` | copies the contacts of the phone into the store (idempotent) |
+| `contacts_search` | searches the contacts by name, phone or email |
+
+The knobs: `conversations.contacts_enabled` (resolve the names when a
+conversation is read), `conversations.contacts_max` (how many contacts are
+imported) and `conversations.contacts_match_digits` (the trailing digits that
+identify a phone).

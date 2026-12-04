@@ -100,3 +100,7 @@ docs/CATALOGO_AGENTES_CODIGO.md:| AI 时代的伯克希尔
 docs/CATALOGO_AGENTES_CODIGO.md:ADO | 零远程行为的
 docs/RE_DEEPSEEK_CONTRATOS.md:ue más兴趣 tien
 docs/medidas/cursor/08_licencia_precios.md:o** es微量 redi
+# MEASURED (2026-12-04, CI run 47406857092): real English words that the
+# heuristic splits as "un" + "filtered" / "un" + "documented".
+docs/CI.md:unfiltered
+docs/HISTORIA.md:undocumented

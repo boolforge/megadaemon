@@ -856,45 +856,55 @@ fn lista_chats(conn: &rusqlite::Connection, esquema: &Esquema) -> Vec<i64> {
     out.into_iter().collect()
 }
 
+/// The name stored by the client for a user (`first;;;last`).
+///
+/// MEASURED (2026-12-04, the phone, Nagram X): `users.name` is ALWAYS two
+/// parts joined by `;;;` (18,152 rows, none with three), so the raw value is
+/// split and joined again instead of being shown as it is stored.
+fn nombre_de_usuario(raw: &str) -> String {
+    raw.split(";;;")
+        .map(|p| p.trim())
+        .filter(|p| !p.is_empty())
+        .collect::<Vec<&str>>()
+        .join(" ")
+}
+
 /// The titles of the chats (the names of the users and of the groups are in
 /// clear in the official client).
 fn titulos(conn: &rusqlite::Connection, esquema: &Esquema) -> BTreeMap<i64, String> {
     let mut out: BTreeMap<i64, String> = BTreeMap::new();
-    let tablas_nombre: Vec<(&Option<String>, &Option<String>)> = vec![
-        (&esquema.tabla_chats, &esquema.col_titulo),
-        (&esquema.tabla_usuarios, &esquema.col_nombre),
-    ];
-    for (tabla, col) in tablas_nombre {
-        let (Some(tabla), Some(col)) = (tabla, col) else {
-            continue;
-        };
+    // The groups and the channels: the title of the chat.
+    if let (Some(tabla), Some(col)) = (&esquema.tabla_chats, &esquema.col_titulo) {
         let cols = columnas(conn, tabla);
-        let Some(id_col) = primera(&cols, &["uid", "id", "user_id", "chat_id"]) else {
-            continue;
-        };
-        let sql = format!(
-            "SELECT {}, {} FROM {}",
-            ident(&id_col),
-            ident(col),
-            ident(tabla)
-        );
-        if let Ok(mut stmt) = conn.prepare(&sql) {
-            if let Ok(filas) = stmt.query_map([], |row| {
-                let id = row.get::<_, i64>(0)?;
-                let name = row.get::<_, Option<String>>(1)?;
-                Ok((id, name))
-            }) {
-                for (id, name) in filas.flatten() {
-                    let name = name.unwrap_or_default();
-                    if !name.trim().is_empty() {
-                        out.entry(id).or_insert(name);
+        if let Some(id_col) = primera(&cols, &["uid", "id", "user_id", "chat_id"]) {
+            let sql = format!(
+                "SELECT {}, {} FROM {}",
+                ident(&id_col),
+                ident(col),
+                ident(tabla)
+            );
+            if let Ok(mut stmt) = conn.prepare(&sql) {
+                if let Ok(filas) = stmt.query_map([], |row| {
+                    let id = row.get::<_, i64>(0)?;
+                    let name = row.get::<_, Option<String>>(1)?;
+                    Ok((id, name))
+                }) {
+                    for (id, name) in filas.flatten() {
+                        let name = name.unwrap_or_default();
+                        if !name.trim().is_empty() {
+                            out.entry(id).or_insert(name);
+                        }
                     }
                 }
             }
         }
     }
-    // The contacts of the client have the first and the last name.
-    if out.is_empty() {
+    // The contacts the owner saved in Telegram: the first and the last name.
+    //
+    // MEASURED (2026-12-04, the boss): the conversations showed ids and raw
+    // names; the name the owner saved in the app is a NAME and wins over
+    // the raw one of the table of the users.
+    {
         let sql = "SELECT uid, fname, sname FROM user_contacts_v7";
         if let Ok(mut stmt) = conn.prepare(sql) {
             if let Ok(filas) = stmt.query_map([], |row| {
@@ -904,11 +914,106 @@ fn titulos(conn: &rusqlite::Connection, esquema: &Esquema) -> BTreeMap<i64, Stri
                 Ok((id, fname, sname))
             }) {
                 for (id, fname, sname) in filas.flatten() {
-                    let nombre = format!("{} {}", fname.unwrap_or_default(), sname.unwrap_or_default())
-                        .trim()
-                        .to_string();
+                    let nombre = format!(
+                        "{} {}",
+                        fname.unwrap_or_default(),
+                        sname.unwrap_or_default()
+                    );
+                    let nombre = nombre.trim();
                     if !nombre.is_empty() {
-                        out.entry(id).or_insert(nombre);
+                        out.insert(id, nombre.to_string());
+                    }
+                }
+            }
+        }
+    }
+    // The rest of the users: `first;;;last`.
+    if let (Some(tabla), Some(col)) = (&esquema.tabla_usuarios, &esquema.col_nombre) {
+        let cols = columnas(conn, tabla);
+        if let Some(id_col) = primera(&cols, &["uid", "id", "user_id", "chat_id"]) {
+            let sql = format!(
+                "SELECT {}, {} FROM {}",
+                ident(&id_col),
+                ident(col),
+                ident(tabla)
+            );
+            if let Ok(mut stmt) = conn.prepare(&sql) {
+                if let Ok(filas) = stmt.query_map([], |row| {
+                    let id = row.get::<_, i64>(0)?;
+                    let name = row.get::<_, Option<String>>(1)?;
+                    Ok((id, name))
+                }) {
+                    for (id, name) in filas.flatten() {
+                        let nombre = nombre_de_usuario(&name.unwrap_or_default());
+                        if !nombre.is_empty() {
+                            out.entry(id).or_insert(nombre);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The phone of every user the client knows.
+///
+/// MEASURED (2026-12-04, the phone): the phone lives in `user_phones_v7`
+/// (`key`, `phone`, `sphone`) and the uid in `user_contacts_v7` (`key`,
+/// `uid`), joined by the `key`; some schemas also have `users.phone`.  The
+/// hub resolves the NAME of the contact of the phone with it, so a chat
+/// that only has an id stops being a number.
+fn telefonos(conn: &rusqlite::Connection, esquema: &Esquema) -> BTreeMap<i64, String> {
+    let mut por_key: BTreeMap<String, i64> = BTreeMap::new();
+    if let Ok(mut stmt) = conn.prepare("SELECT key, uid FROM user_contacts_v7") {
+        if let Ok(filas) = stmt.query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+        }) {
+            for (k, uid) in filas.flatten() {
+                por_key.insert(k, uid);
+            }
+        }
+    }
+    let mut out: BTreeMap<i64, String> = BTreeMap::new();
+    if let Ok(mut stmt) = conn.prepare("SELECT key, phone FROM user_phones_v7") {
+        if let Ok(filas) = stmt.query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?))
+        }) {
+            for (k, phone) in filas.flatten() {
+                let phone = phone.unwrap_or_default();
+                let phone = phone.trim();
+                if phone.is_empty() {
+                    continue;
+                }
+                if let Some(uid) = por_key.get(&k) {
+                    out.entry(*uid).or_insert_with(|| phone.to_string());
+                }
+            }
+        }
+    }
+    // Some schemas keep the phone in the table of the users.
+    if let Some(tabla) = &esquema.tabla_usuarios {
+        let cols = columnas(conn, tabla);
+        if let (Some(id_col), Some(phone_col)) = (
+            primera(&cols, &["uid", "id", "user_id"]),
+            primera(&cols, &["phone", "phone_number"]),
+        ) {
+            let sql = format!(
+                "SELECT {}, {} FROM {}",
+                ident(&id_col),
+                ident(&phone_col),
+                ident(tabla)
+            );
+            if let Ok(mut stmt) = conn.prepare(&sql) {
+                if let Ok(filas) = stmt.query_map([], |row| {
+                    Ok((row.get::<_, i64>(0)?, row.get::<_, Option<String>>(1)?))
+                }) {
+                    for (id, phone) in filas.flatten() {
+                        let phone = phone.unwrap_or_default();
+                        let phone = phone.trim();
+                        if !phone.is_empty() {
+                            out.entry(id).or_insert_with(|| phone.to_string());
+                        }
                     }
                 }
             }
@@ -993,6 +1098,7 @@ pub fn leer_conversaciones_con_media(
     let mut lectura = Lectura::default();
     let chats = lista_chats(conn, esquema);
     let titulos = titulos(conn, esquema);
+    let telefonos = telefonos(conn, esquema);
     for chat in chats {
         let cursor = cursores.get(&chat).copied();
         let (sql, params) = sql_mensajes(esquema, chat, cursor, max_mensajes);
@@ -1079,6 +1185,7 @@ pub fn leer_conversaciones_con_media(
             continue;
         }
         let titulo = titulos.get(&chat).cloned().unwrap_or_else(|| chat.to_string());
+        let telefono = telefonos.get(&chat).cloned().unwrap_or_default();
         lectura.conversaciones.push(json!({
             "service": "telegram",
             "id": format!("telegram:chat_{}", chat),
@@ -1091,6 +1198,7 @@ pub fn leer_conversaciones_con_media(
             "access": "completo",
             "hub_source": "telegram",
             "note": "",
+            "peer_phone": telefono,
         }));
         lectura.cursores.insert(chat, ultimo);
     }
@@ -1137,6 +1245,9 @@ fn fusionar(nuevas: Vec<Value>) -> usize {
             }
             if c["title"].as_str().unwrap_or("").trim().is_empty() {
                 c["title"] = prev["title"].clone();
+            }
+            if c["peer_phone"].as_str().unwrap_or("").trim().is_empty() {
+                c["peer_phone"] = prev["peer_phone"].clone();
             }
         }
         salida.push(c);

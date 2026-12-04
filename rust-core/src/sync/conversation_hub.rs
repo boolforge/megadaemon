@@ -192,6 +192,10 @@ pub struct HubConversation {
     pub hub_source: String,
     /// A free note.
     pub note: String,
+    /// The phone of the other party when the app knows it (the extractor of
+    /// Telegram and the one of Signal fill it): the hub resolves the NAME
+    /// with the contacts of the phone.
+    pub peer_phone: String,
     /// The messages.
     pub messages: Vec<HubMessage>,
 }
@@ -480,6 +484,7 @@ fn collect_antigravity(max: usize) -> SourceResult {
             source: path.display().to_string(),
             hub_source: "antigravity_sessions".to_string(),
             note: format!("Antigravity session ({} steps)", s.pasos),
+            peer_phone: String::new(),
             messages,
         });
     }
@@ -925,6 +930,11 @@ fn from_search_doc(doc: &Value, source_id: &str) -> Option<HubConversation> {
             .to_string(),
         hub_source,
         note: strip_hub_marker(doc.get("note").and_then(|v| v.as_str()).unwrap_or("")),
+        peer_phone: doc
+            .get("peer_phone")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
         messages,
     })
 }
@@ -945,6 +955,7 @@ fn from_chat_conversation(
         source: c.source.clone(),
         hub_source: hub_source_of(&c.note).unwrap_or_else(|| source_id.to_string()),
         note: strip_hub_marker(&c.note),
+        peer_phone: String::new(),
         messages: c
             .messages
             .iter()
@@ -988,6 +999,7 @@ fn to_search_doc(c: &HubConversation) -> Value {
         "access": c.access.as_str(),
         "hub_source": c.hub_source,
         "note": c.note,
+        "peer_phone": c.peer_phone,
     })
 }
 
@@ -1001,6 +1013,9 @@ fn merge_hub(prev: &mut HubConversation, next: &HubConversation) {
     }
     if prev.source.trim().is_empty() && !next.source.trim().is_empty() {
         prev.source = next.source.clone();
+    }
+    if prev.peer_phone.trim().is_empty() && !next.peer_phone.trim().is_empty() {
+        prev.peer_phone = next.peer_phone.clone();
     }
     if prev.updated_at < next.updated_at {
         prev.updated_at = next.updated_at;
@@ -1460,6 +1475,7 @@ mod tests {
             source: "/tmp/where".to_string(),
             hub_source: "exports".to_string(),
             note: "a note".to_string(),
+            peer_phone: String::new(),
             messages: vec![
                 HubMessage {
                     id: "m1".to_string(),
@@ -1648,7 +1664,21 @@ mod tests {
     #[test]
     fn the_tick_waits_for_the_interval() {
         // The first tick imports (the test state dir is empty).
-        let first = tick();
+        //
+        // MEASURED (2026-12-04, CI run 47406857092): the lock of the import
+        // is global to the PROCESS and the tests run in parallel: the worker
+        // of `bus_ejecutor` imports at the same moment and the tick of this
+        // test answered `{"ran": false, "reason": "an import is already
+        // running"}`.  The tick is retried until the lock is free; what is
+        // asserted is the interval, not the contention.
+        let mut first = tick();
+        for _ in 0..400 {
+            if first["reason"].as_str() != Some("an import is already running") {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            first = tick();
+        }
         assert!(
             first.get("ok").is_some(),
             "the first tick did not run: {first}"

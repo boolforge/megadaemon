@@ -2263,6 +2263,16 @@ crate::seccion_knobs! {
         user_agent: str = "Mozilla/5.0 (Linux; Android 14; SM-G998B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
         /// The package of the app of Grok (the WebView of its cookies).
         grok_package: str = "ai.x.grok";
+        /// MEASURED (2026-12-04, the boss): the conversations showed the
+        /// number or the id of the other party.  The contacts of the phone
+        /// are imported once and their names are resolved every time a
+        /// conversation is read.
+        contacts_enabled: bool = true;
+        /// The maximum number of contacts that are imported from the phone.
+        contacts_max: u64 = 20000, rango 1..=1000000;
+        /// The trailing digits of a phone number that identify a contact
+        /// (the country code is not always stored).
+        contacts_match_digits: u64 = 9, rango 6..=15;
     }
 }
 

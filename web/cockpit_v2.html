@@ -1174,6 +1174,7 @@
             <div class="btn-row">
               <button class="btn btn--sm btn--ghost" id="conv-refrescar">Reload</button>
               <button class="btn btn--sm" id="conv-importar">Import now</button>
+              <button class="btn btn--sm btn--ghost" id="conv-contactos" title="Copy the contacts of the phone so the conversations show names">Sync contacts</button>
             </div>
           </div>
           <div class="conv-buscar">
@@ -2660,7 +2661,10 @@ function convPintarLista() {
     const id = c.id || "";
     const titulo = (c.title || "").trim() || "(untitled)";
     const activo = convEstado.abierto && convEstado.abierto.service === svc && convEstado.abierto.id === id;
-    const prev = svc + (c.model && c.model !== "default" ? " · " + c.model : "");
+    // MEASURED (2026-12-04, the boss): the list shows the NAME of the other
+    // party; the number it came from stays small, under it.
+    const handle = c.title_resolved && c.handle ? " · " + c.handle : "";
+    const prev = svc + (c.model && c.model !== "default" ? " · " + c.model : "") + handle;
     return "<button class='conv-item" + (activo ? " is-active" : "") + "' data-conv-service='" + esc(svc) + "' data-conv-id='" + esc(id) + "'>" +
       "<span class='conv-item__avatar' aria-hidden='true'>" + esc(titulo.slice(0, 1).toUpperCase()) + "</span>" +
       "<span class='conv-item__cuerpo'>" +
@@ -2709,7 +2713,7 @@ function convPintarHilo(c) {
   if (head) {
     head.innerHTML = "<button class='btn btn--sm btn--ghost conv-volver' id='conv-volver'>Back</button>" +
       "<div class='conv-hilo__titulo'><span class='conv-hilo__nombre'>" + esc(titulo) + "</span>" +
-      "<span class='conv-hilo__meta'>" + esc(svc + (c.model ? " · " + c.model : "") + " · " + msgs.length + " message(s)") + "</span></div>";
+      "<span class='conv-hilo__meta'>" + esc(svc + (c.model ? " · " + c.model : "") + (c.handle ? " · " + c.handle : "") + " · " + msgs.length + " message(s)") + "</span></div>";
   }
   let html = "";
   if (!msgs.length) {
@@ -2993,6 +2997,24 @@ async function convImportar() {
     toast(r && r.ok !== false ? "ok" : "warn", "Import finished", JSON.stringify(r).slice(0, 200));
   } catch (e) {
     toast("warn", "The import is not available in this build", String(e && e.message || e));
+  }
+  loadConversaciones();
+}
+
+/* MEASURED (2026-12-04, the boss): the conversations showed the number or
+   the id of the other party; the contacts of the phone are copied once and
+   every conversation shows the NAME. */
+async function convSincronizarContactos() {
+  toast("info", "Contacts", "copying the contacts of the phone");
+  try {
+    const r = await convTool("contacts_sync", {});
+    if (r && r.ok !== false) {
+      toast("ok", "Contacts copied", (r.contacts || 0) + " contacts (" + (r.with_name || 0) + " with a name)");
+    } else {
+      toast("warn", "The contacts were not copied", String((r && (r.reason || r.error)) || "unknown"));
+    }
+  } catch (e) {
+    toast("warn", "The contacts are not available in this build", String(e && e.message || e));
   }
   loadConversaciones();
 }
@@ -8411,6 +8433,7 @@ function bindEvents() {
   if ($("#conv-refrescar")) { $("#conv-refrescar").addEventListener("click", function () { loadConversaciones(); }); }
   if ($("#conv-buscar")) { $("#conv-buscar").addEventListener("click", function () { convBuscar(); }); }
   if ($("#conv-importar")) { $("#conv-importar").addEventListener("click", function () { convImportar(); }); }
+  if ($("#conv-contactos")) { $("#conv-contactos").addEventListener("click", function () { convSincronizarContactos(); }); }
   if ($("#conv-reply-preview")) { $("#conv-reply-preview").addEventListener("click", function () { convReplyPreview(); }); }
   if ($("#conv-reply-send")) { $("#conv-reply-send").addEventListener("click", function () { convReplySend(); }); }
   if ($("#conv-query")) {

@@ -636,19 +636,20 @@ pub fn search(query: &str, service: Option<&str>, limit: usize) -> Value {
                 .skip(start)
                 .take(crate::effective_config::u64_de("datos.sync_snippet_chars", 420) as usize)
                 .collect();
-            hits.push((
-                best,
-                json!({
-                    "service": v.get("service").cloned().unwrap_or(Value::Null),
-                    "conversation_id": v.get("id").cloned().unwrap_or(Value::Null),
-                    "title": title,
-                    "role": best_msg.as_ref().and_then(|m| m.get("role")).cloned().unwrap_or(Value::Null),
-                    "ts": best_msg.as_ref().and_then(|m| m.get("ts")).cloned().unwrap_or(Value::Null),
-                    "updated_at": v.get("updated_at").cloned().unwrap_or(Value::Null),
-                    "snippet": format!("...{}", snippet),
-                    "score": (best * 1000.0).round() / 1000.0,
-                }),
-            ));
+            let mut hit = json!({
+                "service": v.get("service").cloned().unwrap_or(Value::Null),
+                "conversation_id": v.get("id").cloned().unwrap_or(Value::Null),
+                "title": title,
+                "role": best_msg.as_ref().and_then(|m| m.get("role")).cloned().unwrap_or(Value::Null),
+                "ts": best_msg.as_ref().and_then(|m| m.get("ts")).cloned().unwrap_or(Value::Null),
+                "updated_at": v.get("updated_at").cloned().unwrap_or(Value::Null),
+                "snippet": format!("...{}", snippet),
+                "score": (best * 1000.0).round() / 1000.0,
+                "peer_phone": v.get("peer_phone").cloned().unwrap_or(Value::Null),
+            });
+            // The hit shows the NAME of the other party, like the list.
+            crate::contacts::decorate(&mut hit);
+            hits.push((best, hit));
         }
     }
     hits.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
@@ -675,7 +676,9 @@ pub fn list_conversations(service: Option<&str>, limit: usize) -> Value {
             None => true,
         })
         .map(|v| {
-            json!({
+            // MEASURED (2026-12-04, the boss): the list shows the NAME of the
+            // other party (the contacts of the phone), not the bare number.
+            let mut item = json!({
                 "service": v.get("service").cloned().unwrap_or(Value::Null),
                 "id": v.get("id").cloned().unwrap_or(Value::Null),
                 "title": v.get("title").cloned().unwrap_or(Value::Null),
@@ -683,7 +686,10 @@ pub fn list_conversations(service: Option<&str>, limit: usize) -> Value {
                 "model": v.get("model").cloned().unwrap_or(Value::Null),
                 "messages": v.get("messages").and_then(|m| m.as_array()).map(|a| a.len()).unwrap_or(0),
                 "source": v.get("source").cloned().unwrap_or(Value::Null),
-            })
+                "peer_phone": v.get("peer_phone").cloned().unwrap_or(Value::Null),
+            });
+            crate::contacts::decorate(&mut item);
+            item
         })
         .collect();
     items.sort_by(|a, b| {
@@ -718,6 +724,9 @@ pub fn get_conversation(service: &str, id: &str) -> Value {
                     }
                 }
             }
+            // MEASURED (2026-12-04, the boss): the thread shows the NAME of
+            // the other party when the stored title is a number or an id.
+            crate::contacts::decorate(&mut conv);
             json!({ "ok": true, "conversation": conv })
         }
         None => {
@@ -857,6 +866,28 @@ pub fn tool_definitions() -> Value {
             }
         },
         {
+            "name": "contacts_status",
+            "description": "What the device has of the contacts (the providers of Android) and what the store of MegaDaemon holds, without any secret.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "contacts_sync",
+            "description": "Copies the contacts of the phone into MegaDaemon (the database of the contacts provider, read as root) so that the conversations of WhatsApp, Telegram, Signal and the rest show the NAME of the other party instead of a number or an id. Idempotent.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "contacts_search",
+            "description": "Searches the contacts of the phone that MegaDaemon holds by name, phone or email.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "query": { "type": "string" },
+                    "limit": { "type": "integer", "default": 20, "maximum": 500 }
+                },
+                "required": ["query"]
+            }
+        },
+        {
             "name": "conversation_hub",
             "description": "Inventory of the conversation hub: every source of conversations the daemon can reach, how many conversations each one has in the store and the state of the last import.",
             "inputSchema": { "type": "object", "properties": {} }
@@ -923,6 +954,12 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         } else {
             n("max_messages")
         })),
+        "contacts_status" => Some(crate::contacts::status()),
+        "contacts_sync" => Some(crate::contacts::import()),
+        "contacts_search" => Some(crate::contacts::search(
+            &s("query"),
+            if n("limit") == 0 { 20 } else { n("limit") },
+        )),
         "get_conversation" => {
             // MEASURED (2026-12-04, CI): the catalog declared `get_conversation`
             // TWICE (the policy of the harness forbids duplicated names: a client

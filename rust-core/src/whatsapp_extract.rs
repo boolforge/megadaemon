@@ -648,6 +648,26 @@ pub fn descubrir_esquema(conn: &rusqlite::Connection) -> Result<Esquema, String>
     })
 }
 
+/// The phone of a JID of WhatsApp (`34600000000@s.whatsapp.net`).
+///
+/// It is empty for the groups, the newsletters and the internal ids
+/// (`...@lid`): those are not phones.  The hub resolves the NAME of the
+/// contact of the phone with it.
+fn telefono_de_jid(jid: &str) -> String {
+    let Some((user, server)) = jid.split_once('@') else {
+        return String::new();
+    };
+    if server != "s.whatsapp.net" && server != "c.us" {
+        return String::new();
+    }
+    let d: String = user.chars().filter(|c| c.is_ascii_digit()).collect();
+    if d.len() >= 6 {
+        d
+    } else {
+        String::new()
+    }
+}
+
 /// Reads the conversations of an open database.
 pub fn leer_conversaciones(
     conn: &rusqlite::Connection,
@@ -760,6 +780,7 @@ pub fn leer_conversaciones(
         };
         let (titulo, jid) = chats.get(&chat_id).cloned().unwrap_or_default();
         let jid = jids.get(&jid).cloned().unwrap_or(jid);
+        let telefono = telefono_de_jid(&jid);
         let conv_id = if jid.is_empty() { chat_id.clone() } else { jid };
         let titulo = if titulo.trim().is_empty() { conv_id.clone() } else { titulo };
         let entrada = por_chat
@@ -795,6 +816,7 @@ pub fn leer_conversaciones(
             "access": "root",
             "hub_source": "whatsapp",
             "note": "",
+            "peer_phone": telefono,
         }));
     }
     Ok((out, max_ts))
@@ -840,6 +862,9 @@ fn fusionar(nuevas: Vec<Value>) -> usize {
             }
             if c["title"].as_str().unwrap_or("").trim().is_empty() {
                 c["title"] = prev["title"].clone();
+            }
+            if c["peer_phone"].as_str().unwrap_or("").trim().is_empty() {
+                c["peer_phone"] = prev["peer_phone"].clone();
             }
         }
         salida.push(c);
