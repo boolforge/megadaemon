@@ -1610,7 +1610,7 @@ pub fn search(query: &str, account: &str, max_results: usize, local: bool) -> Va
             .map(|x| x.trim().to_string())
             .filter(|x| !x.is_empty())
             .collect();
-        let mut v = crate::sync::search(query, Some(SERVICE), max);
+        let mut v = crate::sync::search(query, Some(SERVICE), None, max);
         if !cuentas.is_empty() {
             if let Some(hits) = v.get_mut("hits").and_then(|h| h.as_array_mut()) {
                 hits.retain(|h| {

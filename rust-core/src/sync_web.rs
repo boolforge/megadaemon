@@ -429,7 +429,10 @@ fn cuenta_de_servicio(cuentas: &[CuentaRegistrada], servicio: &str) -> Option<Ac
 }
 
 /// An account that the daemon knows.
-#[derive(Clone, Debug)]
+///
+/// MEASURED (2026-12-04, CI run 47438094390): the registry is written with
+/// `serde_json::to_string_pretty`, so the type has to be `Serialize`.
+#[derive(Clone, Debug, serde::Serialize)]
 pub struct CuentaRegistrada {
     /// The service of the account.
     pub service: String,

@@ -476,7 +476,18 @@ fn the_traffic_of_the_page_can_be_read_twice() {
     let browser = Browser::new(Arc::new(client));
     let session = browser.attach("T1").expect("the session");
     session.enable().expect("the domains were turned on");
-    let first = session.network();
+    // The fake sends the traffic ASYNCHRONOUSLY: the test waits for it.
+    //
+    // MEASURED (2026-12-04, CI run 47438094390): without the wait the first
+    // read was EMPTY in the CI (the reader of the sandbox was faster).
+    let mut first = session.network();
+    for _ in 0..150 {
+        if !first.is_empty() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+        first = session.network();
+    }
     let second = session.network();
     assert_eq!(first.len(), second.len());
     assert!(!first.is_empty(), "the fake sent no traffic");

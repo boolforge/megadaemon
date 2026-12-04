@@ -72,7 +72,7 @@ pub fn busca(service: &str, id: &str, n: usize) -> Option<Value> {
 /// With a `mensaje` it lists only the attachments of that message (the
 /// numbers are still the ones of the conversation).
 pub fn lista(service: &str, id: &str, mensaje: &str) -> Value {
-    let guardada = crate::sync::get_conversation(service, id);
+    let guardada = crate::sync::get_conversation(service, id, None);
     let Some(conv) = guardada.get("conversation") else {
         return json!({
             "ok": false,
