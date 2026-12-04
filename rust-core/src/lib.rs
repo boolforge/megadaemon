@@ -401,6 +401,10 @@ pub mod term_state;
 pub mod tile_vram;
 pub mod titanium_backup;
 pub mod tool_policy;
+// MEASURED (2026-12-04, A21): the audio of the conversations and the
+// recordings are transcribed ON the device (whisper.cpp) and the text is
+// stored with the message.  The text is NEVER translated.
+pub mod transcripcion;
 pub mod transactional_delete;
 pub mod unifier;
 pub mod util_fs;

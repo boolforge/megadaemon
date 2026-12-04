@@ -1323,7 +1323,7 @@ pub fn import_all(options: &Options) -> Value {
     }
 
     let (search_count, digest) = persist(&collected);
-    let state = json!({
+    let mut state = json!({
         "ok": errors.is_empty(),
         "accounts": cuentas_dispositivo,
         "epoch": now_epoch(),
@@ -1338,6 +1338,11 @@ pub fn import_all(options: &Options) -> Value {
             "digest": digest_store_status(),
         },
     });
+    // MEASURED (2026-12-04, A21): the audio that arrived with the
+    // conversations is transcribed ON the device (whisper.cpp) and the text
+    // is stored with the message.  It NEVER breaks the import: when the
+    // engine or the model is not installed the hook says so and stops.
+    state["transcription"] = crate::transcripcion::hook_import();
     save_state(&state);
     state
 }

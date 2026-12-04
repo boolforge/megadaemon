@@ -1085,6 +1085,19 @@ pub fn tool_definitions() -> Value {
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
+            "name": "transcribe_audios",
+            "description": "Transcribes ON THE DEVICE the audio of the conversations (the attachments of the messages) and the recordings of the phone, with whisper.cpp (whisper-cli). DRY RUN by default: it lists what it WOULD transcribe; with confirm=true it runs the engine and stores the text with the message (in the attachment and in the message). The text is the text of the audio: it is NEVER translated. If the engine or the model is not installed on the phone the tool says which file is missing and where it looked for it (nothing is invented). Idempotent: an audio that was already transcribed is not transcribed again.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "confirm": { "type": "boolean", "default": false, "description": "true runs the transcription; without it nothing is transcribed (dry run)" },
+                    "status": { "type": "boolean", "default": false, "description": "only the status of the engine (what is installed, what is pending)" },
+                    "limit": { "type": "integer", "default": crate::effective_config::u64_de("conversations.transcribe_max_per_run", 1), "description": "the maximum number of files of this run" },
+                    "include_recordings": { "type": "boolean", "default": true, "description": "also transcribe the recordings of the phone" }
+                }
+            }
+        },
+        {
             "name": "import_conversations",
             "description": "Imports the conversations of every source the daemon can reach into the conversation store, so the search finds them and the digest reads them. Idempotent: importing twice does not duplicate anything. The sources that need the network are only used when they are asked for by name.",
             "inputSchema": {
@@ -1230,6 +1243,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         "harvest_sessions" => Some(crate::sync_web::harvest_sessions()),
         "ingest_export" => Some(crate::sync_web::ingest_export(&s("path"))),
         "conversation_hub" => Some(crate::conversation_hub::inventory()),
+        "transcribe_audios" => Some(crate::transcripcion::tool(args)),
         "import_conversations" => {
             let source = s("source");
             if source.is_empty() {

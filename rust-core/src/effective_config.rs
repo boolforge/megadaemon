@@ -2308,6 +2308,42 @@ crate::seccion_knobs! {
         /// The trailing digits of a phone number that identify a contact
         /// (the country code is not always stored).
         contacts_match_digits: u64 = 9, rango 6..=15;
+        /// MEASURED (2026-12-04, A21): the audio of the conversations and
+        /// the recordings are transcribed ON the device with whisper.cpp.
+        /// The knob is the automatic part: the import of the hub calls the
+        /// transcription when it is on.
+        transcribe_enabled: bool = true;
+        /// How many files one automatic run transcribes (the import of the
+        /// hub never blocks for long).
+        transcribe_max_per_run: u64 = 1, rango 0..=1000, por motor;
+        /// The timeout of the transcription of ONE file, in milliseconds.
+        transcribe_timeout_ms: u64 = 120000, rango 0..=3600000, por motor;
+        /// The cap of the output of the engine (the raw bytes it prints).
+        transcribe_max_output_bytes: u64 = 65536, rango 0..=1073741824, por motor;
+        /// The cap of the text that is stored with the message.
+        transcribe_max_chars: u64 = 20000, rango 0..=100000000, por motor;
+        /// The threads the engine may use.
+        transcribe_threads: u64 = 4, rango 1..=16, por motor;
+        /// The binary of the engine (empty = the automatic lookup of the
+        /// known paths of the phone).
+        transcribe_binary: str = "";
+        /// The model of the engine (empty = the automatic lookup of the
+        /// known paths of the phone).
+        transcribe_model: str = "";
+        /// The language of the audio.
+        ///
+        /// MEASURED (2026-12-04, A21): the CLI of whisper.cpp defaults to
+        /// "en", so the language is ALWAYS passed.  "auto" = the engine
+        /// detects it (the text is NEVER translated).
+        transcribe_language: str = "auto";
+        /// Whether the automatic run also walks the roots of the recordings.
+        ///
+        /// MEASURED (2026-12-04, A21): the index of the recordings hashes
+        /// EVERY file of the roots, so the automatic run does not do it (the
+        /// attachments of the conversations are free: they are already in
+        /// the store).  The tool transcribe_audios does it when it is asked
+        /// for it.
+        transcribe_recordings: bool = false;
     }
 }
 
