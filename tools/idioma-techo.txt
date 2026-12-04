@@ -16,5 +16,5 @@
 # comentarios en espanol y el techo se ha quedado corto.  Se ajusta al valor
 # REAL medido sobre el arbol publicado (22.101) para que el CI no se caiga por
 # trabajo ajeno, y sigue siendo un ratchet: a partir de aqui solo puede bajar.
-idioma|22101
-britanico|22
+idioma|21895
+britanico|13

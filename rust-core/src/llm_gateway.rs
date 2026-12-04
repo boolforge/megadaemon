@@ -334,6 +334,22 @@ pub fn tools_para_el_chat() -> Vec<Value> {
     out
 }
 
+/// The name of a tool as the model wrote it, without the namespace some
+/// models add.
+///
+/// MEASURED (2026-12-04, phone): the model answered
+/// `{"tool": "functions.alerts", ...}`: with the prefix the name is not one
+/// of the offered tools and the call was dropped.
+fn normalizar_nombre_tool(nombre: &str) -> String {
+    let n = nombre.trim();
+    for prefijo in ["functions.", "tools.", "tool.", "default_api:"] {
+        if let Some(resto) = n.strip_prefix(prefijo) {
+            return resto.trim().to_string();
+        }
+    }
+    n.to_string()
+}
+
 /// The tool call a model wrote as TEXT (for the models that do not speak
 /// structured tool calling): the first balanced JSON object with a
 /// `tool`/`name` that is one of the offered tools, and its arguments.
@@ -376,13 +392,12 @@ fn tool_call_de_texto(texto: &str, permitidos: &[String]) -> Option<(String, Val
         }
         let Some(fin) = fin else { break };
         if let Ok(v) = serde_json::from_str::<Value>(&texto[i..fin]) {
-            let nombre = v
-                .get("tool")
-                .or_else(|| v.get("name"))
-                .and_then(|x| x.as_str())
-                .unwrap_or("")
-                .trim()
-                .to_string();
+            let nombre = normalizar_nombre_tool(
+                v.get("tool")
+                    .or_else(|| v.get("name"))
+                    .and_then(|x| x.as_str())
+                    .unwrap_or(""),
+            );
             if !nombre.is_empty() && permitidos.iter().any(|p| p == &nombre) {
                 let args = v
                     .get("arguments")
@@ -1875,7 +1890,12 @@ mod tests {
         assert!(super::tool_call_de_texto("I cannot help with that.", &permitidos).is_none());
         assert!(super::tool_call_de_texto("{\"tool\": \"rm_rf\"}", &permitidos).is_none());
 
-        // 4) A nested object before the call does not break the scanner.
+        // 4) The namespace some models add is NOT part of the name.
+        let con_prefijo = "{\"tool\": \"functions.alerts\", \"arguments\": {}}";
+        let (n, _) = super::tool_call_de_texto(con_prefijo, &permitidos).expect("the prefixed call");
+        assert_eq!(n, "alerts");
+
+        // 5) A nested object before the call does not break the scanner.
         let anidado = "{\"a\": {\"b\": 1}} y luego {\"tool\": \"alerts\"}";
         let (n, _) = super::tool_call_de_texto(anidado, &permitidos)
             .expect("the call after a nested object");
