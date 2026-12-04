@@ -155,6 +155,7 @@ fn el_merge_es_idempotente_por_mensaje() {
     let conv = Conversation {
         service: "telegram".into(),
         conversation_id: "chat_42".into(),
+        account: String::new(),
         title: "Ana".into(),
         messages: vec![ChatMessage {
             id: "1".into(),
