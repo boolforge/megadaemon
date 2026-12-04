@@ -579,6 +579,10 @@ fn control_movil(method: &str, path: &str, body_slice: &[u8]) -> Value {
         // MEASURED: antes había que ir al móvil, pegar un `code` en una
         // ventana de sh y escribir un PAT a mano.
         "/api/credenciales" => {
+            // MEASURED (2026-12-04, the boss: "it should get verified
+            // automatically"): reading the state kicks off the verification
+            // in the background when it is not known yet.
+            crate::credenciales::verificar_si_hace_falta();
             let accion = cuerpo
                 .get("accion")
                 .and_then(|v| v.as_str())
@@ -2102,7 +2106,10 @@ fn handle_client(mut stream: TcpStream) {
                         200,
                         "text/plain; charset=utf-8",
                         &bytes,
-                        &format!("Content-Disposition: attachment; filename=\"{}\"\r\n", nombre),
+                        &format!(
+                            "Content-Disposition: attachment; filename=\"{}\"\r\n",
+                            nombre
+                        ),
                     );
                 }
                 Err(e) => send_json(&mut stream, &json!({"ok": false, "error": e})),
@@ -3887,7 +3894,13 @@ fn handle_client(mut stream: TcpStream) {
             // local) se puede elegir por modelo.
             let modo = body_json["modo"].as_str();
             match providers::update_provider_con_modo(
-                id, api_key, model, endpoint, enabled, set_default, modo,
+                id,
+                api_key,
+                model,
+                endpoint,
+                enabled,
+                set_default,
+                modo,
             ) {
                 Ok(v) => send_json(&mut stream, &json!({"status": "OK", "vault": v})),
                 Err(e) => send_json(&mut stream, &json!({"status": "error", "message": e})),

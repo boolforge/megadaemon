@@ -257,6 +257,40 @@ fn guardar_estado(drive: &Value, github: &Value) -> Value {
     v
 }
 
+/// Verifies the credentials against the real APIs **in the background** when
+/// the state is not known (or the file changed since the last verification).
+///
+/// MEASURED (2026-12-04, the boss: "it should get verified automatically"):
+/// the state was cheap by design and the UI had to press «Check», so a
+/// perfectly good token looked "NOT VERIFIED".  The daemon verifies by
+/// itself now, with a cooldown so it does not hammer Google or GitHub, and
+/// publishes the result so the UI repaints.
+pub fn verificar_si_hace_falta() {
+    use std::sync::Mutex;
+    static ULTIMO: Mutex<i64> = Mutex::new(0);
+    const COOLDOWN_S: i64 = 300;
+    let ahora = crate::webui::now_epoch();
+    {
+        let mut u = ULTIMO.lock().unwrap_or_else(|p| p.into_inner());
+        if ahora - *u < COOLDOWN_S {
+            return;
+        }
+        *u = ahora;
+    }
+    let v = estado();
+    let drive_ok = v["drive"]["estado"].as_str() == Some("ok");
+    let gh_ok = v["github"]["estado"].as_str() == Some("ok");
+    let drive_presente = v["drive"]["presente"].as_bool().unwrap_or(false);
+    let gh_presente = v["github"]["presente"].as_bool().unwrap_or(false);
+    if (drive_ok || !drive_presente) && (gh_ok || !gh_presente) {
+        return;
+    }
+    std::thread::spawn(|| {
+        let _ = verificar();
+        crate::eventos::publicar("credenciales", &estado());
+    });
+}
+
 /// The state of BOTH credentials.  NEVER the secret.
 ///
 /// **It does not touch the network**: it says what is really known (is the
@@ -393,6 +427,27 @@ fn github_estado() -> Value {
         if ts > 0 {
             v["verificado"] = json!(e == "ok");
             v["verificado_ts"] = json!(ts);
+            // MEASURED (2026-12-04, the boss: "it should get verified
+            // automatically"): the state of GitHub stayed "sin_verificar"
+            // FOREVER although the token had been verified (only Drive was
+            // promoted), so the UI said NOT VERIFIED and asked to press
+            // «Check».  It is promoted like the Drive one, and only when the
+            // file has NOT changed since that verification.
+            let guardado_sha = gh_guardado
+                .get("sha16")
+                .and_then(|x| x.as_str())
+                .unwrap_or("");
+            let sha_actual = v["sha16"].as_str().unwrap_or("");
+            if e == "ok" && guardado_sha == sha_actual {
+                v["estado"] = json!("ok");
+                v["motivo"] = json!(
+                    "verified against the GitHub API and the token has not changed since then"
+                );
+            } else if e == "ok" {
+                v["motivo"] = json!(
+                    "the token has changed since the last verification: it is being verified again"
+                );
+            }
         }
     }
     // WHOSE the token is (the login the API returned).
