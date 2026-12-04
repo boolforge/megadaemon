@@ -7233,8 +7233,12 @@ function kvCredencial(v) {
   if (v.cuenta) chips.push('<span class="chip chip--info">' + esc(v.cuenta) + "</span>");
   if (v.sha16) chips.push('<span class="chip chip--ghost mono">sha16 ' + esc(v.sha16) + "</span>");
   if (v.verificado_ts) {
-    chips.push('<span class="chip chip--ghost">verified ' +
-      esc(new Date(Number(v.verificado_ts) * 1000).toLocaleString()) + "</span>");
+    // MEASURED (2026-12-04, the boss: "it keeps failing"): the chip said
+    // "verified <date>" even when that verification had FAILED.  It says
+    // what really happened.
+    const txt = v.verificado === false ? "last attempt " : "verified ";
+    chips.push('<span class="chip chip--ghost">' + esc(txt +
+      new Date(Number(v.verificado_ts) * 1000).toLocaleString()) + "</span>");
   }
   if (v.formato) chips.push('<span class="chip chip--warn">' + esc(v.formato) + "</span>");
   let html = "";
@@ -7429,7 +7433,10 @@ async function credencialesVerificar() {
     toast("error", "Could not check", String(e && e.message || e));
     return;
   }
-  pintarCredenciales(r);
+  // The action answers with the RESULT; the card is painted from the STATE
+  // (it carries the path, the format, the account and the date of the last
+  // attempt).  MEASURED (2026-12-04): painting the result lost them.
+  await loadMovil();
   const d = (r && r.drive) || {};
   const g = (r && r.github) || {};
   if (d.estado === "ok" && g.estado === "ok") toast("ok", "Both credentials are valid", "Drive and GitHub answered");

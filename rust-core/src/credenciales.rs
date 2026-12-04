@@ -447,6 +447,21 @@ fn github_estado() -> Value {
                 v["motivo"] = json!(
                     "the token has changed since the last verification: it is being verified again"
                 );
+            } else {
+                // MEASURED (2026-12-04, the boss: "it keeps failing"): when the
+                // last verification FAILED the UI said "present; press Check"
+                // and hid the reason.  The real state and the real reason
+                // travel now.
+                v["estado"] = json!(e);
+                let motivo = gh_guardado
+                    .get("motivo")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("");
+                v["motivo"] = json!(if motivo.is_empty() {
+                    "the last verification failed".to_string()
+                } else {
+                    format!("the last verification failed: {}", motivo)
+                });
             }
         }
     }
@@ -860,7 +875,35 @@ pub fn github_token(token: &str) -> Value {
 }
 
 /// Asks the GitHub API who owns the token.
+/// Asks the GitHub API who owns the token, retrying what is transient.
+///
+/// MEASURED (2026-12-04, the boss: "it keeps failing"): one failure of the
+/// network (or a 5xx of GitHub) left the token "not verified" until somebody
+/// pressed «Check» again.  A transport error and a 5xx are retried twice with
+/// a short backoff; a 401/403/404 is NOT retried (the token is really
+/// refused).
 fn pedir_github(token: &str) -> Result<String, String> {
+    let mut ultimo = String::new();
+    for intento in 0..3 {
+        if intento > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(700 * intento as u64));
+        }
+        match pedir_github_una(token) {
+            Ok(user) => return Ok(user),
+            Err(e) => {
+                let definitivo = e.contains("401") || e.contains("403") || e.contains("404");
+                ultimo = e;
+                if definitivo {
+                    break;
+                }
+            }
+        }
+    }
+    Err(ultimo)
+}
+
+/// One call to the GitHub API.
+fn pedir_github_una(token: &str) -> Result<String, String> {
     let req = ureq::get("https://api.github.com/user")
         .header("Authorization", &format!("Bearer {}", token))
         .header("Accept", "application/vnd.github+json")
