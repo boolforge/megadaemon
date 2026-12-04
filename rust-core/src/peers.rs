@@ -236,8 +236,32 @@ pub fn probe_peer_with_key(url: &str, timeout_ms: u64, key: Option<&str>) -> Opt
 
 /// La instancia local, tal y como se ve desde el enjambre.
 pub fn self_instance() -> Peer {
-    let name = std::env::var("MEGADAEMON_INSTANCE_NAME").unwrap_or_else(|_| "megadaemon".into());
-    let role = std::env::var("MEGADAEMON_INSTANCE_ROLE").unwrap_or_else(|_| "worker".into());
+    // MEASURED (2026-12-04): the knobs `general.nombre_instancia` and
+    // `general.rol` were documented and NOBODY read them: only the
+    // environment decided.  Now the configuration decides (the engine
+    // applies the environment on top, so the environment still wins).
+    let name = std::env::var("MEGADAEMON_INSTANCE_NAME")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .unwrap_or_else(|| {
+            let knob = crate::config_efectiva::string_de("general.nombre_instancia", "");
+            if knob.trim().is_empty() {
+                "megadaemon".to_string()
+            } else {
+                knob.trim().to_string()
+            }
+        });
+    let role = std::env::var("MEGADAEMON_INSTANCE_ROLE")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .unwrap_or_else(|| {
+            let knob = crate::config_efectiva::string_de("general.rol", "");
+            if knob.trim().is_empty() {
+                "worker".to_string()
+            } else {
+                knob.trim().to_string()
+            }
+        });
     let listen = std::env::var("MEGADAEMON_LISTEN").unwrap_or_else(|_| "127.0.0.1:9090".into());
     Peer {
         id: name.clone(),

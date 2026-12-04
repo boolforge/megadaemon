@@ -1149,8 +1149,12 @@ fn cors_allowed(origin: &str, host: &str) -> bool {
         return false;
     }
     // 1) Lista explícita por variable de entorno.
-    if let Ok(list) = std::env::var("MEGADAEMON_ALLOWED_ORIGINS") {
-        if list.split(',').any(|o| o.trim() == origin) {
+    // MEASURED (2026-12-04): el knob `seguridad.origenes_permitidos` estaba
+    // documentado y NADIE lo leia: solo el entorno.  Ahora lo decide la
+    // configuracion (el motor de configuracion aplica
+    // `MEGADAEMON_ALLOWED_ORIGINS` encima, con la misma lista).
+    if let Some(lista) = crate::config_efectiva::vector_de("seguridad.origenes_permitidos") {
+        if lista.iter().any(|o| o.trim() == origin) {
             return true;
         }
     }

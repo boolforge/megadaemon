@@ -52,19 +52,28 @@ pub fn por_defecto() -> Value {
     json!({
         "general": {
             "nombre_instancia": "",
-            "rol": "nodo",
+            // MEASURED (2026-12-04): the factory default is the value the
+            // code REALLY used ("worker", the role of a node of the swarm).
+            "rol": "worker",
             "puerto_cockpit": 3000,
             "puerto_gateway": 9090,
             "puerto_mcp": 9090,
             "estado_dir": ""
         },
         "seguridad": {
-            "exigir_api_key": true,
+            // MEASURED (2026-12-04): the factory default is the value the
+            // code REALLY used: without the environment the key was NOT
+            // forced (the key is asked for when there is one configured).
+            "exigir_api_key": false,
             // MEASURED (2026-12-04): the factory default is the value the
             // code REALLY used (60/min), so wiring the knob does not change
             // the behaviour of an instance that never touched it.
             "rate_max_peticiones": 60,
-            "rate_loopback": true,
+            // MEASURED (2026-12-04): the factory default is the value the
+            // code REALLY used: the limit did NOT apply to the loopback
+            // (the local UI and the internal proxy must not compete for the
+            // bucket of the remote agents).
+            "rate_loopback": false,
             "origenes_permitidos": [],
             "sincronizar_token_navegador": true
         },

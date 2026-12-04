@@ -46,15 +46,33 @@ pub fn rate_max_requests() -> u32 {
     crate::config_efectiva::u64_de("seguridad.rate_max_peticiones", RATE_MAX_REQUESTS as u64) as u32
 }
 
+/// ¿Hay que exigir la clave aunque no haya ninguna configurada?
+///
+/// MEASURED (2026-12-04): el knob `seguridad.exigir_api_key` estaba
+/// documentado y NADIE lo leia: solo el entorno decidia.  Ahora lo decide la
+/// configuracion, y el entorno sigue mandando encima con su semantica
+/// exacta (los mismos valores que se aceptaban antes).
+pub fn exigir_api_key() -> bool {
+    if let Ok(v) = std::env::var("MEGADAEMON_REQUIRE_API_KEY") {
+        return matches!(v.trim(), "1" | "true" | "yes" | "on");
+    }
+    crate::config_efectiva::bool_de("seguridad.exigir_api_key", false)
+}
+
 /// ¿El límite de ritmo se aplica a esta IP?
 ///
 /// Por defecto NO se aplica al loopback: la UI local y el proxy interno no
 /// deben competir por el cubo de los agentes remotos.  Se puede forzar con
 /// `MEGADAEMON_RATE_LOOPBACK=1`.
 pub fn rate_applies_to(ip: &IpAddr) -> bool {
-    let force = std::env::var("MEGADAEMON_RATE_LOOPBACK")
-        .map(|v| v.trim() == "1")
-        .unwrap_or(false);
+    // MEASURED (2026-12-04): el knob `seguridad.rate_loopback` estaba
+    // documentado y NADIE lo leia: solo el entorno.  Ahora lo decide la
+    // configuracion (el entorno sigue mandando encima, con su semantica
+    // exacta: solo el "1" lo activa).
+    let force = match std::env::var("MEGADAEMON_RATE_LOOPBACK") {
+        Ok(v) => v.trim() == "1",
+        Err(_) => crate::config_efectiva::bool_de("seguridad.rate_loopback", false),
+    };
     if force {
         return true;
     }
@@ -100,12 +118,7 @@ pub struct ApiKeyConfig {
 impl ApiKeyConfig {
     /// Carga la configuración: env primero, luego fichero.
     pub fn load(state_dir: &str) -> Self {
-        let forced = matches!(
-            std::env::var("MEGADAEMON_REQUIRE_API_KEY")
-                .unwrap_or_default()
-                .trim(),
-            "1" | "true" | "yes" | "on"
-        );
+        let forced = exigir_api_key();
         Self::load_with(state_dir, forced)
     }
 
@@ -716,6 +729,28 @@ pub fn user_agent(headers: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// MEASURED (2026-12-04): the knobs `seguridad.exigir_api_key` and
+    /// `seguridad.rate_loopback` were documented and NOBODY read them.  Now
+    /// the configuration decides (the environment still wins on top).
+    #[test]
+    fn los_mandos_de_seguridad_los_decide_la_configuracion() {
+        // With no environment (the usual case) the factory configuration
+        // decides: the key is NOT forced and the limit does NOT apply to the
+        // loopback, exactly as before the knobs existed.
+        if std::env::var("MEGADAEMON_REQUIRE_API_KEY").is_err() {
+            assert!(!super::exigir_api_key());
+        }
+        if std::env::var("MEGADAEMON_RATE_LOOPBACK").is_err() {
+            let loopback = IpAddr::V4(Ipv4Addr::new(127, 0, 0, 1));
+            assert!(
+                !super::rate_applies_to(&loopback),
+                "the loopback is exempt from the rate limit by default"
+            );
+            let fuera = IpAddr::V4(Ipv4Addr::new(8, 8, 8, 8));
+            assert!(super::rate_applies_to(&fuera));
+        }
+    }
 
     fn ip4(a: u8, b: u8, c: u8, d: u8) -> IpAddr {
         IpAddr::V4(Ipv4Addr::new(a, b, c, d))

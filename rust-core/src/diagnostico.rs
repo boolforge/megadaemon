@@ -37,6 +37,13 @@ pub fn nodo() -> String {
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| {
+            // MEASURED (2026-12-04): el knob `general.nombre_instancia` esta
+            // documentado y NADIE lo leia.  Ahora lo decide la configuracion
+            // (el motor aplica el entorno encima).
+            let knob = crate::config_efectiva::string_de("general.nombre_instancia", "");
+            if !knob.trim().is_empty() {
+                return knob.trim().to_string();
+            }
             crate::supervisor::es_android()
                 .then(|| "android".to_string())
                 .unwrap_or_else(|| "pc".to_string())
