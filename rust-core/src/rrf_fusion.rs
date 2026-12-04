@@ -98,17 +98,24 @@ impl Weights {
     /// magnitude, only in the split.
     #[must_use]
     pub fn for_kind(kind: QueryKind) -> Self {
+        // MEASURED (2026-12-04): the levels were constants of the module:
+        // the split between the channels of the fusion could not be tuned.
+        let high =
+            crate::effective_config::f64_de("datos.rrf_level_high", LEVEL_HIGH as f64) as f32;
+        let medium =
+            crate::effective_config::f64_de("datos.rrf_level_medium", LEVEL_MEDIUM as f64) as f32;
+        let low = crate::effective_config::f64_de("datos.rrf_level_low", LEVEL_LOW as f64) as f32;
         let raw = match kind {
             // Semantic and lexical high, entity medium, recency low.
-            QueryKind::Fact => [LEVEL_HIGH, LEVEL_HIGH, LEVEL_MEDIUM, LEVEL_LOW],
+            QueryKind::Fact => [high, high, medium, low],
             // Recency carries the temporal signal.
-            QueryKind::Temporal => [LEVEL_MEDIUM, LEVEL_LOW, LEVEL_LOW, LEVEL_MEDIUM],
+            QueryKind::Temporal => [medium, low, low, medium],
             // Entities lead in relational questions.
-            QueryKind::Relational => [LEVEL_MEDIUM, LEVEL_LOW, LEVEL_HIGH, LEVEL_LOW],
+            QueryKind::Relational => [medium, low, high, low],
             // Recency dominates; the rest comes along.
-            QueryKind::Recent => [LEVEL_LOW, LEVEL_LOW, LEVEL_LOW, LEVEL_HIGH],
+            QueryKind::Recent => [low, low, low, high],
             // Looking for a document: semantic and lexical high.
-            QueryKind::Document => [LEVEL_HIGH, LEVEL_HIGH, LEVEL_LOW, LEVEL_LOW],
+            QueryKind::Document => [high, high, low, low],
         };
         Self::normalized(raw)
     }
@@ -169,14 +176,19 @@ impl Default for FusionParams {
     fn default() -> Self {
         Self {
             now_ts: 0,
-            recency_tau_days: DEFAULT_RECENCY_TAU,
-            k: RRF_K,
+            recency_tau_days: recency_tau_days(),
+            k: crate::effective_config::f64_de("datos.rrf_k", RRF_K as f64) as f32,
         }
     }
 }
 
 /// Default tau of the recency signal, in days.
 pub const DEFAULT_RECENCY_TAU: f64 = 30.0;
+
+/// The tau of the recency signal (the knob decides it).
+fn recency_tau_days() -> f64 {
+    crate::effective_config::f64_de("datos.rrf_recency_tau_days", DEFAULT_RECENCY_TAU)
+}
 
 /// Seconds per day, to turn the tau into seconds.
 const SECONDS_PER_DAY: f64 = 86_400.0;

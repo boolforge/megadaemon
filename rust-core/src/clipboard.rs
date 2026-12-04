@@ -64,6 +64,21 @@ pub const MAX_ENTRADAS: usize = 200;
 /// Bytes máximos del historial completo.
 pub const MAX_HISTORIAL_BYTES: usize = 2 * 1024 * 1024;
 
+/// The maximum size of an item (the knob decides it).
+fn max_item_bytes() -> usize {
+    crate::effective_config::u64_de("datos.clipboard_max_item_bytes", MAX_ITEM_BYTES as u64) as usize
+}
+
+/// The entries of the history (the knob decides it).
+fn max_entradas() -> usize {
+    crate::effective_config::u64_de("datos.clipboard_max_entries", MAX_ENTRADAS as u64) as usize
+}
+
+/// The bytes of the whole history (the knob decides it).
+fn max_historial_bytes() -> usize {
+    crate::effective_config::u64_de("datos.clipboard_max_history_bytes", MAX_HISTORIAL_BYTES as u64) as usize
+}
+
 /// Clasificación de un item del portapapeles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tipo {
@@ -310,9 +325,9 @@ pub struct Reglas {
 impl Default for Reglas {
     fn default() -> Self {
         Reglas {
-            max_entradas: MAX_ENTRADAS,
-            max_bytes: MAX_HISTORIAL_BYTES,
-            max_item_bytes: MAX_ITEM_BYTES,
+            max_entradas: max_entradas(),
+            max_bytes: max_historial_bytes(),
+            max_item_bytes: max_item_bytes(),
             persistir_sensibles: false,
         }
     }
@@ -868,7 +883,7 @@ pub fn handle_action(action: &str, body: &Value, state_dir: &str) -> Value {
             if texto.is_empty() {
                 return json!({ "ok": false, "error": "texto_vacio" });
             }
-            if texto.len() > MAX_ITEM_BYTES {
+            if texto.len() > max_item_bytes() {
                 return json!({ "ok": false, "error": "texto_demasiado_largo" });
             }
             let origen = body

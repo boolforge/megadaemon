@@ -687,7 +687,11 @@ fn camino_entre(estado: &Estado, desde: i64, hasta: i64) -> Option<Vec<i64>> {
 fn etiqueta_de(nodo: &Nodo) -> String {
     match &nodo.mensaje {
         Some(m) if !m.rol.is_empty() => {
-            let contenido: String = m.contenido.chars().take(60).collect();
+            let contenido: String = m
+                .contenido
+                .chars()
+                .take(crate::effective_config::u64_de("datos.message_preview_chars", 60) as usize)
+                .collect();
             format!("{}: {}", m.rol, contenido)
         }
         _ => "punto de retorno (fork)".to_string(),

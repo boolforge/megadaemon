@@ -38,6 +38,11 @@ use std::path::{Path, PathBuf};
 /// Carpeta de Drive por defecto (la PRIVADA `megadaemon-backup`).
 pub const CARPETA_POR_DEFECTO: &str = "megadaemon-backup";
 
+/// The folder of Drive where the tube uploads (the knob decides it).
+fn carpeta_por_defecto() -> String {
+    crate::effective_config::string_de("drive.tube_folder", CARPETA_POR_DEFECTO)
+}
+
 /// El ID de la carpeta remota donde se sube (si no se da, se busca por
 /// nombre en la raiz).
 pub fn resolver_carpeta(
@@ -257,11 +262,16 @@ pub fn tubo(
     borrar_local: bool,
     state_dir: Option<&str>,
 ) -> Result<Value, String> {
-    let cid = resolver_carpeta(carpeta.unwrap_or(CARPETA_POR_DEFECTO), folder_id, state_dir)?;
+    let carpeta_defecto = carpeta_por_defecto();
+    let cid = resolver_carpeta(
+        carpeta.as_deref().unwrap_or(carpeta_defecto.as_str()),
+        folder_id,
+        state_dir,
+    )?;
     let sub = subir(ruta, nombre, &cid, state_dir)?;
     let verificado = sub["verificado"].as_bool().unwrap_or(false);
     let mut out = sub.clone();
-    out["carpeta"] = json!(carpeta.unwrap_or(CARPETA_POR_DEFECTO));
+    out["carpeta"] = json!(carpeta.unwrap_or(carpeta_defecto.as_str()));
 
     if borrar_local {
         if verificado {
@@ -337,6 +347,7 @@ pub fn run_cli(args: &[String]) -> i32 {
 /// El trabajo del CLI: devuelve el JSON o el error.
 fn run_cli_res(args: &[String]) -> Result<Value, String> {
     let st = crate::cockpit_server::state_dir();
+    let carpeta_defecto = carpeta_por_defecto();
     let sub = args.first().map(|s| s.as_str()).unwrap_or("");
     let mut carpeta: Option<String> = None;
     let mut folder_id: Option<String> = None;
@@ -366,7 +377,7 @@ fn run_cli_res(args: &[String]) -> Result<Value, String> {
     let res: Result<Value, String> = match sub {
         "listar" | "ls" => {
             let cid = resolver_carpeta(
-                carpeta.as_deref().unwrap_or(CARPETA_POR_DEFECTO),
+                carpeta.as_deref().unwrap_or(carpeta_defecto.as_str()),
                 folder_id.as_deref(),
                 Some(&st),
             )?;
@@ -374,7 +385,7 @@ fn run_cli_res(args: &[String]) -> Result<Value, String> {
         }
         "inventario" | "inv" => {
             let cid = resolver_carpeta(
-                carpeta.as_deref().unwrap_or(CARPETA_POR_DEFECTO),
+                carpeta.as_deref().unwrap_or(carpeta_defecto.as_str()),
                 folder_id.as_deref(),
                 Some(&st),
             )?;
@@ -383,7 +394,7 @@ fn run_cli_res(args: &[String]) -> Result<Value, String> {
         "subir" | "upload" => {
             let ruta = posicionales.first().ok_or("falta la ruta")?;
             let cid = resolver_carpeta(
-                carpeta.as_deref().unwrap_or(CARPETA_POR_DEFECTO),
+                carpeta.as_deref().unwrap_or(carpeta_defecto.as_str()),
                 folder_id.as_deref(),
                 Some(&st),
             )?;

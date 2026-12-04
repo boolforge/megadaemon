@@ -386,9 +386,9 @@ impl Default for ProfilePolicy {
             exclude_patterns: default_exclude_patterns(),
             include_cache: false,
             include_system_blobs: false,
-            max_total_bytes: 0,
-            max_entry_bytes: 0,
-            max_files: 0,
+            max_total_bytes: crate::effective_config::u64_de("backups.policy_max_total_bytes", 0),
+            max_entry_bytes: crate::effective_config::u64_de("backups.policy_max_entry_bytes", 0),
+            max_files: crate::effective_config::u64_de("backups.policy_max_files", 0) as usize,
         }
     }
 }

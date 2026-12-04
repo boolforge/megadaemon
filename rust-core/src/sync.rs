@@ -98,7 +98,11 @@ fn ensure_extractor() -> Result<PathBuf, String> {
 #[cfg(unix)]
 fn permissions_exec() -> std::fs::Permissions {
     use std::os::unix::fs::PermissionsExt;
-    std::fs::Permissions::from_mode(0o755)
+    // MEASURED (2026-12-04): the mode of the extracted script was
+    // hardcoded (0755: it has to be executable), but the owner of the
+    // instance may want another mode.
+    let modo = crate::effective_config::u64_de("datos.sync_extractor_mode", 0o755) as u32;
+    std::fs::Permissions::from_mode(modo)
 }
 
 #[cfg(not(unix))]
@@ -160,10 +164,18 @@ pub fn shell_quote(s: &str) -> String {
     crate::android::sh_quote(s)
 }
 
+/// The Python interpreter of the device (the knob decides it).
+///
+/// MEASURED (2026-12-04): the path of the interpreter was a constant: the
+/// owner of the instance could not change the interpreter of the extractor.
+fn termux_python() -> String {
+    crate::effective_config::string_de("datos.termux_python", "/data/data/com.termux/files/usr/bin/python3")
+}
+
 /// Candidatos a intérprete Python en el dispositivo (Termux primero).
 fn python_candidates() -> Vec<String> {
     let mut v = vec![
-        "/data/data/com.termux/files/usr/bin/python3".to_string(),
+        termux_python(),
         "/data/data/com.termux/files/usr/bin/python".to_string(),
         "python3".to_string(),
         "python".to_string(),
@@ -196,7 +208,11 @@ fn run_extractor(args: &[String]) -> Result<(String, String), String> {
             last_err = format!(
                 "{}: {}",
                 py,
-                stderr.trim().chars().take(400).collect::<String>()
+                stderr
+                    .trim()
+                    .chars()
+                    .take(crate::effective_config::u64_de("datos.sync_stderr_chars", 400) as usize)
+                    .collect::<String>()
             );
             continue;
         }
@@ -541,7 +557,7 @@ fn tokenize(s: &str) -> Vec<String> {
         .map(|c| if c.is_alphanumeric() { c } else { ' ' })
         .collect();
     norm.split_whitespace()
-        .filter(|t| t.len() > 2)
+        .filter(|t| t.len() > crate::effective_config::u64_de("datos.sync_min_token_len", 2) as usize)
         .map(|t| t.to_string())
         .collect()
 }
@@ -578,7 +594,8 @@ pub fn search(query: &str, service: Option<&str>, limit: usize) -> Value {
                 while let Some(p) = hay[idx..].find(t.as_str()) {
                     count += 1;
                     idx += p + t.len();
-                    if count > 50 {
+                    if count > crate::effective_config::u64_de("datos.sync_term_max_hits", 50) as usize
+                    {
                         break;
                     }
                 }
@@ -608,8 +625,13 @@ pub fn search(query: &str, service: Option<&str>, limit: usize) -> Value {
                 .filter_map(|t| lower.find(t.as_str()))
                 .min()
                 .unwrap_or(0);
-            let start = pos.saturating_sub(140);
-            let snippet: String = content.chars().skip(start).take(420).collect();
+            let start = pos
+                .saturating_sub(crate::effective_config::u64_de("datos.sync_context_chars", 140) as usize);
+            let snippet: String = content
+                .chars()
+                .skip(start)
+                .take(crate::effective_config::u64_de("datos.sync_snippet_chars", 420) as usize)
+                .collect();
             hits.push((
                 best,
                 json!({
@@ -626,7 +648,7 @@ pub fn search(query: &str, service: Option<&str>, limit: usize) -> Value {
         }
     }
     hits.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-    let limit = limit.clamp(1, 200);
+    let limit = limit.clamp(1, crate::effective_config::u64_de("datos.sync_search_limit_max", 200) as usize);
     let total = hits.len();
     hits.truncate(limit);
     json!({
@@ -666,7 +688,7 @@ pub fn list_conversations(service: Option<&str>, limit: usize) -> Value {
         tb.partial_cmp(&ta).unwrap_or(std::cmp::Ordering::Equal)
     });
     let total = items.len();
-    items.truncate(limit.clamp(1, 1000));
+    items.truncate(limit.clamp(1, crate::effective_config::u64_de("datos.sync_list_limit_max", 1000) as usize));
     json!({ "ok": true, "total": total, "returned": items.len(), "conversations": items })
 }
 
@@ -709,7 +731,7 @@ pub fn tool_definitions() -> Value {
                 "properties": {
                     "query": { "type": "string" },
                     "service": { "type": "string", "enum": ["chatgpt","claude","gemini","deepseek","kimi","perplexity","mistral","copilot","poe"] },
-                    "limit": { "type": "integer", "default": 20, "maximum": 200 }
+                    "limit": { "type": "integer", "default": crate::effective_config::u64_de("datos.sync_search_default_limit", 20), "maximum": crate::effective_config::u64_de("datos.sync_search_limit_max", 200) }
                 },
                 "required": ["query"]
             }
@@ -738,7 +760,7 @@ pub fn tool_definitions() -> Value {
                 "type": "object",
                 "properties": {
                     "service": { "type": "string" },
-                    "limit": { "type": "integer", "default": 50, "maximum": 1000 }
+                    "limit": { "type": "integer", "default": crate::effective_config::u64_de("datos.sync_list_default_limit", 50), "maximum": crate::effective_config::u64_de("datos.sync_list_limit_max", 1000) }
                 }
             }
         },
@@ -827,7 +849,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 } else {
                     Some(svc.as_str())
                 },
-                if n("limit") == 0 { 20 } else { n("limit") },
+                if n("limit") == 0 {
+                    crate::effective_config::u64_de("datos.sync_search_default_limit", 20) as usize
+                } else {
+                    n("limit")
+                },
             ))
         }
         "conversation_stats" => Some(status()),
@@ -857,7 +883,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 } else {
                     Some(svc.as_str())
                 },
-                if n("limit") == 0 { 50 } else { n("limit") },
+                if n("limit") == 0 {
+                    crate::effective_config::u64_de("datos.sync_list_default_limit", 50) as usize
+                } else {
+                    n("limit")
+                },
             ))
         }
         "sync_web_conversations" => {

@@ -155,9 +155,9 @@ impl Default for BackupPolicy {
             include_data: true,
             include_external: true,
             include_media: false,
-            max_total_bytes: 0,
-            max_entry_bytes: 0,
-            max_packages: 0,
+            max_total_bytes: crate::effective_config::u64_de("backups.policy_max_total_bytes", 0),
+            max_entry_bytes: crate::effective_config::u64_de("backups.policy_max_entry_bytes", 0),
+            max_packages: crate::effective_config::u64_de("backups.policy_max_packages", 0) as usize,
         }
     }
 }
@@ -682,12 +682,17 @@ pub struct CaptureOptions {
     pub compression_level: i32,
 }
 
+/// The size of the chunk of the encrypted container (the knob decides it).
+fn crypto_chunk_size() -> usize {
+    crate::effective_config::u64_de("backups.crypto_chunk_bytes", DEFAULT_CHUNK_SIZE as u64) as usize
+}
+
 impl Default for CaptureOptions {
     fn default() -> Self {
         CaptureOptions {
             passphrase: None,
             kdf: KdfParams::default_params(),
-            chunk_size: DEFAULT_CHUNK_SIZE,
+            chunk_size: crypto_chunk_size(),
             compression_level: 3,
         }
     }

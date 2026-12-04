@@ -128,7 +128,12 @@ fn cookies_via_extractor() -> Vec<(String, String, String, Vec<Value>)> {
     let Some(cmd) = crate::sync::extractor_cmd(&["--cookies"]) else {
         return out;
     };
-    let res = crate::android::root_exec(&cmd, 120_000, 512 * 1024);
+    let res = crate::android::root_exec(
+        &cmd,
+        crate::effective_config::u64_de("conversations.web_harvest_timeout_ms", 120_000),
+        crate::effective_config::u64_de("conversations.web_harvest_max_output_bytes", 512 * 1024)
+            as usize,
+    );
     for line in res.stdout.lines() {
         let Ok(v) = serde_json::from_str::<Value>(line.trim()) else {
             continue;
@@ -175,7 +180,12 @@ fn app_tokens_via_extractor() -> Vec<(String, String, String)> {
     let Some(cmd) = crate::sync::extractor_cmd(&["--harvest"]) else {
         return out;
     };
-    let res = crate::android::root_exec(&cmd, 120_000, 512 * 1024);
+    let res = crate::android::root_exec(
+        &cmd,
+        crate::effective_config::u64_de("conversations.web_harvest_timeout_ms", 120_000),
+        crate::effective_config::u64_de("conversations.web_harvest_max_output_bytes", 512 * 1024)
+            as usize,
+    );
     for line in res.stdout.lines() {
         let Ok(v) = serde_json::from_str::<Value>(line.trim()) else {
             continue;
@@ -248,7 +258,7 @@ pub fn harvest_sessions() -> Value {
         scored.sort_by_key(|(p, _)| *p);
         let cookie = scored
             .into_iter()
-            .take(40)
+            .take(crate::effective_config::u64_de("conversations.web_cookies_max", 40) as usize)
             .map(|(_, c)| c)
             .collect::<Vec<String>>()
             .join("; ");
@@ -376,7 +386,12 @@ fn http_get(url: &str, cookie: &str, bearer: &str, ua: &str) -> (u16, String) {
         ));
     }
     cmd.push_str(&format!(" '{}'", url.replace('\'', "'\''")));
-    let r = crate::android::root_exec(&cmd, 60_000, 8 * 1024 * 1024);
+    let r = crate::android::root_exec(
+        &cmd,
+        crate::effective_config::u64_de("conversations.web_http_timeout_ms", 60_000),
+        crate::effective_config::u64_de("conversations.web_http_max_output_bytes", 8 * 1024 * 1024)
+            as usize,
+    );
     if r.timed_out {
         return (0, "timeout".into());
     }
@@ -393,6 +408,15 @@ fn http_get(url: &str, cookie: &str, bearer: &str, ua: &str) -> (u16, String) {
 
 const UA: &str = "Mozilla/5.0 (Linux; Android 14; SM-G998B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
 
+/// The User-Agent of the web pull (the knob decides it).
+///
+/// MEASURED (2026-12-04): it was a constant of the module, so the owner of
+/// the instance could not change it (some services answer differently to a
+/// different agent).
+fn user_agent() -> String {
+    crate::effective_config::string_de("conversations.user_agent", UA)
+}
+
 /// Pull por API de un servicio. Devuelve (conversaciones, mensaje de error).
 fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>) {
     match service {
@@ -400,12 +424,13 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
             let mut out = vec![];
             let mut offset = 0;
             let mut total = 0i64;
-            while offset < 500 {
+            while offset < crate::effective_config::u64_de("conversations.chatgpt_max_pages", 500) {
                 let url = format!(
-                    "https://chatgpt.com/backend-api/conversations?offset={}&limit=25",
-                    offset
+                    "https://chatgpt.com/backend-api/conversations?offset={}&limit={}",
+                    offset,
+                    crate::effective_config::u64_de("conversations.chatgpt_page_limit", 25)
                 );
-                let (st, body) = http_get(&url, &session.cookie, "", UA);
+                let (st, body) = http_get(&url, &session.cookie, "", user_agent().as_str());
                 if st == 0 {
                     return (vec![], Some(format!("http: {}", body)));
                 }
@@ -433,7 +458,7 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
                         &format!("https://chatgpt.com/backend-api/conversation/{}", id),
                         &session.cookie,
                         "",
-                        UA,
+                        user_agent().as_str(),
                     );
                     let mut msgs = vec![];
                     if st2 == 200 {
@@ -496,7 +521,7 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
                 "https://chat.deepseek.com/api/v0/chat_session_list",
                 &session.cookie,
                 &session.bearer,
-                UA,
+                user_agent().as_str(),
             );
             if st != 200 {
                 return (vec![], Some(format!("HTTP {} en chat_session_list", st)));
@@ -519,7 +544,7 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
                     ),
                     &session.cookie,
                     &session.bearer,
-                    UA,
+                    user_agent().as_str(),
                 );
                 let mut msgs = vec![];
                 if st2 == 200 {
@@ -555,7 +580,7 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
                 "https://www.kimi.com/api/chat/list",
                 &session.cookie,
                 &session.bearer,
-                UA,
+                user_agent().as_str(),
             );
             if st != 200 {
                 return (vec![], Some(format!("HTTP {} en kimi api/chat/list", st)));
@@ -578,7 +603,7 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
                     &format!("https://www.kimi.com/api/chat/{}", id),
                     &session.cookie,
                     &session.bearer,
-                    UA,
+                    user_agent().as_str(),
                 );
                 let mut msgs = vec![];
                 if st2 == 200 {
@@ -611,7 +636,7 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
                 "https://claude.ai/api/organizations",
                 &session.cookie,
                 "",
-                UA,
+                user_agent().as_str(),
             );
             if st != 200 {
                 return (
@@ -630,12 +655,13 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
                 }
                 let (st2, body2) = http_get(
                     &format!(
-                        "https://claude.ai/api/organizations/{}/chat_conversations?limit=100",
-                        oid
+                        "https://claude.ai/api/organizations/{}/chat_conversations?limit={}",
+                        oid,
+                        crate::effective_config::u64_de("conversations.claude_page_limit", 100)
                     ),
                     &session.cookie,
                     "",
-                    UA,
+                    user_agent().as_str(),
                 );
                 if st2 != 200 {
                     continue;
@@ -653,7 +679,7 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
                         ),
                         &session.cookie,
                         "",
-                        UA,
+                        user_agent().as_str(),
                     )
     ;
                     let mut msgs = vec![];
@@ -689,7 +715,7 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
                 "https://gemini.google.com/app/api/rpc",
                 &session.cookie,
                 "",
-                UA,
+                user_agent().as_str(),
             );
             if st != 200 {
                 return (
@@ -920,7 +946,12 @@ pub fn ingest_export(path: &str) -> Value {
         "head -c 2000000 {} | base64 -w 0",
         crate::android::sh_quote(path)
     );
-    let r = crate::android::root_exec(&cmd, 120_000, 4 * 1024 * 1024);
+    let r = crate::android::root_exec(
+        &cmd,
+        crate::effective_config::u64_de("conversations.web_export_timeout_ms", 120_000),
+        crate::effective_config::u64_de("conversations.web_export_max_output_bytes", 4 * 1024 * 1024)
+            as usize,
+    );
     if r.stdout.trim().is_empty() {
         return json!({ "ok": false, "error": "empty", "hint": r.stderr });
     }
@@ -930,7 +961,10 @@ pub fn ingest_export(path: &str) -> Value {
             return json!({ "ok": false, "error": "decode", "hint": "invalid base64" });
         }
     };
-    let head: String = decoded.chars().take(4000).collect();
+    let head: String = decoded
+        .chars()
+        .take(crate::effective_config::u64_de("conversations.export_head_chars", 4000) as usize)
+        .collect();
     let name = Path::new(path)
         .file_name()
         .and_then(|n| n.to_str())
@@ -939,7 +973,10 @@ pub fn ingest_export(path: &str) -> Value {
         return json!({
             "ok": false, "error": "unknown_format",
             "hint": "it does not look like a ChatGPT, Anthropic or Takeout export",
-            "head": head.chars().take(200).collect::<String>(),
+            "head": head
+                .chars()
+                .take(crate::effective_config::u64_de("conversations.export_head_report_chars", 200) as usize)
+                .collect::<String>(),
         });
     };
     let convs = parse_export(&decoded, format);

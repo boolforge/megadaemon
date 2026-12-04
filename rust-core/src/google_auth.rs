@@ -43,6 +43,21 @@ pub const LEGACY_CREDENTIALS: &str = DEFAULT_CREDENTIALS;
 /// Margen: se refresca antes de que caduque.
 const RENEW_MARGIN_SECS: u64 = 60;
 
+/// The margin: the token is renewed BEFORE it expires (the knob decides).
+fn renew_margin_secs() -> u64 {
+    crate::effective_config::u64_de("datos.token_renew_margin_s", RENEW_MARGIN_SECS)
+}
+
+/// The configuration of rclone where a token can be found (the knob decides).
+fn rclone_conf_path() -> String {
+    crate::effective_config::string_de("datos.rclone_conf_path", "/data/local/tmp/rc/rclone.conf")
+}
+
+/// How long the token of rclone is valid (the knob decides).
+fn rclone_ttl_secs() -> u64 {
+    crate::effective_config::u64_de("datos.token_rclone_ttl_s", 1800)
+}
+
 /// Token de acceso con su caducidad.
 #[derive(Debug, Clone)]
 pub struct GoogleToken {
@@ -100,9 +115,19 @@ static FALLO: Mutex<Option<FalloDeRenovacion>> = Mutex::new(None);
 const BACKOFF: [u64; 5] = [60, 120, 300, 900, 3600];
 
 /// Segundos que se espera antes de volver a intentar (con tope de 1 hora).
+///
+/// MEASURED (2026-12-04): the backoff was an array of constants: the owner
+/// of the instance could not tune how long the daemon waits between two
+/// attempts of the renewal.
 fn espera_reintento(intentos: u32) -> u64 {
     let i = (intentos.saturating_sub(1) as usize).min(BACKOFF.len() - 1);
-    BACKOFF[i]
+    match i {
+        0 => crate::effective_config::u64_de("datos.token_backoff_1_s", BACKOFF[0]),
+        1 => crate::effective_config::u64_de("datos.token_backoff_2_s", BACKOFF[1]),
+        2 => crate::effective_config::u64_de("datos.token_backoff_3_s", BACKOFF[2]),
+        3 => crate::effective_config::u64_de("datos.token_backoff_4_s", BACKOFF[3]),
+        _ => crate::effective_config::u64_de("datos.token_backoff_5_s", BACKOFF[4]),
+    }
 }
 
 /// ¿Toca llamar a la API?
@@ -174,8 +199,12 @@ fn urlencode(s: &str) -> String {
 /// Agente HTTP de ureq con tiempos acotados (nada de esperas infinitas).
 fn agent() -> ureq::Agent {
     let cfg = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(60)))
-        .timeout_connect(Some(Duration::from_secs(15)))
+        .timeout_global(Some(Duration::from_secs(
+            crate::effective_config::u64_de("datos.token_http_timeout_s", 60),
+        )))
+        .timeout_connect(Some(Duration::from_secs(
+            crate::effective_config::u64_de("datos.token_connect_timeout_s", 15),
+        )))
         .http_status_as_error(false)
         .build();
     ureq::Agent::new_with_config(cfg)
@@ -238,13 +267,13 @@ pub fn refresh_from_file(path: &Path) -> Result<GoogleToken, String> {
     Ok(GoogleToken {
         access_token: token.to_string(),
         expires_at: Instant::now()
-            + Duration::from_secs(expires_in.saturating_sub(RENEW_MARGIN_SECS)),
+            + Duration::from_secs(expires_in.saturating_sub(renew_margin_secs())),
     })
 }
 
 /// Lee un `access_token` vigente desde `rclone.conf` si no existe `gdrive_credentials.json`.
 fn fallback_rclone_token() -> Option<GoogleToken> {
-    let raw = std::fs::read_to_string("/data/local/tmp/rc/rclone.conf").ok()?;
+    let raw = std::fs::read_to_string(rclone_conf_path()).ok()?;
     for line in raw.lines() {
         let trimmed = line.trim();
         if let Some(rest) = trimmed.strip_prefix("token") {
@@ -255,7 +284,7 @@ fn fallback_rclone_token() -> Option<GoogleToken> {
                         if !tok.is_empty() {
                             return Some(GoogleToken {
                                 access_token: tok.to_string(),
-                                expires_at: Instant::now() + Duration::from_secs(1800),
+                                expires_at: Instant::now() + Duration::from_secs(rclone_ttl_secs()),
                             });
                         }
                     }
@@ -561,7 +590,8 @@ pub fn refresh_with_oauth2(
     let secs = tok.expires_in().map(|d| d.as_secs()).unwrap_or(3600);
     Ok(GoogleToken {
         access_token: tok.access_token().secret().to_string(),
-        expires_at: Instant::now() + Duration::from_secs(secs.saturating_sub(RENEW_MARGIN_SECS)),
+        expires_at: Instant::now()
+            + Duration::from_secs(secs.saturating_sub(renew_margin_secs())),
     })
 }
 

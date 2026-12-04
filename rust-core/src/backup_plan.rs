@@ -62,6 +62,16 @@ pub const MAX_PLANNED_PACKAGES: usize = 200;
 /// Tope de patrones de exclusión que se aceptan de una propuesta.
 pub const MAX_PLANNED_PATTERNS: usize = 64;
 
+/// The cap of the packages of a plan (the knob decides it).
+fn max_planned_packages() -> usize {
+    crate::effective_config::u64_de("backups.max_planned_packages", MAX_PLANNED_PACKAGES as u64) as usize
+}
+
+/// The cap of the patterns of a plan (the knob decides it).
+fn max_planned_patterns() -> usize {
+    crate::effective_config::u64_de("backups.max_planned_patterns", MAX_PLANNED_PATTERNS as u64) as usize
+}
+
 // ========================================================================= //
 // 1. La propuesta (lo que pide la IA)
 // ========================================================================= //
@@ -205,10 +215,11 @@ pub fn validate(
             }
             continue;
         }
-        if packages.len() >= MAX_PLANNED_PACKAGES {
+        let max_paquetes = max_planned_packages();
+        if packages.len() >= max_paquetes {
             rejections.push(Rejection {
                 what: p.to_string(),
-                reason: format!("se pasó el tope de {MAX_PLANNED_PACKAGES} paquetes del plan"),
+                reason: format!("se pasó el tope de {max_paquetes} paquetes del plan"),
             });
             continue;
         }
@@ -249,10 +260,11 @@ pub fn validate(
             });
             continue;
         }
-        if exclude_patterns.len() >= MAX_PLANNED_PATTERNS {
+        let max_patrones = max_planned_patterns();
+        if exclude_patterns.len() >= max_patrones {
             rejections.push(Rejection {
                 what: pat.to_string(),
-                reason: format!("se pasó el tope de {MAX_PLANNED_PATTERNS} patrones del plan"),
+                reason: format!("se pasó el tope de {max_patrones} patrones del plan"),
             });
             continue;
         }

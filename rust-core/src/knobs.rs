@@ -235,6 +235,10 @@ pub fn todas() -> Vec<&'static Knob> {
     v.extend(crate::effective_config::protocolos::KNOBS.iter());
     v.extend(crate::effective_config::cuota::KNOBS.iter());
     v.extend(crate::effective_config::tunel::KNOBS.iter());
+    v.extend(crate::effective_config::datos::KNOBS.iter());
+    v.extend(crate::effective_config::backups::KNOBS.iter());
+    v.extend(crate::effective_config::conversations::KNOBS.iter());
+    v.extend(crate::effective_config::drive::KNOBS.iter());
     v
 }
 

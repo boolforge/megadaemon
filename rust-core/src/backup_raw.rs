@@ -510,11 +510,16 @@ pub struct RawOptions {
     pub label: String,
 }
 
+/// The size of the chunk of the streaming upload (the knob decides it).
+fn stream_chunk_bytes() -> u64 {
+    crate::effective_config::u64_de("backups.stream_chunk_bytes", crate::backup_stream::DEFAULT_CHUNK_BYTES)
+}
+
 impl Default for RawOptions {
     fn default() -> Self {
         RawOptions {
             device: String::new(),
-            chunk_bytes: crate::backup_stream::DEFAULT_CHUNK_BYTES,
+            chunk_bytes: stream_chunk_bytes(),
             max_bytes: 0,
             label: "raw".to_string(),
         }

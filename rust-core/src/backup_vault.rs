@@ -945,7 +945,23 @@ fn normalize_rel(rel: &str) -> Result<String, String> {
 ///
 /// Devuelve el manifiesto resultante.
 pub fn seal(dir: &str, out: &str, passphrase: &str) -> Result<VaultManifest, String> {
-    seal_with_iterations(dir, out, passphrase, PBKDF2_ITERATIONS)
+    seal_with_iterations(
+        dir,
+        out,
+        passphrase,
+        crate::effective_config::u64_de("backups.vault_pbkdf2_iterations", PBKDF2_ITERATIONS as u64)
+            as u32,
+    )
+}
+
+/// The size of the chunk of the vault (the knob decides it).
+fn chunk_size() -> usize {
+    crate::effective_config::u64_de("backups.vault_chunk_bytes", CHUNK_SIZE as u64).max(1) as usize
+}
+
+/// From this size the upload of the vault to Drive is resumable (the knob).
+fn resumable_threshold() -> u64 {
+    crate::effective_config::u64_de("backups.vault_resumable_threshold", DRIVE_RESUMABLE_THRESHOLD)
 }
 
 /// Igual que [`seal`] pero con un número de iteraciones de PBKDF2 explícito
@@ -1007,7 +1023,7 @@ pub fn seal_with_iterations(
         let mut idx: usize = 0;
         let mut off: usize = 0;
         loop {
-            let end = std::cmp::min(off + CHUNK_SIZE, data.len());
+            let end = std::cmp::min(off + chunk_size(), data.len());
             let chunk = &data[off..end];
             let nonce = derive_nonce(nonce_key, &vault_id, rel.as_bytes(), idx);
             let aad = build_aad(rel.as_bytes(), idx);
@@ -1378,7 +1394,7 @@ pub fn drive_upload_plan(manifest: &VaultManifest, target_dir: &str) -> Vec<Driv
             target_path: format!("{}/{}", base, e.rel_path),
             size_bytes: e.cipher_len,
             order: i,
-            resumable: e.cipher_len >= DRIVE_RESUMABLE_THRESHOLD,
+            resumable: e.cipher_len >= resumable_threshold(),
         })
         .collect()
 }
@@ -1555,7 +1571,7 @@ pub fn seal_dir_streaming(
         let chunks = if size == 0 {
             1
         } else {
-            (size + CHUNK_SIZE as u64 - 1) / CHUNK_SIZE as u64
+            (size + chunk_size() as u64 - 1) / chunk_size() as u64
         };
         metas.push(Meta {
             rel: rel.clone(),
@@ -1624,7 +1640,7 @@ pub fn seal_dir_streaming(
         let mut idx: usize = 0;
         let mut off: u64 = 0;
         loop {
-            let want = std::cmp::min(CHUNK_SIZE as u64, m.size.saturating_sub(off)) as usize;
+            let want = std::cmp::min(chunk_size() as u64, m.size.saturating_sub(off)) as usize;
             let mut buf = vec![0u8; want];
             if want > 0 {
                 src.seek(SeekFrom::Start(off))

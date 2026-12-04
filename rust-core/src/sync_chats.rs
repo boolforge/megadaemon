@@ -1302,7 +1302,7 @@ fn telegram_from_conn(
         ident(&messages_table),
         where_clause,
         order_expr,
-        limit.clamp(1, 20_000)
+        limit.clamp(1, crate::effective_config::u64_de("conversations.telegram_limit_max", 20_000) as usize)
     );
 
     let mut rows_raw: Vec<(
@@ -1615,7 +1615,7 @@ fn rows_as_json(conn: &Connection, table: &str, limit: usize) -> Vec<Value> {
     let sql = format!(
         "SELECT * FROM {} LIMIT {}",
         ident(table),
-        limit.clamp(1, 5000)
+        limit.clamp(1, crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize)
     );
     let Ok(mut st) = conn.prepare(&sql) else {
         return vec![];
@@ -1631,13 +1631,13 @@ fn rows_as_json(conn: &Connection, table: &str, limit: usize) -> Vec<Value> {
                 Ok(rusqlite::types::ValueRef::Text(t)) => {
                     json!(String::from_utf8_lossy(t)
                         .chars()
-                        .take(2000)
+                        .take(message_text_chars())
                         .collect::<String>())
                 }
                 Ok(rusqlite::types::ValueRef::Blob(b)) => {
                     json!(String::from_utf8_lossy(b)
                         .chars()
-                        .take(2000)
+                        .take(message_text_chars())
                         .collect::<String>())
                 }
                 Err(_) => Value::Null,
@@ -1833,7 +1833,10 @@ pub fn parse_discord_export(text: &str, cursor: &Cursor, limit: usize) -> Adapte
         .unwrap_or_default();
     let mut conversations: Vec<Conversation> = vec![];
     let mut total = 0usize;
-    for ch in channels.iter().take(limit.clamp(1, 5000)) {
+    for ch in channels
+        .iter()
+        .take(limit.clamp(1, crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize))
+    {
         let id = ch.get("id").and_then(|v| v.as_str()).unwrap_or("");
         if id.is_empty() {
             continue;
@@ -2041,7 +2044,10 @@ pub fn parse_grok_export(text: &str, cursor: &Cursor, limit: usize) -> AdapterRe
         .unwrap_or_default();
     let mut out: Vec<Conversation> = vec![];
     let mut total = 0usize;
-    for c in convs.iter().take(limit.clamp(1, 5000)) {
+    for c in convs
+        .iter()
+        .take(limit.clamp(1, crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize))
+    {
         let id = c
             .get("id")
             .or_else(|| c.get("conversation_id"))
@@ -2254,7 +2260,12 @@ fn run_extractor(service: &str) -> Result<Vec<Value>, String> {
 
 /// Ejecuta una orden como root en el dispositivo.
 fn device_shell(cmd: &str, timeout_ms: u64) -> crate::android::ExecResult {
-    crate::android::root_exec(cmd, timeout_ms, 4 * 1024 * 1024)
+    crate::android::root_exec(
+        cmd,
+        timeout_ms,
+        crate::effective_config::u64_de("conversations.shell_max_output_bytes", 4 * 1024 * 1024)
+            as usize,
+    )
 }
 
 /// Lee un fichero del dispositivo (binario) a través de `root_exec`.
@@ -2267,7 +2278,7 @@ fn device_read_bytes(path: &str, max_bytes: usize) -> Result<Vec<u8>, String> {
     let quoted = crate::android::sh_quote(path);
     let stat = device_shell(
         &format!("stat -c %s {} 2>/dev/null || echo 0", quoted),
-        30_000,
+        crate::effective_config::u64_de("conversations.device_read_timeout_ms", 30_000),
     );
     let size: usize = stat.stdout.trim().parse().unwrap_or(0);
     if size == 0 {
@@ -2276,19 +2287,23 @@ fn device_read_bytes(path: &str, max_bytes: usize) -> Result<Vec<u8>, String> {
             path
         ));
     }
-    const CHUNK: usize = 4 * 1024 * 1024;
+    let chunk = crate::effective_config::u64_de("conversations.device_read_chunk_bytes", 4 * 1024 * 1024)
+        as usize;
     let total = size.min(max_bytes);
     let mut out: Vec<u8> = Vec::with_capacity(total.min(8 * 1024 * 1024));
     let mut offset = 0usize;
     while offset < total {
-        let want = CHUNK.min(total - offset);
+        let want = chunk.min(total - offset);
         let cmd = format!(
             "tail -c +{} {} | head -c {} | base64 -w 0",
             offset + 1,
             quoted,
             want
         );
-        let r = device_shell(&cmd, 120_000);
+        let r = device_shell(
+            &cmd,
+            crate::effective_config::u64_de("conversations.device_read_chunk_timeout_ms", 120_000),
+        );
         if r.timed_out {
             return Err(format!("timeout leyendo {}", path));
         }
@@ -2424,9 +2439,39 @@ const SIGNAL_DB_DIR: &str = "/data/data/org.thoughtcrime.securesms/app_database"
 const GROK_PACKAGE: &str = "ai.x.grok";
 const UA: &str = "Mozilla/5.0 (Linux; Android 14; SM-G998B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
 
+/// The directory of the databases of Telegram (the knob decides it).
+fn telegram_db_dir() -> String {
+    crate::effective_config::string_de("conversations.telegram_db_dir", TELEGRAM_DB_DIR)
+}
+
+/// The directory of the databases of WhatsApp (the knob decides it).
+fn whatsapp_db_dir() -> String {
+    crate::effective_config::string_de("conversations.whatsapp_db_dir", WHATSAPP_DB_DIR)
+}
+
+/// The directory of the databases of WhatsApp Business (the knob decides it).
+fn whatsapp_w4b_db_dir() -> String {
+    crate::effective_config::string_de("conversations.whatsapp_w4b_db_dir", WHATSAPP_W4B_DB_DIR)
+}
+
+/// The directory of the database of Signal (the knob decides it).
+fn signal_db_dir() -> String {
+    crate::effective_config::string_de("conversations.signal_db_dir", SIGNAL_DB_DIR)
+}
+
+/// The characters of the body of a message that are kept (the knob decides).
+fn message_text_chars() -> usize {
+    crate::effective_config::u64_de("conversations.message_text_chars", 2000) as usize
+}
+
+/// The User-Agent of the pull of the device (the knob decides it).
+fn user_agent() -> String {
+    crate::effective_config::string_de("conversations.user_agent", UA)
+}
+
 /// Pull de Telegram (BD local sin cifrar).
 pub fn pull_telegram(cursor: &Cursor, limit: usize) -> AdapterReport {
-    let files = device_list_dir(TELEGRAM_DB_DIR);
+    let files = device_list_dir(&telegram_db_dir());
     if files.is_empty() {
         return AdapterReport::sin_acceso(
             "telegram",
@@ -2485,8 +2530,8 @@ pub fn pull_whatsapp(cursor: &Cursor, limit: usize) -> AdapterReport {
 
     // 1) wa.db (metadatos, sin cifrar).
     let wa_candidates = [
-        format!("{}/wa.db", WHATSAPP_DB_DIR),
-        format!("{}/wa.db", WHATSAPP_W4B_DB_DIR),
+        format!("{}/wa.db", whatsapp_db_dir()),
+        format!("{}/wa.db", whatsapp_w4b_db_dir()),
     ];
     if let Some(wa) = device_find_first(&wa_candidates) {
         if let Ok(bytes) = device_read_bytes(&wa, 32 * 1024 * 1024) {
@@ -2502,10 +2547,10 @@ pub fn pull_whatsapp(cursor: &Cursor, limit: usize) -> AdapterReport {
 
     // 2) msgstore.db: cifrado (SQLCipher) → estado honesto, sin mensajes.
     let msg_candidates = [
-        format!("{}/msgstore.db", WHATSAPP_DB_DIR),
-        format!("{}/msgstore.db.crypt15", WHATSAPP_DB_DIR),
-        format!("{}/msgstore.db", WHATSAPP_W4B_DB_DIR),
-        format!("{}/msgstore.db.crypt15", WHATSAPP_W4B_DB_DIR),
+        format!("{}/msgstore.db", whatsapp_db_dir()),
+        format!("{}/msgstore.db.crypt15", whatsapp_db_dir()),
+        format!("{}/msgstore.db", whatsapp_w4b_db_dir()),
+        format!("{}/msgstore.db.crypt15", whatsapp_w4b_db_dir()),
     ];
     if let Some(msg) = device_find_first(&msg_candidates) {
         match device_read_bytes(&msg, 4 * 1024 * 1024) {
@@ -2559,7 +2604,7 @@ pub fn pull_signal(cursor: &Cursor, _limit: usize) -> AdapterReport {
     };
 
     // 1) El almacén: cifrado (se comprueba la cabecera, no se descifra).
-    let files = device_list_dir(SIGNAL_DB_DIR);
+    let files = device_list_dir(&signal_db_dir());
     for f in files.iter().take(4) {
         if !f.ends_with(".db") {
             continue;
@@ -2621,7 +2666,10 @@ pub fn pull_discord(cursor: &Cursor, limit: usize) -> AdapterReport {
 
     let (status, body) = device_curl(
         &discord_channels_url(),
-        &[("Authorization", token.as_str()), ("User-Agent", UA)],
+        &[
+            ("Authorization", token.as_str()),
+            ("User-Agent", user_agent().as_str()),
+        ],
     );
     if status != 200 {
         merged.status = "sin_acceso".to_string();
@@ -2656,7 +2704,10 @@ pub fn pull_discord(cursor: &Cursor, limit: usize) -> AdapterReport {
             .to_string();
         let (st, body2) = device_curl(
             &discord_messages_url(id, &cursor.last_id),
-            &[("Authorization", token.as_str()), ("User-Agent", UA)],
+            &[
+            ("Authorization", token.as_str()),
+            ("User-Agent", user_agent().as_str()),
+        ],
         );
         if st != 200 {
             merged
@@ -2701,7 +2752,10 @@ pub fn pull_grok(cursor: &Cursor, limit: usize) -> AdapterReport {
     // NO VERIFICADO: endpoint interno de grok.com (ver catálogo).
     let (status, body) = device_curl(
         GROK_ENDPOINTS[0].1,
-        &[("Cookie", cookie.as_str()), ("User-Agent", UA)],
+        &[
+            ("Cookie", cookie.as_str()),
+            ("User-Agent", user_agent().as_str()),
+        ],
     );
     if status != 200 {
         merged.status = "sin_acceso".to_string();
@@ -2808,7 +2862,10 @@ pub fn pull_grok(cursor: &Cursor, limit: usize) -> AdapterReport {
 /// Es el mismo criterio que `sync_web.rs`: sólo valen las cookies **en
 /// claro**; las cifradas por el AndroidKeyStore necesitan el hook de Frida.
 fn grok_session_cookie() -> Option<String> {
-    let db_path = format!("/{}/app_webview/Default/Cookies", GROK_PACKAGE);
+    let db_path = format!(
+        "/{}/app_webview/Default/Cookies",
+        crate::effective_config::string_de("conversations.grok_package", GROK_PACKAGE)
+    );
     let bytes = device_read_bytes(&db_path, 16 * 1024 * 1024).ok()?;
     let path = temp_db_file(&bytes, "grok_cookies").ok()?;
     let out = chromium_cookies(&path);

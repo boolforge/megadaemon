@@ -437,7 +437,13 @@ pub fn sincronizar() -> Result<Value, String> {
 
     let state = crate::cockpit_server::state_dir();
     let mut t = Tablon::abrir(&state).map_err(|e| format!("abrir el tablón: {e}"))?;
-    let carpeta = crate::drive_native::ensure_folder(SUBCARPETA, CARPETA_BACKUP, Some(&state))?;
+    // MEASURED (2026-12-04): the folder of the board was a constant of
+    // the module: the owner could not move it.
+    let carpeta = crate::drive_native::ensure_folder(
+        &crate::effective_config::string_de("drive.board_subfolder", SUBCARPETA),
+        &crate::effective_config::string_de("drive.board_folder_id", CARPETA_BACKUP),
+        Some(&state),
+    )?;
 
     // 0) Los latidos son el estado VIVO de un nodo: de cada nodo sólo vale
     //    el último.  MEDIDO (2026-12-03): 1066 de las 1067 cartas del

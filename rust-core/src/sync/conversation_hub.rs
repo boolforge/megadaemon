@@ -52,6 +52,16 @@ const MAX_MESSAGES_PER_CONVERSATION: usize = 2000;
 /// The maximum size of an export file read from disk (bytes).
 const MAX_EXPORT_BYTES: usize = 64 * 1024 * 1024;
 
+/// The messages that are kept per conversation (the knob decides it).
+fn max_messages() -> usize {
+    crate::effective_config::u64_de("conversations.max_messages", MAX_MESSAGES_PER_CONVERSATION as u64) as usize
+}
+
+/// The size of the exports that are read from disk (the knob decides it).
+fn max_export_bytes() -> usize {
+    crate::effective_config::u64_de("conversations.max_export_bytes", MAX_EXPORT_BYTES as u64) as usize
+}
+
 /// One source of conversations the hub can import from.
 #[derive(Clone, Copy, Debug)]
 pub struct SourceSpec {
@@ -193,7 +203,8 @@ impl Default for Options {
     fn default() -> Self {
         Options {
             sources: None,
-            max_per_source: 200,
+            max_per_source: crate::effective_config::u64_de("conversations.max_per_source", 200)
+                as usize,
             include_network: false,
         }
     }
@@ -531,11 +542,14 @@ fn collect_exports(max: usize) -> SourceResult {
                 .file_name()
                 .map(|n| n.to_string_lossy().to_string())
                 .unwrap_or_default();
-            let Ok(text) = read_text_capped(&path, MAX_EXPORT_BYTES) else {
+            let Ok(text) = read_text_capped(&path, max_export_bytes()) else {
                 notes.push(format!("{name}: it could not be read"));
                 continue;
             };
-            let head: String = text.chars().take(4000).collect();
+            let head: String = text
+                .chars()
+                .take(crate::effective_config::u64_de("conversations.export_head_chars", 4000) as usize)
+                .collect();
             match crate::sync_web::detect_export_format(&name, &head) {
                 Some(format) => {
                     for c in crate::sync_web::parse_export(&text, format) {
@@ -580,7 +594,7 @@ fn collect_drive(max: usize) -> SourceResult {
             break;
         }
         let path = format!("{}/{}", folder.trim_end_matches('/'), entry.name);
-        let bytes = match crate::drive_vfs::read_file_bytes(&path, MAX_EXPORT_BYTES, None) {
+        let bytes = match crate::drive_vfs::read_file_bytes(&path, max_export_bytes(), None) {
             Ok(b) => b,
             Err(e) => {
                 notes.push(format!("{}: {e}", entry.name));
@@ -588,7 +602,10 @@ fn collect_drive(max: usize) -> SourceResult {
             }
         };
         let text = String::from_utf8_lossy(&bytes).to_string();
-        let head: String = text.chars().take(4000).collect();
+        let head: String = text
+            .chars()
+            .take(crate::effective_config::u64_de("conversations.export_head_chars", 4000) as usize)
+            .collect();
         match crate::sync_web::detect_export_format(&entry.name, &head) {
             Some(format) => {
                 for c in crate::sync_web::parse_export(&text, format) {
@@ -655,7 +672,7 @@ fn read_transcript(path: &Path) -> Vec<HubMessage> {
             kind: "text".to_string(),
             verified: true,
         });
-        if out.len() >= MAX_MESSAGES_PER_CONVERSATION {
+        if out.len() >= max_messages() {
             break;
         }
     }

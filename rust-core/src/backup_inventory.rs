@@ -1548,6 +1548,11 @@ pub struct ExportOptions {
     pub state_dir: Option<String>,
 }
 
+/// The size of the chunk of the inventory (the knob decides it).
+fn inventory_chunk_size() -> usize {
+    crate::effective_config::u64_de("backups.inventory_chunk_bytes", INVENTORY_CHUNK_SIZE as u64) as usize
+}
+
 impl Default for ExportOptions {
     fn default() -> Self {
         ExportOptions {
@@ -1555,7 +1560,7 @@ impl Default for ExportOptions {
             out_dir: PathBuf::from("/data/local/tmp/megadaemon/inventory"),
             passphrase: None,
             key_out: None,
-            chunk_size: INVENTORY_CHUNK_SIZE,
+            chunk_size: inventory_chunk_size(),
             compress: true,
             upload: false,
             folder_id: String::new(),

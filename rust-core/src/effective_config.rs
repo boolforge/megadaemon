@@ -431,8 +431,92 @@ fn seccion_sistema() -> Value {
 /// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
 /// section is filled with the tunables of its modules; every knob is
 /// read by the code that uses it.
-fn seccion_datos() -> Value {
-    json!({})
+crate::seccion_knobs! {
+    seccion_datos, mod datos {
+        /// MEASURED (2026-12-04): the stderr of the extractor is only the
+        /// last thing that failed (it is not a log): it is trimmed to this
+        /// many characters.
+        sync_stderr_chars: u64 = 400, rango 0..=100000000;
+        /// The snippet of a search hit: the characters of the message that
+        /// are shown around the match.
+        sync_snippet_chars: u64 = 420, rango 0..=100000000;
+        /// The characters of context BEFORE the first match of the snippet.
+        sync_context_chars: u64 = 140, rango 0..=100000000;
+        /// The occurrences of ONE term that are counted per message (the
+        /// score stops counting after this many).
+        sync_term_max_hits: u64 = 50, rango 0..=1000000;
+        /// The tokens shorter than this are not indexed.
+        sync_min_token_len: u64 = 2, rango 0..=1000000;
+        /// The maximum number of hits a search returns.
+        sync_search_limit_max: u64 = 200, rango 0..=1000000;
+        /// The maximum number of conversations a list returns.
+        sync_list_limit_max: u64 = 1000, rango 0..=1000000;
+        /// The default number of hits of the search tool.
+        sync_search_default_limit: u64 = 20, rango 0..=1000000;
+        /// The default number of conversations of the list tool.
+        sync_list_default_limit: u64 = 50, rango 0..=1000000;
+        /// The mode of the extracted script (0755: it has to be executable).
+        sync_extractor_mode: u64 = 493, rango 0..=1000000;
+        /// The interpreter of the device (Termux comes first).
+        termux_python: str = "/data/data/com.termux/files/usr/bin/python3";
+        /// The margin: the access token is renewed BEFORE it expires.
+        token_renew_margin_s: u64 = 60, rango 0..=86400;
+        /// The backoff of the renewal, per consecutive attempt (seconds).
+        token_backoff_1_s: u64 = 60, rango 0..=86400;
+        /// Segundos que se espera antes de volver a intentar (con tope de 1 hora).
+        ///
+        /// MEASURED (2026-12-04): the backoff was an array of constants: the owner
+        /// of the instance could not tune how long the daemon waits between two
+        /// attempts of the renewal.
+        token_backoff_2_s: u64 = 120, rango 0..=86400;
+        /// Segundos que se espera antes de volver a intentar (con tope de 1 hora).
+        ///
+        /// MEASURED (2026-12-04): the backoff was an array of constants: the owner
+        /// of the instance could not tune how long the daemon waits between two
+        /// attempts of the renewal.
+        token_backoff_3_s: u64 = 300, rango 0..=86400;
+        /// Segundos que se espera antes de volver a intentar (con tope de 1 hora).
+        ///
+        /// MEASURED (2026-12-04): the backoff was an array of constants: the owner
+        /// of the instance could not tune how long the daemon waits between two
+        /// attempts of the renewal.
+        token_backoff_4_s: u64 = 900, rango 0..=86400;
+        /// Segundos que se espera antes de volver a intentar (con tope de 1 hora).
+        ///
+        /// MEASURED (2026-12-04): the backoff was an array of constants: the owner
+        /// of the instance could not tune how long the daemon waits between two
+        /// attempts of the renewal.
+        token_backoff_5_s: u64 = 3600, rango 0..=86400;
+        /// The timeouts of the HTTP client of the OAuth.
+        token_http_timeout_s: u64 = 60, rango 0..=86400;
+        /// Agente HTTP de ureq con tiempos acotados (nada de esperas infinitas).
+        token_connect_timeout_s: u64 = 15, rango 0..=86400;
+        /// The token read from the configuration of rclone is valid this
+        /// long (the API does not give its expiry).
+        token_rclone_ttl_s: u64 = 1800, rango 0..=86400;
+        /// The configuration of rclone where a token can be found.
+        rclone_conf_path: str = "/data/local/tmp/rc/rclone.conf";
+        /// The cooldown between two verifications of the credentials.
+        credential_cooldown_s: u64 = 300, rango 0..=86400;
+        /// The maximum size of ONE item of the clipboard.
+        clipboard_max_item_bytes: u64 = 65536, rango 0..=1073741824;
+        /// The number of items of the history of the clipboard.
+        clipboard_max_entries: u64 = 200, rango 0..=1000000;
+        /// The maximum size of the WHOLE history of the clipboard.
+        clipboard_max_history_bytes: u64 = 2097152, rango 0..=1073741824;
+        /// The characters of the preview of a message of the tree.
+        message_preview_chars: u64 = 60, rango 0..=100000000;
+        /// The constant "k" of the reciprocal rank fusion.
+        rrf_k: f64 = 60.0, rango 0.0..=10000.0;
+        /// The weight levels of the channels of the fusion.
+        rrf_level_high: f64 = 0.35, rango 0.0..=1.0;
+        /// Weight of a result of medium relevance in the RRF fusion.
+        rrf_level_medium: f64 = 0.2, rango 0.0..=1.0;
+        /// Weight of a result of low relevance in the RRF fusion.
+        rrf_level_low: f64 = 0.08, rango 0.0..=1.0;
+        /// The tau of the recency signal of the fusion (days).
+        rrf_recency_tau_days: f64 = 30.0, rango 0.0..=10000.0;
+    }
 }
 
 /// The factory values of the section `backups`.
@@ -440,8 +524,66 @@ fn seccion_datos() -> Value {
 /// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
 /// section is filled with the tunables of its modules; every knob is
 /// read by the code that uses it.
-fn seccion_backups() -> Value {
-    json!({})
+crate::seccion_knobs! {
+    seccion_backups, mod backups {
+        /// The default size of a segment of the container of an app.
+        segment_bytes: u64 = 16777216, rango 0..=1073741824;
+        /// The cap of the size of a segment: the peak of RAM is three copies
+        /// of it (with more, the OOM killer takes the daemon down).
+        max_segment_bytes: u64 = 33554432, rango 0..=1073741824;
+        /// The minimum granularity that Drive requires in a resumable upload.
+        min_segment_bytes: u64 = 262144, rango 0..=1073741824;
+        /// The cap of the segments IN FLIGHT (the bounded queue of the
+        /// pipeline) and its floor.
+        max_inflight_segments: u64 = 8, rango 0..=1000000;
+        /// Creates the consumer (it does not start the threads yet).
+        min_inflight_segments: u64 = 4, rango 0..=1000000;
+        /// The depth of the tree of the data of an app that is measured.
+        max_depth: u64 = 8, rango 0..=1000000;
+        /// The number of files between two pauses of the governor.
+        batch_size: u64 = 64, rango 0..=1000000;
+        /// The pause between two batches of the governor (ms).
+        sleep_ms: u64 = 120, rango 0..=3600000;
+        /// The "nice" and the "ionice" class that the engine forces.
+        nice: u64 = 15, rango 0..=1000000;
+        /// I/O class of the backup (the ionice of the process).
+        ionice_class: u64 = 3, rango 0..=1000000;
+        /// The load from which the governor rests and the one from which it
+        /// goes back to work.
+        load_high: f64 = 8.0, rango 0.0..=10000.0;
+        /// Load at which an interrupted backup resumes.
+        load_resume: f64 = 4.0, rango 0.0..=10000.0;
+        /// The cap of the wait of the governor (seconds).
+        max_pause_s: u64 = 300, rango 0..=86400;
+        /// The retries of the upload of a chunk.
+        max_retries: u64 = 4, rango 0..=1000000;
+        /// The size of the chunk of the encrypted container.
+        crypto_chunk_bytes: u64 = 1048576, rango 0..=1073741824;
+        /// The size of the chunk of the inventory.
+        inventory_chunk_bytes: u64 = 262144, rango 0..=1073741824;
+        /// The budgets of a backup (0 = without a cap).
+        policy_max_total_bytes: u64 = 0, rango 0..=1073741824;
+        /// Max bytes of one entry of the backup policy.
+        policy_max_entry_bytes: u64 = 0, rango 0..=1073741824;
+        /// Max files that the backup policy walks.
+        policy_max_files: u64 = 0, rango 0..=1000000;
+        /// Max packages that the backup policy walks.
+        policy_max_packages: u64 = 0, rango 0..=1000000;
+        /// The cap of the packages and of the patterns of a plan.
+        max_planned_packages: u64 = 200, rango 0..=1000000;
+        /// The cap of the patterns of a plan (the knob decides it).
+        max_planned_patterns: u64 = 64, rango 0..=1000000;
+        /// The size of the chunk of the streaming upload.
+        stream_chunk_bytes: u64 = 8388608, rango 0..=1073741824;
+        /// The granularity that the streaming upload aligns its chunks to.
+        stream_drive_granularity: u64 = 262144, rango 0..=1000000;
+        /// The size of the chunk of the vault.
+        vault_chunk_bytes: u64 = 1048576, rango 0..=1073741824;
+        /// The iterations of PBKDF2 of the vault.
+        vault_pbkdf2_iterations: u64 = 120000, rango 0..=1000000;
+        /// From this size the upload of the vault to Drive is resumable.
+        vault_resumable_threshold: u64 = 8388608, rango 0..=8388608;
+    }
 }
 
 /// The factory values of the section `general`.
@@ -1070,37 +1212,144 @@ fn seccion_cola() -> Value {
 ///
 /// MEASURED (2026-12-04): one function per section, so the knobs can grow
 /// without a single giant json! (which would blow the recursion limit).
-fn seccion_conversations() -> Value {
-    json!({
-        // MEASURED (2026-12-04): the conversation hub imports every
-        // conversation the daemon can reach (the AI apps, the chats,
-        // Antigravity, the exports).  It runs from the cycle the daemon
-        // already has, so the knob is the interval between imports.
-        "import_enabled": true,
-        "import_min": 30,
-        "max_per_source": 200,
-        // The Drive folder needs the network: it is off by default so
-        // the automatic cycle never needs it.
-        "drive_enabled": false,
-        "drive_folder": "drive:/MegaDaemon/conversations"
-    })
+crate::seccion_knobs! {
+    seccion_conversations, mod conversations {
+        /// MEASURED (2026-12-04): the conversation hub imports every
+        /// conversation the daemon can reach (the AI apps, the chats,
+        /// Antigravity, the exports).  It runs from the cycle the daemon
+        /// already has, so the knob is the interval between imports.
+        import_enabled: bool = true;
+        /// Runs the import when the configured interval has elapsed.
+        ///
+        /// This is the automatic part: the daemon calls it from the cycle it already
+        /// has and the hub decides whether it is due.
+        import_min: u64 = 30, rango 0..=1440, por motor;
+        /// The options of the automatic cycle (the knobs of the daemon).
+        max_per_source: u64 = 200, rango 1..=10000, por motor;
+        /// The Drive folder needs the network: it is off by default so
+        /// the automatic cycle never needs it.
+        drive_enabled: bool = false;
+        /// The exports living in a Drive folder (it needs the network).
+        drive_folder: str = "drive:/MegaDaemon/conversations";
+        /// The maximum number of messages that are kept per conversation.
+        max_messages: u64 = 2000, rango 0..=1000000;
+        /// The maximum size of an export file that is read from disk.
+        max_export_bytes: u64 = 67108864, rango 0..=1073741824;
+        /// The characters of an export that are read to detect its format.
+        export_head_chars: u64 = 4000, rango 0..=100000000;
+        /// The characters of the head of an export that are reported.
+        export_head_report_chars: u64 = 200, rango 0..=100000000;
+        /// The characters of the body of a message that are kept.
+        message_text_chars: u64 = 2000, rango 0..=100000000;
+        /// The maximum number of rows that a query of a chat database
+        /// returns.
+        rows_limit_max: u64 = 5000, rango 0..=1000000;
+        /// The maximum number of messages of Telegram that are read.
+        telegram_limit_max: u64 = 20000, rango 0..=1000000;
+        /// The window of rows that is read to find the last messages of a
+        /// chat of Telegram (multiplier, floor and cap).
+        telegram_fetch_multiplier: u64 = 20, rango 0..=1000000;
+        /// Min milliseconds that the extraction of Telegram takes.
+        telegram_fetch_min: u64 = 50, rango 0..=10080;
+        /// Max milliseconds that the extraction of Telegram takes.
+        telegram_fetch_max: u64 = 20000, rango 0..=1000000;
+        /// The maximum output of a shell command on the device.
+        shell_max_output_bytes: u64 = 4194304, rango 0..=1073741824;
+        /// The maximum output of a shell command of the messaging layer.
+        messaging_shell_max_output_bytes: u64 = 262144, rango 0..=1073741824;
+        /// The chunk of a file that is read from the device (and the
+        /// timeouts of the two calls of that read).
+        device_read_chunk_bytes: u64 = 4194304, rango 0..=1073741824;
+        /// Timeout of the read of a file of the device, in milliseconds.
+        device_read_timeout_ms: u64 = 30000, rango 0..=3600000;
+        /// Timeout of the read of one chunk of the device, in milliseconds.
+        device_read_chunk_timeout_ms: u64 = 120000, rango 0..=3600000;
+        /// The cookies of a session that are kept.
+        web_cookies_max: u64 = 40, rango 0..=1000000;
+        /// The timeout and the cap of the output of the HTTP pull of the web.
+        web_http_timeout_ms: u64 = 60000, rango 0..=3600000;
+        /// Max bytes of the answer of the HTTP call of the web sync.
+        web_http_max_output_bytes: u64 = 8388608, rango 0..=1073741824;
+        /// The timeout and the cap of the output of the harvest of the
+        /// sessions (the extractor runs on the device).
+        web_harvest_timeout_ms: u64 = 120000, rango 0..=3600000;
+        /// Max bytes of the answer of the harvest of the web sync.
+        web_harvest_max_output_bytes: u64 = 524288, rango 0..=1073741824;
+        /// The timeout and the cap of the output of the read of an export.
+        web_export_timeout_ms: u64 = 120000, rango 0..=3600000;
+        /// Max bytes of the export that the web sync ingests.
+        web_export_max_output_bytes: u64 = 4194304, rango 0..=1073741824;
+        /// The pages and the page size of the pull of the APIs of the web.
+        chatgpt_max_pages: u64 = 500, rango 0..=1000000;
+        /// Pull por API de un servicio. Devuelve (conversaciones, mensaje de error).
+        chatgpt_page_limit: u64 = 25, rango 0..=1000000;
+        /// Pull por API de un servicio. Devuelve (conversaciones, mensaje de error).
+        claude_page_limit: u64 = 100, rango 0..=1000000;
+        /// The directory where the snapshots of the messaging are left.
+        snapshot_dir: str = "/data/local/tmp/megadaemon/messaging_snap";
+        /// The directories of the databases of the messaging apps.
+        telegram_db_dir: str = "/data/data/org.telegram.messenger/databases";
+        /// The directory of the databases of WhatsApp (the knob decides it).
+        whatsapp_db_dir: str = "/data/data/com.whatsapp/databases";
+        /// The directory of the databases of WhatsApp Business (the knob decides it).
+        whatsapp_w4b_db_dir: str = "/data/data/com.whatsapp.w4b/databases";
+        /// The directory of the database of Signal (the knob decides it).
+        signal_db_dir: str = "/data/data/org.thoughtcrime.securesms/app_database";
+        /// The User-Agent of the web pull.
+        user_agent: str = "Mozilla/5.0 (Linux; Android 14; SM-G998B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
+        /// The package of the app of Grok (the WebView of its cookies).
+        grok_package: str = "ai.x.grok";
+    }
 }
 
 /// The factory values of the section `drive`.
 ///
 /// MEASURED (2026-12-04): one function per section, so the knobs can grow
 /// without a single giant json! (which would blow the recursion limit).
-fn seccion_drive() -> Value {
-    json!({
-        "raiz": "MegaDaemon",
-        "sincronizar": true,
-        // MEASURED (2026-12-04): it was "tablon" with Spanish values
-        // ("activado"/"solo_lectura"), which the language gate of the
-        // visible texts rightly refused.  The old key and its values are
-        // still accepted (see resonance.rs) so a config that has them
-        // keeps working.
-        "board": "enabled"
-    })
+crate::seccion_knobs! {
+    seccion_drive, mod drive {
+        /// **Backups and Drive**: real state of the store and of the last backups.
+        raiz: str = "MegaDaemon";
+        /// Whether the board of the node is synchronized with Drive.
+        sincronizar: bool = true;
+        /// MEASURED (2026-12-04): it was "tablon" with Spanish values
+        /// ("activado"/"solo_lectura"), which the language gate of the
+        /// visible texts rightly refused.  The old key and its values are
+        /// still accepted (see resonance.rs) so a config that has them
+        /// keeps working.
+        board: str = "enabled";
+        /// The granularity that Google Drive requires in a resumable upload
+        /// (every chunk is a multiple of this).
+        chunk_granularity: u64 = 262144, rango 0..=1000000;
+        /// The chunks of the native upload are this many granules.
+        upload_chunk_multiplier: u64 = 64, rango 0..=1000000;
+        /// The timeouts of the HTTP client of Drive.
+        timeout_global_s: u64 = 900, rango 0..=86400;
+        /// SHA-256 de un fichero (streaming, sin cargarlo entero en memoria).
+        timeout_connect_s: u64 = 20, rango 0..=86400;
+        /// The backoff between two attempts of a transient error.
+        backoff_base_ms: u64 = 500, rango 0..=3600000;
+        /// SHA-256 de un fichero (streaming, sin cargarlo entero en memoria).
+        backoff_max_ms: u64 = 16000, rango 0..=3600000;
+        /// SHA-256 de un fichero (streaming, sin cargarlo entero en memoria).
+        backoff_jitter_ms: u64 = 450, rango 0..=3600000;
+        /// SHA-256 de un fichero (streaming, sin cargarlo entero en memoria).
+        backoff_shift_max: u64 = 5, rango 0..=1000000;
+        /// The backoff of the retry of an upload.
+        retry_base_ms: u64 = 250, rango 0..=3600000;
+        /// Uploads a single file with exponential backoff retry on 429/5xx/transient network errors.
+        retry_max_ms: u64 = 8000, rango 0..=3600000;
+        /// Uploads a single file with exponential backoff retry on 429/5xx/transient network errors.
+        retry_shift_max: u64 = 5, rango 0..=1000000;
+        /// The folder of Drive where the tube uploads.
+        tube_folder: str = "megadaemon-backup";
+        /// The private folder of Drive where the board of the nodes lives.
+        board_folder_id: str = "15FRlRwDQdAicoZcfKFOTzeWqJQMjXIC0";
+        /// The subfolder of the board inside the private folder.
+        board_subfolder: str = "tablon-resiliencia";
+        /// Old name of the knob of the board; it is only read when drive.board is empty.
+        tablón: str = "enabled";
+    }
 }
 
 /// The factory values of the section `re`.

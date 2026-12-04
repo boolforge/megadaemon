@@ -108,6 +108,11 @@ pub const SEGMENT_HEADER_LEN: usize = 32;
 /// with closed segments. 4–8 is the requested range: enough for the upload
 /// not to stall between collections, little enough for the RAM not to blow up.
 pub const MAX_INFLIGHT_SEGMENTS: usize = 8;
+
+/// The size of a segment (the knob decides it).
+fn segment_bytes() -> u64 {
+    crate::effective_config::u64_de("backups.segment_bytes", DEFAULT_SEGMENT_BYTES)
+}
 /// Minimum of the in-flight queue (with 1 worker, 4 segments are enough to keep
 /// the network busy).
 pub const MIN_INFLIGHT_SEGMENTS: usize = 4;
@@ -243,7 +248,7 @@ impl Default for InventoryOptions {
             root: PathBuf::from("/"),
             packages: Vec::new(),
             measure: false,
-            max_depth: 8,
+            max_depth: crate::effective_config::u64_de("backups.max_depth", 8) as usize,
             limit: 0,
             include_disabled: true,
         }
@@ -629,13 +634,13 @@ impl Default for Governor {
     fn default() -> Self {
         Governor {
             enabled: true,
-            nice: 15,
-            ionice_class: 3,
-            batch_size: 64,
-            sleep_ms: 120,
-            load_high: 8.0,
-            load_resume: 4.0,
-            max_pause_s: 300,
+            nice: crate::effective_config::u64_de("backups.nice", 15) as i32,
+            ionice_class: crate::effective_config::u64_de("backups.ionice_class", 3) as u8,
+            batch_size: crate::effective_config::u64_de("backups.batch_size", 64) as usize,
+            sleep_ms: crate::effective_config::u64_de("backups.sleep_ms", 120),
+            load_high: crate::effective_config::f64_de("backups.load_high", 8.0),
+            load_resume: crate::effective_config::f64_de("backups.load_resume", 4.0),
+            max_pause_s: crate::effective_config::u64_de("backups.max_pause_s", 300),
         }
     }
 }
@@ -1114,7 +1119,7 @@ impl Default for CreateOptions {
             root: PathBuf::from("/"),
             out: PathBuf::from("/data/local/tmp/megadaemon/backup"),
             packages: Vec::new(),
-            segment_bytes: DEFAULT_SEGMENT_BYTES,
+            segment_bytes: segment_bytes(),
             passphrase: None,
             key_out: None,
             include_apk: true,
@@ -1459,7 +1464,10 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
     let load_before = read_loadavg(&opts.root);
     let io_limits = opts.gov.apply();
 
-    let seg_bytes = opts.segment_bytes.clamp(DRIVE_CHUNK_MIN, MAX_SEGMENT_BYTES);
+    let seg_bytes = opts.segment_bytes.clamp(
+        crate::effective_config::u64_de("backups.min_segment_bytes", DRIVE_CHUNK_MIN),
+        crate::effective_config::u64_de("backups.max_segment_bytes", MAX_SEGMENT_BYTES),
+    );
     let segs_dir = opts.out.join(SEGMENTS_DIR);
     if !opts.dry_run {
         fs::create_dir_all(&segs_dir)
@@ -2704,7 +2712,12 @@ pub fn upload_file_chunked_hashed(
     // 2) Trozos.
     let plan = crate::drive_client::chunk_plan(size, chunk_bytes);
     let mut file = File::open(path).map_err(|e| format!("abrir {}: {e}", path.display()))?;
-    let mut buf = vec![0u8; chunk_bytes.max(DRIVE_CHUNK_MIN) as usize];
+    let mut buf = vec![
+        0u8;
+        chunk_bytes
+            .max(crate::effective_config::u64_de("backups.min_segment_bytes", DRIVE_CHUNK_MIN))
+            as usize
+    ];
     let mut offset: u64 = 0;
     let mut file_id = String::new();
     let mut chunks: Vec<ChunkHash> = Vec::new();
@@ -3181,12 +3194,16 @@ impl DriveUploader {
             name: name.to_string(),
             container_dir: None,
             workers: workers.clamp(1, 16),
-            queue_capacity: (workers.clamp(1, 16) * 2)
-                .clamp(MIN_INFLIGHT_SEGMENTS, MAX_INFLIGHT_SEGMENTS),
-            chunk_bytes: DRIVE_CHUNK_MIN,
+            queue_capacity: (workers.clamp(1, 16) * 2).clamp(
+                crate::effective_config::u64_de("backups.min_inflight_segments", MIN_INFLIGHT_SEGMENTS as u64)
+                    as usize,
+                crate::effective_config::u64_de("backups.max_inflight_segments", MAX_INFLIGHT_SEGMENTS as u64)
+                    as usize,
+            ),
+            chunk_bytes: crate::effective_config::u64_de("backups.min_segment_bytes", DRIVE_CHUNK_MIN),
             state_dir: None,
             delete_after_upload: false,
-            max_retries: 4,
+            max_retries: crate::effective_config::u64_de("backups.max_retries", 4) as usize,
             dry_run: false,
             tx: None,
             rx: None,

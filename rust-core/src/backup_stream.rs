@@ -397,7 +397,7 @@ impl Pipeline {
             chunk_bytes,
             connections,
             done,
-            DRIVE_GRANULARITY,
+            crate::effective_config::u64_de("backups.stream_drive_granularity", DRIVE_GRANULARITY),
         )
     }
 
@@ -939,7 +939,12 @@ impl DriveSink {
         state_path: Option<PathBuf>,
         total_bytes: u64,
     ) -> DriveSink {
-        let mut state = UploadState::new(name, total_bytes, DEFAULT_CHUNK_BYTES, 1);
+        let mut state = UploadState::new(
+            name,
+            total_bytes,
+            crate::effective_config::u64_de("backups.stream_chunk_bytes", DEFAULT_CHUNK_BYTES),
+            1,
+        );
         if let Some(p) = &state_path {
             if let Some(s) = UploadState::load(p) {
                 if s.total_bytes == total_bytes && s.label == name {
