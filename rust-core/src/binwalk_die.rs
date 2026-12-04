@@ -62,6 +62,100 @@ pub struct DieBinwalkReport {
     pub engine: String,
 }
 
+// ========================================================================= //
+// KNOBS: the limits of the scanners (the phone has to stay usable)
+// ========================================================================= //
+
+/// Decimals kept of the entropy (`forense.binwalk_entropy_precision`).
+fn entropy_precision() -> f64 {
+    crate::effective_config::f64_de("forense.binwalk_entropy_precision", 1000.0)
+}
+
+/// ELF sections read as a maximum (`forense.binwalk_max_sections`).
+fn max_sections() -> usize {
+    crate::effective_config::u64_de("forense.binwalk_max_sections", 32) as usize
+}
+
+/// Bytes probed to guess the target OS (`forense.binwalk_probe_bytes`).
+fn probe_bytes() -> usize {
+    crate::effective_config::u64_de("forense.binwalk_probe_bytes", 65536) as usize
+}
+
+/// Bytes of a section name that are read (`forense.binwalk_max_section_name`).
+fn max_section_name() -> usize {
+    crate::effective_config::u64_de("forense.binwalk_max_section_name", 32) as usize
+}
+
+/// Bytes scanned looking for the compiler strings (`forense.binwalk_compiler_scan_bytes`).
+fn compiler_scan_bytes() -> usize {
+    crate::effective_config::u64_de("forense.binwalk_compiler_scan_bytes", 524288) as usize
+}
+
+/// Bytes scanned looking for embedded signatures (`forense.binwalk_sig_scan_bytes`).
+fn sig_scan_bytes() -> usize {
+    crate::effective_config::u64_de("forense.binwalk_sig_scan_bytes", 2 * 1024 * 1024) as usize
+}
+
+/// Hits of the same signature kept as a maximum (`forense.binwalk_max_hits_per_sig`).
+fn max_hits_per_sig() -> usize {
+    crate::effective_config::u64_de("forense.binwalk_max_hits_per_sig", 8) as usize
+}
+
+/// Embedded signatures reported as a maximum (`forense.binwalk_max_embedded_sigs`).
+fn max_embedded_sigs() -> usize {
+    crate::effective_config::u64_de("forense.binwalk_max_embedded_sigs", 64) as usize
+}
+
+/// Bytes measured to compute the global entropy (`forense.binwalk_entropy_scan_bytes`).
+fn entropy_scan_bytes() -> usize {
+    crate::effective_config::u64_de("forense.binwalk_entropy_scan_bytes", 1024 * 1024) as usize
+}
+
+/// Bytes probed looking for the old console magics (`forense.binwalk_magic_probe_bytes`).
+fn magic_probe_bytes() -> usize {
+    crate::effective_config::u64_de("forense.binwalk_magic_probe_bytes", 512) as usize
+}
+
+/// Shortest string of the bulk extractor (`forense.binwalk_min_bulk_string`).
+fn min_bulk_string() -> usize {
+    crate::effective_config::u64_de("forense.binwalk_min_bulk_string", 7) as usize
+}
+
+/// Longest string of the bulk extractor (`forense.binwalk_max_bulk_string`).
+fn max_bulk_string() -> usize {
+    crate::effective_config::u64_de("forense.binwalk_max_bulk_string", 160) as usize
+}
+
+/// Bytes scanned by the bulk extractor (`forense.binwalk_bulk_scan_bytes`).
+fn bulk_scan_bytes() -> usize {
+    crate::effective_config::u64_de("forense.binwalk_bulk_scan_bytes", 512 * 1024) as usize
+}
+
+/// Files carved as a maximum (`forense.binwalk_max_carved`).
+fn max_carved() -> usize {
+    crate::effective_config::u64_de("forense.binwalk_max_carved", 12) as usize
+}
+
+/// Bytes carved out of one signature (`forense.binwalk_max_carve_bytes`).
+fn max_carve_bytes() -> usize {
+    crate::effective_config::u64_de("forense.binwalk_max_carve_bytes", 262144) as usize
+}
+
+/// Files listed after an extraction as a maximum (`forense.binwalk_max_extracted_files`).
+fn max_extracted_files() -> usize {
+    crate::effective_config::u64_de("forense.binwalk_max_extracted_files", 60) as usize
+}
+
+/// Characters of the log of an extraction (`forense.binwalk_max_log_chars`).
+fn max_log_chars() -> usize {
+    crate::effective_config::u64_de("forense.binwalk_max_log_chars", 600) as usize
+}
+
+/// Tool that extracts the archives (`forense.binwalk_tool_7zz`).
+fn tool_7zz() -> String {
+    crate::effective_config::string_de("forense.binwalk_tool_7zz", "7zz")
+}
+
 fn shannon_entropy(data: &[u8]) -> f64 {
     if data.is_empty() {
         return 0.0;
@@ -78,7 +172,7 @@ fn shannon_entropy(data: &[u8]) -> f64 {
             h -= p * p.log2();
         }
     }
-    (h * 1000.0).round() / 1000.0
+    (h * entropy_precision()).round() / entropy_precision()
 }
 
 fn read_u16_le(d: &[u8], o: usize) -> u16 {
@@ -180,7 +274,7 @@ fn parse_pe_or_dos(data: &[u8], rep: &mut DieBinwalkReport) {
 
         let sec_table = opt_off + opt_size;
         let mut packer_hints: Vec<&str> = Vec::new();
-        for i in 0..num_sec.min(32) {
+        for i in 0..num_sec.min(max_sections()) {
             let so = sec_table + i * 40;
             if so + 40 > data.len() {
                 break;
@@ -306,7 +400,7 @@ fn parse_elf(data: &[u8], rep: &mut DieBinwalkReport) {
     };
 
     // Detect Android vs Linux via dynamic strings
-    let probe = &data[..data.len().min(65536)];
+    let probe = &data[..data.len().min(probe_bytes())];
     let is_android = contains_bytes(probe, b"/system/bin/linker")
         || contains_bytes(probe, b"libandroid")
         || contains_bytes(probe, b"__android_log")
@@ -341,7 +435,7 @@ fn parse_elf(data: &[u8], rep: &mut DieBinwalkReport) {
                 0
             };
 
-        for i in 0..e_shnum.min(32) {
+        for i in 0..e_shnum.min(max_sections()) {
             let off = e_shoff + i * e_shentsize;
             if off + 64 > data.len() {
                 break;
@@ -354,7 +448,7 @@ fn parse_elf(data: &[u8], rep: &mut DieBinwalkReport) {
 
             let name = if strtab_off > 0 && strtab_off + sh_name < data.len() {
                 let s = &data[strtab_off + sh_name..];
-                let nul = s.iter().position(|&b| b == 0).unwrap_or(s.len().min(32));
+                let nul = s.iter().position(|&b| b == 0).unwrap_or(s.len().min(max_section_name()));
                 String::from_utf8_lossy(&s[..nul]).to_string()
             } else {
                 format!("sec_{}", i)
@@ -432,7 +526,7 @@ fn parse_macho(data: &[u8], rep: &mut DieBinwalkReport) {
 }
 
 fn detect_compiler_strings(data: &[u8]) -> String {
-    let scan_len = data.len().min(524288);
+    let scan_len = data.len().min(compiler_scan_bytes());
     let s = &data[..scan_len];
     let mut tags = Vec::new();
     if contains_bytes(s, b"UPX!") || contains_bytes(s, b"UPX0") {
@@ -601,7 +695,7 @@ fn scan_embedded_binwalk_and_comtype(data: &[u8]) -> (Vec<EmbeddedSignature>, Ve
         ),
     ];
 
-    let scan_limit = data.len().min(2 * 1024 * 1024); // Fast 2MB scan cap on mobile
+    let scan_limit = data.len().min(sig_scan_bytes()); // Fast scan cap on mobile
     let slice = &data[..scan_limit];
     let mut found_sigs = Vec::new();
     let mut comtype = Vec::new();
@@ -609,7 +703,10 @@ fn scan_embedded_binwalk_and_comtype(data: &[u8]) -> (Vec<EmbeddedSignature>, Ve
     for &(magic, name, cat, det) in sigs_def {
         let mut pos = 0usize;
         let mut hits_for_sig = 0usize;
-        while pos + magic.len() <= slice.len() && hits_for_sig < 8 && found_sigs.len() < 64 {
+        while pos + magic.len() <= slice.len()
+            && hits_for_sig < max_hits_per_sig()
+            && found_sigs.len() < max_embedded_sigs()
+        {
             if let Some(rel) = slice[pos..].windows(magic.len()).position(|w| w == magic) {
                 let off = pos + rel;
                 found_sigs.push(EmbeddedSignature {
@@ -667,7 +764,7 @@ fn scan_embedded_binwalk_and_comtype(data: &[u8]) -> (Vec<EmbeddedSignature>, Ve
 }
 
 fn scan_bulk_extractor(data: &[u8]) -> Vec<BulkArtifact> {
-    let limit = data.len().min(512 * 1024);
+    let limit = data.len().min(bulk_scan_bytes());
     let mut artifacts = Vec::new();
     let mut seen = HashSet::new();
 
@@ -682,7 +779,7 @@ fn scan_bulk_extractor(data: &[u8]) -> Vec<BulkArtifact> {
         } else if (!printable || i + 1 == limit) && in_str {
             let end = if printable { i + 1 } else { i };
             in_str = false;
-            if end - start >= 7 && end - start <= 160 {
+            if end - start >= min_bulk_string() && end - start <= max_bulk_string() {
                 let s = String::from_utf8_lossy(&data[start..end]).to_string();
                 let kind = if s.starts_with("http://") || s.starts_with("https://") {
                     Some("URL")
@@ -772,7 +869,7 @@ pub fn analyze_binary_full(file_path: &str) -> DieBinwalkReport {
     };
 
     rep.file_size = data.len();
-    rep.global_entropy = shannon_entropy(&data[..data.len().min(1024 * 1024)]);
+    rep.global_entropy = shannon_entropy(&data[..data.len().min(entropy_scan_bytes())]);
 
     // Identify primary container / executable format
     if data.starts_with(b"\x7fELF") {
@@ -794,8 +891,8 @@ pub fn analyze_binary_full(file_path: &str) -> DieBinwalkReport {
         rep.bitness = 32;
         rep.packer_or_compiler = "d8 / dx / R8".into();
     } else if data.starts_with(b"PK\x03\x04") {
-        let is_apk = contains_bytes(&data[..data.len().min(65536)], b"AndroidManifest.xml")
-            || contains_bytes(&data[..data.len().min(65536)], b"classes.dex");
+        let is_apk = contains_bytes(&data[..data.len().min(probe_bytes())], b"AndroidManifest.xml")
+            || contains_bytes(&data[..data.len().min(probe_bytes())], b"classes.dex");
         rep.format_family = if is_apk {
             "Android Package (APK)".into()
         } else {
@@ -817,15 +914,15 @@ pub fn analyze_binary_full(file_path: &str) -> DieBinwalkReport {
         rep.architecture = "MIPS R3000A".into();
         rep.endianness = "Little-Endian".into();
         rep.bitness = 32;
-    } else if contains_bytes(&data[..data.len().min(512)], b"SEGADISCSYSTEM")
-        || contains_bytes(&data[..data.len().min(512)], b"SEGA MEGA DRIVE")
+    } else if contains_bytes(&data[..data.len().min(magic_probe_bytes())], b"SEGADISCSYSTEM")
+        || contains_bytes(&data[..data.len().min(magic_probe_bytes())], b"SEGA MEGA DRIVE")
     {
         rep.format_family = "Sega Mega Drive / Mega-CD Binary".into();
         rep.target_os = "Sega 68K".into();
         rep.architecture = "Motorola 68000".into();
         rep.endianness = "Big-Endian".into();
         rep.bitness = 32;
-    } else if contains_bytes(&data[..data.len().min(512)], b"SEGA SEGASATURN") {
+    } else if contains_bytes(&data[..data.len().min(magic_probe_bytes())], b"SEGA SEGASATURN") {
         rep.format_family = "Sega Saturn Binary".into();
         rep.target_os = "Sega Saturn".into();
         rep.architecture = "Hitachi SuperH SH-2".into();
@@ -871,7 +968,7 @@ pub fn extract_archive_or_carve(
         || low.ends_with(".gz")
         || low.ends_with(".xz")
     {
-        let r = Command::new("7zz")
+        let r = Command::new(tool_7zz())
             .args(["x", "-y", &format!("-o{}", out_dir), file_path])
             .output()
             .map_err(|e| format!("7zz failed: {}", e))?;
@@ -881,12 +978,12 @@ pub fn extract_archive_or_carve(
         let data = fs::read(file_path).map_err(|e| e.to_string())?;
         let (sigs, _) = scan_embedded_binwalk_and_comtype(&data);
         let mut carved = Vec::new();
-        for (idx, s) in sigs.iter().take(12).enumerate() {
+        for (idx, s) in sigs.iter().take(max_carved()).enumerate() {
             let end = sigs
                 .get(idx + 1)
                 .map(|n| n.offset)
                 .unwrap_or(data.len())
-                .min(s.offset + 262144);
+                .min(s.offset + max_carve_bytes());
             if end > s.offset {
                 let p = format!("{}/carved_{:02}_{}.bin", out_dir, idx, s.offset_hex);
                 let _ = fs::write(&p, &data[s.offset..end]);
@@ -904,7 +1001,7 @@ pub fn extract_archive_or_carve(
 
     let mut extracted_files = Vec::new();
     if let Ok(entries) = fs::read_dir(out_dir) {
-        for e in entries.flatten().take(60) {
+        for e in entries.flatten().take(max_extracted_files()) {
             extracted_files.push(e.path().to_string_lossy().to_string());
         }
     }
@@ -914,7 +1011,10 @@ pub fn extract_archive_or_carve(
         "out_dir": out_dir,
         "extracted_count": extracted_files.len(),
         "files": extracted_files,
-        "log": String::from_utf8_lossy(&out.stdout).chars().take(600).collect::<String>()
+        "log": String::from_utf8_lossy(&out.stdout)
+            .chars()
+            .take(max_log_chars())
+            .collect::<String>()
     }))
 }
 

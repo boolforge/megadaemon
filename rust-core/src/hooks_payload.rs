@@ -323,6 +323,21 @@ fn estado_real(args: &Value) -> Value {
 /// SHA-256 antes de escribirlo.
 pub const PAYLOAD_EMBEBIDO: &[u8] = include_bytes!(env!("MEGADAEMON_PAYLOAD_BIN"));
 
+/// Seconds that the frida loader may run (`forense.frida_timeout_s`).
+fn frida_timeout_s() -> u64 {
+    crate::effective_config::u64_de("forense.frida_timeout_s", 25)
+}
+
+/// Milliseconds of the wrapper around the loader (`forense.frida_exec_timeout_ms`).
+fn frida_exec_timeout_ms() -> u64 {
+    crate::effective_config::u64_de("forense.frida_exec_timeout_ms", 40_000)
+}
+
+/// Characters captured of the loader (`forense.frida_exec_max_chars`).
+fn frida_exec_max_chars() -> usize {
+    crate::effective_config::u64_de("forense.frida_exec_max_chars", 8_192) as usize
+}
+
 /// Descomprime el payload incrustado (vacío si no hay).
 ///
 /// MEASURED: 3.269.720 B -> 1.054.700 B (zstd -19) y la descompresion en el
@@ -622,11 +637,12 @@ fn activar_con_frida(paquete: &str, cargadores: &Cargadores) -> Value {
         return json!({"ok": false, "error": format!("escribir {}: {e}", ruta_js.display())});
     }
     let cmd = format!(
-        "timeout 25 frida -U -n {} -l {} -q 2>&1",
+        "timeout {} frida -U -n {} -l {} -q 2>&1",
+        frida_timeout_s(),
         crate::android::sh_quote(paquete),
         crate::android::sh_quote(RUTA_CARGADOR_JS)
     );
-    let r = crate::android::root_exec(&cmd, 40_000, 8_192);
+    let r = crate::android::root_exec(&cmd, frida_exec_timeout_ms(), frida_exec_max_chars());
     json!({
         "ok": r.code == Some(0),
         "cargador": "frida",

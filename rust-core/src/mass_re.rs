@@ -60,12 +60,206 @@ pub struct Presupuesto {
 impl Default for Presupuesto {
     fn default() -> Self {
         Presupuesto {
-            max_apps: 25,
+            max_apps: max_apps(),
             max_por_app_ms: timeout_por_trabajo(),
-            max_por_app_bytes: 192 * 1024 * 1024,
-            max_senales_por_app: 12,
+            max_por_app_bytes: max_bytes_por_app(),
+            max_senales_por_app: max_senales_por_app(),
         }
     }
+}
+
+/// Apps analyzed in a batch as a maximum (`re.max_apps`).
+fn max_apps() -> usize {
+    crate::effective_config::u64_de("re.max_apps", 25) as usize
+}
+
+/// Bytes read per app as a maximum (`re.max_bytes_por_app`).
+fn max_bytes_por_app() -> u64 {
+    crate::effective_config::u64_de("re.max_bytes_por_app", 192 * 1024 * 1024)
+}
+
+/// Signals kept per app as a maximum (`re.max_senales_por_app`).
+fn max_senales_por_app() -> usize {
+    crate::effective_config::u64_de("re.max_senales_por_app", 12) as usize
+}
+
+/// Timeout of the package manager query (`re.pm_timeout_ms`).
+fn pm_timeout_ms() -> u64 {
+    crate::effective_config::u64_de("re.pm_timeout_ms", 30_000)
+}
+
+/// Characters captured from the package manager (`re.exec_max_chars`).
+fn exec_max_chars() -> usize {
+    crate::effective_config::u64_de("re.exec_max_chars", 512 * 1024) as usize
+}
+
+/// Points of the attestation signal (`re.peso_attestation`).
+fn peso_attestation() -> u32 {
+    crate::effective_config::u64_de("re.peso_attestation", 18) as u32
+}
+
+/// Points of the hook framework signal (`re.peso_hook_framework`).
+fn peso_hook_framework() -> u32 {
+    crate::effective_config::u64_de("re.peso_hook_framework", 16) as u32
+}
+
+/// Points of the root API signal (`re.peso_root_api`).
+fn peso_root_api() -> u32 {
+    crate::effective_config::u64_de("re.peso_root_api", 12) as u32
+}
+
+/// Points of the root library signal (`re.peso_root_library`).
+fn peso_root_library() -> u32 {
+    crate::effective_config::u64_de("re.peso_root_library", 10) as u32
+}
+
+/// Points of the `su` binary signal (`re.peso_su_binary`).
+fn peso_su_binary() -> u32 {
+    crate::effective_config::u64_de("re.peso_su_binary", 8) as u32
+}
+
+/// Points of the Magisk binary signal (`re.peso_magisk_binary`).
+fn peso_magisk_binary() -> u32 {
+    crate::effective_config::u64_de("re.peso_magisk_binary", 8) as u32
+}
+
+/// Points of the build props signal (`re.peso_build_props`).
+fn peso_build_props() -> u32 {
+    crate::effective_config::u64_de("re.peso_build_props", 6) as u32
+}
+
+/// Points of the proc mounts signal (`re.peso_proc_mounts`).
+fn peso_proc_mounts() -> u32 {
+    crate::effective_config::u64_de("re.peso_proc_mounts", 6) as u32
+}
+
+/// Points of the busybox signal (`re.peso_busybox`).
+fn peso_busybox() -> u32 {
+    crate::effective_config::u64_de("re.peso_busybox", 5) as u32
+}
+
+/// Points of the getprop signal (`re.peso_getprop`).
+fn peso_getprop() -> u32 {
+    crate::effective_config::u64_de("re.peso_getprop", 4) as u32
+}
+
+/// Points of the superuser app signal (`re.peso_superuser_app`).
+fn peso_superuser_app() -> u32 {
+    crate::effective_config::u64_de("re.peso_superuser_app", 4) as u32
+}
+
+/// Points of an unknown signal family (`re.peso_desconocida`).
+fn peso_desconocida() -> u32 {
+    crate::effective_config::u64_de("re.peso_desconocida", 2) as u32
+}
+
+/// Points of a STRONG root detector (`re.peso_detector_fuerte`).
+fn peso_detector_fuerte() -> u32 {
+    crate::effective_config::u64_de("re.peso_detector_fuerte", 45) as u32
+}
+
+/// Points of a MEDIUM root detector (`re.peso_detector_medio`).
+fn peso_detector_medio() -> u32 {
+    crate::effective_config::u64_de("re.peso_detector_medio", 28) as u32
+}
+
+/// Points of a WEAK root detector (`re.peso_detector_debil`).
+fn peso_detector_debil() -> u32 {
+    crate::effective_config::u64_de("re.peso_detector_debil", 12) as u32
+}
+
+/// Points of five or more signal families (`re.peso_familias_5`).
+fn peso_familias_5() -> u32 {
+    crate::effective_config::u64_de("re.peso_familias_5", 16) as u32
+}
+
+/// Points of three or more signal families (`re.peso_familias_3`).
+fn peso_familias_3() -> u32 {
+    crate::effective_config::u64_de("re.peso_familias_3", 10) as u32
+}
+
+/// Points of a STRONG obfuscation (`re.peso_ofuscacion_alta`).
+fn peso_ofuscacion_alta() -> u32 {
+    crate::effective_config::u64_de("re.peso_ofuscacion_alta", 26) as u32
+}
+
+/// Points of a MEDIUM obfuscation (`re.peso_ofuscacion_media`).
+fn peso_ofuscacion_media() -> u32 {
+    crate::effective_config::u64_de("re.peso_ofuscacion_media", 18) as u32
+}
+
+/// Points of a PARTIAL obfuscation (`re.peso_ofuscacion_parcial`).
+fn peso_ofuscacion_parcial() -> u32 {
+    crate::effective_config::u64_de("re.peso_ofuscacion_parcial", 8) as u32
+}
+
+/// Points of ten or more dangerous permissions (`re.peso_permisos_10`).
+fn peso_permisos_10() -> u32 {
+    crate::effective_config::u64_de("re.peso_permisos_10", 15) as u32
+}
+
+/// Points of three or more dangerous permissions (`re.peso_permisos_3`).
+fn peso_permisos_3() -> u32 {
+    crate::effective_config::u64_de("re.peso_permisos_3", 8) as u32
+}
+
+/// Points of a sensitive app (banking, payments, security)
+/// (`re.peso_app_sensible`).
+fn peso_app_sensible() -> u32 {
+    crate::effective_config::u64_de("re.peso_app_sensible", 20) as u32
+}
+
+/// Points of native code (`re.peso_codigo_nativo`).
+fn peso_codigo_nativo() -> u32 {
+    crate::effective_config::u64_de("re.peso_codigo_nativo", 6) as u32
+}
+
+/// Minimum points of the CRITICAL level (`re.nivel_critico_min`).
+fn nivel_critico_min() -> u32 {
+    crate::effective_config::u64_de("re.nivel_critico_min", 75) as u32
+}
+
+/// Minimum points of the HIGH level (`re.nivel_alto_min`).
+fn nivel_alto_min() -> u32 {
+    crate::effective_config::u64_de("re.nivel_alto_min", 50) as u32
+}
+
+/// Minimum points of the MEDIUM level (`re.nivel_medio_min`).
+fn nivel_medio_min() -> u32 {
+    crate::effective_config::u64_de("re.nivel_medio_min", 28) as u32
+}
+
+/// Ratio of obfuscated classes that means a STRONG obfuscation
+/// (`re.umbral_ofuscacion_alta`).
+fn umbral_ofuscacion_alta() -> f64 {
+    crate::effective_config::f64_de("re.umbral_ofuscacion_alta", 0.80)
+}
+
+/// Ratio of obfuscated classes that means a MEDIUM obfuscation
+/// (`re.umbral_ofuscacion_media`).
+fn umbral_ofuscacion_media() -> f64 {
+    crate::effective_config::f64_de("re.umbral_ofuscacion_media", 0.50)
+}
+
+/// Ratio of obfuscated classes that means a PARTIAL obfuscation
+/// (`re.umbral_ofuscacion_parcial`).
+fn umbral_ofuscacion_parcial() -> f64 {
+    crate::effective_config::f64_de("re.umbral_ofuscacion_parcial", 0.25)
+}
+
+/// Dangerous permissions that mean a wide surface (`re.umbral_permisos_10`).
+fn umbral_permisos_10() -> usize {
+    crate::effective_config::u64_de("re.umbral_permisos_10", 10) as usize
+}
+
+/// Dangerous permissions that mean a surface (`re.umbral_permisos_3`).
+fn umbral_permisos_3() -> usize {
+    crate::effective_config::u64_de("re.umbral_permisos_3", 3) as usize
+}
+
+/// Reasons shown per app in the digest (`re.max_motivos_digest`).
+fn max_motivos_digest() -> usize {
+    crate::effective_config::u64_de("re.max_motivos_digest", 3) as usize
 }
 
 /// The timeout of ONE unit of work of the pipeline (`re.timeout_ms`).
@@ -178,11 +372,11 @@ pub struct Puntaje {
 
 /// Nivel a partir del total.
 pub fn nivel_para(total: u32) -> &'static str {
-    if total >= 75 {
+    if total >= nivel_critico_min() {
         "critico"
-    } else if total >= 50 {
+    } else if total >= nivel_alto_min() {
         "alto"
-    } else if total >= 28 {
+    } else if total >= nivel_medio_min() {
         "medio"
     } else {
         "bajo"
@@ -230,18 +424,22 @@ pub fn paquete_sensible(pkg: &str) -> bool {
 /// Puntos por familia de señal de detección de root.
 fn puntos_familia(familia: &str) -> u32 {
     match familia {
-        "attestation" => 18,    // Play Integrity / SafetyNet
-        "hook_framework" => 16, // Xposed / LSPosed / Frida
-        "root_api" => 12,       // la app trae su propio detector
-        "root_library" => 10,   // librerías de detección
-        "su_binary" => 8,
-        "magisk_binary" => 8,
-        "build_props" => 6,
-        "proc_mounts" => 6,
-        "busybox" => 5,
-        "getprop" => 4,
-        "superuser_app" => 4,
-        _ => 2,
+        // Play Integrity / SafetyNet
+        "attestation" => peso_attestation(),
+        // Xposed / LSPosed / Frida
+        "hook_framework" => peso_hook_framework(),
+        // The app brings its own detector
+        "root_api" => peso_root_api(),
+        // Detection libraries
+        "root_library" => peso_root_library(),
+        "su_binary" => peso_su_binary(),
+        "magisk_binary" => peso_magisk_binary(),
+        "build_props" => peso_build_props(),
+        "proc_mounts" => peso_proc_mounts(),
+        "busybox" => peso_busybox(),
+        "getprop" => peso_getprop(),
+        "superuser_app" => peso_superuser_app(),
+        _ => peso_desconocida(),
     }
 }
 
@@ -259,9 +457,9 @@ pub fn puntuar(ev: &Evidencia) -> Puntaje {
 
     // 1) Veredicto del detector de root.
     match ev.veredicto.as_str() {
-        "detector_fuerte" => suma("detector de root FUERTE", 45, &mut motivos),
-        "detector_medio" => suma("detector de root MEDIO", 28, &mut motivos),
-        "detector_debil" => suma("detector de root DEBIL", 12, &mut motivos),
+        "detector_fuerte" => suma("detector de root FUERTE", peso_detector_fuerte(), &mut motivos),
+        "detector_medio" => suma("detector de root MEDIO", peso_detector_medio(), &mut motivos),
+        "detector_debil" => suma("detector de root DEBIL", peso_detector_debil(), &mut motivos),
         _ => {}
     }
 
@@ -278,35 +476,35 @@ pub fn puntuar(ev: &Evidencia) -> Puntaje {
 
     // 3) Variedad de técnicas (másfamilias = más difícil de evadir).
     if familias.len() >= 5 {
-        suma("5+ familias de deteccion", 16, &mut motivos);
+        suma("5+ familias de deteccion", peso_familias_5(), &mut motivos);
     } else if familias.len() >= 3 {
-        suma("3+ familias de deteccion", 10, &mut motivos);
+        suma("3+ familias de deteccion", peso_familias_3(), &mut motivos);
     }
 
     // 4) Ofuscación: proporción de clases con nombre de 1-2 caracteres.
-    if ev.ofuscacion > 0.80 {
-        suma("ofuscacion fuerte (>80% de clases)", 26, &mut motivos);
-    } else if ev.ofuscacion > 0.50 {
-        suma("ofuscacion media (>50% de clases)", 18, &mut motivos);
-    } else if ev.ofuscacion > 0.25 {
-        suma("ofuscacion parcial (>25% de clases)", 8, &mut motivos);
+    if ev.ofuscacion > umbral_ofuscacion_alta() {
+        suma("ofuscacion fuerte (>80% de clases)", peso_ofuscacion_alta(), &mut motivos);
+    } else if ev.ofuscacion > umbral_ofuscacion_media() {
+        suma("ofuscacion media (>50% de clases)", peso_ofuscacion_media(), &mut motivos);
+    } else if ev.ofuscacion > umbral_ofuscacion_parcial() {
+        suma("ofuscacion parcial (>25% de clases)", peso_ofuscacion_parcial(), &mut motivos);
     }
 
     // 5) Permisos peligrosos (superficie de datos).
-    if ev.permisos_peligrosos >= 10 {
-        suma("10+ permisos peligrosos", 15, &mut motivos);
-    } else if ev.permisos_peligrosos >= 3 {
-        suma("3+ permisos peligrosos", 8, &mut motivos);
+    if ev.permisos_peligrosos >= umbral_permisos_10() {
+        suma("10+ permisos peligrosos", peso_permisos_10(), &mut motivos);
+    } else if ev.permisos_peligrosos >= umbral_permisos_3() {
+        suma("3+ permisos peligrosos", peso_permisos_3(), &mut motivos);
     }
 
     // 6) App sensible por nombre.
     if paquete_sensible(&ev.paquete) {
-        suma("app sensible (banca/pagos/seguridad)", 20, &mut motivos);
+        suma("app sensible (banca/pagos/seguridad)", peso_app_sensible(), &mut motivos);
     }
 
     // 7) Código nativo (la RE cuesta más y suele esconder el detector).
     if ev.nativas > 0 {
-        suma("codigo nativo presente", 6, &mut motivos);
+        suma("codigo nativo presente", peso_codigo_nativo(), &mut motivos);
     }
 
     motivos.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
@@ -386,7 +584,11 @@ fn registrar(pkg: &str, paso: &str, ok: bool, ms: u64, bytes: u64, detalle: &str
 
 /// Ruta del APK de un paquete instalado (third-party).
 pub fn ruta_apk(pkg: &str) -> Option<String> {
-    let r = root_exec("pm list packages -3 -f 2>/dev/null", 30_000, 512 * 1024);
+    let r = root_exec(
+        "pm list packages -3 -f 2>/dev/null",
+        pm_timeout_ms(),
+        exec_max_chars(),
+    );
     let pares = apk_inventory::parse_package_paths(&r.stdout);
     pares
         .iter()
@@ -717,7 +919,7 @@ pub fn digest() -> Value {
             .map(|a| {
                 a.iter()
                     .filter_map(|m| m.as_str())
-                    .take(3)
+                    .take(max_motivos_digest())
                     .collect::<Vec<&str>>()
                     .join("; ")
             })

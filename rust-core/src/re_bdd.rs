@@ -43,8 +43,13 @@
 
 use std::collections::HashMap;
 
-/// Tope de nodos del BDD (protección ante funciones patológicas).
-pub const MAX_NODES: usize = 400_000;
+/// Maximum nodes of the BDD (`re.bdd_max_nodes`).
+///
+/// MEASURED (2026-12-04): the ceiling was a constant (400000 nodes), so the
+/// operator could not tune how big a BDD the daemon is willing to build.
+fn max_nodes() -> usize {
+    crate::effective_config::u64_de("re.bdd_max_nodes", 400_000) as usize
+}
 
 /// Identificador de nodo BDD.  `0` = FALSO, `1` = VERDADERO.
 pub type BddId = u32;
@@ -150,7 +155,7 @@ impl Bdd {
         if let Some(id) = self.unique.get(&(var, low, high)) {
             return Some(*id);
         }
-        if self.nodes.len() >= MAX_NODES {
+        if self.nodes.len() >= max_nodes() {
             return None;
         }
         let id = self.nodes.len() as BddId;

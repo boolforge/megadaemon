@@ -113,7 +113,11 @@ impl fmt::Display for GhidraError {
                     Some(n) => n.to_string(),
                     None => "desconocido".to_string(),
                 };
-                let tail: String = stderr.chars().rev().take(1200).collect::<String>();
+                let tail: String = stderr
+                    .chars()
+                    .rev()
+                    .take(ghidra_stderr_tail_chars())
+                    .collect::<String>();
                 let tail: String = tail.chars().rev().collect();
                 write!(
                     f,
@@ -166,12 +170,69 @@ impl Default for GhidraConfig {
             java_home: None,
             project_dir: PathBuf::from("/workspace/agy-re/tools-out/proj"),
             project_name: "Go".to_string(),
-            timeout: Duration::from_secs(1800),
-            queue_wait: Duration::from_secs(60),
-            max_memory: "2G".to_string(),
+            timeout: Duration::from_secs(ghidra_timeout_s()),
+            queue_wait: Duration::from_secs(ghidra_queue_wait_s()),
+            max_memory: ghidra_max_memory(),
             script_dir: PathBuf::from("/workspace/agy-re/tools-out/scripts"),
         }
     }
+}
+
+/// Characters of the stderr tail that the error reports (`re.ghidra_stderr_tail_chars`).
+fn ghidra_stderr_tail_chars() -> usize {
+    crate::effective_config::u64_de("re.ghidra_stderr_tail_chars", 1200) as usize
+}
+
+/// Seconds that one phase of Ghidra may run (`re.ghidra_timeout_s`).
+fn ghidra_timeout_s() -> u64 {
+    crate::effective_config::u64_de("re.ghidra_timeout_s", 1800)
+}
+
+/// Seconds that a job waits in the global queue (`re.ghidra_queue_wait_s`).
+fn ghidra_queue_wait_s() -> u64 {
+    crate::effective_config::u64_de("re.ghidra_queue_wait_s", 60)
+}
+
+/// Seconds that a job waits in the global queue on the phone
+/// (`re.ghidra_mobile_queue_wait_s`).
+fn ghidra_mobile_queue_wait_s() -> u64 {
+    crate::effective_config::u64_de("re.ghidra_mobile_queue_wait_s", 30)
+}
+
+/// Maximum heap of the JVM (`re.ghidra_max_memory`).
+fn ghidra_max_memory() -> String {
+    crate::effective_config::string_de("re.ghidra_max_memory", "2G")
+}
+
+/// Milliseconds between two tries of the queue (`re.ghidra_queue_poll_ms`).
+fn ghidra_queue_poll_ms() -> u64 {
+    crate::effective_config::u64_de("re.ghidra_queue_poll_ms", 150)
+}
+
+/// Milliseconds between two checks of the process (`re.ghidra_process_poll_ms`).
+fn ghidra_process_poll_ms() -> u64 {
+    crate::effective_config::u64_de("re.ghidra_process_poll_ms", 120)
+}
+
+/// Characters captured of the import phase (`re.ghidra_import_max_output`).
+fn ghidra_import_max_output() -> usize {
+    crate::effective_config::u64_de("re.ghidra_import_max_output", 1 << 20) as usize
+}
+
+/// Characters captured of a script phase (`re.ghidra_scripts_max_output`).
+fn ghidra_scripts_max_output() -> usize {
+    crate::effective_config::u64_de("re.ghidra_scripts_max_output", 1 << 21) as usize
+}
+
+/// Directories where a Ghidra installation is looked for
+/// (`re.ghidra_dir_candidates`).
+fn ghidra_dir_candidates() -> Vec<String> {
+    crate::effective_config::vector_de("re.ghidra_dir_candidates").unwrap_or_else(|| {
+        GHIDRA_DIR_CANDIDATES
+            .iter()
+            .map(|s| s.to_string())
+            .collect()
+    })
 }
 
 impl GhidraConfig {
@@ -183,8 +244,8 @@ impl GhidraConfig {
             java_home: Some(root.join("jdk")),
             project_dir: root.join("ghidra-projects"),
             project_name: "Go".to_string(),
-            timeout: Duration::from_secs(1800),
-            queue_wait: Duration::from_secs(30),
+            timeout: Duration::from_secs(ghidra_timeout_s()),
+            queue_wait: Duration::from_secs(ghidra_mobile_queue_wait_s()),
             max_memory: "2G".to_string(),
             script_dir: root.join("ghidra-scripts"),
         }
@@ -286,7 +347,7 @@ fn find_analyze_headless(cfg: &GhidraConfig) -> (Option<PathBuf>, Vec<String>) {
 
     // 4) directorios candidatos (+ un nivel de subdirectorios con nombre Ghidra)
     let mut roots: Vec<PathBuf> = Vec::new();
-    for c in GHIDRA_DIR_CANDIDATES {
+    for c in ghidra_dir_candidates() {
         roots.push(PathBuf::from(c));
     }
     if let Some(d) = &cfg.ghidra_dir {
@@ -506,7 +567,7 @@ fn acquire_queue(wait: Duration) -> GhidraResult<std::sync::MutexGuard<'static, 
                         waited_secs: wait.as_secs(),
                     });
                 }
-                thread::sleep(Duration::from_millis(150));
+                thread::sleep(Duration::from_millis(ghidra_queue_poll_ms()));
             }
         }
     }
@@ -607,7 +668,7 @@ pub fn run_with_timeout(
                         limit_secs: limit.as_secs(),
                     });
                 }
-                thread::sleep(Duration::from_millis(120));
+                thread::sleep(Duration::from_millis(ghidra_process_poll_ms()));
             }
             Err(e) => {
                 return Err(GhidraError::Io(format!(
@@ -1214,7 +1275,7 @@ pub fn import_binary(
         .arg("1")
         .arg("-log")
         .arg(cfg.project_dir.join("import.log"));
-    let run = run_with_timeout(cmd, "import", cfg.timeout, 1 << 20)?;
+    let run = run_with_timeout(cmd, "import", cfg.timeout, ghidra_import_max_output())?;
     let ok = run.code == Some(0);
     Ok(GhidraReport {
         stage: "import".to_string(),
@@ -1261,7 +1322,7 @@ pub fn apply_symbols(
         .arg("")
         .arg(&cfg.script_dir)
         .arg("");
-    let run = run_with_timeout(cmd, "symbols", cfg.timeout, 1 << 21)?;
+    let run = run_with_timeout(cmd, "symbols", cfg.timeout, ghidra_scripts_max_output())?;
     let ok = run.code == Some(0);
     let applied = parse_counter(&run.stdout, "symbols done rows=");
     Ok(GhidraReport {
@@ -1335,7 +1396,7 @@ pub fn decompile_anchors(
         .arg(anchors_tsv)
         .arg(out_dir)
         .arg(filter);
-    let run = run_with_timeout(cmd, "decompile", cfg.timeout, 1 << 21)?;
+    let run = run_with_timeout(cmd, "decompile", cfg.timeout, ghidra_scripts_max_output())?;
     let ok = run.code == Some(0);
 
     let rows = read_decompile_report(&out_dir.join("_decompile_report.tsv"));
@@ -1393,7 +1454,7 @@ pub fn program_info(
         .arg("")
         .arg(out_dir)
         .arg("");
-    let run = run_with_timeout(cmd, "info", cfg.timeout, 1 << 20)?;
+    let run = run_with_timeout(cmd, "info", cfg.timeout, ghidra_import_max_output())?;
     let ok = run.code == Some(0);
     let mut outputs = Vec::new();
     let info = out_dir.join("_program_info.txt");

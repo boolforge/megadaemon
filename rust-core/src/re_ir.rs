@@ -142,6 +142,14 @@ impl Ins {
 }
 
 /// Normaliza una lista de operandos: minúsculas, sin espaciosAround de más.
+/// Items of the diff that are reported (`re.ir_diff_items`).
+///
+/// MEASURED (2026-12-04): the diff was cut to 3 items, so the operator
+/// could not choose how much of the difference is shown.
+fn ir_diff_items() -> usize {
+    crate::effective_config::u64_de("re.ir_diff_items", 3) as usize
+}
+
 pub fn normalize_ops(ops: &str) -> String {
     let s = ops.trim().to_ascii_lowercase();
     let chars: Vec<char> = s.chars().collect();
@@ -470,7 +478,7 @@ pub fn estado_antes_del_salto(b: &Block) -> Option<(String, i64)> {
     if n < 2 {
         return None;
     }
-    for i in (0..n.saturating_sub(1)).rev().take(3) {
+    for i in (0..n.saturating_sub(1)).rev().take(ir_diff_items()) {
         let ins = &b.ins[i];
         if matches!(ins.mnem.as_str(), "mov" | "movabs" | "movz") {
             if let Some(v) = crate::re_ir::parse_int(ins.op1()) {

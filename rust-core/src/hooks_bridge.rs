@@ -124,12 +124,32 @@ pub fn inyector_remoto() -> String {
 pub fn ndjson_remoto() -> String {
     format!("{}/hooks.ndjson", crate::state_dir::state_dir())
 }
-/// Paquete por defecto (el que se busca si no se dice otro).
-pub const PAQUETE_POR_DEFECTO: &str = "com.google.antigravity";
-/// Permisos del payload (el proceso de la app tiene que poder LEERLO).
-const PERM_PAYLOAD: &str = "755";
-/// Permisos del inyector (lo ejecuta root).
-const PERM_INYECTOR: &str = "755";
+/// Default package (the one that is looked for when nobody says another)
+/// (`forense.hooks_default_package`).
+fn paquete_por_defecto() -> String {
+    crate::effective_config::string_de("forense.hooks_default_package", "com.google.antigravity")
+}
+
+/// Permissions of the payload (the app process has to be able to READ it)
+/// (`forense.hooks_payload_perm`).
+fn perm_payload() -> String {
+    crate::effective_config::string_de("forense.hooks_payload_perm", "755")
+}
+
+/// Permissions of the injector (root runs it) (`forense.hooks_injector_perm`).
+fn perm_inyector() -> String {
+    crate::effective_config::string_de("forense.hooks_injector_perm", "755")
+}
+
+/// Milliseconds of the package manager query (`forense.hooks_pm_timeout_ms`).
+fn hooks_pm_timeout_ms() -> u64 {
+    crate::effective_config::u64_de("forense.hooks_pm_timeout_ms", 20_000)
+}
+
+/// Characters captured of the package manager query (`forense.hooks_pm_max_chars`).
+fn hooks_pm_max_chars() -> usize {
+    crate::effective_config::u64_de("forense.hooks_pm_max_chars", 1024) as usize
+}
 
 /// Definición MCP de la tool.
 pub fn tool_definition() -> Value {
@@ -217,12 +237,12 @@ fn descubrir_paquete(paquete: &str) -> String {
     // el móvil) ⇒ el payload se instalaba en un directorio inexistente.
     let r = root_exec(
         "pm list packages 2>/dev/null | grep -i -E 'antigravity|^package:com\\.agy$' | head -1 | cut -d: -f2",
-        20_000,
-        1024,
+        hooks_pm_timeout_ms(),
+        hooks_pm_max_chars(),
     );
     let p = r.stdout.trim().to_string();
     if p.is_empty() {
-        PAQUETE_POR_DEFECTO.to_string()
+        paquete_por_defecto()
     } else {
         p
     }
@@ -309,7 +329,7 @@ fn instalar(paquete: &str, lib_path: &str, bin_path: &str) -> Value {
             Ok((base64, origen_local)) => {
                 let mut sub = Vec::new();
                 for destino in [destino_privado.clone(), payload_remoto_para(variante)] {
-                    let r = fs_write(&destino, &base64, true, PERM_PAYLOAD, false);
+                    let r = fs_write(&destino, &base64, true, &perm_payload(), false);
                     let ok = r.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
                     sub.push(json!({"destino": destino, "ok": ok, "detalle": r}));
                 }
@@ -321,7 +341,7 @@ fn instalar(paquete: &str, lib_path: &str, bin_path: &str) -> Value {
                     uid = sh_quote(&uid_de(&pkg)),
                     gid = sh_quote(&gid_de(&pkg)),
                     dir = sh_quote(&format!("/data/data/{}/files/megadaemon", pkg)),
-                    perm = PERM_PAYLOAD,
+                    perm = perm_payload(),
                 );
                 let r = root_exec(&fix, 30_000, 4096);
                 pasos.push(json!({
@@ -362,11 +382,11 @@ fn instalar(paquete: &str, lib_path: &str, bin_path: &str) -> Value {
     //    (ver [`asegurar_inyector_local`]): sin inyector no hay carga.
     match asegurar_inyector_local(bin_path) {
         Ok((base64, origen)) => {
-            let r = fs_write(&inyector_remoto(), &base64, true, PERM_INYECTOR, false);
+            let r = fs_write(&inyector_remoto(), &base64, true, &perm_inyector(), false);
             let fix = format!(
                 "restorecon {i} 2>&1; chmod {perm} {i} 2>&1; ls -lZ {i} 2>&1",
                 i = sh_quote(&inyector_remoto()),
-                perm = PERM_INYECTOR,
+                perm = perm_inyector(),
             );
             let r2 = root_exec(&fix, 30_000, 4096);
             pasos.push(json!({
@@ -551,7 +571,7 @@ fn payload_para_inyectar(pkg: &str, variante: VariantePayload) -> Result<String,
             variante, privado, remoto, e
         )
     })?;
-    let r = fs_write(&privado, &base64, true, PERM_PAYLOAD, false);
+    let r = fs_write(&privado, &base64, true, &perm_payload(), false);
     if !r.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) {
         return Err(format!(
             "no se pudo escribir el payload en {}: {}",
@@ -564,7 +584,7 @@ fn payload_para_inyectar(pkg: &str, variante: VariantePayload) -> Result<String,
         uid = sh_quote(&uid_de(pkg)),
         gid = sh_quote(&gid_de(pkg)),
         dir = sh_quote(&format!("/data/data/{}/files/megadaemon", pkg)),
-        perm = PERM_PAYLOAD,
+        perm = perm_payload(),
     );
     let _ = root_exec(&fix, 30_000, 2048);
     Ok(privado)

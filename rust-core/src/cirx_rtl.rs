@@ -689,7 +689,7 @@ impl Cfg {
                 .copied()
                 .filter(|p| idom.contains_key(p))
                 .collect();
-            if reach_preds.len() >= 2 {
+            if reach_preds.len() >= cirx_min_reaching_preds() {
                 for p in reach_preds {
                     let mut runner = p;
                     while runner != idom[&b] {
@@ -1072,14 +1072,29 @@ pub fn compute_risk_score(m: f64, p: f64, a: f64, l: f64, i: f64) -> (f64, u32) 
     ((s * 100.0).round() / 100.0, r)
 }
 
+/// Predecessors that reach a block and mean a cycle (`forense.cirx_min_reaching_preds`).
+fn cirx_min_reaching_preds() -> usize {
+    crate::effective_config::u64_de("forense.cirx_min_reaching_preds", 2) as usize
+}
+
+/// MAS that selects the Track A (`forense.cirx_track_a_min`).
+fn cirx_track_a_min() -> f64 {
+    crate::effective_config::f64_de("forense.cirx_track_a_min", 0.70)
+}
+
+/// MAS that selects the Track A' (`forense.cirx_track_a2_min`).
+fn cirx_track_a2_min() -> f64 {
+    crate::effective_config::f64_de("forense.cirx_track_a2_min", 0.30)
+}
+
 /// Normative MAS Track Routing
 pub fn route_track(mas: f64) -> (&'static str, &'static str) {
-    if mas >= 0.70 {
+    if mas >= cirx_track_a_min() {
         (
             "Track A",
             "Formal cascade (Layers 1-5) inside bounded policy walls",
         )
-    } else if mas >= 0.30 {
+    } else if mas >= cirx_track_a2_min() {
         (
             "Track A'",
             "Rehabilitation only (partial metadata recovery)",

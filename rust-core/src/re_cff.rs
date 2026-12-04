@@ -377,10 +377,12 @@ pub fn run(p: &FlatProgram, input: &BTreeMap<String, i64>) -> Trace {
     let mut vars: BTreeMap<String, i64> = input.clone();
     let mut effects: Vec<String> = Vec::new();
     let mut steps = 0usize;
-    const MAX_STEPS: usize = 100_000;
+    // MEASURED (2026-12-04): the step ceiling was a constant (100000),
+    // so the operator could not tune how long the interpreter runs.
+    let max_steps = crate::effective_config::u64_de("re.cff_max_steps", 100_000) as usize;
     let mut cur = p.entry;
     let mut halted = false;
-    while steps < MAX_STEPS {
+    while steps < max_steps {
         steps += 1;
         let b = match p.block(cur) {
             Some(b) => b.clone(),

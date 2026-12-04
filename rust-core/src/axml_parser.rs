@@ -20,6 +20,20 @@ pub struct AxmlReport {
     pub elements: Vec<AxmlElement>,
 }
 
+/// Maximum strings of the pool that are reserved in memory
+/// (`forense.axml_max_strings_capacity`).
+///
+/// MEASURED (2026-12-04): the capacity was a constant (65536), so the
+/// operator could not tune how much RAM a hostile manifest may reserve.
+fn max_strings_capacity() -> usize {
+    crate::effective_config::u64_de("forense.axml_max_strings_capacity", 65536) as usize
+}
+
+/// Elements decoded as a maximum (`forense.axml_max_elements`).
+fn max_elements() -> usize {
+    crate::effective_config::u64_de("forense.axml_max_elements", 20000) as usize
+}
+
 fn u16_le(d: &[u8], off: usize) -> Result<u16, String> {
     let s = d.get(off..off + 2).ok_or("AXML truncated u16")?;
     Ok(u16::from_le_bytes([s[0], s[1]]))
@@ -50,7 +64,7 @@ pub fn parse_axml(data: &[u8]) -> Result<AxmlReport, String> {
     let is_utf8 = (flags & (1 << 8)) != 0;
     let base = pos + str_start;
 
-    let mut strings = Vec::with_capacity(str_count.min(65536));
+    let mut strings = Vec::with_capacity(str_count.min(max_strings_capacity()));
     for i in 0..str_count {
         let o = u32_le(data, pos + 28 + 4 * i)? as usize;
         let mut p = base + o;
@@ -94,6 +108,9 @@ pub fn parse_axml(data: &[u8]) -> Result<AxmlReport, String> {
     let mut elements = Vec::new();
     let mut depth = 0usize;
     while pos + 8 <= data.len() {
+        if elements.len() >= max_elements() {
+            break;
+        }
         let ctype = u16_le(data, pos)?;
         let csize = u32_le(data, pos + 4)? as usize;
         if csize < 8 || pos + csize > data.len() {

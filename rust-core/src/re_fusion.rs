@@ -67,7 +67,7 @@ impl Default for OpcionesFusion {
             project_name: "Go".to_string(),
             out_dir: PathBuf::from("/workspace/agy-re/tools-out/fusion"),
             max_memory: "1400M".to_string(),
-            timeout: Duration::from_secs(1800),
+            timeout: Duration::from_secs(fusion_timeout_s()),
             hacer_motor: true,
             hacer_die: true,
             hacer_rizin: true,
@@ -147,7 +147,23 @@ pub fn offset_a_vaddr(offset: u64, segmentos: &[(u64, u64, u64)]) -> Option<u64>
 /// MEASURED: Ghidra lo carga en 0x100000, así que las direcciones que da
 /// (`entry address : 0726e828`) son `vaddr + 0x100000`.  Para cruzarlas con
 /// el export de símbolos (que da el offset real) hay que restar esta constante.
-pub const GHIDRA_IMAGE_BASE: u64 = 0x100000;
+/// Base address of the image that the decompiler reports (`re.fusion_image_base`).
+///
+/// MEASURED (2026-12-04): the base was a constant (0x100000), so the
+/// operator could not point the fusion at another loader layout.
+fn ghidra_image_base() -> u64 {
+    crate::effective_config::u64_de("re.fusion_image_base", 0x100000)
+}
+
+/// Seconds that the decompiler may run (`re.fusion_timeout_s`).
+fn fusion_timeout_s() -> u64 {
+    crate::effective_config::u64_de("re.fusion_timeout_s", 1800)
+}
+
+/// Seconds that a job waits in the queue (`re.fusion_queue_wait_s`).
+fn fusion_queue_wait_s() -> u64 {
+    crate::effective_config::u64_de("re.fusion_queue_wait_s", 60)
+}
 
 /// Ejecuta los métodos pedidos y devuelve la comparativa.
 pub fn ejecutar(o: &OpcionesFusion) -> Value {
@@ -352,7 +368,7 @@ fn metodo_ghidra(o: &OpcionesFusion) -> Metodo {
         project_dir: o.project_dir.clone(),
         project_name: o.project_name.clone(),
         timeout: o.timeout,
-        queue_wait: Duration::from_secs(60),
+        queue_wait: Duration::from_secs(fusion_queue_wait_s()),
         max_memory: o.max_memory.clone(),
         script_dir: o.out_dir.join("ghidra-scripts"),
     };
@@ -659,7 +675,7 @@ pub fn leer_cabecera_c(p: &Path) -> (u64, String, String) {
         .unwrap_or("")
         .trim();
     let addr = u64::from_str_radix(addr_txt.trim_start_matches("0x"), 16)
-        .map(|a| a.saturating_sub(GHIDRA_IMAGE_BASE))
+        .map(|a| a.saturating_sub(ghidra_image_base()))
         .unwrap_or(0);
     (addr, sym, origen)
 }

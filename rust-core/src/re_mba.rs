@@ -56,13 +56,25 @@
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
 
-/// Anchura máxima (en bits) que se admite para una expresión.
-pub const MAX_WIDTH: u32 = 64;
+/// Maximum width (in bits) accepted for an expression (`re.mba_max_width`).
+///
+/// MEASURED (2026-12-04): the ceiling was a constant (64 bits), so the
+/// operator could not tune how wide an expression may be.
+fn max_width() -> u32 {
+    crate::effective_config::u64_de("re.mba_max_width", 64) as u32
+}
 
 /// Límite de monomios por polinomio: si se supera, la canonicalización se rinde.
 /// (Un MBA recursivo puede generar polinomios enormes; el motor prefiere rendirse
 /// antes que colgarse, y lo declara en el informe.)
-pub const MAX_MONOMIALS: usize = 4096;
+/// Maximum monomials of one polynomial (`re.mba_max_monomials`).
+///
+/// The canonicalization gives up when the limit is crossed (a recursive MBA
+/// can build enormous polynomials: the engine prefers to give up and to say
+/// so in the report).
+fn max_monomials() -> usize {
+    crate::effective_config::u64_de("re.mba_max_monomials", 4096) as usize
+}
 
 // ---------------------------------------------------------------------------
 // 1. Sintaxis de expresiones MBA
@@ -447,8 +459,11 @@ impl std::fmt::Display for MbaParseError {
 
 impl std::error::Error for MbaParseError {}
 
-/// Anchura por defecto de las constantes cuando el texto no la indica.
-pub const DEFAULT_WIDTH: u32 = 32;
+/// Default width of the constants when the text does not say it
+/// (`re.mba_default_width`).
+fn default_width() -> u32 {
+    crate::effective_config::u64_de("re.mba_default_width", 32) as u32
+}
 
 /// Parsea una expresión MBA en texto (notación de C: `^`=XOR, `&`, `|`, `~`, `<<`, `>>`).
 ///
@@ -457,7 +472,7 @@ pub fn parse(expr: &str) -> Result<MbaExpr, MbaParseError> {
     let mut p = Parser {
         s: expr.as_bytes(),
         i: 0,
-        width: DEFAULT_WIDTH,
+        width: default_width(),
     };
     let e = p.parse_expr(0)?;
     p.skip_ws();

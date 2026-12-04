@@ -154,7 +154,7 @@ pub fn read_cpu_and_thermal() -> (Vec<u32>, f32, f32, String, f32) {
     // desplazaba y la UI atribtaba la frecuencia de un core a otro.  Ahora
     // el índice ES el número de core (0 si no se pudo leer).
     let ncpu = std::thread::available_parallelism()
-        .map(|n| n.get().min(16))
+        .map(|n| n.get().min(npu_max_cores()))
         .unwrap_or(8);
     let mut freqs: Vec<u32> = Vec::with_capacity(ncpu);
     for core in 0..ncpu {
@@ -220,7 +220,7 @@ pub fn read_cpu_and_thermal() -> (Vec<u32>, f32, f32, String, f32) {
         if let Ok(s) = fs::read_to_string(&p) {
             if let Ok(v) = s.trim().parse::<f32>() {
                 let c = if v > 1000.0 { v / 1000.0 } else { v };
-                if c <= 20.0 || c >= 115.0 {
+                if c <= temp_min_c() || c >= temp_max_c() {
                     continue;
                 }
                 if cpu_temp_c.is_nan() {
@@ -234,12 +234,12 @@ pub fn read_cpu_and_thermal() -> (Vec<u32>, f32, f32, String, f32) {
         }
     }
 
-    let (state, delay) = if bat_temp_c >= 41.0 || cpu_temp_c >= 72.0 {
-        ("HOT_THROTTLED".to_string(), 12.0)
-    } else if bat_temp_c >= 38.0 || cpu_temp_c >= 62.0 {
-        ("WARM_BALANCED".to_string(), 5.0)
+    let (state, delay) = if bat_temp_c >= hot_bat_c() || cpu_temp_c >= hot_cpu_c() {
+        ("HOT_THROTTLED".to_string(), delay_hot())
+    } else if bat_temp_c >= warm_bat_c() || cpu_temp_c >= warm_cpu_c() {
+        ("WARM_BALANCED".to_string(), delay_warm())
     } else {
-        ("COOL_TURBO".to_string(), 1.5)
+        ("COOL_TURBO".to_string(), delay_cool())
     };
 
     (freqs, bat_temp_c, cpu_temp_c, state, delay)
@@ -268,20 +268,74 @@ pub fn pin_performance_cluster() -> bool {
 
 static PROBE_CACHE: OnceLock<Mutex<(std::time::Instant, ExynosNpuTelemetry)>> = OnceLock::new();
 
-/// TTL del sondeo cacheado: la UI pregunta cada 20 s, pero varios endpoints
-/// hitcan la misma telemetría; sin cache, cada petición releía /sys entero.
-const PROBE_TTL_SECS: u64 = 5;
+/// TTL of the cached probe (`forense.npu_probe_ttl_s`).
+///
+/// MEASURED (2026-12-04): the TTL was a constant (5 s), so the operator
+/// could not tune how long the telemetry of /sys is reused.
+fn probe_ttl_secs() -> u64 {
+    crate::effective_config::u64_de("forense.npu_probe_ttl_s", 5)
+}
+
+/// Cores read as a maximum (`forense.npu_max_cores`).
+fn npu_max_cores() -> usize {
+    crate::effective_config::u64_de("forense.npu_max_cores", 16) as usize
+}
+
+/// Temperature (C) that is not a real one (`forense.npu_temp_min_c`).
+fn temp_min_c() -> f32 {
+    crate::effective_config::f64_de("forense.npu_temp_min_c", 20.0) as f32
+}
+
+/// Temperature (C) that is not a real one (`forense.npu_temp_max_c`).
+fn temp_max_c() -> f32 {
+    crate::effective_config::f64_de("forense.npu_temp_max_c", 115.0) as f32
+}
+
+/// Battery temperature that throttles (`forense.npu_hot_bat_c`).
+fn hot_bat_c() -> f32 {
+    crate::effective_config::f64_de("forense.npu_hot_bat_c", 41.0) as f32
+}
+
+/// CPU temperature that throttles (`forense.npu_hot_cpu_c`).
+fn hot_cpu_c() -> f32 {
+    crate::effective_config::f64_de("forense.npu_hot_cpu_c", 72.0) as f32
+}
+
+/// Battery temperature that warms the device (`forense.npu_warm_bat_c`).
+fn warm_bat_c() -> f32 {
+    crate::effective_config::f64_de("forense.npu_warm_bat_c", 38.0) as f32
+}
+
+/// CPU temperature that warms the device (`forense.npu_warm_cpu_c`).
+fn warm_cpu_c() -> f32 {
+    crate::effective_config::f64_de("forense.npu_warm_cpu_c", 62.0) as f32
+}
+
+/// Delay factor when the device is HOT (`forense.npu_delay_hot`).
+fn delay_hot() -> f32 {
+    crate::effective_config::f64_de("forense.npu_delay_hot", 12.0) as f32
+}
+
+/// Delay factor when the device is WARM (`forense.npu_delay_warm`).
+fn delay_warm() -> f32 {
+    crate::effective_config::f64_de("forense.npu_delay_warm", 5.0) as f32
+}
+
+/// Delay factor when the device is COOL (`forense.npu_delay_cool`).
+fn delay_cool() -> f32 {
+    crate::effective_config::f64_de("forense.npu_delay_cool", 1.5) as f32
+}
 
 /// Sondeo de hardware con cache corto.
 pub fn probe_exynos_npu_cached() -> ExynosNpuTelemetry {
     let cache = PROBE_CACHE.get_or_init(|| {
         Mutex::new((
-            std::time::Instant::now() - std::time::Duration::from_secs(PROBE_TTL_SECS),
+            std::time::Instant::now() - std::time::Duration::from_secs(probe_ttl_secs()),
             probe_exynos_npu(),
         ))
     });
     let mut guard = cache.lock().unwrap_or_else(|p| p.into_inner());
-    if guard.0.elapsed().as_secs() < PROBE_TTL_SECS {
+    if guard.0.elapsed().as_secs() < probe_ttl_secs() {
         return guard.1.clone();
     }
     let fresh = probe_exynos_npu();

@@ -43,8 +43,13 @@ pub struct StringHit {
     pub text: String,
 }
 
-/// Longitud mínima por defecto de un string interesting.
-pub const DEFAULT_MIN_LEN: usize = 6;
+/// Default minimum length of an interesting string (`re.strings_min_len`).
+///
+/// MEASURED (2026-12-04): the default was a constant (6), so the operator
+/// could not tune how long a string has to be to be reported.
+fn default_min_len() -> usize {
+    crate::effective_config::u64_de("re.strings_min_len", 6) as usize
+}
 
 /// Extrae los strings ASCII imprimibles.
 ///
@@ -386,7 +391,7 @@ mod tests {
 
     #[test]
     fn la_longitud_minima_por_defecto() {
-        assert_eq!(DEFAULT_MIN_LEN, 6);
+        assert_eq!(default_min_len(), 6);
     }
 
     #[test]

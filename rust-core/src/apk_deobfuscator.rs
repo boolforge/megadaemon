@@ -48,20 +48,254 @@ use crate::format_oracle;
 // Límites (protegen contra APK patológicos y contra la RAM del móvil)
 // ========================================================================= //
 
-/// Máximo de entradas del ZIP que se listan en el informe.
-const MAX_ENTRIES_REPORTED: usize = 400;
-/// Máximo de clases analizadas por DEX.
-const MAX_CLASSES: usize = 20_000;
-/// Máximo de métodos desensamblados por DEX.
-const MAX_METHODS: usize = 120_000;
-/// Máximo de strings guardados por DEX.
-const MAX_STRINGS: usize = 60_000;
-/// Máximo de endpoints reportados.
-const MAX_ENDPOINTS: usize = 300;
-/// Máximo de símbolos nativos listados por `.so`.
-const MAX_NATIVE_SYMBOLS: usize = 120;
-/// Tamaño máximo de una `.so` que se analiza en memoria (8 MiB).
-const MAX_NATIVE_SIZE: u64 = 8 * 1024 * 1024;
+// ========================================================================= //
+// KNOBS: the limits that protect the phone from a pathological APK
+// ========================================================================= //
+
+/// ZIP entries listed in the report as a maximum (`forense.deobf_max_entries_reported`).
+fn max_entries_reported() -> usize {
+    crate::effective_config::u64_de("forense.deobf_max_entries_reported", 400) as usize
+}
+
+/// Classes analyzed per DEX as a maximum (`forense.deobf_max_classes`).
+fn max_classes() -> usize {
+    crate::effective_config::u64_de("forense.deobf_max_classes", 20_000) as usize
+}
+
+/// Methods disassembled per DEX as a maximum (`forense.deobf_max_methods`).
+fn max_methods() -> usize {
+    crate::effective_config::u64_de("forense.deobf_max_methods", 120_000) as usize
+}
+
+/// Strings kept per DEX as a maximum (`forense.deobf_max_strings`).
+fn max_strings() -> usize {
+    crate::effective_config::u64_de("forense.deobf_max_strings", 60_000) as usize
+}
+
+/// Endpoints reported as a maximum (`forense.deobf_max_endpoints`).
+fn max_endpoints() -> usize {
+    crate::effective_config::u64_de("forense.deobf_max_endpoints", 300) as usize
+}
+
+/// Native symbols listed per `.so` as a maximum (`forense.deobf_max_native_symbols`).
+fn max_native_symbols() -> usize {
+    crate::effective_config::u64_de("forense.deobf_max_native_symbols", 120) as usize
+}
+
+/// Size of a `.so` analyzed in memory as a maximum (`forense.deobf_max_native_bytes`).
+fn max_native_size() -> u64 {
+    crate::effective_config::u64_de("forense.deobf_max_native_bytes", 8 * 1024 * 1024)
+}
+
+/// Confidence from which a rename is applied (`forense.deobf_rename_confidence`).
+fn rename_confidence_threshold() -> u8 {
+    crate::effective_config::u64_de("forense.deobf_rename_confidence", 60) as u8
+}
+
+/// Bytes read of one string of the DEX pool (`forense.deobf_string_data_bytes`).
+fn string_data_bytes() -> usize {
+    crate::effective_config::u64_de("forense.deobf_string_data_bytes", 64 * 1024) as usize
+}
+
+/// Parameters of one method as a maximum (`forense.deobf_max_params`).
+fn max_params() -> usize {
+    crate::effective_config::u64_de("forense.deobf_max_params", 64) as usize
+}
+
+/// Interfaces of one class as a maximum (`forense.deobf_max_interfaces`).
+fn max_interfaces() -> usize {
+    crate::effective_config::u64_de("forense.deobf_max_interfaces", 64) as usize
+}
+
+/// Instructions of one method as a maximum (`forense.deobf_max_insns`).
+fn max_insns() -> usize {
+    crate::effective_config::u64_de("forense.deobf_max_insns", 2_000_000) as usize
+}
+
+/// Registers of one call as a maximum (`forense.deobf_max_reg_args`).
+fn max_reg_args() -> usize {
+    crate::effective_config::u64_de("forense.deobf_max_reg_args", 5) as usize
+}
+
+/// Size of an asset that is inspected as a maximum (`forense.deobf_max_asset_bytes`).
+fn max_asset_bytes() -> usize {
+    crate::effective_config::u64_de("forense.deobf_max_asset_bytes", 2 * 1024 * 1024) as usize
+}
+
+/// Length of a name that counts as obfuscated (`forense.deobf_short_name_len`).
+fn short_name_len() -> usize {
+    crate::effective_config::u64_de("forense.deobf_short_name_len", 2) as usize
+}
+
+/// Literals kept per class as a maximum (`forense.deobf_max_string_literals`).
+fn max_string_literals() -> usize {
+    crate::effective_config::u64_de("forense.deobf_max_string_literals", 96) as usize
+}
+
+/// Confidence of a signature found by a path (`forense.deobf_conf_path`).
+fn conf_path() -> u8 {
+    crate::effective_config::u64_de("forense.deobf_conf_path", 90) as u8
+}
+
+/// Confidence of a signature found by a native library (`forense.deobf_conf_native`).
+fn conf_native() -> u8 {
+    crate::effective_config::u64_de("forense.deobf_conf_native", 88) as u8
+}
+
+/// Confidence of a signature found by a class (`forense.deobf_conf_class`).
+fn conf_class() -> u8 {
+    crate::effective_config::u64_de("forense.deobf_conf_class", 85) as u8
+}
+
+/// Confidence of a signature found by a string (`forense.deobf_conf_string`).
+fn conf_string() -> u8 {
+    crate::effective_config::u64_de("forense.deobf_conf_string", 78) as u8
+}
+
+/// Confidence of the R8 map-id proof (`forense.deobf_conf_r8`).
+fn conf_r8() -> u8 {
+    crate::effective_config::u64_de("forense.deobf_conf_r8", 99) as u8
+}
+
+/// Base confidence of the ProGuard heuristic (`forense.deobf_conf_base`).
+fn conf_base() -> f64 {
+    crate::effective_config::f64_de("forense.deobf_conf_base", 40.0)
+}
+
+/// Spread of the ProGuard heuristic (`forense.deobf_conf_spread`).
+fn conf_spread() -> f64 {
+    crate::effective_config::f64_de("forense.deobf_conf_spread", 55.0)
+}
+
+/// Ceiling of the ProGuard heuristic (`forense.deobf_conf_cap`).
+fn conf_cap() -> f64 {
+    crate::effective_config::f64_de("forense.deobf_conf_cap", 95.0)
+}
+
+/// Ceiling of the reported confidence (`forense.deobf_conf_max`).
+fn conf_max() -> u8 {
+    crate::effective_config::u64_de("forense.deobf_conf_max", 97) as u8
+}
+
+/// Bonus of a class with several roles (`forense.deobf_conf_roles_bonus`).
+fn conf_roles_bonus() -> u8 {
+    crate::effective_config::u64_de("forense.deobf_conf_roles_bonus", 6) as u8
+}
+
+/// Bonus of a class with several signals (`forense.deobf_conf_count_bonus`).
+fn conf_count_bonus() -> u8 {
+    crate::effective_config::u64_de("forense.deobf_conf_count_bonus", 4) as u8
+}
+
+/// Bonus of an already obfuscated class (`forense.deobf_conf_obfuscated_bonus`).
+fn conf_obfuscated_bonus() -> u8 {
+    crate::effective_config::u64_de("forense.deobf_conf_obfuscated_bonus", 5) as u8
+}
+
+/// Penalty of a class that is already readable (`forense.deobf_conf_readable_penalty`).
+fn conf_readable_penalty() -> u8 {
+    crate::effective_config::u64_de("forense.deobf_conf_readable_penalty", 40) as u8
+}
+
+/// Bonus of a build without `SourceFile` (`forense.deobf_conf_source_bonus`).
+fn conf_source_bonus() -> u8 {
+    crate::effective_config::u64_de("forense.deobf_conf_source_bonus", 6) as u8
+}
+
+/// Classes needed to run the ProGuard heuristic (`forense.deobf_min_classes`).
+fn min_classes() -> usize {
+    crate::effective_config::u64_de("forense.deobf_min_classes", 20) as usize
+}
+
+/// Ratio of short classes that means obfuscation (`forense.deobf_ratio_threshold`).
+fn ratio_threshold() -> f64 {
+    crate::effective_config::f64_de("forense.deobf_ratio_threshold", 0.40)
+}
+
+/// Ratio of `SourceFile` that means a stripped build (`forense.deobf_source_ratio_threshold`).
+fn source_ratio_threshold() -> f64 {
+    crate::effective_config::f64_de("forense.deobf_source_ratio_threshold", 0.20)
+}
+
+/// Hook surface kept per library as a maximum (`forense.deobf_max_hook_surface`).
+fn max_hook_surface() -> usize {
+    crate::effective_config::u64_de("forense.deobf_max_hook_surface", 24) as usize
+}
+
+/// Framework hits kept per library as a maximum (`forense.deobf_max_framework_hits`).
+fn max_framework_hits() -> usize {
+    crate::effective_config::u64_de("forense.deobf_max_framework_hits", 12) as usize
+}
+
+/// Ceiling of the global risk (`forense.deobf_risk_max`).
+fn risk_max() -> u32 {
+    crate::effective_config::u64_de("forense.deobf_risk_max", 100) as u32
+}
+
+/// Length of a URL that is reported (`forense.deobf_min_url_len`).
+fn min_url_len() -> usize {
+    crate::effective_config::u64_de("forense.deobf_min_url_len", 10) as usize
+}
+
+/// Length of the scheme prefix of a URL (`forense.deobf_min_url_prefix`).
+fn min_url_prefix() -> usize {
+    crate::effective_config::u64_de("forense.deobf_min_url_prefix", 7) as usize
+}
+
+/// Bytes needed to call a text encrypted (`forense.deobf_min_encrypted_bytes`).
+fn min_encrypted_bytes() -> usize {
+    crate::effective_config::u64_de("forense.deobf_min_encrypted_bytes", 12) as usize
+}
+
+/// Length of a token that is reported (`forense.deobf_min_token_len`).
+fn min_token_len() -> usize {
+    crate::effective_config::u64_de("forense.deobf_min_token_len", 4) as usize
+}
+
+/// Strings kept of the whole DEX as a maximum (`forense.deobf_max_all_strings`).
+fn max_all_strings() -> usize {
+    crate::effective_config::u64_de("forense.deobf_max_all_strings", 40_000) as usize
+}
+
+/// Evidence items reported per rename (`forense.deobf_max_evidence`).
+fn max_evidence() -> usize {
+    crate::effective_config::u64_de("forense.deobf_max_evidence", 8) as usize
+}
+
+/// Endpoints reported as evidence of cleartext (`forense.deobf_max_endpoint_samples`).
+fn max_endpoint_samples() -> usize {
+    crate::effective_config::u64_de("forense.deobf_max_endpoint_samples", 6) as usize
+}
+
+/// Copies of the same finding that are kept (`forense.deobf_max_finding_copies`).
+fn max_finding_copies() -> usize {
+    crate::effective_config::u64_de("forense.deobf_max_finding_copies", 4) as usize
+}
+
+/// Renames reported as a maximum (`forense.deobf_max_renames`).
+fn max_renames() -> usize {
+    crate::effective_config::u64_de("forense.deobf_max_renames", 400) as usize
+}
+
+/// Bonus of a method whose name is obfuscated (`forense.deobf_conf_method_bonus`).
+fn conf_method_bonus() -> u8 {
+    crate::effective_config::u64_de("forense.deobf_conf_method_bonus", 6) as u8
+}
+
+/// Bonus of a method of an obfuscated class (`forense.deobf_conf_method_class_bonus`).
+fn conf_method_class_bonus() -> u8 {
+    crate::effective_config::u64_de("forense.deobf_conf_method_class_bonus", 4) as u8
+}
+
+/// Penalty of an ambiguous `Cipher` mode (`forense.deobf_conf_cipher_penalty`).
+fn conf_cipher_penalty() -> u8 {
+    crate::effective_config::u64_de("forense.deobf_conf_cipher_penalty", 12) as u8
+}
+
+/// Ceiling of the confidence of a classifier (`forense.deobf_conf_classifier_max`).
+fn conf_classifier_max() -> u8 {
+    crate::effective_config::u64_de("forense.deobf_conf_classifier_max", 95) as u8
+}
 
 // ========================================================================= //
 // Utilidades
@@ -372,7 +606,7 @@ impl DexFile {
         // -------------------------------------------------------------- //
         // 1. Strings
         // -------------------------------------------------------------- //
-        for i in 0..string_ids_size.min(MAX_STRINGS) {
+        for i in 0..string_ids_size.min(max_strings()) {
             let Some(off) = rd_u32(bytes, string_ids_off + i * 4) else {
                 break;
             };
@@ -391,7 +625,7 @@ impl DexFile {
             let mut end = start;
             // La cadena termina en NUL: se acota el búsqueda para que un
             // `string_data_item` corrupto no se coma el resto del fichero.
-            let limit = (start + 64 * 1024).min(bytes.len());
+            let limit = (start + string_data_bytes()).min(bytes.len());
             while end < limit && bytes[end] != 0 {
                 end += 1;
             }
@@ -424,7 +658,7 @@ impl DexFile {
             let mut params: Vec<String> = Vec::new();
             if params_off != 0 && params_off + 4 <= bytes.len() {
                 let size = rd_u32(bytes, params_off).unwrap_or(0) as usize;
-                for p in 0..size.min(64) {
+                for p in 0..size.min(max_params()) {
                     let Some(tidx) = rd_u16(bytes, params_off + 4 + p * 2) else {
                         break;
                     };
@@ -488,7 +722,7 @@ impl DexFile {
         // -------------------------------------------------------------- //
         // 6. Clases
         // -------------------------------------------------------------- //
-        for i in 0..class_defs_size.min(MAX_CLASSES) {
+        for i in 0..class_defs_size.min(max_classes()) {
             let base = class_defs_off + i * 32;
             let class_idx = rd_u32(bytes, base).unwrap_or(0) as usize;
             let access_flags = rd_u32(bytes, base + 4).unwrap_or(0);
@@ -500,7 +734,7 @@ impl DexFile {
             let mut interfaces = Vec::new();
             if interfaces_off != 0 && interfaces_off + 4 <= bytes.len() {
                 let size = rd_u32(bytes, interfaces_off).unwrap_or(0) as usize;
-                for p in 0..size.min(64) {
+                for p in 0..size.min(max_interfaces()) {
                     let Some(tidx) = rd_u16(bytes, interfaces_off + 4 + p * 2) else {
                         break;
                     };
@@ -607,7 +841,7 @@ fn read_class_data(
             if code_off == 0 {
                 continue;
             }
-            if class.methods.len() >= MAX_METHODS {
+            if class.methods.len() >= max_methods() {
                 return;
             }
             let mut body = DexMethodBody {
@@ -639,7 +873,7 @@ fn read_code_item(bytes: &[u8], off: usize) -> Option<(u16, u16, u16, Vec<u16>, 
     let insns_size = rd_u32(bytes, off + 12)? as usize;
     let insns_start = off + 16;
     // Tope duro + comprobacion de que las unidades caben en el fichero.
-    if insns_size > 2_000_000 || insns_start + insns_size * 2 > bytes.len() + 2 {
+    if insns_size > max_insns() || insns_start + insns_size * 2 > bytes.len() + 2 {
         return None;
     }
     let mut insns = Vec::with_capacity(insns_size);
@@ -1062,7 +1296,7 @@ pub fn decode_insn(dex: &DexFile, insns: &[u16], i: usize) -> Option<Insn> {
                 let g = ((u0 >> 12) & 0x0f) as u8;
                 let argc = ((u0 >> 8) & 0x0f) as usize;
                 let mut regs = vec![c, d, e, f, g];
-                regs.truncate(argc.min(5));
+                regs.truncate(argc.min(max_reg_args()));
                 ins.regs = regs;
             } else {
                 // AA|op BBBB CCCC
@@ -1268,7 +1502,7 @@ pub fn open_bundle(path: &str) -> Result<ApkBundle, String> {
         let is_dir = entry.is_dir();
         let size = entry.size();
         let compressed_size = entry.compressed_size();
-        if bundle.entries.len() < MAX_ENTRIES_REPORTED * 4 {
+        if bundle.entries.len() < max_entries_reported() * 4 {
             bundle.entries.push(ApkEntry {
                 name: name.clone(),
                 size,
@@ -1297,7 +1531,7 @@ pub fn open_bundle(path: &str) -> Result<ApkBundle, String> {
             continue;
         }
         if name.starts_with("lib/") && name.ends_with(".so") {
-            if size <= MAX_NATIVE_SIZE {
+            if size <= max_native_size() {
                 let mut buf = Vec::new();
                 if entry.read_to_end(&mut buf).is_ok() {
                     bundle.native_libs.push((name, buf));
@@ -1305,7 +1539,7 @@ pub fn open_bundle(path: &str) -> Result<ApkBundle, String> {
             }
             continue;
         }
-        if name.starts_with("assets/") && size <= 2 * 1024 * 1024 {
+        if name.starts_with("assets/") && size <= max_asset_bytes() as u64 {
             let mut buf = Vec::new();
             if entry.read_to_end(&mut buf).is_ok() {
                 bundle.assets.push((name, buf));
@@ -1428,7 +1662,7 @@ pub fn class_looks_obfuscated(descriptor: &str) -> bool {
     // cortas **y** no ser paquetes conocidos.
     let pkg_ok = parts[..parts.len().saturating_sub(1)]
         .iter()
-        .all(|p| p.len() <= 2 && p.chars().all(|c| c.is_ascii_alphanumeric()));
+        .all(|p| p.len() <= short_name_len() && p.chars().all(|c| c.is_ascii_alphanumeric()));
     let simple = parts[parts.len() - 1];
     // La última parte puede tener `$` (clase interna).
     let simple_base = simple.split('$').next().unwrap_or(simple);
@@ -1572,7 +1806,7 @@ fn profile_class(dex: &DexFile, class: &DexClassDef) -> ClassProfile {
         }
 
         for s in &mp.const_strings {
-            if !prof.string_literals.contains(s) && prof.string_literals.len() < 96 {
+            if !prof.string_literals.contains(s) && prof.string_literals.len() < max_string_literals() {
                 prof.string_literals.push(s.clone());
             }
         }
@@ -2206,11 +2440,11 @@ pub const METHOD_RULES: &[MethodRule] = &[
     },
 ];
 
-/// Confianza mínima para **aplicar** un renombrado.
-///
-/// Por debajo de este valor se conserva el nombre original y se dice
-/// explícitamente por qué: es preferible no renombrar a renombrar mal.
-pub const RENAME_CONFIDENCE_THRESHOLD: u8 = 60;
+// MEASURED (2026-12-04): the minimum confidence to APPLY a rename was a
+// constant (60), so the operator could not move the line between "keep
+// the original name" and "rename it".  Now the knob
+// `forense.deobf_rename_confidence` decides and the factory default is
+// the value the code REALLY used.
 
 /// Calcula el rol y la confianza de una clase a partir de sus APIs.
 ///
@@ -2249,19 +2483,19 @@ pub fn classify_class(profile: &ClassProfile) -> Option<(String, u8, Vec<String>
     let (rule, count) = best?;
     let mut confidence = rule.confidence;
     if distinct_roles.len() > 1 {
-        confidence = confidence.saturating_add(6);
+        confidence = confidence.saturating_add(conf_roles_bonus());
     }
     if count > 2 {
-        confidence = confidence.saturating_add(4);
+        confidence = confidence.saturating_add(conf_count_bonus());
     }
     if class_looks_obfuscated(&profile.class_name) {
-        confidence = confidence.saturating_add(5);
+        confidence = confidence.saturating_add(conf_obfuscated_bonus());
     } else {
-        // La clase ya tiene un nombre legible: no se toca.
-        confidence = confidence.saturating_sub(40);
+        // The class already has a readable name: it is not touched.
+        confidence = confidence.saturating_sub(conf_readable_penalty());
     }
-    if confidence > 95 {
-        confidence = 95;
+    if confidence > conf_classifier_max() {
+        confidence = conf_classifier_max();
     }
     Some((rule.role.to_string(), confidence, evidence))
 }
@@ -2294,7 +2528,7 @@ pub fn classify_method(
                     suggested = "decrypt".to_string();
                 } else {
                     suggested = "transform".to_string();
-                    confidence = confidence.saturating_sub(12);
+                    confidence = confidence.saturating_sub(conf_cipher_penalty());
                 }
             }
             if best.is_none() {
@@ -2304,15 +2538,15 @@ pub fn classify_method(
     }
     let (_rule, suggested, mut confidence) = best?;
     if looks_obfuscated(&method.method_name) {
-        confidence = confidence.saturating_add(6);
+        confidence = confidence.saturating_add(conf_method_bonus());
     } else {
-        confidence = confidence.saturating_sub(40);
+        confidence = confidence.saturating_sub(conf_readable_penalty());
     }
     if class_looks_obfuscated(&profile.class_name) {
-        confidence = confidence.saturating_add(4);
+        confidence = confidence.saturating_add(conf_method_class_bonus());
     }
-    if confidence > 95 {
-        confidence = 95;
+    if confidence > conf_classifier_max() {
+        confidence = conf_classifier_max();
     }
     let evidence = method
         .apis
@@ -2549,19 +2783,19 @@ pub fn detect_signatures(
         for p in sig.paths {
             if entry_names.iter().any(|n| n.contains(p)) {
                 evidence.push(format!("ruta: {}", p));
-                confidence = confidence.max(90);
+                confidence = confidence.max(conf_path());
             }
         }
         for n in sig.natives {
             if native_names.iter().any(|x| x.contains(n)) {
                 evidence.push(format!("biblioteca nativa: {}", n));
-                confidence = confidence.max(88);
+                confidence = confidence.max(conf_native());
             }
         }
         for c in sig.classes {
             if class_names.iter().any(|x| x.starts_with(c)) {
                 evidence.push(format!("clase: {}*", c));
-                confidence = confidence.max(85);
+                confidence = confidence.max(conf_class());
             }
         }
         for s in sig.strings {
@@ -2582,7 +2816,7 @@ pub fn detect_signatures(
             }
             if found {
                 evidence.push(format!("cadena: \"{}\"", s));
-                confidence = confidence.max(78);
+                confidence = confidence.max(conf_string());
             }
         }
 
@@ -2648,40 +2882,40 @@ pub fn detect_proguard_like_stats_full(
                 "{} clases con `SourceFile` = `r8-map-id-<sha256>` (identificador del mapa de ofuscacion)",
                 r8_map_ids
             )],
-            confidence: 99,
+            confidence: conf_r8(),
             note: "R8 escribe el hash de su mapa de renombrado en `SourceFile`: prueba inequivoca de ofuscacion con R8.".to_string(),
         });
     }
-    if total < 20 {
+    if total < min_classes() {
         return None;
     }
     let ratio = short as f64 / total as f64;
     let source_ratio = with_source as f64 / total as f64;
 
     // Umbral: >40 % de clases cortas => casi seguro ofuscado.
-    if ratio < 0.40 {
+    if ratio < ratio_threshold() {
         return None;
     }
-    let mut confidence = (40.0 + ratio * 55.0).min(95.0) as u8;
+    let mut confidence = (conf_base() + ratio * conf_spread()).min(conf_cap()) as u8;
     let mut evidence = vec![format!(
         "{}/{} clases con nombre de 1-2 caracteres ({:.0} %)",
         short,
         total,
         ratio * 100.0
     )];
-    if source_ratio < 0.20 {
+    if source_ratio < source_ratio_threshold() {
         evidence.push(format!(
             "solo {:.0} % de las clases conservan `SourceFile` (atributo eliminado)",
             source_ratio * 100.0
         ));
-        confidence = confidence.saturating_add(6);
+        confidence = confidence.saturating_add(conf_source_bonus());
     }
     Some(SignatureHit {
         name: "ProGuard/R8".to_string(),
         vendor: "Google / ProGuard".to_string(),
         category: "obfuscator".to_string(),
         evidence,
-        confidence: confidence.min(97),
+        confidence: confidence.min(conf_max()),
         note: "Renombrado de clases/metodos a nombres cortos. Se detecta por estructura, no por un marcador fijo.".to_string(),
     })
 }
@@ -2824,13 +3058,13 @@ pub fn analyze_native(path: &str, bytes: &[u8]) -> NativeLibInfo {
             info.exports = elf
                 .exported
                 .iter()
-                .take(MAX_NATIVE_SYMBOLS)
+                .take(max_native_symbols())
                 .cloned()
                 .collect();
             info.imports = elf
                 .imported
                 .iter()
-                .take(MAX_NATIVE_SYMBOLS)
+                .take(max_native_symbols())
                 .cloned()
                 .collect();
             info.needed = elf.needed.clone();
@@ -2850,14 +3084,14 @@ pub fn analyze_native(path: &str, bytes: &[u8]) -> NativeLibInfo {
             .any(|h| low.contains(&format!("_{}", h)) || low == *h)
         {
             let name = s.trim_start_matches('_').to_string();
-            if !info.hook_surface.contains(&name) && info.hook_surface.len() < 24 {
+            if !info.hook_surface.contains(&name) && info.hook_surface.len() < max_hook_surface() {
                 info.hook_surface.push(name);
             }
         }
         for marker in FRAMEWORK_MARKERS {
             if low.contains(marker) {
                 let hit = format!("{}: {}", marker, truncate(s, 90));
-                if !info.framework_hits.contains(&hit) && info.framework_hits.len() < 12 {
+                if !info.framework_hits.contains(&hit) && info.framework_hits.len() < max_framework_hits() {
                     info.framework_hits.push(hit);
                 }
             }
@@ -2937,7 +3171,7 @@ impl Finding {
 /// Calcula el riesgo global 0-100 a partir de los hallazgos.
 pub fn compute_risk(findings: &[Finding]) -> u32 {
     let total: u32 = findings.iter().map(|f| f.weight()).sum();
-    total.min(100)
+    total.min(risk_max())
 }
 
 // ========================================================================= //
@@ -2952,7 +3186,7 @@ pub fn extract_endpoints(text: &str) -> Vec<String> {
     while i < bytes.len() {
         let is_start = bytes[i] == b'h'
             && (i == 0 || !bytes[i - 1].is_ascii_alphanumeric())
-            && text[i..].len() >= 7
+            && text[i..].len() >= min_url_prefix()
             && (text[i..].starts_with("http://") || text[i..].starts_with("https://"));
         if is_start {
             let mut j = i;
@@ -2970,7 +3204,7 @@ pub fn extract_endpoints(text: &str) -> Vec<String> {
                 j += 1;
             }
             let url = text[i..j].trim_end_matches(['.', ',', ';', ')', ']', '}']);
-            if url.len() > 10 && !out.iter().any(|u: &String| u == url) {
+            if url.len() > min_url_len() && !out.iter().any(|u: &String| u == url) {
                 out.push(url.to_string());
             }
             i = j;
@@ -3008,7 +3242,7 @@ pub fn shannon_entropy(text: &str) -> f64 {
 /// ¿El texto tiene pinta de estar cifrado o codificado?
 pub fn looks_encrypted(text: &str) -> bool {
     let b = text.as_bytes();
-    if b.len() < 12 {
+    if b.len() < min_encrypted_bytes() {
         return false;
     }
     // Todo hexadecimal de longitud par.
@@ -3124,7 +3358,7 @@ pub fn find_decrypt_points(_dex: &DexFile, profiles: &[ClassProfile]) -> Vec<Dec
                     continue;
                 }
                 for s in &mp.const_strings {
-                    if s.len() >= 4 {
+                    if s.len() >= min_token_len() {
                         out.push(DecryptPoint {
                             class_name: prof.class_name.clone(),
                             method_name: mp.method_name.clone(),
@@ -3312,7 +3546,7 @@ pub fn scan(apk_path: &str) -> Value {
             all_class_names.push(p.class_name.clone());
         }
         for s in &dex.strings {
-            if all_strings.len() < 40_000 {
+            if all_strings.len() < max_all_strings() {
                 all_strings.insert(s.clone());
             }
         }
@@ -3335,7 +3569,7 @@ pub fn scan(apk_path: &str) -> Value {
         // y los perfiles se sueltan al terminar el DEX.
         for prof in &profiles {
             if let Some((role, confidence, evidence)) = classify_class(prof) {
-                let keep_original = confidence < RENAME_CONFIDENCE_THRESHOLD;
+                let keep_original = confidence < rename_confidence_threshold();
                 if keep_original {
                     kept += 1;
                 } else {
@@ -3351,12 +3585,12 @@ pub fn scan(apk_path: &str) -> Value {
                     "reason": if keep_original {
                         format!(
                             "confianza {} < {}: se conserva el nombre original",
-                            confidence, RENAME_CONFIDENCE_THRESHOLD
+                            confidence, rename_confidence_threshold()
                         )
                     } else {
                         "patron de uso inequivoco".to_string()
                     },
-                    "evidence": evidence.iter().take(8).collect::<Vec<_>>(),
+                    "evidence": evidence.iter().take(max_evidence()).collect::<Vec<_>>(),
                     "class_already_readable": !class_looks_obfuscated(&prof.class_name),
                 }));
             }
@@ -3366,7 +3600,7 @@ pub fn scan(apk_path: &str) -> Value {
                     continue;
                 }
                 if let Some((suggested, confidence, evidence)) = classify_method(prof, mp) {
-                    let keep_original = confidence < RENAME_CONFIDENCE_THRESHOLD;
+                    let keep_original = confidence < rename_confidence_threshold();
                     renames.push(json!({
                         "kind": "method",
                         "obfuscated": format!("{}->{}", prof.class_name, mp.method_name),
@@ -3377,7 +3611,7 @@ pub fn scan(apk_path: &str) -> Value {
                         "reason": if keep_original {
                             format!(
                                 "confianza {} < {}: se conserva el nombre original",
-                                confidence, RENAME_CONFIDENCE_THRESHOLD
+                                confidence, rename_confidence_threshold()
                             )
                         } else {
                             "API llamada inequivoca".to_string()
@@ -3583,7 +3817,7 @@ pub fn scan(apk_path: &str) -> Value {
     let mut cleartext = 0usize;
     for s in all_strings.iter().chain(native_strings.iter()) {
         for u in extract_endpoints(s) {
-            if endpoints.len() >= MAX_ENDPOINTS || endpoints.contains(&u) {
+            if endpoints.len() >= max_endpoints() || endpoints.contains(&u) {
                 continue;
             }
             if u.starts_with("http://") {
@@ -3639,7 +3873,7 @@ pub fn scan(apk_path: &str) -> Value {
             evidence: endpoints
                 .iter()
                 .filter(|u| u.starts_with("http://"))
-                .take(6)
+                .take(max_endpoint_samples())
                 .cloned()
                 .collect::<Vec<_>>()
                 .join(", "),
@@ -3726,7 +3960,7 @@ pub fn scan(apk_path: &str) -> Value {
     for f in findings.iter() {
         let n = counts.entry(f.id.clone()).or_insert(0);
         *n += 1;
-        if *n <= 4 {
+        if *n <= max_finding_copies() {
             kept_findings.push(f.clone());
         }
     }
@@ -3734,7 +3968,7 @@ pub fn scan(apk_path: &str) -> Value {
     let findings = kept_findings;
 
     let risk = compute_risk(&findings);
-    renames.truncate(400);
+    renames.truncate(max_renames());
     let take_top = |m: BTreeMap<String, usize>| -> Vec<(String, usize)> {
         let mut v: Vec<(String, usize)> = m.into_iter().collect();
         v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
@@ -3802,7 +4036,7 @@ pub fn scan(apk_path: &str) -> Value {
         "rename_summary": {
             "applied": applied,
             "kept_original": kept,
-            "threshold": RENAME_CONFIDENCE_THRESHOLD,
+            "threshold": rename_confidence_threshold(),
         },
         "decrypt_points": decrypt_points.iter().map(|d| json!({
             "class": d.class_name,
@@ -4200,7 +4434,7 @@ mod tests {
         );
         let (role, conf, ev) = classify_class(&prof).expect("debería clasificar");
         assert_eq!(role, "dbHelper");
-        assert!(conf >= RENAME_CONFIDENCE_THRESHOLD);
+        assert!(conf >= rename_confidence_threshold());
         assert!(!ev.is_empty());
     }
 
@@ -4218,7 +4452,7 @@ mod tests {
         );
         let (_role, conf, _) = classify_class(&prof).expect("debería clasificar");
         assert!(
-            conf < RENAME_CONFIDENCE_THRESHOLD,
+            conf < rename_confidence_threshold(),
             "una clase con nombre legible no debe renombrarse (confianza {})",
             conf
         );

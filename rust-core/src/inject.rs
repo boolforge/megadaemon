@@ -341,8 +341,20 @@ const DT_SYMENT: i64 = 11;
 /// no ve ningún símbolo y falla siempre.
 const DT_GNU_HASH: i64 = 0x6ffffef5;
 
-/// Tope de seguridad: no se leen librerías de más de 64 MB.
-const MAX_ELF: usize = 64 * 1024 * 1024;
+/// Safety ceiling: libraries bigger than this are not parsed
+/// (`forense.inject_max_elf_bytes`).
+///
+/// MEASURED (2026-12-04): the ceiling was a constant (64 MiB), so the
+/// operator could not tune how big a library the injector parses.
+fn max_elf_bytes() -> usize {
+    crate::effective_config::u64_de("forense.inject_max_elf_bytes", 64 * 1024 * 1024) as usize
+}
+
+/// Milliseconds between two checks of the stopped process
+/// (`forense.inject_poll_ms`).
+fn inject_poll_ms() -> u64 {
+    crate::effective_config::u64_de("forense.inject_poll_ms", 2)
+}
 
 /// Índices de los símbolos **hasheados** de una tabla `DT_GNU_HASH`.
 ///
@@ -424,7 +436,7 @@ pub fn indices_gnu_hash(datos: &[u8], gnu_off: usize) -> Vec<usize> {
 /// lo habitual pero no está garantizado.)
 pub fn buscar_simbolo_elf(ruta: &str, mapas: &[Mapa], nombre: &str) -> Result<u64, String> {
     let datos = std::fs::read(ruta).map_err(|e| format!("no se puede leer {}: {}", ruta, e))?;
-    if datos.len() > MAX_ELF {
+    if datos.len() > max_elf_bytes() {
         return Err(format!("{} es demasiado grande para parsearlo", ruta));
     }
     if datos.len() < 64 || &datos[0..4] != b"\x7fELF" {
@@ -1408,7 +1420,7 @@ fn esperar(pid: i32, timeout_ms: u64) -> Result<i32, String> {
                 pid, timeout_ms
             ));
         }
-        std::thread::sleep(Duration::from_millis(2));
+        std::thread::sleep(Duration::from_millis(inject_poll_ms()));
     }
 }
 

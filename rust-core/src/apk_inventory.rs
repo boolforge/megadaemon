@@ -26,36 +26,78 @@ use sha2::{Digest, Sha256};
 use std::io::{Read, Seek, SeekFrom};
 use std::time::Instant;
 
-/// Bytes que se piden al dispositivo en cada bloque (288 KiB).
+// ========================================================================= //
+// KNOBS: the configuration decides (the values the code REALLY used)
+// ========================================================================= //
+
+/// Bytes asked to the device on every chunk (`forense.chunk_bytes`).
 ///
-/// 288 KiB → 393216 caracteres en base64, por debajo del tope de 512 KiB que
-/// impone `android::root_exec`: ningún bloque se trunca nunca.
-const CHUNK_BYTES: usize = 288 * 1024;
+/// MEASURED (2026-12-04): the chunk was a constant (288 KiB → 393216
+/// base64 characters, below the 512 KiB ceiling of `android::root_exec`,
+/// so a chunk is NEVER truncated), so the operator could not tune it.
+/// Now the knob decides and the factory default is the measured one.
+fn chunk_bytes() -> usize {
+    crate::effective_config::u64_de("forense.chunk_bytes", 288 * 1024) as usize
+}
 
-/// Timeout de una lectura del dispositivo.
-const READ_TIMEOUT_MS: u64 = 90_000;
+/// Timeout of ONE read of the device (`forense.read_timeout_ms`).
+fn read_timeout_ms() -> u64 {
+    crate::effective_config::u64_de("forense.read_timeout_ms", 90_000)
+}
 
-/// Timeout de las consultas al gestor de paquetes.
-const PM_TIMEOUT_MS: u64 = 60_000;
+/// Timeout of the package manager queries (`forense.pm_timeout_ms`).
+fn pm_timeout_ms() -> u64 {
+    crate::effective_config::u64_de("forense.pm_timeout_ms", 60_000)
+}
 
-/// Timeout de `dumpsys package`.
-const DUMPSYS_TIMEOUT_MS: u64 = 45_000;
+/// Timeout of `dumpsys package` (`forense.dumpsys_timeout_ms`).
+fn dumpsys_timeout_ms() -> u64 {
+    crate::effective_config::u64_de("forense.dumpsys_timeout_ms", 45_000)
+}
 
-/// Entradas del ZIP que se listan como máximo en la respuesta.
-const MAX_ENTRIES_REPORTED: usize = 200;
+/// Maximum characters captured from a `root_exec` (`forense.exec_max_chars`).
+fn exec_max_chars() -> usize {
+    crate::effective_config::u64_de("forense.exec_max_chars", 512 * 1024) as usize
+}
 
-/// Assets que se listan como máximo en la respuesta.
-const MAX_ASSETS_REPORTED: usize = 100;
+/// Maximum characters captured from a `dumpsys package` (`forense.dumpsys_max_chars`).
+fn dumpsys_max_chars() -> usize {
+    crate::effective_config::u64_de("forense.dumpsys_max_chars", 16 * 1024) as usize
+}
 
-/// Paquetes que se procesan como máximo en un barrido completo.
-const MAX_PACKAGES: usize = 2000;
+/// Maximum characters captured from the FULL `dumpsys package`
+/// (`forense.dumpsys_full_max_chars`).
+fn dumpsys_full_max_chars() -> usize {
+    crate::effective_config::u64_de("forense.dumpsys_full_max_chars", 16 * 1024 * 1024) as usize
+}
 
-/// Hilos que hashean APK en paralelo (el SHA-256 es lo caro: son muchas
-/// lecturas del dispositivo).
-const HASH_WORKERS: usize = 4;
+/// ZIP entries reported as a maximum (`forense.max_entries_reported`).
+fn max_entries_reported() -> usize {
+    crate::effective_config::u64_de("forense.max_entries_reported", 200) as usize
+}
 
-/// Paquetes que mira `drift` en cada barrido.
-const DRIFT_PACKAGE_LIMIT: usize = 200;
+/// Assets listed as a maximum in the report (`forense.max_assets_reported`).
+fn max_assets_reported() -> usize {
+    crate::effective_config::u64_de("forense.max_assets_reported", 100) as usize
+}
+
+/// Packages processed as a maximum in a full sweep (`forense.max_packages`).
+fn max_packages() -> usize {
+    crate::effective_config::u64_de("forense.max_packages", 2000) as usize
+}
+
+/// Threads that hash the APKs in parallel (`forense.hash_workers`).
+///
+/// The SHA-256 is the expensive part (many reads of the device), so the
+/// hashing is the part that is worth parallelizing.
+fn hash_workers() -> usize {
+    crate::effective_config::u64_de("forense.hash_workers", 4) as usize
+}
+
+/// Packages that `drift` looks at on every sweep (`forense.drift_package_limit`).
+fn drift_package_limit() -> usize {
+    crate::effective_config::u64_de("forense.drift_package_limit", 200) as usize
+}
 
 // ========================================================================= //
 // Utilidades de bajo nivel: hash y base64
@@ -180,7 +222,7 @@ impl DeviceFile {
             quoted,
             len
         );
-        let r = crate::android::root_exec(&cmd, READ_TIMEOUT_MS, 512 * 1024);
+        let r = crate::android::root_exec(&cmd, read_timeout_ms(), exec_max_chars());
         let mut bytes = decode_b64(&r.stdout).unwrap_or_default();
         if bytes.is_empty() {
             // toybox ancient: `base64` sin `-w`. Se reintenta sin la opción.
@@ -190,7 +232,7 @@ impl DeviceFile {
                 quoted,
                 len
             );
-            let r2 = crate::android::root_exec(&cmd2, READ_TIMEOUT_MS, 512 * 1024);
+            let r2 = crate::android::root_exec(&cmd2, read_timeout_ms(), exec_max_chars());
             bytes = decode_b64(&r2.stdout).unwrap_or_default();
         }
         if bytes.is_empty() {
@@ -207,7 +249,7 @@ impl DeviceFile {
                 return Some(());
             }
         }
-        let want = CHUNK_BYTES.min((self.size.saturating_sub(self.pos)) as usize);
+        let want = chunk_bytes().min((self.size.saturating_sub(self.pos)) as usize);
         if want == 0 {
             return None;
         }
@@ -285,7 +327,7 @@ pub fn sha256_file(path: &str) -> Option<String> {
         return None;
     }
     let mut hasher = Sha256::new();
-    let mut buf = vec![0u8; CHUNK_BYTES];
+    let mut buf = vec![0u8; chunk_bytes()];
     loop {
         let n = file.read(&mut buf).ok()?;
         if n == 0 {
@@ -994,11 +1036,11 @@ fn pair_packages(names: &[String], paths: &[String]) -> Vec<(String, String)> {
 /// Lista los paquetes instalados y la ruta de su APK.
 fn list_packages() -> Vec<(String, String)> {
     let with_paths =
-        crate::android::root_exec("pm list packages -f 2>/dev/null", PM_TIMEOUT_MS, 512 * 1024);
+        crate::android::root_exec("pm list packages -f 2>/dev/null", pm_timeout_ms(), exec_max_chars());
     let paths = parse_apk_paths(&with_paths.stdout);
     let names = if paths.len() > 1 {
         let plain =
-            crate::android::root_exec("pm list packages 2>/dev/null", PM_TIMEOUT_MS, 512 * 1024);
+            crate::android::root_exec("pm list packages 2>/dev/null", pm_timeout_ms(), exec_max_chars());
         parse_package_names(&plain.stdout)
     } else {
         Vec::new()
@@ -1012,7 +1054,7 @@ fn dumpsys_version(pkg: &str) -> (Option<String>, Option<i64>) {
         "dumpsys package {} 2>/dev/null | grep -E 'versionCode=|versionName=' | head -6",
         crate::android::sh_quote(pkg)
     );
-    let r = crate::android::root_exec(&cmd, DUMPSYS_TIMEOUT_MS, 16 * 1024);
+    let r = crate::android::root_exec(&cmd, dumpsys_timeout_ms(), dumpsys_max_chars());
     let mut name = None;
     let mut code = None;
     for line in r.stdout.lines() {
@@ -1073,7 +1115,7 @@ fn analyze_apk_internal(path: &str) -> Option<ApkAnalysis> {
         .iter()
         .filter(|e| e.name.starts_with("assets/"))
         .map(|e| e.name.clone())
-        .take(MAX_ASSETS_REPORTED)
+        .take(max_assets_reported())
         .collect();
     let has_resources_arsc = entries.iter().any(|e| e.name == "resources.arsc");
     let manifest = match manifest_bytes {
@@ -1164,7 +1206,7 @@ fn package_records(items: &[(String, String)]) -> Vec<Value> {
     if items.is_empty() {
         return Vec::new();
     }
-    let workers = HASH_WORKERS.min(items.len());
+    let workers = hash_workers().min(items.len());
     if workers <= 1 {
         return items.iter().map(|(p, a)| package_record(p, a)).collect();
     }
@@ -1198,9 +1240,9 @@ pub fn inventory(limit: usize) -> Value {
     let started = Instant::now();
     let all = list_packages();
     let max = if limit == 0 {
-        MAX_PACKAGES
+        max_packages()
     } else {
-        limit.min(MAX_PACKAGES)
+        limit.min(max_packages())
     };
     let selected: Vec<(String, String)> = all.into_iter().take(max).collect();
     let mut packages = package_records(&selected);
@@ -1250,7 +1292,7 @@ pub fn analyze_apk(path: &str) -> Value {
     let entries_json: Vec<Value> = analysis
         .entries
         .iter()
-        .take(MAX_ENTRIES_REPORTED)
+        .take(max_entries_reported())
         .map(|e| {
             json!({
                 "name": e.name,
@@ -1261,7 +1303,7 @@ pub fn analyze_apk(path: &str) -> Value {
         })
         .collect();
     let entry_count = analysis.entries.len();
-    let entries_truncated = entry_count > MAX_ENTRIES_REPORTED;
+    let entries_truncated = entry_count > max_entries_reported();
     let manifest = analysis.manifest.clone();
     let fingerprint = analysis.fingerprint.clone();
     let dex_count = analysis.dex_files.len();
@@ -1372,7 +1414,7 @@ pub fn drift_compare(known: &Value, current: &Value) -> Value {
 ///
 /// `known` = `{ "<paquete>": {"sha256":..,"fingerprint":..,"version_code":..} }`.
 pub fn drift(known: &Value) -> Value {
-    let current = inventory(DRIFT_PACKAGE_LIMIT);
+    let current = inventory(drift_package_limit());
     let mut out = drift_compare(known, &current);
     if let Some(map) = out.as_object_mut() {
         map.insert("scanned".to_string(), json!(current["count"]));
@@ -1418,7 +1460,7 @@ pub fn dump_all(out_dir: &str) -> Value {
             "ok": false,
             "error": "mkdir_failed",
             "out_dir": out_dir,
-            "detail": mk.stderr.trim().chars().take(200).collect::<String>(),
+            "detail": mk.stderr.trim().chars().take(stderr_detail_chars()).collect::<String>(),
         });
     }
     let packages = list_packages();
@@ -1481,35 +1523,193 @@ pub fn dump_all(out_dir: &str) -> Value {
 // | `signature` | v1/v2/v3, firmante y SHA-256 del certificado |
 // | `exported_without_permission` | componentes exportados sin permiso |
 
-/// Bytes máximos que se leen de un DEX.
-const MAX_DEX_BYTES: usize = 24 * 1024 * 1024;
+/// Maximum bytes read from one DEX (`forense.max_dex_bytes`).
+fn max_dex_bytes() -> usize {
+    crate::effective_config::u64_de("forense.max_dex_bytes", 24 * 1024 * 1024) as usize
+}
 
-/// DEX analizados por APK (el resto se cuenta pero no se lee).
-const MAX_DEX_ANALYZED: usize = 3;
+/// DEX files analyzed per APK (the rest is counted but not read)
+/// (`forense.max_dex_analyzed`).
+fn max_dex_analyzed() -> usize {
+    crate::effective_config::u64_de("forense.max_dex_analyzed", 3) as usize
+}
 
-/// Bytes máximos leídos de un asset (para buscar URLs y packs).
-const MAX_ASSET_BYTES: usize = 256 * 1024;
+/// Maximum bytes read from an asset (to look for URLs and packs)
+/// (`forense.max_asset_bytes`).
+fn max_asset_bytes() -> usize {
+    crate::effective_config::u64_de("forense.max_asset_bytes", 256 * 1024) as usize
+}
 
-/// Bytes máximos leídos de una `.so` (cabecera + secciones).
-const MAX_SO_BYTES: usize = 12 * 1024 * 1024;
+/// Maximum bytes read from a `.so` (header + sections) (`forense.max_so_bytes`).
+fn max_so_bytes() -> usize {
+    crate::effective_config::u64_de("forense.max_so_bytes", 12 * 1024 * 1024) as usize
+}
 
-/// `.so` analizadas por APK (el resto se lista sin abrir).
-const MAX_SO_ANALYZED: usize = 8;
+/// `.so` files analyzed per APK (the rest is listed without opening it)
+/// (`forense.max_so_analyzed`).
+fn max_so_analyzed() -> usize {
+    crate::effective_config::u64_de("forense.max_so_analyzed", 8) as usize
+}
 
-/// Assets leídos por APK (para buscar endpoints y packs).
-const MAX_ASSETS_READ: usize = 24;
+/// Assets read per APK (to look for endpoints and packs)
+/// (`forense.max_assets_read`).
+fn max_assets_read() -> usize {
+    crate::effective_config::u64_de("forense.max_assets_read", 24) as usize
+}
 
-/// Endpoints reportados por APK.
-const MAX_ENDPOINTS: usize = 150;
+/// Endpoints reported per APK (`forense.max_endpoints`).
+fn max_endpoints() -> usize {
+    crate::effective_config::u64_de("forense.max_endpoints", 150) as usize
+}
 
-/// Apps que `scan_installed` analiza cuando `limit` es 0.
+/// Apps that `scan_installed` analyzes when `limit` is 0
+/// (`forense.max_scan_apps`).
 ///
-/// Tope de seguridad: el móvil va cargado (load 17,6) y cada APK lee su
-/// manifiesto del dispositivo.  `limit` explícito manda sobre este tope.
-const MAX_SCAN_APPS: usize = 60;
+/// Safety ceiling: the phone is loaded (load 17.6) and every APK reads
+/// its manifest from the device.  An explicit `limit` wins over this
+/// ceiling.
+fn max_scan_apps() -> usize {
+    crate::effective_config::u64_de("forense.max_scan_apps", 60) as usize
+}
 
-/// Bytes del final del APK que se leen para buscar el bloque de firma.
-const SIG_TAIL_BYTES: usize = 128 * 1024;
+/// Bytes of the end of the APK that are read to find the signing block
+/// (`forense.sig_tail_bytes`).
+fn sig_tail_bytes() -> usize {
+    crate::effective_config::u64_de("forense.sig_tail_bytes", 128 * 1024) as usize
+}
+
+/// Maximum bytes read from the `AndroidManifest.xml` of an APK
+/// (`forense.manifest_max_bytes`).
+fn manifest_max_bytes() -> usize {
+    crate::effective_config::u64_de("forense.manifest_max_bytes", 4 * 1024 * 1024) as usize
+}
+
+/// Maximum characters of asset text that are concatenated
+/// (`forense.asset_text_max_bytes`).
+fn asset_text_max_bytes() -> usize {
+    crate::effective_config::u64_de("forense.asset_text_max_bytes", 512 * 1024) as usize
+}
+
+/// Maximum characters of DEX text that are kept (`forense.dex_text_max_bytes`).
+fn dex_text_max_bytes() -> usize {
+    crate::effective_config::u64_de("forense.dex_text_max_bytes", 2 * 1024 * 1024) as usize
+}
+
+/// Timeout of the FULL `dumpsys package` of the scan
+/// (`forense.scan_timeout_ms`).
+fn scan_timeout_ms() -> u64 {
+    crate::effective_config::u64_de("forense.scan_timeout_ms", 120_000)
+}
+
+/// Characters of stderr that the report keeps (`forense.stderr_detail_chars`).
+fn stderr_detail_chars() -> usize {
+    crate::effective_config::u64_de("forense.stderr_detail_chars", 200) as usize
+}
+
+/// Characters of the short certificate digest (`forense.cert_short_chars`).
+fn cert_short_chars() -> usize {
+    crate::effective_config::u64_de("forense.cert_short_chars", 8) as usize
+}
+
+/// Weight of the obfuscated classes in the score (`forense.score_classes_weight`).
+fn score_classes_weight() -> i64 {
+    crate::effective_config::u64_de("forense.score_classes_weight", 2) as i64
+}
+
+/// Weight of the obfuscated fields in the score (`forense.score_fields_weight`).
+fn score_fields_weight() -> i64 {
+    crate::effective_config::u64_de("forense.score_fields_weight", 3) as i64
+}
+
+/// Weight of the obfuscated methods in the score (`forense.score_methods_weight`).
+fn score_methods_weight() -> i64 {
+    crate::effective_config::u64_de("forense.score_methods_weight", 4) as i64
+}
+
+/// Weight of the encrypted strings in the score (`forense.score_encrypted_weight`).
+fn score_encrypted_weight() -> i64 {
+    crate::effective_config::u64_de("forense.score_encrypted_weight", 1000) as i64
+}
+
+/// Cap of the control flow obfuscation points (`forense.score_cfo_cap`).
+fn score_cfo_cap() -> i64 {
+    crate::effective_config::u64_de("forense.score_cfo_cap", 10) as i64
+}
+
+/// Points of a release build without `SourceFile` (`forense.score_no_sourcefile`).
+fn score_no_sourcefile() -> i64 {
+    crate::effective_config::u64_de("forense.score_no_sourcefile", 10) as i64
+}
+
+/// Maximum score of the obfuscation report (`forense.score_max`).
+fn score_max() -> i64 {
+    crate::effective_config::u64_de("forense.score_max", 100) as i64
+}
+
+/// Points per dangerous permission (`forense.perm_dangerous_weight`).
+fn perm_dangerous_weight() -> i64 {
+    crate::effective_config::u64_de("forense.perm_dangerous_weight", 3) as i64
+}
+
+/// Cap of the dangerous permission points (`forense.perm_dangerous_cap`).
+fn perm_dangerous_cap() -> i64 {
+    crate::effective_config::u64_de("forense.perm_dangerous_cap", 30) as i64
+}
+
+/// Points per high risk permission (`forense.perm_high_weight`).
+fn perm_high_weight() -> i64 {
+    crate::effective_config::u64_de("forense.perm_high_weight", 4) as i64
+}
+
+/// Cap of the high risk permission points (`forense.perm_high_cap`).
+fn perm_high_cap() -> i64 {
+    crate::effective_config::u64_de("forense.perm_high_cap", 20) as i64
+}
+
+/// Points per exported component without permission (`forense.perm_exported_weight`).
+fn perm_exported_weight() -> i64 {
+    crate::effective_config::u64_de("forense.perm_exported_weight", 6) as i64
+}
+
+/// Cap of the exported component points (`forense.perm_exported_cap`).
+fn perm_exported_cap() -> i64 {
+    crate::effective_config::u64_de("forense.perm_exported_cap", 18) as i64
+}
+
+/// Points of a detected packer (`forense.packer_weight`).
+fn packer_weight() -> i64 {
+    crate::effective_config::u64_de("forense.packer_weight", 5) as i64
+}
+
+/// Minimum score of the CRITICAL risk level (`forense.risk_critico_min`).
+fn risk_critico_min() -> i64 {
+    crate::effective_config::u64_de("forense.risk_critico_min", 25) as i64
+}
+
+/// Minimum score of the HIGH risk level (`forense.risk_alto_min`).
+fn risk_alto_min() -> i64 {
+    crate::effective_config::u64_de("forense.risk_alto_min", 15) as i64
+}
+
+/// Minimum score of the MEDIUM risk level (`forense.risk_medio_min`).
+fn risk_medio_min() -> i64 {
+    crate::effective_config::u64_de("forense.risk_medio_min", 8) as i64
+}
+
+/// Minimum score of the HIGH obfuscation level (`forense.obf_alta_min`).
+fn obf_alta_min() -> i64 {
+    crate::effective_config::u64_de("forense.obf_alta_min", 70) as i64
+}
+
+/// Minimum score of the MEDIUM obfuscation level (`forense.obf_media_min`).
+fn obf_media_min() -> i64 {
+    crate::effective_config::u64_de("forense.obf_media_min", 35) as i64
+}
+
+/// Minimum score of the LOW obfuscation level (`forense.obf_baja_min`).
+fn obf_baja_min() -> i64 {
+    crate::effective_config::u64_de("forense.obf_baja_min", 10) as i64
+}
 
 /// Permisos **peligrosos**: conceden acceso a datos personales.
 const DANGEROUS_PERMISSIONS: &[&str] = &[
@@ -1768,7 +1968,7 @@ fn read_file_range(path: &str, offset: u64, len: usize) -> Option<Vec<u8>> {
 /// Nombres de los DEX de un APK (en el orden habitual).
 fn dex_entry_names() -> Vec<String> {
     let mut v = vec!["classes.dex".to_string()];
-    for i in 2..=MAX_DEX_ANALYZED + 2 {
+    for i in 2..=max_dex_analyzed() + 2 {
         v.push(format!("classes{}.dex", i));
     }
     v
@@ -1910,8 +2110,8 @@ fn scan_ipv4(text: &str) -> Vec<String> {
 /// existente); los dominios y las IPs los saca esta heurística.
 fn endpoints_from_text(text: &str) -> Value {
     let mut urls = crate::app_intel::extract_endpoints(text);
-    if urls.len() > MAX_ENDPOINTS {
-        urls.truncate(MAX_ENDPOINTS);
+    if urls.len() > max_endpoints() {
+        urls.truncate(max_endpoints());
     }
     let mut domains: Vec<String> = Vec::new();
     for u in &urls {
@@ -2339,7 +2539,7 @@ fn cert_info(cert: &[u8]) -> Value {
     };
     json!({
         "cert_sha256": sha,
-        "cert_sha256_short": sha.chars().take(8).collect::<String>(),
+        "cert_sha256_short": sha.chars().take(cert_short_chars()).collect::<String>(),
         "subject": subject,
         "issuer": issuer,
         "signer": signer,
@@ -2401,9 +2601,9 @@ fn signature_report(path: &str, entries: &[ZipEntry]) -> Value {
 
     // v2 (0x7109871a) y v3 (0xf05368c0) viven en el APK Signing Block.
     let size = file_size(path);
-    if size > SIG_TAIL_BYTES as u64 {
+    if size > sig_tail_bytes() as u64 {
         let tail =
-            read_file_range(path, size - SIG_TAIL_BYTES as u64, SIG_TAIL_BYTES).unwrap_or_default();
+            read_file_range(path, size - sig_tail_bytes() as u64, sig_tail_bytes()).unwrap_or_default();
         // El EOCD está al final: se busca hacia atrás.
         let mut eocd: Option<usize> = None;
         let mut i = tail.len().saturating_sub(22);
@@ -2449,7 +2649,7 @@ fn signature_report(path: &str, entries: &[ZipEntry]) -> Value {
     // v1: el PKCS#7 está en META-INF/*.RSA.
     if cert.is_none() {
         if let Some(name) = v1_file.clone() {
-            if let Some(bytes) = read_apk_entry(path, &name, 4 * 1024 * 1024) {
+            if let Some(bytes) = read_apk_entry(path, &name, manifest_max_bytes()) {
                 if let Some(c) = der_find_cert(&bytes) {
                     cert = Some(c);
                     source = "v1";
@@ -2571,23 +2771,23 @@ fn obfuscation_fingerprint(dex_files: &[(String, crate::dex_decompile::DexFile)]
 
     // Puntuación 0..100: cuanto más ofuscado, más alto.
     let mut score = 0i64;
-    score += (classes_ratio * 100.0).round() as i64 / 2;
-    score += (fields_ratio * 100.0).round() as i64 / 3;
-    score += (methods_ratio * 100.0).round() as i64 / 4;
-    score += (encrypted_ratio * 1000.0).round() as i64;
-    score += (cfo as i64).min(10);
+    score += (classes_ratio * 100.0).round() as i64 / score_classes_weight();
+    score += (fields_ratio * 100.0).round() as i64 / score_fields_weight();
+    score += (methods_ratio * 100.0).round() as i64 / score_methods_weight();
+    score += (encrypted_ratio * score_encrypted_weight() as f64).round() as i64;
+    score += (cfo as i64).min(score_cfo_cap());
     if source_ratio < 0.05 && classes_total > 50 {
         // Sin `SourceFile` en un APK grande: release minificado (típico R8).
-        score += 10;
+        score += score_no_sourcefile();
     }
-    if score > 100 {
-        score = 100;
+    if score > score_max() {
+        score = score_max();
     }
-    let level = if score >= 70 {
+    let level = if score >= obf_alta_min() {
         "alta"
-    } else if score >= 35 {
+    } else if score >= obf_media_min() {
         "media"
-    } else if score >= 10 {
+    } else if score >= obf_baja_min() {
         "baja"
     } else {
         "nula"
@@ -2781,10 +2981,10 @@ fn deep_scan(path: &str, entries: &[ZipEntry], manifest: &Value) -> Value {
     let mut parsed_dex: Vec<(String, crate::dex_decompile::DexFile)> = Vec::new();
     let mut dex_errors: Vec<String> = Vec::new();
     for name in dex_entry_names() {
-        if parsed_dex.len() >= MAX_DEX_ANALYZED {
+        if parsed_dex.len() >= max_dex_analyzed() {
             break;
         }
-        match read_apk_entry(path, &name, MAX_DEX_BYTES) {
+        match read_apk_entry(path, &name, max_dex_bytes()) {
             Some(bytes) if !bytes.is_empty() => match crate::dex_decompile::parse_dex(&bytes) {
                 Ok(dex) => parsed_dex.push((name, dex)),
                 Err(e) => dex_errors.push(format!("{}: {}", name, e)),
@@ -2804,12 +3004,12 @@ fn deep_scan(path: &str, entries: &[ZipEntry], manifest: &Value) -> Value {
             continue;
         }
         asset_names.push(e.name.clone());
-        if assets_read >= MAX_ASSETS_READ || !is_text_asset(&e.name) {
+        if assets_read >= max_assets_read() || !is_text_asset(&e.name) {
             continue;
         }
-        if let Some(bytes) = read_apk_entry(path, &e.name, MAX_ASSET_BYTES) {
+        if let Some(bytes) = read_apk_entry(path, &e.name, max_asset_bytes()) {
             assets_read += 1;
-            if asset_text.len() < 512 * 1024 {
+            if asset_text.len() < asset_text_max_bytes() {
                 asset_text.push_str(&String::from_utf8_lossy(&bytes));
                 asset_text.push('\n');
             }
@@ -2821,7 +3021,7 @@ fn deep_scan(path: &str, entries: &[ZipEntry], manifest: &Value) -> Value {
     // ------------------------------------------------------------------ //
     let mut dex_text = String::new();
     for (_, dex) in &parsed_dex {
-        if dex_text.len() > 2 * 1024 * 1024 {
+        if dex_text.len() > dex_text_max_bytes() {
             break;
         }
         for s in &dex.strings {
@@ -2892,8 +3092,8 @@ fn deep_scan(path: &str, entries: &[ZipEntry], manifest: &Value) -> Value {
             "elf_class": Value::Null,
             "sections": Value::Null,
         });
-        if so_read < MAX_SO_ANALYZED {
-            if let Some(bytes) = read_apk_entry(path, &e.name, MAX_SO_BYTES) {
+        if so_read < max_so_analyzed() {
+            if let Some(bytes) = read_apk_entry(path, &e.name, max_so_bytes()) {
                 so_read += 1;
                 if let Some(info) = parse_elf(&bytes) {
                     item["stripped"] = json!(info.stripped);
@@ -3164,7 +3364,7 @@ pub fn score_installed_app(rec: &Value) -> Value {
         .cloned()
         .collect();
     if !dangerous.is_empty() {
-        let w = (dangerous.len() as i64 * 3).min(30);
+        let w = (dangerous.len() as i64 * perm_dangerous_weight()).min(perm_dangerous_cap());
         push_reason(
             &mut reasons,
             &mut score,
@@ -3178,7 +3378,7 @@ pub fn score_installed_app(rec: &Value) -> Value {
         );
     }
     if !high.is_empty() {
-        let w = (high.len() as i64 * 4).min(20);
+        let w = (high.len() as i64 * perm_high_weight()).min(perm_high_cap());
         push_reason(
             &mut reasons,
             &mut score,
@@ -3196,7 +3396,7 @@ pub fn score_installed_app(rec: &Value) -> Value {
         .cloned()
         .unwrap_or_default();
     if !exported.is_empty() {
-        let w = (exported.len() as i64 * 6).min(18);
+        let w = (exported.len() as i64 * perm_exported_weight()).min(perm_exported_cap());
         push_reason(
             &mut reasons,
             &mut score,
@@ -3293,15 +3493,15 @@ pub fn score_installed_app(rec: &Value) -> Value {
             &mut reasons,
             &mut score,
             "packer",
-            5,
+            packer_weight(),
             format!("empaquetador/protector detectado: {}", names.join(", ")),
         );
     }
-    let level = if score >= 25 {
+    let level = if score >= risk_critico_min() {
         "critico"
-    } else if score >= 15 {
+    } else if score >= risk_alto_min() {
         "alto"
-    } else if score >= 8 {
+    } else if score >= risk_medio_min() {
         "medio"
     } else if score > 0 {
         "bajo"
@@ -3317,7 +3517,7 @@ pub fn score_installed_app(rec: &Value) -> Value {
 
 /// Escanea las apps instaladas en el móvil y devuelve un **ranking de riesgo**.
 ///
-/// * `limit` = número máximo de apps analizadas (0 = `MAX_SCAN_APPS`).
+/// * `limit` = maximum number of apps analyzed (0 = the `forense.max_scan_apps` knob).
 /// * ElDevice se consulta con `crate::android::root_exec`: `pm list packages
 ///   -3 -f` (rutas) y `dumpsys package` (versión, instalador, estado).
 /// * Por cada app se lee **sólo el manifiesto** del APK: es lo que da los
@@ -3325,22 +3525,22 @@ pub fn score_installed_app(rec: &Value) -> Value {
 pub fn scan_installed(limit: usize) -> Value {
     let started = Instant::now();
     let max = if limit == 0 {
-        MAX_SCAN_APPS
+        max_scan_apps()
     } else {
-        limit.min(MAX_SCAN_APPS)
+        limit.min(max_scan_apps())
     };
 
     // 1) Rutas de las APK instaladas por el usuario (una llamada).
     let listed = crate::android::root_exec(
         "pm list packages -3 -f 2>/dev/null",
-        PM_TIMEOUT_MS,
-        512 * 1024,
+        pm_timeout_ms(),
+        exec_max_chars(),
     );
     let pairs = parse_package_paths(&listed.stdout);
 
     // 2) Ficha de cada paquete (versión, instalador, estado, permisos).
     let dumped =
-        crate::android::root_exec("dumpsys package 2>/dev/null", 120_000, 16 * 1024 * 1024);
+        crate::android::root_exec("dumpsys package 2>/dev/null", scan_timeout_ms(), dumpsys_full_max_chars());
     let dumps = parse_dumpsys_packages(&dumped.stdout);
     let dump_idx: Vec<(String, Value)> = dumps
         .into_iter()
@@ -3382,7 +3582,7 @@ pub fn scan_installed(limit: usize) -> Value {
             }
         }
         // Manifiesto: permisos, componentes y packs.
-        match read_apk_entry(apk_path, "AndroidManifest.xml", 4 * 1024 * 1024) {
+        match read_apk_entry(apk_path, "AndroidManifest.xml", manifest_max_bytes()) {
             Some(bytes) => {
                 let manifest = manifest_axml(&bytes);
                 rec["permissions"] = manifest["permissions"].clone();

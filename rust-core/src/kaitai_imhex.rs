@@ -41,6 +41,14 @@ pub struct MbaSimplifyReport {
     pub engine: String,
 }
 
+/// Bytes of the raw preview of one field (`forense.kaitai_hex_preview_bytes`).
+///
+/// MEASURED (2026-12-04): the preview was a constant (16 bytes), so the
+/// operator could not choose how much of the field is shown.
+fn hex_preview_bytes() -> usize {
+    crate::effective_config::u64_de("forense.kaitai_hex_preview_bytes", 16) as usize
+}
+
 pub fn builtin_template(name: &str) -> Vec<KaitaiFieldDef> {
     let f = |n: &str, t: &str| KaitaiFieldDef {
         name: n.into(),
@@ -262,7 +270,7 @@ pub fn parse_struct_at_offset(
 
         let raw_hex = buf[cursor..cursor + sz]
             .iter()
-            .take(16)
+            .take(hex_preview_bytes())
             .map(|b| format!("{:02X}", b))
             .collect::<Vec<_>>()
             .join(" ");

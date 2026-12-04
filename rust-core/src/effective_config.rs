@@ -404,8 +404,347 @@ crate::seccion_knobs! {
 /// MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
 /// section is filled with the tunables of its modules; every knob is
 /// read by the code that uses it.
-fn seccion_forense() -> Value {
-    json!({})
+crate::seccion_knobs! {
+    seccion_forense, mod forense {
+        /// Maximum characters of asset text that are concatenated
+        /// (`forense.asset_text_max_bytes`).
+        asset_text_max_bytes: u64 = 524288, rango 0..=1073741824;
+        /// Elements decoded as a maximum (`forense.axml_max_elements`).
+        axml_max_elements: u64 = 20000, rango 0..=1000000;
+        /// Maximum strings of the pool that are reserved in memory
+        /// (`forense.axml_max_strings_capacity`).
+        ///
+        /// MEASURED (2026-12-04): the capacity was a constant (65536), so the
+        /// operator could not tune how much RAM a hostile manifest may reserve.
+        axml_max_strings_capacity: u64 = 65536, rango 0..=1000000;
+        /// Bytes scanned by the bulk extractor (`forense.binwalk_bulk_scan_bytes`).
+        binwalk_bulk_scan_bytes: u64 = 524288, rango 0..=1073741824;
+        /// Bytes scanned looking for the compiler strings (`forense.binwalk_compiler_scan_bytes`).
+        binwalk_compiler_scan_bytes: u64 = 524288, rango 0..=1073741824;
+        /// Decimals kept of the entropy (`forense.binwalk_entropy_precision`).
+        binwalk_entropy_precision: f64 = 1000.0, rango 0.0..=10000.0;
+        /// Bytes measured to compute the global entropy (`forense.binwalk_entropy_scan_bytes`).
+        binwalk_entropy_scan_bytes: u64 = 1048576, rango 0..=1073741824;
+        /// Bytes probed looking for the old console magics (`forense.binwalk_magic_probe_bytes`).
+        binwalk_magic_probe_bytes: u64 = 512, rango 0..=1073741824;
+        /// Longest string of the bulk extractor (`forense.binwalk_max_bulk_string`).
+        binwalk_max_bulk_string: u64 = 160, rango 0..=1000000;
+        /// Bytes carved out of one signature (`forense.binwalk_max_carve_bytes`).
+        binwalk_max_carve_bytes: u64 = 262144, rango 0..=1073741824;
+        /// Files carved as a maximum (`forense.binwalk_max_carved`).
+        binwalk_max_carved: u64 = 12, rango 0..=1000000;
+        /// Embedded signatures reported as a maximum (`forense.binwalk_max_embedded_sigs`).
+        binwalk_max_embedded_sigs: u64 = 64, rango 0..=1000000;
+        /// Files listed after an extraction as a maximum (`forense.binwalk_max_extracted_files`).
+        binwalk_max_extracted_files: u64 = 60, rango 0..=1000000;
+        /// Hits of the same signature kept as a maximum (`forense.binwalk_max_hits_per_sig`).
+        binwalk_max_hits_per_sig: u64 = 8, rango 0..=1000000;
+        /// Characters of the log of an extraction (`forense.binwalk_max_log_chars`).
+        binwalk_max_log_chars: u64 = 600, rango 0..=100000000;
+        /// Bytes of a section name that are read (`forense.binwalk_max_section_name`).
+        binwalk_max_section_name: u64 = 32, rango 0..=1000000;
+        /// ELF sections read as a maximum (`forense.binwalk_max_sections`).
+        binwalk_max_sections: u64 = 32, rango 0..=1000000;
+        /// Shortest string of the bulk extractor (`forense.binwalk_min_bulk_string`).
+        binwalk_min_bulk_string: u64 = 7, rango 0..=1000000;
+        /// Bytes probed to guess the target OS (`forense.binwalk_probe_bytes`).
+        binwalk_probe_bytes: u64 = 65536, rango 0..=1073741824;
+        /// Bytes scanned looking for embedded signatures (`forense.binwalk_sig_scan_bytes`).
+        binwalk_sig_scan_bytes: u64 = 2097152, rango 0..=1073741824;
+        /// Tool that extracts the archives (`forense.binwalk_tool_7zz`).
+        binwalk_tool_7zz: str = "7zz";
+        /// Characters of the short certificate digest (`forense.cert_short_chars`).
+        cert_short_chars: u64 = 8, rango 0..=100000000;
+        /// Bytes asked to the device on every chunk (`forense.chunk_bytes`).
+        ///
+        /// MEASURED (2026-12-04): the chunk was a constant (288 KiB → 393216
+        /// base64 characters, below the 512 KiB ceiling of `android::root_exec`,
+        /// so a chunk is NEVER truncated), so the operator could not tune it.
+        /// Now the knob decides and the factory default is the measured one.
+        chunk_bytes: u64 = 294912, rango 0..=1073741824;
+        /// Predecessors that reach a block and mean a cycle (`forense.cirx_min_reaching_preds`).
+        cirx_min_reaching_preds: u64 = 2, rango 0..=1000000;
+        /// MAS that selects the Track A prime (`forense.cirx_track_a2_min`).
+        cirx_track_a2_min: f64 = 0.30, rango 0.0..=1.0;
+        /// MAS that selects the Track A (`forense.cirx_track_a_min`).
+        cirx_track_a_min: f64 = 0.70, rango 0.0..=1.0;
+        /// Dominant colors reported (`forense.cv_dominant_colors`).
+        cv_dominant_colors: u64 = 5, rango 0..=1000000;
+        /// Milliseconds between two polls while the vision is stopped
+        /// (`forense.cv_idle_poll_ms`).
+        cv_idle_poll_ms: u64 = 200, rango 0..=3600000;
+        /// Milliseconds between two frames in the other policies (`forense.cv_interval_default_ms`).
+        cv_interval_default_ms: u64 = 5000, rango 0..=3600000;
+        /// Milliseconds between two frames in the performance policy
+        /// (`forense.cv_interval_performance_ms`).
+        cv_interval_performance_ms: u64 = 500, rango 0..=3600000;
+        /// Milliseconds between two frames in the saver policy (`forense.cv_interval_saver_ms`).
+        cv_interval_saver_ms: u64 = 5000, rango 0..=3600000;
+        /// Microseconds between two measurements of the frame rate
+        /// (`forense.cv_measure_period_us`).
+        cv_measure_period_us: u64 = 2000000, rango 0..=60000000;
+        /// Base confidence of the ProGuard heuristic (`forense.deobf_conf_base`).
+        deobf_conf_base: f64 = 40.0, rango 0.0..=40.0;
+        /// Ceiling of the ProGuard heuristic (`forense.deobf_conf_cap`).
+        deobf_conf_cap: f64 = 95.0, rango 0.0..=10000.0;
+        /// Penalty of an ambiguous `Cipher` mode (`forense.deobf_conf_cipher_penalty`).
+        deobf_conf_cipher_penalty: u64 = 12, rango 0..=1000000;
+        /// Confidence of a signature found by a class (`forense.deobf_conf_class`).
+        deobf_conf_class: u64 = 85, rango 0..=1000000;
+        /// Ceiling of the confidence of a classifier (`forense.deobf_conf_classifier_max`).
+        deobf_conf_classifier_max: u64 = 95, rango 0..=1000000;
+        /// Bonus of a class with several signals (`forense.deobf_conf_count_bonus`).
+        deobf_conf_count_bonus: u64 = 4, rango 0..=1000000;
+        /// Ceiling of the reported confidence (`forense.deobf_conf_max`).
+        deobf_conf_max: u64 = 97, rango 0..=1000000;
+        /// Bonus of a method whose name is obfuscated (`forense.deobf_conf_method_bonus`).
+        deobf_conf_method_bonus: u64 = 6, rango 0..=1000000;
+        /// Bonus of a method of an obfuscated class (`forense.deobf_conf_method_class_bonus`).
+        deobf_conf_method_class_bonus: u64 = 4, rango 0..=1000000;
+        /// Confidence of a signature found by a native library (`forense.deobf_conf_native`).
+        deobf_conf_native: u64 = 88, rango 0..=1000000;
+        /// Bonus of an already obfuscated class (`forense.deobf_conf_obfuscated_bonus`).
+        deobf_conf_obfuscated_bonus: u64 = 5, rango 0..=1000000;
+        /// Confidence of a signature found by a path (`forense.deobf_conf_path`).
+        deobf_conf_path: u64 = 90, rango 0..=1000000;
+        /// Confidence of the R8 map-id proof (`forense.deobf_conf_r8`).
+        deobf_conf_r8: u64 = 99, rango 0..=1000000;
+        /// Penalty of a class that is already readable (`forense.deobf_conf_readable_penalty`).
+        deobf_conf_readable_penalty: u64 = 40, rango 0..=1000000;
+        /// Bonus of a class with several roles (`forense.deobf_conf_roles_bonus`).
+        deobf_conf_roles_bonus: u64 = 6, rango 0..=1000000;
+        /// Bonus of a build without `SourceFile` (`forense.deobf_conf_source_bonus`).
+        deobf_conf_source_bonus: u64 = 6, rango 0..=1000000;
+        /// Spread of the ProGuard heuristic (`forense.deobf_conf_spread`).
+        deobf_conf_spread: f64 = 55.0, rango 0.0..=10000.0;
+        /// Confidence of a signature found by a string (`forense.deobf_conf_string`).
+        deobf_conf_string: u64 = 78, rango 0..=1000000;
+        /// Strings kept of the whole DEX as a maximum (`forense.deobf_max_all_strings`).
+        deobf_max_all_strings: u64 = 40000, rango 0..=1000000;
+        /// Size of an asset that is inspected as a maximum (`forense.deobf_max_asset_bytes`).
+        deobf_max_asset_bytes: u64 = 2097152, rango 0..=1073741824;
+        /// Classes analyzed per DEX as a maximum (`forense.deobf_max_classes`).
+        deobf_max_classes: u64 = 20000, rango 0..=1000000;
+        /// Endpoints reported as evidence of cleartext (`forense.deobf_max_endpoint_samples`).
+        deobf_max_endpoint_samples: u64 = 6, rango 0..=1000000;
+        /// Endpoints reported as a maximum (`forense.deobf_max_endpoints`).
+        deobf_max_endpoints: u64 = 300, rango 0..=1000000;
+        /// ZIP entries listed in the report as a maximum (`forense.deobf_max_entries_reported`).
+        deobf_max_entries_reported: u64 = 400, rango 0..=1000000;
+        /// Evidence items reported per rename (`forense.deobf_max_evidence`).
+        deobf_max_evidence: u64 = 8, rango 0..=1000000;
+        /// Copies of the same finding that are kept (`forense.deobf_max_finding_copies`).
+        deobf_max_finding_copies: u64 = 4, rango 0..=1000000;
+        /// Framework hits kept per library as a maximum (`forense.deobf_max_framework_hits`).
+        deobf_max_framework_hits: u64 = 12, rango 0..=1000000;
+        /// Hook surface kept per library as a maximum (`forense.deobf_max_hook_surface`).
+        deobf_max_hook_surface: u64 = 24, rango 0..=1000000;
+        /// Instructions of one method as a maximum (`forense.deobf_max_insns`).
+        deobf_max_insns: u64 = 2000000, rango 0..=2000000;
+        /// Interfaces of one class as a maximum (`forense.deobf_max_interfaces`).
+        deobf_max_interfaces: u64 = 64, rango 0..=1000000;
+        /// Methods disassembled per DEX as a maximum (`forense.deobf_max_methods`).
+        deobf_max_methods: u64 = 120000, rango 0..=1000000;
+        /// Size of a `.so` analyzed in memory as a maximum (`forense.deobf_max_native_bytes`).
+        deobf_max_native_bytes: u64 = 8388608, rango 0..=1073741824;
+        /// Native symbols listed per `.so` as a maximum (`forense.deobf_max_native_symbols`).
+        deobf_max_native_symbols: u64 = 120, rango 0..=1000000;
+        /// Parameters of one method as a maximum (`forense.deobf_max_params`).
+        deobf_max_params: u64 = 64, rango 0..=1000000;
+        /// Registers of one call as a maximum (`forense.deobf_max_reg_args`).
+        deobf_max_reg_args: u64 = 5, rango 0..=1000000;
+        /// Renames reported as a maximum (`forense.deobf_max_renames`).
+        deobf_max_renames: u64 = 400, rango 0..=1000000;
+        /// Literals kept per class as a maximum (`forense.deobf_max_string_literals`).
+        deobf_max_string_literals: u64 = 96, rango 0..=1000000;
+        /// Strings kept per DEX as a maximum (`forense.deobf_max_strings`).
+        deobf_max_strings: u64 = 60000, rango 0..=1000000;
+        /// Classes needed to run the ProGuard heuristic (`forense.deobf_min_classes`).
+        deobf_min_classes: u64 = 20, rango 0..=1000000;
+        /// Bytes needed to call a text encrypted (`forense.deobf_min_encrypted_bytes`).
+        deobf_min_encrypted_bytes: u64 = 12, rango 0..=1073741824;
+        /// Length of a token that is reported (`forense.deobf_min_token_len`).
+        deobf_min_token_len: u64 = 4, rango 0..=1000000;
+        /// Length of a URL that is reported (`forense.deobf_min_url_len`).
+        deobf_min_url_len: u64 = 10, rango 0..=1000000;
+        /// Length of the scheme prefix of a URL (`forense.deobf_min_url_prefix`).
+        deobf_min_url_prefix: u64 = 7, rango 0..=1000000;
+        /// Ratio of short classes that means obfuscation (`forense.deobf_ratio_threshold`).
+        deobf_ratio_threshold: f64 = 0.40, rango 0.0..=1.0;
+        /// Confidence from which a rename is applied (`forense.deobf_rename_confidence`).
+        deobf_rename_confidence: u64 = 60, rango 0..=1000000;
+        /// Ceiling of the global risk (`forense.deobf_risk_max`).
+        deobf_risk_max: u64 = 100, rango 0..=1000000;
+        /// Length of a name that counts as obfuscated (`forense.deobf_short_name_len`).
+        deobf_short_name_len: u64 = 2, rango 0..=1000000;
+        /// Ratio of `SourceFile` that means a stripped build (`forense.deobf_source_ratio_threshold`).
+        deobf_source_ratio_threshold: f64 = 0.20, rango 0.0..=1.0;
+        /// Bytes read of one string of the DEX pool (`forense.deobf_string_data_bytes`).
+        deobf_string_data_bytes: u64 = 65536, rango 0..=1073741824;
+        /// Maximum characters of DEX text that are kept (`forense.dex_text_max_bytes`).
+        dex_text_max_bytes: u64 = 2097152, rango 0..=1073741824;
+        /// Packages that `drift` looks at on every sweep (`forense.drift_package_limit`).
+        drift_package_limit: u64 = 200, rango 0..=1000000;
+        /// Maximum characters captured from the FULL `dumpsys package`
+        /// (`forense.dumpsys_full_max_chars`).
+        dumpsys_full_max_chars: u64 = 16777216, rango 0..=100000000;
+        /// Maximum characters captured from a `dumpsys package` (`forense.dumpsys_max_chars`).
+        dumpsys_max_chars: u64 = 16384, rango 0..=100000000;
+        /// Timeout of `dumpsys package` (`forense.dumpsys_timeout_ms`).
+        dumpsys_timeout_ms: u64 = 45000, rango 0..=3600000;
+        /// Maximum characters captured from a `root_exec` (`forense.exec_max_chars`).
+        exec_max_chars: u64 = 524288, rango 0..=100000000;
+        /// Characters captured of the loader (`forense.frida_exec_max_chars`).
+        frida_exec_max_chars: u64 = 8192, rango 0..=100000000;
+        /// Milliseconds of the wrapper around the loader (`forense.frida_exec_timeout_ms`).
+        frida_exec_timeout_ms: u64 = 40000, rango 0..=3600000;
+        /// Seconds that the frida loader may run (`forense.frida_timeout_s`).
+        frida_timeout_s: u64 = 25, rango 0..=86400;
+        /// Threads that hash the APKs in parallel (`forense.hash_workers`).
+        ///
+        /// The SHA-256 is the expensive part (many reads of the device), so the
+        /// hashing is the part that is worth parallelizing.
+        hash_workers: u64 = 4, rango 0..=1000000;
+        /// Default package (the one that is looked for when nobody says another)
+        /// (`forense.hooks_default_package`).
+        hooks_default_package: str = "com.google.antigravity";
+        /// Permissions of the injector (root runs it) (`forense.hooks_injector_perm`).
+        hooks_injector_perm: str = "755";
+        /// Permissions of the payload (the app process has to be able to READ it)
+        /// (`forense.hooks_payload_perm`).
+        hooks_payload_perm: str = "755";
+        /// Characters captured of the package manager query (`forense.hooks_pm_max_chars`).
+        hooks_pm_max_chars: u64 = 1024, rango 0..=100000000;
+        /// Milliseconds of the package manager query (`forense.hooks_pm_timeout_ms`).
+        hooks_pm_timeout_ms: u64 = 20000, rango 0..=3600000;
+        /// Safety ceiling: libraries bigger than this are not parsed
+        /// (`forense.inject_max_elf_bytes`).
+        ///
+        /// MEASURED (2026-12-04): the ceiling was a constant (64 MiB), so the
+        /// operator could not tune how big a library the injector parses.
+        inject_max_elf_bytes: u64 = 67108864, rango 0..=1073741824;
+        /// Milliseconds between two checks of the stopped process
+        /// (`forense.inject_poll_ms`).
+        inject_poll_ms: u64 = 2, rango 0..=3600000;
+        /// Bytes of the raw preview of one field (`forense.kaitai_hex_preview_bytes`).
+        ///
+        /// MEASURED (2026-12-04): the preview was a constant (16 bytes), so the
+        /// operator could not choose how much of the field is shown.
+        kaitai_hex_preview_bytes: u64 = 16, rango 0..=1073741824;
+        /// Maximum bytes read from the `AndroidManifest.xml` of an APK
+        /// (`forense.manifest_max_bytes`).
+        manifest_max_bytes: u64 = 4194304, rango 0..=1073741824;
+        /// Maximum bytes read from an asset (to look for URLs and packs)
+        /// (`forense.max_asset_bytes`).
+        max_asset_bytes: u64 = 262144, rango 0..=1073741824;
+        /// Assets read per APK (to look for endpoints and packs)
+        /// (`forense.max_assets_read`).
+        max_assets_read: u64 = 24, rango 0..=1000000;
+        /// Assets listed as a maximum in the report (`forense.max_assets_reported`).
+        max_assets_reported: u64 = 100, rango 0..=1000000;
+        /// DEX files analyzed per APK (the rest is counted but not read)
+        /// (`forense.max_dex_analyzed`).
+        max_dex_analyzed: u64 = 3, rango 0..=1000000;
+        /// Maximum bytes read from one DEX (`forense.max_dex_bytes`).
+        max_dex_bytes: u64 = 25165824, rango 0..=1073741824;
+        /// Endpoints reported per APK (`forense.max_endpoints`).
+        max_endpoints: u64 = 150, rango 0..=1000000;
+        /// ZIP entries reported as a maximum (`forense.max_entries_reported`).
+        max_entries_reported: u64 = 200, rango 0..=1000000;
+        /// Packages processed as a maximum in a full sweep (`forense.max_packages`).
+        max_packages: u64 = 2000, rango 0..=1000000;
+        /// Apps that `scan_installed` analyzes when `limit` is 0
+        /// (`forense.max_scan_apps`).
+        ///
+        /// Safety ceiling: the phone is loaded (load 17.6) and every APK reads
+        /// its manifest from the device.  An explicit `limit` wins over this
+        /// ceiling.
+        max_scan_apps: u64 = 60, rango 0..=1000000;
+        /// `.so` files analyzed per APK (the rest is listed without opening it)
+        /// (`forense.max_so_analyzed`).
+        max_so_analyzed: u64 = 8, rango 0..=1000000;
+        /// Maximum bytes read from a `.so` (header + sections) (`forense.max_so_bytes`).
+        max_so_bytes: u64 = 12582912, rango 0..=1073741824;
+        /// Delay factor when the device is COOL (`forense.npu_delay_cool`).
+        npu_delay_cool: f64 = 1.5, rango 0.0..=10000.0;
+        /// Delay factor when the device is HOT (`forense.npu_delay_hot`).
+        npu_delay_hot: f64 = 12.0, rango 0.0..=10000.0;
+        /// Delay factor when the device is WARM (`forense.npu_delay_warm`).
+        npu_delay_warm: f64 = 5.0, rango 0.0..=10000.0;
+        /// Battery temperature that throttles (`forense.npu_hot_bat_c`).
+        npu_hot_bat_c: f64 = 41.0, rango 0.0..=1000.0;
+        /// CPU temperature that throttles (`forense.npu_hot_cpu_c`).
+        npu_hot_cpu_c: f64 = 72.0, rango 0.0..=1000.0;
+        /// Cores read as a maximum (`forense.npu_max_cores`).
+        npu_max_cores: u64 = 16, rango 0..=1000000;
+        /// TTL of the cached probe (`forense.npu_probe_ttl_s`).
+        ///
+        /// MEASURED (2026-12-04): the TTL was a constant (5 s), so the operator
+        /// could not tune how long the telemetry of /sys is reused.
+        npu_probe_ttl_s: u64 = 5, rango 0..=86400;
+        /// Temperature (C) that is not a real one (`forense.npu_temp_max_c`).
+        npu_temp_max_c: f64 = 115.0, rango 0.0..=1000.0;
+        /// Temperature (C) that is not a real one (`forense.npu_temp_min_c`).
+        npu_temp_min_c: f64 = 20.0, rango 0.0..=1000.0;
+        /// Battery temperature that warms the device (`forense.npu_warm_bat_c`).
+        npu_warm_bat_c: f64 = 38.0, rango 0.0..=1000.0;
+        /// CPU temperature that warms the device (`forense.npu_warm_cpu_c`).
+        npu_warm_cpu_c: f64 = 62.0, rango 0.0..=1000.0;
+        /// Minimum score of the HIGH obfuscation level (`forense.obf_alta_min`).
+        obf_alta_min: u64 = 70, rango 0..=10080;
+        /// Minimum score of the LOW obfuscation level (`forense.obf_baja_min`).
+        obf_baja_min: u64 = 10, rango 0..=10080;
+        /// Minimum score of the MEDIUM obfuscation level (`forense.obf_media_min`).
+        obf_media_min: u64 = 35, rango 0..=10080;
+        /// Points of a detected packer (`forense.packer_weight`).
+        packer_weight: u64 = 5, rango 0..=1000000;
+        /// Cap of the dangerous permission points (`forense.perm_dangerous_cap`).
+        perm_dangerous_cap: u64 = 30, rango 0..=1000000;
+        /// Points per dangerous permission (`forense.perm_dangerous_weight`).
+        perm_dangerous_weight: u64 = 3, rango 0..=1000000;
+        /// Cap of the exported component points (`forense.perm_exported_cap`).
+        perm_exported_cap: u64 = 18, rango 0..=1000000;
+        /// Points per exported component without permission (`forense.perm_exported_weight`).
+        perm_exported_weight: u64 = 6, rango 0..=1000000;
+        /// Cap of the high risk permission points (`forense.perm_high_cap`).
+        perm_high_cap: u64 = 20, rango 0..=1000000;
+        /// Points per high risk permission (`forense.perm_high_weight`).
+        perm_high_weight: u64 = 4, rango 0..=1000000;
+        /// Timeout of the package manager queries (`forense.pm_timeout_ms`).
+        pm_timeout_ms: u64 = 60000, rango 0..=3600000;
+        /// Timeout of ONE read of the device (`forense.read_timeout_ms`).
+        read_timeout_ms: u64 = 90000, rango 0..=3600000;
+        /// Minimum score of the HIGH risk level (`forense.risk_alto_min`).
+        risk_alto_min: u64 = 15, rango 0..=10080;
+        /// Minimum score of the CRITICAL risk level (`forense.risk_critico_min`).
+        risk_critico_min: u64 = 25, rango 0..=10080;
+        /// Minimum score of the MEDIUM risk level (`forense.risk_medio_min`).
+        risk_medio_min: u64 = 8, rango 0..=10080;
+        /// Timeout of the FULL `dumpsys package` of the scan
+        /// (`forense.scan_timeout_ms`).
+        scan_timeout_ms: u64 = 120000, rango 0..=3600000;
+        /// Cap of the control flow obfuscation points (`forense.score_cfo_cap`).
+        score_cfo_cap: u64 = 10, rango 0..=1000000;
+        /// Weight of the obfuscated classes in the score (`forense.score_classes_weight`).
+        score_classes_weight: u64 = 2, rango 0..=1000000;
+        /// Weight of the encrypted strings in the score (`forense.score_encrypted_weight`).
+        score_encrypted_weight: u64 = 1000, rango 0..=1000000;
+        /// Weight of the obfuscated fields in the score (`forense.score_fields_weight`).
+        score_fields_weight: u64 = 3, rango 0..=1000000;
+        /// Maximum score of the obfuscation report (`forense.score_max`).
+        score_max: u64 = 100, rango 0..=1000000;
+        /// Weight of the obfuscated methods in the score (`forense.score_methods_weight`).
+        score_methods_weight: u64 = 4, rango 0..=1000000;
+        /// Points of a release build without `SourceFile` (`forense.score_no_sourcefile`).
+        score_no_sourcefile: u64 = 10, rango 0..=1000000;
+        /// Bytes of the end of the APK that are read to find the signing block
+        /// (`forense.sig_tail_bytes`).
+        sig_tail_bytes: u64 = 131072, rango 0..=1073741824;
+        /// Characters of stderr that the report keeps (`forense.stderr_detail_chars`).
+        stderr_detail_chars: u64 = 200, rango 0..=100000000;
+        /// Path of the python3 binary of Termux that runs the VS4L probe.
+        vs4l_python_bin: str = "/data/data/com.termux/files/usr/bin/python3";
+    }
 }
 
 /// The factory values of the section `movil`.
@@ -1356,22 +1695,304 @@ crate::seccion_knobs! {
 ///
 /// MEASURED (2026-12-04): one function per section, so the knobs can grow
 /// without a single giant json! (which would blow the recursion limit).
-fn seccion_re() -> Value {
-    json!({
-        // MEASURED (2026-12-04): the Java of the Ghidra engine was
-        // ALWAYS autodetected, so the knob was decoration.  Now it
-        // decides: "auto" | "jdk" | the path of a JAVA_HOME.
-        "ghidra_java": "auto",
-        // MEASURED (2026-12-04): the timeout of ONE unit of work of the
-        // RE pipeline was a constant (20 s), so the knob was decoration.
-        // Now the engine reads it and the factory default is the value
-        // the code REALLY used.
-        "timeout_ms": 20000,
-        // MEASURED (2026-12-04): the batch analyzed the apps ONE BY ONE,
-        // so the knob was decoration.  Now it is the number of apps
-        // analyzed in parallel (1 keeps the sequential behavior).
-        "workers": 1
-    })
+crate::seccion_knobs! {
+    seccion_re, mod re {
+        /// MEASURED (2026-12-04): the Java of the Ghidra engine was
+        /// ALWAYS autodetected, so the knob was decoration.  Now it
+        /// decides: "auto" | "jdk" | the path of a JAVA_HOME.
+        ghidra_java: str = "auto";
+        /// MEASURED (2026-12-04): the timeout of ONE unit of work of the
+        /// RE pipeline was a constant (20 s), so the knob was decoration.
+        /// Now the engine reads it and the factory default is the value
+        /// the code REALLY used.
+        timeout_ms: u64 = 20000, rango 0..=3600000;
+        /// MEASURED (2026-12-04): the batch analyzed the apps ONE BY ONE,
+        /// so the knob was decoration.  Now it is the number of apps
+        /// analyzed in parallel (1 keeps the sequential behavior).
+        workers: u64 = 1, rango 0..=1000000;
+        /// Maximum nodes of the BDD (`re.bdd_max_nodes`).
+        ///
+        /// MEASURED (2026-12-04): the ceiling was a constant (400000 nodes), so the
+        /// operator could not tune how big a BDD the daemon is willing to build.
+        bdd_max_nodes: u64 = 400000, rango 0..=1000000;
+        /// Interpreta un programa y devuelve su traza.
+        cff_max_steps: u64 = 100000, rango 0..=1000000;
+        /// Candidates tried for a big key (`re.crypto_candidates_large`).
+        crypto_candidates_large: u64 = 1, rango 0..=1000000;
+        /// Candidates tried for a medium key (`re.crypto_candidates_medium`).
+        crypto_candidates_medium: u64 = 8, rango 0..=1000000;
+        /// Candidates tried for a small key (`re.crypto_candidates_small`).
+        crypto_candidates_small: u64 = 12, rango 0..=1000000;
+        /// Bytes of the sample used to score one key (`re.crypto_key_sample_bytes`).
+        crypto_key_sample_bytes: u64 = 8192, rango 0..=1073741824;
+        /// Bytes of the sample used to find the key (`re.crypto_sample_bytes`).
+        ///
+        /// MEASURED (2026-12-04): the sample was a constant (8 KiB), so the
+        /// operator could not tune how much of the binary the key search reads.
+        crypto_sample_bytes: u64 = 8192, rango 0..=1073741824;
+        /// Weight of the dictionary hits in the score (`re.crypto_score_hits`).
+        crypto_score_hits: f64 = 5.0, rango 0.0..=10000.0;
+        /// Weight of the printable bytes in the score (`re.crypto_score_printable`).
+        crypto_score_printable: f64 = 10.0, rango 0.0..=10000.0;
+        /// Weight of the separators in the score (`re.crypto_score_separators`).
+        crypto_score_separators: f64 = 2.0, rango 0.0..=10000.0;
+        /// Key size (in bytes) that counts as small (`re.crypto_small_key_max`).
+        crypto_small_key_max: u64 = 3, rango 0..=1000000;
+        /// Decimals kept of the similarity scores (`re.decompiler_precision`).
+        ///
+        /// MEASURED (2026-12-04): the rounding was a constant (1000), so the
+        /// operator could not tune the resolution of the comparison.
+        decompiler_precision: f64 = 1000.0, rango 0.0..=10000.0;
+        /// Minimum ratio of the audit that means a correct decoding (`re.deep_audit_min_ratio`).
+        deep_audit_min_ratio: f64 = 0.99, rango 0.0..=1.0;
+        /// Entropy above which an asset looks encrypted (`re.deep_entropy_threshold`).
+        deep_entropy_threshold: f64 = 7.9, rango 0.0..=10000.0;
+        /// Methods reported per decryptor candidate (`re.deep_max_candidate_methods`).
+        deep_max_candidate_methods: u64 = 8, rango 0..=1000000;
+        /// Maximum recursion depth between the methods of the DEX (`re.deep_max_depth`).
+        deep_max_depth: u64 = 12, rango 0..=1000000;
+        /// Maximum length of a REST path (`re.deep_max_path_len`).
+        deep_max_path_len: u64 = 120, rango 0..=1000000;
+        /// Registers read of one instruction (`re.deep_max_regs`).
+        deep_max_regs: u64 = 4, rango 0..=1000000;
+        /// Maximum steps of the interpreter (`re.deep_max_steps`).
+        ///
+        /// MEASURED (2026-12-04): the ceiling was a constant (200000 steps), so the
+        /// operator could not tune how long the emulator runs.
+        deep_max_steps: u64 = 200000, rango 0..=1000000;
+        /// Minimum size of an asset that can be called encrypted (`re.deep_min_asset_bytes`).
+        deep_min_asset_bytes: u64 = 512, rango 0..=1073741824;
+        /// Minimum length of a REST path (`re.deep_min_path_len`).
+        deep_min_path_len: u64 = 3, rango 0..=1000000;
+        /// Entries tried as a maximum (`re.deobf_entradas_prueba`).
+        deobf_entradas_prueba: u64 = 64, rango 0..=1000000;
+        /// Encrypted strings searched as a maximum (`re.deobf_max_cadenas`).
+        deobf_max_cadenas: u64 = 20, rango 0..=1000000;
+        /// Minimum length of an encrypted string (`re.deobf_min_len_cifrado`).
+        deobf_min_len_cifrado: u64 = 12, rango 0..=1000000;
+        /// Bytes of the window that is disassembled (`re.deobf_ventana_disasm`).
+        deobf_ventana_disasm: u64 = 262144, rango 0..=1000000;
+        /// Basic blocks that mean a flattened flow (`re.dex_blocks_min`).
+        dex_blocks_min: u64 = 12, rango 0..=10080;
+        /// Branches that mean a flattened flow (`re.dex_branches_min`).
+        dex_branches_min: u64 = 8, rango 0..=10080;
+        /// Bonus of a candidate that is a real English word (`re.dex_english_bonus`).
+        dex_english_bonus: f64 = 0.5, rango 0.0..=1.0;
+        /// Bytes of the raw preview of one instruction (`re.dex_hex_preview_bytes`).
+        dex_hex_preview_bytes: u64 = 32, rango 0..=1073741824;
+        /// Jumps to the next instruction that mean junk code (`re.dex_junk_gotos_min`).
+        dex_junk_gotos_min: u64 = 2, rango 0..=10080;
+        /// Characters kept at each end of a masked secret (`re.dex_mask_edge`).
+        dex_mask_edge: u64 = 4, rango 0..=1000000;
+        /// Length below which a secret is fully masked (`re.dex_mask_min_len`).
+        dex_mask_min_len: u64 = 12, rango 0..=1000000;
+        /// Elements of one annotation read as a maximum (`re.dex_max_annotation_elements`).
+        dex_max_annotation_elements: u64 = 4096, rango 0..=1000000;
+        /// Max classes that the decompiler walks at once.
+        dex_max_classes_decompiled: u64 = 20000, rango 0..=1000000;
+        /// Encoded values read as a maximum (`re.dex_max_encoded_values`).
+        dex_max_encoded_values: u64 = 4096, rango 0..=1000000;
+        /// Entries of one table reserved in memory (`re.dex_max_entries_capacity`).
+        dex_max_entries_capacity: u64 = 1024, rango 0..=1000000;
+        /// Entries of the ID tables reserved in memory (`re.dex_max_ids_capacity`).
+        dex_max_ids_capacity: u64 = 200000, rango 0..=1000000;
+        /// Instructions of one method reserved in memory (`re.dex_max_insns_capacity`).
+        dex_max_insns_capacity: u64 = 1048576, rango 0..=1048576;
+        /// Entries of the `map_list` read as a maximum (`re.dex_max_map_entries`).
+        dex_max_map_entries: u64 = 4096, rango 0..=1000000;
+        /// Repeats of the same signal that are reported (`re.dex_max_signal_repeats`).
+        dex_max_signal_repeats: u64 = 3, rango 0..=1000000;
+        /// Max bytes of ONE string of the pool of the DEX.
+        dex_max_string_bytes: u64 = 1048576, rango 0..=1073741824;
+        /// Minimum length of a base64 candidate (`re.dex_min_base64_len`).
+        dex_min_base64_len: u64 = 8, rango 0..=1000000;
+        /// Minimum bytes of a decoded blob (`re.dex_min_decoded_bytes`).
+        dex_min_decoded_bytes: u64 = 3, rango 0..=1073741824;
+        /// Minimum length of an English word (`re.dex_min_english_word`).
+        dex_min_english_word: u64 = 3, rango 0..=1000000;
+        /// Ratio of printable bytes that means a decoded string (`re.dex_printable_ratio`).
+        dex_printable_ratio: f64 = 0.9, rango 0.0..=1.0;
+        /// Ratio of printable bytes that means a binary blob (`re.dex_printable_ratio_blob`).
+        dex_printable_ratio_blob: f64 = 0.75, rango 0.0..=1.0;
+        /// Cases of a switch that mean a lookup table (`re.dex_switch_cases_min`).
+        dex_switch_cases_min: u64 = 4, rango 0..=10080;
+        /// Improvement of the plaintext score that proves the XOR (`re.dex_xor_improvement`).
+        dex_xor_improvement: f64 = 0.25, rango 0.0..=1.0;
+        /// Entries of the APK shown in the report (`re.engine_sample_entries`).
+        engine_sample_entries: u64 = 15, rango 0..=1000000;
+        /// Items of each sample shown in the report (`re.engine_sample_items`).
+        engine_sample_items: u64 = 10, rango 0..=1000000;
+        /// Bytes probed to guess that a file is text (`re.engine_text_probe_bytes`).
+        engine_text_probe_bytes: u64 = 512, rango 0..=1073741824;
+        /// Characters captured from the package manager (`re.exec_max_chars`).
+        exec_max_chars: u64 = 524288, rango 0..=100000000;
+        /// Image base that Ghidra loads this ELF with.
+        fusion_image_base: u64 = 1048576, rango 0..=1048576;
+        /// Seconds that a job waits in the queue (`re.fusion_queue_wait_s`).
+        fusion_queue_wait_s: u64 = 60, rango 0..=86400;
+        /// Seconds that the decompiler may run (`re.fusion_timeout_s`).
+        fusion_timeout_s: u64 = 1800, rango 0..=86400;
+        /// Directories where a Ghidra installation is looked for
+        /// (`re.ghidra_dir_candidates`).
+        ghidra_dir_candidates: lista = ["/opt/ghidra", "/opt/ghidra_11.2.1_PUBLIC", "/usr/local/ghidra", "/usr/share/ghidra", "/workspace/agy-re/tools-out/ghidra_11.2.1_PUBLIC", "/data/data/com.agy.app/files/ghidra", "/data/local/ghidra"];
+        /// Characters captured of the import phase (`re.ghidra_import_max_output`).
+        ghidra_import_max_output: u64 = 1048576, rango 0..=1048576;
+        /// Maximum heap of the JVM (`re.ghidra_max_memory`).
+        ghidra_max_memory: str = "2G";
+        /// Seconds that a job waits in the global queue on the phone
+        /// (`re.ghidra_mobile_queue_wait_s`).
+        ghidra_mobile_queue_wait_s: u64 = 30, rango 0..=86400;
+        /// Milliseconds between two checks of the process (`re.ghidra_process_poll_ms`).
+        ghidra_process_poll_ms: u64 = 120, rango 0..=3600000;
+        /// Milliseconds between two tries of the queue (`re.ghidra_queue_poll_ms`).
+        ghidra_queue_poll_ms: u64 = 150, rango 0..=3600000;
+        /// Seconds that a job waits in the global queue (`re.ghidra_queue_wait_s`).
+        ghidra_queue_wait_s: u64 = 60, rango 0..=86400;
+        /// Characters captured of a script phase (`re.ghidra_scripts_max_output`).
+        ghidra_scripts_max_output: u64 = 2097152, rango 0..=2097152;
+        /// Characters of the stderr tail that the error reports (`re.ghidra_stderr_tail_chars`).
+        ghidra_stderr_tail_chars: u64 = 1200, rango 0..=100000000;
+        /// Seconds that one phase of Ghidra may run (`re.ghidra_timeout_s`).
+        ghidra_timeout_s: u64 = 1800, rango 0..=86400;
+        /// Max items of the diff of the IR that are reported.
+        ir_diff_items: u64 = 3, rango 0..=1000000;
+        /// Apps analyzed in a batch as a maximum (`re.max_apps`).
+        max_apps: u64 = 25, rango 0..=1000000;
+        /// Bytes read per app as a maximum (`re.max_bytes_por_app`).
+        max_bytes_por_app: u64 = 201326592, rango 0..=201326592;
+        /// Reasons shown per app in the digest (`re.max_motivos_digest`).
+        max_motivos_digest: u64 = 3, rango 0..=1000000;
+        /// Signals kept per app as a maximum (`re.max_senales_por_app`).
+        max_senales_por_app: u64 = 12, rango 0..=1000000;
+        /// Default width of the constants when the text does not say it
+        /// (`re.mba_default_width`).
+        mba_default_width: u64 = 32, rango 0..=1000000;
+        /// Max monomials per polynomial of the canonicalization of the MBA.
+        mba_max_monomials: u64 = 4096, rango 0..=1000000;
+        /// Maximum width (in bits) accepted for an expression (`re.mba_max_width`).
+        ///
+        /// MEASURED (2026-12-04): the ceiling was a constant (64 bits), so the
+        /// operator could not tune how wide an expression may be.
+        mba_max_width: u64 = 64, rango 0..=1000000;
+        /// Minimum points of the HIGH level (`re.nivel_alto_min`).
+        nivel_alto_min: u64 = 50, rango 0..=10080;
+        /// Minimum points of the CRITICAL level (`re.nivel_critico_min`).
+        nivel_critico_min: u64 = 75, rango 0..=10080;
+        /// Minimum points of the MEDIUM level (`re.nivel_medio_min`).
+        nivel_medio_min: u64 = 28, rango 0..=10080;
+        /// Maximum recursion depth of the interpretation (`re.obf_max_depth`).
+        obf_max_depth: u64 = 12, rango 0..=1000000;
+        /// Live branches that the walk of the obfuscation keeps at once.
+        obf_max_frames: u64 = 4096, rango 0..=1000000;
+        /// Maximum branches created in total (`re.obf_max_frames_total`).
+        obf_max_frames_total: u64 = 200000, rango 0..=1000000;
+        /// Maximum steps of the whole interpretation (`re.obf_max_steps`).
+        obf_max_steps: u64 = 200000, rango 0..=1000000;
+        /// Maximum steps of ONE branch (`re.obf_max_steps_per_branch`).
+        obf_max_steps_per_branch: u64 = 3000000, rango 0..=3000000;
+        /// Max visits admitted per offset by the walk of the obfuscation.
+        obf_max_visits_per_offset: u64 = 2000000, rango 0..=2000000;
+        /// Points of a sensitive app (banking, payments, security)
+        /// (`re.peso_app_sensible`).
+        peso_app_sensible: u64 = 20, rango 0..=1000000;
+        /// Points of the attestation signal (`re.peso_attestation`).
+        peso_attestation: u64 = 18, rango 0..=1000000;
+        /// Points of the build props signal (`re.peso_build_props`).
+        peso_build_props: u64 = 6, rango 0..=1000000;
+        /// Points of the busybox signal (`re.peso_busybox`).
+        peso_busybox: u64 = 5, rango 0..=1000000;
+        /// Points of native code (`re.peso_codigo_nativo`).
+        peso_codigo_nativo: u64 = 6, rango 0..=1000000;
+        /// Points of an unknown signal family (`re.peso_desconocida`).
+        peso_desconocida: u64 = 2, rango 0..=1000000;
+        /// Points of a WEAK root detector (`re.peso_detector_debil`).
+        peso_detector_debil: u64 = 12, rango 0..=1000000;
+        /// Points of a STRONG root detector (`re.peso_detector_fuerte`).
+        peso_detector_fuerte: u64 = 45, rango 0..=1000000;
+        /// Points of a MEDIUM root detector (`re.peso_detector_medio`).
+        peso_detector_medio: u64 = 28, rango 0..=1000000;
+        /// Points of three or more signal families (`re.peso_familias_3`).
+        peso_familias_3: u64 = 10, rango 0..=1000000;
+        /// Points of five or more signal families (`re.peso_familias_5`).
+        peso_familias_5: u64 = 16, rango 0..=1000000;
+        /// Points of the getprop signal (`re.peso_getprop`).
+        peso_getprop: u64 = 4, rango 0..=1000000;
+        /// Points of the hook framework signal (`re.peso_hook_framework`).
+        peso_hook_framework: u64 = 16, rango 0..=1000000;
+        /// Points of the Magisk binary signal (`re.peso_magisk_binary`).
+        peso_magisk_binary: u64 = 8, rango 0..=1000000;
+        /// Points of a STRONG obfuscation (`re.peso_ofuscacion_alta`).
+        peso_ofuscacion_alta: u64 = 26, rango 0..=1000000;
+        /// Points of a MEDIUM obfuscation (`re.peso_ofuscacion_media`).
+        peso_ofuscacion_media: u64 = 18, rango 0..=1000000;
+        /// Points of a PARTIAL obfuscation (`re.peso_ofuscacion_parcial`).
+        peso_ofuscacion_parcial: u64 = 8, rango 0..=1000000;
+        /// Points of ten or more dangerous permissions (`re.peso_permisos_10`).
+        peso_permisos_10: u64 = 15, rango 0..=1000000;
+        /// Points of three or more dangerous permissions (`re.peso_permisos_3`).
+        peso_permisos_3: u64 = 8, rango 0..=1000000;
+        /// Points of the proc mounts signal (`re.peso_proc_mounts`).
+        peso_proc_mounts: u64 = 6, rango 0..=1000000;
+        /// Points of the root API signal (`re.peso_root_api`).
+        peso_root_api: u64 = 12, rango 0..=1000000;
+        /// Points of the root library signal (`re.peso_root_library`).
+        peso_root_library: u64 = 10, rango 0..=1000000;
+        /// Points of the `su` binary signal (`re.peso_su_binary`).
+        peso_su_binary: u64 = 8, rango 0..=1000000;
+        /// Points of the superuser app signal (`re.peso_superuser_app`).
+        peso_superuser_app: u64 = 4, rango 0..=1000000;
+        /// Timeout of the package manager query (`re.pm_timeout_ms`).
+        pm_timeout_ms: u64 = 30000, rango 0..=3600000;
+        /// Tokens of the action turn (`re.seere_action_max_tok`).
+        seere_action_max_tok: u64 = 256, rango 0..=1000000;
+        /// Tokens of the final turn (`re.seere_final_max_tok`).
+        seere_final_max_tok: u64 = 256, rango 0..=1000000;
+        /// Host of the local LLM (`re.seere_llm_host`).
+        seere_llm_host: str = "127.0.0.1";
+        /// Port of the local LLM (`re.seere_llm_port`).
+        seere_llm_port: u64 = 8081, rango 0..=1000000;
+        /// Path of the shared memory of the VLA (`re.seere_shm_path`).
+        seere_shm_path: str = "/data/user/0/com.agy/files/snatcher_vla_shm.bin";
+        /// Directory of the state of the engine (`re.seere_state_dir`).
+        ///
+        /// MEASURED (2026-12-04): the path was a constant, so the operator could
+        /// not move the state of the engine.
+        seere_state_dir: str = "/data/user/0/com.agy/files/megadaemon/state";
+        /// Bytes under which EVERY key is tried (`re.strenc_full_keys_block_bytes`).
+        strenc_full_keys_block_bytes: u64 = 262144, rango 0..=1073741824;
+        /// Bytes of the block that are scanned (`re.strenc_max_bytes`).
+        strenc_max_bytes: u64 = 8388608, rango 0..=1073741824;
+        /// Keys tried as a maximum (`re.strenc_max_keys`).
+        strenc_max_keys: u64 = 8, rango 0..=1000000;
+        /// Rotations tried with the XOR keys (`re.strenc_max_rotations`).
+        strenc_max_rotations: u64 = 8, rango 0..=1000000;
+        /// XOR keys combined with the rotations (`re.strenc_max_xor_keys`).
+        strenc_max_xor_keys: u64 = 4, rango 0..=1000000;
+        /// Minimum length of a decoded string (`re.strenc_min_len`).
+        strenc_min_len: u64 = 6, rango 0..=1000000;
+        /// Ratio of printable bytes that a plain text needs (`re.strenc_min_printable`).
+        strenc_min_printable: f64 = 0.9, rango 0.0..=1.0;
+        /// Words in a row that mean that the text looks like text (`re.strenc_min_words`).
+        strenc_min_words: u64 = 3, rango 0..=1000000;
+        /// Default minimum length of an interesting string (`re.strings_min_len`).
+        ///
+        /// MEASURED (2026-12-04): the default was a constant (6), so the operator
+        /// could not tune how long a string has to be to be reported.
+        strings_min_len: u64 = 6, rango 0..=1000000;
+        /// Ratio of obfuscated classes that means a STRONG obfuscation
+        /// (`re.umbral_ofuscacion_alta`).
+        umbral_ofuscacion_alta: f64 = 0.80, rango 0.0..=1.0;
+        /// Ratio of obfuscated classes that means a MEDIUM obfuscation
+        /// (`re.umbral_ofuscacion_media`).
+        umbral_ofuscacion_media: f64 = 0.50, rango 0.0..=1.0;
+        /// Ratio of obfuscated classes that means a PARTIAL obfuscation
+        /// (`re.umbral_ofuscacion_parcial`).
+        umbral_ofuscacion_parcial: f64 = 0.25, rango 0.0..=1.0;
+        /// Dangerous permissions that mean a wide surface (`re.umbral_permisos_10`).
+        umbral_permisos_10: u64 = 10, rango 0..=1000000;
+        /// Dangerous permissions that mean a surface (`re.umbral_permisos_3`).
+        umbral_permisos_3: u64 = 3, rango 0..=1000000;
+    }
 }
 
 /// The factory values of the section `tunel`.

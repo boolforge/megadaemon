@@ -59,10 +59,124 @@ const HEADER_SIZE: usize = 112;
 const ENDIAN_CONSTANT: u32 = 0x1234_5678;
 
 /// Tamaño máximo de un string del pool (evita que un DEX corrupto nos coma la RAM).
-const MAX_STRING_BYTES: usize = 1 << 20;
+/// Maximum bytes of ONE string of the pool (`re.dex_max_string_bytes`).
+///
+/// MEASURED (2026-12-04): the limit was a constant (1 MiB), so the
+/// operator could not tune how much of a hostile DEX is read.
+fn max_string_bytes() -> usize {
+    crate::effective_config::u64_de("re.dex_max_string_bytes", 1 << 20) as usize
+}
 
 /// Número máximo de clases que se decompilan en `decompile_all` (freno anti DoS).
-const MAX_CLASSES_DECOMPILED: usize = 20_000;
+/// Classes decompiled as a maximum (`re.dex_max_classes_decompiled`).
+fn max_classes_decompiled() -> usize {
+    crate::effective_config::u64_de("re.dex_max_classes_decompiled", 20_000) as usize
+}
+
+/// Entries of the ID tables reserved in memory (`re.dex_max_ids_capacity`).
+fn max_ids_capacity() -> usize {
+    crate::effective_config::u64_de("re.dex_max_ids_capacity", 200_000) as usize
+}
+
+/// Entries of the `map_list` read as a maximum (`re.dex_max_map_entries`).
+fn max_map_entries() -> usize {
+    crate::effective_config::u64_de("re.dex_max_map_entries", 4096) as usize
+}
+
+/// Instructions of one method reserved in memory (`re.dex_max_insns_capacity`).
+fn max_insns_capacity() -> usize {
+    crate::effective_config::u64_de("re.dex_max_insns_capacity", 1 << 20) as usize
+}
+
+/// Entries of one table reserved in memory (`re.dex_max_entries_capacity`).
+fn max_entries_capacity() -> usize {
+    crate::effective_config::u64_de("re.dex_max_entries_capacity", 1024) as usize
+}
+
+/// Encoded values read as a maximum (`re.dex_max_encoded_values`).
+fn max_encoded_values() -> usize {
+    crate::effective_config::u64_de("re.dex_max_encoded_values", 4096) as usize
+}
+
+/// Elements of one annotation read as a maximum (`re.dex_max_annotation_elements`).
+fn max_annotation_elements() -> usize {
+    crate::effective_config::u64_de("re.dex_max_annotation_elements", 4096) as usize
+}
+
+/// Minimum bytes of a decoded blob (`re.dex_min_decoded_bytes`).
+fn min_decoded_bytes() -> usize {
+    crate::effective_config::u64_de("re.dex_min_decoded_bytes", 3) as usize
+}
+
+/// Ratio of printable bytes that means a decoded string (`re.dex_printable_ratio`).
+fn printable_ratio_min() -> f64 {
+    crate::effective_config::f64_de("re.dex_printable_ratio", 0.9)
+}
+
+/// Ratio of printable bytes that means a binary blob (`re.dex_printable_ratio_blob`).
+fn printable_ratio_blob() -> f64 {
+    crate::effective_config::f64_de("re.dex_printable_ratio_blob", 0.75)
+}
+
+/// Minimum length of a base64 candidate (`re.dex_min_base64_len`).
+fn min_base64_len() -> usize {
+    crate::effective_config::u64_de("re.dex_min_base64_len", 8) as usize
+}
+
+/// Improvement of the plaintext score that proves the XOR (`re.dex_xor_improvement`).
+fn xor_improvement() -> f64 {
+    crate::effective_config::f64_de("re.dex_xor_improvement", 0.25)
+}
+
+/// Cases of a switch that mean a lookup table (`re.dex_switch_cases_min`).
+fn switch_cases_min() -> usize {
+    crate::effective_config::u64_de("re.dex_switch_cases_min", 4) as usize
+}
+
+/// Jumps to the next instruction that mean junk code (`re.dex_junk_gotos_min`).
+fn junk_gotos_min() -> usize {
+    crate::effective_config::u64_de("re.dex_junk_gotos_min", 2) as usize
+}
+
+/// Basic blocks that mean a flattened flow (`re.dex_blocks_min`).
+fn blocks_min() -> usize {
+    crate::effective_config::u64_de("re.dex_blocks_min", 12) as usize
+}
+
+/// Branches that mean a flattened flow (`re.dex_branches_min`).
+fn branches_min() -> usize {
+    crate::effective_config::u64_de("re.dex_branches_min", 8) as usize
+}
+
+/// Minimum length of an English word (`re.dex_min_english_word`).
+fn min_english_word() -> usize {
+    crate::effective_config::u64_de("re.dex_min_english_word", 3) as usize
+}
+
+/// Bonus of a candidate that is a real English word (`re.dex_english_bonus`).
+fn english_bonus() -> f64 {
+    crate::effective_config::f64_de("re.dex_english_bonus", 0.5)
+}
+
+/// Length below which a secret is fully masked (`re.dex_mask_min_len`).
+fn mask_min_len() -> usize {
+    crate::effective_config::u64_de("re.dex_mask_min_len", 12) as usize
+}
+
+/// Characters kept at each end of a masked secret (`re.dex_mask_edge`).
+fn mask_edge() -> usize {
+    crate::effective_config::u64_de("re.dex_mask_edge", 4) as usize
+}
+
+/// Repeats of the same signal that are reported (`re.dex_max_signal_repeats`).
+fn max_signal_repeats() -> usize {
+    crate::effective_config::u64_de("re.dex_max_signal_repeats", 3) as usize
+}
+
+/// Bytes of the raw preview of one instruction (`re.dex_hex_preview_bytes`).
+fn hex_preview_bytes() -> usize {
+    crate::effective_config::u64_de("re.dex_hex_preview_bytes", 32) as usize
+}
 
 // ========================================================================= //
 // Utilidades de bajo nivel: lectura, LEB128, Adler-32 y SHA-1
@@ -656,7 +770,7 @@ impl DexFile {
         // ---------------------------------------------------------------- //
         // Tabla de strings
         // ---------------------------------------------------------------- //
-        let mut strings: Vec<String> = Vec::with_capacity(string_ids_size.min(200_000));
+        let mut strings: Vec<String> = Vec::with_capacity(string_ids_size.min(max_ids_capacity()));
         for i in 0..string_ids_size {
             let off = read_u32(bytes, string_ids_off + i * 4)? as usize;
             strings.push(parse_string_data(bytes, off)?);
@@ -665,7 +779,7 @@ impl DexFile {
         // ---------------------------------------------------------------- //
         // Tabla de tipos
         // ---------------------------------------------------------------- //
-        let mut types: Vec<DexType> = Vec::with_capacity(type_ids_size.min(200_000));
+        let mut types: Vec<DexType> = Vec::with_capacity(type_ids_size.min(max_ids_capacity()));
         for i in 0..type_ids_size {
             let descriptor_idx = read_u32(bytes, type_ids_off + i * 4)?;
             let descriptor = strings
@@ -681,7 +795,7 @@ impl DexFile {
         // ---------------------------------------------------------------- //
         // Tabla de prototipos
         // ---------------------------------------------------------------- //
-        let mut protos: Vec<DexProto> = Vec::with_capacity(proto_ids_size.min(200_000));
+        let mut protos: Vec<DexProto> = Vec::with_capacity(proto_ids_size.min(max_ids_capacity()));
         for i in 0..proto_ids_size {
             let base = proto_ids_off + i * 12;
             let shorty_idx = read_u32(bytes, base)?;
@@ -720,7 +834,7 @@ impl DexFile {
         // ---------------------------------------------------------------- //
         // Tabla de campos
         // ---------------------------------------------------------------- //
-        let mut fields: Vec<DexField> = Vec::with_capacity(field_ids_size.min(200_000));
+        let mut fields: Vec<DexField> = Vec::with_capacity(field_ids_size.min(max_ids_capacity()));
         for i in 0..field_ids_size {
             let base = field_ids_off + i * 8;
             let class_idx = read_u16(bytes, base)?;
@@ -748,7 +862,7 @@ impl DexFile {
         // ---------------------------------------------------------------- //
         // Tabla de métodos
         // ---------------------------------------------------------------- //
-        let mut methods: Vec<DexMethod> = Vec::with_capacity(method_ids_size.min(200_000));
+        let mut methods: Vec<DexMethod> = Vec::with_capacity(method_ids_size.min(max_ids_capacity()));
         for i in 0..method_ids_size {
             let base = method_ids_off + i * 8;
             let class_idx = read_u16(bytes, base)?;
@@ -777,7 +891,7 @@ impl DexFile {
         // ---------------------------------------------------------------- //
         // Clases
         // ---------------------------------------------------------------- //
-        let mut classes: Vec<DexClassDef> = Vec::with_capacity(class_defs_size.min(200_000));
+        let mut classes: Vec<DexClassDef> = Vec::with_capacity(class_defs_size.min(max_ids_capacity()));
         for i in 0..class_defs_size {
             let base = class_defs_off + i * 32;
             let class_idx = read_u32(bytes, base)?;
@@ -856,7 +970,7 @@ impl DexFile {
         if map_off != 0 {
             let map_at = map_off as usize;
             let count = read_u32(bytes, map_at)?;
-            for i in 0..count.min(4096) {
+            for i in 0..count.min(max_map_entries()) {
                 let base = map_at + 4 + i as usize * 12;
                 map_items.push(DexMapItem {
                     item_type: read_u16(bytes, base)?,
@@ -939,7 +1053,7 @@ fn parse_string_data(bytes: &[u8], off: usize) -> Result<String, String> {
     let mut end = pos;
     while end < bytes.len() && bytes[end] != 0 {
         end += 1;
-        if end - pos > MAX_STRING_BYTES {
+        if end - pos > max_string_bytes() {
             return Err(format!("string_data_item en 0x{:x} demasiado largo", off));
         }
     }
@@ -1031,7 +1145,7 @@ fn parse_code_item(
     let insns_size = read_u32(bytes, off + 12)? as usize;
 
     let insns_start = off + 16;
-    let mut insns = Vec::with_capacity(insns_size.min(1 << 20));
+    let mut insns = Vec::with_capacity(insns_size.min(max_insns_capacity()));
     for i in 0..insns_size {
         insns.push(read_u16(bytes, insns_start + i * 2)?);
     }
@@ -1327,8 +1441,8 @@ fn read_encoded_value(bytes: &[u8], pos: &mut usize) -> Result<String, String> {
         0x1c => {
             // VALUE_ARRAY: uleb128 count + values
             let count = read_uleb128(bytes, pos)?;
-            let mut items = Vec::with_capacity(count.min(4096) as usize);
-            for _ in 0..count.min(4096) {
+            let mut items = Vec::with_capacity(count.min(max_encoded_values()) as usize);
+            for _ in 0..count.min(max_encoded_values()) {
                 items.push(read_encoded_value(bytes, pos)?);
             }
             format!("[{}]", items.join(", "))
@@ -1337,8 +1451,8 @@ fn read_encoded_value(bytes: &[u8], pos: &mut usize) -> Result<String, String> {
             // VALUE_ANNOTATION: uleb128 type_idx + uleb128 size + pares
             let type_idx = read_uleb128(bytes, pos)?;
             let count = read_uleb128(bytes, pos)?;
-            let mut items = Vec::with_capacity(count.min(4096) as usize);
-            for _ in 0..count.min(4096) {
+            let mut items = Vec::with_capacity(count.min(max_encoded_values()) as usize);
+            for _ in 0..count.min(max_encoded_values()) {
                 let name_idx = read_uleb128(bytes, pos)?;
                 let value = read_encoded_value(bytes, pos)?;
                 items.push(format!("<string#{}>={}", name_idx, value));
@@ -1424,12 +1538,12 @@ fn parse_annotation_set(
     types: &[DexType],
 ) -> Result<Vec<DexAnnotation>, String> {
     let size = read_u32(bytes, off)? as usize;
-    let mut out = Vec::with_capacity(size.min(1024));
+    let mut out = Vec::with_capacity(size.min(max_entries_capacity()));
     // `annotation_off_item`: en los DEX reales (R8, p.ej. Swift Backup) son
     // **u32 ABSOLUTOS** (no uleb128 relativos como dice el texto del formato):
     // medido en classes2.dex => los valores caen justo en la seccion
     // `annotation_item` del `map_list`.  Se leen absolutos.
-    for i in 0..size.min(4096) {
+    for i in 0..size.min(max_map_entries()) {
         let item_off = read_u32(bytes, off + 4 + i * 4)? as usize;
         if item_off == 0 {
             continue;
@@ -1455,8 +1569,8 @@ fn parse_annotation_item(
     let mut pos = off + 1;
     let type_idx = read_uleb128(bytes, &mut pos)?;
     let size = read_uleb128(bytes, &mut pos)? as usize;
-    let mut elements = Vec::with_capacity(size.min(1024));
-    for _ in 0..size.min(4096) {
+    let mut elements = Vec::with_capacity(size.min(max_entries_capacity()));
+    for _ in 0..size.min(max_annotation_elements()) {
         let name_idx = read_uleb128(bytes, &mut pos)?;
         let value = read_encoded_value(bytes, &mut pos)
             .map_err(|e| format!("annotation_item@{} elem#{}: {}", off, name_idx, e))?;
@@ -2595,7 +2709,7 @@ pub fn decompile_all(dex: &DexFile) -> String {
     ));
     out.push('\n');
 
-    let limit = dex.classes.len().min(MAX_CLASSES_DECOMPILED);
+    let limit = dex.classes.len().min(max_classes_decompiled());
     for i in 0..limit {
         out.push_str(&decompile_class(dex, i as u32));
         out.push('\n');
@@ -2791,7 +2905,7 @@ pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
 
 /// ¿El texto parece base64 válido?
 fn looks_like_base64(text: &str) -> bool {
-    if text.len() < 8 || text.len() % 4 != 0 {
+    if text.len() < min_base64_len() || text.len() % 4 != 0 {
         return false;
     }
     text.bytes()
@@ -2887,7 +3001,7 @@ fn find_encrypted_strings(dex: &DexFile) -> Vec<EncryptedString> {
         // (a) Base64.
         if looks_like_base64(text) {
             if let Some(decoded) = base64_decode(text) {
-                if decoded.len() >= 3 && printable_ratio(&decoded) >= 0.9 {
+                if decoded.len() >= min_decoded_bytes() && printable_ratio(&decoded) >= printable_ratio_min() {
                     let plain = String::from_utf8_lossy(&decoded).to_string();
                     out.push(EncryptedString {
                         original: text.clone(),
@@ -2960,7 +3074,7 @@ fn find_encrypted_strings(dex: &DexFile) -> Vec<EncryptedString> {
                     best_text = candidate;
                 }
             }
-            if best_score - original_score > 0.25 && !best_text.is_empty() {
+            if best_score - original_score > xor_improvement() && !best_text.is_empty() {
                 out.push(EncryptedString {
                     original: text.clone(),
                     class_name: class_name.clone(),
@@ -2983,7 +3097,7 @@ fn find_encrypted_strings(dex: &DexFile) -> Vec<EncryptedString> {
 
         // (c) Blob binario (bytes no imprimibles).
         let ratio = printable_ratio(bytes);
-        if ratio < 0.75 {
+        if ratio < printable_ratio_blob() {
             out.push(EncryptedString {
                 original: text.clone(),
                 class_name,
@@ -3056,7 +3170,7 @@ fn find_encrypted_strings(dex: &DexFile) -> Vec<EncryptedString> {
                                     evidence: format!(
                                         "fill-array-data con {} bytes no imprimibles: {}",
                                         raw.len(),
-                                        hex(&raw[..raw.len().min(32)])
+                                        hex(&raw[..raw.len().min(hex_preview_bytes())])
                                     ),
                                     offset: target as u32,
                                     candidate_plaintext: String::new(),
@@ -3160,7 +3274,7 @@ fn find_control_flow_obfuscation(dex: &DexFile) -> Vec<String> {
                 if insn.mnemonic == "packed-switch" || insn.mnemonic == "sparse-switch" {
                     if let Some(target) = parse_branch_target(&insn.operands) {
                         let cases = count_switch_cases(code, target);
-                        if cases >= 4 {
+                        if cases >= switch_cases_min() {
                             big_switches += 1;
                             out.push(format!(
                                 "{}: switch con {} casos (posible tabla de lookup / aplanado de flujo)",
@@ -3172,7 +3286,7 @@ fn find_control_flow_obfuscation(dex: &DexFile) -> Vec<String> {
             }
 
             // (c) Saltos nulos (código opaco).
-            if junk_gotos >= 2 {
+            if junk_gotos >= junk_gotos_min() {
                 out.push(format!(
                     "{}: {} saltos a la instrucción siguiente (código basura / predicado opaco)",
                     where_, junk_gotos
@@ -3180,7 +3294,7 @@ fn find_control_flow_obfuscation(dex: &DexFile) -> Vec<String> {
             }
 
             // (d) Demasiados bloques básicos: flujo aplanado.
-            if leaders.len() >= 12 && branches >= 8 {
+            if leaders.len() >= blocks_min() && branches >= branches_min() {
                 out.push(format!(
                     "{}: {} bloques básicos y {} saltos (flujo de control aplanado)",
                     where_,
@@ -4036,8 +4150,8 @@ fn english_word_bonus(text: &str) -> f64 {
         .filter(|c| c.is_ascii_alphabetic())
         .collect::<String>()
         .to_lowercase();
-    if word.len() >= 3 && COMMON_WORDS.contains(&word.as_str()) {
-        0.5
+    if word.len() >= min_english_word() && COMMON_WORDS.contains(&word.as_str()) {
+        english_bonus()
     } else {
         0.0
     }
@@ -4073,12 +4187,17 @@ fn api_key_shape(text: &str) -> Option<(&'static str, u8)> {
 /// comparte por chat o se sube a un almacén no filtra la clave.
 pub fn mask_secret(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
-    if chars.len() <= 12 {
+    if chars.len() <= mask_min_len() {
         return "*".repeat(chars.len());
     }
-    let head: String = chars[..4].iter().collect();
-    let tail: String = chars[chars.len() - 4..].iter().collect();
-    format!("{}{}{}", head, "*".repeat(chars.len() - 8), tail)
+    let head: String = chars[..mask_edge()].iter().collect();
+    let tail: String = chars[chars.len() - mask_edge()..].iter().collect();
+    format!(
+        "{}{}{}",
+        head,
+        "*".repeat(chars.len() - mask_edge() * 2),
+        tail
+    )
 }
 
 /// Hallazgos de endpoints de IA y credenciales embebidas en el DEX.
@@ -4212,7 +4331,7 @@ pub fn anti_root_findings(dex: &DexFile) -> Vec<Finding> {
                 continue;
             }
             let counter = per_signal.entry((*detector, *needle)).or_insert(0);
-            if *counter >= 3 {
+            if *counter >= max_signal_repeats() {
                 continue;
             }
             *counter += 1;

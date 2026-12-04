@@ -216,9 +216,18 @@ pub fn probe_code(fd: RawFd, code: u32) -> (bool, Option<i64>, Option<i32>) {
 /// pero la llamada `open()` **del propio daemon** devuelve `ENOENT` (os error 2).
 /// Como el hijo sí puede, el sondeo se delega en él: **mismo método** (ioctl
 /// sin argumento), **mismos códigos**, **mismo resultado**.
+/// Python that runs the helper (`forense.vs4l_python_bin`).
+fn vs4l_python_bin() -> String {
+    crate::effective_config::string_de(
+        "forense.vs4l_python_bin",
+        "/data/data/com.termux/files/usr/bin/python3",
+    )
+}
+
 fn probe_via_helper() -> Option<Vec<Vs4lProbe>> {
-    const PY: &str = "/data/data/com.termux/files/usr/bin/python3";
-    if !std::path::Path::new(PY).exists() {
+    let py_bin = vs4l_python_bin();
+    let py: &str = py_bin.as_str();
+    if !std::path::Path::new(py).exists() {
         return None;
     }
     let script = concat!(
@@ -238,7 +247,7 @@ fn probe_via_helper() -> Option<Vec<Vs4lProbe>> {
         "os.close(fd)\n",
         "print(json.dumps(out))"
     );
-    let o = std::process::Command::new(PY)
+    let o = std::process::Command::new(py)
         .arg("-c")
         .arg(script)
         .env("LD_LIBRARY_PATH", "/data/data/com.termux/files/usr/lib")

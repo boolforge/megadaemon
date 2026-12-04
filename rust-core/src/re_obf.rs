@@ -1401,7 +1401,16 @@ pub struct Interpreter<'a> {
 /// tabla `char[32767]` de Jazztel, 32.767 iteraciones) encola una rama por
 /// iteración, así que con un tope bajo el bucle se corta a mitad y la clave
 /// queda incompleta. El coste real lo acota `max_frames_total`.
-const MAX_FRAMES: usize = 4096;
+/// Maximum simultaneous branches of the interpreter (`re.obf_max_frames`).
+///
+/// DELIBERATELY LOOSE: a legitimate loop (for example the construction of
+/// the `char[32767]` table of Jazztel, 32767 iterations) enqueues one
+/// branch per iteration, so with a low ceiling the loop is cut in half and
+/// the key comes out incomplete.  The real cost is bounded by
+/// `re.obf_max_frames_total`.
+fn max_frames() -> usize {
+    crate::effective_config::u64_de("re.obf_max_frames", 4096) as usize
+}
 
 /// Visitas máximas admitidas **por offset**.
 ///
@@ -1413,7 +1422,33 @@ const MAX_FRAMES: usize = 4096;
 /// por eso es holgado (un bucle legítimo puede repetir un offset cientos de
 /// miles de veces: la tabla `char[32767]` de Jazztel son 32.767 iteraciones
 /// por offset, y el mismo bucle puede ejecutarse en varias ramas).
-const MAX_VISITS_PER_OFFSET: u64 = 2_000_000;
+/// Maximum visits admitted PER OFFSET (`re.obf_max_visits_per_offset`).
+///
+/// Safety net for the loops without an exit: when an offset repeats more
+/// than this number of times the branch is cut.
+fn max_visits_per_offset() -> u64 {
+    crate::effective_config::u64_de("re.obf_max_visits_per_offset", 2_000_000)
+}
+
+/// Maximum steps of the whole interpretation (`re.obf_max_steps`).
+fn obf_max_steps() -> u32 {
+    crate::effective_config::u64_de("re.obf_max_steps", 200_000) as u32
+}
+
+/// Maximum recursion depth of the interpretation (`re.obf_max_depth`).
+fn obf_max_depth() -> u32 {
+    crate::effective_config::u64_de("re.obf_max_depth", 12) as u32
+}
+
+/// Maximum branches created in total (`re.obf_max_frames_total`).
+fn obf_max_frames_total() -> u64 {
+    crate::effective_config::u64_de("re.obf_max_frames_total", 200_000)
+}
+
+/// Maximum steps of ONE branch (`re.obf_max_steps_per_branch`).
+fn obf_max_steps_per_branch() -> u32 {
+    crate::effective_config::u64_de("re.obf_max_steps_per_branch", 3_000_000) as u32
+}
 
 impl<'a> Interpreter<'a> {
     /// Crea un intérprete sobre un conjunto de DEX.
@@ -1422,17 +1457,17 @@ impl<'a> Interpreter<'a> {
             dexes,
             statics: BTreeMap::new(),
             steps: 0,
-            max_steps: 200_000,
+            max_steps: obf_max_steps(),
             depth: 0,
-            max_depth: 12,
+            max_depth: obf_max_depth(),
             notes: Vec::new(),
             visits: HashMap::new(),
-            max_frames: MAX_FRAMES,
-            max_frames_total: 200_000,
+            max_frames: max_frames(),
+            max_frames_total: obf_max_frames_total(),
             stop_on_first_result: true,
             trace: false,
             trace_steps: false,
-            max_steps_per_branch: 3_000_000,
+            max_steps_per_branch: obf_max_steps_per_branch(),
             trace_log: Vec::new(),
             frames_created: 0,
             cache: HashMap::new(),
@@ -1655,7 +1690,7 @@ impl<'a> Interpreter<'a> {
                     break;
                 }
                 let visitas = self.visits.entry(fr.pc as u32).or_insert(0);
-                if *visitas >= MAX_VISITS_PER_OFFSET {
+                if *visitas >= max_visits_per_offset() {
                     errors.push(ExecError::new(
                         &info.class_name,
                         &info.name,

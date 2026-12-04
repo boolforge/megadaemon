@@ -55,6 +55,14 @@ pub type DeResult<T> = Result<T, DeError>;
 /// Motor de decompilación.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
+/// Decimals kept of the similarity scores (`re.decompiler_precision`).
+///
+/// MEASURED (2026-12-04): the rounding was a constant (1000), so the
+/// operator could not tune the resolution of the comparison.
+fn decompiler_precision() -> f64 {
+    crate::effective_config::f64_de("re.decompiler_precision", 1000.0)
+}
+
 pub enum Backend {
     /// Ghidra headless con el GhidraScript embebido (`crate::ghidra`).
     Ghidra,
@@ -685,8 +693,8 @@ pub fn comparar_pseudocodigo(
             nombre: nombre.clone(),
             lineas_a: ta.lines().count(),
             lineas_b: tb.lines().count(),
-            jaccard_identificadores: (ji * 1000.0).round() / 1000.0,
-            jaccard_llamadas: (jl * 1000.0).round() / 1000.0,
+            jaccard_identificadores: (ji * decompiler_precision()).round() / decompiler_precision(),
+            jaccard_llamadas: (jl * decompiler_precision()).round() / decompiler_precision(),
         });
     }
     let resumen = ComparacionResumen {
@@ -713,7 +721,7 @@ fn mediana(v: &[f64]) -> f64 {
     } else {
         o[m]
     };
-    (v * 1000.0).round() / 1000.0
+    (v * decompiler_precision()).round() / decompiler_precision()
 }
 
 /// Lee un `_decompile_report.tsv` (el que escribe Ghidra y el que escribe este

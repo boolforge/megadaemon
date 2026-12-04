@@ -153,7 +153,7 @@ pub fn prove(data: &[u8], t: &Transform) -> (DecryptProof, Vec<u8>) {
     // Validez: casi todo imprimible, UTF-8 valido Y con **aspecto de texto**
     // (minusculas y palabras).  Sin esta comprobacion, un XOR con clave
     // cercana (`'a'^1 == 'b'`) tambien daria "texto valido".
-    let valid_text = printable >= 0.9 && utf8 && looks_like_text(&plain);
+    let valid_text = printable >= strenc_min_printable() && utf8 && looks_like_text(&plain);
     let detail = if !round_trip {
         "la ida y vuelta NO devuelve el cifrado original".to_string()
     } else if !utf8 {
@@ -230,7 +230,7 @@ pub fn looks_like_text(data: &[u8]) -> bool {
             palabra = 0;
         }
     }
-    mejor >= 3
+    mejor >= strenc_min_words()
 }
 
 /// Recorta un bloque descifrado al tramo mas largo con **aspecto de texto**.
@@ -362,12 +362,52 @@ pub struct DetectOptions {
 impl Default for DetectOptions {
     fn default() -> Self {
         DetectOptions {
-            min_len: 6,
-            max_keys: 8,
-            min_printable: 0.9,
-            max_bytes: 8 * 1024 * 1024,
+            min_len: strenc_min_len(),
+            max_keys: strenc_max_keys(),
+            min_printable: strenc_min_printable(),
+            max_bytes: strenc_max_bytes(),
         }
     }
+}
+
+/// Minimum length of a decoded string (`re.strenc_min_len`).
+fn strenc_min_len() -> usize {
+    crate::effective_config::u64_de("re.strenc_min_len", 6) as usize
+}
+
+/// Keys tried as a maximum (`re.strenc_max_keys`).
+fn strenc_max_keys() -> usize {
+    crate::effective_config::u64_de("re.strenc_max_keys", 8) as usize
+}
+
+/// Ratio of printable bytes that a plain text needs (`re.strenc_min_printable`).
+fn strenc_min_printable() -> f64 {
+    crate::effective_config::f64_de("re.strenc_min_printable", 0.9)
+}
+
+/// Bytes of the block that are scanned (`re.strenc_max_bytes`).
+fn strenc_max_bytes() -> usize {
+    crate::effective_config::u64_de("re.strenc_max_bytes", 8 * 1024 * 1024) as usize
+}
+
+/// Words in a row that mean that the text looks like text (`re.strenc_min_words`).
+fn strenc_min_words() -> usize {
+    crate::effective_config::u64_de("re.strenc_min_words", 3) as usize
+}
+
+/// Bytes under which EVERY key is tried (`re.strenc_full_keys_block_bytes`).
+fn strenc_full_keys_block_bytes() -> usize {
+    crate::effective_config::u64_de("re.strenc_full_keys_block_bytes", 256 * 1024) as usize
+}
+
+/// Rotations tried with the XOR keys (`re.strenc_max_rotations`).
+fn strenc_max_rotations() -> u32 {
+    crate::effective_config::u64_de("re.strenc_max_rotations", 8) as u32
+}
+
+/// XOR keys combined with the rotations (`re.strenc_max_xor_keys`).
+fn strenc_max_xor_keys() -> usize {
+    crate::effective_config::u64_de("re.strenc_max_xor_keys", 4) as usize
 }
 
 /// Resultado del barrido de un bloque: los descifrados y lo que se escaneó.
@@ -427,7 +467,7 @@ pub fn detect(data: &[u8], opts: &DetectOptions) -> ScanResult {
     // Etapa 2: en bloques cortos se prueban TODAS las claves (256 XOR + 256 ADD).
     //    Es lo que garantiza no perder un cifrado cuyo byte mas frecuente no
     //    este entre los candidatos de la heuristica.
-    if bloque.len() <= 256 * 1024 {
+    if bloque.len() <= strenc_full_keys_block_bytes() {
         for k in 0u16..=255 {
             let kb = k as u8;
             if !xor_keys.contains(&kb) {
@@ -482,8 +522,8 @@ pub fn detect(data: &[u8], opts: &DetectOptions) -> ScanResult {
         }
     }
     // 5) Rotar + XOR.
-    for rot in 1u32..8 {
-        for &k in xor_keys.iter().take(4) {
+    for rot in 1u32..strenc_max_rotations() {
+        for &k in xor_keys.iter().take(strenc_max_xor_keys()) {
             recoge(&mut out, bloque, &Transform::RolXor { rot, key: k }, opts);
         }
     }

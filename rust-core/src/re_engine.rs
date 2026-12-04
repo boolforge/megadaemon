@@ -156,7 +156,11 @@ pub fn identificar(path: &Path) -> Result<Identificacion, String> {
     } else if datos.starts_with(b"PK\x03\x04") {
         formato = Formato::Apk;
         ev.push("PK zip magic @0".to_string());
-    } else if datos.iter().take(512).all(|b| *b >= 0x09 && *b < 0x7f) {
+    } else if datos
+        .iter()
+        .take(engine_text_probe_bytes())
+        .all(|b| *b >= 0x09 && *b < 0x7f)
+    {
         formato = Formato::Texto;
         ev.push("todos los bytes imprimibles en los primeros 512".to_string());
     }
@@ -451,7 +455,7 @@ pub fn analizar(path: &Path, o: &OpcionesAnalisis) -> Result<Value, String> {
         out["apk"] = json!({
             "entradas": entradas.len(),
             "bytes": total,
-            "muestra": entradas.iter().take(15).map(|e| json!({
+            "muestra": entradas.iter().take(engine_sample_entries()).map(|e| json!({
                 "nombre": e.name, "tamano": e.uncompressed_size, "comprimido": e.compressed_size,
             })).collect::<Vec<_>>(),
         });
@@ -480,12 +484,47 @@ pub struct OpcionesDeofuscacion {
 impl Default for OpcionesDeofuscacion {
     fn default() -> Self {
         OpcionesDeofuscacion {
-            min_len_cifrado: 12,
-            max_cadenas: 20,
-            ventana_disasm: 256 * 1024,
-            entradas_prueba: 64,
+            min_len_cifrado: deobf_min_len_cifrado(),
+            max_cadenas: deobf_max_cadenas(),
+            ventana_disasm: deobf_ventana_disasm(),
+            entradas_prueba: deobf_entradas_prueba(),
         }
     }
+}
+
+/// Minimum length of an encrypted string (`re.deobf_min_len_cifrado`).
+fn deobf_min_len_cifrado() -> usize {
+    crate::effective_config::u64_de("re.deobf_min_len_cifrado", 12) as usize
+}
+
+/// Encrypted strings searched as a maximum (`re.deobf_max_cadenas`).
+fn deobf_max_cadenas() -> usize {
+    crate::effective_config::u64_de("re.deobf_max_cadenas", 20) as usize
+}
+
+/// Bytes of the window that is disassembled (`re.deobf_ventana_disasm`).
+fn deobf_ventana_disasm() -> usize {
+    crate::effective_config::u64_de("re.deobf_ventana_disasm", 256 * 1024) as usize
+}
+
+/// Entries tried as a maximum (`re.deobf_entradas_prueba`).
+fn deobf_entradas_prueba() -> usize {
+    crate::effective_config::u64_de("re.deobf_entradas_prueba", 64) as usize
+}
+
+/// Bytes probed to guess that a file is text (`re.engine_text_probe_bytes`).
+fn engine_text_probe_bytes() -> usize {
+    crate::effective_config::u64_de("re.engine_text_probe_bytes", 512) as usize
+}
+
+/// Entries of the APK shown in the report (`re.engine_sample_entries`).
+fn engine_sample_entries() -> usize {
+    crate::effective_config::u64_de("re.engine_sample_entries", 15) as usize
+}
+
+/// Items of each sample shown in the report (`re.engine_sample_items`).
+fn engine_sample_items() -> usize {
+    crate::effective_config::u64_de("re.engine_sample_items", 10) as usize
 }
 
 /// Desensambla una ventana de código y devuelve el CFG del IR.
@@ -647,7 +686,7 @@ pub fn deobfuscar(path: &Path, o: &OpcionesDeofuscacion) -> Result<Value, String
     let cifradas = crate::re_crypto::detectar_cifrado(&datos, o.min_len_cifrado, o.max_cadenas);
     out["cadenas_cifradas"] = json!({
         "total": cifradas.len(),
-        "muestra": cifradas.iter().take(10).map(|c| json!({
+        "muestra": cifradas.iter().take(engine_sample_items()).map(|c| json!({
             "offset": c.offset,
             "len": c.len,
             "clave": c.clave.iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>(),
@@ -674,7 +713,7 @@ pub fn deobfuscar(path: &Path, o: &OpcionesDeofuscacion) -> Result<Value, String
             let opacos = crate::re_opaque::detectar_opacos(&cfg);
             out["predicados_opacos"] = json!({
                 "total": opacos.len(),
-                "muestra": opacos.iter().take(10).map(|o| json!({
+                "muestra": opacos.iter().take(engine_sample_items()).map(|o| json!({
                     "addr": o.addr,
                     "condicion": o.cc,
                     "destino": o.destino,
@@ -688,7 +727,7 @@ pub fn deobfuscar(path: &Path, o: &OpcionesDeofuscacion) -> Result<Value, String
             let constantes = crate::re_crypto::detectar_constantes_ofuscadas(&cfg, &datos);
             out["constantes_ofuscadas"] = json!({
                 "total": constantes.len(),
-                "muestra": constantes.iter().take(10).map(|c| json!({
+                "muestra": constantes.iter().take(engine_sample_items()).map(|c| json!({
                     "addr": c.addr,
                     "cifrada": format!("{:#x}", c.cifrada),
                     "clave": format!("{:#x}", c.clave),

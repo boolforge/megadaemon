@@ -279,6 +279,54 @@ pub fn buscar_patron(datos: &[u8], patron: &[u8]) -> Option<usize> {
     datos.windows(patron.len()).position(|w| w == patron)
 }
 
+/// Bytes of the sample used to find the key (`re.crypto_sample_bytes`).
+///
+/// MEASURED (2026-12-04): the sample was a constant (8 KiB), so the
+/// operator could not tune how much of the binary the key search reads.
+fn crypto_sample_bytes() -> usize {
+    crate::effective_config::u64_de("re.crypto_sample_bytes", 8_192) as usize
+}
+
+/// Bytes of the sample used to score one key (`re.crypto_key_sample_bytes`).
+fn crypto_key_sample_bytes() -> usize {
+    crate::effective_config::u64_de("re.crypto_key_sample_bytes", 8192) as usize
+}
+
+/// Key size (in bytes) that counts as small (`re.crypto_small_key_max`).
+fn crypto_small_key_max() -> usize {
+    crate::effective_config::u64_de("re.crypto_small_key_max", 3) as usize
+}
+
+/// Candidates tried for a small key (`re.crypto_candidates_small`).
+fn crypto_candidates_small() -> u64 {
+    crate::effective_config::u64_de("re.crypto_candidates_small", 12)
+}
+
+/// Candidates tried for a medium key (`re.crypto_candidates_medium`).
+fn crypto_candidates_medium() -> u64 {
+    crate::effective_config::u64_de("re.crypto_candidates_medium", 8)
+}
+
+/// Candidates tried for a big key (`re.crypto_candidates_large`).
+fn crypto_candidates_large() -> u64 {
+    crate::effective_config::u64_de("re.crypto_candidates_large", 1)
+}
+
+/// Weight of the printable bytes in the score (`re.crypto_score_printable`).
+fn crypto_score_printable() -> f64 {
+    crate::effective_config::f64_de("re.crypto_score_printable", 10.0)
+}
+
+/// Weight of the dictionary hits in the score (`re.crypto_score_hits`).
+fn crypto_score_hits() -> f64 {
+    crate::effective_config::f64_de("re.crypto_score_hits", 5.0)
+}
+
+/// Weight of the separators in the score (`re.crypto_score_separators`).
+fn crypto_score_separators() -> f64 {
+    crate::effective_config::f64_de("re.crypto_score_separators", 2.0)
+}
+
 /// Detecta **cadenas cifradas** en un bloque de datos.
 ///
 /// Heurística: para cada periodo `k` (1..=8) y cada operación, se busca la
@@ -292,7 +340,7 @@ pub fn detectar_cifrado(datos: &[u8], min_len: usize, limite: usize) -> Vec<Cade
     }
     // La clave se busca sobre una MUESTRA (8 KiB): el binario real son 181 MB
     // y no se puede recorrer entero por cada clave candidata.
-    let muestra_len = datos.len().min(8_192);
+    let muestra_len = datos.len().min(crypto_sample_bytes());
     let muestra = &datos[..muestra_len];
     // Se prueban todas las claves de 1 y 2 bytes (65.792).  Con `min_len` >= 8
     // una clave cualquiera NO produce tiradas imprimibles largas, asi que el
@@ -391,12 +439,12 @@ fn claves_candidatas(datos: &[u8], k: usize) -> Option<Vec<Vec<u8>>> {
     if k == 0 || datos.len() < k * 2 {
         return None;
     }
-    let top = if k <= 3 {
-        12usize
+    let top = if k <= crypto_small_key_max() {
+        crypto_candidates_small() as usize
     } else if k == 4 {
-        8
+        crypto_candidates_medium() as usize
     } else {
-        1
+        crypto_candidates_large() as usize
     };
     let mut por_pos: Vec<Vec<(usize, u8)>> = Vec::with_capacity(k);
     for pos in 0..k {
@@ -404,7 +452,7 @@ fn claves_candidatas(datos: &[u8], k: usize) -> Option<Vec<Vec<u8>>> {
         for cand in 0u16..256 {
             let c = cand as u8;
             let mut score = 0usize;
-            for (i, b) in datos.iter().enumerate().take(8192) {
+            for (i, b) in datos.iter().enumerate().take(crypto_key_sample_bytes()) {
                 if i % k != pos {
                     continue;
                 }
@@ -522,9 +570,9 @@ pub fn calidad_texto(b: &[u8]) -> f64 {
         .iter()
         .filter(|c| matches!(c, b' ' | b'_' | b'-' | b'.' | b'/' | b':' | b',' | b'='))
         .count();
-    (imprimibles as f64 / b.len() as f64) * 10.0
-        + (hits as f64) * 5.0
-        + (separadores as f64 / b.len() as f64) * 2.0
+    (imprimibles as f64 / b.len() as f64) * crypto_score_printable()
+        + (hits as f64) * crypto_score_hits()
+        + (separadores as f64 / b.len() as f64) * crypto_score_separators()
 }
 
 /// ¿El byte parece parte de un texto (letra, digito o signo habitual)?

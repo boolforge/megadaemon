@@ -177,7 +177,7 @@ pub fn analyze_vla_frame_and_accel() -> NpuCvReport {
     ranked_bins.sort_by(|a, b| b.1.cmp(&a.1));
     let dominant: Vec<String> = ranked_bins
         .iter()
-        .take(5)
+        .take(cv_dominant_colors())
         .map(|&(bin, _)| {
             let r = (((bin >> 4) & 3) * 85) as u8;
             let g = (((bin >> 2) & 3) * 85) as u8;
@@ -322,20 +322,53 @@ fn now_us() -> u64 {
         .unwrap_or(0)
 }
 
+/// Dominant colors reported (`forense.cv_dominant_colors`).
+fn cv_dominant_colors() -> usize {
+    crate::effective_config::u64_de("forense.cv_dominant_colors", 5) as usize
+}
+
+/// Milliseconds between two polls while the vision is stopped
+/// (`forense.cv_idle_poll_ms`).
+fn cv_idle_poll_ms() -> u64 {
+    crate::effective_config::u64_de("forense.cv_idle_poll_ms", 200)
+}
+
+/// Milliseconds between two frames in the performance policy
+/// (`forense.cv_interval_performance_ms`).
+fn cv_interval_performance_ms() -> u64 {
+    crate::effective_config::u64_de("forense.cv_interval_performance_ms", 500)
+}
+
+/// Milliseconds between two frames in the saver policy (`forense.cv_interval_saver_ms`).
+fn cv_interval_saver_ms() -> u64 {
+    crate::effective_config::u64_de("forense.cv_interval_saver_ms", 5_000)
+}
+
+/// Milliseconds between two frames in the other policies (`forense.cv_interval_default_ms`).
+fn cv_interval_default_ms() -> u64 {
+    crate::effective_config::u64_de("forense.cv_interval_default_ms", 5_000)
+}
+
+/// Microseconds between two measurements of the frame rate
+/// (`forense.cv_measure_period_us`).
+fn cv_measure_period_us() -> u64 {
+    crate::effective_config::u64_de("forense.cv_measure_period_us", 2_000_000)
+}
+
 fn vision_loop() {
     let mut last_frames = 0u64;
     let mut last_measure_us = now_us();
     loop {
         if !vision_run_flag().load(Ordering::SeqCst) {
-            std::thread::sleep(std::time::Duration::from_millis(200));
+            std::thread::sleep(std::time::Duration::from_millis(cv_idle_poll_ms()));
             continue;
         }
         let (_, pol) = power_policy::current_policy();
         // Cadencia según la política de energía: el trabajo pesado se espacia.
         let interval_ms = match pol.name {
-            "performance" => 500,
-            "saver" | "thermal" => 5_000,
-            _ => 5_000,
+            "performance" => cv_interval_performance_ms(),
+            "saver" | "thermal" => cv_interval_saver_ms(),
+            _ => cv_interval_default_ms(),
         };
         std::thread::sleep(std::time::Duration::from_millis(interval_ms));
         if !vision_run_flag().load(Ordering::SeqCst) {
@@ -363,7 +396,7 @@ fn vision_loop() {
         }
         drop(st);
         let now = now_us();
-        if now.saturating_sub(last_measure_us) >= 2_000_000 {
+        if now.saturating_sub(last_measure_us) >= cv_measure_period_us() {
             let mut st = vision_state().lock().unwrap_or_else(|p| p.into_inner());
             let dt = (now - last_measure_us) as f64 / 1_000_000.0;
             let df = (st.frames - last_frames) as f64;

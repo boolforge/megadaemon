@@ -273,7 +273,7 @@ pub fn rest_paths(dex: &DexFile) -> Vec<RestPath> {
 /// La familia (el primer segmento) tiene que ser de API: `<algo>-api`, o un
 /// nombre que contenga `api` o `services`.
 pub fn classify_rest_path(s: &str) -> Option<String> {
-    if s.len() < 3 || s.len() > 120 {
+    if s.len() < min_path_len() || s.len() > max_path_len() {
         return None;
     }
     if s.starts_with('/') || s.contains("://") || s.contains(' ') {
@@ -391,7 +391,9 @@ pub fn asset_reports(assets: &[(String, Vec<u8>)]) -> Vec<AssetReport> {
                 name: name.clone(),
                 size: data.len(),
                 entropy: (e * 1000.0).round() / 1000.0,
-                looks_encrypted: e > 7.9 && magic.is_none() && data.len() > 512,
+                looks_encrypted: e > entropy_threshold()
+                    && magic.is_none()
+                    && data.len() > min_asset_bytes(),
                 magic: magic.map(|s| s.to_string()),
             }
         })
@@ -733,8 +735,14 @@ pub fn decryptor_candidates(dex: &DexFile) -> Vec<DecryptorCandidate> {
         out.push(DecryptorCandidate {
             class: class.class_name.clone(),
             table,
-            xor_methods: xor_methods.into_iter().take(8).collect(),
-            string_methods: string_methods.into_iter().take(8).collect(),
+            xor_methods: xor_methods
+                .into_iter()
+                .take(max_candidate_methods())
+                .collect(),
+            string_methods: string_methods
+                .into_iter()
+                .take(max_candidate_methods())
+                .collect(),
             kind: kind.to_string(),
             reason: reason.to_string(),
             confidence,
@@ -811,10 +819,53 @@ pub struct ExecError {
     pub where_: String,
 }
 
-/// Límite de pasos del intérprete (evita bucles infinitos).
-pub const MAX_STEPS: usize = 200_000;
-/// Profundidad máxima de recursión entre métodos del DEX.
-pub const MAX_DEPTH: usize = 12;
+/// Maximum steps of the interpreter (`re.deep_max_steps`).
+///
+/// MEASURED (2026-12-04): the ceiling was a constant (200000 steps), so the
+/// operator could not tune how long the emulator runs.
+fn max_steps() -> usize {
+    crate::effective_config::u64_de("re.deep_max_steps", 200_000) as usize
+}
+
+/// Maximum recursion depth between the methods of the DEX (`re.deep_max_depth`).
+fn max_depth() -> usize {
+    crate::effective_config::u64_de("re.deep_max_depth", 12) as usize
+}
+
+/// Minimum length of a REST path (`re.deep_min_path_len`).
+fn min_path_len() -> usize {
+    crate::effective_config::u64_de("re.deep_min_path_len", 3) as usize
+}
+
+/// Maximum length of a REST path (`re.deep_max_path_len`).
+fn max_path_len() -> usize {
+    crate::effective_config::u64_de("re.deep_max_path_len", 120) as usize
+}
+
+/// Entropy above which an asset looks encrypted (`re.deep_entropy_threshold`).
+fn entropy_threshold() -> f64 {
+    crate::effective_config::f64_de("re.deep_entropy_threshold", 7.9)
+}
+
+/// Minimum size of an asset that can be called encrypted (`re.deep_min_asset_bytes`).
+fn min_asset_bytes() -> usize {
+    crate::effective_config::u64_de("re.deep_min_asset_bytes", 512) as usize
+}
+
+/// Methods reported per decryptor candidate (`re.deep_max_candidate_methods`).
+fn max_candidate_methods() -> usize {
+    crate::effective_config::u64_de("re.deep_max_candidate_methods", 8) as usize
+}
+
+/// Registers read of one instruction (`re.deep_max_regs`).
+fn max_regs() -> usize {
+    crate::effective_config::u64_de("re.deep_max_regs", 4) as usize
+}
+
+/// Minimum ratio of the audit that means a correct decoding (`re.deep_audit_min_ratio`).
+fn audit_min_ratio() -> f64 {
+    crate::effective_config::f64_de("re.deep_audit_min_ratio", 0.99)
+}
 
 /// Ejecuta un método del DEX en un intérprete acotado y devuelve su valor.
 ///
@@ -851,7 +902,7 @@ fn exec_method(
     args: &[Val],
     st: &mut ExecState,
 ) -> Result<Val, ExecError> {
-    if st.depth > MAX_DEPTH {
+    if st.depth > max_depth() {
         return Err(ExecError {
             reason: "profundidad máxima de recursión".into(),
             where_: format!("{}->{}", class, method),
@@ -899,7 +950,7 @@ fn exec_method(
     let mut last: Option<Val> = None;
     while pc < insns.len() {
         st.steps += 1;
-        if st.steps > MAX_STEPS {
+        if st.steps > max_steps() {
             return Err(ExecError {
                 reason: "presupuesto de pasos agotado (¿bucle infinito?)".into(),
                 where_: format!("{}->{}", class, method),
@@ -1983,7 +2034,7 @@ pub fn decode_code(insns: &[u16]) -> Vec<DecodedInsn> {
                 ins.a = cnt as i64;
                 ins.ref_index = u1 as u32;
                 let mut regs: Vec<u8> = Vec::with_capacity(cnt);
-                for k in 0..cnt.min(4) {
+                for k in 0..cnt.min(max_regs()) {
                     regs.push(((u2 >> (4 * k)) & 0x0f) as u8);
                 }
                 if cnt > 4 {
@@ -2038,8 +2089,7 @@ pub struct DecodeAudit {
     pub veredicto: String,
 }
 
-/// Umbral por debajo del cual la decodificación se considera incorrecta.
-const AUDIT_MIN_RATIO: f64 = 0.99;
+
 
 /// Audita la decodificación de uno o varios DEX.
 ///
@@ -2119,19 +2169,19 @@ pub fn audit_decode(dexes: &[&DexFile]) -> DecodeAudit {
     a.encaje_bloques = ratio(a.blocks_exactos, a.code_blocks);
     a.encaje_firmas = ratio(a.invokes_firma_ok, a.invokes);
     let mut motivos: Vec<String> = Vec::new();
-    if a.encaje_bloques < AUDIT_MIN_RATIO {
+    if a.encaje_bloques < audit_min_ratio() {
         motivos.push(format!(
             "anchuras: sólo encajan {:.2} % de los bloques",
             a.encaje_bloques * 100.0
         ));
     }
-    if a.alineacion_saltos < AUDIT_MIN_RATIO {
+    if a.alineacion_saltos < audit_min_ratio() {
         motivos.push(format!(
             "saltos: sólo el {:.2} % cae en una frontera de instrucción",
             a.alineacion_saltos * 100.0
         ));
     }
-    if a.encaje_firmas < AUDIT_MIN_RATIO {
+    if a.encaje_firmas < audit_min_ratio() {
         motivos.push(format!(
             "firmas: sólo el {:.2} % coincide con la firma del callee",
             a.encaje_firmas * 100.0
