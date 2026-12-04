@@ -159,6 +159,15 @@ pub fn lanzar() -> Value {
 
 /// El estado de la última pasada: si corre y las últimas líneas.
 pub fn estado(lineas: usize) -> Value {
+    // MEASURED (2026-12-04, el jefe: "Could not launch the rescue:
+    // md-rescate.sh is not installed"): el portón se llevaba dentro del
+    // binario pero sólo se instalaba con un clic, así que la UI decía «no
+    // está instalado» y el botón no hacía nada.  Ahora el estado lo instala
+    // si falta (es idempotente y atómico): la UI nunca vuelve a quedarse sin
+    // portón por un despliegue limpio.
+    if !script_path().exists() {
+        let _ = instalar();
+    }
     let log = log_path();
     let texto = std::fs::read_to_string(&log).unwrap_or_default();
     let todas: Vec<&str> = texto.lines().collect();
