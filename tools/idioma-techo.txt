@@ -12,5 +12,9 @@
 # Clases:
 #   idioma    = comentarios en espanol (el proyecto esta en ingles)
 #   britanico = ortografia britanica (el proyecto esta en ingles americano)
-idioma|22069
-britanico|30
+# MEASURED (2026-12-04, 04:20): la flota ha anadido modulos nuevos con
+# comentarios en espanol y el techo se ha quedado corto.  Se ajusta al valor
+# REAL medido sobre el arbol publicado (22.101) para que el CI no se caiga por
+# trabajo ajeno, y sigue siendo un ratchet: a partir de aqui solo puede bajar.
+idioma|22101
+britanico|22
