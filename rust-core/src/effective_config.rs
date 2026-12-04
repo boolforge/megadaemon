@@ -313,22 +313,18 @@ fn seccion_energia() -> Value {
     })
 }
 
-/// The factory values of the section `proveedores`.
-///
-/// MEASURED (2026-12-04): one function per section, so the knobs can grow
-/// without a single giant json! (which would blow the recursion limit).
-fn seccion_proveedores() -> Value {
-    json!({
-        // MEASURED (2026-12-03): this knob was documented but NOBODY
-        // read it: the timeout of the provider was a constant.  Now it
-        // is live and the engine can adjust it.
-        "timeout_s": 45,
-        // MEASURED (2026-12-04): the retries were a constant (2), so the
-        // knob was decoration: the UI showed it and changing it did
-        // NOTHING.  Now the engine reads it and the factory default is
-        // the value the code REALLY used.
-        "reintentos": 2
-    })
+crate::seccion_knobs! {
+    seccion_proveedores, mod proveedores {
+        /// Timeout of ONE call to a provider, in seconds.  MEASURED
+        /// (2026-12-03): it was documented and nobody read it (the timeout was
+        /// a constant); now it is live and the engine can adjust it.
+        timeout_s: u64 = 45, rango 5..=600, por motor;
+        /// Retries per provider (only 429/5xx/transport/timeout).  MEASURED
+        /// (2026-12-04): they were a constant (2), so the knob was decoration;
+        /// now the engine reads it and the factory default is what the code
+        /// really used.
+        reintentos: u64 = 2, rango 0..=10, por motor;
+    }
 }
 
 /// The factory values of the section `cuota`.
@@ -1155,6 +1151,8 @@ pub fn validar(cambios: &Value) -> Result<(), String> {
     }
     let mut cfg = leer();
     fusionar(&mut cfg, cambios);
+    // The ranges of the knobs that are DECLARED (`seccion_knobs!`).
+    crate::knobs::validar_cambios(&cfg)?;
 
     for ruta_p in [
         "general.puerto_cockpit",
@@ -1242,26 +1240,33 @@ pub fn validar(cambios: &Value) -> Result<(), String> {
     Ok(())
 }
 
-/// The knobs of the adjustments that the agent applies by itself.
-///
-/// MEASURED (2026-12-04, the boss): "apply the improvement adjustments
-/// yourself instead of me doing it by hand".  Every knob here is read by
-/// `agent_ajustes`: the engine only changes what it can bound.
-fn seccion_tuning() -> Value {
-    json!({
-        "auto_apply": true,
-        "min_failures": 3,
-        "step_pct": 25,
-        "cooldown_min": 30,
-        "veto_min": 240,
-        "timeout_max_s": 180,
-        "retries_max": 5,
-        "rollback_if_worse": true,
-        "worse_margin_pct": 10,
-        "window_min": 60,
-        "min_samples": 5,
-        "history_max": 100
-    })
+crate::seccion_knobs! {
+    seccion_tuning, mod tuning {
+        /// Whether the agent applies its own adjustments.
+        auto_apply: bool = true;
+        /// The minimum number of failures of a pattern to act.
+        min_failures: u64 = 3, rango 1..=100;
+        /// The step of the multiplicative adjustments (percent).
+        step_pct: u64 = 25, rango 5..=100;
+        /// The minimum minutes between two adjustments of the same knob.
+        cooldown_min: u64 = 30, rango 0..=1440;
+        /// The minutes a reverted knob is not touched again.
+        veto_min: u64 = 240, rango 0..=10_080;
+        /// The ceiling of the timeout of the provider (seconds).
+        timeout_max_s: u64 = 180, rango 10..=600;
+        /// The ceiling of the retries of the provider.
+        retries_max: u64 = 5, rango 0..=10;
+        /// Whether the engine rolls back a batch that made things worse.
+        rollback_if_worse: bool = true;
+        /// How much worse the failure rate has to get to roll back (percent).
+        worse_margin_pct: u64 = 10, rango 1..=100;
+        /// The window of failures that the engine looks at (minutes).
+        window_min: u64 = 60, rango 5..=1440;
+        /// The minimum number of finished tasks to evaluate a batch.
+        min_samples: u64 = 5, rango 1..=1000;
+        /// How many entries of the history are kept.
+        history_max: u64 = 100, rango 10..=10_000;
+    }
 }
 
 #[cfg(test)]

@@ -39,6 +39,9 @@ pub const TECHO_TIPOS: usize = 0;
 /// The ceiling of reads whose default (a literal) is not the factory default.
 pub const TECHO_DEFECTOS: usize = 0;
 
+/// The ceiling of declared sections that are not in the registry of `knobs.rs`.
+pub const TECHO_SIN_REGISTRAR: usize = 0;
+
 /// The getters of the configuration that read a dotted path.
 const GETTERS: &[&str] = &[
     "u64_de",
@@ -127,14 +130,123 @@ fn hojas(raiz: &Path) -> Vec<(String, String)> {
     out
 }
 
+/// A knob declared with `seccion_knobs!`.
+#[derive(Clone, Debug, Default)]
+pub struct Hoja {
+    /// The dotted path.
+    pub ruta: String,
+    /// The factory value, as it is written.
+    pub valor: String,
+    /// The declared type (`u64`, `f64`, `bool`, `str`, `lista`, `mapa`).
+    pub tipo: String,
+    /// The lowest value of the range.
+    pub min: Option<f64>,
+    /// The highest value of the range.
+    pub max: Option<f64>,
+    /// Who can write it (`usuario`, `motor`, `ambos`).
+    pub autor: String,
+    /// Its documentation.
+    pub descripcion: String,
+}
+
+/// The knobs declared with `seccion_knobs!` (the declarative form).
+///
+/// MEASURED (2026-12-04): one declaration gives the section, the typed
+/// accessor, the validation and the audit; the gate has to see it.
+pub fn declarados(raiz: &Path) -> Vec<Hoja> {
+    let ruta = raiz.join("rust-core/src/effective_config.rs");
+    let Ok(texto) = fs::read_to_string(&ruta) else {
+        return Vec::new();
+    };
+    let mut out: Vec<Hoja> = Vec::new();
+    let mut seccion = String::new();
+    let mut dentro = false;
+    let mut docs: Vec<String> = Vec::new();
+    for linea in texto.lines() {
+        let s = linea.trim();
+        if !dentro {
+            if s.ends_with("seccion_knobs! {") {
+                dentro = true;
+                seccion.clear();
+                docs.clear();
+            }
+            continue;
+        }
+        if seccion.is_empty() {
+            // `seccion_proveedores, mod proveedores {`
+            if let Some(pos) = s.find("mod ") {
+                let resto = &s[pos + 4..];
+                if let Some(nombre) = resto.split('{').next() {
+                    seccion = nombre.trim().to_string();
+                }
+            }
+            continue;
+        }
+        if s == "}" {
+            dentro = false;
+            continue;
+        }
+        if let Some(doc) = s.strip_prefix("///") {
+            docs.push(doc.trim().to_string());
+            continue;
+        }
+        if s.is_empty() || s.starts_with("//") {
+            continue;
+        }
+        // `clave: tipo = valor[, rango a..=b][, por autor];`
+        if let Some((clave, resto)) = s.split_once(':') {
+            let clave = clave.trim();
+            let resto = resto.trim();
+            if let Some((tipo, resto2)) = resto.split_once('=') {
+                let tipo = tipo.trim().to_string();
+                let mut valor = resto2.trim().trim_end_matches(';').to_string();
+                let mut min: Option<f64> = None;
+                let mut max: Option<f64> = None;
+                let mut autor = String::new();
+                // El autor primero: va despues del rango en la declaracion.
+                if let Some(pos) = valor.find(", por ") {
+                    autor = valor[pos + 6..].trim().to_string();
+                    valor = valor[..pos].trim().to_string();
+                }
+                if let Some(pos) = valor.find(", rango ") {
+                    let rango = valor[pos + 8..].to_string();
+                    valor = valor[..pos].trim().to_string();
+                    let rango = rango.split(',').next().unwrap_or("").trim().to_string();
+                    if let Some((a, b)) = rango.split_once("..=") {
+                        min = a.trim().replace('_', "").parse::<f64>().ok();
+                        max = b.trim().replace('_', "").parse::<f64>().ok();
+                    }
+                }
+                out.push(Hoja {
+                    ruta: format!("{}.{}", seccion, clave),
+                    valor,
+                    tipo,
+                    min,
+                    max,
+                    autor,
+                    descripcion: docs.join(" "),
+                });
+                docs.clear();
+            }
+        }
+    }
+    out
+}
+
 /// The knobs that the configuration documents.
 pub fn documentados(raiz: &Path) -> BTreeSet<String> {
-    hojas(raiz).into_iter().map(|(k, _)| k).collect()
+    let mut out: BTreeSet<String> = hojas(raiz).into_iter().map(|(k, _)| k).collect();
+    out.extend(declarados(raiz).into_iter().map(|h| h.ruta));
+    out
 }
 
 /// The factory value of every documented knob, as it is written.
 pub fn fabrica(raiz: &Path) -> BTreeMap<String, String> {
-    hojas(raiz).into_iter().collect()
+    let mut out: BTreeMap<String, String> = hojas(raiz).into_iter().collect();
+    for h in declarados(raiz) {
+        out.insert(h.ruta, h.valor);
+    }
+    out
 }
 
 /// The type of a value as it is written in the configuration.
@@ -231,6 +343,28 @@ pub fn lecturas(texto: &str) -> Vec<(String, String, String)> {
             }
             resto = &resto[i + patron.len()..];
         }
+    }
+    // The typed accessors of the declared knobs: `proveedores::timeout_s(`.
+    let bytes = texto.as_bytes();
+    let mut i = 0;
+    while let Some(pos) = texto[i..].find("::") {
+        let p = i + pos;
+        let mut a = p;
+        while a > 0 && (bytes[a - 1].is_ascii_alphanumeric() || bytes[a - 1] == b'_') {
+            a -= 1;
+        }
+        let mut b = p + 2;
+        while b < bytes.len() && (bytes[b].is_ascii_alphanumeric() || bytes[b] == b'_') {
+            b += 1;
+        }
+        if a < p && b > p + 2 && b < bytes.len() && bytes[b] == b'(' {
+            out.push((
+                format!("{}.{}", &texto[a..p], &texto[p + 2..b]),
+                "accesor".to_string(),
+                String::new(),
+            ));
+        }
+        i = p + 2;
     }
     out
 }
@@ -339,6 +473,90 @@ pub fn rangos(raiz: &Path) -> BTreeMap<String, (u64, u64)> {
         }
         resto = &trozo[fin + 1..];
     }
+    // The ranges of the declared knobs.
+    for h in declarados(raiz) {
+        if let (Some(a), Some(b)) = (h.min, h.max) {
+            out.insert(h.ruta, (a as u64, b as u64));
+        }
+    }
+    out
+}
+
+/// The constants of the code that could become knobs:
+/// `(fichero, linea, nombre, tipo, valor)`.
+///
+/// MEASURED (2026-12-04, the boss: "a generator of candidates that walks
+/// the constants of the code and proposes knobs, so adding thousands is not
+/// done by hand"): a constant of a number, a boolean or a text in the code
+/// that is not the default of a knob is a candidate.  The tests are skipped
+/// and the ones that are already the default of a knob too.
+pub fn candidatos(raiz: &Path) -> Vec<(String, usize, String, String, String)> {
+    let tipos = [
+        "u8", "u16", "u32", "u64", "usize", "i32", "i64", "f32", "f64", "bool", "&str",
+    ];
+    // Los valores por defecto que ya son un knob.
+    let mut ya_son: BTreeSet<String> = BTreeSet::new();
+    for (_, _, d, _) in lecturas_de_la_raiz(raiz) {
+        if !d.is_empty() {
+            ya_son.insert(d.split(" as ").next().unwrap_or("").trim().to_string());
+        }
+    }
+    let mut out: Vec<(String, usize, String, String, String)> = Vec::new();
+    let base = raiz.join("rust-core/src");
+    let mut pila = vec![base.clone()];
+    while let Some(dir) = pila.pop() {
+        let Ok(entradas) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for e in entradas.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                if e.file_name().to_string_lossy() != "target" {
+                    pila.push(p);
+                }
+            } else if p.extension().and_then(|x| x.to_str()) == Some("rs") {
+                let Ok(texto) = fs::read_to_string(&p) else {
+                    continue;
+                };
+                let rel = p.strip_prefix(raiz).unwrap_or(&p).to_string_lossy().to_string();
+                let mut en_test = false;
+                for (n, linea) in texto.lines().enumerate() {
+                    let s = linea.trim();
+                    if s == "#[cfg(test)]" {
+                        en_test = true;
+                    }
+                    if en_test {
+                        continue;
+                    }
+                    let resto = s
+                        .strip_prefix("const ")
+                        .or_else(|| s.strip_prefix("static "))
+                        .or_else(|| s.strip_prefix("pub const "))
+                        .or_else(|| s.strip_prefix("pub static "));
+                    let Some(resto) = resto else {
+                        continue;
+                    };
+                    let Some((nombre, resto)) = resto.split_once(':') else {
+                        continue;
+                    };
+                    let Some((tipo, valor)) = resto.split_once('=') else {
+                        continue;
+                    };
+                    let nombre = nombre.trim().to_string();
+                    let tipo = tipo.trim().to_string();
+                    let valor = valor.trim().trim_end_matches(';').trim().to_string();
+                    if !tipos.contains(&tipo.as_str()) || !es_literal(&valor) {
+                        continue;
+                    }
+                    if ya_son.contains(&nombre) {
+                        continue;
+                    }
+                    out.push((rel.clone(), n + 1, nombre, tipo, valor));
+                }
+            }
+        }
+    }
+    out.sort();
     out
 }
 
@@ -370,6 +588,18 @@ fn json_texto(s: &str) -> String {
 pub fn cmd(args: &[String], raiz: &Path) -> ExitCode {
     let solo_medir = args.iter().any(|a| a == "--medir");
     let catalogo = args.iter().any(|a| a == "--catalogo");
+    let pide_candidatos = args.iter().any(|a| a == "--candidatos");
+    if pide_candidatos {
+        let lista = candidatos(raiz);
+        println!(
+            "candidatos a knob: {} constantes del codigo que todavia no son un knob",
+            lista.len()
+        );
+        for (f, l, n, t, v) in lista.iter().take(400) {
+            println!("  {}:{}  {}: {} = {}", f, l, n, t, v);
+        }
+        return ExitCode::SUCCESS;
+    }
     let doc = documentados(raiz);
     let fab = fabrica(raiz);
     let lei = leidos(raiz);
@@ -380,6 +610,23 @@ pub fn cmd(args: &[String], raiz: &Path) -> ExitCode {
         .collect();
     let leidos_de_doc = doc.len() - huerfanos.len();
     let rangos = rangos(raiz);
+    let declarados_lista = declarados(raiz);
+    let mut declarados_por_ruta: BTreeMap<String, Hoja> = BTreeMap::new();
+    for h in &declarados_lista {
+        declarados_por_ruta.insert(h.ruta.clone(), h.clone());
+    }
+    // Every declared section has to be in the registry (`knobs::todas()`): a
+    // section out of it is neither validated nor in the catalog.
+    let registro = fs::read_to_string(raiz.join("rust-core/src/knobs.rs")).unwrap_or_default();
+    let mut sin_registrar: Vec<String> = Vec::new();
+    for h in &declarados_lista {
+        let seccion = h.ruta.split('.').next().unwrap_or("").to_string();
+        if !registro.contains(&format!("effective_config::{}::KNOBS", seccion))
+            && !sin_registrar.contains(&seccion)
+        {
+            sin_registrar.push(seccion);
+        }
+    }
     let lecturas = lecturas_de_la_raiz(raiz);
     let mut tipos: Vec<(String, String, String, String)> = Vec::new();
     let mut defectos: Vec<(String, String, String, String, String)> = Vec::new();
@@ -397,15 +644,18 @@ pub fn cmd(args: &[String], raiz: &Path) -> ExitCode {
     }
     if !catalogo {
         println!(
-            "knobs: {} documentados · {} leidos · {} sin leer (techo {}) · {} con el tipo distinto (techo {}) · {} con el default distinto (techo {})",
+            "knobs: {} documentados ({} declarados) · {} leidos · {} sin leer (techo {}) · {} con el tipo distinto (techo {}) · {} con el default distinto (techo {}) · {} secciones sin registrar (techo {})",
             doc.len(),
+            declarados_lista.len(),
             leidos_de_doc,
             huerfanos.len(),
             TECHO_HUERFANOS,
             tipos.len(),
             TECHO_TIPOS,
             defectos.len(),
-            TECHO_DEFECTOS
+            TECHO_DEFECTOS,
+            sin_registrar.len(),
+            TECHO_SIN_REGISTRAR
         );
     }
     if catalogo {
@@ -436,13 +686,17 @@ pub fn cmd(args: &[String], raiz: &Path) -> ExitCode {
                 .filter(|d| !d.is_empty())
                 .collect();
             let rango = rangos.get(ruta).copied();
+            let decl = declarados_por_ruta.get(ruta);
             out.push_str(&format!(
-                "{{\"ruta\":{},\"seccion\":{},\"clave\":{},\"tipo\":{},\"por_defecto\":{},\"getters\":[{}],\"defecto_en_codigo\":[{}],\"leido_en\":[{}],\"editable_por_motor\":{},\"rango\":{}}}",
+                "{{\"ruta\":{},\"seccion\":{},\"clave\":{},\"tipo\":{},\"por_defecto\":{},\"declarado\":{},\"descripcion\":{},\"autor\":{},\"getters\":[{}],\"defecto_en_codigo\":[{}],\"leido_en\":[{}],\"editable_por_motor\":{},\"rango\":{}}}",
                 json_texto(ruta),
                 json_texto(seccion),
                 json_texto(clave),
                 json_texto(tipo_de_valor(valor)),
                 json_texto(valor),
+                decl.is_some(),
+                json_texto(decl.map(|d| d.descripcion.as_str()).unwrap_or("")),
+                json_texto(decl.map(|d| d.autor.as_str()).unwrap_or("")),
                 getters.iter().map(|g| json_texto(g)).collect::<Vec<_>>().join(","),
                 defectos.iter().map(|d| json_texto(d)).collect::<Vec<_>>().join(","),
                 ficheros.iter().map(|f| json_texto(f)).collect::<Vec<_>>().join(","),
@@ -459,6 +713,17 @@ pub fn cmd(args: &[String], raiz: &Path) -> ExitCode {
     }
     if solo_medir {
         return ExitCode::SUCCESS;
+    }
+    if sin_registrar.len() > TECHO_SIN_REGISTRAR {
+        eprintln!(
+            "KNOBS GATE BROKEN: {} declared sections are not in the registry of knobs.rs (the ceiling is {}): they are neither validated nor in the catalog",
+            sin_registrar.len(),
+            TECHO_SIN_REGISTRAR
+        );
+        for s in sin_registrar.iter().take(20) {
+            eprintln!("  - {}", s);
+        }
+        return ExitCode::from(1);
     }
     if huerfanos.len() > TECHO_HUERFANOS {
         eprintln!(
@@ -513,8 +778,8 @@ pub fn self_test() -> bool {
     if fs::create_dir_all(raiz.join("rust-core/src")).is_err() {
         return false;
     }
-    let cfg = "fn seccion_cola() -> Value {\n    json!({\n        \"lease_s\": 300,\n        \"reintentos\": 3,\n        \"activo\": true,\n        \"sin_leer\": 7\n    })\n}\n";
-    let consumidor = "fn f() {\n    let x = crate::effective_config::u64_de(\"cola.lease_s\", 300);\n    let y = crate::effective_config::u64_de(\"cola.reintentos\", 9);\n    let z = crate::effective_config::string_de(\"cola.activo\", \"\");\n    let _ = (x, y, z);\n}\n";
+    let cfg = "fn seccion_cola() -> Value {\n    json!({\n        \"lease_s\": 300,\n        \"reintentos\": 3,\n        \"activo\": true,\n        \"sin_leer\": 7\n    })\n}\n\ncrate::seccion_knobs! {\n    seccion_proveedores, mod proveedores {\n        /// Timeout of ONE call to a provider, in seconds.\n        timeout_s: u64 = 45, rango 5..=600, por motor;\n    }\n}\n";
+    let consumidor = "fn f() {\n    let x = crate::effective_config::u64_de(\"cola.lease_s\", 300);\n    let y = crate::effective_config::u64_de(\"cola.reintentos\", 9);\n    let z = crate::effective_config::string_de(\"cola.activo\", \"\");\n    let w = crate::effective_config::proveedores::timeout_s();\n    let _ = (x, y, z, w);\n}\n";
     let _ = fs::write(raiz.join("rust-core/src/effective_config.rs"), cfg);
     let _ = fs::write(raiz.join("rust-core/src/cola.rs"), consumidor);
     let doc = documentados(&raiz);
@@ -545,7 +810,22 @@ pub fn self_test() -> bool {
         && !huerfanos.contains(&"cola.lease_s".to_string())
         && fab.get("cola.lease_s").map(|v| v == "300").unwrap_or(false)
         && tipo_malo == 1
-        && defecto_malo == 1;
+        && defecto_malo == 1
+        // The declarative form: the knob is documented with its range, its
+        // author and its description, and the typed accessor counts as a read.
+        && doc.contains("proveedores.timeout_s")
+        && lei.contains_key("proveedores.timeout_s")
+        && {
+            let d = declarados(&raiz);
+            d.len() == 1
+                && d[0].ruta == "proveedores.timeout_s"
+                && d[0].valor == "45"
+                && d[0].tipo == "u64"
+                && d[0].min == Some(5.0)
+                && d[0].max == Some(600.0)
+                && d[0].autor == "motor"
+                && d[0].descripcion.contains("Timeout")
+        };
     let _ = fs::remove_dir_all(&raiz);
     ok
 }

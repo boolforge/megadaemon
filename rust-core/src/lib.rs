@@ -223,6 +223,7 @@ pub mod job_queue;
 pub mod kaitai_imhex;
 pub mod kdeconnect;
 pub mod kernel_and_blocks;
+pub mod knobs;
 pub mod provider_kind;
 pub mod lab_kit;
 pub mod lan;
