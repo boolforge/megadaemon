@@ -1,0 +1,35 @@
+# getployz/ployz
+
+- URL: https://github.com/getployz/ployz
+- License: NOASSERTION | Language: Rust | Stars: 11 | Last push: 2026-12-03T23:59:12Z
+- Size: 3918 files
+
+## Que es
+Ployz: plataforma "agent-first" para servidores Linux propios. Convierte un servidor alquilado en una plataforma donde un agente de código puede desplegar aplicaciones, crear bases de datos, provisionar entornos de preview, leer logs y métricas, escalar servicios y hacer rollback. El agente usa el CLI; una app sin terminal puede speak por MCP remoto (`https://ployz.dev/mcp`).
+
+## Stack
+Monorepo: `core/` en Rust (~28 MB, con `.goreleaser.yaml`, `.config/nextest.toml`, `CODING_STANDARDS.md`, `CONTEXT.md`), dashboard en TypeScript, `docs/` con documentación por feature, `.agents/` con skills y un mapa de features, `.claude/` con decenas de skills de verificación. Postgres (PLpgSQL). CI/CD con Dockerfiles.
+
+## Arquitectura
+- `.agents/feature-map/`: un documento por dominio — `account.md`, `builds.md`, `deploy.md`, `environments.md`, `install.md`, `networking.md`, `observe.md`, `servers.md`, `services.md`, `slices.md`, `volumes.md`.
+- `.claude/skills/`: **una skill de verificación por feature** — `verify-acme-issuance.md`, `verify-approval-binding.md`, `verify-bridge-notes.md`, `verify-build-handoff.md`, `verify-caddy-load.md`, `verify-copy-order.md`, `verify-drain-copy.md`, `verify-join-consumption.md`, `verify-machine-order.md`, `verify-member-removal.md`, `verify-pool-ownership.md`, `verify-region-placement.md`, `verify-removal-marks.md`, `verify-retired-fence.md`, `verify-route-watch.md`, `verify-runner-standing.md`, `verify-runtime-rows.md`, `verify-service-floor.md`, `verify-sign-in-store.md`, `verify-upgrade-attempt.md`, `verify-volume-delete.md`, `verify-volume-marks.md`, `verify-volume-runs.md`.
+- `.agents/skills/`: skills transversales — `domain-modeling/` (con `CONTEXT-FORMAT.md`), `writing-for-agents/` (con `SKILL-MECHANICS.md`), `soak/`, `verify-dashboard/`, `verify-server/`, `wizard/`, `i-have-adhd/`, `wait-what/`.
+- `core/CODING_STANDARDS.md` y `core/CONTEXT.md`: los contratos del núcleo.
+- Onboarding del agente: una única URL, `https://ployz.dev/agents.md` ("Pega esto en tu agente de código").
+
+## Las tres mejores ideas
+1. **Un mapa de features por dominio, mantenido como documento vivo.** `.agents/feature-map/` tiene un fichero por dominio (cuenta, builds, deploy, entornos, red, observabilidad, servidores, servicios, slices, volúmenes) que describe qué hace esa parte. Por qué es buena: es el mapa que un agente lee antes de tocar el sistema, y evita que cada agente redescubra la arquitectura; además es la entrada natural del gate de propiedad intelectual (la idea está documentada con su fichero). DÓNDE: `.agents/feature-map/*.md`.
+2. **Una skill de verificación por feature, con nombre de evento verificable.** Cada `.claude/skills/verify-<evento>/SKILL.md` comprueba un aspecto concreto y nombrado (`verify-volume-delete`, `verify-approval-binding`, `verify-machine-order`). Por qué es buena: "verify-X" es un contrato que se puede invocar, repetir y automatizar; y la granularidad (una skill por evento, no una mega-skill) hace que el fallo se localice. DÓNDE: `.claude/skills/`.
+3. **El onboarding del agente es un único documento en una URL, con contenido pensado para modelos.** `https://ployz.dev/agents.md` + `.agents/skills/writing-for-agents/SKILL.md` y `SKILL-MECHANICS.md` (que explica *cómo* se escribe para agentes). Por qué es buena: una superficie de onboarding única, legible por un LLM, sustituye a la documentación humana dispersa; y el repo añade `.agents/skills/domain-modeling/CONTEXT-FORMAT.md` para el formato del contexto. DÓNDE: `.agents/skills/writing-for-agents/`, `.agents/skills/domain-modeling/`, `core/CONTEXT.md`.
+
+## Qué podría tomar MegaDaemon
+- **Mapa de features por dominio** para el núcleo de MegaDaemon: un `rust-core/docs/feature-map/` con un fichero por dominio (gates, delegación, memoria, proveedores, backup, móvil, GUI) sería el índice que un agente lee antes de tocar el daemon, y el insumo natural del índice automático de dosiers de esta campaña.
+- **Skills de verificación por evento** para `rust-core/src/skills.rs`: en vez de una skill giant "verifica el daemon", skills `verify-gate-chain`, `verify-delegation-budget`, `verify-session-migration`, `verify-secret-scoping`, etc. Encaja con la disciplina de "no toques código hasta atribuir el rojo" ya vista en aidog.
+- **`CONTEXT-FORMAT.md`**: un formato canónico para el contexto que se inyecta al agente (en MegaDaemon, el prompt del daemon y el digest de `agent_digest.rs`) — con reglas explícitas de formato, el LLM lo parsea mejor y el daemon puede validarlo.
+- **Onboarding en una URL** para la Web UI del móvil: una página `/agents.md` con lo mínimo que un agente necesita para_no_hacer nada destructivo.
+
+## Riesgos
+- **Licencia NOASSERTION**: la API no reconoce SPDX; hay que leer el LICENSE antes de cualquier reutilización. Sólo ideas.
+- **Scope enorme** (3918 ficheros, 149 MB): es un producto comercial completo (PaaS). Lo transferible es el *esqueleto documental*, no el producto.
+- **Skills de verificación como puertas**: veinte skills de verificación son veinte partes de la suite; en MegaDaemon el equivalente serían tests reales, no skills — el riesgo es que la verificación se quede en prosa.
+- **La calidad de las skills no es verificable desde aquí**: no se ha leído su contenido; se documenta la estructura, no su eficacia.
