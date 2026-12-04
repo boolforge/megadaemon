@@ -174,6 +174,7 @@ pub mod rescate;
 // MEASURED (2026-12-01): el bus de eventos en vivo (el "broadcast" del daemon:
 // la UI deja de preguntar y el daemon empuja).  Sin dependencias nuevas.
 pub mod eventos;
+pub mod evolucion_artefacto;
 pub mod format_oracle;
 pub mod freezer;
 pub mod frida_dbi;
@@ -187,6 +188,7 @@ pub mod github_connector;
 pub mod go_retool;
 pub mod gobook;
 pub mod google_auth;
+pub mod grupo_rutas;
 pub mod historial_rechazos;
 pub mod hooks_bridge;
 pub mod hooks_payload;
