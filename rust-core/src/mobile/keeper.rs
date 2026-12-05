@@ -1,18 +1,18 @@
-//! `keeper` — el **guardián del supervisor** (el replacement de
+//! `keeper` — the **guardian of the supervisor** (the replacement for
 //! `97-megadaemon-keeper.sh`).
 //!
 //! POR QUÉ EXISTE
 //! ---------------
-//! MEASURED (2026-11-23, móvil Samsung del usuario): el supervisor es lo único
-//! que relanza el daemon si éste muere.  Si el supervisor **también** muere,
-//! el móvil se queda sin daemon Y sin supervisor: el túnel de Cloudflare
-//! sigue vivo (lo sostiene otro script de `service.d`) pero responde 502
-//! para siempre, y no hay quien reinstale nada.  MEASURED: **1644 reinicios**
-//! del daemon por un falso positivo del watchdog, y después el supervisor
-//! murió sin dejar NADIE que lo resucitara ⇒ móvil inalcanzable hasta un
+ //! MEASURED (2026-11-23, user's Samsung mobile): the supervisor is the only thing
+ //! which relaunches the daemon if it dies.  If the supervisor **also** dies,
+ //! the mobile is left without a daemon AND without a supervisor: the Cloudflare tunnel
+ //! still alive (held by another `service.d` script) but responds 502
+ //! forever, and there is no one to reinstall anything.  MEASURED: **1644 resets**
+ //! from the daemon due to a false positive from the watchdog, and then the supervisor
+ //! died without leaving ANYONE to resurrect him ⇒ mobile phone unreachable up to a
 //! reinicio manual.
 //!
-//! Este módulo es el guardián del guardián: cada 60 s comprueba que el
+ //! This module is the guardian of the guardian: every 60 s it checks that the
 //! supervisor siga vivo y, si no, lo relanza.  Es un **hermano** del
 //! supervisor (lo lanza Magisk, no el supervisor), así que no hereda su
 //! entorno ni muere con él.
@@ -20,41 +20,42 @@
 //! LAS REGLAS (medidas, no supuestas)
 //! ----------------------------------
 //! * **NO** reinicia el daemon directamente: de eso se encarga el supervisor.
-//! * Espera a que el sistema se asiente antes de actuar.
-//! * Es **idempotente**: si ya hay un supervisor, no hace nada.
-//! * Si la comprobación es **INCONCLUYENTE**, NO relanza NADA (regla de
+ //! * Wait for the system to settle before acting.
+ //! * It is **idempotent**: if there is already a supervisor, it does nothing.
+ //! * If the check is **INCONCLUSIVE**, DO NOT repeat ANYTHING (rule of
 //!   oro: es preferible quedarse sin supervisor a tener seis).
-//! * Si el barrido es **CONCLUYENTE** y hay más de un supervisor, se queda
-//!   el canónico y se matan los sobrantes.
+ //! * If the sweep is **CONCLUSIVE** and there is more than one supervisor, it remains
+ //!   the canonical and the leftovers are killed.
 //!
 //! CONTRATO DE SALIDA (lo que el root enchufa en el CLI)
 //! -----------------------------------------------------
-//! * [`correr`] — el bucle del guardián (`megadaemon-movil keeper`).
+ //! * [`run`] — the keeper loop (`megadaemon-movil keeper`).
 //!   **No returns**.
-//! * [`estado_supervisor`] — el estado del supervisor (3 estados).
+ //! * [`supervisor_status`] — the status of the supervisor (3 states).
 //! * [`matar_duplicados`] — deja UN solo supervisor vivo.
 
 use super::{roles, Config};
 use crate::procs;
+use crate::self_repair::Sistema;
 
 /// El estado de un actor con fichero de PID.
 pub type EstadoActor = procs::EstadoPid;
 
 /// ¿Está vivo el supervisor?
-///
+ ///
 /// La respuesta tiene **tres** estados (como los del shell):
 ///
 /// * [`procs::EstadoPid::Vivo`] — demostrado (cerrojo o fichero de PID).
-/// * [`procs::EstadoPid::Muerto`] — demostrado (no hay nadie).
+ /// * [`procs::PidStatus::Dead`] — demonstrated (there is no one).
 /// * [`procs::EstadoPid::Inconcluyente`] — **no se puede saber** ⇒ el
 ///   guardián NO relanza nada.
-///
-/// MEASURED (2026-11-28): el guardián decidía si el supervisor vivía
-/// **leyendo el `cmdline`**; con SELinux no se puede leer ⇒ falso negativo
+ ///
+ /// MEASURED (2026-11-28): the guardian decided if the supervisor lived
+ /// **reading the `cmdline`**; with SELinux it cannot be read ⇒ false negative
 /// ⇒ relanzaba el supervisor DETRÁS del vivo ⇒ 4 supervisores, 5
 /// `cloudflared`, 4 watchdogs, 6 daemons y `load1=58`.
-pub fn estado_supervisor(cfg: &Config) -> EstadoActor {
-    // Las señales SIN cmdline mandan: el cerrojo (quién tiene el puesto) y
+ pub fn supervisor_state(cfg: &Config) -> ActorState {
+     // The signals WITHOUT cmdline command: the bolt (who has the position) and
     // el fichero de PID (pid + starttime).
     let cerrojo = procs::lock_estado(&cfg.lock_supervisor);
     let pid = procs::pid_estado(&cfg.pid_supervisor);
@@ -63,8 +64,8 @@ pub fn estado_supervisor(cfg: &Config) -> EstadoActor {
     }
     if pid == procs::EstadoPid::Vivo {
         return procs::EstadoPid::Vivo;
-    }
-    // El cerrojo libre Y el PID registrado ya no existen => muerto (prueba
+     }
+     // The free latch AND the registered PID no longer exist => dead (test
     // sin cmdline: todo supervisor toma el cerrojo al arrancar).
     if cerrojo == procs::EstadoCerrojo::Libre && pid == procs::EstadoPid::Muerto {
         return procs::EstadoPid::Muerto;
@@ -83,12 +84,12 @@ pub fn estado_supervisor(cfg: &Config) -> EstadoActor {
 }
 
 /// Deja **UN SOLO** supervisor vivo y mata los sobrantes.
-///
-/// MEASURED (2026-11-28): con 4 supervisores vivos, cada uno relanzaba el
+ ///
+ /// MEASURED (2026-11-28): with 4 supervisors alive, each one relaunched the
 /// daemon mientras otro lo mataba ⇒ bucle de reinicios ("el daemon no
 /// responde /health (fallo 3/3)" cada ~5 min).
-///
-/// Antes de cada `kill` se **relee el `cmdline`**: si ya no se puede leer,
+ ///
+ /// Before each `kill` the `cmdline` is **reread**: if it can no longer be read,
 /// NO se mata (el PID podría ser ya otro proceso).
 ///
 /// Devuelve los PIDs matados.
@@ -96,8 +97,8 @@ pub fn matar_duplicados(cfg: &Config) -> Vec<i32> {
     let (candidatos, completo) = roles::barrido(roles::RolMovil::Supervisor);
     if !completo || candidatos.len() < 2 {
         return Vec::new();
-    }
-    // Quién se queda: el que tiene el PUESTO (el cerrojo), si no el del
+     }
+     // Who stays: the one who has the POSITION (the lock), if not the one in charge
     // fichero de PID, si no el más antiguo.  NUNCA se matan todos.
     let se_queda = {
         let del_cerrojo = procs::pid_lee(&cfg.lock_supervisor).map(|(p, _)| p);
@@ -113,7 +114,7 @@ pub fn matar_duplicados(cfg: &Config) -> Vec<i32> {
     for p in &candidatos {
         if p.pid == se_queda {
             continue;
-        }
+         }
         // El cmdline se relee JUSTO antes del kill.
         let Some(argv) = procs::cmdline(p.pid) else {
             continue;
@@ -136,7 +137,7 @@ pub fn matar_duplicados(cfg: &Config) -> Vec<i32> {
 }
 
 /// El bucle del guardián.
-///
+ ///
 /// **No returns**: termina el proceso (como el `while true` del shell).
 // ---------------------------------------------------------------------------
 // THE KNOBS OF THE KEEPER
@@ -248,7 +249,7 @@ fn vigila_tunel(cfg: &Config, fallos: &mut u32) {
             *fallos = 0;
         }
         EstadoTunel::Muerto(motivo) => {
-            *fallos = *fallos.saturating_add(1);
+            *fallos = fallos.saturating_add(1);
             if *fallos < keeper_fallos_tunel() {
                 super::log_linea(
                     cfg,
@@ -269,7 +270,7 @@ fn vigila_tunel(cfg: &Config, fallos: &mut u32) {
 }
 
 pub fn correr(cfg: &Config) -> ! {
-    let cfg = cfg.clone();
+     let cfg = cfg.clone();
     // El puesto del keeper (UNO solo).
     match procs::lock_toma(&cfg.lock_keeper) {
         procs::Toma::Ocupado => {
@@ -308,8 +309,8 @@ pub fn correr(cfg: &Config) -> ! {
     loop {
         std::thread::sleep(std::time::Duration::from_secs(intervalo));
         match estado_supervisor(&cfg) {
-            procs::EstadoPid::Vivo => {
-                // El supervisor vive: no se relanza NADA.  Si el barrido es
+             procs::PidState::Live => {
+                 // Supervisor lives: NOTHING is relaunched.  If the sweep is
                 // concluyente y hay más de uno, se matan los sobrantes.
                 matar_duplicados(&cfg);
             }
@@ -341,8 +342,8 @@ pub fn correr(cfg: &Config) -> ! {
                     "keeper: no se puede comprobar si el supervisor vive (cmdline ilegible): NO relanzo",
                 );
             }
-            procs::EstadoPid::SinRegistro => {
-                // Sin fichero de PID: el barrido decide (dentro de
+             procs::PidStatus::NoRegistration => {
+                 // Without PID file: the scan decides (within
                 // `estado_supervisor`); aquí no hay nada que hacer.
             }
         }
@@ -353,16 +354,16 @@ pub fn correr(cfg: &Config) -> ! {
     }
 }
 
-/// Relanza el supervisor (el binario nativo, o el script de Magisk si el
+ /// Relaunch the supervisor (the native binary, or the Magisk script if the
 /// runtime nativo todavía no está instalado).
 ///
-/// MEASURED (2026-11-28): Magisk ejecuta TODO lo ejecutable de
+ /// MEASURED (2026-11-28): Magisk runs EVERY executable of
 /// `/data/adb/service.d/`, así que la "copia de seguridad" del supervisor
-/// (`99-megadaemon.sh.bak-50k`) era un **SEGUNDO supervisor**: los dos se
+ /// (`99-megadaemon.sh.bak-50k`) was a **SECOND supervisor**: the two
 /// peleaban por el daemon ("el daemon no responde /health (fallo 3/3)" cada
 /// ~5 min) y el viejo relanzaba el túnel `mcp-legacy` en bucle (MEASURED: 12
 /// reinicios/15 min) contra un puerto (8765) que nadie escuchaba.
-pub fn relanzar_supervisor(cfg: &Config) -> bool {
+ pub fn relaunch_supervisor(cfg: &Config) -> bool {
     // 1) El runtime nativo (si ya está instalado): `megadaemon-movil
     //    supervise`.
     let nativo = cfg.prefix.join("megadaemon-movil");
@@ -416,7 +417,7 @@ mod tests {
     #[test]
     fn sin_registro_el_supervisor_esta_muerto() {
         let dir = temporal("muerto");
-        let cfg = Config::en_prefijo(&dir);
+         let cfg = Config::in_prefix(&dir);
         // No hay cerrojo, no hay fichero de PID y el barrido (concluyente)
         // no encuentra ningún supervisor ⇒ muerto.
         assert_eq!(estado_supervisor(&cfg), procs::EstadoPid::Muerto);
@@ -426,7 +427,7 @@ mod tests {
     #[test]
     fn el_cerrojo_tomado_dice_que_el_supervisor_vive() {
         let dir = temporal("cerrojo");
-        let cfg = Config::en_prefijo(&dir);
+         let cfg = Config::in_prefix(&dir);
         // Tomamos el puesto (como hace el supervisor al arrancar).
         assert_eq!(procs::lock_toma(&cfg.lock_supervisor), procs::Toma::Tomado);
         assert_eq!(estado_supervisor(&cfg), procs::EstadoPid::Vivo);

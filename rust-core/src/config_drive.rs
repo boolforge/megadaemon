@@ -243,7 +243,7 @@ pub fn aplicar_desde_drive(state_dir: Option<&str>) -> Value {
             continue;
         }
         // The range of the declaration is respected.
-        if let (Some(min), Some(max)) = limites_de(ruta) {
+        if let Some((Some(min), Some(max))) = limites_de(ruta) {
             if let Some(n) = valor.as_f64() {
                 if n < min || n > max {
                     rechazados.push(json!({
@@ -255,7 +255,7 @@ pub fn aplicar_desde_drive(state_dir: Option<&str>) -> Value {
             }
         }
         let antes = crate::effective_config::valor(ruta).unwrap_or(Value::Null);
-        if antes == valor {
+        if antes.as_ref() == Some(valor) {
             continue;
         }
         let anidado = anida(ruta, valor.clone());
