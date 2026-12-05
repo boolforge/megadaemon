@@ -44,6 +44,7 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use megadaemon_canal_guard as canal_guard;
 
 /// Servicio de paste público (el móvil no tiene curl: publica este código).
 pub const PASTE_URL: &str = "https://paste.rs";
@@ -110,7 +111,6 @@ pub fn publish_to_repo(
     text: &str,
 ) -> Option<Value> {
     use base64ct::Encoding;
-    let b64 = base64ct::Base64::encode_string(text.as_bytes());
     let url = format!("https://api.github.com/repos/{owner}/{repo}/contents/{path}");
 
     let cfg = ureq::Agent::config_builder()
@@ -123,12 +123,14 @@ pub fn publish_to_repo(
         .http_status_as_error(false)
         .build();
     let agent = ureq::Agent::new_with_config(cfg);
+    let ahora = epoch_ahora();
+    let local: Value = serde_json::from_str(text).unwrap_or(Value::Null);
 
-    // ⚠️ La Contents API **exige el `sha` del blob actual** para ACTUALIZAR un
-    // fichero que ya existe (si no, responde 422 "Validation Failed"). Sin
-    // este GET, el móvil podría publicar **una sola vez** y luego fallar
-    // siempre ⇒ el estado se congelaría en la primera URL.
-    let sha_actual = agent
+    // MEASURED (2026-12-05): 50 de los últimos 50 commits de `main` eran
+    // «canal: estado del canal». Una sola GET nos da el `sha` (necesario para
+    // ACTUALIZAR) Y el contenido actual: con eso se decide si hace falta un
+    // commit. Si el repo ya tiene este estado, NO hay PUT ⇒ no hay commit.
+    let remoto: Option<Value> = agent
         .get(&url)
         .header("Authorization", &format!("Bearer {token}"))
         .header("User-Agent", "MegaDaemon-channel")
@@ -136,12 +138,46 @@ pub fn publish_to_repo(
         .call()
         .ok()
         .and_then(|r| r.into_body().read_to_string().ok())
-        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-        .and_then(|v| v.get("sha").and_then(|s| s.as_str()).map(|s| s.to_string()));
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok());
+    let sha_actual: Option<String> = remoto
+        .as_ref()
+        .and_then(|v| v.get("sha"))
+        .and_then(|s| s.as_str())
+        .map(|s| s.to_string());
+    let firma_remota: Option<String> = remoto
+        .as_ref()
+        .and_then(|v| v.get("content"))
+        .and_then(|c| c.as_str())
+        .map(|c| c.chars().filter(|ch| !ch.is_whitespace()).collect::<String>())
+        .and_then(|b64| base64ct::Base64::decode_vec(&b64).ok())
+        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+        .map(|v| canal_guard::firma(&v));
+
+    let registro = leer_registro_repo();
+    match canal_guard::decidir(firma_remota.as_deref(), &local, registro.as_ref(), ahora) {
+        canal_guard::Decision::SinCambios => {
+            return Some(json!({
+                "ok": true,
+                "http_status": 200,
+                "unchanged": true,
+                "canonical": canonical_url(owner, repo, path),
+            }));
+        }
+        canal_guard::Decision::Esperar { hasta } => {
+            // Límite de frecuencia o backoff: NO se escribe nada en el repo.
+            return Some(json!({
+                "ok": true,
+                "pending": true,
+                "retry_at": hasta,
+                "detail": "rate limit or backoff: the repository is not written now",
+            }));
+        }
+        canal_guard::Decision::Publicar => {}
+    }
 
     let mut body_obj = json!({
         "message": "canal: estado del canal (quick tunnel + canal estable)",
-        "content": b64,
+        "content": base64ct::Base64::encode_string(text.as_bytes()),
         "branch": "main",
     });
     if let (Some(o), Some(sha)) = (body_obj.as_object_mut(), sha_actual.as_ref()) {
@@ -149,23 +185,32 @@ pub fn publish_to_repo(
     }
     let body = body_obj.to_string();
 
-    let resp = agent
+    let resp = match agent
         .put(&url)
         .header("Authorization", &format!("Bearer {token}"))
         .header("User-Agent", "MegaDaemon-channel")
         .header("Accept", "application/vnd.github+json")
         .send(body.as_bytes())
-        .ok()?;
+    {
+        Ok(r) => r,
+        Err(_) => {
+            // Red caída: se espera antes del siguiente intento (sin bucle).
+            guardar_registro_repo(&canal_guard::tras_fallo(registro.as_ref(), &local, ahora));
+            return None;
+        }
+    };
     let status = resp.status().as_u16();
     let texto = resp.into_body().read_to_string().unwrap_or_default();
     // 200 = creado, 201 = actualizado.
     if !(status == 200 || status == 201) {
+        guardar_registro_repo(&canal_guard::tras_fallo(registro.as_ref(), &local, ahora));
         return Some(json!({
             "ok": false,
             "http_status": status,
             "detail": "the Contents API did not accept the publication",
         }));
     }
+    guardar_registro_repo(&canal_guard::tras_publicar(&local, ahora));
     let v: Value = serde_json::from_str(&texto).unwrap_or(Value::Null);
     Some(json!({
         "ok": true,
@@ -173,6 +218,36 @@ pub fn publish_to_repo(
         "canonical": canonical_url(owner, repo, path),
         "commit": v.get("content").and_then(|c| c.get("sha")).and_then(|s| s.as_str()),
     }))
+}
+
+/// Segundos Unix ahora (0 si el reloj está roto: entonces el guardián
+/// simplemente no espacia, pero nunca falla).
+fn epoch_ahora() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// Dónde se guarda lo último que se confirmó en el repo. Persistente: un
+/// reinicio del daemon NO debe volver a publicar lo mismo.
+fn ruta_registro_repo() -> PathBuf {
+    channel_dir(None).join(".repo_publish.json")
+}
+
+fn leer_registro_repo() -> Option<canal_guard::Registro> {
+    let texto = fs::read_to_string(ruta_registro_repo()).ok()?;
+    let v: Value = serde_json::from_str(&texto).ok()?;
+    canal_guard::Registro::desde_json(&v)
+}
+
+fn guardar_registro_repo(r: &canal_guard::Registro) {
+    let ruta = ruta_registro_repo();
+    let tmp = ruta.with_extension("json.tmp");
+    // Escritura atómica (tmp + rename): nadie lee un JSON a medias.
+    if fs::write(&tmp, r.a_json().to_string()).is_ok() {
+        let _ = fs::rename(&tmp, &ruta);
+    }
 }
 
 /// El token de GitHub para publicar en el repo (NUNCA se registra).
@@ -287,6 +362,14 @@ pub fn publicar_y_verificar(state_dir: Option<&str>, quick: Option<&str>) -> Val
     let mut ultimo = Value::Null;
     for intento in 1..=3 {
         match publish_to_repo(owner, repo, path, &token, &texto) {
+            Some(out) if out.get("pending").and_then(|v| v.as_bool()) == Some(true) => {
+                // Límite de frecuencia o backoff: no insistir en bucle.
+                return json!({
+                    "ok": false,
+                    "error": "pendiente_limite_de_frecuencia",
+                    "detalle": out,
+                });
+            }
             Some(out) if out.get("ok").and_then(|v| v.as_bool()) == Some(true) => {
                 // Lo que HAY en el repo, no lo que pedimos.
                 match leer_repo(owner, repo, path, Some(&token)) {
@@ -642,11 +725,43 @@ pub fn publish(
         });
     }
 
+    // MEASURED (2026-12-05): el bucle del túnel llamaba aquí cada 5 s y cada
+    // vuelta hacía un POST a paste.rs. Ahora sólo se publica si la URL cambió,
+    // si no hay paste o si el paste caducó.
+    let quick_actual = estado
+        .get("quick")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let quick_del_paste = estado
+        .get("paste_quick")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let ts_paste = estado.get("paste_ts").and_then(|v| v.as_u64()).unwrap_or(0);
+    if !canal_guard::necesita_paste(
+        &quick_actual,
+        &quick_del_paste,
+        &paste_previo,
+        ts_paste,
+        epoch_ahora(),
+    ) {
+        let _ = write_channel_json(state_dir, &estado);
+        return json!({
+            "ok": true,
+            "published": false,
+            "detail": "the paste is current: nothing to publish",
+            "paste": paste_previo,
+        });
+    }
+
     let texto = serde_json::to_string_pretty(&publico).unwrap_or_default();
     match publish_paste(&texto) {
         Some(url_paste) => {
             if let Some(o) = estado.as_object_mut() {
                 o.insert("paste".to_string(), json!(url_paste));
+                o.insert("paste_quick".to_string(), json!(quick_actual));
+                o.insert("paste_ts".to_string(), json!(epoch_ahora()));
             }
             let _ = write_channel_json(state_dir, &estado);
             let mut salida = json!({
