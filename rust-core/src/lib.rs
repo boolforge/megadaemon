@@ -96,6 +96,7 @@ pub mod agent_mejora;
 pub mod agent_motor;
 pub mod agent_repair;
 pub mod agent_voice;
+pub mod config_drive;
 // MEASURED (2026-12-04, the boss): the tasks that the owner assigns to the
 // daemon (the goal, the context, the acceptance criteria and the budget),
 // the planner that writes the plan before the work starts and the runner

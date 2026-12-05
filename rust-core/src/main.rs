@@ -665,6 +665,34 @@ fn main() {
                         Err(e) => eprintln!("reparacion-agente: no se pudo arrancar el ciclo: {e}"),
                     }
                 }
+                // The configuration can ARRIVE through Google Drive: it is the
+                // one channel that does not go through the tunnel, so the
+                // fleet can reconfigure the phone even when the tunnel is
+                // dead.
+                let min_drive =
+                    megadaemon_core::effective_config::u64_de("auto_mejora.drive_ciclo_min", 15);
+                if min_drive > 0 {
+                    match megadaemon_core::config_drive::bucle(min_drive) {
+                        Ok(_) => {
+                            eprintln!(
+                                "config-drive: lee la configuracion de Drive cada {min_drive} min"
+                            )
+                        }
+                        Err(e) => eprintln!("config-drive: no se pudo arrancar el ciclo: {e}"),
+                    }
+                }
+                // The system RECONFIGURES itself from its own evidence
+                // (usage, experience, errors and research).
+                let min_mejora =
+                    megadaemon_core::effective_config::u64_de("auto_mejora.intervalo_min", 60);
+                if min_mejora > 0 {
+                    match megadaemon_core::auto_config::ciclo(min_mejora) {
+                        Ok(_) => {
+                            eprintln!("mejora: el sistema reconfigura solo cada {min_mejora} min")
+                        }
+                        Err(e) => eprintln!("mejora: no se pudo arrancar el ciclo: {e}"),
+                    }
+                }
             }
             // v19 — Brillo: el vigilante (shim de política) mantiene el
             // brillo en MANUAL y al máximo, y respeta lo que haga el usuario

@@ -2183,6 +2183,14 @@ crate::seccion_knobs! {
         /// under "agent/learning" of the state directory; the knob makes
         /// the place of the notes adjustable.
         directorio: str = "agent/learning";
+        /// Whether the configuration can ARRIVE through Google Drive.
+        ///
+        /// MEASURED (2026-12-05): the tunnel of the phone was down for hours
+        /// and the fleet could not do anything: Drive is the one channel that
+        /// does not go through the tunnel.
+        drive_config: bool = true, por motor;
+        /// How often the configuration of Drive is polled, in minutes.
+        drive_ciclo_min: u64 = 15, rango 1..=1440, por motor;
     }
 }
 

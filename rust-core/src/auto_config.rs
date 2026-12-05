@@ -153,26 +153,32 @@ pub fn claves_editadas() -> Vec<String> {
     // experience of the user: if they were, the engine could set a key only
     // once and never adapt it again.  The journal says who wrote what: only
     // the changes that are NOT from the engine count as the user.
-    let del_motor: std::collections::BTreeSet<String> =
-        crate::webui::diario_de_automejora()
-            .get("entries")
-            .and_then(|e| e.as_array())
-            .map(|a| {
-                a.iter()
-                    .filter(|e| {
-                        let manual = e.get("source").and_then(|s| s.as_str()) == Some("manual");
-                        let con_punto = e
-                            .get("account")
-                            .and_then(|a| a.as_str())
-                            .map(|a| a.contains('.'))
-                            .unwrap_or(false);
-                        con_punto && !manual
-                    })
-                    .filter_map(|e| e.get("account").and_then(|a| a.as_str()).map(|s| s.to_string()))
-                    .collect()
-            })
-            .unwrap_or_default();
-    todas.into_iter().filter(|k| !del_motor.contains(k)).collect()
+    let del_motor: std::collections::BTreeSet<String> = crate::webui::diario_de_automejora()
+        .get("entries")
+        .and_then(|e| e.as_array())
+        .map(|a| {
+            a.iter()
+                .filter(|e| {
+                    let manual = e.get("source").and_then(|s| s.as_str()) == Some("manual");
+                    let con_punto = e
+                        .get("account")
+                        .and_then(|a| a.as_str())
+                        .map(|a| a.contains('.'))
+                        .unwrap_or(false);
+                    con_punto && !manual
+                })
+                .filter_map(|e| {
+                    e.get("account")
+                        .and_then(|a| a.as_str())
+                        .map(|s| s.to_string())
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    todas
+        .into_iter()
+        .filter(|k| !del_motor.contains(k))
+        .collect()
 }
 
 /// The model that is being used right now (the one with the most spend).
@@ -390,7 +396,11 @@ pub fn propuestas(ev: &Evidencia, editado: &[String]) -> Vec<Propuesta> {
     }
 
     // 3) RESEARCH: the budget that the real price of the model in use needs.
-    let tokens = ev.uso.get("tokens_today").and_then(|v| v.as_u64()).unwrap_or(0);
+    let tokens = ev
+        .uso
+        .get("tokens_today")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
     let precio_in = ev
         .investigacion
         .get("price_input_per_1m")
@@ -431,7 +441,11 @@ pub fn propuestas(ev: &Evidencia, editado: &[String]) -> Vec<Propuesta> {
         .get("manual_changes")
         .and_then(|v| v.as_u64())
         .unwrap_or(0);
-    let ejecuciones = ev.uso.get("executions").and_then(|v| v.as_u64()).unwrap_or(0);
+    let ejecuciones = ev
+        .uso
+        .get("executions")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
     let clave_ciclo = "auto_mejora.intervalo_min";
     if !bloqueado(clave_ciclo) {
         if manuales > 0 && intervalo > 5 {
@@ -544,6 +558,33 @@ pub fn aplicar() -> Value {
     })
 }
 
+/// The thread that lets the system RECONFIGURE itself.
+///
+/// MEASURED (2026-12-05): the engine that writes the configuration existed
+/// but NOTHING called it in a cycle: the configuration was only written when
+/// a person opened the panel of the settings.  Now the system reconfigures
+/// itself every `auto_mejora.intervalo_min` minutes, from its own evidence
+/// (usage, experience, errors and research).
+pub fn ciclo(min: u64) -> Result<std::thread::JoinHandle<()>, String> {
+    std::thread::Builder::new()
+        .name("mejora".to_string())
+        .spawn(move || loop {
+            let espera = if crate::battery_advanced::modo_ahorro_activo() {
+                min.max(1) * 4
+            } else {
+                min.max(1)
+            };
+            std::thread::sleep(std::time::Duration::from_secs(espera * 60));
+            let r = aplicar();
+            if let Some(n) = r.get("applied").and_then(|n| n.as_u64()) {
+                if n > 0 {
+                    eprintln!("mejora: {n} knob(s) reconfigurado(s) solo");
+                }
+            }
+        })
+        .map_err(|e| format!("the thread of the auto-improvement could not be started: {e}"))
+}
+
 /// What the system learned and what it proposes (the UI reads this).
 pub fn informe() -> Value {
     let ev = evidencia();
@@ -649,7 +690,10 @@ mod tests {
         let mut ev = evidencia_pruebas();
         ev.errores = json!({ "top_error": { "error": "HTTP 408 request timeout", "times": 4 } });
         for p in propuestas(&ev, &[]) {
-            let e = p.evidence.as_ref().expect("every proposal carries its proof");
+            let e = p
+                .evidence
+                .as_ref()
+                .expect("every proposal carries its proof");
             assert!(e.line > 0, "the proof must point at a line: {p:?}");
             assert_eq!(e.sha256.len(), 64, "the proof must carry the hash: {p:?}");
         }
