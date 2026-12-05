@@ -71,6 +71,15 @@ pub const SERVICES: &[&str] = &[
     "poe",
 ];
 
+/// The services of the CHAT store (the messengers).
+///
+/// MEASURED (2026-12-05, CI run 47455287981): the tools of the send
+/// (`send_message`, `send_attachment`, `send_audio`) declare them in the
+/// `enum` of their `service`, and they are NOT services of the store of the
+/// AI conversations (`SERVICES`): the test that validates the enums of the
+/// catalog has to know both families.
+pub const SERVICIOS_DE_MENSAJERIA: &[&str] = &["whatsapp", "telegram", "signal"];
+
 fn sync_dir() -> PathBuf {
     PathBuf::from(crate::cockpit_server::state_dir()).join("sync")
 }
@@ -1510,7 +1519,12 @@ mod tests {
                     if let Some(en) = svc.get("enum").and_then(|e| e.as_array()) {
                         for e in en {
                             let name = e.as_str().unwrap();
-                            assert!(SERVICES.contains(&name), "servicio desconocido: {}", name);
+                            assert!(
+                                SERVICES.contains(&name)
+                                    || SERVICIOS_DE_MENSAJERIA.contains(&name),
+                                "servicio desconocido: {}",
+                                name
+                            );
                         }
                     }
                 }
