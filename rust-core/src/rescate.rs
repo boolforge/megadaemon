@@ -168,8 +168,14 @@ pub fn lanzar() -> Value {
         .stderr(std::process::Stdio::from(salida2))
         .spawn();
     match hijo {
-        Ok(h) => {
-            let _ = escribir_pid(h.id());
+        Ok(mut h) => {
+            let pid = h.id();
+            let _ = escribir_pid(pid);
+            // MEASURED (2026-12-05): el `Child` se soltaba sin esperarle ⇒ un
+            // zombi por cada rescate.  Un hilo lo recoge.
+            std::thread::spawn(move || {
+                let _ = h.wait();
+            });
             json!({
                 "ok": true,
                 "pid": h.id(),

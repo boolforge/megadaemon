@@ -1924,7 +1924,11 @@ impl Sistema for SistemaReal {
             .stderr(std::process::Stdio::null())
             .stdin(std::process::Stdio::null())
             .spawn()
-            .map(|_| ())
+            // MEASURED (2026-12-05, el móvil): el `Child` se soltaba sin
+            // esperarle y cada relanzamiento dejaba un zombi de
+            // `megadaemon-core` (más de 20 en el móvil).  `setsid` sale
+            // enseguida, así que esperarle es inmediato y lo recoge.
+            .and_then(|mut h| h.wait().map(|_| ()))
             .map_err(|e| format!("lanzar {argv:?}: {e}"))
     }
 

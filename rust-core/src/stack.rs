@@ -501,11 +501,16 @@ pub fn reiniciar_supervisor() -> bool {
     borrar_copias_de_servicio();
     // Relanzar el canónico si no quedó ninguno vivo (no depender del keeper).
     if !supervisor_vivo() {
-        let _ = std::process::Command::new("setsid")
+        if let Ok(mut h) = std::process::Command::new("setsid")
             .args(["nohup", "sh", RUTA_SUPERVISOR_CANONICO])
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
-            .spawn();
+            .spawn()
+        {
+            // MEASURED (2026-12-05): sin esto cada relanzamiento dejaba un
+            // zombi.  `setsid` sale enseguida: esperarle lo recoge.
+            let _ = h.wait();
+        }
     }
     true
 }
