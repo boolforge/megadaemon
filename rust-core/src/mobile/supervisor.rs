@@ -1936,16 +1936,27 @@ pub fn correr_tunel(cfg: &Config) -> ! {
     let cfg = cfg.clone();
     let sonda = SondaReal;
     let mut estado = EstadoTunel::default();
+    let mut ultimo_canal: Option<std::time::Instant> = None;
     loop {
         let _ = asegurar_tunel(&cfg, &mut estado, &sonda);
         // MEASURED (2026-12-04): el watchdog de shell publicaba el canal
         // (channel.json + el paste + el repo) y el bucle nativo no lo hacía:
         // sin esto, la flota se queda ciega cuando el túnel cambia de
         // hostname.  Aquí está, en Rust.
-        publicar_canal(&cfg);
+        // MEASURED (2026-12-05): antes se publicaba en CADA vuelta (cada 5 s).
+        let toca = ultimo_canal
+            .map(|t| t.elapsed().as_secs() >= PUBLICAR_CANAL_CADA_S)
+            .unwrap_or(true);
+        if toca {
+            publicar_canal(&cfg);
+            ultimo_canal = Some(std::time::Instant::now());
+        }
         std::thread::sleep(Duration::from_secs(cfg.interval_vigila));
     }
 }
+
+/// Cada cuánto se publica el canal desde el bucle del túnel.
+const PUBLICAR_CANAL_CADA_S: u64 = 60;
 
 /// Cada cuánto se comprueba que el repo sigue teniendo la URL viva.
 const VERIFICAR_CADA_S: u64 = 300;
