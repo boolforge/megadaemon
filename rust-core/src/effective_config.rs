@@ -857,7 +857,12 @@ crate::seccion_knobs! {
         /// The threads of the local engine (0 = the value of the caller).
         motor_local_hilos: u64 = 4, rango 0..=1000000;
         /// The model that is used when the caller does not choose one.
-        motor_local_modelo: str = "Qwen2.5-Coder-0.5B-Q4_K_M.gguf";
+        ///
+        /// MEASURED (2026-12-05, the phone SM-G998B): EMPTY means "the
+        /// catalog decides": the engine serves the best model of the catalog
+        /// that fits in the RAM that is free (modelo_local::resolver).  The
+        /// winner of the measurement is Qwen3-1.7B-Q4_K_M.gguf.
+        motor_local_modelo: str = "";
         /// The folders where the model of the engine may live.
         motor_local_modelos: lista = ["/data/data/com.agy/files/models", "/data/adb/megadaemon/models"];
         /// The timeout of the probe of the port of the local engine (milliseconds).

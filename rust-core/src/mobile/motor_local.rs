@@ -74,7 +74,22 @@ fn flash_attn_config() -> bool {
 
 /// The model that is used when the caller does not choose one.
 fn modelo_por_defecto() -> String {
-    crate::effective_config::string_de("movil.motor_local_modelo", MODELO_POR_DEFECTO)
+    let v = crate::effective_config::string_de("movil.motor_local_modelo", "");
+    if !v.trim().is_empty() {
+        return v;
+    }
+    // MEASURED (2026-12-05, the phone SM-G998B): with no knob the engine
+    // serves the best model of the catalog that fits in the RAM that is free
+    // (the winner of the measurement is Qwen3-1.7B).
+    let carpetas = modelos_candidatos();
+    let refs: Vec<&str> = carpetas.iter().map(|s| s.as_str()).collect();
+    let presentes = crate::modelo_local::listar_modelos(&refs);
+    let ram = crate::llm_scheduler::medir()
+        .ram_disponible_kb
+        .unwrap_or(i64::MAX / 2);
+    crate::modelo_local::resolver(&presentes, None, ram)
+        .map(|e| e.archivo)
+        .unwrap_or_else(|| crate::modelo_local::recomendado().archivo.to_string())
 }
 
 /// The folders where the binary of the engine may live.
@@ -119,10 +134,11 @@ pub const MODELOS_CANDIDATOS: &[&str] = &[
 
 /// The default model when one with this name exists.
 ///
-/// MEASURED (2026-12-04, the phone): Qwen3-0.6B is the recommended one (it
-/// answers coherently where the 0.5B answered with the error of a tool) and
-/// it is installed; the 0.5B stays as the fallback of the resolver.
-pub const MODELO_POR_DEFECTO: &str = "Qwen3-0.6B-Q4_K_M.gguf";
+/// MEASURED (2026-12-05, the phone): Qwen3-1.7B is the winner of the
+/// measurement (the biggest model that fits in the RAM of the phone); the
+/// resolver serves the best model of the catalog that fits in the RAM that
+/// is free, and this constant is only the fallback of the fallback.
+pub const MODELO_POR_DEFECTO: &str = "Qwen3-1.7B-Q4_K_M.gguf";
 
 /// Que decidio el supervisor respecto al motor local.
 #[derive(Debug, Clone, PartialEq, Eq)]
