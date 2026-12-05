@@ -1464,9 +1464,20 @@ pub fn arrancar_motor_local(cfg: &Config, bin: &Path, modelo: &Path) -> Result<i
     // MEASURED (2026-12-05): with the memory pressure in "critico" the engine
     // is NOT started: the OOM killer would take it and the swap of the phone
     // would go to 0 MB (that is how the tunnel died).
-    if crate::presion::medir().nivel == crate::presion::Nivel::Critico {
+    let nivel = crate::presion::medir().nivel;
+    if nivel == crate::presion::Nivel::Critico {
         return Err(
             "the memory pressure is critical: the local engine is not started".to_string(),
+        );
+    }
+    // MEASURED (2026-12-05): with the pressure at the warning level (the swap
+    // at 79 %) the engine took 1.6 GB and the phone stopped answering.
+    if nivel == crate::presion::Nivel::Aviso
+        && crate::effective_config::bool_de("movil.presion_parar_motor_aviso", true)
+    {
+        return Err(
+            "the memory pressure is at the warning level: the local engine is not started"
+                .to_string(),
         );
     }
     let log = cfg.prefix.join("llama.log");

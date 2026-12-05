@@ -70,6 +70,19 @@ pub struct Umbrales {
     pub critico_kb: i64,
     /// The free swap under which (with the RAM under `aviso`) it is `critico`.
     pub swap_minimo_kb: i64,
+    /// The percentage of the swap in use that is already a warning.
+    ///
+    /// MEASURED (2026-12-05, the phone): 79 % of the swap in use, 4 GB
+    /// "available" (the cache is reclaimable) and the guardian said `normal`
+    /// while the phone did not answer: the PERCENTAGE is what tells the
+    /// thrashing.
+    pub swap_usado_aviso_pct: i64,
+    /// The percentage of the swap in use that is critical.
+    pub swap_usado_critico_pct: i64,
+    /// The load of one minute that is already a warning.
+    pub carga_aviso: f64,
+    /// The load of one minute that is critical.
+    pub carga_critico: f64,
 }
 
 /// The thresholds of the knobs.
@@ -79,6 +92,16 @@ pub fn umbrales() -> Umbrales {
         critico_kb: crate::effective_config::u64_de("movil.presion_critico_kb", 700_000) as i64,
         swap_minimo_kb: crate::effective_config::u64_de("movil.presion_swap_minimo_kb", 300_000)
             as i64,
+        swap_usado_aviso_pct: crate::effective_config::u64_de(
+            "movil.presion_swap_usado_aviso_pct",
+            60,
+        ) as i64,
+        swap_usado_critico_pct: crate::effective_config::u64_de(
+            "movil.presion_swap_usado_critico_pct",
+            85,
+        ) as i64,
+        carga_aviso: crate::effective_config::u64_de("movil.presion_carga_aviso", 12) as f64,
+        carga_critico: crate::effective_config::u64_de("movil.presion_carga_critico", 30) as f64,
     }
 }
 
@@ -89,6 +112,7 @@ pub fn clasificar(
     disponible_kb: i64,
     swap_libre_kb: i64,
     swap_total_kb: i64,
+    carga_1m: f64,
     u: Umbrales,
 ) -> (Nivel, String) {
     if disponible_kb < 0 {
@@ -111,6 +135,48 @@ pub fn clasificar(
             format!(
                 "the swap has {} kB free (the minimum is {} kB): the OOM killer is next",
                 swap_libre_kb, u.swap_minimo_kb
+            ),
+        );
+    }
+    // MEASURED (2026-12-05, the phone): 79 % of the swap in use with 4 GB
+    // "available" and the guardian said `normal`.
+    if swap_total_kb > 0 && swap_libre_kb >= 0 {
+        let usado_pct = (swap_total_kb - swap_libre_kb) * 100 / swap_total_kb;
+        if usado_pct >= u.swap_usado_critico_pct {
+            return (
+                Nivel::Critico,
+                format!(
+                    "the swap is {} % in use (critical at {} %): the phone is thrashing",
+                    usado_pct, u.swap_usado_critico_pct
+                ),
+            );
+        }
+        if usado_pct >= u.swap_usado_aviso_pct {
+            return (
+                Nivel::Aviso,
+                format!(
+                    "the swap is {} % in use (warning at {} %)",
+                    usado_pct, u.swap_usado_aviso_pct
+                ),
+            );
+        }
+    }
+    // MEASURED (2026-12-05): load 27-43 with 8 cores: the phone does not answer.
+    if carga_1m >= u.carga_critico {
+        return (
+            Nivel::Critico,
+            format!(
+                "the load of one minute is {:.1} (critical at {:.1})",
+                carga_1m, u.carga_critico
+            ),
+        );
+    }
+    if carga_1m >= u.carga_aviso {
+        return (
+            Nivel::Aviso,
+            format!(
+                "the load of one minute is {:.1} (warning at {:.1})",
+                carga_1m, u.carga_aviso
             ),
         );
     }
@@ -155,6 +221,10 @@ impl Estado {
                 "aviso_kb": umbrales().aviso_kb,
                 "critico_kb": umbrales().critico_kb,
                 "swap_minimo_kb": umbrales().swap_minimo_kb,
+                "swap_usado_aviso_pct": umbrales().swap_usado_aviso_pct,
+                "swap_usado_critico_pct": umbrales().swap_usado_critico_pct,
+                "carga_aviso": umbrales().carga_aviso,
+                "carga_critico": umbrales().carga_critico,
             },
             "permite_pesado": self.nivel.permite_pesado(),
         })
@@ -198,10 +268,12 @@ fn carga_1m() -> f64 {
 /// The state of the pressure right now.
 pub fn medir() -> Estado {
     let (disponible_kb, swap_libre_kb, swap_total_kb) = meminfo();
+    let carga = carga_1m();
     let (nivel, motivo) = clasificar(
         disponible_kb,
         swap_libre_kb,
         swap_total_kb,
+        carga,
         umbrales(),
     );
     Estado {
@@ -608,7 +680,11 @@ pub fn tick() -> Value {
     if crate::effective_config::bool_de("movil.presion_oom_inmune", true) {
         out["control_plano"] = proteger_control_plano();
     }
-    if estado.nivel == Nivel::Critico {
+    // MEASURED (2026-12-05, the phone): the guardian only relieved at
+    // `critico` and the phone spent hours in `aviso` (79 % of swap, load 27)
+    // with the engine at 1.6 GB.  In `aviso` the engine is stopped too.
+    let parar_en_aviso = crate::effective_config::bool_de("movil.presion_parar_motor_aviso", true);
+    if estado.nivel == Nivel::Critico || (estado.nivel == Nivel::Aviso && parar_en_aviso) {
         if crate::effective_config::bool_de("movil.presion_parar_motor", true) {
             out["alivio"] = aliviar();
         }
@@ -687,19 +763,23 @@ mod tests {
             aviso_kb: 1_500_000,
             critico_kb: 700_000,
             swap_minimo_kb: 300_000,
+            swap_usado_aviso_pct: 60,
+            swap_usado_critico_pct: 85,
+            carga_aviso: 12.0,
+            carga_critico: 30.0,
         }
     }
 
     #[test]
     fn con_memoria_de_sobra_el_nivel_es_normal() {
-        let (n, _) = clasificar(2_900_000, 2_000_000, 4_194_300, u());
+        let (n, _) = clasificar(2_900_000, 2_000_000, 4_194_300, 0.0, u());
         assert_eq!(n, Nivel::Normal);
         assert!(n.permite_pesado());
     }
 
     #[test]
     fn con_poca_memoria_el_nivel_es_de_aviso_y_no_admite_trabajo_pesado() {
-        let (n, m) = clasificar(1_000_000, 2_000_000, 4_194_300, u());
+        let (n, m) = clasificar(1_000_000, 2_000_000, 4_194_300, 0.0, u());
         assert_eq!(n, Nivel::Aviso);
         assert!(!n.permite_pesado());
         assert!(m.contains("warning level"), "{}", m);
@@ -709,28 +789,58 @@ mod tests {
     fn el_swap_agotado_es_critico_aunque_la_ram_de_sobra() {
         // MEASURED (2026-12-05): 148 MB of RAM and 35 MB of swap: the OOM
         // killer took the tunnel and the daemon.
-        let (n, _) = clasificar(900_000, 35_000, 4_194_300, u());
+        let (n, _) = clasificar(900_000, 35_000, 4_194_300, 0.0, u());
         assert_eq!(n, Nivel::Critico);
     }
 
     #[test]
     fn la_ram_critica_manda_sobre_el_swap() {
-        let (n, m) = clasificar(148_000, 2_000_000, 4_194_300, u());
+        let (n, m) = clasificar(148_000, 2_000_000, 4_194_300, 0.0, u());
         assert_eq!(n, Nivel::Critico);
         assert!(m.contains("critical level"), "{}", m);
     }
 
     #[test]
     fn sin_swap_no_se_mira_el_swap() {
-        let (n, _) = clasificar(2_000_000, -1, 0, u());
+        let (n, _) = clasificar(2_000_000, -1, 0, 0.0, u());
         assert_eq!(n, Nivel::Normal);
     }
 
     #[test]
     fn sin_lectura_de_memoria_no_se_inventa_una_presion() {
-        let (n, m) = clasificar(-1, -1, -1, u());
+        let (n, m) = clasificar(-1, -1, -1, 0.0, u());
         assert_eq!(n, Nivel::Normal);
         assert!(m.contains("could not be read"), "{}", m);
+    }
+
+    /// MEASURED (2026-12-05, the phone): 79 % of the swap in use, 4 GB
+    /// "available", load 27: the guardian said `normal` and the phone did not
+    /// answer for hours.
+    #[test]
+    fn el_swap_muy_usado_es_aviso_aunque_haya_ram_de_sobra() {
+        let (n, m) = clasificar(4_050_000, 901_080, 4_194_300, 0.0, u());
+        assert_eq!(n, Nivel::Aviso);
+        assert!(m.contains("swap"), "{}", m);
+    }
+
+    #[test]
+    fn el_swap_casi_lleno_es_critico() {
+        let (n, m) = clasificar(4_050_000, 300_000, 4_194_300, 0.0, u());
+        assert_eq!(n, Nivel::Critico);
+        assert!(m.contains("thrashing"), "{}", m);
+    }
+
+    #[test]
+    fn la_carga_alta_es_aviso() {
+        let (n, m) = clasificar(4_050_000, 3_000_000, 4_194_300, 27.0, u());
+        assert_eq!(n, Nivel::Aviso);
+        assert!(m.contains("load"), "{}", m);
+    }
+
+    #[test]
+    fn la_carga_extrema_es_critica() {
+        let (n, _) = clasificar(4_050_000, 3_000_000, 4_194_300, 43.0, u());
+        assert_eq!(n, Nivel::Critico);
     }
 
     #[test]
