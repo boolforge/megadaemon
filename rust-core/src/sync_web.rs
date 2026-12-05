@@ -1421,6 +1421,138 @@ pub fn parse_export(text: &str, format: &str) -> Vec<Value> {
     }
 }
 
+/// The export of Signal/Molly (`main.jsonl`: one JSON per line).
+///
+/// MEASURED (2026-12-05, the phone of the owner): the app exports ONE chat as
+/// a directory `signal-export-<date>/` with `main.jsonl`, `metadata.json`
+/// and `files/` (the attachments).  The lines are the header (`version`,
+/// `backupTimeMs`), the `account`, one `recipient` per contact (with its
+/// `contact.e164` and the name of its profile), one `chat` per conversation
+/// and one `chatItem` per message (`standardMessage.text.body`, `dateSent`
+/// in milliseconds, `outgoing` when the owner wrote it).
+///
+/// The text is NEVER invented: an item without a body is skipped and a chat
+/// without messages does not appear.  The phone of the peer travels as
+/// `peer_phone`, so the name of the agenda is resolved when it is read.
+pub fn parse_signal_export(text: &str) -> Vec<Value> {
+    use std::collections::BTreeMap;
+    let mut contactos: BTreeMap<String, (String, String)> = BTreeMap::new();
+    let mut chats: Vec<(String, String)> = Vec::new();
+    let mut items: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+    for linea in text.lines() {
+        let linea = linea.trim();
+        if linea.is_empty() {
+            continue;
+        }
+        let Ok(v) = serde_json::from_str::<Value>(linea) else {
+            continue;
+        };
+        if let Some(r) = v.get("recipient") {
+            let id = r.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            if id.is_empty() {
+                continue;
+            }
+            let contacto = r.get("contact");
+            let e164 = contacto
+                .and_then(|c| c.get("e164"))
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
+            let nombre = contacto
+                .map(|c| {
+                    let g = c
+                        .get("profileGivenName")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("");
+                    let f = c
+                        .get("profileFamilyName")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("");
+                    format!("{g} {f}").trim().to_string()
+                })
+                .unwrap_or_default();
+            contactos.insert(id, (nombre, e164));
+        } else if let Some(c) = v.get("chat") {
+            let id = c.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let rid = c
+                .get("recipientId")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
+            if !id.is_empty() {
+                chats.push((id, rid));
+            }
+        } else if let Some(it) = v.get("chatItem") {
+            let chat = it
+                .get("chatId")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
+            let cuerpo = it
+                .get("standardMessage")
+                .and_then(|m| m.get("text"))
+                .and_then(|t| t.get("body"))
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            if chat.is_empty() || cuerpo.is_empty() {
+                continue;
+            }
+            let ts = it
+                .get("dateSent")
+                .and_then(|x| x.as_str())
+                .and_then(|s| s.parse::<i64>().ok())
+                .map(|ms| ms / 1000)
+                .unwrap_or(0);
+            let autor = if it.get("outgoing").is_some() {
+                "user"
+            } else {
+                "peer"
+            };
+            items.entry(chat).or_default().push(json!({
+                "role": autor,
+                "content": cuerpo,
+                "ts": ts,
+            }));
+        }
+    }
+    let mut out = Vec::new();
+    for (chat, rid) in chats {
+        let Some(mensajes) = items.get(&chat) else {
+            continue;
+        };
+        if mensajes.is_empty() {
+            continue;
+        }
+        let (nombre, e164) = contactos.get(&rid).cloned().unwrap_or_default();
+        let titulo = if !nombre.is_empty() {
+            nombre
+        } else if !e164.is_empty() {
+            e164.clone()
+        } else {
+            format!("chat {chat}")
+        };
+        let actualizado = mensajes
+            .iter()
+            .filter_map(|m| m.get("ts").and_then(|x| x.as_i64()))
+            .max()
+            .unwrap_or(0);
+        out.push(json!({
+            "service": "signal",
+            "id": format!("export-{chat}"),
+            "title": titulo,
+            "updated_at": actualizado,
+            "messages": mensajes,
+            "peer_phone": e164,
+            "origin": "export",
+            "hub_source": "exports",
+            "note": "Signal/Molly export (main.jsonl)",
+        }));
+    }
+    out
+}
+
 /// Ingesta un fichero de exportación desde el dispositivo.
 pub fn ingest_export(path: &str) -> Value {
     if !path.starts_with('/') || path.contains("..") {

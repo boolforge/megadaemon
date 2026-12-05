@@ -653,6 +653,35 @@ fn collect_exports(max: usize) -> SourceResult {
             if convs.len() >= max {
                 break;
             }
+            // MEASURED (2026-12-05, the phone of the owner): the export of
+            // Signal/Molly is a DIRECTORY with `main.jsonl` (one JSON per
+            // line) and `files/` (the attachments); the other exports are
+            // single `.json` files.
+            if path.is_dir() {
+                let main = path.join("main.jsonl");
+                if !main.is_file() {
+                    continue;
+                }
+                let nombre = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                let Ok(text) = read_text_capped(&main, max_export_bytes()) else {
+                    notes.push(format!("{nombre}: it could not be read"));
+                    continue;
+                };
+                let docs = crate::sync_web::parse_signal_export(&text);
+                let leidas = docs.len();
+                for c in docs {
+                    if let Some(hc) = from_search_doc(&c, "exports") {
+                        convs.push(hc);
+                    }
+                }
+                notes.push(format!(
+                    "{nombre}: Signal/Molly export, {leidas} conversation(s)"
+                ));
+                continue;
+            }
             if path.extension().and_then(|e| e.to_str()) != Some("json") {
                 continue;
             }
@@ -1628,6 +1657,49 @@ mod tests {
                 },
             ],
         }
+    }
+
+    #[test]
+    #[test]
+    fn el_export_de_signal_se_lee_como_conversacion() {
+        // MEASURED (2026-12-05, the phone of the owner): the export of
+        // Signal/Molly is `main.jsonl`, one JSON per line.
+        let texto = concat!(
+            r#"{"version":"1","backupTimeMs":"1796424955748"}"#,
+            "\n",
+            r#"{"recipient":{"id":"2","self":{"avatarColor":"A180"}}}"#,
+            "\n",
+            r#"{"recipient":{"id":"12","contact":{"e164":"34600000000","profileGivenName":"Ana","profileFamilyName":"Paz"}}}"#,
+            "\n",
+            r#"{"chat":{"id":"2","recipientId":"12","expireTimerVersion":1}}"#,
+            "\n",
+            r#"{"chatItem":{"chatId":"2","authorId":"2","dateSent":"1794343648868","outgoing":{},"standardMessage":{"text":{"body":"hola"}}}}"#,
+            "\n",
+            r#"{"chatItem":{"chatId":"2","authorId":"12","dateSent":"1794344064760","incoming":{},"standardMessage":{"text":{"body":"yo ya estoy"}}}}"#,
+            "\n",
+            r#"{"chatItem":{"chatId":"2","authorId":"12","dateSent":"1794344064761","incoming":{},"standardMessage":{"text":{}}}}"#,
+            "\n",
+        );
+        let docs = crate::sync_web::parse_signal_export(texto);
+        assert_eq!(docs.len(), 1, "one chat with messages");
+        let d = &docs[0];
+        assert_eq!(d["service"], "signal");
+        assert_eq!(d["id"], "export-2");
+        assert_eq!(d["title"], "Ana Paz");
+        assert_eq!(d["peer_phone"], "34600000000");
+        let msgs = d["messages"].as_array().expect("messages");
+        assert_eq!(msgs.len(), 2, "the item without a body is skipped");
+        assert_eq!(msgs[0]["role"], "user");
+        assert_eq!(msgs[0]["content"], "hola");
+        assert_eq!(msgs[0]["ts"], 1_794_343_648);
+        assert_eq!(msgs[1]["role"], "peer");
+    }
+
+    #[test]
+    fn el_export_de_signal_no_inventa_conversaciones() {
+        // A chat without messages does not appear.
+        let texto = r#"{"chat":{"id":"7","recipientId":"9"}}"#;
+        assert!(crate::sync_web::parse_signal_export(texto).is_empty());
     }
 
     #[test]
