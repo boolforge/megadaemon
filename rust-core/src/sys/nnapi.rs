@@ -96,6 +96,17 @@ pub const QUANT8_OFFSET_BINARY_ZP: i32 = 128;
 /// Ruta de la librería NDK de NNAPI (API pública, existe desde API 27).
 pub const NNAPI_LIB_PATH: &str = "/system/lib64/libneuralnetworks.so";
 
+/// Las rutas donde puede estar `libneuralnetworks.so`, en orden de intento.
+///
+/// MEASURED (2026-12-05): en Android 14 vive en el APEX de Neural Networks;
+/// la ruta clásica de `/system/lib64` ya no existe en el dispositivo.
+pub const NNAPI_LIB_PATHS: &[&str] = &[
+    "/apex/com.android.neuralnetworks/lib64/libneuralnetworks.so",
+    "/system/lib64/libneuralnetworks.so",
+    "/system/lib/libneuralnetworks.so",
+    "/apex/com.android.neuralnetworks/lib/libneuralnetworks.so",
+];
+
 // ─────────────────────────────────────────────────────────────────────────────
 // FFI
 // ─────────────────────────────────────────────────────────────────────────────
@@ -228,8 +239,20 @@ impl NnapiApi {
     /// Carga `libneuralnetworks.so` y resuelve los símbolos requeridos.
     /// Devuelve `None` si la librería no existe (p. ej. en Linux) o si falta
     /// algún símbolo (API más nueva de lo esperado).
+    ///
+    /// MEASURED (2026-12-05, el móvil del jefe): en Android 14 la librería NO
+    /// está en `/system/lib64/` sino en el APEX
+    /// `/apex/com.android.neuralnetworks/lib64/`.  Con sólo la ruta clásica el
+    /// daemon decía «sin ruta NNAPI en este dispositivo» y la visión iba por
+    /// CPU (5,78 ms) mientras la NPU (`eden-drv`, EdenDriver 1.3) estaba
+    /// disponible y el HAL corriendo.
     pub fn open() -> Option<NnapiApi> {
-        Self::open_path(NNAPI_LIB_PATH)
+        for ruta in NNAPI_LIB_PATHS {
+            if let Some(api) = Self::open_path(ruta) {
+                return Some(api);
+            }
+        }
+        None
     }
 
     pub fn open_path(path: &str) -> Option<NnapiApi> {
@@ -1327,7 +1350,7 @@ pub fn analyze_edges(luma: &[u8], w: u32, h: u32) -> (EdgeResult, ExecInfo) {
         device_type: 0,
         device_type_label: "CPU".into(),
         nnapi_version: String::new(),
-        fallback_reason: format!("libneuralnetworks.so no disponible en {}", NNAPI_LIB_PATH),
+        fallback_reason: format!("libneuralnetworks.so no disponible en ninguna de {:?}", NNAPI_LIB_PATHS),
         latency_ms: 0.0,
         executed_on_hardware: false,
         nnapi_present: false,
@@ -1427,7 +1450,7 @@ pub fn probe() -> ExecInfo {
             device_type: 0,
             device_type_label: "CPU".into(),
             nnapi_version: String::new(),
-            fallback_reason: format!("libneuralnetworks.so no disponible en {}", NNAPI_LIB_PATH),
+            fallback_reason: format!("libneuralnetworks.so no disponible en ninguna de {:?}", NNAPI_LIB_PATHS),
             latency_ms: 0.0,
             executed_on_hardware: false,
             nnapi_present: false,
@@ -1568,7 +1591,7 @@ pub fn bench(luma: &[u8], w: u32, h: u32, iterations: u32) -> BenchResult {
             Err(e) => fallback = format!("NNAPI no utilizable: {}", e),
         }
     } else {
-        fallback = format!("libneuralnetworks.so no disponible en {}", NNAPI_LIB_PATH);
+        fallback = format!("libneuralnetworks.so no disponible en ninguna de {:?}", NNAPI_LIB_PATHS);
     }
 
     let cpu_timings = summarize(&cpu_ms);
