@@ -89,6 +89,11 @@ pub use ffi::{set_affinity_cores, DynLib};
 /// contra el ABI del proceso objetivo).  La API de arriba es 100 % segura.
 pub mod proc;
 
+/// **Recolector de zombis** del propio proceso (sólo `waitpid` con pid
+/// concreto y `WNOHANG`; nunca `waitpid(-1)`, que robaría el estado de
+/// salida a un `wait` en vuelo).
+pub mod reaper;
+
 /// **Semántica de ficheros del crate**: `O_EXCL`/`O_NOFOLLOW`/`O_CLOEXEC`,
 /// modo 0600, escritura atómica y errores tipados.
 ///

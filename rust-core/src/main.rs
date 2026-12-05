@@ -102,6 +102,9 @@ fn main() {
     // from the first instruction: it is the only thing that can bring the
     // phone back.
     megadaemon_core::presion::proteger_control_plano();
+    // MEASURED (2026-12-05, el móvil): al arrancar no hay hijos en vuelo, así
+    // que se recogen TODOS los zombis que quedaron de la vida anterior.
+    let _ = megadaemon_core::sys::reaper::recolectar_zombis(0);
     let args: Vec<String> = env::args().collect();
     if args.len() < 2 {
         print_usage();

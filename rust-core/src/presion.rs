@@ -677,6 +677,13 @@ pub fn tick() -> Value {
     }
     let estado = medir();
     let mut out = estado.to_json();
+    // MEASURED (2026-12-05): el daemon dejaba zombis; el guardián los recoge
+    // en cada ciclo (sólo los que llevan más de 5 min: un hijo en vuelo nunca
+    // se toca).
+    let recogidos = crate::sys::reaper::recolectar_zombis(300);
+    if recogidos > 0 {
+        out["zombis_recogidos"] = json!(recogidos);
+    }
     if crate::effective_config::bool_de("movil.presion_oom_inmune", true) {
         out["control_plano"] = proteger_control_plano();
     }

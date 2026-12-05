@@ -1333,6 +1333,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         // The plan of the owner: what is missing for every account of
         // every service and the exact step to click.
         "presion_estado" => Some(crate::presion::tool_estado()),
+        "memoria_diagnostico" => Some(crate::memoria_diagnostico::informe()),
         "trabajo_pesado" => Some(crate::presion::trabajo_pesado(&s("accion"), &s("nombre"))),
         "accounts_prepare" => {
             let svc = s("service");
