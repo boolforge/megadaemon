@@ -1470,12 +1470,25 @@ pub fn arrancar_motor_local(cfg: &Config, bin: &Path, modelo: &Path) -> Result<i
         );
     }
     let log = cfg.prefix.join("llama.log");
-    let mut cmd = std::process::Command::new(bin);
     // MEASURED (2026-12-05, the phone SM-G998B): the shape of the engine is
     // the PLAN of the policy for the state of THIS phone (the backend, the
     // layers of the GPU, the threads, the context and the KV cache), not a
     // constant: the phone was at 66 C with the engine busy.
     let plan = super::motor_local::plan_del_motor(modelo);
+    // MEASURED (2026-12-05, the Mali-G78 of the phone): with layers on the GPU
+    // the daemon launches the REAL binary with its own environment: the
+    // wrapper of the app overwrites LD_LIBRARY_PATH and the driver of the GPU
+    // needs the system libbinder_ndk.so and the ICD of Mesa PanVK.
+    let gpu = if plan.capas_gpu > 0 {
+        super::motor_local::entorno_gpu(bin)
+    } else {
+        None
+    };
+    let bin_efectivo = gpu
+        .as_ref()
+        .map(|g| g.binario.clone())
+        .unwrap_or_else(|| bin.to_path_buf());
+    let mut cmd = std::process::Command::new(bin_efectivo);
     for a in super::motor_local::argumentos_del_plan(super::motor_local::PUERTO_LLM_LOCAL, &plan) {
         if a == "MODELO" {
             cmd.arg(modelo);
@@ -1485,7 +1498,17 @@ pub fn arrancar_motor_local(cfg: &Config, bin: &Path, modelo: &Path) -> Result<i
     }
     cmd.env_clear();
     cmd.env("PATH", "/system/bin:/system/xbin");
-    cmd.env("LD_LIBRARY_PATH", "/system/lib64:/vendor/lib64");
+    match &gpu {
+        Some(g) => {
+            cmd.env("PREFIX", &g.prefijo);
+            cmd.env("LD_LIBRARY_PATH", &g.ld_library_path);
+            cmd.env("VK_ICD_FILENAMES", &g.icd);
+            cmd.env("MESA_SHADER_CACHE_DIR", &g.cache);
+        }
+        None => {
+            cmd.env("LD_LIBRARY_PATH", "/system/lib64:/vendor/lib64");
+        }
+    }
     cmd.stdin(std::process::Stdio::null());
     if let Some(f) = abrir_log(&log) {
         cmd.stdout(std::process::Stdio::from(f));

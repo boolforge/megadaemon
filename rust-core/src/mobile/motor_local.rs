@@ -204,6 +204,82 @@ pub fn resolver_binario_en(candidatos: &[&str]) -> Option<PathBuf> {
     None
 }
 
+/// The directory of the GPU of the phone: the driver of Mesa PanVK, its ICD
+/// and the shim that the load of the driver needs.
+pub fn dir_gpu() -> PathBuf {
+    PathBuf::from(crate::effective_config::string_de(
+        "movil.motor_local_gpu_dir",
+        "/data/adb/megadaemon/gpu",
+    ))
+}
+
+/// The environment of the engine when it offloads layers to the GPU.
+pub struct EntornoGpu {
+    /// The REAL binary (the wrapper of the app overwrites the environment).
+    pub binario: PathBuf,
+    /// The `LD_LIBRARY_PATH` that makes the driver load.
+    pub ld_library_path: String,
+    /// The ICD of Mesa PanVK (`VK_ICD_FILENAMES`).
+    pub icd: String,
+    /// The cache of shaders of Mesa (a writable directory).
+    pub cache: String,
+    /// The prefix of the app (its binaries and libraries).
+    pub prefijo: String,
+}
+
+/// The environment of the engine with the GPU of the phone, if there is one.
+///
+/// MEASURED (2026-12-05, the phone SM-G998B, Mali-G78): the engine CAN use the
+/// GPU through Mesa PanVK (Vulkan 1.3) — `--list-devices` prints
+/// `Vulkan0: Mali-G78 MC14 (3525 MiB)` — but two things have to be true:
+///
+/// * `VK_ICD_FILENAMES` has to point at the ICD of PanVK: the vendor blob
+///   does NOT export the ICD interface (`vk_icdGetInstanceProcAddr`) and the
+///   Android HAL is not reachable from the namespace of the app;
+/// * `LD_LIBRARY_PATH` has to start with a directory that has the SYSTEM
+///   `libbinder_ndk.so`: the app ships a stub with that name that shadows the
+///   real one and breaks the load of the driver.
+///
+/// And the wrapper of the app (`runtime/bin/llama-server`) exports its own
+/// `LD_LIBRARY_PATH`, so the environment of the daemon does NOT reach the
+/// engine: with the GPU the daemon launches the REAL binary with this
+/// environment.  Without the ICD (or with the plan on CPU) it returns `None`.
+pub fn entorno_gpu(bin: &Path) -> Option<EntornoGpu> {
+    entorno_gpu_en(&dir_gpu(), bin)
+}
+
+/// The same with the directory given (to test it).
+pub fn entorno_gpu_en(dir: &Path, bin: &Path) -> Option<EntornoGpu> {
+    let dir = dir.to_path_buf();
+    let icd = dir.join("panvk_icd.json");
+    if !icd.exists() {
+        return None;
+    }
+    let lib = dir.join("lib");
+    std::fs::create_dir_all(&lib).ok()?;
+    let shim = lib.join("libbinder_ndk.so");
+    if !shim.exists() {
+        // A COPY (not a symlink): the linker refuses a path that resolves
+        // outside the namespace of the app.
+        std::fs::copy("/system/lib64/libbinder_ndk.so", &shim).ok()?;
+    }
+    let cache = dir.join("mesa-cache");
+    let _ = std::fs::create_dir_all(&cache);
+    let prefijo = "/data/data/com.agy/files/usr".to_string();
+    let real = if bin.ends_with("runtime/bin/llama-server") {
+        PathBuf::from(format!("{prefijo}/bin/llama-server"))
+    } else {
+        bin.to_path_buf()
+    };
+    Some(EntornoGpu {
+        binario: real,
+        ld_library_path: format!("{}:{prefijo}/lib", lib.display()),
+        icd: icd.display().to_string(),
+        cache: cache.display().to_string(),
+        prefijo,
+    })
+}
+
 /// El modelo local, si existe.
 ///
 /// Se prefiere el modelo por defecto (0,5 B) y, si no esta, el primer
@@ -576,6 +652,15 @@ mod tests {
         let linea = argumentos_del_plan(8081, &plan).join(" ");
         assert!(linea.contains("-ngl 14"), "{}", linea);
         assert!(!linea.contains("--flash-attn"), "{}", linea);
+    }
+
+    #[test]
+    fn sin_icd_no_hay_entorno_de_gpu() {
+        // MEASURED (2026-12-05): without the ICD of PanVK the daemon does not
+        // touch the binary of the engine (it stays on the wrapper of the app).
+        let dir = std::env::temp_dir().join("md-gpu-inexistente");
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(entorno_gpu_en(&dir, Path::new("/x/llama-server")).is_none());
     }
 
     #[test]
