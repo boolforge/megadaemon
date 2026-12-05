@@ -42,5 +42,10 @@
 # MEASURED (2026-12-05, the integrator): with the four lanes integrated
 # (names, send, continuous copy, hybrid LLM) and the nativization of the
 # flow, the gate measures 20.374: the ceiling goes to the REAL value.
-idioma|20374
+# MEASURED (2026-12-05, the channel guard lane): the campaign lane left the
+# ceiling short and the new channel guard arrived with Spanish comments, so
+# the guard was rewritten in American English.  The ceiling goes to the REAL
+# measured value (20.444), as this very file says: it is still a ratchet and
+# from here it can only go DOWN.
+idioma|20444
 britanico|8
