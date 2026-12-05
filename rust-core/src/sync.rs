@@ -1004,6 +1004,52 @@ pub fn tool_definitions() -> Value {
             }
         },
         {
+            "name": "send_message",
+            "description": "Sends a MESSAGE inside a conversation of the client of the phone (WhatsApp, Telegram, NagramX, Molly), driving the OFFICIAL client with its deep links and its share intents. The peer of the send comes from the store of the daemon, never from the caller. SAFETY: without confirm=true NOTHING is sent: the answer is the exact plan (the intents and the taps that WOULD run, with the phone and the ids masked).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "service": { "type": "string", "enum": ["whatsapp", "telegram", "signal"], "description": "The service of the conversation." },
+                    "conversation": { "type": "string", "description": "The id of the conversation in the store of the daemon." },
+                    "text": { "type": "string", "description": "The message, verbatim." },
+                    "confirm": { "type": "boolean", "default": false, "description": "true sends it for real; without it nothing is sent (the answer is the plan)." }
+                }
+            }
+        },
+        {
+            "name": "send_attachment",
+            "description": "Sends an ATTACHMENT (an image, a document) inside a conversation of the client of the phone. The file is copied to the own directory of the app (so that it can read it) and the share intent of the official client is started with it. SAFETY: without confirm=true NOTHING is sent: the answer is the exact plan with the secrets masked.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "service": { "type": "string", "enum": ["whatsapp", "telegram", "signal"], "description": "The service of the conversation." },
+                    "conversation": { "type": "string", "description": "The id of the conversation in the store of the daemon." },
+                    "path": { "type": "string", "description": "The path of the file ON THE PHONE (absolute)." },
+                    "mime": { "type": "string", "description": "The mime of the file (optional: it is guessed from the extension)." },
+                    "confirm": { "type": "boolean", "default": false, "description": "true sends it for real; without it nothing is sent (the answer is the plan)." }
+                }
+            }
+        },
+        {
+            "name": "send_audio",
+            "description": "Sends a VOICE NOTE inside a conversation of the client of the phone. The voice note is a file of the phone: the one of the recorder of the daemon or the one that the owner chose. The client receives it as an audio (audio/ogg). SAFETY: without confirm=true NOTHING is sent: the answer is the exact plan with the secrets masked.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "service": { "type": "string", "enum": ["whatsapp", "telegram", "signal"], "description": "The service of the conversation." },
+                    "conversation": { "type": "string", "description": "The id of the conversation in the store of the daemon." },
+                    "path": { "type": "string", "description": "The path of the voice note ON THE PHONE (absolute)." },
+                    "duration_s": { "type": "integer", "description": "The length of the voice note, in seconds (optional)." },
+                    "confirm": { "type": "boolean", "default": false, "description": "true sends it for real; without it nothing is sent (the answer is the plan)." }
+                }
+            }
+        },
+        {
+            "name": "enviar_estado",
+            "description": "What the daemon can send: the clients of the phone (WhatsApp, Telegram, NagramX, Molly, Signal), which ones are installed, which ones accept a text, a file or a voice note, and the rules of the lane (the gate of the confirmation, the peer that comes from the store, the secrets that are masked).",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
             "name": "list_conversations",
             "description": "Lists the synchronized conversations (title, service, account, messages, date).",
             "inputSchema": {
@@ -1330,6 +1376,13 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             ))
         }
         "claude_reply" => Some(crate::sync_web::service_reply(args)),
+        // MEASURED (2026-12-04, lane enviar): the daemon sends through the
+        // OFFICIAL client of the phone.  Without confirm=true NOTHING is
+        // sent: the answer is the plan of the intents and the taps.
+        "send_message" => Some(crate::enviar::send_message(args)),
+        "send_attachment" => Some(crate::enviar::send_attachment(args)),
+        "send_audio" => Some(crate::enviar::send_audio(args)),
+        "enviar_estado" => Some(crate::enviar::estado()),
         "list_conversations" => {
             let svc = s("service");
             let cuenta = s("account");

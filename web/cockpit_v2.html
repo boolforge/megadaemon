@@ -1232,6 +1232,31 @@
             <div id="conv-reply-request"></div>
             <div id="conv-reply-answer"></div>
           </div>
+          <!-- MEASURED (2026-12-04, lane enviar): the daemon sends
+               messages, attachments and voice notes through the OFFICIAL
+               client of the phone (its deep links and its share intents).
+               The box only shows for the services that can send and the
+               first step ALWAYS shows the plan: nothing leaves the phone
+               until the user confirms it. -->
+          <div class="conv-reply" id="conv-enviar" hidden>
+            <div class="field">
+              <label class="field__label" for="conv-enviar-text">Send in this conversation</label>
+              <textarea class="textarea" id="conv-enviar-text" rows="3" placeholder="write to the client of the phone…"></textarea>
+            </div>
+            <div class="field">
+              <label class="field__label" for="conv-enviar-path">File or voice note (the path on the phone)</label>
+              <input class="input" id="conv-enviar-path" type="text" placeholder="/storage/emulated/0/Download/photo.png">
+            </div>
+            <div class="btn-row">
+              <button class="btn btn--sm" id="conv-enviar-mensaje">Send</button>
+              <button class="btn btn--sm" id="conv-enviar-adjuntar">Attach</button>
+              <button class="btn btn--sm" id="conv-enviar-voz">Voice note</button>
+              <button class="btn btn--sm btn--primary" id="conv-enviar-enviar" disabled>Send it</button>
+            </div>
+            <div class="small muted mt-1" id="conv-enviar-note">Nothing is sent until you confirm it: the first step shows the exact intents and the taps.</div>
+            <div id="conv-enviar-plan"></div>
+            <div id="conv-enviar-answer"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -2885,6 +2910,7 @@ function convPintarHilo(c) {
   det.innerHTML = html;
   det.scrollTop = det.scrollHeight;
   convReplyEstado(c);
+  convEnviarMostrar(c);
 }
 
 /* One attachment of a message: the image, the audio, the file and the
@@ -3071,6 +3097,195 @@ async function convReplySend() {
   }
 }
 
+/* The box of the send: the daemon sends through the OFFICIAL client of
+   the phone (MEASURED 2026-12-04, lane enviar).  It only shows for the
+   services that can send (the daemon says which ones) and it ALWAYS asks
+   before sending anything: the three buttons choose WHAT is sent and the
+   fourth one confirms it. */
+const convEnviarEstado = { servicios: [], clientes: [], plan: null, tipo: "" };
+
+/* What the daemon can send (the clients that are installed and the rules). */
+async function convEnviarCargar() {
+  try {
+    const r = await apiCall("/api/v2/enviar/estado", function () {
+      return fetch("/api/v2/enviar/estado", { headers: authHeaders({}) });
+    });
+    if (r && r.ok !== false) {
+      convEnviarEstado.servicios = r.services || [];
+      convEnviarEstado.clientes = r.clients || [];
+    }
+  } catch (e) {
+    convEnviarEstado.servicios = [];
+  }
+}
+
+/* Can the service of the conversation that is open receive something? */
+function convEnviarPuede(svc) {
+  return (convEnviarEstado.servicios || []).indexOf(svc) >= 0;
+}
+
+/* Shows or hides the box of the send for the conversation that is open. */
+function convEnviarMostrar(c) {
+  const caja = $("#conv-enviar");
+  if (!caja) return;
+  const svc = (c && c.service) || "";
+  if (!convEnviarPuede(svc)) {
+    caja.hidden = true;
+    convEnviarEstado.plan = null;
+    convEnviarEstado.tipo = "";
+    return;
+  }
+  caja.hidden = false;
+  convEnviarEstado.plan = null;
+  convEnviarEstado.tipo = "";
+  const boton = $("#conv-enviar-enviar");
+  if (boton) boton.disabled = true;
+  const nota = $("#conv-enviar-note");
+  if (nota) nota.textContent = "Nothing is sent until you confirm it: the first step shows the exact intents and the taps.";
+  const plan = $("#conv-enviar-plan");
+  if (plan) plan.innerHTML = "";
+  const ans = $("#conv-enviar-answer");
+  if (ans) ans.innerHTML = "";
+}
+
+/* The route of the send: without confirm=true the daemon only shows what
+   WOULD be sent; with confirm=true it sends it for real. */
+async function convEnviarRuta(tipo, confirm) {
+  const c = convEstado.abierto;
+  if (!c) return null;
+  const cuerpo = { service: c.service, conversation: c.id, confirm: !!confirm };
+  const texto = $("#conv-enviar-text");
+  const ruta = $("#conv-enviar-path");
+  if (tipo === "mensaje") {
+    cuerpo.text = (texto && texto.value || "").trim();
+  } else {
+    cuerpo.path = (ruta && ruta.value || "").trim();
+  }
+  // MEASURED (2026-12-05, the guard of the routes of webui.rs): the route is
+  // built by the guard from the LITERAL of every fetch("..."), so a URL
+  // assembled in JavaScript (`"/api/v2/enviar/" + tipo`) is invisible to it
+  // and the inventory says that nobody calls the three routes.  One literal
+  // call per route, with its method.
+  const cabeceras = authHeaders({ "Content-Type": "application/json" });
+  const datos = JSON.stringify(cuerpo);
+  if (tipo === "mensaje") {
+    return apiCall("/api/v2/enviar/send_message", function () {
+      return fetch("/api/v2/enviar/send_message", {
+        method: "POST",
+        headers: cabeceras,
+        body: datos
+      });
+    });
+  }
+  if (tipo === "adjunto") {
+    return apiCall("/api/v2/enviar/send_attachment", function () {
+      return fetch("/api/v2/enviar/send_attachment", {
+        method: "POST",
+        headers: cabeceras,
+        body: datos
+      });
+    });
+  }
+  return apiCall("/api/v2/enviar/send_audio", function () {
+    return fetch("/api/v2/enviar/send_audio", {
+      method: "POST",
+      headers: cabeceras,
+      body: datos
+    });
+  });
+}
+
+/* Paints the plan that the daemon WOULD run: the intents and the taps. */
+function convEnviarPintarPlan(r) {
+  const caja = $("#conv-enviar-plan");
+  if (!caja) return;
+  const pasos = r && r.plan || [];
+  let html = "<div class='notice'><div class='notice__title'>This is exactly what will be sent</div>";
+  if (r && r.peer) {
+    html += "<div class='small muted'>to " + esc(String(r.peer.phone || r.peer.id || "")) + " with " + esc(String(r.client || "")) + "</div>";
+  }
+  html += "<ol class='small mono'>";
+  pasos.forEach(function (p) {
+    html += "<li>" + esc(String(p.step || ""));
+    if (p.command) html += "<div class='small mono muted'>" + esc(String(p.command)) + "</div>";
+    html += "</li>";
+  });
+  html += "</ol></div>";
+  caja.innerHTML = html;
+}
+
+/* The first step: ask the daemon what it WOULD send. */
+async function convEnviarPreview(tipo) {
+  const nota = $("#conv-enviar-note");
+  const caja = $("#conv-enviar-plan");
+  const boton = $("#conv-enviar-enviar");
+  if (!convEstado.abierto) return;
+  const texto = $("#conv-enviar-text");
+  const ruta = $("#conv-enviar-path");
+  if (tipo === "mensaje" && !(texto && texto.value || "").trim()) {
+    if (nota) nota.textContent = "There is no text to send.";
+    return;
+  }
+  if (tipo !== "mensaje" && !(ruta && ruta.value || "").trim()) {
+    if (nota) nota.textContent = "There is no file to send: write the path on the phone.";
+    return;
+  }
+  if (nota) nota.textContent = "Asking the daemon what it would send…";
+  if (caja) caja.innerHTML = "";
+  if (boton) boton.disabled = true;
+  convEnviarEstado.tipo = tipo;
+  convEnviarEstado.plan = null;
+  try {
+    const r = await convEnviarRuta(tipo, false);
+    if (!r || r.ok === false) {
+      if (nota) nota.textContent = "It could not be prepared: " + String((r && (r.error || r.reason || r.hint)) || "the daemon did not answer");
+      return;
+    }
+    convEnviarEstado.plan = r;
+    convEnviarPintarPlan(r);
+    if (boton) boton.disabled = false;
+    if (nota) nota.textContent = "Nothing has been sent yet. Press Send it to send exactly that.";
+  } catch (e) {
+    if (nota) nota.textContent = "It could not be prepared: " + String(e && e.message || e);
+  }
+}
+
+/* The second step: send it for real. */
+async function convEnviarEnviar() {
+  const nota = $("#conv-enviar-note");
+  const boton = $("#conv-enviar-enviar");
+  const ans = $("#conv-enviar-answer");
+  const tipo = convEnviarEstado.tipo;
+  if (!tipo || !convEstado.abierto) return;
+  if (boton) boton.disabled = true;
+  if (nota) nota.textContent = "Sending…";
+  if (ans) ans.innerHTML = "";
+  try {
+    const r = await convEnviarRuta(tipo, true);
+    if (!r || r.ok === false) {
+      if (ans) {
+        ans.innerHTML = "<div class='empty'><div class='empty__title'>It could not be sent</div>" +
+          "<div class='empty__reason'>" + esc(String((r && (r.reason || r.error || r.hint)) || "the client did not answer")) + "</div></div>";
+      }
+      if (nota) nota.textContent = "Nothing was sent.";
+      return;
+    }
+    convEnviarEstado.plan = null;
+    const caja = $("#conv-enviar-answer");
+    if (caja) {
+      caja.innerHTML = "<div class='notice'><div class='notice__title'>It was sent</div>" +
+        "<div class='small muted'>" + esc(String(r.client || "")) + " · " + esc(String(r.package || "")) + "</div></div>";
+    }
+    const n2 = $("#conv-enviar-note");
+    if (n2) n2.textContent = "Sent. The client of the phone has it now.";
+  } catch (e) {
+    if (ans) {
+      ans.innerHTML = "<div class='empty'><div class='empty__title'>It could not be sent</div>" +
+        "<div class='empty__reason'>" + esc(String(e && e.message || e)) + "</div></div>";
+    }
+    if (nota) nota.textContent = "Nothing was sent.";
+  }
+}
 async function convAgyDetalle(id) {
   const caja = $("#conv-agy");
   if (!caja) return;
@@ -9048,6 +9263,13 @@ function bindEvents() {
   if ($("#gmail-refrescar")) { $("#gmail-refrescar").addEventListener("click", function () { gmailCargarCuentas(); }); }
   if ($("#conv-reply-preview")) { $("#conv-reply-preview").addEventListener("click", function () { convReplyPreview(); }); }
   if ($("#conv-reply-send")) { $("#conv-reply-send").addEventListener("click", function () { convReplySend(); }); }
+  // The lane of the send: the three buttons choose WHAT is sent and the
+  // fourth one confirms it (nothing leaves the phone before that).
+  if ($("#conv-enviar-mensaje")) { $("#conv-enviar-mensaje").addEventListener("click", function () { convEnviarPreview("mensaje"); }); }
+  if ($("#conv-enviar-adjuntar")) { $("#conv-enviar-adjuntar").addEventListener("click", function () { convEnviarPreview("adjunto"); }); }
+  if ($("#conv-enviar-voz")) { $("#conv-enviar-voz").addEventListener("click", function () { convEnviarPreview("voz"); }); }
+  if ($("#conv-enviar-enviar")) { $("#conv-enviar-enviar").addEventListener("click", function () { convEnviarEnviar(); }); }
+  convEnviarCargar();
   if ($("#conv-query")) {
     $("#conv-query").addEventListener("keydown", function (e) {
       if (e.key === "Enter") { e.preventDefault(); convBuscar(); }

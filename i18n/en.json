@@ -107,5 +107,9 @@
   "routes.get.api.v2.tasks.id": "One assigned task: its state, its plan, its result, its artifacts and what it spent.",
   "routes.post.api.v2.tasks.id.cancel": "Cancel an assigned task that is queued, running or waiting for an answer.",
   "routes.post.api.v2.tasks.id.answer": "Answer the question of an assigned task that waits for a decision of the owner: the task goes back to the queue.",
-  "routes.post.api.v2.plan": "The structured plan of a goal: the steps with their acceptance criteria, the risks, the dependencies, the next action and the step that proves the goal."
+  "routes.post.api.v2.plan": "The structured plan of a goal: the steps with their acceptance criteria, the risks, the dependencies, the next action and the step that proves the goal.",
+  "routes.get.api.v2.enviar.estado": "What the daemon can send: the clients of the phone, which ones are installed and the rules of the lane.",
+  "routes.post.api.v2.enviar.send_message": "Sends a message inside a conversation of the client of the phone (without confirm=true it only shows the plan).",
+  "routes.post.api.v2.enviar.send_attachment": "Sends an attachment (an image, a document) inside a conversation of the client of the phone (without confirm=true it only shows the plan).",
+  "routes.post.api.v2.enviar.send_audio": "Sends a voice note inside a conversation of the client of the phone (without confirm=true it only shows the plan)."
 }

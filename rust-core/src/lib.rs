@@ -188,6 +188,10 @@ pub mod compaction_epoch;
 pub mod diff_comparison;
 pub mod mcp_grant;
 pub mod effective_config;
+// MEASURED (2026-12-04, lane enviar): the daemon sends messages,
+// attachments and voice notes from its own interface, driving the OFFICIAL
+// client of the phone with its deep links and its share intents.
+pub mod enviar;
 pub mod context;
 pub mod coordination;
 pub mod credenciales;

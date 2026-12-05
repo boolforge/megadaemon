@@ -213,6 +213,14 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         // a conversation through the own systems of the service.  Without
         // confirm=true this route only shows the request that WOULD be sent.
         ("POST", "/api/v2/conversations/reply"),
+        // MEASURED (2026-12-04, lane enviar): the daemon sends messages,
+        // attachments and voice notes through the OFFICIAL client of the
+        // phone (its deep links and its share intents).  Without
+        // confirm=true nothing is sent: the answer is the plan.
+        ("GET", "/api/v2/enviar/estado"),
+        ("POST", "/api/v2/enviar/send_message"),
+        ("POST", "/api/v2/enviar/send_attachment"),
+        ("POST", "/api/v2/enviar/send_audio"),
         // The lane of Gmail: the mail of EVERY Google account of the owner
         // (one token per account).  MEASURED (2026-12-04, the phone): SEVEN
         // accounts, ONE connected today (the credential of Drive), the other
@@ -264,6 +272,10 @@ pub fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
         ("POST", "/api/v2/tuning/run", t("routes.post.api.v2.tuning.run")),
         ("POST", "/api/v2/tuning/revert", t("routes.post.api.v2.tuning.revert")),
         ("POST", "/api/v2/conversations/reply", t("routes.post.api.v2.conversations.reply")),
+        ("GET", "/api/v2/enviar/estado", t("routes.get.api.v2.enviar.estado")),
+        ("POST", "/api/v2/enviar/send_message", t("routes.post.api.v2.enviar.send_message")),
+        ("POST", "/api/v2/enviar/send_attachment", t("routes.post.api.v2.enviar.send_attachment")),
+        ("POST", "/api/v2/enviar/send_audio", t("routes.post.api.v2.enviar.send_audio")),
         ("GET", "/api/v2/gmail/accounts", t("routes.get.api.v2.gmail.accounts")),
         ("GET", "/api/v2/gmail/messages", t("routes.get.api.v2.gmail.messages")),
         ("GET", "/api/v2/gmail/message", t("routes.get.api.v2.gmail.message")),
@@ -6902,6 +6914,12 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
             // systems of the service.  Without confirm=true the route only
             // shows the request that WOULD be sent: nothing leaves.
             ("POST", "/api/v2/conversations/reply") => crate::sync_web::service_reply(&b),
+            // The lane of the send: the daemon drives the official client
+            // of the phone.  Without confirm=true nothing is sent.
+            ("GET", "/api/v2/enviar/estado") => crate::enviar::estado(),
+            ("POST", "/api/v2/enviar/send_message") => crate::enviar::send_message(&b),
+            ("POST", "/api/v2/enviar/send_attachment") => crate::enviar::send_attachment(&b),
+            ("POST", "/api/v2/enviar/send_audio") => crate::enviar::send_audio(&b),
             // The lane of Gmail: the mail of EVERY Google account of the
             // owner.  Every account has its own token (in the vault of the
             // instance) and the account travels in the query string.

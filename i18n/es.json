@@ -107,5 +107,9 @@
   "routes.get.api.v2.tasks.id": "Un trabajo asignado: su estado, su plan, su resultado, sus artefactos y lo que ha gastado.",
   "routes.post.api.v2.tasks.id.cancel": "Cancela un trabajo asignado que esta en cola, en curso o esperando una respuesta.",
   "routes.post.api.v2.tasks.id.answer": "Responde la pregunta de un trabajo asignado que espera una decision del jefe: el trabajo vuelve a la cola.",
-  "routes.post.api.v2.plan": "El plan estructurado de un objetivo: los pasos con sus criterios de aceptacion, los riesgos, las dependencias, la siguiente accion y el paso que demuestra el objetivo."
+  "routes.post.api.v2.plan": "El plan estructurado de un objetivo: los pasos con sus criterios de aceptacion, los riesgos, las dependencias, la siguiente accion y el paso que demuestra el objetivo.",
+  "routes.get.api.v2.enviar.estado": "Lo que el daemon puede enviar: los clientes del movil, los que estan instalados y las reglas de la via.",
+  "routes.post.api.v2.enviar.send_message": "Envia un mensaje en una conversacion del cliente del movil (sin confirm=true solo muestra el plan).",
+  "routes.post.api.v2.enviar.send_attachment": "Envia un adjunto (una imagen, un documento) en una conversacion del cliente del movil (sin confirm=true solo muestra el plan).",
+  "routes.post.api.v2.enviar.send_audio": "Envia una nota de voz en una conversacion del cliente del movil (sin confirm=true solo muestra el plan)."
 }
