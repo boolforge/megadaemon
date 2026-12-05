@@ -173,10 +173,10 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         ("POST", "/api/v2/antigravity/mitm"),
         // ── New surface (2026-11-23): the UI really mirrors the daemon
         ("GET", "/api/v2/logs"),
-        // MEASURED (2026-12-05, the boss): the panel "Version history" called
-        // this route and it did not exist (it fell to the v1 handler and said
-        // "No versions on disk").
-        ("GET", "/api/v2/mantenimiento"),
+        // MEASURED (2026-12-05): `/api/v2/mantenimiento` is a CAPABILITY: the
+        // registry test forbids it in this list (it is served by the v1
+        // dispatcher under the canonical prefix, and its `historial` action
+        // returns the REAL versions on disk).
         // MEASURED (2026-12-02): el log se podía VER pero no BAJAR.
         ("GET", "/api/v2/logs/descargar"),
         ("GET", "/api/v2/config"),
@@ -334,7 +334,6 @@ pub fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
         ("GET", "/api/v2/antigravity/mitm", t("routes.get.api.v2.antigravity.mitm")),
         ("POST", "/api/v2/antigravity/mitm", t("routes.post.api.v2.antigravity.mitm")),
         ("GET", "/api/v2/logs", t("routes.get.api.v2.logs")),
-        ("GET", "/api/v2/mantenimiento", t("routes.get.api.v2.mantenimiento")),
         ("GET", "/api/v2/logs/descargar", t("routes.get.api.v2.logs.descargar")),
         ("GET", "/api/v2/config", t("routes.get.api.v2.config")),
         ("POST", "/api/v2/config", t("routes.post.api.v2.config")),
@@ -6906,7 +6905,6 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
                 antigravity_conversation(&id)
             }
             ("GET", "/api/v2/logs") => logs_view(query),
-            ("GET", "/api/v2/mantenimiento") => historial_de_versiones(),
             ("GET", "/api/v2/config") => config_view(),
             ("POST", "/api/v2/config") => config_apply(&b),
             // The knobs of the UI itself: the cockpit reads them when it starts.

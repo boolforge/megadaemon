@@ -118,7 +118,12 @@ fn ejecutar(accion: &str, args: &Value, cfg: &crate::mobile::instalador::Config)
         "reiniciar" | "restart" => con_accion("reiniciar", fix::reiniciar(cfg)),
         // MEASURED (2026-12-04, el jefe): "en update y demas, deberia aparecer
         // historial de versiones".  El panel daba tres eslabones y nada mas.
-        "historial" | "history" => auto_update::historial(cfg),
+        // MEASURED (2026-12-05, the boss): the panel "Version history" said
+        // "No versions on disk" with dozens of updates installed: the old
+        // `auto_update::historial` only looked at `<prefix>/versions/*`.  The
+        // real state is the active binary, the previous one, the versions of
+        // the supervisor and the trace of the updater.
+        "historial" | "history" => crate::webui::historial_de_versiones(),
         "comprobar" | "check" => con_accion("comprobar", auto_update::estado(cfg)),
         "actualizar" | "update" => {
             let mut opts = auto_update::Opciones::default();

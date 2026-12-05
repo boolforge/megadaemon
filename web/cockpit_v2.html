@@ -8435,8 +8435,15 @@ async function movilRescate(lineas) {
    eslabones y nada más: ni qué versiones había, ni cuándo se instaló cada
    una, ni qué pasó. */
 async function movilHistorial() {
-  return apiCall("/api/v2/mantenimiento?accion=historial", function () {
-    return fetch("/api/v2/mantenimiento?accion=historial", { cache: "no-store", headers: authHeaders() });
+  /* MEASURED (2026-12-05): /api/v2/mantenimiento is a CAPABILITY (the v1
+     dispatcher serves it under the canonical prefix): the history is the
+     `historial` action of the POST, not a GET with a query. */
+  return apiCall("/api/v2/mantenimiento", function () {
+    return fetch("/api/v2/mantenimiento", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ accion: "historial" })
+    });
   });
 }
 
