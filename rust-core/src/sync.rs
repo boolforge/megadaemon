@@ -812,6 +812,11 @@ pub fn get_conversation(service: &str, id: &str, account: Option<&str>) -> Value
             // each one (an <img> or an <audio> cannot send the headers of
             // the API) and the UI only paints it.
             let mut conv = v.clone();
+            // MEASURED (2026-12-04, the boss): "if they delete something,
+            // keep it safe and let it show that it was deleted".  The
+            // vault knows the contents whose original disappeared: the
+            // thread says so and the copy is still served.
+            let borrados = crate::attachments_vault::borrados();
             if let Some(msgs) = conv["messages"].as_array_mut() {
                 let mut n = 0usize;
                 for m in msgs.iter_mut() {
@@ -821,6 +826,15 @@ pub fn get_conversation(service: &str, id: &str, account: Option<&str>) -> Value
                     for a in lista.iter_mut() {
                         a["local_url"] = json!(crate::attachments::url_firmada(service, id, n));
                         n += 1;
+                        let sha = a["sha256"].as_str().unwrap_or("").trim().to_string();
+                        if sha.is_empty() {
+                            continue;
+                        }
+                        if let Some(b) = borrados.get(&sha) {
+                            a["deleted_at"] = json!(b.at);
+                            a["deleted_source"] = json!(b.origen);
+                            a["kept_in_vault"] = json!(true);
+                        }
                     }
                 }
             }
@@ -1190,6 +1204,32 @@ pub fn tool_definitions() -> Value {
             }
         },
         {
+            "name": "attachments_sync",
+            "description": "Copies CONTINUOUSLY the media of the apps (WhatsApp, every client of Telegram, Signal, Molly and the recordings of the phone) into the vault of the attachments, addressed by its content: the same file is never duplicated and the copy is idempotent. DRY RUN by default: it says what it WOULD copy; with confirm=true it copies (the budget of the run caps the bytes and the files). It also NOTICES the files that disappeared from the device: the copy stays in the vault and the sidecar gets the moment of the deletion and the place where the file was.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "confirm": { "type": "boolean", "default": false, "description": "true copies; without it nothing is copied (dry run)" },
+                    "max_bytes": { "type": "integer", "default": crate::effective_config::u64_de("conversations.attachments_sync_max_bytes", 268435456), "description": "The bytes that this run may write in the vault." },
+                    "max_files": { "type": "integer", "default": crate::effective_config::u64_de("conversations.attachments_sync_max_files", 500), "description": "The files that this run may write in the vault." },
+                    "include_recordings": { "type": "boolean", "default": true, "description": "Also copy the recordings of the phone." },
+                    "detect_deleted": { "type": "boolean", "default": true, "description": "Notice the files that disappeared from the device." }
+                }
+            }
+        },
+        {
+            "name": "attachments_deleted",
+            "description": "Lists the attachments whose ORIGINAL was deleted from the device (the app cleaned it, the owner deleted it or the chat was emptied). The copy stays in the vault: MegaDaemon keeps it and the thread of the conversation says so.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "limit": { "type": "integer", "default": 50, "maximum": 500 },
+                    "service": { "type": "string", "description": "Only the deletions of this service." },
+                    "conversation": { "type": "string", "description": "Only the deletions of this conversation." }
+                }
+            }
+        },
+        {
             "name": "import_conversations",
             "description": "Imports the conversations of every source the daemon can reach into the conversation store, so the search finds them and the digest reads them. Idempotent: importing twice does not duplicate anything. The sources that need the network are only used when they are asked for by name.",
             "inputSchema": {
@@ -1283,6 +1323,8 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             let id = if s("id").is_empty() { s("conversation") } else { s("id") };
             Some(crate::attachments::boveda(&s("service"), &id))
         }
+        "attachments_sync" => Some(crate::attachments_sync::tool(args)),
+        "attachments_deleted" => Some(crate::attachments_sync::tool_borrados(args)),
         "whatsapp_estado" => Some(crate::whatsapp_extract::estado()),
         "whatsapp_sync" => Some(crate::whatsapp_extract::extraer(if n("max_messages") == 0 {
             crate::whatsapp_extract::NEWEST_PER_CHAT

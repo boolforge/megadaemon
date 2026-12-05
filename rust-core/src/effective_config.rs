@@ -2382,6 +2382,28 @@ crate::seccion_knobs! {
         /// the store).  The tool transcribe_audios does it when it is asked
         /// for it.
         transcribe_recordings: bool = false;
+        /// MEASURED (2026-12-04, the boss): "keep copying the files and if
+        /// they delete something, keep it safe and let it show that it was
+        /// deleted".  The copy of the media of the apps into the vault is
+        /// CONTINUOUS: it runs from the cycle of the daemon.  The knob is
+        /// the switch of the automatic part.
+        attachments_sync_enabled: bool = true;
+        /// The minutes between two automatic copies (0 = every cycle).
+        attachments_sync_min: u64 = 30, rango 0..=1440, por motor;
+        /// The bytes that ONE automatic copy may write in the vault.
+        ///
+        /// MEASURED (2026-12-04, the phone): the media of WhatsApp is
+        /// 6.2 GB and the phone has 31 GB free: a copy without a cap would
+        /// fill the state directory in a few runs.
+        attachments_sync_max_bytes: u64 = 268435456, rango 0..=1073741824, por motor;
+        /// The files that ONE automatic copy may write in the vault.
+        attachments_sync_max_files: u64 = 500, rango 0..=100000, por motor;
+        /// Whether the automatic copy also walks the recordings of the
+        /// phone.
+        attachments_sync_recordings: bool = true;
+        /// Whether the copy notices the files that disappeared from the
+        /// device (the copy stays in the vault and the sidecar is marked).
+        attachments_sync_detect_deleted: bool = true;
     }
 }
 

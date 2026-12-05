@@ -1307,6 +1307,7 @@ pre {
 .conv-adjunto__link { text-decoration: underline; word-break: break-all; }
 .conv-adjunto__nombre { font-size: var(--fs-xs); color: var(--conv-muted); }
 .conv-adjunto__texto { margin-top: 4px; font-size: var(--fs-xs); color: var(--conv-muted); white-space: pre-wrap; word-break: break-word; }
+.conv-adjunto__aviso { margin-top: 4px; font-size: var(--fs-xs); color: var(--conv-muted); border-left: 2px solid var(--conv-accent); padding-left: 6px; }
 .conv-app[data-skin="whatsapp"] { --conv-mio: rgba(37, 211, 102, .22); --conv-accent: #25d366; --conv-ink: #04150e; }
 .conv-app[data-skin="telegram"] { --conv-mio: rgba(42, 157, 244, .22); --conv-accent: #2a9df4; --conv-ink: #04121c; }
 .conv-app[data-skin="antigravity"] { --conv-mio: rgba(167, 139, 250, .24); --conv-accent: #a78bfa; --conv-ink: #140b2e; }

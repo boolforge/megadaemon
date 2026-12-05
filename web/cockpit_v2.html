@@ -2944,6 +2944,13 @@ function convAdjuntoHtml(a) {
   if (texto) {
     html += "<div class='conv-adjunto__texto'>" + esc(String(texto)) + "</div>";
   }
+  // MEASURED (2026-12-04, the boss): "if they delete something, keep it
+  // safe and let it show that it was deleted".  The daemon says that the
+  // original of this attachment is gone from the device: the copy stays in
+  // the vault and the thread says so.
+  if (a.deleted_at) {
+    html += "<div class='conv-adjunto__aviso'>the original was deleted on the device; MegaDaemon keeps a copy</div>";
+  }
   return html;
 }
 

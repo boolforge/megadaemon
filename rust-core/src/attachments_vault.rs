@@ -314,6 +314,33 @@ pub struct Dueño {
 
 impl Dueño {}
 
+/// A path of the device where a content was found (the media of an app).
+///
+/// MEASURED (2026-12-04, the phone): the same picture is sent and received
+/// many times and it is stored once per message, so the same content is in
+/// MANY paths of the media of the apps.  The vault keeps ONE file and the
+/// sidecar lists every path where it was found.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Fuente {
+    /// The absolute path of the file in the device.
+    pub ruta: String,
+    /// The service whose media it is ("whatsapp", "telegram", "recordings").
+    pub servicio: String,
+}
+
+/// The mark of a DELETION (the source of a content disappeared).
+///
+/// MEASURED (2026-12-04, the boss): "if they delete something, keep it safe
+/// and let it show that it was deleted".  The copy stays in the vault and
+/// the mark says WHEN it was noticed and WHERE it was.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Borrado {
+    /// The moment the deletion was noticed (ISO 8601).
+    pub at: String,
+    /// Where the file was when it disappeared.
+    pub origen: String,
+}
+
 /// True when the list of owners already holds this one.
 fn contiene(dueños: &[Dueño], dueño: &Dueño) -> bool {
     dueños.iter().any(|o| {
@@ -340,6 +367,14 @@ pub struct Ficha {
     pub origen: String,
     /// Who owns it.
     pub dueños: Vec<Dueño>,
+    /// The paths of the device where this content was found (the media of
+    /// the apps): the same content is in many paths and it is stored ONCE.
+    pub fuentes: Vec<Fuente>,
+    /// The moment the deletion of the source was noticed (empty when the
+    /// source is still there).
+    pub deleted_at: String,
+    /// Where the source was when it disappeared.
+    pub deleted_source: String,
 }
 
 impl Ficha {
@@ -368,6 +403,19 @@ impl Ficha {
                         .collect()
                 })
                 .unwrap_or_default(),
+            fuentes: v["sources"]
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .map(|f| Fuente {
+                            ruta: f["path"].as_str().unwrap_or("").to_string(),
+                            servicio: f["service"].as_str().unwrap_or("").to_string(),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+            deleted_at: v["deleted_at"].as_str().unwrap_or("").to_string(),
+            deleted_source: v["deleted_source"].as_str().unwrap_or("").to_string(),
         })
     }
 
@@ -387,6 +435,12 @@ impl Ficha {
                 "name": d.nombre,
                 "mime": d.mime,
             })).collect::<Vec<Value>>(),
+            "sources": self.fuentes.iter().map(|f| json!({
+                "path": f.ruta,
+                "service": f.servicio,
+            })).collect::<Vec<Value>>(),
+            "deleted_at": self.deleted_at,
+            "deleted_source": self.deleted_source,
         });
         let texto = serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?;
         crate::util_fs::write_atomic(&vault_meta(&self.sha256), texto.as_bytes(), MODO)
@@ -402,6 +456,8 @@ impl Ficha {
             "mime": self.mime,
             "sha256": self.sha256,
             "vault": en_la_boveda,
+            "deleted_at": self.deleted_at,
+            "deleted_source": self.deleted_source,
         })
     }
 }
@@ -496,37 +552,7 @@ pub fn ingesta_fichero(
     let dir = vault_dir();
     fs::create_dir_all(&dir).map_err(|e| format!("{}: {}", dir.display(), e))?;
     let temporal = dir.join(format!(".tmp-{}", crate::util_fs::nonce()));
-    let (sha, bytes) = {
-        let mut f = fs::File::open(origen).map_err(|e| format!("{}: {}", origen.display(), e))?;
-        let mut salida =
-            fs::File::create(&temporal).map_err(|e| format!("{}: {}", temporal.display(), e))?;
-        let mut h = Sha256::new();
-        let mut buf = vec![0u8; 1 << 20];
-        let mut total = 0u64;
-        loop {
-            let n = f
-                .read(&mut buf)
-                .map_err(|e| format!("{}: {}", origen.display(), e))?;
-            if n == 0 {
-                break;
-            }
-            h.update(&buf[..n]);
-            salida
-                .write_all(&buf[..n])
-                .map_err(|e| format!("{}: {}", temporal.display(), e))?;
-            total += n as u64;
-        }
-        salida
-            .flush()
-            .map_err(|e| format!("{}: {}", temporal.display(), e))?;
-        (
-            h.finalize()
-                .iter()
-                .map(|b| format!("{:02x}", b))
-                .collect::<String>(),
-            total,
-        )
-    };
+    let (sha, bytes) = copia_a(origen, &temporal)?;
     let destino = vault_file(&sha);
     if destino.exists() {
         // The content is already there: the copy is NOT duplicated.
@@ -553,6 +579,230 @@ pub fn ingesta_fichero(
         },
     )?;
     Ok(ficha.adjunto(true))
+}
+
+/// Copies a file of the device into a temporary file and returns its
+/// SHA-256 and its size.
+///
+/// The file is read once (in blocks): it is hashed while it is copied, so
+/// a video of 40 MB does not live twice in memory.
+fn copia_a(origen: &Path, temporal: &Path) -> Result<(String, u64), String> {
+    let mut f = fs::File::open(origen).map_err(|e| format!("{}: {}", origen.display(), e))?;
+    let mut salida =
+        fs::File::create(temporal).map_err(|e| format!("{}: {}", temporal.display(), e))?;
+    let mut h = Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    let mut total = 0u64;
+    loop {
+        let n = f
+            .read(&mut buf)
+            .map_err(|e| format!("{}: {}", origen.display(), e))?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+        salida
+            .write_all(&buf[..n])
+            .map_err(|e| format!("{}: {}", temporal.display(), e))?;
+        total += n as u64;
+    }
+    salida
+        .flush()
+        .map_err(|e| format!("{}: {}", temporal.display(), e))?;
+    Ok((
+        h.finalize()
+            .iter()
+            .map(|b| format!("{:02x}", b))
+            .collect::<String>(),
+        total,
+    ))
+}
+
+/// Copies a file of the device into the vault as a SOURCE and returns its
+/// SHA-256.
+///
+/// It is the copy of the media of the apps: the file does not belong to a
+/// message (it may belong to none yet), it is the media of the phone.
+/// The copy is idempotent: the same content is ONE file and the second
+/// copy only adds the path to the sidecar.
+pub fn ingesta_fuente(
+    origen: &Path,
+    nombre: &str,
+    mime: &str,
+    servicio: &str,
+) -> Result<String, String> {
+    let dir = vault_dir();
+    fs::create_dir_all(&dir).map_err(|e| format!("{}: {}", dir.display(), e))?;
+    let temporal = dir.join(format!(".tmp-{}", crate::util_fs::nonce()));
+    let (sha, bytes) = copia_a(origen, &temporal)?;
+    let destino = vault_file(&sha);
+    if destino.exists() {
+        // The content is already there: the copy is NOT duplicated.
+        let _ = fs::remove_file(&temporal);
+    } else {
+        crate::util_fs::set_mode(&temporal, MODO);
+        fs::rename(&temporal, &destino).map_err(|e| {
+            let _ = fs::remove_file(&temporal);
+            format!("{}: {}", destino.display(), e)
+        })?;
+    }
+    let mut ficha = Ficha::leer(&sha).unwrap_or_default();
+    ficha.sha256 = sha.clone();
+    if ficha.nombre.is_empty() {
+        ficha.nombre = nombre.to_string();
+    }
+    if ficha.mime.is_empty() {
+        ficha.mime = mime.to_string();
+    }
+    if ficha.bytes == 0 {
+        ficha.bytes = bytes;
+    }
+    if ficha.copiado.is_empty() {
+        ficha.copiado = crate::mesh::now_iso();
+    }
+    if ficha.origen.is_empty() {
+        ficha.origen = origen.display().to_string();
+    }
+    let ruta = origen.display().to_string();
+    if !ficha.fuentes.iter().any(|f| f.ruta == ruta) {
+        ficha.fuentes.push(Fuente {
+            ruta,
+            servicio: servicio.to_string(),
+        });
+    }
+    ficha.escribir()?;
+    Ok(sha)
+}
+
+/// The file of the index of the deletions (inside the vault).
+fn ruta_indice_borrados() -> PathBuf {
+    vault_dir().join("deleted.json")
+}
+
+/// The contents whose source disappeared (SHA-256 -> the mark).
+///
+/// The index is a small file next to the sidecars: the thread of a
+/// conversation asks for it and it must not read every sidecar.
+pub fn borrados() -> BTreeMap<String, Borrado> {
+    let mut out: BTreeMap<String, Borrado> = BTreeMap::new();
+    if let Ok(texto) = fs::read_to_string(ruta_indice_borrados()) {
+        if let Ok(v) = serde_json::from_str::<Value>(&texto) {
+            if let Some(mapa) = v.as_object() {
+                for (sha, dato) in mapa {
+                    out.insert(
+                        sha.clone(),
+                        Borrado {
+                            at: dato["at"].as_str().unwrap_or("").to_string(),
+                            origen: dato["source"].as_str().unwrap_or("").to_string(),
+                        },
+                    );
+                }
+                return out;
+            }
+        }
+    }
+    // The index is not there: it is rebuilt from the sidecars.
+    for f in fichas() {
+        if f.deleted_at.is_empty() {
+            continue;
+        }
+        out.insert(
+            f.sha256.clone(),
+            Borrado {
+                at: f.deleted_at.clone(),
+                origen: f.deleted_source.clone(),
+            },
+        );
+    }
+    let _ = guarda_indice_borrados(&out);
+    out
+}
+
+/// Writes the index of the deletions (atomically).
+fn guarda_indice_borrados(mapa: &BTreeMap<String, Borrado>) -> Result<(), String> {
+    let dir = vault_dir();
+    fs::create_dir_all(&dir).map_err(|e| format!("{}: {}", dir.display(), e))?;
+    let mut v = serde_json::Map::new();
+    for (sha, b) in mapa {
+        v.insert(sha.clone(), json!({ "at": b.at, "source": b.origen }));
+    }
+    let texto = serde_json::to_string(&Value::Object(v)).map_err(|e| e.to_string())?;
+    crate::util_fs::write_atomic(&ruta_indice_borrados(), texto.as_bytes(), MODO)
+}
+
+/// Marks a content as DELETED in its source.  The copy stays in the vault.
+///
+/// It is called when the file of the device is NOT there any more (the app
+/// cleaned it, the owner deleted it or the chat was emptied).
+pub fn marca_borrado(sha: &str, origen: &str, cuando: &str) -> Result<(), String> {
+    let mut ficha = Ficha::leer(sha).ok_or_else(|| format!("{}: there is no sidecar", sha))?;
+    if ficha.deleted_at.is_empty() {
+        ficha.deleted_at = cuando.to_string();
+        ficha.deleted_source = origen.to_string();
+        ficha.escribir()?;
+    }
+    let mut mapa = borrados();
+    mapa.entry(sha.to_string()).or_insert(Borrado {
+        at: cuando.to_string(),
+        origen: origen.to_string(),
+    });
+    guarda_indice_borrados(&mapa)
+}
+
+/// Clears the mark of a deletion (the file came back).
+pub fn limpia_borrado(sha: &str) -> Result<(), String> {
+    let mut ficha = Ficha::leer(sha).ok_or_else(|| format!("{}: there is no sidecar", sha))?;
+    if !ficha.deleted_at.is_empty() {
+        ficha.deleted_at.clear();
+        ficha.deleted_source.clear();
+        ficha.escribir()?;
+    }
+    let mut mapa = borrados();
+    mapa.remove(sha);
+    guarda_indice_borrados(&mapa)
+}
+
+/// The deleted contents as the tool `attachments_deleted` answers them.
+pub fn lista_borrados(servicio: &str, conversacion: &str, limite: usize) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    for (sha, b) in borrados() {
+        let Some(f) = Ficha::leer(&sha) else {
+            continue;
+        };
+        let coincide = if servicio.is_empty() && conversacion.is_empty() {
+            true
+        } else {
+            f.dueños.iter().any(|d| {
+                (servicio.is_empty() || d.service == servicio)
+                    && (conversacion.is_empty() || d.conversacion == conversacion)
+            }) || f
+                .fuentes
+                .iter()
+                .any(|x| servicio.is_empty() || x.servicio == servicio)
+        };
+        if !coincide {
+            continue;
+        }
+        out.push(json!({
+            "sha256": sha,
+            "name": f.nombre,
+            "mime": f.mime,
+            "bytes": f.bytes,
+            "deleted_at": b.at,
+            "deleted_source": b.origen,
+            "kept_in_vault": true,
+            "services": f.fuentes.iter().map(|x| x.servicio.clone()).collect::<Vec<String>>(),
+            "owners": f.dueños.iter().map(|d| json!({
+                "service": d.service,
+                "conversation": d.conversacion,
+                "message": d.mensaje,
+            })).collect::<Vec<Value>>(),
+        }));
+        if out.len() >= limite {
+            break;
+        }
+    }
+    out
 }
 
 /// Removes the temporaries of a run that died (they are ours).
@@ -657,6 +907,7 @@ pub fn estado() -> Value {
         }
     }
     let bytes: u64 = fichas.iter().map(|f| f.bytes).sum();
+    let borrados = fichas.iter().filter(|f| !f.deleted_at.is_empty()).count();
     json!({
         "ok": true,
         "vault": vault_dir().display().to_string(),
@@ -664,6 +915,7 @@ pub fn estado() -> Value {
         "bytes": bytes,
         "owners": owners,
         "conversations": por_conversacion.len(),
+        "deleted": borrados,
     })
 }
 

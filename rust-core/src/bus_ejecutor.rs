@@ -345,6 +345,13 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
     // call is cheap and it never needs the network.
     let _ = crate::conversation_hub::tick();
 
+    // MEASURED (2026-12-04, the boss): "keep copying the files and if they
+    // delete something, keep it safe and let it show that it was deleted".
+    // The CONTINUOUS copy of the media of the apps into the vault runs
+    // HERE, in the cycle the daemon already has: it decides on its own if
+    // the interval has elapsed, so this call is cheap.
+    let _ = crate::attachments_sync::tick();
+
     // 1) Traer las cartas de los demás.
     let sincronizado = match if opts.sincronizar {
         crate::resonance::sincronizar()

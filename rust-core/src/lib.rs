@@ -65,6 +65,12 @@ pub mod attachments;
 // is extracted and saved: the vault keeps ONE copy of every content,
 // addressed by its SHA-256, with a sidecar that says who owns it.
 pub mod attachments_vault;
+// MEASURED (2026-12-04, the boss): "keep copying the files and if they
+// delete something, keep it safe and let it show that it was deleted".
+// This module copies the media of the apps into the vault continuously
+// (from the cycle of the daemon and from the tool attachments_sync) and it
+// notices the files that disappear from the device.
+pub mod attachments_sync;
 // MEASURED (2026-12-04, the boss): the conversations showed the number or
 // the id of the other party; the contacts of the phone are imported and
 // their names are resolved when a conversation is read.
