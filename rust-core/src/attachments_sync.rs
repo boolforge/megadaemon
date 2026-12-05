@@ -235,6 +235,37 @@ fn nombre_y_mime(ruta: &str) -> (String, String) {
     (nombre, mime)
 }
 
+/// The conversations of the store.
+///
+/// MEASURED (2026-12-05, CI run 47452086451): the tests of this module
+/// injected their conversations with `crate::sync::set_store`, a function
+/// that the real `sync.rs` does NOT have (the lane proved the module with a
+/// stub) => the crate did not compile.  The injection lives HERE now, under
+/// `cfg(test)`: a test of this module never writes in the store of the
+/// daemon and never reads it.
+fn conversaciones_del_store() -> Vec<Value> {
+    #[cfg(test)]
+    {
+        if let Some(convs) = STORE_DE_PRUEBA.lock().ok().and_then(|g| g.clone()) {
+            return convs;
+        }
+    }
+    crate::sync::stored_conversations()
+}
+
+/// The conversations the tests of this module read instead of the store.
+#[cfg(test)]
+static STORE_DE_PRUEBA: Mutex<Option<Vec<Value>>> = Mutex::new(None);
+
+/// Replaces the conversations of the store (ONLY for the tests of this
+/// module: the store of the daemon is never written by a test).
+#[cfg(test)]
+pub fn set_store(convs: Vec<Value>) {
+    if let Ok(mut g) = STORE_DE_PRUEBA.lock() {
+        *g = Some(convs);
+    }
+}
+
 /// The attachments of the conversations that are already in the store.
 ///
 /// The import copies what it finds while it reads a chat; what did NOT fit
@@ -244,7 +275,7 @@ fn nombre_y_mime(ruta: &str) -> (String, String) {
 pub fn adjuntos_del_store() -> Vec<Candidato> {
     let mut out: Vec<Candidato> = Vec::new();
     let vault = crate::attachments_vault::vault_dir();
-    for conv in crate::sync::stored_conversations() {
+    for conv in conversaciones_del_store() {
         let Some(mensajes) = conv.get("messages").and_then(|m| m.as_array()) else {
             continue;
         };
@@ -902,7 +933,7 @@ mod tests {
             "MD_SYNC_STATE",
             &dir.join("state.json").display().to_string(),
         );
-        crate::sync::set_store(Vec::new());
+        set_store(Vec::new());
         dir
     }
 
@@ -1156,7 +1187,7 @@ mod tests {
         fs::create_dir_all(&media).unwrap();
         let origen = media.join("del-store.jpg");
         fs::write(&origen, b"adjunto del store").unwrap();
-        crate::sync::set_store(vec![json!({
+        set_store(vec![json!({
             "service": "telegram",
             "id": "123@c.us",
             "messages": [{
