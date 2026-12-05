@@ -346,7 +346,7 @@ pub fn plan_del_motor(modelo: &Path) -> crate::accelerator_policy::Plan {
     let info = crate::accelerator_policy::leer_gguf(modelo);
     let capas = info.as_ref().map(|i| i.capas).unwrap_or(0);
     let bytes = crate::accelerator_policy::tamano(modelo);
-    crate::llm_scheduler::plan(
+    let mut plan = crate::llm_scheduler::plan(
         &estado,
         &aceleradores,
         capas,
@@ -363,7 +363,16 @@ pub fn plan_del_motor(modelo: &Path) -> crate::accelerator_policy::Plan {
         cache_v: "f16".to_string(),
         flash_attn: true,
         motivo: "the phone is not in a state to run the engine: the default plan".to_string(),
-    })
+    });
+    // MEASURED (2026-12-05, the phone): the knob of the flash attention was
+    // read in `argumentos` (the old path) and NOT here, which is the one the
+    // supervisor uses: the flag was always passed, and this engine needs a
+    // value for it (the server exited and the supervisor relaunched it in a
+    // loop: 159 zombies).
+    if !flash_attn_config() {
+        plan.flash_attn = false;
+    }
+    plan
 }
 
 /// La linea de comando completa (para el log y para los tests).
