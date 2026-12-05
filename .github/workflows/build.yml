@@ -9,6 +9,13 @@ name: megadaemon-build
 
 on:
   push:
+    # MEASURED (2026-12-05): el móvil publica el estado del canal en
+    # `state/channel.json` en cada cambio de URL del túnel, y con
+    # `cancel-in-progress` cada uno de esos commits CANCELABA el build en
+    # marcha => no salía ninguna release.  Los commits que sólo tocan ese
+    # fichero no disparan el workflow.
+    paths-ignore:
+      - 'state/channel.json'
     # `main` y `v14-coordination`: la rama v14 lleva el fix de autenticación
     # del navegador local (exención por Host + token incrustado + multi-clave),
     # que es el que hace que la UI del móvil funcione sola. El binario ARM64
