@@ -4934,6 +4934,20 @@ pub fn prompt_external(include_secrets: bool, api_key: &str) -> Value {
         human_duration(process_uptime_secs())
     ));
 
+    // MEASURED (2026-12-05, the boss): "the law in the prompt must always
+    // appear".  It is written BEFORE anything else and it is never optional:
+    // an external agent that does not follow it is not talking to MegaDaemon.
+    md.push_str("## The law (always)\n\n");
+    md.push_str("These rules are not negotiable: MegaDaemon refuses what breaks them.\n\n");
+    md.push_str("1. **Nothing is invented.** If MegaDaemon does not return a datum, it does not exist: say \\\"I could not verify it\\\" instead of guessing.\n");
+    md.push_str("2. **No password, no 2FA code and no consent screen is ever crossed by an agent.** The owner clicks; the daemon stops at the screen and says what the owner has to do.\n");
+    md.push_str("3. **Everything that changes the state needs confirm=true** (root_exec with confirm_destructive, the tools of the send, fs_write). Without it the daemon only shows the PLAN.\n");
+    md.push_str("4. **The credentials are secrets**: the API key and the session token never go to a repository, a log, a screenshot or another agent.\n");
+    md.push_str("5. **One heavy job at a time**: a benchmark, a download of models or the local engine with a big model takes the lock trabajo_pesado (MCP tool) and releases it. Under memory pressure the daemon refuses to start heavy work (root_exec answers presion_alta).\n");
+    md.push_str("6. **The phone is the device of the owner**: nothing is sent to anybody without confirm=true, no chat of a third party is opened (it sends a read receipt) and no app is launched to measure something (cmd package query-activities does not open anything, am start does).\n");
+    md.push_str("7. **The identifiers, the code and the comments are in American English**; the answers to the owner are in the language of the owner.\n");
+    md.push_str("8. **The report says what was verified and what was not**, with the numbers.\n\n");
+
     md.push_str("## How to talk to MegaDaemon\n\n");
     md.push_str(&format!(
         "- Cockpit (web): {}\n",
@@ -4978,8 +4992,31 @@ pub fn prompt_external(include_secrets: bool, api_key: &str) -> Value {
         let name = t.get("name").and_then(|v| v.as_str()).unwrap_or("");
         let desc = t.get("description").and_then(|v| v.as_str()).unwrap_or("");
         let short: String = desc.chars().take(150).collect();
+        // MEASURED (2026-12-05, the boss): "you left out options": the
+        // arguments of every tool are what an external agent needs to call
+        // it, and they were not in the prompt.
+        let argumentos = t
+            .get("inputSchema")
+            .and_then(|s| s.get("properties"))
+            .and_then(|p| p.as_object())
+            .map(|p| p.keys().cloned().collect::<Vec<String>>().join(", "))
+            .unwrap_or_default();
+        if !argumentos.is_empty() {
+            md.push_str(&format!("  arguments: {}\n", argumentos));
+        }
         md.push_str(&format!("- `{}` — {}\n", name, short));
     }
+
+    // MEASURED (2026-12-05, the boss): he asked the agent of the daemon to
+    // collaborate with another agent (MiniMax) and it answered that it had no
+    // way: the prompt did not say how to take work from the queue nor how to
+    // talk to another node.
+    md.push_str("\n## How to take work and collaborate\n\n");
+    md.push_str("- The queue of the owner: GET /api/v2/trabajos (the tasks assigned to the daemon); POST /api/v2/tasks/claim and POST /api/v2/tasks/report claim a task of the shared board and report its result.\n");
+    md.push_str("- A message to another node of the swarm: POST /api/v2/nodes/message with {node, text}; the nodes are in GET /api/v2/nodes and the board in GET /api/v2/nodes/detalle.\n");
+    md.push_str("- The whole map of the API: GET /api/v2/routes; the tools with their schemas: GET /api/v2/tools.\n");
+    md.push_str("- The state of the memory pressure of the phone: the tool presion_estado; the lock of the heavy jobs: trabajo_pesado.\n");
+    md.push_str("- This document is regenerated with the real state: ask for it again with GET /api/v2/prompt_external.\n");
 
     md.push_str("\n## Device state\n\n");
     md.push_str(&format!(
