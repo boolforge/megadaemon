@@ -659,6 +659,12 @@ jobs:
           # key (0600) en el state dir y el job prueba ademas el camino
           # AUTENTICADO, que es el real (el movil va con key).
           export MEGADAEMON_REQUIRE_API_KEY=1
+          # MEASURED (2026-12-05, CI run 47457303918): the job of the release
+          # publishes a new version WHILE this job validates the daemon, and
+          # the auto-updater of the daemon installed it and restarted itself in
+          # the middle of the validation ("el daemon no respondio en /v2").
+          # The daemon of a job of validation never updates itself.
+          export MD_NO_AUTO_UPDATE=1
           mkdir -p "$MEGADAEMON_STATE_DIR/web"
           cp web/cockpit_v2.html web/webui_v2.css "$MEGADAEMON_STATE_DIR/web/"
           "$BIN" cockpit 3999 > /tmp/daemon.log 2>&1 &
@@ -768,6 +774,9 @@ jobs:
           # prueba no depende de leer un fichero que el daemon todavia no
           # ha escrito.
           export SEERE_AUTH_TOKEN="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+          # MEASURED (2026-12-05, CI run 47457303918): the same race as in the
+          # job of the UI: the release is published while this job runs.
+          export MD_NO_AUTO_UPDATE=1
           "$BIN" cockpit 3998 > /tmp/daemon-or.log 2>&1 &
           pid=$!
           listo=0
