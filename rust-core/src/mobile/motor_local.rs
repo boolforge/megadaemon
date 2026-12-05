@@ -324,8 +324,13 @@ pub fn argumentos_del_plan(
         "--cache-type-v".to_string(),
         plan.cache_v.clone(),
     ];
+    // MEASURED (2026-12-05, the phone): this engine requires a VALUE for
+    // --flash-attn ("on", "off" or "auto"): without it the server exits with
+    // "expected value for argument" and the supervisor relaunches it every few
+    // seconds (146 zombies and a load of 31 on the phone).
     if plan.flash_attn {
         v.push("--flash-attn".to_string());
+        v.push("on".to_string());
     }
     v
 }
