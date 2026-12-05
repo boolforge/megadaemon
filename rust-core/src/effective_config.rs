@@ -888,6 +888,19 @@ crate::seccion_knobs! {
         /// the watchdog with one that does not refuse because of the load
         /// (the watchdog does not relaunch the tunnel while load >= MAX_LOAD).
         presion_tunel_forzar_ciclos: u64 = 2, rango 0..=1000;
+        /// Whether the guardian starts `cloudflared` itself when the watchdog
+        /// of the tunnel is not there.
+        ///
+        /// MEASURED (2026-12-05): the watchdog lived in `/data/local/tmp`
+        /// (volatile) and it was gone after the OOM: without it nobody
+        /// relaunched the tunnel and nobody published the new URL.
+        tunel_arrancar_directo: bool = true;
+        /// The binary of the tunnel (the one of Termux on this phone).
+        tunel_binario: str = "/data/data/com.termux/files/usr/bin/cloudflared";
+        /// The local URL the tunnel points at (the daemon).
+        tunel_url_local: str = "http://127.0.0.1:9090";
+        /// The log of the tunnel (where its URL is printed).
+        tunel_log: str = "/data/adb/megadaemon/tunnel.log";
         /// The minutes after which the lock of the heavy jobs is stale (the
         /// job died without releasing it).
         trabajo_pesado_max_min: u64 = 45, rango 1..=1440;
@@ -1683,7 +1696,14 @@ crate::seccion_knobs! {
         /// The max_tokens used when the caller does not ask for one.
         default_max_tokens: u64 = 4096, rango 0..=1000000;
         /// Whether the cascade may fall back to a PAID provider.
-        allow_paid_fallback: bool = false;
+        ///
+        /// MEASURED (2026-12-05, the boss): "you left out options".  With the
+        /// default `false` the cascade skipped EVERY paid provider (MiniMax,
+        /// Google AI Studio...) although the owner pays for them, and the note
+        /// of the router said so on every answer.  The knob is the permission
+        /// of the owner; the router still says in its note when it falls back
+        /// to a paid provider (never in silence).
+        allow_paid_fallback: bool = true;
         /// Character budget of the prompt that leaves toward a provider.
         prompt_max_chars: u64 = 12000, rango 0..=100000000;
         /// Floor of the message budget once the tools are discounted.

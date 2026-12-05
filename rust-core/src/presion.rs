@@ -322,40 +322,153 @@ fn ciclos_sin_tunel(sumar: bool) -> u32 {
     *g
 }
 
-/// The state of the tunnel and the relaunch of its watchdog.
+/// The binary of the tunnel, the local URL it points at and its log (knobs).
+fn datos_del_tunel() -> (String, String, String) {
+    (
+        crate::effective_config::string_de(
+            "movil.tunel_binario",
+            "/data/data/com.termux/files/usr/bin/cloudflared",
+        ),
+        crate::effective_config::string_de("movil.tunel_url_local", "http://127.0.0.1:9090"),
+        crate::effective_config::string_de("movil.tunel_log", "/data/adb/megadaemon/tunnel.log"),
+    )
+}
+
+/// The URL of the tunnel that the log of `cloudflared` printed last.
+///
+/// MEASURED (2026-12-05): the log also carries the URL of the API
+/// (`https://api.trycloudflare.com`) and the one of the developers site:
+/// they are NOT the tunnel.
+fn url_del_log(texto: &str) -> Option<String> {
+    const FIN: &str = ".trycloudflare.com";
+    let mut ultima: Option<String> = None;
+    let mut resto = texto;
+    while let Some(i) = resto.find("https://") {
+        let desde = &resto[i..];
+        if let Some(j) = desde.find(FIN) {
+            let candidata = &desde[..j + FIN.len()];
+            if !candidata.starts_with("https://api.")
+                && !candidata.starts_with("https://developers.")
+                && candidata.len() > "https://".len() + FIN.len()
+            {
+                ultima = Some(candidata.to_string());
+            }
+        }
+        resto = &resto[i + "https://".len()..];
+    }
+    ultima
+}
+
+/// Starts `cloudflared` itself when the watchdog of the tunnel is not there.
+///
+/// MEASURED (2026-12-05): the watchdog lived in `/data/local/tmp/megadaemon`
+/// (volatile) on the phone and it was gone after the OOM: without it nobody
+/// relaunched the tunnel and nobody published the new URL.  The daemon (which
+/// the OOM killer does not take any more) does it now.
+fn arrancar_tunel_directo() -> Value {
+    let (bin, destino, log) = datos_del_tunel();
+    if !Path::new(&bin).exists() {
+        return json!({ "ok": false, "error": "no_binario", "detalle": bin });
+    }
+    let orden =
+        format!("setsid nohup {bin} tunnel --no-autoupdate --url {destino} >> {log} 2>&1 &");
+    let r = crate::android::root_exec(&orden, 10_000, 400);
+    json!({
+        "ok": r.code == Some(0),
+        "binario": bin,
+        "destino": destino,
+        "log": log,
+        "detalle": r.to_json(),
+    })
+}
+
+/// Writes the URL of the tunnel in `tunnel.url` and publishes the channel, so
+/// the owner (and the sandbox) can find the phone again.
+fn publicar_url_del_tunel() -> Value {
+    let (_, _, log) = datos_del_tunel();
+    let Ok(texto) = fs::read_to_string(&log) else {
+        return json!({ "ok": false, "error": "sin_log", "detalle": log });
+    };
+    let Some(url) = url_del_log(&texto) else {
+        return json!({ "ok": false, "error": "sin_url_en_el_log" });
+    };
+    let escrito = crate::channel::write_url_file(None, crate::channel::TUNNEL_URL, &url);
+    // The publication of the channel (the repository and the paste) is a
+    // subcommand of the daemon itself: it is the one that has the credentials.
+    let r = crate::android::root_exec(
+        "/data/adb/megadaemon/megadaemon-core channel publish",
+        30_000,
+        600,
+    );
+    json!({
+        "ok": r.code == Some(0),
+        "url": url,
+        "escrito": escrito.is_ok(),
+        "publicado": r.to_json(),
+    })
+}
+
+/// The state of the tunnel, its relaunch and the publication of its URL.
 ///
 /// MEASURED (2026-12-05): the watchdog refuses to relaunch the tunnel while
 /// the load is >= 8 (`MAX_LOAD`), so a saturated phone stays without a way
-/// in.  This function does not start `cloudflared` (the watchdog knows how
-/// and it also publishes the URL): it makes sure the watchdog is ALIVE, it
-/// relieves the pressure so the watchdog can do its job, and when the tunnel
-/// is STILL dead after `movil.presion_tunel_forzar_ciclos` cycles it
-/// replaces the watchdog with one that does not refuse.
+/// in; and the watchdog itself was gone (it lived in a volatile directory).
+/// The guardian makes sure the tunnel is alive (relaunching the watchdog, or
+/// starting `cloudflared` itself) and that its URL is published.
 pub fn tunel() -> Value {
     let cloudflared = pids_de("cloudflared");
     let watchdog = pids_de("tunnel-watchdog");
+    let directo = crate::effective_config::bool_de("movil.tunel_arrancar_directo", true);
+    let (_, _, log) = datos_del_tunel();
     if !cloudflared.is_empty() {
         ciclos_sin_tunel(false);
-        return json!({
+        // The tunnel is alive: its URL has to reach `tunnel.url` and the
+        // channel (the watchdog may not be there to publish it).
+        let url_log = fs::read_to_string(&log).ok().and_then(|t| url_del_log(&t));
+        let url_fichero = crate::channel::read_url_file(None, crate::channel::TUNNEL_URL);
+        let desfasada = match (&url_log, &url_fichero) {
+            (Some(a), Some(b)) => a != b,
+            (Some(_), None) => true,
+            _ => false,
+        };
+        let mut out = json!({
             "ok": true,
             "vivo": true,
             "cloudflared": cloudflared,
             "watchdog": watchdog,
+            "url": url_log,
         });
+        if desfasada {
+            out["publicado"] = publicar_url_del_tunel();
+        }
+        return out;
     }
     let ciclos = ciclos_sin_tunel(true);
     let forzar_en = crate::effective_config::u64_de("movil.presion_tunel_forzar_ciclos", 2);
     let existe = Path::new(WATCHDOG_DEL_TUNEL).exists();
-    if watchdog.is_empty() && existe {
-        let orden = format!("nohup sh {WATCHDOG_DEL_TUNEL} >/dev/null 2>&1 &");
-        let r = crate::android::root_exec(&orden, 10_000, 400);
-        return json!({
-            "ok": r.code == Some(0),
-            "vivo": false,
-            "ciclos": ciclos,
-            "watchdog_relanzado": true,
-            "detalle": r.to_json(),
-        });
+    if watchdog.is_empty() {
+        // Nobody watches the tunnel: the daemon starts it itself (and the
+        // next cycle publishes the URL).
+        if directo {
+            let arrancado = arrancar_tunel_directo();
+            return json!({
+                "ok": arrancado["ok"] == json!(true),
+                "vivo": false,
+                "ciclos": ciclos,
+                "arrancado_directo": arrancado,
+            });
+        }
+        if existe {
+            let orden = format!("nohup sh {WATCHDOG_DEL_TUNEL} >/dev/null 2>&1 &");
+            let r = crate::android::root_exec(&orden, 10_000, 400);
+            return json!({
+                "ok": r.code == Some(0),
+                "vivo": false,
+                "ciclos": ciclos,
+                "watchdog_relanzado": true,
+                "detalle": r.to_json(),
+            });
+        }
     }
     if !watchdog.is_empty() && existe && (ciclos as u64) >= forzar_en {
         // The watchdog is there but it refuses (the load): the guardian

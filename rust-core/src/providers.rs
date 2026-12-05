@@ -1760,7 +1760,7 @@ impl Default for ChatPolicy {
             // the code REALLY used.
             allow_paid_fallback: crate::effective_config::bool_de(
                 "proveedores.allow_paid_fallback",
-                false,
+                true,
             ),
             max_tokens_cap: max_tokens_cap_efectivo(),
             max_retries: retries_efectivo(),
