@@ -175,6 +175,167 @@ pub fn publish_to_repo(
     }))
 }
 
+/// El token de GitHub para publicar en el repo (NUNCA se registra).
+///
+/// MEASURED (2026-12-05, el móvil del jefe): el token vive en
+/// `<state_dir>/.gh_token` (0600) y el binario de publicación SÓLO leía el
+/// entorno ⇒ `no_github_token` ⇒ el repo se quedaba con una URL de hacía dos
+/// semanas y el sandbox perdía el móvil tras un reinicio.  Aquí se leen, en
+/// este orden: los ficheros del `state_dir` dado, los del `state_dir` por
+/// defecto, los del prefijo del móvil y, al final, el entorno.
+pub fn token_github(state_dir: Option<&str>) -> Option<String> {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Some(sd) = state_dir {
+        dirs.push(PathBuf::from(sd));
+    }
+    dirs.push(channel_dir(None));
+    dirs.push(PathBuf::from("/data/adb/megadaemon/state"));
+    dirs.push(PathBuf::from("/data/adb/megadaemon"));
+    for d in dirs {
+        for nombre in [".gh_token", "github.token"] {
+            if let Ok(t) = fs::read_to_string(d.join(nombre)) {
+                let t = t.trim().to_string();
+                if !t.is_empty() {
+                    return Some(t);
+                }
+            }
+        }
+    }
+    for var in ["MEGADAEMON_GITHUB_TOKEN", "GITHUB_TOKEN"] {
+        if let Ok(t) = std::env::var(var) {
+            let t = t.trim().to_string();
+            if !t.is_empty() {
+                return Some(t);
+            }
+        }
+    }
+    None
+}
+
+/// Lee el fichero del repo (el punto canónico de descubrimiento).
+///
+/// MEASURED (2026-12-05): publicar SIN leer de vuelta no basta: el PUT puede
+/// responder 200 y el repo quedarse con la versión anterior, y una publicación
+/// que falla en silencio deja el canal viejo.  La verificación es la que hace
+/// que el canal no pueda quedarse atrás.
+pub fn leer_repo(owner: &str, repo: &str, path: &str, token: Option<&str>) -> Option<Value> {
+    use base64ct::Encoding;
+    let url = format!("https://api.github.com/repos/{owner}/{repo}/contents/{path}");
+    let cfg = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(
+            crate::effective_config::u64_de("tunel.repo_timeout_s", 20),
+        )))
+        .timeout_connect(Some(Duration::from_secs(
+            crate::effective_config::u64_de("tunel.repo_connect_s", 6),
+        )))
+        .http_status_as_error(false)
+        .build();
+    let agent = ureq::Agent::new_with_config(cfg);
+    let mut req = agent
+        .get(&url)
+        .header("User-Agent", "MegaDaemon-channel")
+        .header("Accept", "application/vnd.github+json");
+    if let Some(t) = token {
+        req = req.header("Authorization", &format!("Bearer {t}"));
+    }
+    let resp = req.call().ok()?;
+    if resp.status().as_u16() != 200 {
+        return None;
+    }
+    let texto = resp.into_body().read_to_string().ok()?;
+    let v: Value = serde_json::from_str(&texto).ok()?;
+    let b64: String = v
+        .get("content")
+        .and_then(|c| c.as_str())?
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    let bytes = base64ct::Base64::decode_vec(&b64).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+/// Publica el estado en el repo Y lo verifica leyéndolo de vuelta.
+///
+/// Devuelve `ok: true` SÓLO si el repo contiene la URL viva: es la garantía
+/// de que el sandbox puede volver a encontrar el móvil.
+pub fn publicar_y_verificar(state_dir: Option<&str>, quick: Option<&str>) -> Value {
+    let (owner, repo, path) = ("boolforge", "megadaemon", "state/channel.json");
+    let mut estado = read_channel_json(state_dir).unwrap_or_else(|| json!({}));
+    if let (Some(o), Some(q)) = (estado.as_object_mut(), quick) {
+        if !q.trim().is_empty() {
+            o.insert("quick".to_string(), json!(q));
+        }
+    }
+    let url_viva = estado
+        .get("quick")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if url_viva.is_empty() {
+        return json!({ "ok": false, "error": "sin_url_viva" });
+    }
+    let Some(token) = token_github(state_dir) else {
+        return json!({
+            "ok": false,
+            "error": "no_github_token",
+            "hint": "the token is read from <state_dir>/.gh_token (0600) or MEGADAEMON_GITHUB_TOKEN",
+        });
+    };
+    let publico = public_payload(&estado);
+    let texto = serde_json::to_string_pretty(&publico).unwrap_or_default();
+    let mut ultimo = Value::Null;
+    for intento in 1..=3 {
+        match publish_to_repo(owner, repo, path, &token, &texto) {
+            Some(out) if out.get("ok").and_then(|v| v.as_bool()) == Some(true) => {
+                // Lo que HAY en el repo, no lo que pedimos.
+                match leer_repo(owner, repo, path, Some(&token)) {
+                    Some(leido) => {
+                        let en_repo = leido
+                            .get("quick")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .trim()
+                            .to_string();
+                        if en_repo == url_viva {
+                            return json!({
+                                "ok": true,
+                                "verificado": true,
+                                "intentos": intento,
+                                "url": url_viva,
+                                "canonical": canonical_url(owner, repo, path),
+                            });
+                        }
+                        ultimo = json!({
+                            "ok": false,
+                            "error": "el_repo_no_coincide",
+                            "url_viva": url_viva,
+                            "url_repo": en_repo,
+                            "intento": intento,
+                        });
+                    }
+                    None => {
+                        ultimo = json!({
+                            "ok": false,
+                            "error": "no_se_pudo_leer_el_repo",
+                            "intento": intento,
+                        });
+                    }
+                }
+            }
+            Some(out) => ultimo = out,
+            None => {
+                ultimo = json!({ "ok": false, "error": "no_se_pudo_publicar_en_el_repo" });
+            }
+        }
+    }
+    json!({
+        "ok": false,
+        "error": "el_canal_del_repo_no_quedo_al_dia",
+        "detalle": ultimo,
+    })
+}
+
 /// URL `raw` canónica para un fichero del repo.
 pub fn canonical_url(owner: &str, repo: &str, path: &str) -> String {
     format!("https://raw.githubusercontent.com/{owner}/{repo}/main/{path}")
@@ -670,5 +831,32 @@ mod tests {
         let s = now_iso();
         assert_eq!(s.len(), 20, "{s}");
         assert!(s.ends_with('Z'));
+    }
+
+    /// MEASURED (2026-12-05, el móvil del jefe): el token vive en
+    /// `<state_dir>/.gh_token` (0600) y el binario de publicación sólo leía
+    /// el entorno ⇒ `no_github_token` ⇒ el repo se quedaba con una URL de
+    /// hacía dos semanas y el sandbox perdía el móvil tras un reinicio.
+    #[test]
+    fn el_token_del_canal_se_lee_del_state_dir() {
+        let d = dir_tmp("md_channel_test_token");
+        fs::write(d.join(".gh_token"), "ghp_marcador_de_prueba\n").unwrap();
+        let s = d.to_string_lossy().to_string();
+        assert_eq!(
+            token_github(Some(&s)).as_deref(),
+            Some("ghp_marcador_de_prueba")
+        );
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    /// Sin URL viva no se publica nada (y no se toca el repo).
+    #[test]
+    fn sin_url_viva_no_se_publica_en_el_repo() {
+        let d = dir_tmp("md_channel_test_sin_url");
+        let s = d.to_string_lossy().to_string();
+        let v = publicar_y_verificar(Some(&s), Some(""));
+        assert_eq!(v.get("ok").and_then(|x| x.as_bool()), Some(false));
+        assert_eq!(v.get("error").and_then(|x| x.as_str()), Some("sin_url_viva"));
+        let _ = fs::remove_dir_all(&d);
     }
 }

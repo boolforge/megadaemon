@@ -748,8 +748,18 @@ fn main() {
                 }
                 "publish" => {
                     let sd = std::env::var("MEGADAEMON_STATE_DIR").ok();
-                    let out =
+                    let mut out =
                         megadaemon_core::channel::publish(sd.as_deref(), None, None, None, None);
+                    // MEASURED (2026-12-05, el móvil del jefe): este subcomando es
+                    // el que llaman el guardián y el instalador, y SÓLO publicaba
+                    // el paste: el repo (el punto canónico de descubrimiento) se
+                    // quedaba con una URL de hacía dos semanas y el sandbox perdía
+                    // el móvil tras un reinicio.  Ahora publica también en el repo
+                    // y lo VERIFICA leyéndolo de vuelta.
+                    let repo = megadaemon_core::channel::publicar_y_verificar(sd.as_deref(), None);
+                    if let Some(o) = out.as_object_mut() {
+                        o.insert("repo".to_string(), repo);
+                    }
                     println!("{}", serde_json::to_string_pretty(&out).unwrap_or_default());
                 }
                 _ => {

@@ -1936,9 +1936,21 @@ pub fn correr_tunel(cfg: &Config) -> ! {
     }
 }
 
+/// Cada cuánto se comprueba que el repo sigue teniendo la URL viva.
+const VERIFICAR_CADA_S: u64 = 300;
+
+/// La última publicación en el repo (la URL y cuándo se verificó).
+static ULTIMA_PUBLICACION: std::sync::Mutex<Option<(String, std::time::Instant)>> =
+    std::sync::Mutex::new(None);
+
 /// Publica el canal: el estado local (`channel.json` + el paste) y, si hay
 /// token de GitHub, el `state/channel.json` del repo (lo que usa la flota
 /// para redescubrir el móvil cuando el túnel regenera su hostname).
+///
+/// MEASURED (2026-12-05, el móvil del jefe): este bucle publicaba en el repo
+/// en CADA ciclo (un commit cada 15 s) y sin verificar nada.  Ahora sólo
+/// publica cuando la URL cambió o cuando el repo NO tiene la URL viva, y
+/// siempre lo verifica leyéndolo de vuelta.
 pub fn publicar_canal(cfg: &Config) {
     let sd = cfg.state_dir().to_string_lossy().to_string();
     let url = leer_url_tunel(cfg);
@@ -1951,20 +1963,50 @@ pub fn publicar_canal(cfg: &Config) {
     if !crate::channel::publicacion_url_activada() {
         return;
     }
-    let Some(tok) = token_de_github(&sd) else {
+    let Some(viva) = url.as_deref().map(str::trim).filter(|s| !s.is_empty()) else {
         return;
     };
-    let ruta = crate::channel::channel_path(Some(&sd), "channel.json");
-    let Ok(texto) = std::fs::read_to_string(&ruta) else {
-        return;
+    let ahora = std::time::Instant::now();
+    let (cambiada, toca_verificar) = match ULTIMA_PUBLICACION.lock().ok().and_then(|g| g.clone()) {
+        Some((ultima, cuando)) => (
+            ultima != viva,
+            ahora.duration_since(cuando).as_secs() >= VERIFICAR_CADA_S,
+        ),
+        None => (true, true),
     };
-    let _ = crate::channel::publish_to_repo(
-        "boolforge",
-        "megadaemon",
-        "state/channel.json",
-        &tok,
-        &texto,
-    );
+    if !cambiada && !toca_verificar {
+        return;
+    }
+    if !cambiada {
+        // El repo ya puede tener la URL viva: si la tiene, no hay commit.
+        let token = token_de_github(&sd);
+        if let Some(leido) = crate::channel::leer_repo(
+            "boolforge",
+            "megadaemon",
+            "state/channel.json",
+            token.as_deref(),
+        ) {
+            if leido
+                .get("quick")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                == viva
+            {
+                marcar_publicacion(viva, ahora);
+                return;
+            }
+        }
+    }
+    let _ = crate::channel::publicar_y_verificar(Some(&sd), Some(viva));
+    marcar_publicacion(viva, ahora);
+}
+
+/// Remember the URL that is in the repo and when it was verified.
+fn marcar_publicacion(url: &str, cuando: std::time::Instant) {
+    if let Ok(mut g) = ULTIMA_PUBLICACION.lock() {
+        *g = Some((url.to_string(), cuando));
+    }
 }
 
 /// El token de GitHub (nunca se imprime): el fichero 0600 del estado o el

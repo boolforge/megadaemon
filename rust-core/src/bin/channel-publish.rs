@@ -55,10 +55,14 @@ fn flag(name: &str) -> bool {
 /// sandbox no podía redescubrir el móvil tras un cambio de túnel.
 ///
 /// Se aceptan los DOS nombres (el estándar `GITHUB_TOKEN` y el propio).
-fn token_github() -> Option<String> {
+fn token_github(state_dir: Option<&str>) -> Option<String> {
     token_entre(&[
         std::env::var("MEGADAEMON_GITHUB_TOKEN").ok(),
         std::env::var("GITHUB_TOKEN").ok(),
+        // MEASURED (2026-12-05, el móvil): el token vive en
+        // `<state_dir>/.gh_token` (0600); sin esto la publicación al repo
+        // fallaba siempre con `no_github_token` y el canal se quedaba viejo.
+        channel::token_github(state_dir),
     ])
 }
 
@@ -166,7 +170,7 @@ fn main() -> ExitCode {
             Some(p) => std::fs::read_to_string(p)
                 .ok()
                 .map(|s| s.trim().to_string()),
-            None => token_github(),
+            None => token_github(state_dir.as_deref()),
         }
         .filter(|t| !t.is_empty());
         let Some(token) = token else {
