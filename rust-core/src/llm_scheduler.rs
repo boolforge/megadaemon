@@ -96,7 +96,12 @@ pub const TEMP_BAT_MAX_C: f32 = 45.0;
 /// The temperature of the system that stops the engine.
 pub const TEMP_CPU_MAX_C: f32 = 62.0;
 /// The RAM below which the engine does not run (kB).
-pub const RAM_MINIMA_KB: i64 = 1_572_864;
+///
+/// MEASURED (2026-12-05, the phone SM-G998B): the engine of Qwen3-0.6B peaks
+/// at 515 MB of RSS (llama-bench) and its KV cache is about 115 MB in f16
+/// and about 57 MB in q8_0.  With the cache quantized, 1 GB of free RAM is
+/// enough to run the engine, and the phone has 4 GB of swap behind it.
+pub const RAM_MINIMA_KB: i64 = 1_048_576;
 /// The CPU load above which the engine does not run (percent).
 pub const CARGA_MAX_PCT: u8 = 70;
 
@@ -425,5 +430,125 @@ mod tests {
         // With those numbers the engine does NOT run.
         assert!(!decidir(&e).permitido);
         let _ = std::fs::remove_dir_all(&d);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// THE PLAN OF THE ENGINE: the scheduler decides WHETHER, the policy decides HOW
+// ---------------------------------------------------------------------------
+
+/// The plan of the engine for the state of the phone (None = it does not run).
+///
+/// MEASURED (2026-12-05, the phone SM-G998B): the three accelerators were
+/// measured on the device.  The GPU has NO ICD registered, so llama.cpp
+/// cannot offload a single layer; the NPU has no NNAPI NDK library on the
+/// device and no llama.cpp backend.  The plan is therefore the CPU, with the
+/// threads, the context and the KV cache decided by the state of the phone.
+///
+/// The policy lives in crate::accelerator_policy; this function only joins
+/// the state of the phone with it, so that the decision is ONE value and it
+/// can be tested with the numbers of the phone, with no phone.
+pub fn plan(
+    estado: &Estado,
+    aceleradores: &crate::accelerator_policy::Aceleradores,
+    capas_totales: u32,
+    modelo_bytes: u64,
+    prompt_tokens: u32,
+    output_tokens: u32,
+) -> Option<crate::accelerator_policy::Plan> {
+    let d = decidir(estado);
+    if !d.permitido {
+        return None;
+    }
+    let ram_libre_mb = estado.ram_disponible_kb.map(|kb| (kb / 1024) as u32);
+    Some(crate::accelerator_policy::plan_llm(&crate::accelerator_policy::EstadoPlan {
+        aceleradores: aceleradores.clone(),
+        capas_totales,
+        modelo_bytes,
+        prompt_tokens,
+        output_tokens,
+        temp_cpu_c: estado.temp_cpu_c,
+        temp_bat_c: estado.temp_bat_c,
+        bateria_pct: estado.bateria_pct,
+        cargando: estado.cargando,
+        ram_libre_mb,
+    }))
+}
+
+#[cfg(test)]
+mod tests_del_plan {
+    use super::*;
+    use crate::accelerator_policy::Aceleradores;
+
+    /// The accelerators of the phone MEASURED on 2026-12-05: no ICD, so no
+    /// GPU for llama.cpp; the Eden NPU is there but it cannot run a decoder.
+    fn accelerators_del_movil() -> Aceleradores {
+        Aceleradores {
+            cpu: true,
+            gpu: false,
+            gpu_backend: String::new(),
+            npu: true,
+            npu_para_llm: false,
+        }
+    }
+
+    fn estado_bien() -> Estado {
+        Estado {
+            bateria_pct: Some(90),
+            cargando: true,
+            temp_bat_c: Some(30.0),
+            temp_cpu_c: Some(42.0),
+            ram_disponible_kb: Some(2_200_000),
+            carga_cpu_pct: Some(10),
+        }
+    }
+
+    #[test]
+    fn con_el_movil_en_buen_estado_hay_plan() {
+        let p = plan(
+            &estado_bien(),
+            &accelerators_del_movil(),
+            28,
+            396_705_472,
+            200,
+            48,
+        )
+        .expect("the phone is charging, cool and with RAM: the engine runs");
+        assert_eq!(p.backend, "cpu");
+        assert_eq!(p.capas_gpu, 0, "this device has no GPU for llama.cpp");
+        assert_eq!(p.hilos, 4);
+        assert_eq!(p.contexto, 4096);
+    }
+
+    #[test]
+    fn con_el_movil_del_ayer_no_hay_plan() {
+        // MEASURED (2026-12-04): 28% and discharging: the engine does not run.
+        let e = Estado {
+            bateria_pct: Some(28),
+            cargando: false,
+            temp_bat_c: Some(38.9),
+            temp_cpu_c: Some(53.0),
+            ram_disponible_kb: Some(1_923_436),
+            carga_cpu_pct: None,
+        };
+        assert!(plan(&e, &accelerators_del_movil(), 28, 396_705_472, 200, 48).is_none());
+    }
+
+    #[test]
+    fn con_calor_el_plan_reduce_los_hilos() {
+        let mut e = estado_bien();
+        e.temp_cpu_c = Some(59.0);
+        let p = plan(&e, &accelerators_del_movil(), 28, 396_705_472, 200, 48).unwrap();
+        assert_eq!(p.hilos, 2);
+        assert_eq!(p.contexto, 1024);
+    }
+
+    #[test]
+    fn con_poca_ram_el_cache_se_cuantiza() {
+        let mut e = estado_bien();
+        e.ram_disponible_kb = Some(1_200_000);
+        let p = plan(&e, &accelerators_del_movil(), 28, 396_705_472, 200, 48).unwrap();
+        assert_eq!(p.cache_k, "q8_0");
+        assert_eq!(p.contexto, 2048);
     }
 }

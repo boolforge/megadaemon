@@ -49,6 +49,29 @@ fn hilos_config() -> u32 {
     crate::effective_config::u64_de("movil.motor_local_hilos", 4) as u32
 }
 
+/// The layers of the LLM that go to the GPU (0 = the policy decides).
+///
+/// MEASURED (2026-12-05, the phone SM-G998B): this device has no Vulkan
+/// device and no OpenCL platform, so the policy always decides 0.  The knob
+/// is the manual override for a device that DOES have a GPU.
+fn capas_gpu_config() -> u32 {
+    crate::effective_config::u64_de("movil.motor_local_gpu_capas", 0) as u32
+}
+
+/// The type of the KV cache of the engine ("f16" or "q8_0").
+///
+/// MEASURED: the KV cache of Qwen3-0.6B with a context of 4096 is about
+/// 115 MB in f16 and about 57 MB in q8_0.  With 3 GB of free RAM the
+/// difference is not worth the (small) loss of quality; with 1.4 GB it is.
+fn cache_config() -> String {
+    crate::effective_config::string_de("movil.motor_local_cache", "f16")
+}
+
+/// Whether the engine asks for the flash attention.
+fn flash_attn_config() -> bool {
+    crate::effective_config::bool_de("movil.motor_local_flash_attn", true)
+}
+
 /// The model that is used when the caller does not choose one.
 fn modelo_por_defecto() -> String {
     crate::effective_config::string_de("movil.motor_local_modelo", MODELO_POR_DEFECTO)
@@ -229,12 +252,45 @@ pub fn puerto_ocupado(puerto: u16) -> bool {
 ///
 /// MEDIDO (2026-12-03): los mismos que usaba el shell en el movil:
 /// 4 hilos y contexto 4096 (el movil va justo de RAM) y sin GPU (-ngl 0).
+///
+/// MEASURED (2026-12-05, the phone SM-G998B): the GPU of this device has NO
+/// ICD registered, so llama.cpp finds no Vulkan device and no OpenCL
+/// platform: "-ngl 0" is not a preference, it is the only thing that works.
+/// The NPU cannot run the LLM either (no NNAPI NDK library on the device,
+/// no llama.cpp backend, and the Eden operator board does not give the NPU
+/// bit to FULLY_CONNECTED).  The flags below are therefore the CPU ones,
+/// and the knob "movil.motor_local_gpu_capas" is the manual override for a
+/// device that DOES have a GPU.
 pub fn argumentos(puerto: u16, contexto: u32, hilos: u32) -> Vec<String> {
     // The configuration decides the shape of the engine; 0 means "keep the
     // value of the caller".
     let contexto = if contexto_config() > 0 { contexto_config() } else { contexto };
     let hilos = if hilos_config() > 0 { hilos_config() } else { hilos };
-    vec![
+    let plan = crate::accelerator_policy::Plan {
+        backend: "cpu".to_string(),
+        capas_gpu: capas_gpu_config(),
+        hilos,
+        contexto,
+        cache_k: cache_config(),
+        cache_v: cache_config(),
+        flash_attn: flash_attn_config(),
+        motivo: String::new(),
+    };
+    argumentos_del_plan(puerto, &plan)
+}
+
+/// The arguments of the engine for a PLAN (pure).
+///
+/// The plan is the decision of the policy: the backend, the layers of the
+/// GPU, the threads, the context and the type of the KV cache.  The output
+/// and the sampling ALWAYS stay on the CPU (llama.cpp keeps the output
+/// layer in the CPU for the sampling), so this list is the whole shape of
+/// the engine.
+pub fn argumentos_del_plan(
+    puerto: u16,
+    plan: &crate::accelerator_policy::Plan,
+) -> Vec<String> {
+    let mut v = vec![
         "-m".to_string(),
         "MODELO".to_string(),
         "--host".to_string(),
@@ -242,12 +298,51 @@ pub fn argumentos(puerto: u16, contexto: u32, hilos: u32) -> Vec<String> {
         "--port".to_string(),
         puerto.to_string(),
         "-c".to_string(),
-        contexto.to_string(),
+        plan.contexto.to_string(),
         "-t".to_string(),
-        hilos.to_string(),
+        plan.hilos.to_string(),
         "-ngl".to_string(),
-        "0".to_string(),
-    ]
+        plan.capas_gpu.to_string(),
+        "--cache-type-k".to_string(),
+        plan.cache_k.clone(),
+        "--cache-type-v".to_string(),
+        plan.cache_v.clone(),
+    ];
+    if plan.flash_attn {
+        v.push("--flash-attn".to_string());
+    }
+    v
+}
+
+/// The plan of the engine for THIS phone (measured, not guessed).
+///
+/// The state comes from the phone (sysfs and procfs), the accelerators from
+/// the device itself (the ICD of the Vulkan and the OpenCL drivers, the
+/// NNAPI library) and the shape of the model from its own GGUF header.
+pub fn plan_del_motor(modelo: &Path) -> crate::accelerator_policy::Plan {
+    let estado = crate::llm_scheduler::medir();
+    let aceleradores = crate::accelerator_policy::detectar();
+    let info = crate::accelerator_policy::leer_gguf(modelo);
+    let capas = info.as_ref().map(|i| i.capas).unwrap_or(0);
+    let bytes = crate::accelerator_policy::tamano(modelo);
+    crate::llm_scheduler::plan(
+        &estado,
+        &aceleradores,
+        capas,
+        bytes,
+        crate::accelerator_policy::PROMPT_TIPICO,
+        crate::accelerator_policy::OUTPUT_TIPICO,
+    )
+    .unwrap_or_else(|| crate::accelerator_policy::Plan {
+        backend: "cpu".to_string(),
+        capas_gpu: 0,
+        hilos: 4,
+        contexto: 4096,
+        cache_k: "f16".to_string(),
+        cache_v: "f16".to_string(),
+        flash_attn: true,
+        motivo: "the phone is not in a state to run the engine: the default plan".to_string(),
+    })
 }
 
 /// La linea de comando completa (para el log y para los tests).
@@ -373,6 +468,7 @@ mod tests {
 
     #[test]
     fn el_modelo_se_resuelve_por_defecto_o_el_primero() {
+        // The default model wins; without it, the first .gguf of the folder.
         let d = tmpdir("modelo");
         fs::write(d.join("otro.gguf"), b"x").unwrap();
         // MEASURED (2026-12-04): the default is the recommended model (Qwen3-0.6B),
@@ -407,6 +503,49 @@ mod tests {
         // Un candidato que no existe NO se inventa.
         assert!(resolver_binario_en(&["/no/existe/llama-server"]).is_none());
         let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn el_plan_deja_los_argumentos_del_motor() {
+        // MEASURED (2026-12-05, the phone SM-G998B): the shape of the engine
+        // comes from the plan: the backend, the layers of the GPU, the
+        // threads, the context and the KV cache.
+        let plan = crate::accelerator_policy::Plan {
+            backend: "cpu".into(),
+            capas_gpu: 0,
+            hilos: 3,
+            contexto: 2048,
+            cache_k: "q8_0".into(),
+            cache_v: "q8_0".into(),
+            flash_attn: true,
+            motivo: String::new(),
+        };
+        let a = argumentos_del_plan(8081, &plan);
+        let linea = a.join(" ");
+        assert!(linea.contains("-ngl 0"), "{}", linea);
+        assert!(linea.contains("-c 2048"), "{}", linea);
+        assert!(linea.contains("-t 3"), "{}", linea);
+        assert!(linea.contains("--cache-type-k q8_0"), "{}", linea);
+        assert!(linea.contains("--cache-type-v q8_0"), "{}", linea);
+        assert!(linea.contains("--flash-attn"), "{}", linea);
+        assert!(linea.contains("8081"), "{}", linea);
+    }
+
+    #[test]
+    fn el_plan_mete_las_capas_de_la_gpu() {
+        let plan = crate::accelerator_policy::Plan {
+            backend: "vulkan".into(),
+            capas_gpu: 14,
+            hilos: 4,
+            contexto: 4096,
+            cache_k: "f16".into(),
+            cache_v: "f16".into(),
+            flash_attn: false,
+            motivo: String::new(),
+        };
+        let linea = argumentos_del_plan(8081, &plan).join(" ");
+        assert!(linea.contains("-ngl 14"), "{}", linea);
+        assert!(!linea.contains("--flash-attn"), "{}", linea);
     }
 
     #[test]

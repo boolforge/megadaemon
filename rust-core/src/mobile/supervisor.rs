@@ -1395,7 +1395,12 @@ pub fn asegurar_motor_local(cfg: &Config, estado: &mut EstadoMotor) -> super::mo
 pub fn arrancar_motor_local(cfg: &Config, bin: &Path, modelo: &Path) -> Result<i32, String> {
     let log = cfg.prefix.join("llama.log");
     let mut cmd = std::process::Command::new(bin);
-    for a in super::motor_local::argumentos(super::motor_local::PUERTO_LLM_LOCAL, 4096, 4) {
+    // MEASURED (2026-12-05, the phone SM-G998B): the shape of the engine is
+    // the PLAN of the policy for the state of THIS phone (the backend, the
+    // layers of the GPU, the threads, the context and the KV cache), not a
+    // constant: the phone was at 66 C with the engine busy.
+    let plan = super::motor_local::plan_del_motor(modelo);
+    for a in super::motor_local::argumentos_del_plan(super::motor_local::PUERTO_LLM_LOCAL, &plan) {
         if a == "MODELO" {
             cmd.arg(modelo);
         } else {

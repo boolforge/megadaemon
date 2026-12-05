@@ -830,8 +830,30 @@ crate::seccion_knobs! {
         keeper_intervalo_s: u64 = 60, rango 0..=86400;
         /// The folders where the binary of the engine may live.
         motor_local_binarios: lista = ["/data/data/com.agy/files/runtime/bin/llama-server", "/data/data/com.agy/files/usr/bin/llama-server", "/data/adb/megadaemon/runtime/bin/llama-server"];
+        /// The type of the KV cache of the local engine ("f16" or "q8_0").
+        ///
+        /// MEASURED (2026-12-05, the phone SM-G998B): the KV cache of
+        /// Qwen3-0.6B with a context of 4096 is about 115 MB in f16 and about
+        /// 57 MB in q8_0.  The phone has about 3 GB of free RAM with the
+        /// engine running, so f16 is the default and q8_0 is the answer for
+        /// the moments with no RAM.
+        motor_local_cache: str = "f16";
         /// The context window of the local engine (0 = the value of the caller).
         motor_local_contexto: u64 = 4096, rango 0..=1000000;
+        /// Whether the local engine asks for the flash attention.
+        ///
+        /// MEASURED (2026-12-05): the flash attention is the kernel that the
+        /// CPU likes the most on this SoC (it keeps the KV cache in the
+        /// registers instead of walking the DRAM on every token).
+        motor_local_flash_attn: bool = true;
+        /// The layers of the LLM that go to the GPU (0 = the policy decides).
+        ///
+        /// MEASURED (2026-12-05, the phone SM-G998B): this device has NO
+        /// Vulkan device and NO OpenCL platform (there is no ICD registered),
+        /// so llama.cpp cannot offload a single layer and the policy always
+        /// decides 0.  The knob is the manual override for a device that
+        /// DOES have a GPU.
+        motor_local_gpu_capas: u64 = 0, rango 0..=200;
         /// The threads of the local engine (0 = the value of the caller).
         motor_local_hilos: u64 = 4, rango 0..=1000000;
         /// The model that is used when the caller does not choose one.
