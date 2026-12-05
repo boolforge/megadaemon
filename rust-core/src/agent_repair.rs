@@ -521,7 +521,11 @@ fn guardar_parche(firma: &str, parche: &Value, bundle: &Value) -> Result<String,
         "evidencia": bundle,
         "nota": "proposed by the agent of the daemon: it is NOT applied to the running binary; the lane that owns the repo validates it with the gates and opens the PR",
     });
-    std::fs::write(&ruta, cuerpo.to_string_pretty()).map_err(|e| e.to_string())?;
+    std::fs::write(
+        &ruta,
+        serde_json::to_string_pretty(&cuerpo).unwrap_or_default(),
+    )
+    .map_err(|e| e.to_string())?;
     Ok(ruta.display().to_string())
 }
 
@@ -584,28 +588,31 @@ pub fn ciclo() -> Value {
 
         if !inc.accionable {
             if let Some(a) = informe["saltados"].as_array_mut() {
-                a.push(format!("{}: not actionable", inc.sintoma));
+                a.push(json!(format!("{}: not actionable", inc.sintoma)));
             }
             continue;
         }
         // The deterministic engine has its chance first.
         if u64::from(entrada.veces) < umbral {
             if let Some(a) = informe["saltados"].as_array_mut() {
-                a.push(format!("{}: cycle {}", inc.sintoma, entrada.veces));
+                a.push(json!(format!("{}: cycle {}", inc.sintoma, entrada.veces)));
             }
             continue;
         }
         // The cooldown of the fingerprint: no loops.
         if ahora - entrada.ultimo_intento < enfriamiento as i64 {
             if let Some(a) = informe["saltados"].as_array_mut() {
-                a.push(format!("{}: cooling down", inc.sintoma));
+                a.push(json!(format!("{}: cooling down", inc.sintoma)));
             }
             continue;
         }
         // The budget of the hour.
         if u64::from(libro.acciones_hora) >= presupuesto {
             if let Some(a) = informe["saltados"].as_array_mut() {
-                a.push(format!("{}: the budget of the hour is spent", inc.sintoma));
+                a.push(json!(format!(
+                    "{}: the budget of the hour is spent",
+                    inc.sintoma
+                )));
             }
             continue;
         }
@@ -631,10 +638,10 @@ pub fn ciclo() -> Value {
                         Some(v) => (v, true),
                         None => {
                             if let Some(a) = informe["saltados"].as_array_mut() {
-                                a.push(format!(
+                                a.push(json!(format!(
                                     "{}: the answer of the model is not a plan",
                                     inc.sintoma
-                                ));
+                                )));
                             }
                             continue;
                         }
@@ -683,7 +690,7 @@ pub fn ciclo() -> Value {
                 }
             }
             if let Some(a) = informe["saltados"].as_array_mut() {
-                a.push(format!("{}: no allowed action", inc.sintoma));
+                a.push(json!(format!("{}: no allowed action", inc.sintoma)));
             }
             continue;
         }
@@ -703,7 +710,7 @@ pub fn ciclo() -> Value {
         }
         let Some((nombre, args)) = elegida else {
             if let Some(a) = informe["saltados"].as_array_mut() {
-                a.push(format!("{}: no allowed action", inc.sintoma));
+                a.push(json!(format!("{}: no allowed action", inc.sintoma)));
             }
             continue;
         };
