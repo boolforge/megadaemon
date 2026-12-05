@@ -1929,7 +1929,9 @@ impl Sistema for SistemaReal {
     }
 
     fn sha256(&self, ruta: &str) -> Option<String> {
-        crate::self_update::sha256_de_fichero(Path::new(ruta))
+        // MEASURED (2026-12-05): the cycle of self-repair hashed the 43 MB
+        // binary on every turn; the cache is keyed by (path, size, mtime).
+        crate::self_update::sha256_de_fichero_cacheado(Path::new(ruta))
     }
 
     fn reconciliar_stack(&self) -> Vec<String> {

@@ -205,8 +205,10 @@ impl Config {
 
 /// SHA-256 de un fichero (o `None` si no existe).
 pub fn hash_de(ruta: &Path) -> Option<String> {
-    let datos = std::fs::read(ruta).ok()?;
-    Some(crate::self_update::sha256_hex(&datos))
+    // MEASURED (2026-12-05): this read the WHOLE file into memory (43 MB for
+    // the binary of the phone) and hashed it on every publication.  Now it is
+    // streamed and cached by (path, size, mtime).
+    crate::self_update::sha256_de_fichero_cacheado(ruta)
 }
 
 /// SHA-256 esperado (embebido) de una entrada.

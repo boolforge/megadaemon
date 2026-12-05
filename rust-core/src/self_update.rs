@@ -917,6 +917,55 @@ pub fn binario_malo() -> Option<String> {
     }
 }
 
+/// The SHA-256 of a file, CACHED by (path, size, mtime).
+///
+/// MEASURED (2026-12-05, el móvil del jefe): la publicación del diagnóstico
+/// (cada 30 min) y la del «estado listo» hasheaban el binario de 43 MB y el
+/// `.prev`: ~9 s de CPU por publicación con el móvil cargado, y el historial
+/// de versiones repetía el cálculo en cada llamada.  El binario sólo cambia
+/// cuando se actualiza ⇒ la caché vive en `<state_dir>/.sha256_cache`
+/// (`ruta|tamaño|mtime=sha256`, una por línea, como mucho 32 entradas).
+pub fn sha256_de_fichero_cacheado(ruta: &Path) -> Option<String> {
+    let meta = std::fs::metadata(ruta).ok()?;
+    if !meta.is_file() {
+        return None;
+    }
+    let mtime = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let clave = format!("{}|{}|{}", ruta.display(), meta.len(), mtime);
+    let fichero = crate::channel::channel_path(None, ".sha256_cache");
+    if let Ok(texto) = std::fs::read_to_string(&fichero) {
+        for linea in texto.lines() {
+            if let Some((k, v)) = linea.split_once('=') {
+                if k == clave && !v.trim().is_empty() {
+                    return Some(v.trim().to_string());
+                }
+            }
+        }
+    }
+    let sha = sha256_de_fichero(ruta)?;
+    let mut lineas: Vec<String> = std::fs::read_to_string(&fichero)
+        .unwrap_or_default()
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with(&clave))
+        .map(|s| s.to_string())
+        .collect();
+    lineas.push(format!("{clave}={sha}"));
+    if lineas.len() > 32 {
+        let sobra = lineas.len() - 32;
+        lineas.drain(0..sobra);
+    }
+    if let Some(dir) = fichero.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(&fichero, lineas.join("\n") + "\n");
+    Some(sha)
+}
+
 pub fn sha256_de_fichero(ruta: &Path) -> Option<String> {
     use sha2::{Digest, Sha256};
     let mut f = std::fs::File::open(ruta).ok()?;

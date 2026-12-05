@@ -109,7 +109,9 @@ fn nodo() -> String {
 
 /// SHA-256 de un fichero (streaming; no lo carga entero en memoria).
 fn sha256_fichero(path: &Path) -> Option<String> {
-    crate::drive_native::sha256_file(path).ok()
+    // MEASURED (2026-12-05): the «ready» state hashed the 43 MB binary on
+    // every publication: ~9 s of CPU with the phone busy.
+    crate::self_update::sha256_de_fichero_cacheado(path)
 }
 
 /// SHA-16 (hex) de un texto: permite comparar credenciales **sin filtrarlas**.

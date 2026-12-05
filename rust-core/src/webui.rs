@@ -4933,7 +4933,7 @@ pub fn historial_de_versiones() -> Value {
         if !meta.is_file() {
             continue;
         }
-        let sha = crate::self_update::sha256_de_fichero(&ruta).unwrap_or_default();
+        let sha = crate::self_update::sha256_de_fichero_cacheado(&ruta).unwrap_or_default();
         let when = meta
             .modified()
             .ok()
