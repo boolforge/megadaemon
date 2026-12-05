@@ -1943,7 +1943,7 @@ pub fn correr_tunel(cfg: &Config) -> ! {
         // (channel.json + el paste + el repo) y el bucle nativo no lo hacía:
         // sin esto, la flota se queda ciega cuando el túnel cambia de
         // hostname.  Aquí está, en Rust.
-        // MEASURED (2026-12-05): antes se publicaba en CADA vuelta (cada 5 s).
+        // MEASURED (2026-12-05): it used to publish on EVERY turn (every 5 s).
         let toca = ultimo_canal
             .map(|t| t.elapsed().as_secs() >= PUBLICAR_CANAL_CADA_S)
             .unwrap_or(true);
@@ -1955,7 +1955,7 @@ pub fn correr_tunel(cfg: &Config) -> ! {
     }
 }
 
-/// Cada cuánto se publica el canal desde el bucle del túnel.
+/// How often the channel is published from the tunnel loop.
 const PUBLICAR_CANAL_CADA_S: u64 = 60;
 
 /// Cada cuánto se comprueba que el repo sigue teniendo la URL viva.

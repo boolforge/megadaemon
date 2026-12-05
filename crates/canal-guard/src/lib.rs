@@ -1,38 +1,39 @@
-//! `canal-guard` — decide CUÁNDO el móvil puede publicar el estado del canal.
+//! `canal-guard` — decides WHEN the phone may publish the channel state.
 //!
-//! MEASURED (2026-12-05): el móvil hacía un commit a `main` cada ~30 min
-//! (50 de los últimos 50 commits eran «canal: estado del canal») y un POST a
-//! paste.rs cada 5 s. Causas:
+//! MEASURED (2026-12-05): the phone was committing to `main` every ~30 min
+//! (50 of the last 50 commits were "canal: estado del canal") and POSTing to
+//! paste.rs every 5 s. The causes were:
 //!
-//! 1. El payload público lleva `ts = ahora` ⇒ el contenido cambiaba SIEMPRE,
-//!    aunque la URL del túnel no hubiera cambiado ⇒ cada PUT era un commit.
-//! 2. El estado «ya publicado» vivía sólo en memoria ⇒ cada reinicio del
-//!    supervisor o del daemon volvía a publicar.
-//! 3. El bucle del túnel llamaba a publicar cada 5 s y `publish()` hacía un
-//!    POST a paste.rs en cada vuelta.
-//! 4. Ante un fallo se reintentaba en bucle, sin esperar.
+//! 1. The public payload carries `ts = now`, so the content ALWAYS changed
+//!    even when the tunnel URL had not changed: every PUT was a commit.
+//! 2. The "already published" state lived in memory only, so every restart
+//!    of the supervisor or of the daemon published again.
+//! 3. The tunnel loop called publish every 5 s and `publish()` did a
+//!    POST to paste.rs on every turn.
+//! 4. On failure it retried in a loop, without waiting.
 //!
-//! Este crate responde a esas cuatro cosas con funciones puras y probadas.
+//! This crate answers those four things with pure, tested functions.
 
 use serde_json::{json, Value};
 
-/// Si la URL del túnel CAMBIÓ: al menos 5 min entre commits (el sandbox
-/// necesita enterarse, pero no a cada reinicio del túnel).
+/// If the tunnel URL CHANGED: at least 5 min between commits (the sandbox
+/// needs to know, but not on every tunnel restart).
 pub const INTERVALO_CAMBIO_S: u64 = 300;
-/// Si NO cambió la URL: como mucho un commit cada hora.
+/// If the URL did NOT change: at most one commit per hour.
 pub const INTERVALO_MINIMO_S: u64 = 3600;
-/// Tope del backoff tras un fallo de la API de GitHub.
+/// Cap of the backoff after a failure of the GitHub API.
 pub const BACKOFF_MAX_S: u64 = 3600;
-/// Un paste más viejo que esto se renueva aunque la URL no cambie
-/// (los pastes caducan; el de paste.rs dura unas horas).
+/// A paste older than this is renewed even if the URL did not change
+/// (pastes expire; the paste.rs one lasts a few hours).
 pub const PASTE_CADUCA_S: u64 = 5 * 3600;
 
-/// Campos que cuentan para decidir si el canal ha cambiado.
-/// `ts` NO cuenta: es el instante de la publicación, no un cambio de estado.
+/// The fields that count when deciding whether the channel changed.
+/// `ts` does NOT count: it is the instant of the publication, not a change
+/// of state.
 pub const CAMPOS_FIRMA: [&str; 4] = ["quick", "duckdns", "canonical", "credenciales"];
 
-/// Firma canónica del estado publicable. Dos estados con la misma firma son
-/// el mismo canal aunque su `ts` sea distinto.
+/// Canonical signature of the publishable state. Two states with the same
+/// signature are the same channel even if their `ts` differs.
 pub fn firma(estado: &Value) -> String {
     let mut m = serde_json::Map::new();
     for campo in CAMPOS_FIRMA {
@@ -41,23 +42,23 @@ pub fn firma(estado: &Value) -> String {
             estado.get(campo).cloned().unwrap_or(Value::Null),
         );
     }
-    // serde_json::Map es un BTreeMap (sin `preserve_order`): la salida es
-    // determinista, así que la misma entrada siempre da la misma firma.
+    // serde_json::Map is a BTreeMap (without `preserve_order`): the output
+    // is deterministic, so the same input always gives the same signature.
     Value::Object(m).to_string()
 }
 
-/// Lo último que se confirmó en el repo, persistido en disco.
+/// What was last confirmed in the repo, persisted on disk.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Registro {
-    /// Firma del estado que quedó en el repo.
+    /// Signature of the state that ended up in the repo.
     pub firma: String,
-    /// URL del túnel que quedó en el repo.
+    /// Tunnel URL that ended up in the repo.
     pub quick: String,
-    /// Instante (Unix, s) del último commit confirmado.
+    /// Instant (Unix, s) of the last confirmed commit.
     pub ultimo_commit: u64,
-    /// Fallos seguidos de la API (para el backoff).
+    /// Consecutive API failures (for the backoff).
     pub fallos: u32,
-    /// No volver a intentarlo antes de este instante (Unix, s).
+    /// Do not try again before this instant (Unix, s).
     pub proximo_intento: u64,
 }
 
@@ -72,8 +73,8 @@ impl Registro {
         })
     }
 
-    /// Lee el registro. Un fichero corrupto NO es un error: devuelve `None`
-    /// y el llamador empieza de cero (lo peor que pasa es un commit extra).
+    /// Reads the record. A corrupt file is NOT an error: it returns `None`
+    /// and the caller starts from zero (the worst case is one extra commit).
     pub fn desde_json(v: &Value) -> Option<Registro> {
         Some(Registro {
             firma: v.get("firma")?.as_str()?.to_string(),
@@ -88,14 +89,15 @@ impl Registro {
     }
 }
 
-/// Qué hacer con la publicación en el repo.
+/// What to do with the publication in the repo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Decision {
-    /// El repo ya tiene este estado: NO hay commit.
+    /// The repo already has this state: NO commit.
     SinCambios,
-    /// Hay cambio, pero toca esperar hasta `hasta` (Unix, s).
+    /// There is a change, but it is not time yet: wait until `hasta`
+    /// (Unix, s).
     Esperar { hasta: u64 },
-    /// Hay cambio y se puede publicar ahora.
+    /// There is a change and it can be published now.
     Publicar,
 }
 
@@ -103,8 +105,8 @@ fn quick_de(estado: &Value) -> &str {
     estado.get("quick").and_then(Value::as_str).unwrap_or("")
 }
 
-/// Decide si publicar. `remota` es la firma de lo que hay HOY en el repo
-/// (`None` si no se pudo leer: entonces se decide con el registro).
+/// Decides whether to publish. `remota` is the signature of what is in the
+/// repo TODAY (`None` if it could not be read: the record decides then).
 pub fn decidir(
     remota: Option<&str>,
     local: &Value,
@@ -135,7 +137,7 @@ pub fn decidir(
     Decision::Publicar
 }
 
-/// Registro tras un commit confirmado.
+/// Record after a confirmed commit.
 pub fn tras_publicar(local: &Value, ahora: u64) -> Registro {
     Registro {
         firma: firma(local),
@@ -146,7 +148,8 @@ pub fn tras_publicar(local: &Value, ahora: u64) -> Registro {
     }
 }
 
-/// Registro tras un fallo: backoff exponencial 60 s, 120 s, 240 s… tope 1 h.
+/// Record after a failure: exponential backoff 60 s, 120 s, 240 s... capped
+/// at 1 h.
 pub fn tras_fallo(anterior: Option<&Registro>, local: &Value, ahora: u64) -> Registro {
     let fallos = anterior.map(|r| r.fallos).unwrap_or(0).saturating_add(1);
     let exponente = (fallos - 1).min(6);
@@ -162,8 +165,8 @@ pub fn tras_fallo(anterior: Option<&Registro>, local: &Value, ahora: u64) -> Reg
     }
 }
 
-/// ¿Hace falta publicar en paste.rs? Sólo si la URL cambió respecto al último
-/// paste, si no hay paste, o si el paste está caducado.
+/// Is a paste to paste.rs needed? Only if the URL changed with respect to
+/// the last paste, if there is no paste, or if the paste expired.
 pub fn necesita_paste(
     quick_actual: &str,
     quick_del_paste: &str,
@@ -263,9 +266,9 @@ mod tests {
     fn sin_cambio_de_url_espera_una_hora() {
         let local = estado("https://a.trycloudflare.com", "t");
         let reg = tras_publicar(&local, 1_000_000);
-        // Algo que no es la URL (p.ej. credenciales) cambió:
+        // Something that is not the URL (e.g. the credentials) changed:
         let mut otro = local.clone();
-        otro["credenciales"] = json!({"drive": "revocada"});
+        otro["credenciales"] = json!({"drive": "revoked"});
         assert_eq!(
             decidir(Some("otra"), &otro, Some(&reg), 1_000_000 + 600),
             Decision::Esperar {
@@ -310,17 +313,17 @@ mod tests {
     #[test]
     fn un_registro_corrupto_no_rompe_nada() {
         assert!(Registro::desde_json(&json!({"basura": 1})).is_none());
-        assert!(Registro::desde_json(&json!("no es un objeto")).is_none());
+        assert!(Registro::desde_json(&json!("not an object")).is_none());
     }
 
     #[test]
     fn paste_solo_si_hace_falta() {
         let u = "https://a.trycloudflare.com";
-        // Sin paste previo: sí.
+        // No previous paste: yes.
         assert!(necesita_paste(u, "", "", 0, 100));
-        // Paste vigente y misma URL: NO (el caso de cada 5 s).
+        // Current paste and same URL: NO (the every-5-s case).
         assert!(!necesita_paste(u, u, "https://paste.rs/x", 100, 200));
-        // La URL cambió: sí.
+        // The URL changed: yes.
         assert!(necesita_paste(
             "https://b.trycloudflare.com",
             u,
@@ -328,7 +331,7 @@ mod tests {
             100,
             200
         ));
-        // Paste caducado: sí.
+        // Expired paste: yes.
         assert!(necesita_paste(
             u,
             u,
@@ -336,7 +339,7 @@ mod tests {
             0,
             PASTE_CADUCA_S + 1
         ));
-        // Sin URL viva no hay nada que publicar.
+        // No live URL means nothing to publish.
         assert!(!necesita_paste("", u, "https://paste.rs/x", 100, 200));
     }
 }

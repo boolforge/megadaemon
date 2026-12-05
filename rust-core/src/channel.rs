@@ -126,10 +126,11 @@ pub fn publish_to_repo(
     let ahora = epoch_ahora();
     let local: Value = serde_json::from_str(text).unwrap_or(Value::Null);
 
-    // MEASURED (2026-12-05): 50 de los últimos 50 commits de `main` eran
-    // «canal: estado del canal». Una sola GET nos da el `sha` (necesario para
-    // ACTUALIZAR) Y el contenido actual: con eso se decide si hace falta un
-    // commit. Si el repo ya tiene este estado, NO hay PUT ⇒ no hay commit.
+    // MEASURED (2026-12-05): 50 of the last 50 commits of `main` were
+    // "canal: estado del canal". A single GET gives us the `sha` (needed to
+    // UPDATE) AND the current content: that is what decides whether a commit
+    // is needed. If the repo already has this state, there is NO PUT => no
+    // commit.
     let remoto: Option<Value> = agent
         .get(&url)
         .header("Authorization", &format!("Bearer {token}"))
@@ -164,7 +165,7 @@ pub fn publish_to_repo(
             }));
         }
         canal_guard::Decision::Esperar { hasta } => {
-            // Límite de frecuencia o backoff: NO se escribe nada en el repo.
+            // Rate limit or backoff: NOTHING is written to the repo.
             return Some(json!({
                 "ok": true,
                 "pending": true,
@@ -194,7 +195,7 @@ pub fn publish_to_repo(
     {
         Ok(r) => r,
         Err(_) => {
-            // Red caída: se espera antes del siguiente intento (sin bucle).
+            // Network down: wait before the next attempt (no loop).
             guardar_registro_repo(&canal_guard::tras_fallo(registro.as_ref(), &local, ahora));
             return None;
         }
@@ -220,8 +221,8 @@ pub fn publish_to_repo(
     }))
 }
 
-/// Segundos Unix ahora (0 si el reloj está roto: entonces el guardián
-/// simplemente no espacia, pero nunca falla).
+/// Unix seconds now (0 if the clock is broken: the guard then does not
+/// space the publications, but it never fails).
 fn epoch_ahora() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -229,8 +230,8 @@ fn epoch_ahora() -> u64 {
         .unwrap_or(0)
 }
 
-/// Dónde se guarda lo último que se confirmó en el repo. Persistente: un
-/// reinicio del daemon NO debe volver a publicar lo mismo.
+/// Where the last confirmed publication is stored. Persistent: a restart of
+/// the daemon must NOT publish the same thing again.
 fn ruta_registro_repo() -> PathBuf {
     channel_dir(None).join(".repo_publish.json")
 }
@@ -363,7 +364,7 @@ pub fn publicar_y_verificar(state_dir: Option<&str>, quick: Option<&str>) -> Val
     for intento in 1..=3 {
         match publish_to_repo(owner, repo, path, &token, &texto) {
             Some(out) if out.get("pending").and_then(|v| v.as_bool()) == Some(true) => {
-                // Límite de frecuencia o backoff: no insistir en bucle.
+                // Rate limit or backoff: do not insist in a loop.
                 return json!({
                     "ok": false,
                     "error": "pendiente_limite_de_frecuencia",
@@ -725,9 +726,9 @@ pub fn publish(
         });
     }
 
-    // MEASURED (2026-12-05): el bucle del túnel llamaba aquí cada 5 s y cada
-    // vuelta hacía un POST a paste.rs. Ahora sólo se publica si la URL cambió,
-    // si no hay paste o si el paste caducó.
+    // MEASURED (2026-12-05): the tunnel loop called this every 5 s and every
+    // turn did a POST to paste.rs. Now it only publishes if the URL changed,
+    // if there is no paste, or if the paste expired.
     let quick_actual = estado
         .get("quick")
         .and_then(|v| v.as_str())
