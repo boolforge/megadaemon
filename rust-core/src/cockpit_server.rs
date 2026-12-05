@@ -2357,7 +2357,22 @@ fn handle_client(mut stream: TcpStream) {
                         ),
                     );
                 }
-                Err(e) => send_json(&mut stream, &json!({"ok": false, "error": e})),
+                Err(e) => {
+                    // MEASURED (2026-12-05, the boss): with HTTP 200 the
+                    // browser saved the JSON error as if it were the log.
+                    let cuerpo = serde_json::to_string(&json!({
+                        "ok": false,
+                        "error": e,
+                        "fuente": fuente,
+                    }))
+                    .unwrap_or_else(|_| "{}".to_string());
+                    send_http_response(
+                        &mut stream,
+                        404,
+                        "application/json; charset=utf-8",
+                        cuerpo.as_bytes(),
+                    );
+                }
             }
             return;
         }

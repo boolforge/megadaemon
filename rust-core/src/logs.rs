@@ -84,10 +84,15 @@ pub fn fuentes() -> Vec<Fuente> {
             ruta: PathBuf::from(format!("{p}/mitm_sqlite.log")),
         },
         Fuente {
+            // MEASURED (2026-12-05, the boss): this source pointed at the log
+            // of the SHELL supervisor (`99-megadaemon.sh`), which does not
+            // run any more (the supervisor is the native binary): the source
+            // could never have a file.  The native supervisor writes the
+            // journal of the restarts in the prefix.
             id: "supervisor",
-            nombre: "Supervisor (service.d)",
+            nombre: "Supervisor (reinicios)",
             tipo: "texto",
-            ruta: PathBuf::from("/data/adb/service.d/99-megadaemon.sh.log"),
+            ruta: PathBuf::from(format!("{p}/reinicios.log")),
         },
         Fuente {
             id: "automation",
@@ -183,7 +188,16 @@ pub fn descargar(id: &str) -> Result<(String, Vec<u8>), String> {
     /// Tope: 8 MiB es de sobra para leerlo y no ahoga al móvil.
     const TOPE: u64 = 8 * 1024 * 1024;
     let f = buscar(id).ok_or_else(|| format!("unknown log source: {id}"))?;
-    let meta = std::fs::metadata(&f.ruta).map_err(|e| e.to_string())?;
+    // MEASURED (2026-12-05, the boss): a source without a file answered with
+    // the RAW error of the OS ("No such file or directory (os error 2)") and
+    // the UI saved that JSON as if it were the log (61 bytes).
+    let meta = std::fs::metadata(&f.ruta).map_err(|_| {
+        format!(
+            "the source '{}' has no file yet: {}",
+            f.id,
+            f.ruta.display()
+        )
+    })?;
     let mut fichero = std::fs::File::open(&f.ruta).map_err(|e| e.to_string())?;
     let mut buf = Vec::new();
     if meta.len() > TOPE {
