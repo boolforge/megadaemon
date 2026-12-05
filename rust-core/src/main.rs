@@ -96,6 +96,12 @@ fn main() {
     // roto).  La foto del binario en servicio se toma lo primero, antes de
     // que nada pueda sustituir el fichero.
     megadaemon_core::self_update::fijar_identidad_de_arranque();
+    // MEASURED (2026-12-05): the OOM killer took the daemon and the tunnel
+    // while two lanes measured models at the same time.  The control plane
+    // (this process, the tunnel, its watchdog and the keeper) is protected
+    // from the first instruction: it is the only thing that can bring the
+    // phone back.
+    megadaemon_core::presion::proteger_control_plano();
     let args: Vec<String> = env::args().collect();
     if args.len() < 2 {
         print_usage();

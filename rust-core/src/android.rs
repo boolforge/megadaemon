@@ -1221,9 +1221,23 @@ find {} -type f -size +${{MIN}}k -print0 2>/dev/null | xargs -0 sha256sum 2>/dev
 // ========================================================================= //
 // root_exec con política destructiva
 // ========================================================================= //
-pub fn root_exec_tool(command: &str, timeout_ms: u64, max_chars: usize, confirm: bool) -> Value {
+pub fn root_exec_tool(
+    command: &str,
+    timeout_ms: u64,
+    max_chars: usize,
+    confirm: bool,
+    forzar: bool,
+) -> Value {
     if command.trim().is_empty() {
         return err("empty_command", "comando vacío");
+    }
+    // MEASURED (2026-12-05): with the memory pressure high, a command that
+    // STARTS heavy work is refused (the OOM killer took the tunnel and the
+    // daemon).  Reading the state of the phone is always allowed, and
+    // forzar=true passes.
+    if let Some(aviso) = crate::presion::guardia_root_exec(command, forzar) {
+        audit("root_exec.presion", &json!({"cmd": command, "nivel": aviso["nivel"]}));
+        return aviso;
     }
     if is_destructive(command) && !confirm {
         audit("root_exec.blocked", &json!({"cmd": command}));
@@ -1259,7 +1273,8 @@ pub fn tool_definitions() -> Value {
                     "command": { "type": "string" },
                     "timeout_ms": { "type": "integer", "default": 30000, "maximum": 300000 },
                     "max_chars": { "type": "integer", "default": 65536, "maximum": 524288 },
-                    "confirm_destructive": { "type": "boolean", "default": false }
+                    "confirm_destructive": { "type": "boolean", "default": false },
+                    "forzar": { "type": "boolean", "default": false, "description": "Runs the command even when the memory pressure is high (only for the commands that start heavy work: the engine, a benchmark, a download of models)." }
                 },
                 "required": ["command"]
             }
@@ -1511,6 +1526,7 @@ pub fn dispatch(name: &str, args: &Value) -> Value {
             u("timeout_ms"),
             u("max_chars") as usize,
             b("confirm_destructive"),
+            b("forzar"),
         ),
         "fs_read" => fs_read(&s("path"), b("base64"), u("max_bytes") as usize),
         "fs_write" => fs_write(
@@ -1697,7 +1713,7 @@ mod tests {
 
     #[test]
     fn comando_destructivo_exige_confirmacion() {
-        let r = root_exec_tool("rm -rf /", 1000, 1024, false);
+        let r = root_exec_tool("rm -rf /", 1000, 1024, false, false);
         assert_eq!(r["ok"], json!(false));
         assert_eq!(r["error"], json!("needs_confirm"));
     }

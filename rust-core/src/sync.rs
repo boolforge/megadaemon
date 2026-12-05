@@ -981,6 +981,22 @@ pub fn tool_definitions() -> Value {
             }
         },
         {
+            "name": "presion_estado",
+            "description": "The state of the memory pressure of the phone (normal / aviso / critico), what the guardian protects (the control plane: the daemon, the tunnel, its watchdog and the keeper) and the state of the tunnel.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "trabajo_pesado",
+            "description": "The lock of the HEAVY jobs of the phone: only ONE at a time (a benchmark of models, a download of models, the local engine with a big model). 'tomar' refuses when the pressure is not normal or when another job holds the lock; 'soltar' releases it; 'estado' reports it. MEASURED (2026-12-05): two jobs at the same time left the phone without memory and without a tunnel.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "accion": { "type": "string", "enum": ["tomar", "soltar", "estado"], "default": "estado" },
+                    "nombre": { "type": "string", "description": "Who takes the lock (the name of the job)." }
+                }
+            }
+        },
+        {
             "name": "accounts_prepare",
             "description": "Prepares EVERY account of EVERY service of the phone: it reads the inventory (the Google accounts of the contacts provider, the account manager of Android, the store of every AI app, the messengers and the credentials of the daemon), it registers every one of them in the store of the accounts (the identifier is never stored: only its sha16 and a masked label) and it tells the owner, in order, what is missing for each one (a consent of the owner, a login or a token) with the EXACT step to click. Nothing is opened, nothing is typed and no consent screen is crossed.",
             "inputSchema": {
@@ -1316,6 +1332,8 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         }
         // The plan of the owner: what is missing for every account of
         // every service and the exact step to click.
+        "presion_estado" => Some(crate::presion::tool_estado()),
+        "trabajo_pesado" => Some(crate::presion::trabajo_pesado(&s("accion"), &s("nombre"))),
         "accounts_prepare" => {
             let svc = s("service");
             Some(crate::device_accounts::prepare(if svc.is_empty() {

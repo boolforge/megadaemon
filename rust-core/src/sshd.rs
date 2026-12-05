@@ -692,7 +692,7 @@ fn cmd_exec(args: &[String]) -> String {
             "hint": "uso: exec [--confirm] <comando>",
         }));
     }
-    let res = crate::android::root_exec_tool(&command, EXEC_TIMEOUT_MS, EXEC_MAX_CHARS, confirm);
+    let res = crate::android::root_exec_tool(&command, EXEC_TIMEOUT_MS, EXEC_MAX_CHARS, confirm, false);
     let exit = res
         .pointer("/result/exit_code")
         .cloned()

@@ -338,6 +338,12 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
         return inf;
     }
 
+    // MEASURED (2026-12-05, the incident of the tunnel): the guardian of the
+    // memory pressure runs FIRST: it protects the control plane, relieves the
+    // pressure (the engine and the benchmarks are stopped) and watches the
+    // tunnel, so the phone never stays without a way in.
+    let _ = crate::presion::tick();
+
     // MEASURED (2026-12-04, the boss): "import ALL the conversations of ALL
     // the LLM/chatbot accounts automatically".  The conversation hub runs
     // HERE, in the cycle the daemon already has (the same one that runs the

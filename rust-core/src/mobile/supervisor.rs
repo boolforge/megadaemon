@@ -1393,6 +1393,14 @@ pub fn asegurar_motor_local(cfg: &Config, estado: &mut EstadoMotor) -> super::mo
 /// Arranca el motor local (el UNICO sitio del supervisor que puede hacer
 /// Command: el GUARD del repo lo exige).
 pub fn arrancar_motor_local(cfg: &Config, bin: &Path, modelo: &Path) -> Result<i32, String> {
+    // MEASURED (2026-12-05): with the memory pressure in "critico" the engine
+    // is NOT started: the OOM killer would take it and the swap of the phone
+    // would go to 0 MB (that is how the tunnel died).
+    if crate::presion::medir().nivel == crate::presion::Nivel::Critico {
+        return Err(
+            "the memory pressure is critical: the local engine is not started".to_string(),
+        );
+    }
     let log = cfg.prefix.join("llama.log");
     let mut cmd = std::process::Command::new(bin);
     // MEASURED (2026-12-05, the phone SM-G998B): the shape of the engine is
@@ -1422,6 +1430,11 @@ pub fn arrancar_motor_local(cfg: &Config, bin: &Path, modelo: &Path) -> Result<i
         .spawn()
         .map_err(|e| format!("arrancar el motor local: {e}"))?
         .id() as i32;
+    // MEASURED (2026-12-05): the engine is EXPENDABLE.  The OOM killer takes
+    // it before the daemon and the tunnel, which are protected
+    // (oom_score_adj = -1000): the engine is the biggest consumer and the one
+    // that can be started again when there is room.
+    let _ = std::fs::write(format!("/proc/{pid}/oom_score_adj"), "1000");
     // El motor tarda en levantar el socket: se le da margen antes de
     // comprobarlo (si no, el bucle lo relanzaria en bucle).
     std::thread::sleep(Duration::from_secs(espera_arranque_s()));

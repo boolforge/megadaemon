@@ -854,6 +854,43 @@ crate::seccion_knobs! {
         /// decides 0.  The knob is the manual override for a device that
         /// DOES have a GPU.
         motor_local_gpu_capas: u64 = 0, rango 0..=200;
+        /// Whether the guardian of the memory pressure runs (it protects the
+        /// control plane, relieves the pressure and watches the tunnel).
+        ///
+        /// MEASURED (2026-12-05): with two lanes measuring models at the same
+        /// time the swap went to 0 MB and the OOM killer took the tunnel and
+        /// the daemon; the phone was left without a way in.
+        presion_enabled: bool = true;
+        /// The free RAM (kB) under which the pressure is "aviso": no NEW heavy
+        /// work (a benchmark, a download of models, the local engine).
+        presion_aviso_kb: u64 = 1500000, rango 0..=10485760;
+        /// The free RAM (kB) under which the pressure is "critico": the local
+        /// engine and the benchmarks are stopped and the control plane is
+        /// protected.
+        presion_critico_kb: u64 = 700000, rango 0..=10485760;
+        /// The free swap (kB) under which the pressure is "critico" (the OOM
+        /// killer is next).
+        presion_swap_minimo_kb: u64 = 300000, rango 0..=4194304;
+        /// Whether the guardian stops the local engine and the benchmarks
+        /// when the pressure is "critico".
+        presion_parar_motor: bool = true;
+        /// Whether the guardian protects the control plane (the daemon, the
+        /// tunnel, its watchdog and the keeper get oom_score_adj = -1000 and
+        /// the engine +1000).
+        presion_oom_inmune: bool = true;
+        /// Whether `root_exec` refuses the commands that start heavy work
+        /// while the pressure is not "normal" (unless forzar=true).
+        presion_root_exec_guardia: bool = true;
+        /// Whether the guardian watches the tunnel and relaunches its
+        /// watchdog when it is not there.
+        presion_tunel_vigilar: bool = true;
+        /// The cycles with the tunnel dead after which the guardian replaces
+        /// the watchdog with one that does not refuse because of the load
+        /// (the watchdog does not relaunch the tunnel while load >= MAX_LOAD).
+        presion_tunel_forzar_ciclos: u64 = 2, rango 0..=1000;
+        /// The minutes after which the lock of the heavy jobs is stale (the
+        /// job died without releasing it).
+        trabajo_pesado_max_min: u64 = 45, rango 1..=1440;
         /// The threads of the local engine (0 = the value of the caller).
         motor_local_hilos: u64 = 4, rango 0..=1000000;
         /// The model that is used when the caller does not choose one.
