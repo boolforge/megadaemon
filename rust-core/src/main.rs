@@ -105,6 +105,9 @@ fn main() {
     // MEASURED (2026-12-05, el móvil): al arrancar no hay hijos en vuelo, así
     // que se recogen TODOS los zombis que quedaron de la vida anterior.
     let _ = megadaemon_core::sys::reaper::recolectar_zombis(0);
+    // MEASURED (2026-12-05): 48 MB reales y no intercambiables para lo crítico
+    // (la API y la publicación del canal) cuando el móvil se ahoga.
+    let _ = megadaemon_core::sys::memoria::reservar(48 * 1024 * 1024);
     let args: Vec<String> = env::args().collect();
     if args.len() < 2 {
         print_usage();

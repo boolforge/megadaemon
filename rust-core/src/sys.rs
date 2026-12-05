@@ -94,6 +94,11 @@ pub mod proc;
 /// salida a un `wait` en vuelo).
 pub mod reaper;
 
+/// **Reserva de memoria** del daemon (`mlock`): N MB reales y no
+/// intercambiables para que la API y la publicación del canal nunca se queden
+/// sin memoria.
+pub mod memoria;
+
 /// **Semántica de ficheros del crate**: `O_EXCL`/`O_NOFOLLOW`/`O_CLOEXEC`,
 /// modo 0600, escritura atómica y errores tipados.
 ///

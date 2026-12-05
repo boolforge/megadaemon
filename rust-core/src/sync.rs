@@ -1334,6 +1334,21 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         // every service and the exact step to click.
         "presion_estado" => Some(crate::presion::tool_estado()),
         "memoria_diagnostico" => Some(crate::memoria_diagnostico::informe()),
+        "memoria_reserva" => {
+            let (bytes, hay) = crate::sys::memoria::estado();
+            if s("accion") == "liberar" {
+                let liberados = crate::sys::memoria::liberar();
+                Some(serde_json::json!({ "ok": true, "accion": "liberar", "bytes_liberados": liberados }))
+            } else {
+                Some(serde_json::json!({
+                    "ok": true,
+                    "bytes": bytes,
+                    "reservada": hay,
+                    "mb": bytes / (1024 * 1024),
+                    "ayuda": "accion=liberar la suelta",
+                }))
+            }
+        }
         "trabajo_pesado" => Some(crate::presion::trabajo_pesado(&s("accion"), &s("nombre"))),
         "accounts_prepare" => {
             let svc = s("service");
