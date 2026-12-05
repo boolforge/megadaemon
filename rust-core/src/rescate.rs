@@ -178,7 +178,7 @@ pub fn lanzar() -> Value {
             });
             json!({
                 "ok": true,
-                "pid": h.id(),
+                "pid": pid,
                 "log": log.to_string_lossy().to_string(),
                 "aviso": "launched; the output shows up live in the log",
             })
