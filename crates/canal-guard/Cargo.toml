@@ -1,0 +1,12 @@
+[package]
+name = "megadaemon-canal-guard"
+version = "1.0.0"
+edition = "2021"
+description = "Decide cuando el movil PUEDE publicar el canal (repo y paste): sin commits repetidos, con limite de frecuencia y backoff tras fallos"
+license = "MIT"
+
+# UNA sola dependencia (serde_json, ya presente en el arbol del daemon).
+# La logica de decision es PURA: sin red, sin disco, sin reloj propio.
+# El llamador pasa `ahora` (segundos Unix), asi que se prueba sin movil.
+[dependencies]
+serde_json = "1.0"

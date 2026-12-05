@@ -19,6 +19,9 @@ zstd = { version = "0.13", default-features = false, features = ["arrays"] }
 # SAME checks in-process (/api/v2/gates) and the binary `md-gates` is a thin
 # wrapper over the same code (one code base, two builds).
 megadaemon-gates = { path = "../crates/gates" }
+# Decide cuándo el móvil puede publicar el canal (sin commits repetidos,
+# límite de frecuencia, backoff). Lógica pura y probada en su propio crate.
+megadaemon-canal-guard = { path = "../crates/canal-guard" }
 # The driver of the login of the native apps: a pure core (the plan of the
 # commands, the recipes as data and the safety rules) plus the thin executor
 # that lives in `rust-core/src/login.rs`.  ZERO dependencies of its own, so

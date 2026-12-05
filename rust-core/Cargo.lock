@@ -1972,6 +1972,7 @@ dependencies = [
  "libc",
  "libloading",
  "lzma-rs",
+ "megadaemon-canal-guard",
  "megadaemon-gates",
  "megadaemon-redact",
  "megadaemon-webcdp",
@@ -2008,6 +2009,13 @@ dependencies = [
  "yaxpeax-x86",
  "zip",
  "zstd",
+]
+
+[[package]]
+name = "megadaemon-canal-guard"
+version = "1.0.0"
+dependencies = [
+ "serde_json",
 ]
 
 [[package]]
