@@ -425,7 +425,7 @@ is pending for MegaDaemon.  It is imperative:
   version while the repo is still public; (3) flip the visibility; (4) verify
   the update and the minutes.  Work in `/workspace/scratch/repo_priv`.
 - **R2** doing - The mirrors: a constant mirror against other hosts.  The agent
-  `tools/mirror.sh` and `.github/workflows/mirror.yml` push `main` and every tag and say which mirror is behind (commits `84b527ed`, `54c3b607`).  LEFT: the remotes and the tokens of the owner.
+  `md-mirror` (the native binary of `crates/herramientas`) and `.github/workflows/mirror.yml` push `main` and every tag and say which mirror is behind (commits `84b527ed`, `54c3b607`).  LEFT: the remotes and the tokens of the owner.
   cannot create accounts on third-party services (no mailbox, captcha or
   acceptance of their terms): the owner creates the empty repository (GitLab,
   Codeberg, Gitea) and gives the token; the machinery is a workflow that pushes

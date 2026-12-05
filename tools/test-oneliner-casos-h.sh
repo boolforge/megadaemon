@@ -128,7 +128,7 @@ caso_h_06_el_autocontenido_instala_sin_red() {
   # scripts, y en el laboratorio los paths son otros).
   printf 's#/data/adb/megadaemon#%s#g\ns#/data/adb/service.d#%s#g\ns#/data/data/com.termux/files/usr/bin#%s#g\n' \
     "$PRE" "$SVC" "$L/termux" > "$D/sed.txt"
-  if ! bash "$RAIZ/tools/crear-movil-autocontenido.sh" \
+  if ! "$RAIZ/crates/herramientas/target/release/md-movil-autocontenido" \
         "$L/bundle/mdo.tar.gz" "$D/auto.sh" "$D/sed.txt" > "$D/build.log" 2>&1; then
     mal "el autocontenido no se pudo construir"
     sed 's/^/    /' "$D/build.log" | head -5

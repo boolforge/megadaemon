@@ -56,6 +56,11 @@ jobs:
       # up.  The binary is built ONCE here and reused by every gate below.
       - name: "build the Rust gates (no dependencies)"
         run: cargo build --release --offline --manifest-path crates/gates/Cargo.toml
+      # MEASURED (2026-12-05, the nativization lane): the banks of the
+      # installer call the native tools of the flow (md-generar-movil and
+      # md-movil-autocontenido): they are built here, once, like the gates.
+      - name: "build the native tools of the flow (no dependencies)"
+        run: cargo build --release --offline --manifest-path crates/herramientas/Cargo.toml
       - name: parsear cada .rs (RUST)
         run: crates/gates/target/release/md-gates sintaxis
       # MEASURED (2026-11-30): los RATCHETS no vigilaban porque NO estaban
@@ -287,6 +292,12 @@ jobs:
         run: cargo build --release --offline --manifest-path crates/calidad/Cargo.toml
       - name: "the quality check (the format, the clippy, the tests, the suite, the gates and the verdict)"
         run: crates/calidad/target/release/md-calidad all
+
+      # MEASURED (2026-12-05): the binary that runs the quality check has its
+      # OWN tests (22 unit + 9 end-to-end against a fake cargo and fake gates)
+      # and the CI did not run them.
+      - name: "the tests of the quality binary itself (crates/calidad)"
+        run: cargo test --manifest-path crates/calidad/Cargo.toml --lib --tests
 
   build-android:
     name: build ARM64 (Android / NDK)
@@ -1012,6 +1023,11 @@ jobs:
           else
             echo "::notice::el payload de hooks para glibc NO se publica en este run"
           fi
+      - name: "Las herramientas NATIVAS del flujo (sin dependencias, offline)"
+        # MEASURED (2026-12-04): el bundle meta y el instalador autocontenido
+        # son binarios de crates/herramientas (no shell): el CI los compila
+        # una vez y los usa.
+        run: cargo build --release --offline --manifest-path crates/herramientas/Cargo.toml
       - name: "Build META: bundle con TODO dentro (binario + stack + manifiesto)"
         # El bundle meta es la via de instalacion/actualizacion COMPLETA: un
         # unico .tar.gz con el binario, el supervisor, el keeper, los scripts
@@ -1022,11 +1038,10 @@ jobs:
         # lleva el stack dentro).
         run: |
           set -u
-          chmod +x tools/construir-bundle.sh
           # El 4o argumento es el mddoctor YA COMPILADO para ARM64: sin el,
           # el bundle se llevaba el binario del host (x86-64) y el movil
           # descargaba un ejecutable que no puede correr.
-          tools/construir-bundle.sh dist/megadaemon-core-android-arm64 dist/megadaemon-movil.tar.gz "" dist/mddoctor-android-arm64
+          crates/herramientas/target/release/md-bundle dist/megadaemon-core-android-arm64 dist/megadaemon-movil.tar.gz "" dist/mddoctor-android-arm64
           echo "--- contenido del bundle:"
           tar -tzf dist/megadaemon-movil.tar.gz | sort
           # El manifiesto debe estar dentro y listar los 10 ficheros.
@@ -1054,7 +1069,7 @@ jobs:
         # de NVIDIA): UNA descarga y CERO red despues.
         run: |
           set -u
-          bash tools/crear-movil-autocontenido.sh \
+          crates/herramientas/target/release/md-movil-autocontenido \
                dist/megadaemon-movil.tar.gz dist/megadaemon-movil-autocontenido.sh
           # El payload tiene que ir PEGADO detras (o sea: el fichero tiene que
           # pesar mas que su cabecera) y el sha256 tiene que cuadrar.

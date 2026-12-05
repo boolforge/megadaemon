@@ -73,6 +73,7 @@ case "$*" in
   *"harness_policy"*) echo "test result: ok. 1 passed; 0 failed;"; exit 0 ;;
   *"crates/redact"*) echo "test result: ok. 3 passed; 0 failed;"; exit 0 ;;
   *"crates/webcdp"*) echo "test result: ok. 2 passed; 0 failed;"; exit 0 ;;
+  *"crates/herramientas"*) echo "test result: ok. 7 passed; 0 failed;"; exit 0 ;;
   *"--no-fail-fast"*)
     case "$FAKE_CARGO_MODE" in
       green)
@@ -169,6 +170,7 @@ fn todo_en_verde_pasa() {
         "clippy",
         "redact",
         "webcdp",
+        "herramientas",
         "suite",
         "api_key",
         "harness_policy",

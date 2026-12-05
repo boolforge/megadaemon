@@ -18,7 +18,7 @@
 #       deploy/phone_push_arm64.sh  publicación del binario ARM64
 #       deploy/99-megadaemon.sh     supervisor del daemon en el móvil
 #       deploy/web_bridge.py        puente de alias de puertos (3000/3030/…)
-#       tools/md_doctor.py          diagnóstico fino (lo usa como sub-módulo)
+#       crates/herramientas        el diagnóstico fino (md-doctor-local, binario nativo)
 #
 # PRINCIPIOS
 #   * IDEMPOTENTE: se puede repetir mil veces; sólo toca lo que está roto.
@@ -457,7 +457,7 @@ selftest() {
 
   printf 'ficheros del repo presentes: '
   local faltan=""
-  for f in deploy/relay-pc.sh deploy/tunnel-watchdog.sh deploy/phone_push_arm64.sh tools/md_doctor.py; do
+  for f in deploy/relay-pc.sh deploy/tunnel-watchdog.sh deploy/phone_push_arm64.sh; do
     [ -e "$REPO_ROOT/$f" ] || faltan="$faltan $f"
   done
   [ -z "$faltan" ] && ok "todos" || ko "faltan:$faltan"

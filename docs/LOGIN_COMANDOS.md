@@ -31,20 +31,20 @@ su -mm -c 'python3 <extractor> --harvest'       # the tokens of the apps
 
 ```
 # the state of the automation (it only reads)
-sh tools/phone_mcp.sh login_estado '{}'
+crates/herramientas/target/release/md-phone-mcp login_estado '{}'
 
 # the plan of the recipe WITHOUT touching the phone
-sh tools/phone_mcp.sh login_app '{"app": "gemini", "email": "owner@example.com", "dry_run": true}'
+crates/herramientas/target/release/md-phone-mcp login_app '{"app": "gemini", "email": "owner@example.com", "dry_run": true}'
 
 # the login (it DRIVES the phone: it taps and it writes the evidence)
-sh tools/phone_mcp.sh login_app '{"app": "gemini", "email": "owner@example.com"}'
+crates/herramientas/target/release/md-phone-mcp login_app '{"app": "gemini", "email": "owner@example.com"}'
 
 # an app whose package is NOT VERIFIED (MiniMax, Manus)
-sh tools/phone_mcp.sh login_app '{"app": "minimax", "package": "com.minimax.<the real one>", "email": "owner@example.com"}'
+crates/herramientas/target/release/md-phone-mcp login_app '{"app": "minimax", "package": "com.minimax.<the real one>", "email": "owner@example.com"}'
 
 # the attachments
-sh tools/phone_mcp.sh adjuntos '{"accion": "estado", "servicio": "telegram"}'
-sh tools/phone_mcp.sh adjuntos '{"accion": "extraer", "servicio": "telegram", "ruta": "/sdcard/Telegram Desktop"}'
+crates/herramientas/target/release/md-phone-mcp adjuntos '{"accion": "estado", "servicio": "telegram"}'
+crates/herramientas/target/release/md-phone-mcp adjuntos '{"accion": "extraer", "servicio": "telegram", "ruta": "/sdcard/Telegram Desktop"}'
 ```
 
 ## The calls of the routes (the cockpit)

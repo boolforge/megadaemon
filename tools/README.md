@@ -51,3 +51,31 @@ Sólo lee: comprueba DNS, el relay en 80/443, el canónico `/channel.json`, el
 móvil en la LAN y si el móvil encuentra su **propia** key (un 403 no es key
 caducada: es que el daemon no encuentra el fichero). Imprime el comando
 exacto que arregla cada fallo. No imprime secretos (de la key, sólo el sha16).
+
+## Las herramientas NATIVAS (`crates/herramientas`)
+
+MEASURED (2026-12-04): las herramientas del flujo de desarrollo son **binarios**
+(zero dependencies, se compilan en segundos y sin red).  Cada una conserva
+el comportamiento y los codigos de salida del script que sustituye.
+
+| Binario | Sustituye a | Que hace |
+|---|---|---|
+| `md-mirror` | `tools/mirror.sh` | empuja `main` y las etiquetas a los espejos (GitLab, Codeberg, Gitea) y dice cual esta ATRASADO o DIVERGIDO |
+| `md-phone-mcp` | `tools/phone_mcp.sh` | cliente MCP del movil por el tunel (JSON-RPC 2.0 sobre `/mcp`) |
+| `md-generar-movil` | `tools/generar-movil.py` | ensambla `tools/megadaemon-movil.sh` (el script unico del movil) |
+| `md-doctor-local` | `tools/md_doctor.py` | diagnostico de la cadena local (DNS, relay, movil en la LAN, tunel, MCP) |
+| `md-verdict-inventory` | `tools/verdict_inventory.py` | escribe `docs/SOFTWARE_INVENTORY_VERDICT.md` desde los datos MEDIDOS |
+| `md-bundle` | `tools/construir-bundle.sh` | el bundle meta (el binario + el stack + el manifiesto con el SHA-256 de cada fichero) |
+| `md-movil-autocontenido` | `tools/crear-movil-autocontenido.sh` | el one-liner del movil CON EL PAQUETE DENTRO |
+
+```bash
+cargo build --release --offline --manifest-path crates/herramientas/Cargo.toml
+
+crates/herramientas/target/release/md-doctor-local --selftest
+crates/herramientas/target/release/md-generar-movil
+crates/herramientas/target/release/md-verdict-inventory --check
+crates/herramientas/target/release/md-mirror --check
+```
+
+Los codigos de salida son los de los scripts: 0 = todo verde, 1 = hay un
+problema (con el detalle), 2 = el uso es incorrecto.

@@ -61,8 +61,6 @@ tools/build_arm64_md_backup.sh|24|pendiente|PRODUCTO: tiene que pasar a nativo (
 tools/ci-suite.sh|242|queda|infraestructura del CI (no se instala en el movil).
 tools/compilar-demangle-rust.sh|58|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/completar_subida_movil.sh|159|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-tools/construir-bundle.sh|205|queda|infraestructura del CI (no se instala en el movil).
-tools/crear-movil-autocontenido.sh|151|queda|infraestructura del CI (no se instala en el movil).
 tools/diagnostico-movil.sh|50|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/estado-movil.sh|64|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/estado.sh|133|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
@@ -83,10 +81,8 @@ tools/md_mcp.sh|127|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del p
 tools/mdmcp.sh|90|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/megadaemon-movil.sh|1086|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan). MEASURED 2026-12-04 (the private-repository lane): +59 lines for the AUTH of the vault (the downloads carry the Authorization header because a private repository does NOT serve the assets without it).
 tools/megadaemon_local_doctor.sh|218|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-tools/mirror.sh|214|queda|INFRA DEL CI: the MIRRORS of the repository (it pushes main and the tags to GitLab, Codeberg and Gitea and says which mirror is behind). It is shell because it lives in the CI and it is installed neither in the phone nor in the server.
 tools/mitm-sqlite.sh|18|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/nh_backup_phone.sh|85|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-tools/phone_mcp.sh|63|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/proto-regen/regenerar.sh|155|queda|arnes/fixture de desarrollo (no se instala en el movil).
 tools/re-claude-code.sh|51|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/reconstruir.sh|160|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).

@@ -17,14 +17,15 @@ code.
 | 2 | the clippy | `cargo clippy --release --all-targets -- -D warnings` (in `rust-core/`) | no |
 | 3 | the tests of the redaction crate | `cargo test --manifest-path crates/redact/Cargo.toml --lib` | yes |
 | 4 | the tests of the CDP client | `cargo test --manifest-path crates/webcdp/Cargo.toml --lib --tests` | yes |
-| 5 | the whole suite | `cargo test --release --lib --tests --no-fail-fast` (in `rust-core/`) | yes (the known reds do not) |
-| 6 | the gate of the access | `cargo test --release --lib api_key::` (clean environment) | yes |
-| 7 | the policy of the harness | `cargo test --release --test harness_policy` (clean environment) | yes |
-| 8 | the gate of hygiene | `md-gates higiene rust-core/src` | yes |
-| 9 | the gate of YAML | `md-gates yaml .github/workflows/*.yml` | yes |
-| 10 | the gate of language | `md-gates lang --catalogo` | yes |
-| 11 | the inventory of `state/` | `md-gates estado state` | yes |
-| 12 | the inventory of `reference/` | `md-gates estado reference` | yes |
+| 5 | the tests of the native tools of the flow | `cargo test --manifest-path crates/herramientas/Cargo.toml` | yes |
+| 6 | the whole suite | `cargo test --release --lib --tests --no-fail-fast` (in `rust-core/`) | yes (the known reds do not) |
+| 7 | the gate of the access | `cargo test --release --lib api_key::` (clean environment) | yes |
+| 8 | the policy of the harness | `cargo test --release --test harness_policy` (clean environment) | yes |
+| 9 | the gate of hygiene | `md-gates higiene rust-core/src` | yes |
+| 10 | the gate of YAML | `md-gates yaml .github/workflows/*.yml` | yes |
+| 11 | the gate of language | `md-gates lang --catalogo` | yes |
+| 12 | the inventory of `state/` | `md-gates estado state` | yes |
+| 13 | the inventory of `reference/` | `md-gates estado reference` | yes |
 
 ## Use
 

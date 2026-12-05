@@ -58,7 +58,7 @@ Un artefacto único con **todo** dentro: el binario, el stack y un
   medias).
 - Destinos: `prefijo/…` → `<prefijo>/…`; `servicio/…` →
   `<padre del prefijo>/service.d/…`.
-- `tools/construir-bundle.sh` lo empaqueta de forma reproducible; el CI lo
+- `crates/herramientas/target/release/md-bundle` lo empaqueta de forma reproducible; el CI lo
   publica como asset `megadaemon-movil.tar.gz` (medido: 12.569.641 B).
 
 CLI: `megadaemon-core bundle [--instalar] [--json]`.

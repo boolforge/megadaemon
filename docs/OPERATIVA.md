@@ -382,7 +382,7 @@ private mirror, the token of the mirror is a separate secret (step 3).
 
 The mirrors are the constant public copies of the repository.  They are
 pushed by `.github/workflows/mirror.yml` and checked by
-`tools/mirror.sh`.
+`md-mirror` (the binary of `crates/herramientas`).
 
 | When | What |
 |---|---|
@@ -396,7 +396,7 @@ binary believing it is the new one.
 To run the check by hand (on a machine with the repository):
 
 ```sh
-MD_MIRROR_GITLAB_URL=https://gitlab.com/<owner>/<repo>.git MD_MIRROR_NAMES=gitlab   sh tools/mirror.sh --check
+MD_MIRROR_GITLAB_URL=https://gitlab.com/<owner>/<repo>.git MD_MIRROR_NAMES=gitlab   crates/herramientas/target/release/md-mirror --check
 ```
 
 The rules of the mirrors:

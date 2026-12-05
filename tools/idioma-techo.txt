@@ -33,5 +33,14 @@
 # MEASURED (2026-12-04, 16:00): the knobs gate was rewritten in American
 # English (it had Spanish comments) and the four reads of the configuration
 # were aligned: the count goes down to the REAL measured value.
-idioma|20507
+# MEASURED (2026-12-04, the nativization lane): the ceiling goes to the REAL measured
+# value (20.408): the lane deleted the scripts it nativized (their comments were in
+# Spanish) and wrote the new crate in English.  It is a ratchet: from here it can only
+# go DOWN.  If another lane merges BEFORE this one, re-measure with
+# `md-gates lang` and set the value it prints.
+
+# MEASURED (2026-12-05, the integrator): with the four lanes integrated
+# (names, send, continuous copy, hybrid LLM) and the nativization of the
+# flow, the gate measures 20.374: the ceiling goes to the REAL value.
+idioma|20374
 britanico|8

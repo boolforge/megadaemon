@@ -124,6 +124,20 @@ pub fn pasos(raiz: &Path) -> Vec<Paso> {
             },
         },
         Paso {
+            id: "herramientas".to_string(),
+            titulo: "the tests of the native tools of the flow (crates/herramientas)".to_string(),
+            bloquea: true,
+            accion: Accion::Cargo {
+                dir: raiz.to_path_buf(),
+                args: vec![
+                    "test".to_string(),
+                    "--manifest-path".to_string(),
+                    "crates/herramientas/Cargo.toml".to_string(),
+                ],
+                limpio: false,
+            },
+        },
+        Paso {
             id: "suite".to_string(),
             titulo: "the whole test suite (rust-core)".to_string(),
             bloquea: true,
@@ -249,6 +263,10 @@ mod tests {
             ),
             format!(
                 "cargo test --manifest-path crates/webcdp/Cargo.toml --lib --tests  (in {})",
+                raiz.display()
+            ),
+            format!(
+                "cargo test --manifest-path crates/herramientas/Cargo.toml  (in {})",
                 raiz.display()
             ),
             format!(

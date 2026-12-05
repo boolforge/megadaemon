@@ -619,14 +619,15 @@ caso_g_08_el_script_unico_no_instala_en_silencio() {
 # detecta aqui.
 caso_g_09_el_script_unico_esta_al_dia() {
   local T="$L/g9.sh"
-  if ! command -v python3 >/dev/null 2>&1; then
-    printf '  OMITIDO el script unico esta al dia (no hay python3)\n'
+  local GEN="$RAIZ/crates/herramientas/target/release/md-generar-movil"
+  if [ ! -x "$GEN" ]; then
+    printf '  OMITIDO el script unico esta al dia (no hay md-generar-movil)\n'
     return 0
   fi
-  python3 "$RAIZ/tools/generar-movil.py" "$T" >/dev/null 2>&1
+  "$GEN" "$T" >/dev/null 2>&1
   if diff -q "$T" "$RAIZ/tools/megadaemon-movil.sh" >/dev/null 2>&1; then
     ok "el script unico esta al dia con sus fuentes"
   else
-    mal "el script unico esta VIEJO: ejecuta python3 tools/generar-movil.py"
+    mal "el script unico esta VIEJO: ejecuta crates/herramientas/target/release/md-generar-movil"
   fi
 }

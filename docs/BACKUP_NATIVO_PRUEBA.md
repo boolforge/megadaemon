@@ -242,7 +242,7 @@ sh /data/local/tmp/megadaemon/md_backup_prueba_launch.sh
 sh tools/build_arm64_md_backup.sh -j 1
 ```
 
-Herramientas de medición: `tools/phone_mcp.sh` (MCP del túnel), `tools/drive_push.py`,
+Herramientas de medición: `crates/herramientas/target/release/md-phone-mcp` (MCP del túnel), `tools/drive_push.py`,
 `tools/drive_fetch.py`, `tools/drive_verify.py`.
 
 Tests: `rust-core/tests/backup_apps_smoke.rs` (24 tests, sin red y sin dispositivo: doble de

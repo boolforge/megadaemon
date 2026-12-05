@@ -1,0 +1,64 @@
+[package]
+name = "megadaemon-herramientas"
+version = "1.0.0"
+edition = "2021"
+description = "The native tools of the development flow of MegaDaemon: the mirrors, the MCP of the phone, the generator of the single script, the doctor, the inventory of verdicts and the bootstrap of the channel."
+license = "MIT"
+
+# WHY A CRATE OF ITS OWN
+# ----------------------
+# MEASURED (2026-12-04): the development flow of MegaDaemon was written in
+# shell and in Python (122 Python files and 115 shell files).  The gate of
+# the nativization says that the shell may only SHRINK and the ratchet of
+# Python says the same about the Python.  These tools are the ones the flow
+# really uses (the CI, the release, the device, the mirrors), so they are the
+# first ones that become native.
+#
+# The crate has ZERO external dependencies on purpose:
+#   * it has to build in SECONDS and with the offline flag, in a job that has
+#     no registry cache (the same reason the gates crate has none);
+#   * a tool that the CI runs must not break because a version of a
+#     dependency moved.
+# The JSON parser of the gates crate (zero dependencies) is reused instead of
+# adding a JSON library to the tree.
+
+[lib]
+name = "megadaemon_herramientas"
+path = "src/lib.rs"
+
+[[bin]]
+name = "md-mirror"
+path = "src/bin/md-mirror.rs"
+
+[[bin]]
+name = "md-phone-mcp"
+path = "src/bin/md-phone-mcp.rs"
+
+[[bin]]
+name = "md-generar-movil"
+path = "src/bin/md-generar-movil.rs"
+
+[[bin]]
+name = "md-doctor-local"
+path = "src/bin/md-doctor-local.rs"
+
+[[bin]]
+name = "md-verdict-inventory"
+path = "src/bin/md-verdict-inventory.rs"
+
+[[bin]]
+name = "md-bundle"
+path = "src/bin/md-bundle.rs"
+
+[[bin]]
+name = "md-movil-autocontenido"
+path = "src/bin/md-movil-autocontenido.rs"
+
+[dependencies]
+megadaemon-gates = { path = "../gates" }
+
+[profile.release]
+opt-level = 2
+lto = true
+codegen-units = 1
+strip = true

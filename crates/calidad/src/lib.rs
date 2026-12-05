@@ -20,10 +20,11 @@
 //! 2. `cargo clippy --release --all-targets`       -> it does NOT block
 //! 3. the tests of `crates/redact`                 -> it blocks
 //! 4. the tests of `crates/webcdp`                 -> it blocks
-//! 5. the whole suite of `rust-core`               -> it blocks (the known reds do not)
-//! 6. the authentication gate (`api_key::`)       -> it blocks
-//! 7. the harness policy gate (`harness_policy`)  -> it blocks
-//! 8. the gates: `higiene`, `yaml`, `lang`, `estado` -> they block
+//! 5. the tests of `crates/herramientas`           -> it blocks
+//! 6. the whole suite of `rust-core`               -> it blocks (the known reds do not)
+//! 7. the authentication gate (`api_key::`)       -> it blocks
+//! 8. the harness policy gate (`harness_policy`)  -> it blocks
+//! 9. the gates: `higiene`, `yaml`, `lang`, `estado` -> they block
 //!
 //! NO NETWORK AND NO DEPENDENCIES: the crate builds in seconds with the
 //! registry cache of the runner, and it works on a checkout where

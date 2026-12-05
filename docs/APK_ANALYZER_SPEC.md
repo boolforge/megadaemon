@@ -302,7 +302,7 @@ reglas medidas: reempaquetado con subida a un tercero → DESINSTALAR
 ```
 
 El catálogo es la **fuente única**: el documento `docs/SOFTWARE_INVENTORY_VERDICT.md` se
-genera con `tools/verdict_inventory.py` leyéndolo del propio `.rs`, así que el código y el
+genera con `md-verdict-inventory` (el binario de `crates/herramientas`) leyéndolo del propio `.rs`, así que el código y el
 documento no pueden discrepar.
 
 Módulos destino ya existentes en el repo: `recording_vault.rs`, `backup_formats.rs`,

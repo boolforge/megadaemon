@@ -461,7 +461,7 @@ askpass script: it is never in the argv of a process nor in a log.
 
 | Piece | What it is |
 |---|---|
-| `tools/mirror.sh` | the push and the check (`--push` / `--check`); it FAILS when a mirror is behind |
+| `md-mirror` (in `crates/herramientas`) | the push and the check (`--push` / `--check`); it FAILS when a mirror is behind |
 | `.github/workflows/mirror.yml` | the job that runs it (push on every push to `main`, on a tag and on a release; check every day) |
 | the secrets | `MIRROR_GITLAB_TOKEN`, `MIRROR_CODEBERG_TOKEN`, `MIRROR_GITEA_TOKEN` |
 | the variables | `MIRROR_GITLAB_URL`, `MIRROR_CODEBERG_URL`, `MIRROR_GITEA_URL` (no credential in the URL) |

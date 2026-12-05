@@ -11,7 +11,7 @@ name: mirror
 #
 # A mirror that is BEHIND is worse than no mirror: it is a trap for whoever
 # downloads an old binary believing it is the new one.  So the check is part
-# of the same script (`tools/mirror.sh`) and the job FAILS when a mirror is
+# of the same binary (`md-mirror`) and the job FAILS when a mirror is
 # behind or diverged.
 #
 # THE TOKENS: they are the secrets of the repository (`MIRROR_GITLAB_TOKEN`,
@@ -94,6 +94,8 @@ jobs:
           fi
           echo "--- the mirrors declared (the token is NOT printed) ---"
           grep -o '^MD_MIRROR_[a-z]*_URL=.*' "$ENVF" | sed 's/=$/=(empty)/'
+      - name: "the native tools of the development flow (zero dependencies)"
+        run: cargo build --release --offline --manifest-path crates/herramientas/Cargo.toml
       - name: "the mirrors: push (or only the check on the schedule)"
         env:
           EVENTO: ${{ github.event_name }}
@@ -103,9 +105,9 @@ jobs:
           export MD_MIRROR_WORKDIR="$RUNNER_TEMP"
           if [ "$EVENTO" = "schedule" ]; then
             echo "the scheduled run only CHECKS the mirrors (it says which one is behind)"
-            sh tools/mirror.sh --check
+            crates/herramientas/target/release/md-mirror --check
           else
-            sh tools/mirror.sh --push
+            crates/herramientas/target/release/md-mirror --push
           fi
       - name: "the report of the mirrors"
         if: always()
@@ -115,6 +117,6 @@ jobs:
             echo;
             echo "| mirror | state |";
             echo "|---|---|";
-            echo "| the check of `tools/mirror.sh` is in the log of the job |";
+            echo "| the check of `md-mirror` is in the log of the job |";
             echo;
           } >> "${GITHUB_STEP_SUMMARY:-/dev/null}" 2>/dev/null || true
