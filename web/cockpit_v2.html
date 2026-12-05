@@ -2683,6 +2683,22 @@ function convHora(ts) {
   return new Date(n * 1000).toTimeString().slice(0, 5);
 }
 
+/* The friendly name of a service that is not in the list of the known
+   ones (the accounts of the apps): never the raw package name. */
+const CONV_NOMBRES = {
+  "com.samsung.android.mobileservice": "Samsung account",
+  "app.revanced": "YouTube ReVanced",
+  "com.google.android.youtube": "YouTube",
+  "elcorteingles": "El Corte Inglés",
+  "blinkist": "Blinkist"
+};
+function convNombreServicio(id) {
+  if (CONV_NOMBRES[id]) return CONV_NOMBRES[id];
+  const p = String(id).split(".");
+  const segundo = (p.length > 2 && p[0] === "com") ? p[1] : p[p.length - 1];
+  return segundo.charAt(0).toUpperCase() + segundo.slice(1);
+}
+
 async function convCargarServicios() {
   const caja = $("#conv-servicios");
   if (!caja) return;
@@ -2695,9 +2711,19 @@ async function convCargarServicios() {
       const v = servicios[x.id] || {};
       filas.push({ id: x.id, label: x.label, n: v.conversations || 0 });
     });
+    // MEASURED (2026-12-05, the boss): the row of services was filled with
+    // EVERY app that has an account but no conversation (com.samsung.android
+    // .mobileservice, app.revanced, blinkist, elcorteingles...) with its raw
+    // package name and a 0.  Only the services with conversations are chips;
+    // the others are counted in a muted line under the row.
+    let sinConversaciones = 0;
     Object.keys(servicios).forEach(function (k) {
-      if (!filas.some(function (f) { return f.id === k; })) {
-        filas.push({ id: k, label: k, n: servicios[k].conversations || 0 });
+      if (filas.some(function (f) { return f.id === k; })) return;
+      const v = servicios[k] || {};
+      if ((v.conversations || 0) > 0) {
+        filas.push({ id: k, label: convNombreServicio(k), n: v.conversations });
+      } else if ((v.accounts || 0) > 0) {
+        sinConversaciones += 1;
       }
     });
     caja.innerHTML = filas.map(function (f) {
@@ -2706,6 +2732,10 @@ async function convCargarServicios() {
         "<span class='conv-chip__nombre'>" + esc(f.label) + "</span>" +
         "<span class='conv-chip__n'>" + esc(f.n) + "</span></button>";
     }).join("");
+    if (sinConversaciones) {
+      caja.insertAdjacentHTML("beforeend", '<div class="small muted mt-2">' +
+        esc(sinConversaciones + " service(s) with an account and no conversation yet: they are in «All the accounts»") + "</div>");
+    }
   } catch (e) {
     caja.innerHTML = "<div class='empty'><div class='empty__title'>The store did not load</div><div class='empty__reason'>" + esc(String(e && e.message || e)) + "</div></div>";
   }
@@ -2729,8 +2759,11 @@ async function convCargarCuentas() {
     const filas = [{ id: "", label: "All the accounts", n: total, kind: "" }];
     lista.forEach(function (a) {
       const id = a.id || "";
-      convEstado.cuentas[id] = a.label || id;
-      filas.push({ id: id, label: a.label || id, n: a.conversations || 0, kind: a.kind || "" });
+      // MEASURED (2026-12-05, the boss): the accounts whose identifier is not
+      // readable were painted as "not read USER 31": the chip says what it is.
+      const etiqueta = (a.label && a.label !== "not read") ? a.label : "unidentified";
+      convEstado.cuentas[id] = etiqueta;
+      filas.push({ id: id, label: etiqueta, n: a.conversations || 0, kind: a.kind || "" });
     });
     if (convEstado.cuenta && !filas.some(function (f) { return f.id === convEstado.cuenta; })) {
       convEstado.cuenta = "";
