@@ -137,6 +137,7 @@ verdict and the exit code are one.
 | build the gates (`md-gates`) | `:284-285` | — (it is the binary of the gates) |
 | build the quality binary (`md-calidad`) | `:286-287` | — |
 | the quality check | `:288-289` | yes (except the format and the clippy) |
+| the tests of the quality binary itself | `:290-292` | yes |
 
 What `md-calidad all` runs, in this order:
 
@@ -146,10 +147,11 @@ What `md-calidad all` runs, in this order:
 | 2 | the clippy | `cargo clippy --release --all-targets -- -D warnings` (in `rust-core/`) | **no** — "warning only" |
 | 3 | the tests of `crates/redact` | `cargo test --manifest-path crates/redact/Cargo.toml --lib` | yes |
 | 4 | the tests of `crates/webcdp` | `cargo test --manifest-path crates/webcdp/Cargo.toml --lib --tests` | yes |
-| 5 | the whole suite | `cargo test --release --lib --tests --no-fail-fast` (in `rust-core/`) | yes (the known reds do not) |
-| 6 | the auth gate | `cargo test --release --lib api_key::` and `--test harness_policy` (clean environment) | yes |
-| 7 | the hygiene gate | `md-gates` `higiene`, `yaml`, `lang --catalogo` | yes |
-| 8 | the inventory | `md-gates` `estado state` and `estado reference` | yes |
+| 5 | the tests of `crates/herramientas` (the native tools of the flow) | `cargo test --manifest-path crates/herramientas/Cargo.toml` | yes |
+| 6 | the whole suite | `cargo test --release --lib --tests --no-fail-fast` (in `rust-core/`) | yes (the known reds do not) |
+| 7 | the auth gate | `cargo test --release --lib api_key::` and `--test harness_policy` (clean environment) | yes |
+| 8 | the hygiene gate | `md-gates` `higiene`, `yaml`, `lang --catalogo` | yes |
+| 9 | the inventory | `md-gates` `estado state` and `estado reference` | yes |
 
 The binary STOPS at the first blocking failure (the shell stopped too,
 because every check was a step of the job) and it publishes the red test
