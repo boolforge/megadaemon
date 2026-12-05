@@ -3621,6 +3621,24 @@ crate::seccion_knobs! {
         enfriamiento_min: u64 = 30, rango 0..=10080;
         /// Max restorations of the self-repair per hour.
         max_por_hora: u64 = 3, rango 0..=1000000;
+        /// Interval of the cycle of the AGENTIC repair, in minutes.
+        ///
+        /// MEASURED (2026-12-05): the agentic layer asks the model and it
+        /// costs more than the deterministic one, so its cycle is longer.
+        agente_ciclo_min: u64 = 20, rango 0..=10080;
+        /// How many cycles a symptom has to survive before the agent is asked.
+        ///
+        /// MEASURED (2026-12-05): the deterministic engine has its chance
+        /// first; the agent only speaks when the known remedies failed.
+        agente_escalada_veces: u64 = 2, rango 1..=1000;
+        /// The model that answers the agent (empty = the local engine only).
+        ///
+        /// MEASURED (2026-12-05): with nothing configured the repair uses the
+        /// local engine of the phone and, if it is down, it writes the
+        /// evidence down for the lane instead of guessing.
+        agente_modelo: str = "";
+        /// The directory of the ledger of the agent (empty = the state dir).
+        agente_directorio: str = "";
     }
 }
 

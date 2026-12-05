@@ -210,7 +210,9 @@ fn main() {
                                 std::thread::sleep(std::time::Duration::from_secs(30));
                                 turno = turno.wrapping_add(1);
                                 let _ = megadaemon_core::mobile::supervisor::asegurar_secretos(
-                                    &cfg, &mut estado, turno,
+                                    &cfg,
+                                    &mut estado,
+                                    turno,
                                 );
                             }
                         });
@@ -418,8 +420,7 @@ fn main() {
                     // tareas que publicaba otro nodo se quedaban en
                     // "queued" sin ejecutarse nunca ("estas cosas se
                     // ignoran").  Ahora el daemon lo arranca.
-                    let _bus_worker =
-                        megadaemon_core::bus_ejecutor::bucle(1, Some(dir.as_str()));
+                    let _bus_worker = megadaemon_core::bus_ejecutor::bucle(1, Some(dir.as_str()));
 
                     // Y el trabajador del tablero SQLite: reclama solo las
                     // tareas en cola y las ejecuta (el boton "Claim" era la
@@ -444,8 +445,10 @@ fn main() {
                 // si la app restaura su `.so`, se repone sin que nadie toque
                 // nada.  Es lo que faltaba para que "arrancar Antigravity"
                 // se notase (queja del usuario, 2026-11-23).
-                if megadaemon_core::effective_config::bool_de("instrumentacion_agy.automatica", true)
-                {
+                if megadaemon_core::effective_config::bool_de(
+                    "instrumentacion_agy.automatica",
+                    true,
+                ) {
                     let puerto =
                         megadaemon_core::effective_config::u64_de("general.puerto_gateway", 9090)
                             as u16;
@@ -639,7 +642,8 @@ fn main() {
             // marca de "ya restaurado" y backoff creciente => NO entra en
             // bucle.
             {
-                let min = megadaemon_core::effective_config::u64_de("autorreparacion.ciclo_min", 10);
+                let min =
+                    megadaemon_core::effective_config::u64_de("autorreparacion.ciclo_min", 10);
                 if min > 0 {
                     match megadaemon_core::self_repair::bucle(min) {
                         Ok(_) => eprintln!("autorreparacion: ciclo automatico cada {min} min"),
@@ -649,10 +653,15 @@ fn main() {
                 // The AGENTIC layer on top of the deterministic one: it checks
                 // whether the repair WORKED, remembers what worked and asks
                 // the model when a symptom survives every known remedy.
-                let min_agente = megadaemon_core::effective_config::u64_de("agente_repair.ciclo_min", 20);
+                let min_agente = megadaemon_core::effective_config::u64_de(
+                    "autorreparacion.agente_ciclo_min",
+                    20,
+                );
                 if min_agente > 0 {
                     match megadaemon_core::agent_repair::bucle(min_agente) {
-                        Ok(_) => eprintln!("reparacion-agente: ciclo automatico cada {min_agente} min"),
+                        Ok(_) => {
+                            eprintln!("reparacion-agente: ciclo automatico cada {min_agente} min")
+                        }
                         Err(e) => eprintln!("reparacion-agente: no se pudo arrancar el ciclo: {e}"),
                     }
                 }
@@ -709,7 +718,10 @@ fn main() {
         // and learns.
         "agent-repair" => {
             let informe = megadaemon_core::agent_repair::ciclo();
-            println!("{}", serde_json::to_string_pretty(&informe).unwrap_or_default());
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&informe).unwrap_or_default()
+            );
         }
         "self-test" => match megadaemon_core::self_update::autocomprobacion() {
             Ok(marca) => {
@@ -866,7 +878,9 @@ fn main() {
                 "conectar" => {
                     let o = megadaemon_core::pc::conectar::Opciones::default();
                     match args.get(4).map(|s| s.as_str()).unwrap_or("listar") {
-                        "listar" => megadaemon_core::pc::conectar::listar_herramientas(&mut web, &o),
+                        "listar" => {
+                            megadaemon_core::pc::conectar::listar_herramientas(&mut web, &o)
+                        }
                         "doctor" => megadaemon_core::pc::conectar::doctor(&mut web, &o),
                         "llamar" => {
                             let nombre = args.get(5).map(|s| s.as_str()).unwrap_or("");
@@ -940,7 +954,10 @@ fn main() {
                 println!(
                     "megadaemon-core movil <estado|comprobar|auto-update [--check]|instalar|reparar|recuperar|selftest>"
                 );
-                println!("acciones: {}", megadaemon_core::maintenance::ACCIONES.join(", "));
+                println!(
+                    "acciones: {}",
+                    megadaemon_core::maintenance::ACCIONES.join(", ")
+                );
                 std::process::exit(0);
             }
             let cuerpo: serde_json::Value = match sub.as_str() {
@@ -1020,8 +1037,12 @@ fn main() {
             let sub = args.get(2).cloned().unwrap_or_else(|| "estado".to_string());
             let sd = std::env::var("MEGADAEMON_STATE_DIR").ok();
             let out: serde_json::Value = match sub.as_str() {
-                "movil" => megadaemon_core::data_spend::dispatch(&serde_json::json!({"accion": "movil"})),
-                "wifi" => megadaemon_core::data_spend::dispatch(&serde_json::json!({"accion": "wifi"})),
+                "movil" => {
+                    megadaemon_core::data_spend::dispatch(&serde_json::json!({"accion": "movil"}))
+                }
+                "wifi" => {
+                    megadaemon_core::data_spend::dispatch(&serde_json::json!({"accion": "wifi"}))
+                }
                 "avisos" => megadaemon_core::data_spend::avisos(sd.as_deref(), None),
                 "desglose" => megadaemon_core::data_spend::desglose(sd.as_deref()),
                 _ => megadaemon_core::data_spend::estado(sd.as_deref()),
@@ -1061,7 +1082,9 @@ fn main() {
                 "rapido" => megadaemon_core::brightness::estado_rapido(sd.as_deref()),
                 "informe" => megadaemon_core::brightness::informe(
                     sd.as_deref(),
-                    args.get(3).and_then(|v| v.parse::<u32>().ok()).unwrap_or(12),
+                    args.get(3)
+                        .and_then(|v| v.parse::<u32>().ok())
+                        .unwrap_or(12),
                     args.get(4).and_then(|v| v.parse::<u64>().ok()).unwrap_or(5),
                 ),
                 "shim_probar" => megadaemon_core::brightness::dispatch(&serde_json::json!({
@@ -1117,7 +1140,10 @@ fn main() {
         // v17 — RE profunda de APK (xrefs, rutas REST, pins y descifradores).
         //   megadaemon-core redeep <apk> [analizar|rutas|pins|descifradores|xrefs] [buscar]
         "redeep" => {
-            let sub = args.get(2).cloned().unwrap_or_else(|| "analizar".to_string());
+            let sub = args
+                .get(2)
+                .cloned()
+                .unwrap_or_else(|| "analizar".to_string());
             let apk = args.get(3).cloned().unwrap_or_default();
             let buscar = args.get(4).cloned().unwrap_or_default();
             if apk.is_empty() {
@@ -1384,7 +1410,9 @@ fn main() {
         "tasks" => {
             let action = args.get(2).cloned().unwrap_or_else(|| "list".into());
             let r = match action.as_str() {
-                "run" => serde_json::json!({ "executed": megadaemon_core::task_scheduler::run_due(5) }),
+                "run" => {
+                    serde_json::json!({ "executed": megadaemon_core::task_scheduler::run_due(5) })
+                }
                 "stats" => megadaemon_core::task_scheduler::stats(),
                 "journal" => megadaemon_core::task_scheduler::journal_json(50),
                 _ => megadaemon_core::task_scheduler::list_json(),
@@ -1418,8 +1446,14 @@ fn main() {
         "apk" => {
             let action = args.get(2).cloned().unwrap_or_else(|| "inventory".into());
             let r = match action.as_str() {
-                "analyze" => megadaemon_core::apk_inventory::analyze_apk(args.get(3).map(|s| s.as_str()).unwrap_or("")),
-                "dump" => megadaemon_core::apk_inventory::dump_all(args.get(3).map(|s| s.as_str()).unwrap_or("/data/local/tmp/apks")),
+                "analyze" => megadaemon_core::apk_inventory::analyze_apk(
+                    args.get(3).map(|s| s.as_str()).unwrap_or(""),
+                ),
+                "dump" => megadaemon_core::apk_inventory::dump_all(
+                    args.get(3)
+                        .map(|s| s.as_str())
+                        .unwrap_or("/data/local/tmp/apks"),
+                ),
                 _ => megadaemon_core::apk_inventory::inventory(50),
             };
             println!("{}", serde_json::to_string_pretty(&r).unwrap_or_default());
@@ -1437,7 +1471,11 @@ fn main() {
         "bookmarks" => {
             let action = args.get(2).cloned().unwrap_or_else(|| "inventory".into());
             let r = match action.as_str() {
-                "export" => megadaemon_core::bookmarks::export_all(args.get(3).map(|s| s.as_str()).unwrap_or("/data/local/tmp/bookmarks.html")),
+                "export" => megadaemon_core::bookmarks::export_all(
+                    args.get(3)
+                        .map(|s| s.as_str())
+                        .unwrap_or("/data/local/tmp/bookmarks.html"),
+                ),
                 "passkeys" => megadaemon_core::bookmarks::passkey_inventory(),
                 _ => megadaemon_core::bookmarks::inventory(),
             };
@@ -1463,18 +1501,24 @@ fn main() {
         }
         "scrape" => {
             let url = args.get(2).cloned().unwrap_or_default();
-            let r = megadaemon_core::service_identity::scrape(&url, "browser.mobile", true, 512 * 1024);
+            let r =
+                megadaemon_core::service_identity::scrape(&url, "browser.mobile", true, 512 * 1024);
             println!("{}", serde_json::to_string_pretty(&r).unwrap_or_default());
         }
         "sshd" => {
-            let port = args.get(2).and_then(|s| s.parse::<u16>().ok()).unwrap_or(2222);
+            let port = args
+                .get(2)
+                .and_then(|s| s.parse::<u16>().ok())
+                .unwrap_or(2222);
             #[cfg(feature = "ssh")]
             {
                 megadaemon_core::sshd::run_sync(port, "0.0.0.0");
             }
             #[cfg(not(feature = "ssh"))]
             {
-                eprintln!("Este binario se compiló sin la feature `ssh`. Reconstruye con: --features ssh");
+                eprintln!(
+                    "Este binario se compiló sin la feature `ssh`. Reconstruye con: --features ssh"
+                );
                 std::process::exit(2);
             }
         }

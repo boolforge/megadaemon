@@ -136,12 +136,27 @@ impl Entrada {
             veces: v.get("veces").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
             primera: v.get("primera").and_then(|x| x.as_i64()).unwrap_or(0),
             ultima: v.get("ultima").and_then(|x| x.as_i64()).unwrap_or(0),
-            ultimo_intento: v.get("ultimo_intento").and_then(|x| x.as_i64()).unwrap_or(0),
-            detalle: v.get("detalle").and_then(|x| x.as_str()).unwrap_or("").to_string(),
-            remedio: v.get("remedio").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+            ultimo_intento: v
+                .get("ultimo_intento")
+                .and_then(|x| x.as_i64())
+                .unwrap_or(0),
+            detalle: v
+                .get("detalle")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string(),
+            remedio: v
+                .get("remedio")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string(),
             intentos: v.get("intentos").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
             resueltos: v.get("resueltos").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
-            parche: v.get("parche").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+            parche: v
+                .get("parche")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string(),
         }
     }
 }
@@ -193,7 +208,7 @@ fn ahora() -> i64 {
 
 /// The directory of the state (the knob wins, the environment is the usual).
 fn dir_estado() -> Option<PathBuf> {
-    let por_knob = crate::effective_config::string_de("agente_repair.directorio", "");
+    let por_knob = crate::effective_config::string_de("autorreparacion.agente_directorio", "");
     if !por_knob.trim().is_empty() {
         return Some(PathBuf::from(por_knob.trim()));
     }
@@ -356,20 +371,16 @@ fn preguntar(prompt: &str, esquema: &str) -> Option<String> {
             json!({"role": "system", "content": PROMPT_SISTEMA}),
             json!({"role": "user", "content": prompt}),
         ];
-        if let Ok((answer, _fr, _tk)) = crate::seere_v11::call_llama_oai_con_esquema(
-            &mensajes,
-            700,
-            0.2,
-            None,
-            Some(esquema),
-        ) {
+        if let Ok((answer, _fr, _tk)) =
+            crate::seere_v11::call_llama_oai_con_esquema(&mensajes, 700, 0.2, None, Some(esquema))
+        {
             if !answer.trim().is_empty() {
                 return Some(answer);
             }
         }
     }
     // The cloud: only if a model is configured.
-    let modelo = crate::effective_config::string_de("agente_repair.modelo", "");
+    let modelo = crate::effective_config::string_de("autorreparacion.agente_modelo", "");
     if modelo.trim().is_empty() {
         return None;
     }
@@ -557,10 +568,10 @@ pub fn ciclo() -> Value {
         return informe;
     }
 
-    let umbral = crate::effective_config::u64_de("agente_repair.escalada_veces", 2).max(1);
+    let umbral = crate::effective_config::u64_de("autorreparacion.agente_escalada_veces", 2).max(1);
     let enfriamiento =
-        crate::effective_config::u64_de("agente_repair.enfriamiento_min", 30).saturating_mul(60);
-    let presupuesto = crate::effective_config::u64_de("agente_repair.presupuesto_por_hora", 3);
+        crate::effective_config::u64_de("autorreparacion.enfriamiento_min", 30).saturating_mul(60);
+    let presupuesto = crate::effective_config::u64_de("autorreparacion.max_por_hora", 3);
 
     for inc in &incs {
         let entrada = libro.entradas.entry(inc.firma.clone()).or_default();
@@ -680,7 +691,11 @@ pub fn ciclo() -> Value {
         // ONE action at a time, and only the ones of the closed list.
         let mut elegida: Option<(String, Value)> = None;
         for a in &acciones {
-            let nombre = a.get("accion").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let nombre = a
+                .get("accion")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
             if ACCIONES.contains(&nombre.as_str()) {
                 elegida = Some((nombre, a.clone()));
                 break;
