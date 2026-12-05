@@ -157,6 +157,117 @@ fn keeper_espera_reintento_s() -> u64 {
     crate::effective_config::u64_de("movil.keeper_espera_reintento_s", 20)
 }
 
+/// The state of the public tunnel of the phone.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EstadoTunel {
+    /// It answers.
+    Vivo(u16),
+    /// There is no public URL to probe (yet).
+    SinUrl,
+    /// It does not answer.
+    Muerto(String),
+}
+
+/// How often the keeper checks the tunnel (seconds).
+fn keeper_intervalo_tunel_s() -> u64 {
+    crate::effective_config::u64_de("movil.keeper_intervalo_tunel_s", 120)
+}
+
+/// How many failed probes in a row before the tunnel is relaunched.
+fn keeper_fallos_tunel() -> u32 {
+    crate::effective_config::u64_de("movil.keeper_fallos_tunel", 3).max(1) as u32
+}
+
+/// Probes the public URL of the phone.
+///
+/// MEASURED (2026-12-05): the tunnel of the phone was dead for hours and
+/// NOBODY noticed: the cloudflared was alive, the hostname was burnt and the
+/// whole fleet was blind.  The keeper is a SEPARATE process (it survives the
+/// daemon), so it is the one that has to watch the tunnel.
+pub fn estado_tunel(cfg: &Config) -> EstadoTunel {
+    let dir = cfg.prefix.join("state").to_string_lossy().to_string();
+    let Some(canal) = crate::channel::read_channel_json(Some(dir.as_str())) else {
+        return EstadoTunel::SinUrl;
+    };
+    let quick = canal
+        .get("quick")
+        .and_then(|q| q.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if quick.is_empty() {
+        return EstadoTunel::SinUrl;
+    }
+    let sis = crate::self_repair::SistemaReal;
+    match sis.sondear(&quick) {
+        Ok(code) if (200..400).contains(&code) => EstadoTunel::Vivo(code),
+        Ok(code) => EstadoTunel::Muerto(format!("HTTP {code}")),
+        Err(e) => EstadoTunel::Muerto(e),
+    }
+}
+
+/// Relaunches the tunnel.
+///
+/// The cloudflared process can be ALIVE and the tunnel DEAD (its hostname is
+/// burnt): then it is killed and another one is started, with a new
+/// hostname (which the channel publishes, so the fleet finds the phone
+/// again).
+pub fn relanzar_tunel(cfg: &Config) -> Vec<String> {
+    let mut acciones = Vec::new();
+    let sis = crate::self_repair::SistemaReal;
+    let cfg2 = crate::self_repair::Config::del_entorno();
+    let vivos =
+        crate::self_repair::vivos_del_rol(&sis, &cfg2, crate::self_repair::Rol::Cloudflared);
+    for p in &vivos {
+        if crate::procs::senal(p.pid, 15) {
+            acciones.push(format!("tunel muerto: cloudflared {} terminado", p.pid));
+        }
+    }
+    for a in crate::self_repair::arrancar_tunel(&sis, &cfg2) {
+        acciones.push(a);
+    }
+    acciones
+}
+
+/// Watches the tunnel and relaunches it when it is really dead.
+///
+/// The rule is the same as with the supervisor: INCONCLUSIVE means DO
+/// NOTHING.  A URL that is not known yet is not a dead tunnel.
+fn vigila_tunel(cfg: &Config, fallos: &mut u32) {
+    match estado_tunel(cfg) {
+        EstadoTunel::Vivo(code) => {
+            if *fallos > 0 {
+                super::log_linea(
+                    cfg,
+                    &format!("keeper: el tunel vuelve a contestar (HTTP {code})"),
+                );
+                *fallos = 0;
+            }
+        }
+        EstadoTunel::SinUrl => {
+            *fallos = 0;
+        }
+        EstadoTunel::Muerto(motivo) => {
+            *fallos = *fallos.saturating_add(1);
+            if *fallos < keeper_fallos_tunel() {
+                super::log_linea(
+                    cfg,
+                    &format!("keeper: el tunel no contesta ({motivo}): fallo {fallos}"),
+                );
+                return;
+            }
+            *fallos = 0;
+            super::log_linea(
+                cfg,
+                &format!("keeper: el tunel esta muerto ({motivo}): lo relanzo"),
+            );
+            for a in relanzar_tunel(cfg) {
+                super::log_linea(cfg, &format!("keeper: {a}"));
+            }
+        }
+    }
+}
+
 pub fn correr(cfg: &Config) -> ! {
     let cfg = cfg.clone();
     // El puesto del keeper (UNO solo).
@@ -178,13 +289,21 @@ pub fn correr(cfg: &Config) -> ! {
 
     // Al arrancar, Magisk lanza TODOS los scripts de `service.d` a la vez:
     // dar margen para que el supervisor se instale y el sistema se asiente.
-    let espera = super::numero_de_entorno("KEEPER_START_WAIT")
-        .unwrap_or_else(|| keeper_espera_inicio_s());
-    let intervalo = super::numero_de_entorno("KEEPER_INTERVAL")
-        .unwrap_or_else(|| keeper_intervalo_s());
+    let espera =
+        super::numero_de_entorno("KEEPER_START_WAIT").unwrap_or_else(|| keeper_espera_inicio_s());
+    let intervalo =
+        super::numero_de_entorno("KEEPER_INTERVAL").unwrap_or_else(|| keeper_intervalo_s());
     let reintento = super::numero_de_entorno("KEEPER_RETRY_WAIT")
         .unwrap_or_else(|| keeper_espera_reintento_s());
     std::thread::sleep(std::time::Duration::from_secs(espera));
+
+    // The TUNNEL: nobody watched it (MEASURED 2026-12-05: the phone was
+    // invisible for hours with the cloudflared alive and the hostname
+    // burnt).  The keeper is a separate process, so it survives the daemon
+    // and it is the one that can bring the tunnel back.
+    let intervalo_tunel = keeper_intervalo_tunel_s();
+    let mut ultimo_tunel = std::time::Instant::now();
+    let mut fallos_tunel: u32 = 0;
 
     loop {
         std::thread::sleep(std::time::Duration::from_secs(intervalo));
@@ -226,6 +345,10 @@ pub fn correr(cfg: &Config) -> ! {
                 // Sin fichero de PID: el barrido decide (dentro de
                 // `estado_supervisor`); aquí no hay nada que hacer.
             }
+        }
+        if ultimo_tunel.elapsed().as_secs() >= intervalo_tunel {
+            ultimo_tunel = std::time::Instant::now();
+            vigila_tunel(&cfg, &mut fallos_tunel);
         }
     }
 }

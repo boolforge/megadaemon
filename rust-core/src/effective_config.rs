@@ -828,6 +828,15 @@ crate::seccion_knobs! {
         keeper_espera_reintento_s: u64 = 20, rango 0..=86400;
         /// How often the keeper checks the supervisor (seconds).
         keeper_intervalo_s: u64 = 60, rango 0..=86400;
+        /// How often the keeper checks the PUBLIC TUNNEL (seconds).
+        ///
+        /// MEASURED (2026-12-05): nobody watched the tunnel and the phone
+        /// was invisible for hours with the cloudflared alive and the
+        /// hostname burnt.  The keeper is a separate process, so it is the
+        /// one that brings the tunnel back.
+        keeper_intervalo_tunel_s: u64 = 120, rango 0..=86400;
+        /// How many failed probes in a row before the tunnel is relaunched.
+        keeper_fallos_tunel: u64 = 3, rango 1..=100;
         /// The folders where the binary of the engine may live.
         motor_local_binarios: lista = ["/data/data/com.agy/files/runtime/bin/llama-server", "/data/data/com.agy/files/usr/bin/llama-server", "/data/adb/megadaemon/runtime/bin/llama-server"];
         /// The type of the KV cache of the local engine ("f16" or "q8_0").
