@@ -2,17 +2,13 @@
   "canonical": "https://mdtmfnc.duckdns.org/channel.json",
   "credenciales": {
     "drive": {
-      "estado": "ok",
-      "sha16": "6d8fa27e57186a57"
+      "ok": true
     },
     "github": {
-      "estado": "ok",
-      "sha16": "145c99938ee89116"
-    },
-    "ok": true,
-    "ts": 1796505717
+      "ok": true
+    }
   },
   "duckdns": null,
   "quick": "https://borough-passes-parliament-marketplace.trycloudflare.com",
-  "ts": "2026-12-05T22:51:06Z"
+  "ts": "2026-12-05T22:53:43Z"
 }
