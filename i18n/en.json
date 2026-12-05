@@ -111,5 +111,6 @@
   "routes.get.api.v2.enviar.estado": "What the daemon can send: the clients of the phone, which ones are installed and the rules of the lane.",
   "routes.post.api.v2.enviar.send_message": "Sends a message inside a conversation of the client of the phone (without confirm=true it only shows the plan).",
   "routes.post.api.v2.enviar.send_attachment": "Sends an attachment (an image, a document) inside a conversation of the client of the phone (without confirm=true it only shows the plan).",
-  "routes.post.api.v2.enviar.send_audio": "Sends a voice note inside a conversation of the client of the phone (without confirm=true it only shows the plan)."
+  "routes.post.api.v2.enviar.send_audio": "Sends a voice note inside a conversation of the client of the phone (without confirm=true it only shows the plan).",
+  "routes.get.api.v2.mantenimiento": "The versions of the daemon that are on disk (the active binary, the previous one and the versions of the supervisor), which one is running and the trace of the updater."
 }

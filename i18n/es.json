@@ -111,5 +111,6 @@
   "routes.get.api.v2.enviar.estado": "Lo que el daemon puede enviar: los clientes del movil, los que estan instalados y las reglas de la via.",
   "routes.post.api.v2.enviar.send_message": "Envia un mensaje en una conversacion del cliente del movil (sin confirm=true solo muestra el plan).",
   "routes.post.api.v2.enviar.send_attachment": "Envia un adjunto (una imagen, un documento) en una conversacion del cliente del movil (sin confirm=true solo muestra el plan).",
-  "routes.post.api.v2.enviar.send_audio": "Envia una nota de voz en una conversacion del cliente del movil (sin confirm=true solo muestra el plan)."
+  "routes.post.api.v2.enviar.send_audio": "Envia una nota de voz en una conversacion del cliente del movil (sin confirm=true solo muestra el plan).",
+  "routes.get.api.v2.mantenimiento": "Las versiones del daemon que hay en disco (el binario activo, el anterior y las del supervisor), cuál está en servicio y el rastro del actualizador."
 }

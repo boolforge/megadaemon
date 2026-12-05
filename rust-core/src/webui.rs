@@ -173,6 +173,10 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         ("POST", "/api/v2/antigravity/mitm"),
         // ── New surface (2026-11-23): the UI really mirrors the daemon
         ("GET", "/api/v2/logs"),
+        // MEASURED (2026-12-05, the boss): the panel "Version history" called
+        // this route and it did not exist (it fell to the v1 handler and said
+        // "No versions on disk").
+        ("GET", "/api/v2/mantenimiento"),
         // MEASURED (2026-12-02): el log se podía VER pero no BAJAR.
         ("GET", "/api/v2/logs/descargar"),
         ("GET", "/api/v2/config"),
@@ -330,6 +334,7 @@ pub fn route_descriptions() -> Vec<(&'static str, &'static str, &'static str)> {
         ("GET", "/api/v2/antigravity/mitm", t("routes.get.api.v2.antigravity.mitm")),
         ("POST", "/api/v2/antigravity/mitm", t("routes.post.api.v2.antigravity.mitm")),
         ("GET", "/api/v2/logs", t("routes.get.api.v2.logs")),
+        ("GET", "/api/v2/mantenimiento", t("routes.get.api.v2.mantenimiento")),
         ("GET", "/api/v2/logs/descargar", t("routes.get.api.v2.logs.descargar")),
         ("GET", "/api/v2/config", t("routes.get.api.v2.config")),
         ("POST", "/api/v2/config", t("routes.post.api.v2.config")),
@@ -4907,6 +4912,99 @@ fn tunnel_url(kind: &str) -> String {
 /// `include_secrets` is explicit: by default the prompt does NOT carry the API
 /// key nor the session token.  If they are asked for, the Markdown carries a
 /// warning in the first line and the response includes `contains_secrets: true`.
+/// The history of the versions of the daemon that are on disk.
+///
+/// MEASURED (2026-12-05, the boss): the panel "Version history" asked for
+/// `/api/v2/mantenimiento?accion=historial`, a route that did NOT exist: the
+/// call fell to the v1 handler and the panel said "No versions on disk" with
+/// dozens of updates installed.  The real state is the active binary
+/// (`<prefix>/megadaemon-core`), the previous one (`.prev`) and the versions
+/// of the supervisor (`<prefix>/versions/*`), plus the trace of the updater.
+pub fn historial_de_versiones() -> Value {
+    let prefijo = std::env::var("MEGADAEMON_PREFIX")
+        .unwrap_or_else(|_| "/data/adb/megadaemon".to_string());
+    let info = crate::self_update::build_info();
+    let en_servicio = info["sha256"].as_str().unwrap_or("").to_string();
+    let mut versiones: Vec<Value> = Vec::new();
+    for (nombre, activa) in [("megadaemon-core", true), ("megadaemon-core.prev", false)] {
+        let ruta = std::path::PathBuf::from(&prefijo).join(nombre);
+        let Ok(meta) = std::fs::metadata(&ruta) else {
+            continue;
+        };
+        if !meta.is_file() {
+            continue;
+        }
+        let sha = crate::self_update::sha256_de_fichero(&ruta).unwrap_or_default();
+        let when = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        versiones.push(json!({
+            "short": sha.chars().take(7).collect::<String>(),
+            "sha16": sha.chars().take(16).collect::<String>(),
+            "bytes": meta.len(),
+            "when": when,
+            "activa": activa,
+            "en_servicio": !sha.is_empty() && sha == en_servicio,
+            "ruta": ruta.to_string_lossy(),
+        }));
+    }
+    let dir = std::path::PathBuf::from(&prefijo).join("versions");
+    if let Ok(entradas) = std::fs::read_dir(&dir) {
+        for e in entradas.flatten() {
+            let p = e.path();
+            let Ok(meta) = std::fs::metadata(&p) else {
+                continue;
+            };
+            let when = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            let nombre = e.file_name().to_string_lossy().to_string();
+            versiones.push(json!({
+                "short": nombre.chars().take(7).collect::<String>(),
+                "sha16": nombre.chars().take(16).collect::<String>(),
+                "bytes": meta.len(),
+                "when": when,
+                "activa": false,
+                "en_servicio": false,
+                "ruta": p.to_string_lossy(),
+            }));
+        }
+    }
+    let log = std::path::PathBuf::from(crate::cockpit_server::state_dir()).join("auto_update.log");
+    let rastro: Vec<String> = std::fs::read_to_string(&log)
+        .map(|t| {
+            t.lines()
+                .rev()
+                .take(40)
+                .map(|l| l.to_string())
+                .collect::<Vec<String>>()
+                .into_iter()
+                .rev()
+                .collect()
+        })
+        .unwrap_or_default();
+    let activa = versiones
+        .iter()
+        .find(|v| v["activa"] == json!(true))
+        .and_then(|v| v["short"].as_str())
+        .unwrap_or("—")
+        .to_string();
+    json!({
+        "ok": true,
+        "versiones": versiones,
+        "activa": activa,
+        "en_servicio_sha16": en_servicio.chars().take(16).collect::<String>(),
+        "desfasado": info["desfasado"],
+        "rastro": rastro,
+    })
+}
+
 pub fn prompt_external(include_secrets: bool, api_key: &str) -> Value {
     let dev = device_state();
     let web_url = tunnel_url("web");
@@ -6808,6 +6906,7 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
                 antigravity_conversation(&id)
             }
             ("GET", "/api/v2/logs") => logs_view(query),
+            ("GET", "/api/v2/mantenimiento") => historial_de_versiones(),
             ("GET", "/api/v2/config") => config_view(),
             ("POST", "/api/v2/config") => config_apply(&b),
             // The knobs of the UI itself: the cockpit reads them when it starts.
