@@ -1324,6 +1324,30 @@ pub struct EstadoMotor {
     pub decision: Option<super::motor_local::Decision>,
     /// Si ya se aviso de que no hay motor (el aviso se dice UNA vez).
     pub avisado: bool,
+    /// El instante (epoch) del ultimo arranque del motor.
+    pub ultimo_arranque: i64,
+    /// Cuantos arranques seguidos NO sobrevivieron (el motor murio).
+    pub fallos_seguidos: u32,
+    /// Si la muerte del ultimo arranque ya se conto.
+    pub muerte_contada: bool,
+    /// Si ya se dijo que se espera el backoff (una vez por ventana).
+    pub avisado_backoff: bool,
+}
+
+/// Los segundos que se esperan antes de arrancar el motor otra vez tras
+/// `fallos` fallos seguidos: 30 s, 1 min, 2 min, 5 min y 15 min (el tope).
+///
+/// MEASURED (2026-12-05, el movil): un motor que muere al arrancar se
+/// relanzaba en CADA vuelta del bucle (5 s): 159 zombis en 15 minutos.
+pub fn backoff_motor(fallos: u32) -> i64 {
+    match fallos {
+        0 => 0,
+        1 => 30,
+        2 => 60,
+        3 => 120,
+        4 => 300,
+        _ => 900,
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1346,6 +1370,47 @@ pub struct EstadoMotor {
 /// se ha lanzado el motor.
 pub fn asegurar_motor_local(cfg: &Config, estado: &mut EstadoMotor) -> super::motor_local::Decision {
     let ocupado = super::motor_local::puerto_ocupado(super::motor_local::PUERTO_LLM_LOCAL);
+    // MEASURED (2026-12-05, the phone): an engine that dies at once was
+    // relaunched in EVERY turn of the loop (5 s): 159 zombies in 15 minutes.
+    // The deaths are counted and the next start waits (backoff_motor).
+    let ahora = super::ahora();
+    if ocupado {
+        estado.fallos_seguidos = 0;
+        estado.muerte_contada = false;
+        estado.avisado_backoff = false;
+    } else if estado.ultimo_arranque > 0 && !estado.muerte_contada {
+        estado.muerte_contada = true;
+        estado.fallos_seguidos = estado.fallos_seguidos.saturating_add(1);
+        super::log_linea(
+            cfg,
+            &format!(
+                "motor local: murio a los {} s de arrancar ({} fallo(s) seguido(s))",
+                ahora - estado.ultimo_arranque,
+                estado.fallos_seguidos
+            ),
+        );
+    }
+    if !ocupado && estado.fallos_seguidos > 0 {
+        let espera = backoff_motor(estado.fallos_seguidos);
+        if ahora - estado.ultimo_arranque < espera {
+            if !estado.avisado_backoff {
+                estado.avisado_backoff = true;
+                super::log_linea(
+                    cfg,
+                    &format!(
+                        "motor local: {} fallo(s) seguido(s); no se relanza hasta dentro de {} s",
+                        estado.fallos_seguidos, espera
+                    ),
+                );
+            }
+            let d = super::motor_local::Decision::Fallo(format!(
+                "backoff: {} fallo(s) seguido(s)",
+                estado.fallos_seguidos
+            ));
+            estado.decision = Some(d.clone());
+            return d;
+        }
+    }
     let binario = super::motor_local::resolver_binario();
     let modelo = super::motor_local::resolver_modelo();
     let decision = super::motor_local::decidir(ocupado, binario.clone(), modelo.clone());
@@ -1355,6 +1420,9 @@ pub fn asegurar_motor_local(cfg: &Config, estado: &mut EstadoMotor) -> super::mo
             if let (Some(bin), Some(mdl)) = (binario, modelo) {
                 match arrancar_motor_local(cfg, &bin, &mdl) {
                     Ok(pid) => {
+                        estado.ultimo_arranque = ahora;
+                        estado.muerte_contada = false;
+                        estado.avisado_backoff = false;
                         super::log_linea(
                             cfg,
                             &format!(
@@ -1426,10 +1494,16 @@ pub fn arrancar_motor_local(cfg: &Config, bin: &Path, modelo: &Path) -> Result<i
         cmd.stderr(std::process::Stdio::from(f));
     }
     desensillar_publica(&mut cmd);
-    let pid = cmd
+    let mut hijo = cmd
         .spawn()
-        .map_err(|e| format!("arrancar el motor local: {e}"))?
-        .id() as i32;
+        .map_err(|e| format!("arrancar el motor local: {e}"))?;
+    let pid = hijo.id() as i32;
+    // MEASURED (2026-12-05, the phone): the Child was dropped here and nobody
+    // waited for it: every engine that died stayed as a ZOMBIE (159 on the
+    // phone in 15 minutes).  A thread waits for it, so it is reaped.
+    std::thread::spawn(move || {
+        let _ = hijo.wait();
+    });
     // MEASURED (2026-12-05): the engine is EXPENDABLE.  The OOM killer takes
     // it before the daemon and the tunnel, which are protected
     // (oom_score_adj = -1000): the engine is the biggest consumer and the one
