@@ -92,6 +92,7 @@ pub mod agent_ajustes;
 pub mod agent_debate;
 pub mod agent_digest;
 pub mod agent_mejora;
+pub mod agent_repair;
 pub mod agent_loop;
 pub mod agent_motor;
 pub mod agent_voice;

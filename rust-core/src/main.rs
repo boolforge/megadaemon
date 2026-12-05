@@ -646,6 +646,16 @@ fn main() {
                         Err(e) => eprintln!("autorreparacion: no se pudo arrancar el ciclo: {e}"),
                     }
                 }
+                // The AGENTIC layer on top of the deterministic one: it checks
+                // whether the repair WORKED, remembers what worked and asks
+                // the model when a symptom survives every known remedy.
+                let min_agente = megadaemon_core::effective_config::u64_de("agente_repair.ciclo_min", 20);
+                if min_agente > 0 {
+                    match megadaemon_core::agent_repair::bucle(min_agente) {
+                        Ok(_) => eprintln!("reparacion-agente: ciclo automatico cada {min_agente} min"),
+                        Err(e) => eprintln!("reparacion-agente: no se pudo arrancar el ciclo: {e}"),
+                    }
+                }
             }
             // v19 — Brillo: el vigilante (shim de política) mantiene el
             // brillo en MANUAL y al máximo, y respeta lo que haga el usuario
@@ -695,6 +705,12 @@ fn main() {
         // configuracion, SHA-256) SIN red y SIN abrir el cockpit, e imprime
         // una marca.  El auto-actualizador lo ejecuta sobre el `.new` ANTES
         // de instalarlo: si no arranca, no se instala nada.
+        // The agentic self-repair, on demand: it detects, repairs, verifies
+        // and learns.
+        "agent-repair" => {
+            let informe = megadaemon_core::agent_repair::ciclo();
+            println!("{}", serde_json::to_string_pretty(&informe).unwrap_or_default());
+        }
         "self-test" => match megadaemon_core::self_update::autocomprobacion() {
             Ok(marca) => {
                 println!("{marca}");
