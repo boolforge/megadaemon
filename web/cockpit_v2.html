@@ -3598,6 +3598,22 @@ async function loadChat() {
   await loadAgente();
 }
 
+/* MEASURED (2026-12-05, the boss): the answer of a small model copied the
+   escaped newlines of the JSON of the tool result ("\n" as two characters)
+   and the note of the router was glued to the answer.  The answer is
+   unescaped and the note is painted apart. */
+function respuestaLegible(texto) {
+  let t = String(texto || "");
+  let nota = "";
+  const i = t.indexOf("[Nota del enrutador:");
+  if (i >= 0) {
+    nota = t.slice(i).replace(/^\[Nota del enrutador:\s*/, "").replace(/\]$/, "").trim();
+    t = t.slice(0, i).trim();
+  }
+  t = t.replace(/\\r\\n/g, "\n").replace(/\\n/g, "\n").replace(/\\t/g, "\t");
+  return { texto: t, nota: nota };
+}
+
 async function chatEnviar(texto) {
   const base = (texto !== undefined && texto !== null) ? texto : ($("#chat-prompt").value || "");
   if (!base.trim()) { toast("warn", "Missing message", "write something before sending"); return; }
@@ -3652,7 +3668,11 @@ async function chatEnviar(texto) {
       ? '<div class="chip chip--info mt-2" title="The router chose this model. The provider that answered is in the chip above.">' + esc(_ruta) + "</div>"
       : "";
     hiloMensaje("user", '<pre class="logbox mono">' + esc(base) + "</pre>");
-    hiloMensaje("agent", _routing + _chips + '<pre class="logbox mono">' + esc(texto2 || "(empty response)") + "</pre>");
+    const limpio = respuestaLegible(texto2);
+    const _nota = limpio.nota
+      ? '<div class="chip chip--info mt-2" title="Why the router chose this model">' + esc(limpio.nota) + "</div>"
+      : "";
+    hiloMensaje("agent", _routing + _chips + _nota + '<pre class="logbox mono">' + esc(limpio.texto || "(empty response)") + "</pre>");
     // Las tools REALES que el daemon ejecutó (no las que el modelo menciona).
     const ejecutadas = res.megadaemon_tools_executed || (texto2 && res.choices && res.choices[0].message.megadaemon_tools_executed) || [];
     const chips = ejecutadas.length
@@ -7449,12 +7469,14 @@ async function loadEnjambre() {
       }).join("") + "</tbody></table></div>"
     : '<div class="empty"><div class="empty__title">No nodes</div><div class="empty__reason">The swarm has no instances registered yet.</div></div>';
 
-  constShared = (d.tasks || []).concat(d.shared_tasks || []);
-  $('#enjambre-enjambre').innerHTML = constShared.length
+  // MEASURED (2026-12-05, the boss): "constShared" (a missing space after
+  // const) threw "constShared is not defined" and the view did not load.
+  const shared = (d.tasks || []).concat(d.shared_tasks || []);
+  $('#enjambre-enjambre').innerHTML = shared.length
     ? '<div class="table-wrap"><table class="table"><thead><tr>' +
       "<th>Task</th><th>Kind</th><th>Status</th><th>Owner</th>" +
       "</tr></thead><tbody>" +
-      constShared.map(function (t) {
+      shared.map(function (t) {
         const estado = t.status || t.state || "—";
         return "<tr><td class='mono small'>" + esc(t.id || t.task_id || "—") + "</td>" +
           "<td class='small'>" + esc(t.kind || t.title || "—") + "</td>" +
