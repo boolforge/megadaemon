@@ -40,7 +40,7 @@
 //!
 //! * Rust puro, identificadores en inglés, comentarios en español.
 //! * Sin red en los tests: todos los fixtures son locales (SQLite temporal,
-//!    JSON y volcados de `dumpsys`).
+//!   JSON y volcados de `dumpsys`).
 //! * Ningún secreto en el repo: el token de Discord vive en un fichero `0600`
 //!   dentro del `state_dir`.
 

@@ -86,7 +86,7 @@ pub struct InformeInstancia {
 ///
 /// Las cuatro comprobaciones del shell, en el mismo orden:
 /// 1. release publicado; 2. artefacto ARM64 y su sha256; 3. canal desde el
-/// móvil; 4. ¿tienes adb y un móvil?
+///  móvil; 4. ¿tienes adb y un móvil?
 pub fn diagnostico_instancia(
     kanal: &mut dyn Canal,
     movil: Option<&mut dyn Movil>,

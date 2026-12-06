@@ -475,7 +475,6 @@ impl SpamLists {
 /// Nota: el guardado usa `util_fs::write_atomic` (tmp + 0600 + rename), así
 /// que ya no hace falta un `set_mode_600` aparte: el fichero nace con el
 /// modo correcto y no hay ventana en la que el contenido esté legible.
-
 /// Ahora mismo, en ms epoch.
 fn now_ms() -> i64 {
     std::time::SystemTime::now()

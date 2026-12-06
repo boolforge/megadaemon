@@ -11,10 +11,10 @@
 ////!   5a. detección de stubs (`find_decrypt_stubs`),
 //!   5b. enumeración de *call sites* en **todos** los DEX (`find_call_sites`),
 //!   5c. extracción de la clave (ejecutando el `<clinit>` de la clase con el
-//!        intérprete, que es donde los empaquetadores construyen la tabla),
+//!   intérprete, que es donde los empaquetadores construyen la tabla),
 //!   5d. ejecución del stub con un intérprete Dalvik acotado (`Interpreter`),
 //!   5e. *fallback* de cifrado de bloque con **clave al final del blob**
-//!        (AES/ECB/PKCS5, implementado sin dependencias nuevas).
+//!   (AES/ECB/PKCS5, implementado sin dependencias nuevas).
 //! * **Capa 6 — huella de empaquetador / protector / anti-análisis**:
 //!   loaders dinámicos, entropía de assets, cifrado de strings, anti-debug,
 //!   RASP y, para nativo, UPX / OLLVM / Tigress / VMProtect.
@@ -44,7 +44,7 @@
 //! * La reescritura del DEX con los strings en claro (F5) **no** está aquí:
 //!   escribir un DEX válido es un encargo aparte.
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::{json, Value as Json};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};

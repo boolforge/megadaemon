@@ -17,14 +17,14 @@
 //!
 //! THE FOUR SOURCES (each one measured, not supposed):
 //!   * usage      - the journal of the planner (executions, failures) and the
-//!                   real spend of the day.
+//!     real spend of the day.
 //!   * experience - what the USER corrected by hand (the manual changes of
-//!                   the journal, the keys they edited).  The experience of
-//!                   the boss RULES: if a key was edited by hand, the engine
-//!                   proposes it but does not apply it.
+//!     the journal, the keys they edited).  The experience of
+//!     the boss RULES: if a key was edited by hand, the engine
+//!     proposes it but does not apply it.
 //!   * error      - the error that repeats the most and the live alerts.
 //!   * research   - the live catalog of models (what there is, what is
-//!                   free, at what price).
+//!     free, at what price).
 //!
 //! Every proposal comes from a MEASURED fact, carries its reason and the
 //! source it comes from, and is bounded to a safe range.  What is applied is

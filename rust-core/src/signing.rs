@@ -322,7 +322,6 @@ pub fn unix_now() -> u64 {
 }
 
 /// Convierte días julianos a fecha civil (algoritmo de Hinnant).
-
 /// Marca de tiempo DER `UTCTime` (`YYMMDDHHMMSSZ`).
 pub fn format_utctime(secs: u64) -> String {
     let days = (secs / 86_400) as i64;
@@ -340,7 +339,6 @@ pub fn format_utctime(secs: u64) -> String {
 }
 
 /// Marca de tiempo ISO-8601 en UTC (`2026-11-19T19:30:00Z`).
-
 /// Bytes aleatorios criptográficos (`/dev/urandom`).
 pub fn random_bytes(n: usize) -> Result<Vec<u8>, String> {
     let mut f = std::fs::File::open("/dev/urandom")

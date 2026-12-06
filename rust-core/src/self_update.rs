@@ -1018,7 +1018,6 @@ pub fn decidir_por_sha(instalado: Option<&str>, esperado: Option<&str>) -> Estad
 }
 
 /// **Network-free** check (test): the installed binary is the one of the release.
-
 /// Checks whether there is a new version.  **It does not download the binary.**
 pub fn comprobar(ruta_bin: &Path) -> Estado {
     let m = match manifiesto() {

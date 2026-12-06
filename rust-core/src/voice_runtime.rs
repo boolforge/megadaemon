@@ -612,7 +612,6 @@ pub fn despachar_tool(tool: &str, args: &Value) -> Option<Value> {
 }
 
 /// Ejecutor real: la registry del daemon (`/api/tool/<n>`).
-
 pub struct DaemonExecutor;
 
 impl Executor for DaemonExecutor {

@@ -351,7 +351,6 @@ fn sha1(bytes: &[u8]) -> [u8; 20] {
 }
 
 /// Convierte bytes en hexadecimal minúsculas.
-
 /// Decodifica MUTF-8 (el "UTF-8 modificado" que usan los strings del DEX).
 ///
 /// Diferencias con UTF-8: el NUL se codifica como `C0 80` y los pares de

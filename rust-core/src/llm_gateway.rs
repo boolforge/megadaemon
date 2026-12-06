@@ -47,7 +47,6 @@
 
 use serde_json::{json, Value};
 
-use crate::providers::{LlmTransport, LocalFallback};
 
 /// Alias que significan "el modelo es MegaDaemon" (routing completo).
 pub const MEGADAEMON_ALIASES: &[&str] = &["megadaemon", "auto", "default", "megadaemon/router"];
@@ -818,7 +817,7 @@ pub struct GeminiRoute {
 /// * `/v1internal:streamGenerateContent`
 /// * `/v1beta/models/{model}:generateContent`
 /// * `/v1beta/models/{model}:streamGenerateContent`
-/// Normaliza una ruta Gemini a la forma canónica (con dos puntos).
+///  Normaliza una ruta Gemini a la forma canónica (con dos puntos).
 ///
 /// MEASURED (2026-11-24, S21 Ultra): el language server de Antigravity pide
 /// las rutas Gemini **con barra** (`/v1internal/generateContent`) y nuestro

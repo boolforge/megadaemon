@@ -40,7 +40,7 @@
 use argon2::{Algorithm, Argon2, Params, Version};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::io::{Read, Write};
+use std::io::Read;
 
 // ---------------------------------------------------------------------------
 // Contrato de formato: contenedor propio

@@ -7,15 +7,15 @@
 //!     emisor, sujeto, caducidad, algoritmo, huella SHA-256 del DER y cómo
 //!     está guardada la clave privada.
 //!   * Dos modos de guardar la clave privada, y sólo dos:
-//!       (a) **NO exportable** → se guarda **sólo la referencia** (alias del
-//!           Android Keystore / TPM / PKCS#11).  El material **no sale del
-//!           dispositivo**: no hay bytes de clave en el disco, ni cifrados ni
-//!           sin cifrar.
-//!       (b) **exportable** → los bytes de la clave se cifran con
-//!           **AEGIS-256** (`crate::aegis`) y la clave de cifrado se deriva con
-//!           **Argon2id** (`crate::argon2::derive_key`, el KDF canónico del
-//!           repo) con **sal aleatoria por clave**.  El fichero va con
-//!           permisos 0600.
+//!     (a) **NO exportable** → se guarda **sólo la referencia** (alias del
+//!     Android Keystore / TPM / PKCS#11).  El material **no sale del
+//!     dispositivo**: no hay bytes de clave en el disco, ni cifrados ni
+//!     sin cifrar.
+//!     (b) **exportable** → los bytes de la clave se cifran con
+//!     **AEGIS-256** (`crate::aegis`) y la clave de cifrado se deriva con
+//!     **Argon2id** (`crate::argon2::derive_key`, el KDF canónico del
+//!     repo) con **sal aleatoria por clave**.  El fichero va con
+//!     permisos 0600.
 //!   * **Exportación / importación** con política: sacar una clave privada
 //!     **exige `confirm: true` explícito** y deja **traza en el log de
 //!     auditoría** (nunca la frase de paso ni los bytes de la clave).

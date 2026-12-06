@@ -3122,7 +3122,7 @@ pub fn execute_chat_with(
 // la estructura la pone MegaDaemon ⇒ no hay sorpresas, y las tools
 // (`functionDeclarations`) van tal cual las manda el LS de Antigravity.
 
-/// ¿El endpoint es de la familia Gemini (Google AI Studio)?
+///  ¿El endpoint es de la familia Gemini (Google AI Studio)?
 pub fn es_gemini_nativo(endpoint: &str) -> bool {
     endpoint.contains("generativelanguage.googleapis.com")
 }

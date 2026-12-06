@@ -921,7 +921,6 @@ pub fn valor_csc_remoto(movil: &mut dyn Movil) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::super::adbio::MovilFalso;
-    use super::super::web::WebFalso;
     use super::*;
 
     fn mobile() -> MovilFalso {

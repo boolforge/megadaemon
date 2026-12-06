@@ -562,7 +562,6 @@ pub fn sesiones() -> Result<Vec<ResumenSesion>, String> {
 //
 // La DB se lee en **solo lectura**: la app no se toca.  La reparación
 /// (borrar las huérfanas) hace copia de seguridad antes y exige `confirm`.
-
 /// Lectura de la lista de proyectos y de las conversaciones huérfanas.
 pub fn proyectos_en(app_dir: &Path) -> Value {
     let db_path = app_dir.join("conversation_summaries.db");

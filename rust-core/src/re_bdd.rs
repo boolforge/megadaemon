@@ -519,7 +519,6 @@ pub fn canonicalize_with(e: &crate::re_mba::MbaExpr, order: &VarOrder) -> Option
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::re_mba::MbaExpr;
 
     #[test]
     fn el_bdd_distingue_funciones_distintas() {

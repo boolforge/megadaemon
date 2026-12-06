@@ -193,7 +193,6 @@ pub fn errno_name(e: i32) -> &'static str {
 /// es un puntero** (`*mut c_void`), que es lo que el prototipo C espera; en
 /// el sondeo real es `NULL` a propósito, para que el driver responda con el
 /// tamaño que espera.
-
 /// Emite **un** ioctl **sin argumento** contra un fd ya abierto.
 ///
 /// Devuelve `(live, driver_size, errno)`. Con `arg = NULL` el driver responde

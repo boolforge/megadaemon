@@ -584,7 +584,6 @@ pub fn whoami(profile: &VoiceProfile) -> Value {
 }
 
 /// Hora actual en ISO-8601 UTC (sin dependencias: días→fecha civil).
-
 fn truncate(s: &str, n: usize) -> String {
     if s.chars().count() <= n {
         s.to_string()

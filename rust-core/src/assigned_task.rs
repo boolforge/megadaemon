@@ -1886,7 +1886,7 @@ mod tests {
         let planner = FakePlanBackend::with_answer(
             r#"{"steps":[{"title":"Do it","detail":"","acceptance":["it is done"]}],"risks":[],"dependencies":[],"next_action":"Do it","proof_step":1}"#,
         );
-        let mut executor = FakeExecutor::with_result("the build is green");
+        let executor = FakeExecutor::with_result("the build is green");
         let used = executor.used.clone();
         let mut runner = TaskRunner {
             store: &store,
