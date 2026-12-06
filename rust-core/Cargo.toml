@@ -146,7 +146,7 @@ default = []
 ssh = ["dep:russh", "dep:tokio", "dep:tokio-rustls"]
 
 [dependencies.russh]
-version = "0.49"
+version = "0.65"
 optional = true
 
 [dependencies.tokio]
