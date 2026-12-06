@@ -71,14 +71,31 @@ STATE_DIR="${MEGADAEMON_STATE_DIR:-$LOG_DIR/state}"
 # (/data/adb/megadaemon/cloudflared, 29.138.256 B), NO en el Termux.  Este
 # script solo miraba la ruta del Termux => relanzaba contra una ruta que no
 # existe y el tunel NO VOLVIA (medido: seguia dando 530 a las 23:0x-23:2x).
-# Se prueban las MISMAS rutas que el lanzador (98-cloudflared.sh:46-60).
-CF="${CF:-}"
-if [ -z "$CF" ]; then
-    for _wd_cand in /data/adb/megadaemon/cloudflared /data/local/tmp/megadaemon/cloudflared /data/data/com.termux/files/usr/bin/cloudflared /data/data/com.agy/files/usr/bin/cloudflared; do
-        [ -x "$_wd_cand" ] && { CF="$_wd_cand"; break; }
+#
+# Se prueban las MISMAS rutas que el lanzador (98-cloudflared.sh:46-60) y
+# PRIMERO la del prefijo de ESTA instalacion ($LOG_DIR/cloudflared), que es la
+# unica que cambia con MEGADAEMON_PREFIX.  Ademas se resuelve en CADA
+# relanzado (no solo al arrancar): si el binario aparece mas tarde (el
+# lanzador lo copia al prefijo), el watchdog lo encuentra sin reiniciar.
+# Si NO hay ninguna ruta => se avisa y NO se relanza (un movil sin tunel es un
+# movil muerto: es mejor avisar que matar lo que hay).
+CF_ENV="${CF:-}"
+resolver_cf() {
+    if [ -n "$CF_ENV" ]; then
+        CF="$CF_ENV"
+        return 0
+    fi
+    for _wd_cand in "$LOG_DIR/cloudflared" /data/adb/megadaemon/cloudflared /data/local/tmp/megadaemon/cloudflared /data/data/com.termux/files/usr/bin/cloudflared /data/data/com.agy/files/usr/bin/cloudflared; do
+        if [ -x "$_wd_cand" ]; then
+            CF="$_wd_cand"
+            return 0
+        fi
     done
-fi
-[ -n "$CF" ] || CF=/data/adb/megadaemon/cloudflared
+    CF=/data/adb/megadaemon/cloudflared
+    return 1
+}
+CF="$CF_ENV"
+resolver_cf || true
 TARGET="${CFT_TARGET:-http://127.0.0.1:9090}"
 
 # --- ficheros de PID y cerrojos -------------------------------------------
@@ -388,8 +405,10 @@ relanzar_tunel() {
         log "  el tunel esta MUERTO pero el cloudflared sigue vivo: lo PARO por PID"
         matar_pid_fichero "$PID_CLOUDFLARED" || log "  AVISO: no se pudo parar el cloudflared registrado"
     fi
+    # El binario se busca AHORA (puede haber aparecido despues del arranque).
+    resolver_cf || true
     if [ ! -x "$CF" ]; then
-        log "  ERROR: no hay cloudflared ejecutable en $CF: no puedo relanzar"
+        log "  ERROR: no hay cloudflared ejecutable (busque en $LOG_DIR/cloudflared, /data/adb/megadaemon, /data/local/tmp/megadaemon y el Termux): no puedo relanzar"
         lock_suelta "$LOCK_CLOUDFLARED"
         return 1
     fi
