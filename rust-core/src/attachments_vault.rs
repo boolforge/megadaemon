@@ -880,9 +880,20 @@ pub fn borrados() -> BTreeMap<String, Borrado> {
             }
         }
     }
-    // The index is not there: the reading path does NOT rebuild it (that
-    // sweep reads every sidecar into memory and it was happening on every
-    // read of the state).  The rebuild is an explicit job.
+    // The index is not there: the reading path does NOT sweep the sidecars
+    // (that sweep reads every sidecar into memory and it was happening on
+    // every read of the state).  But the index has to EXIST for the marks to
+    // be seen, so it is rebuilt ONCE here (the first time) and written: from
+    // then on every read is a single file.
+    //
+    // MEASURED (2026-12-06): the consumer of the marks is `sync.rs:1000`
+    // (the attachments whose origin disappeared have to be shown as deleted).
+    // With the index missing those marks were lost.  The rebuild is done by
+    // the name of the FILE (not by a global flag) so it happens exactly once:
+    // the first read that finds no index builds and writes it.
+    if !ruta_indice_borrados().exists() {
+        return reconstruir_indice_borrados();
+    }
     out
 }
 
@@ -1857,7 +1868,7 @@ mod tests {
     /// that sweep reads EVERY sidecar into memory.  The reading path must NOT
     /// do that any more: the rebuild is an explicit job.
     #[test]
-    fn la_lectura_no_reconstruye_el_indice() {
+    fn la_lectura_reconstruye_el_indice_una_sola_vez() {
         let _g = candado();
         let _dir = dir_de_prueba();
         let a = ingesta_bytes(
@@ -1879,24 +1890,23 @@ mod tests {
         );
         // The index is deleted (as if a pod had removed it).
         let _ = fs::remove_file(ruta_indice_borrados());
-        // The READING path does NOT rebuild it: it returns what there is.
+        // The FIRST read rebuilds it: the marks have to be seen (sync.rs uses
+        // them to show the attachments whose origin disappeared) and the
+        // rebuild happens ONCE (the guard is the name of the FILE).
         let leidos = borrados();
-        assert!(
-            leidos.is_empty(),
-            "the reading path does not sweep the sidecars"
-        );
-        assert!(
-            !ruta_indice_borrados().exists(),
-            "and it did not write the index either"
-        );
-        // The rebuild is an EXPLICIT job.
-        let reconstruidos = reconstruir_indice_borrados();
         assert_eq!(
-            reconstruidos.len(),
+            leidos.len(),
             1,
-            "the explicit rebuild finds the mark"
+            "the first read rebuilds the index and finds the mark"
         );
-        assert!(ruta_indice_borrados().exists(), "and it writes the index");
+        assert!(
+            ruta_indice_borrados().exists(),
+            "and it WRITES the index: from now on every read is one file"
+        );
+        // The SECOND read does NOT sweep the sidecars any more.
+        let leidos2 = borrados();
+        assert_eq!(leidos2.len(), 1, "the marks are still there");
+        assert_eq!(leidos, leidos2, "the same marks");
     }
 
     /// MEASURED (2026-12-06): the rebuild of the index of the deletions
