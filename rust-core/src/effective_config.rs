@@ -1018,8 +1018,14 @@ crate::seccion_knobs! {
         /// (volatile) and it was gone after the OOM: without it nobody
         /// relaunched the tunnel and nobody published the new URL.
         tunel_arrancar_directo: bool = true;
-        /// The binary of the tunnel (the one of Termux on this phone).
-        tunel_binario: str = "/data/data/com.termux/files/usr/bin/cloudflared";
+        /// The binary of the tunnel: the PREFIX (where the installer copies
+        /// it), not Termux.
+        ///
+        /// MEASURED (2026-12-06, the phone): the default pointed at the
+        /// Termux path, which does not exist on this phone, so the guardian
+        /// answered {"ok":false,"error":"no_binario"} and nobody could
+        /// relaunch the tunnel: the mobile went blind (HTTP 530).
+        tunel_binario: str = "/data/adb/megadaemon/cloudflared";
         /// The local URL the tunnel points at (the daemon).
         tunel_url_local: str = "http://127.0.0.1:9090";
         /// The log of the tunnel (where its URL is printed).
