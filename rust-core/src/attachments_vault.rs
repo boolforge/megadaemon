@@ -726,7 +726,20 @@ pub fn borrados() -> BTreeMap<String, Borrado> {
     // the name of the FILE (not by a global flag) so it happens exactly once:
     // the first read that finds no index builds and writes it.
     if !ruta_indice_borrados().exists() {
-        return reconstruir_indice_borrados();
+        // The index is not there: it is rebuilt ONCE (this is the EVENT, not
+        // the normal path) and it is written.  If the rebuild cannot be
+        // done, the empty map is returned AND the reason is registered (the
+        // empty map is the fail-safe: nothing is marked, so nothing is
+        // deleted by mistake, and there is no panic and no sweep of the
+        // sidecars in RAM if the directory can not be read).
+        let reconstruido = reconstruir_indice_borrados();
+        if reconstruido.is_empty() {
+            eprintln!(
+                "[attachments_vault] the index of the deletions could not be rebuilt in {}: the marks of the deletions are not visible until the next run",
+                vault_dir().display()
+            );
+        }
+        return reconstruido;
     }
     out
 }
@@ -901,6 +914,67 @@ pub fn limpia_temporales() -> usize {
 }
 
 /// Every file of the vault, by its SHA-256.
+/// The fingerprint of a sidecar: its size, its modification time and its
+/// INODE.
+///
+/// MEASURED (2026-12-06): the inode is part of it because the writes are done
+/// with a temporary file and a *rename*: the inode changes even when the size
+/// and the date are exactly the same.  Without the inode, a sidecar that was
+/// rewritten with the SAME content would look unchanged and the cache would
+/// serve a stale one.
+fn huella_de_sidecar(meta: &fs::Metadata) -> String {
+    use std::os::unix::fs::MetadataExt;
+    let mtime = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    format!("{}:{}:{}", meta.len(), mtime, meta.ino())
+}
+
+/// The cache of the sidecars: SHA-256 -> (the fingerprint, the sidecar).
+///
+/// MEASURED (2026-12-06): `estado()` is what the Web UI asks for and it
+/// walked EVERY sidecar of the vault on every call (the state of the phone
+/// was read ~1.000 times per call).  With the cache, the sidecar is re-read
+/// only when its fingerprint changes.
+///
+/// It is the same shape as the cache of the store of the conversations
+/// (`sync.rs`): a fingerprint per file and the invalidation by it.
+///
+/// The cache holds the sidecars of the vault in RAM: it is a **piso** (a
+/// floor) of the RSS of the daemon, not an extra on top of the state that
+/// was there (the sidecars were already being read one by one; now they are
+/// kept because they are useful for the next call).
+static CACHE_FICHAS: std::sync::OnceLock<std::sync::Mutex<BTreeMap<String, (String, Ficha)>>> =
+    std::sync::OnceLock::new();
+
+/// Empties the cache of the sidecars (the tests and the prune use it).
+pub fn vacia_cache_fichas() {
+    if let Some(m) = CACHE_FICHAS.get() {
+        if let Ok(mut g) = m.lock() {
+            g.clear();
+        }
+    }
+}
+
+/// Removes from the cache the sidecars that are NOT in the vault any more.
+///
+/// The cache is a floor of the RSS, but it must not grow without limit: the
+/// prune removes contents and their sidecars, and those entries would stay
+/// in the cache for ever.
+fn purga_cache_fichas() {
+    let Some(m) = CACHE_FICHAS.get() else {
+        return;
+    };
+    let Ok(mut g) = m.lock() else {
+        return;
+    };
+    let directorio = vault_dir();
+    g.retain(|sha, _| directorio.join(format!("{}.json", sha)).is_file());
+}
+
 /// Reads the sidecars ONE BY ONE and does NOT accumulate them.
 ///
 /// MEASURED (2026-12-06): the phone has ~1.000 sidecars of the vault and it
@@ -931,11 +1005,47 @@ pub fn cada_ficha<T>(mut f: impl FnMut(Ficha) -> T) -> Vec<T> {
     shas.sort();
     let mut out = Vec::new();
     for sha in shas {
-        if let Some(ficha) = Ficha::leer(&sha) {
+        if let Some(ficha) = ficha_con_cache(&sha) {
             out.push(f(ficha));
         }
     }
     out
+}
+
+/// Reads a sidecar, with the cache by fingerprint.
+///
+/// MEASURED (2026-12-06): `estado()` (the Web UI) read every sidecar on
+/// every call.  With the cache, a sidecar is re-read only when its
+/// fingerprint (size + mtime + inode) changes.  The inode is part of the
+/// fingerprint because the writes are a temporary file and a *rename*: the
+/// inode changes even with the same size and the same date.
+fn ficha_con_cache(sha: &str) -> Option<Ficha> {
+    let ruta = vault_meta(sha);
+    let huella = match fs::metadata(&ruta) {
+        Ok(m) => huella_de_sidecar(&m),
+        Err(_) => {
+            // The sidecar is not there: the cache must forget it.
+            if let Some(m) = CACHE_FICHAS.get() {
+                if let Ok(mut g) = m.lock() {
+                    g.remove(sha);
+                }
+            }
+            return None;
+        }
+    };
+    let cache = CACHE_FICHAS.get_or_init(|| std::sync::Mutex::new(BTreeMap::new()));
+    let Ok(mut g) = cache.lock() else {
+        // The cache is poisoned: it is only a cache, so it is bypassed.
+        return Ficha::leer(sha);
+    };
+    if let Some((h, ficha)) = g.get(sha) {
+        if *h == huella {
+            return Some(ficha.clone());
+        }
+    }
+    let ficha = Ficha::leer(sha)?;
+    g.insert(sha.to_string(), (huella, ficha.clone()));
+    Some(ficha)
 }
 
 /// Every sidecar of the vault, in RAM.
@@ -1025,6 +1135,9 @@ pub fn estado() -> Value {
             *por_conversacion.entry(clave).or_insert(0) += 1;
         }
     });
+    // The cache must not keep the sidecars that are not there any more (the
+    // prune removes them): otherwise it would grow without limit.
+    purga_cache_fichas();
     json!({
         "ok": true,
         "vault": vault_dir().display().to_string(),
