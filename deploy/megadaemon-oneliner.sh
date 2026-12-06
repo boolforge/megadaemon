@@ -2588,9 +2588,9 @@ instalar() {
   limpiar_copias_service_d
   verificar_movil
   diagnostico
-  # El CORONEL: el nucleo forense (el diagnostico y la recuperacion) MAS
-  # el informe para el otro agente.  Viaja en el bundle, asi que aqui no
-  # crece ni una linea (el ratchet de la nativizacion no tiene holgura).
+  # The COMMANDER: the forensic core (the diagnosis and the recovery) PLUS
+  # the report for the other agent.  It travels in the bundle, so not one
+  # line grows here (the nativization ratchet has zero slack).
   r "test -x '$PREFIX/md-diagconn4agent' && '$PREFIX/md-diagconn4agent' todo --aplicar || '$DOC' todo" 2>&1 | tail -n 14
   r "rm -rf '$STAGE' '$WORK'" >/dev/null 2>&1
   T1=$(date +%s 2>/dev/null || echo 0)

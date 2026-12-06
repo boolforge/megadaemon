@@ -1,25 +1,26 @@
-//! El PLAN de la restauracion: las fases, en el orden que el movil
-//! necesita, y el porque de cada una.
+//! The PLAN of the restoration: the phases, in the order the phone needs,
+//! and why each one is there.
 //!
-//! EL ORDEN NO ES UN CAPRICHO
-//! --------------------------
+//! THE ORDER IS NOT A WHIM
+//! ------------------------
 //!
-//! MEASURED (2026-11-28, movil Samsung + Magisk): el "pastel" de procesos
-//! (4 supervisores, 4 watchdogs, 5 cloudflared, 6 daemons, `load1=58`) NO
-//! es un residuo: se RELANZA.  La causa esta en `97-megadaemon-keeper.sh`:
-//! `[ -r "$_pp/cmdline" ] || continue` ⇒ si el cmdline no es legible, el
-//! proceso se cuenta como MUERTO ⇒ el keeper relanza al supervisor detras
-//! del que ya esta vivo.
+//! MEASURED (2026-11-28, Samsung phone + Magisk): the "process pile" (4
+//! supervisors, 4 watchdogs, 5 cloudflared, 6 daemons, `load1=58`) is NOT
+//! a leftover: it is RELAUNCHED.  The cause is in
+//! `97-megadaemon-keeper.sh`: `[ -r "$_pp/cmdline" ] || continue` means
+//! that a process whose cmdline cannot be read is counted as DEAD, so the
+//! keeper relaunches a supervisor that is already alive.
 //!
-//! De ahi las TRES reglas del plan:
+//! Hence the THREE rules of the plan:
 //!
-//!   1. se para PRIMERO el KEEPER (es el que relanza): si se para al
-//!      final, el stack vuelve solo mientras se limpia;
-//!   2. se mira el ARGV COMPLETO, no el `argv[0]`: un script arrancado con
-//!      `sh /data/adb/service.d/97-megadaemon-keeper.sh` tiene `argv[0]`
-//!      = `sh`, y el que cuenta mal es el que mira solo el primero;
-//!   3. se arranca UNO de cada rol y se VERIFICA que hay exactamente uno:
-//!      el numero de vivos es el veredicto.
+//!   1. stop the KEEPER FIRST (it is the one that relaunches): if it is
+//!      stopped last, the stack comes back on its own while it is cleaned;
+//!   2. read the WHOLE argv, not `argv[0]`: a script started with
+//!      `sh /data/adb/service.d/97-megadaemon-keeper.sh` has `argv[0]`
+//!      = `sh`, and the one that counts wrong is the one that only reads
+//!      the first;
+//!   3. start ONE of each role and VERIFY that there is exactly one: the
+//!      number of live processes IS the verdict.
 
 use mddoctor_forense::config::Config;
 use mddoctor_forense::hallazgo::{Informe, Veredicto};

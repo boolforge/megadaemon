@@ -186,7 +186,7 @@ pub struct Hit {
 /// The hits of one text WITH their values.
 ///
 /// MEASURED (2026-12-06): the gate COUNTS the hits but it does not keep the
-/// value, and the report of the device (`md-para-minimax`, the file that
+/// value, and the report of the device (`md-diagconn4agent`, the file that
 /// the one-liner leaves on the phone) needs the value: it is the file that
 /// hands the credentials over.  The policy of the shapes has to be ONE (the
 /// same prefixes, the same minimum length of the tail and the same frontier

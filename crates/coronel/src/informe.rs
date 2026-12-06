@@ -1,15 +1,16 @@
-//! El INFORME para el otro agente: el log completo, las credenciales
-//! parseadas y el diagnostico, en UN fichero con la FECHA y la HORA.
+//! The REPORT for the other agent: the complete log, the parsed
+//! credentials and the diagnosis, in ONE file with the DATE and the TIME.
 //!
-//! EL NOMBRE
-//! ---------
-//! `diagconn4agent-<YYYYMMDD-HHMMSS>-formateado.txt`: el fichero lleva la
-//! fecha y la hora EN EL NOMBRE para que dos recuperaciones no se pisen y
-//! para que se sepa de un vistazo cuando se hizo cada una.
+//! THE NAME
+//! --------
+//! `diagconn4agent-<YYYYMMDD-HHMMSS>-formateado.txt`: the file carries the
+//! date and the time IN ITS NAME so that two recoveries do not overwrite
+//! each other and so that it is obvious when each one happened.
 //!
-//! La politica de las formas de credencial es la del gate de los secretos
-//! (`crates/gates/src/secretos.rs`): la misma para el gate y para el
-//! informe, porque si no uno dejaria pasar lo que el otro prohibe.
+//! The policy of the credential shapes is the one of the gate of the
+//! secrets (`crates/gates/src/secretos.rs`): the same for the gate and
+//! for the report, because if they differed one of them would let through
+//! what the other forbids.
 
 use crate::plan::Opciones;
 use megadaemon_herramientas::para;

@@ -1,22 +1,22 @@
 //! md-diagconn4agent -- EL CORONEL de MegaDaemon.
 //!
-//! QUE HACE
-//! --------
-//! Cuatro modos (el primero que aparece es el que se ejecuta):
+//! WHAT IT DOES
+//! -------------
+//! Four modes (the first one that appears is the one that runs):
 //!
-//!   `scan`      SOLO LECTURA: el diagnostico (el nucleo forense) y el
-//!                censo de los procesos del stack.  No cambia NADA.
-//!   `restaurar` el plan completo: diagnosticar, PARAR (el keeper
-//!                primero), limpiar, arrancar uno de cada rol y VERIFICAR.
-//!                Sin `--aplicar` dice lo que haria y no toca nada.
-//!   `informe`   escribe el informe para el otro agente y nada mas.
-//!   `todo`      los tres, en este orden, y un veredicto al final.
+//!   `scan`      READ ONLY: the diagnosis (the forensic core) and the
+//!                census of the processes of the stack.  It changes NOTHING.
+//!   `restaurar` the whole plan: diagnose, STOP (the keeper first), clean,
+//!                start one of each role and VERIFY.  Without `--aplicar`
+//!                it says what it would do and touches nothing.
+//!   `informe`   writes the report for the other agent and nothing else.
+//!   `todo`      the three, in this order, and one verdict at the end.
 //!
-//! QUE DEJA
-//! --------
-//!   * `diagconn4agent-<YYYYMMDD-HHMMSS>-formateado.txt` en el state dir
-//!     (y una copia en el sdcard, para bajarla sin root): el LOG COMPLETO,
-//!     las CREDENCIALES PARSEADAS y el diagnostico.
+//! WHAT IT LEAVES
+//! --------------
+//!   * `diagconn4agent-<YYYYMMDD-HHMMSS>-formateado.txt` in the state dir
+//!     (and a copy in the sdcard, to pull it without root): the COMPLETE
+//!     LOG, the PARSED CREDENTIALS and the diagnosis.
 //!
 //! USO
 //! ---
@@ -88,10 +88,11 @@ fn main() {
     }
     opciones.salida = salida.clone();
 
-    // MEASURED (2026-12-06): dar SOLO una de las tres rutas (por ejemplo
-    // --estado) no debe ignorarse: se toma la del entorno para las que no
-    // se han dado.  Antes, con una sola ruta, se usaba el entorno ENTERO y
-    // el informe salia vacio (0 ficheros) sin decir nada.
+    // MEASURED (2026-12-06): giving ONLY one of the three paths (for
+    // example --estado) must not be ignored: the ones that were not given
+    // come from the environment.  Before, with a single path, the WHOLE
+    // environment was used and the report came out empty (0 files) without
+    // saying anything.
     let base = Config::del_entorno();
     let cfg = Config::nueva(
         prefijo.as_deref().unwrap_or(&base.prefijo),

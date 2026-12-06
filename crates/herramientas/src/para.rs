@@ -1,35 +1,37 @@
-//! El INFORME para el otro agente: el log completo + las credenciales
-//! parseadas + el diagnostico, en UN fichero con la FECHA y la HORA en el
-//! nombre.
+//! The REPORT for the other agent: the complete log + the parsed
+//! credentials + the diagnosis, in ONE file whose NAME carries the DATE and
+//! the TIME.
 //!
-//! POR QUÉ UN FICHERO Y NO UN SERVICIO
-//! -----------------------------------
-//! MEASURED (2026-12-06): las credenciales del movil (las de Google para
-//! Drive, el token de GitHub para el canal) y los logs que explican lo que
-//! pasó estaban repartidos en 74 ficheros con nombres que cambian con la hora
-//! (`megadaemon-daemon-20261206-194018.log.txt`).  Para recuperarlos
-//! habia que pedirlos, una y otra vez, siempre lo mismo.
+//! WHY A FILE AND NOT A SERVICE
+//! -----------------------------
+//! MEASURED (2026-12-06): the credentials of the phone (the Google ones for
+//! Drive, the GitHub token for the channel) and the logs that explain what
+//! happened were spread over 74 files whose names change with the hour
+//! (`megadaemon-daemon-20261206-194018.log.txt`).  To get them back
+//! somebody had to ask, again and again, always the same thing.
 //!
-//! La respuesta es UN fichero, UNA vez, con la FECHA en el nombre:
+//! The answer is ONE file, ONE time, with the DATE in the name:
 //!
 //! ```text
 //! diagconn4agent-20261206-205148-formateado.txt
 //! ```
 //!
-//!   * lo escribe el "coronel" (`md-diagconn4agent`) al final de la
-//!     restauracion, en el state dir y en el sdcard (para bajarlo sin root);
-//!   * el binario queda INSTALADO en el prefijo: se regenera cuando haga
-//!     falta sin pedir nada a nadie;
-//!   * el contenido es el LOG COMPLETO (todos los ficheros de texto), las
-//!     CREDENCIALES PARSEADAS (con su forma, su fichero y su linea) y las
-//!     CLAVES de los ficheros de credenciales.
+//!   * the commander (`md-diagconn4agent`) writes it at the end of the
+//!     restoration, in the state dir and in the sdcard (to pull it without
+//!     root);
+//!   * the binary stays INSTALLED in the prefix: it is regenerated when it
+//!     is needed without asking anybody;
+//!   * the content is the COMPLETE LOG (every text file), the PARSED
+//!     CREDENTIALS (with their shape, file and line) and the KEYS of the
+//!     credential files.
 //!
-//! LA POLITICA DE LAS FORMAS ES UNA SOLA
-//! --------------------------------------
-//! Las formas de credencial son las del gate de los secretos
-//! (`crates/gates/src/secretos.rs`): los mismos prefijos, la misma longitud
-//! minima de la cola y la misma regla de frontera.  Si el informe y el gate
-//! tuvieran politicas distintas, uno dejaria pasar lo que el otro prohibe.
+//! THE POLICY OF THE SHAPES IS A SINGLE ONE
+//! -----------------------------------------
+//! The shapes of a credential are the ones of the gate of the secrets
+//! (`crates/gates/src/secretos.rs`): the same prefixes, the same minimum
+//! length of the tail and the same frontier rule.  If the report and the
+//! gate had different policies, one of them would let through what the
+//! other forbids.
 
 use megadaemon_gates::json_lite::{self, Valor};
 use megadaemon_gates::secretos::escanear_con_valores;

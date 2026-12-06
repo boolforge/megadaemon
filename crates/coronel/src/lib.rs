@@ -1,27 +1,27 @@
-//! El CORONEL de MegaDaemon: el diagnostico, la restauracion total y el
-//! informe que se lleva el otro agente.
+//! The COMMANDER of MegaDaemon: the diagnosis, the total restoration and
+//! the report that the other agent reads.
 //!
-//! QUE ES
-//! ------
-//! Un binario pequeno que ORQUESTA lo que ya existe:
+//! WHAT IT IS
+//! ----------
+//! A small binary that ORCHESTRATES what already exists:
 //!
-//!   * el diagnostico: `megadaemon-forense` (el Rust que sustituyo al
-//!     `mddoctor` en C): el estado del sistema, el del daemon, el censo de
-//!     los procesos y la clasificacion de los hallazgos;
-//!   * la restauracion: las fases en el ORDEN que el movil necesita (parar
-//!     el keeper antes que nada, porque el keeper es el que relanza al
-//!     supervisor: ese fue el bug del "pastel de procesos", con 4
-//!     supervisores, 5 cloudflared y `load1=58`);
-//!   * el informe: `diagconn4agent-<fecha><hora>-formateado.txt`, con el
-//!     LOG COMPLETO, las CREDENCIALES PARSEADAS y el diagnostico.
+//!   * the diagnosis: `megadaemon-forense` (the Rust core that replaced
+//!     the C `mddoctor`): the state of the system, the state of the daemon,
+//!     the census of the processes and the classification of the findings;
+//!   * the restoration: the phases in the ORDER the phone needs (stop the
+//!     keeper first, because the keeper is the one that relaunches the
+//!     supervisor: that was the bug of the "process pile", with 4
+//!     supervisors, 5 cloudflared and `load1=58`);
+//!   * the report: `diagconn4agent-<date><time>-formateado.txt`, with the
+//!     COMPLETE LOG, the PARSED CREDENTIALS and the diagnosis.
 //!
-//! POR QUE NO SE REIMPLEMENTA NADA
-//! -------------------------------
-//! El nucleo forense ya sabe leer el `/proc`, contar los procesos, matarlos
-//! con SIGTERM y luego SIGKILL, reparar lo que se puede reparar sin riesgo,
-//! reconectar el stack y clasificar los hallazgos.  El gate de los secretos
-//! ya sabe lo que es una credencial.  El coronel solo pone el ORDEN y el
-//! VEREDICTO: una sola pasada, un solo codigo de salida.
+//! WHY NOTHING IS REIMPLEMENTED
+//! -----------------------------
+//! The forensic core already knows how to read `/proc`, count the
+//! processes, kill them with SIGTERM and then SIGKILL, repair what can be
+//! repaired without risk, reconnect the stack and classify the findings.
+//! The gate of the secrets already knows what a credential is.  The
+//! commander only sets the ORDER and the VERDICT: one pass, one exit code.
 
 pub mod informe;
 pub mod plan;

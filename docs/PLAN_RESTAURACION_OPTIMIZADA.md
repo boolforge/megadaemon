@@ -97,7 +97,7 @@ plan follows it:
 | next | the phases of `tools/megadaemon-movil.sh` into the colonel | -1,027 (shell) |
 | later | the installer of `deploy/megadaemon-oneliner.sh` (it has the release logic) | -2,671 (shell) |
 
-The rule of the migration: the Rust keeps the BEHAVIOUR and the EXIT
+The rule of the migration: the Rust keeps the BEHAVIOR and the EXIT
 CODES of the shell it replaces, so the callers do not change.
 
 ---
