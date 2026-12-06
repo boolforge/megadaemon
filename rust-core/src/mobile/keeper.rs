@@ -417,7 +417,7 @@ mod tests {
     #[test]
     fn sin_registro_el_supervisor_esta_muerto() {
         let dir = temporal("muerto");
-         let cfg = Config::in_prefix(&dir);
+        let cfg = Config::en_prefijo(&dir);
         // No hay cerrojo, no hay fichero de PID y el barrido (concluyente)
         // no encuentra ningún supervisor ⇒ muerto.
         assert_eq!(supervisor_state(&cfg), procs::EstadoPid::Muerto);
@@ -427,7 +427,7 @@ mod tests {
     #[test]
     fn el_cerrojo_tomado_dice_que_el_supervisor_vive() {
         let dir = temporal("cerrojo");
-         let cfg = Config::in_prefix(&dir);
+        let cfg = Config::en_prefijo(&dir);
         // Tomamos el puesto (como hace el supervisor al arrancar).
         assert_eq!(procs::lock_toma(&cfg.lock_supervisor), procs::Toma::Tomado);
         assert_eq!(supervisor_state(&cfg), procs::EstadoPid::Vivo);

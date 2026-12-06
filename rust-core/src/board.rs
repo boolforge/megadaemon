@@ -118,7 +118,7 @@ impl TaskState {
             "running" | "in_progress" => TaskState::Running,
             "done" | "ok" | "completed" => TaskState::Done,
             "failed" | "fail" | "error" => TaskState::Failed,
-            "canceled" | "canceled" => TaskState::Canceled,
+            "canceled" | "cancelled" | "cancel" => TaskState::Canceled,
             _ => TaskState::Queued,
         }
     }
