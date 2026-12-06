@@ -42,3 +42,19 @@ BIN="$CARGO_TARGET_DIR/aarch64-linux-android/release/megadaemon-core"
 cp "$BIN" "$ROOT/dist/megadaemon-core-arm64"
 sha256sum "$ROOT/dist/megadaemon-core-arm64" | tee "$ROOT/dist/megadaemon-core-arm64.sha256"
 file "$ROOT/dist/megadaemon-core-arm64" 2>/dev/null || true
+
+# El vigilante NATIVO del tunel (crates/tunnel-watchdog) es un binario PROPIO
+# (no un target de rust-core) => se compila aparte, con el mismo target dir.
+#
+# ARTEFACTO NUEVO: dist/md-watchdog-tunel-arm64  (+ .sha256)
+# DESTINO en el movil: /data/adb/megadaemon/md-watchdog-tunel
+#   (el prefijo PERSISTENTE: /data/local/tmp es VOLATIL y se pierde al
+#    reiniciar el movil).
+#
+# NO es obligatorio para que el stack funcione: el watchdog de shell
+# (deploy/tunnel-watchdog.sh) sigue siendo el respaldo.
+( cd "$ROOT/crates/tunnel-watchdog" && cargo build --release --target aarch64-linux-android -j "${JOBS:-1}" )
+WD_BIN="$CARGO_TARGET_DIR/aarch64-linux-android/release/md-watchdog-tunel"
+cp "$WD_BIN" "$ROOT/dist/md-watchdog-tunel-arm64"
+sha256sum "$ROOT/dist/md-watchdog-tunel-arm64" | tee "$ROOT/dist/md-watchdog-tunel-arm64.sha256"
+file "$ROOT/dist/md-watchdog-tunel-arm64" 2>/dev/null || true
