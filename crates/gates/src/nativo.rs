@@ -5,9 +5,11 @@
 //! The goal (2026-11-30) is "maximize the nativization as much as possible,
 //! to 100 %".  This module turns that into something VERIFIABLE in the CI:
 //!
-//!   * **CLOSED ALLOWLIST**: every `.sh` of `deploy/` and `tools/` has to be
-//!     in `tools/nativo-allowlist.txt`.  A new one that is not declared fails
-//!     the CI: shell cannot sneak in.
+//!   * **CLOSED ALLOWLIST**: every `.sh` of the WHOLE repository (not only of
+//!     `deploy/` and `tools/`) has to be in `tools/nativo-allowlist.txt`.  A new
+//!     one that is not declared fails the CI: shell cannot sneak in.
+//!     MEASURED (2026-12-06): the scan covers 100 % of the tree; the family
+//!     `artifacts` is the only exclusion (campaign data, not product).
 //!   * **RATCHET**: a file marked `pendiente` (product that has to become
 //!     native) may not GROW.  Every phase that nativizes it lowers its
 //!     ceiling and the meter goes up.  The shell does not come back.
@@ -77,42 +79,59 @@ fn cargar_lista(raiz: &Path) -> Vec<Entrada> {
 
 /// The versioned shell files (`git ls-files`): the gate measures the
 /// REPOSITORY, not the worktree (which may have files of another agent).
+///
+/// MEASURED (2026-12-06): the gate used to look ONLY at `deploy/*.sh` and
+/// `tools/*.sh`, so the shell that hides in `daad/`, `go-retool/` or
+/// `rust-core/assets/` was invisible: the meter said its percentage while the
+/// repository had 114 shell files and the gate only knew about 111.  The
+/// requirement is 100 % of the repository, so the scan is the whole tree and
+/// the policy of exclusion is the SAME as the Python gate (only the family
+/// `artifacts` is out: it is campaign data, not product).
 fn ficheros_sh(raiz: &Path) -> Vec<String> {
     let salida = Command::new("git")
-        .args(["ls-files", "deploy/*.sh", "tools/*.sh"])
+        .args(["ls-files", "*.sh"])
         .current_dir(raiz)
         .output();
     if let Ok(o) = salida {
         if o.status.success() {
             let texto = String::from_utf8_lossy(&o.stdout).to_string();
-            return texto
+            let mut out: Vec<String> = texto
                 .lines()
                 .map(str::trim)
                 .filter(|l| !l.is_empty())
+                .filter(|l| !l.starts_with("artifacts/"))
                 .map(str::to_string)
                 .collect();
+            out.sort();
+            return out;
         }
     }
     // No git (a tarball, a copy): the shell of the tree.
     let mut out = Vec::new();
-    for dir in ["deploy", "tools"] {
-        let Ok(entradas) = fs::read_dir(raiz.join(dir)) else {
-            continue;
-        };
-        for e in entradas.flatten() {
-            let p = e.path();
-            if p.extension().and_then(|x| x.to_str()) == Some("sh") {
-                let rel = p
-                    .strip_prefix(raiz)
-                    .unwrap_or(&p)
-                    .to_string_lossy()
-                    .to_string();
-                out.push(rel);
+    caminar_sh(&raiz.join("."), raiz, &mut out);
+    out.sort();
+    out
+}
+
+/// The recursive walk of the fallback: the WHOLE tree, not two folders.
+fn caminar_sh(dir: &Path, raiz: &Path, out: &mut Vec<String>) {
+    let Ok(entradas) = fs::read_dir(dir) else {
+        return;
+    };
+    for e in entradas.flatten() {
+        let p = e.path();
+        let nombre = e.file_name().to_string_lossy().to_string();
+        if p.is_dir() {
+            if nombre == ".git" || nombre == "target" || nombre == "artifacts" {
+                continue;
+            }
+            caminar_sh(&p, raiz, out);
+        } else if p.extension().and_then(|x| x.to_str()) == Some("sh") {
+            if let Ok(rel) = p.strip_prefix(raiz) {
+                out.push(rel.to_string_lossy().to_string());
             }
         }
     }
-    out.sort();
-    out
 }
 
 /// The number of lines of a file (`wc -l`: the newlines).
