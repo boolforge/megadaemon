@@ -1,0 +1,42 @@
+[package]
+name = "megadaemon-rescate"
+version = "1.0.0"
+edition = "2021"
+publish = false
+description = "Native rescue for MegaDaemon: download the latest binary, VERIFY its SHA-256, PROVE it runs and roll back when it is faulty"
+license = "MIT"
+
+# ISOLATED WORKSPACE (the same rule as crates/forensics): this package is NOT
+# part of the workspace of the daemon, so its profiles do not depend on the
+# release profile of `megadaemon-core` (which is measured to fit in 3 GB of
+# RAM) and it can be built and tested on its own in seconds.
+[workspace]
+
+[lib]
+name = "megadaemon_rescate"
+path = "src/lib.rs"
+# There is no doctest in this crate and the CI of the sandbox blocks rustdoc:
+# the tests live in `src/tests.rs` (the same rule as crates/forense).
+doctest = false
+
+[[bin]]
+name = "md-rescate"
+path = "src/main.rs"
+
+[dependencies]
+# ONLY the crates that are already in the tree of the daemon (the CI builds
+# this crate with the same registry cache): no new dependency is added to the
+# repository.
+# * serde / serde_json: the JSON of the release and the journal lines.
+#   * sha2: the SHA-256 of the downloaded binary.
+#   * ureq: the HTTPS client (rustls, no OpenSSL on the phone).
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+ureq = { version = "3.5.2", features = ["rustls", "json"] }
+
+[profile.release]
+opt-level = 2
+lto = true
+codegen-units = 1
+strip = true

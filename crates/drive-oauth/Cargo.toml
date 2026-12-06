@@ -1,0 +1,55 @@
+[package]
+name = "megadaemon-drive-oauth"
+version = "1.0.0"
+edition = "2021"
+publish = false
+description = "Renovacion de la credencial de Google Drive: el binario nativo que sustituye a tools/renovar-drive.sh (429 lineas de shell)."
+license = "MIT"
+
+# ISOLATED CRATE (own workspace): it must build on its own, on a laptop and on
+# the phone, without touching the profile of the daemon crate.
+#
+# WHY A CRATE OF ITS OWN
+# ----------------------
+# The tool has to be usable WHEN the daemon is broken (that is the whole
+# point: the token is revoked and ADB is blocked, so nobody can push a file
+# from outside).  If it lived in `rust-core` it would drag the 242 modules of
+# the daemon (and its 20-minute build) into a tool that has to start in
+# milliseconds on the phone.
+#
+# It does NOT depend on `rust-core`: everything it needs (the OAuth endpoints,
+# the credential file, the atomic write) is in this crate, and the daemon
+# keeps its own copy in `rust-core/src/mobile/drive_renovar.rs`.
+[workspace]
+
+[lib]
+name = "megadaemon_drive_oauth"
+path = "src/lib.rs"
+# This crate has no doctest examples (the documentation is prose).
+doctest = false
+
+[[bin]]
+name = "md-drive-oauth"
+path = "src/main.rs"
+
+[dependencies]
+# Only the crates that rust-core already locks (rust-core/Cargo.lock):
+# ureq 3.5, serde, serde_json, sha2, base64, rustls, ring.  Nothing new.
+base64 = "0.22"
+ring = "0.17"
+# The EXACT versions of rust-core/Cargo.lock, pinned on purpose:
+#   * ureq 3.6 turns its `rustls` feature into aws-lc-rs, which builds the
+#     whole BoringSSL in C (cmake, minutes, a big binary).  ureq 3.5.2 uses
+#     the `ring` provider, like the rest of the project.
+#   * rustls 0.23.46 is the version that rust-core locks.
+rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+ureq = { version = "=3.5.2", features = ["rustls"] }
+
+[profile.release]
+opt-level = 2
+lto = true
+codegen-unums = 1
+strip = true

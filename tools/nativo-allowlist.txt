@@ -7,6 +7,19 @@
 #
 # Cuando un fichero "pendiente" se nativiza: se borra del repo y se quita de
 # aquí (el gate avisa de los que sobran). El medidor imprime el %.
+#
+# MEASURED (2026-12-07): la renovacion de la credencial de Drive deja el shell.
+#   * `tools/renovar-drive.sh` (429) se BORRA: ahora es el binario NATIVO
+#     `crates/drive-oauth` (`md-drive-oauth`), que imprime UNA sola url de
+#     autorizacion (la registrada), canjea el codigo, VALIDA el token contra
+#     Drive y escribe la credencial 0600 con escritura atomica.
+#   * `tools/test-renovar-drive.sh` (490) se BORRA con el: el banco es ahora
+#     RUST (`crates/drive-oauth/tests/banco.rs`), contra un Google FALSO en
+#     localhost (sin red, sin curl, sin python).
+#   Los dos ficheros desaparecen de esta lista (el gate avisa de los que
+#   sobran).  El medidor NO sube: las 490 lineas del banco contaban como
+#   shell "queda" (irreducible), asi que al borrarse bajan el total y el
+#   tanto por ciento, aunque el shell pendiente baje 429 lineas.
 # MEASURED (2026-12-05, the nativization lane): every ceiling was set to the
 # REAL measured value, so the shell has ZERO slack: not one line can be added
 # anywhere, not even in the irreducible ones.  It is a ratchet with teeth: the
@@ -51,7 +64,6 @@ deploy/recover_channels.sh|110|pendiente|PRODUCTO: tiene que pasar a nativo (Fas
 deploy/relay-pc.sh|304|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 deploy/repatch_csc_disclaimer.sh|11|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 deploy/rom_migrate.sh|329|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-deploy/tunnel-watchdog.sh|528|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/acceptance_release.sh|109|queda|infraestructura del CI (no se instala en el movil).
 tools/agente-entrega.sh|30|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/agy_harness/launch_ls_online.sh|153|queda|arnes/fixture de desarrollo (el modo `--online` de la suite del LS; no se instala en el movil).
@@ -95,7 +107,6 @@ tools/recuperar-movil-v2.sh|276|pendiente|PRODUCTO: tiene que pasar a nativo (Fa
 tools/recuperar-movil.sh|261|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/regenerar-go/decomp-ghidra-pclntab.sh|42|queda|arnes/fixture de desarrollo (no se instala en el movil).
 tools/regenerar-go/pipeline-final-go.sh|65|queda|infraestructura del CI (no se instala en el movil).
-tools/renovar-drive.sh|429|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/restaurar-movil.sh|548|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/sincronizar-key.sh|55|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/store_fixtures/store_manager_fixture.sh|45|queda|arnes/fixture de desarrollo (no se instala en el movil).
@@ -112,7 +123,6 @@ tools/test-oneliner-casos-d.sh|271|queda|banco/arnes: falsifica el movil (tiene 
 tools/test-oneliner-casos-e.sh|633|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
 tools/test-oneliner-casos-h.sh|298|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
 tools/test-oneliner.sh|1106|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
-tools/test-renovar-drive.sh|490|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
 tools/verificar-arm64.sh|135|queda|infraestructura del CI (no se instala en el movil).
 tools/verificar-commit.sh|121|queda|infraestructura del CI (no se instala en el movil).
 tools/verificar-movil-dentro.sh|523|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).

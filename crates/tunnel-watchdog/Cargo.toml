@@ -1,0 +1,33 @@
+[package]
+name = "megadaemon-tunnel-watchdog"
+version = "1.0.0"
+edition = "2021"
+description = "Native watchdog of the public tunnel: probes it and relaunches cloudflared only when it is really dead."
+license = "MIT"
+
+# STANDALONE crate: it has its own manifest and it does NOT belong to any
+# workspace (it is built and tested on its own, on a machine without the rest
+# of the tree).
+[lib]
+name = "megadaemon_tunnel_watchdog"
+path = "src/lib.rs"
+# There are no doc examples (the doctests of the daemon are not run either)
+# and the sandbox blocks rustdoc: the doc tests are not part of the suite.
+doctest = false
+
+[[bin]]
+name = "md-watchdog-tunel"
+path = "src/main.rs"
+
+# Only the crates that rust-core already locks (rust-core/Cargo.lock):
+# ureq 3.5.2, serde 1.0.229, serde_json 1.0.154, sha2 0.10.9, libc 0.2.191.
+# Nothing new.  The versions are pinned to the ones of the lock file of the
+# daemon, so this crate builds with exactly the same code as the daemon:
+#   * ureq 3.6 would pull aws-lc-sys (a C library that needs cmake, and
+#     that the phone does NOT build); 3.5.2 uses the ring provider.
+[dependencies]
+libc = "=0.2.191"
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+sha2 = "=0.10.9"
+ureq = { version = "=3.5.2", features = ["rustls"] }
