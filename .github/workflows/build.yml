@@ -56,7 +56,7 @@ jobs:
     name: sintaxis (rustfmt, sin compilar)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # MEASURED (2026-12-03): ALL the gates of the repository are RUST
       # (crates/gates, NO dependencies): they compile in ~15 s, they cannot
       # rot and the Python and the shell of the repository go DOWN instead of
@@ -239,7 +239,7 @@ jobs:
     name: forense nativo (crates/forense)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - name: Cache de cargo
         uses: actions/cache@v4
@@ -274,7 +274,7 @@ jobs:
       # se descarga para diagnosticar es legible).
       CARGO_TERM_COLOR: "never"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Instalar Rust estable
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -324,7 +324,7 @@ jobs:
     # Sin `needs: quality`: un test rojo de otro módulo NO debe bloquear el
     # artefacto ARM64 que usa la instancia maestra. La calidad se informa aparte.
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android, aarch64-unknown-linux-gnu
@@ -536,7 +536,7 @@ jobs:
           - target: aarch64-unknown-linux-gnu
             asset: megadaemon-core-linux-arm64
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -639,7 +639,7 @@ jobs:
     # nothing is worse than a red).
     if: always() && needs.build-linux.result == 'success'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: "Descargar el binario (x86_64)"
         # MEASURED 2026-12-01: the artifact name is the ASSET name with the
         # "megadaemon-" prefix of the upload step, and the asset name already
@@ -744,7 +744,7 @@ jobs:
     needs: [build-linux]
     if: always() && needs.build-linux.result == 'success'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: "Descargar el binario (x86_64)"
         uses: actions/download-artifact@v4
         with:
@@ -843,7 +843,7 @@ jobs:
     name: tests del payload (host)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - name: "Dependencias de gum (bindgen necesita libclang)"
         run: |
@@ -871,7 +871,7 @@ jobs:
     name: payload de hooks para GLIBC (aarch64)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-unknown-linux-gnu
@@ -973,7 +973,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with:
           path: dist
