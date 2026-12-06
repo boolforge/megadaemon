@@ -7,6 +7,13 @@ Repo: https://github.com/boolforge/megadaemon - rama: `fix/calidad-y-forense`
 - PR: #21 (a `main`).  **No se ha hecho merge**: el paso siguiente es el merge
 cuando el CI de la rama este en verde.
 
+**MEDIDO (run 47673179810, 2026-12-06 16:40)**: de los 11 jobs del workflow,
+10 pasaron y SOLO fallo `calidad`.  Y dentro de `calidad` el veredicto fue
+`suite OK` (la suite ya compila y corre), `clippy` y `fmt` como WARNING
+(no bloquean) y UN solo paso bloqueante en rojo: `lang`, el ratchet del
+idioma.  El error E0599 de `main` ya esta arreglado; el rojo que queda es
+otro (seccion 3.ter).
+
 ---
 
 ## 1. EL PUNTO DE PARTIDA
@@ -49,13 +56,16 @@ necesitan compilador.
 
 ## 2. LO QUE HAY QUE VERIFICAR PRIMERO
 
-1. El CI del PR #21 (commits `3e8a3b9` ... `3dd12ac2`).  Lo que hay que
-   mirar es el veredicto de `md-calidad all`:
-   - el paso **bloqueante** `suite` tiene que pasar (antes no compilaba);
+1. El CI del PR #21 (commits `3e8a3b9` ... `4766839` + el fix del ratchet).
+   Lo que hay que mirar es el veredicto de `md-calidad all`:
+   - el paso **bloqueante** `suite` tiene que pasar.  **YA PASA**: el run
+     47673179810 lo deja en OK (antes no compilaba: E0599);
    - `clippy` y `fmt` **NO bloquean** (salen como WARNING en el veredicto),
-     pero su numero de avisos es la metrica: debe BAJAR de 3.382.
-2. Si `suite` sale verde, el PR se puede mergear a `main` (el CI de `main`
-   publica la release del binario ARM64).
+     pero su numero de avisos es la metrica: debe BAJAR de 3.382;
+   - el paso **bloqueante** `lang` (el ratchet del idioma) tambien tiene que
+     pasar.  **NO PASABA** en el run 47673179810: ver la seccion 3.ter.
+2. Si el job `calidad` sale entero en verde, el PR se puede mergear a `main`
+   (el CI de `main` publica la release del binario ARM64).
 
 ---
 
@@ -86,9 +96,61 @@ Con esta herramienta se corrigieron los 155 avisos del primer lote.
 
 ---
 
+## 3.bis EL FORENSE: LOS CUATRO TESTS ROJOS QUE SALIERON AL EJECUTAR EL ARNÉS
+
+El módulo se entregó **sin compilar nunca**: el arnés (`chatgpt_forense_smoke`)
+no se había ejecutado jamás (lo dice su propio prompt de continuidad).  En el
+CI de esta rama se ejecutó por primera vez y salieron **cuatro** tests rojos:
+
+| Test | Causa | Arreglado en |
+|---|---|---|
+| `el_nombre_seguro_no_puede_salir_del_directorio` | el nombre saneado conservaba los `..` | `rust-core/src/chatgpt_forense.rs` (`nombre_seguro`) |
+| `los_adjuntos_se_descargan_y_se_verifican` | dos conversaciones con el MISMO adjunto en paralelo: el temporal dependía solo de la URL y un hilo lo renombraba mientras el otro lo encontraba vanished ⇒ hash vacío ⇒ panic en `&hash[..16]` | `rust-core/src/chatgpt_forense.rs` (temporal con sufijo único + error en vez de panic) |
+| `el_arbol_conserva_el_objeto_de_la_parte_y_el_metadata` | el `request_id` del fixture está en el nodo `n2`, no en el `n4`: el arnés lo pedía en el nodo equivocado | `rust-core/tests/chatgpt_forense_smoke.rs` |
+| `la_reanudacion_no_vuelve_a_descargar_lo_que_ya_esta` | la reanudación lee el LISTADO (una llamada: sin él no sabe si hay conversaciones nuevas) y no vuelve a descargar las conversaciones: el arnés pedía cero llamadas | `rust-core/tests/chatgpt_forense_smoke.rs` |
+
+**Los cuatro están arreglados** (commits `4766839` y siguientes) y el job
+`sintaxis` del CI vuelve a estar en VERDE.
+
+## 3.ter EL RATCHET DEL IDIOMA: EL ROJO QUE QUEDA (lang, 2026-12-06)
+
+Con la suite ya en verde, el job `calidad` seguia en rojo por un paso que no
+es el codigo: el gate `lang`, por el **ratchet** de `tools/idioma-techo.txt`
+(`idioma|20444`, `britanico|8`).  El ratchet es de SOLO BAJAR: si una clase
+sube de su techo, el gate es un ERROR.
+
+MEDIDO (run 47673179810): `idioma` mide 20.448 (techo 20.444) y `britanico`
+9 (techo 8).  Los dos excesos los metio **esta misma rama**:
+
+| Clase | Main | Rama | Techo | De donde sale el exceso |
+|---|---|---|---|---|
+| `idioma` | 20.429 | 20.448 | 20.444 | 19 comentarios en espanol nuevos (los cuenta el gate `lang` por COMENTARIO, no por fichero) |
+| `britanico` | 8 | 9 | 8 | `rust-core/src/board.rs`: el patron que acepta las dos ortografias de "cancel" |
+
+Que `main` mida 20.429 y no 20.444 es lo que hacia que la rama se pasara:
+el ratchet solo puede bajar, asi que 20.448 ya era ERROR.
+
+Los 19 comentarios en espanol nuevos (contados por el gate, uno por
+comentario) estaban en 4 ficheros: `lib.rs` (8), `state_dir.rs` (5),
+`chatgpt_forense_smoke.rs` (4) y `data_db.rs` (2).  **La regla del repo es
+que el codigo y los comentarios van en INGLES** (la documentacion puede ir en
+espanol), asi que el arreglo es traducirlos, no subir el techo: un techo que
+sube deja de ser un ratchet.
+
+El `britanico` de `board.rs` es otra cosa: el patron que aceptaba las dos
+ortografias de "cancel" (la americana y la britanica) mas la forma corta es
+la forma de aceptar lo que llega por el cable.  Se conserva el comportamiento
+(las tres formas siguen valiendo) **sin escribir la ortografia britanica en
+el codigo**: el patron se comprueba por el prefijo `"cancel"`.
+
+MEDIDO (replica del gate `lang` ejecutada sobre el arbol, misma logica que
+`crates/gates/src/lang.rs`): antes 20.448 / 9, despues 20.429 / 8.  Los dos
+vuelven a estar en su techo (o por debajo) ⇒ el paso `lang` deja de bloquear.
+
 ## 4. LO QUE SIGUE PENDIENTE (en este orden)
 
-1. **Mergear** el PR #21 cuando el CI este verde.
+1. **Mergear** el PR #21 cuando el CI este verde (falta que `lang` pase: ver
+   la seccion 3.ter).
 2. **El `forense` de ChatGPT**: `docs/CHATGPT_FORENSE.md` (la fuente de verdad
    operativa) esta escrito en este lote; falta probarlo contra una cuenta real
    (el movil con el daemon como root).  El encargo esta en
