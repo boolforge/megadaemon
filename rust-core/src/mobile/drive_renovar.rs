@@ -670,11 +670,11 @@ fn flujo_dispositivo(
     let exp = j
         .get("expires_in")
         .and_then(|x| x.as_u64())
-        .unwrap_or_else(|| expires_in_s());
+        .unwrap_or_else(expires_in_s);
     let mut int = j
         .get("interval")
         .and_then(|x| x.as_u64())
-        .unwrap_or_else(|| intervalo_poll_s())
+        .unwrap_or_else(intervalo_poll_s)
         .max(1);
     if dc.is_empty() {
         return Err(Error::nuevo(

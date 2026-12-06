@@ -1273,8 +1273,8 @@ fn axml_start_element(buf: &[u8], pos: usize, pool: &[String]) -> (String, Vec<A
     let attr_size = rd_u16(buf, ext + 10) as usize;
     let attr_count = rd_u16(buf, ext + 12) as usize;
     let base = ext + attr_start;
-    let mut attrs = Vec::with_capacity(attr_count as usize);
-    for i in 0..attr_count as usize {
+    let mut attrs = Vec::with_capacity(attr_count);
+    for i in 0..attr_count {
         let a = base + i * attr_size;
         if a + 20 > buf.len() {
             break;

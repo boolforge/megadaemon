@@ -6747,7 +6747,7 @@ fn perfiles_energia() -> Value {
     }
     json!(p
         .iter()
-        .map(|x| crate::energy_automation::profile_to_json(x))
+        .map(crate::energy_automation::profile_to_json)
         .collect::<Vec<_>>())
 }
 

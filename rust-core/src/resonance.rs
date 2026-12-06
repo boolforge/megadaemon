@@ -352,7 +352,7 @@ impl Tablon {
         // MEASURED (2026-11-23): al hacerlo aqui tambien, el `rename` manual
         // fallaba (el tmp ya no existia) y la instantanea NO se creaba.
         crate::util_fs::write_atomic(&foto, txt.as_bytes(), 0o600)
-            .map_err(|e| std::io::Error::other(e))?;
+            .map_err(std::io::Error::other)?;
         // El journal local se vacía (ya está en la instantánea).
         let j = self.dir.join(format!("cartas-{}.jsonl", self.nodo));
         let _ = std::fs::write(&j, b"");
@@ -725,7 +725,7 @@ pub fn guardar_pub_de_nodo(state: &str, nodo: &str, pub_hex: &str) -> bool {
             return true;
         }
     }
-    crate::util_fs::write_atomic(&p, format!("{hex}").as_bytes(), 0o644)
+    crate::util_fs::write_atomic(&p, hex.to_string().as_bytes(), 0o644)
         .map(|_| true)
         .unwrap_or(false)
 }
@@ -815,7 +815,7 @@ fn hex_bytes_of(b: &[u8]) -> String {
 
 /// Hex -> bytes.
 fn hex_bytes(h: &str) -> Result<Vec<u8>, String> {
-    if h.len() % 2 != 0 {
+    if !h.len().is_multiple_of(2) {
         return Err("hex de longitud impar".into());
     }
     let mut out = Vec::with_capacity(h.len() / 2);
@@ -854,7 +854,7 @@ fn cargar_o_crear_clave(dir: &Path, nodo: &str) -> std::io::Result<(String, Stri
     let priv_hex = hex_bytes_of(&bytes);
     // 0600: la clave privada es de este nodo y nadie más.
     crate::util_fs::write_atomic(&ruta, format!("{pub_hex}\n{priv_hex}\n").as_bytes(), 0o600)
-        .map_err(|e| std::io::Error::other(e))?;
+        .map_err(std::io::Error::other)?;
     Ok((pub_hex, priv_hex))
 }
 

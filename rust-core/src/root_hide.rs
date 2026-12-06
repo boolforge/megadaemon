@@ -1150,7 +1150,7 @@ pub fn apply_remediation(r: &Remediation, env: &mut DeviceEnv) -> Result<(), Str
             } else {
                 r.target.clone()
             };
-            if !pkg.is_empty() && !env.denylist_apps.iter().any(|p| *p == pkg) {
+            if !pkg.is_empty() && !env.denylist_apps.contains(&pkg) {
                 env.denylist_apps.push(pkg);
             }
         }

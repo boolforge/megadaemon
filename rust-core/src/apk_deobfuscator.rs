@@ -755,7 +755,7 @@ impl DexFile {
                 access_flags,
                 source_file: dex
                     .strings
-                    .get(source_file_idx as usize)
+                    .get(source_file_idx)
                     .cloned()
                     .unwrap_or_default(),
                 ..Default::default()
@@ -1371,7 +1371,7 @@ fn payload_width(insns: &[u16], i: usize) -> Option<usize> {
             // fill-array-data-payload: element_width en unit+2, size en unit+3
             let width = *insns.get(i + 2)? as usize;
             let count = (*insns.get(i + 3)? as usize) | ((*insns.get(i + 4)? as usize) << 16);
-            4 + (count.saturating_mul(width) + 1) / 2
+            4 + count.saturating_mul(width).div_ceil(2)
         }
         _ => return None,
     })
@@ -3246,11 +3246,11 @@ pub fn looks_encrypted(text: &str) -> bool {
         return false;
     }
     // Todo hexadecimal de longitud par.
-    if b.len() % 2 == 0 && b.iter().all(|c| c.is_ascii_hexdigit()) {
+    if b.len().is_multiple_of(2) && b.iter().all(|c| c.is_ascii_hexdigit()) {
         return true;
     }
     // Base64 con longitud múltiplo de 4.
-    if b.len() % 4 == 0
+    if b.len().is_multiple_of(4)
         && b.iter()
             .all(|c| c.is_ascii_alphanumeric() || *c == b'+' || *c == b'/' || *c == b'=')
     {

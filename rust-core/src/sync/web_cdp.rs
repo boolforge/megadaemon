@@ -322,7 +322,7 @@ pub fn run_steps(session: &Session, steps: &[Step], vars: &Vars) -> Result<Vec<V
                         .map_err(|e| StepError::Failed(e.to_string()))?
                 } else {
                     session
-                        .wait_for(&step.selector, wait_timeout())
+                        .wait_for(step.selector, wait_timeout())
                         .map_err(|e| StepError::Failed(e.to_string()))?
                 };
                 if !there {
@@ -337,7 +337,7 @@ pub fn run_steps(session: &Session, steps: &[Step], vars: &Vars) -> Result<Vec<V
             }
             Action::Type => {
                 let there = session
-                    .type_text(&step.selector, &value)
+                    .type_text(step.selector, &value)
                     .map_err(|e| StepError::Failed(e.to_string()))?;
                 if !there {
                     return Err(StepError::Failed(format!(
@@ -356,7 +356,7 @@ pub fn run_steps(session: &Session, steps: &[Step], vars: &Vars) -> Result<Vec<V
                         .map_err(|e| StepError::Failed(e.to_string()))?
                 } else {
                     session
-                        .click(&step.selector)
+                        .click(step.selector)
                         .map_err(|e| StepError::Failed(e.to_string()))?
                 };
                 if !there {
@@ -380,7 +380,7 @@ pub fn run_steps(session: &Session, steps: &[Step], vars: &Vars) -> Result<Vec<V
             }
             Action::Read => {
                 let items = session
-                    .query(&step.selector)
+                    .query(step.selector)
                     .map_err(|e| StepError::Failed(e.to_string()))?;
                 trace.push(json!({
                     "action": "read",
@@ -951,7 +951,7 @@ pub fn login(args: &Value) -> Value {
 pub fn recipes_json() -> Value {
     let list: Vec<Value> = services()
         .into_iter()
-        .filter_map(|service| megadaemon_webcdp::recipe_json(service))
+        .filter_map(megadaemon_webcdp::recipe_json)
         .collect();
     json!({
         "ok": true,

@@ -107,7 +107,6 @@ fn campos_proto(d: &[u8]) -> Vec<(u64, Campo)> {
                     Some(v) => v,
                     None => break,
                 };
-                let j = j as usize;
                 if j + ln as usize > d.len() {
                     break;
                 }

@@ -345,7 +345,7 @@ fn auth_ok(headers: &str) -> bool {
     if supplied == auth_token() {
         return true;
     }
-    tokens_previos().iter().any(|t| *t == supplied)
+    tokens_previos().contains(&supplied)
 }
 
 /// ¿Este endpoint exige autenticación?
@@ -4077,7 +4077,7 @@ fn handle_client(mut stream: TcpStream) {
             let response = if let Some(batch) = body_json.as_array() {
                 let out: Vec<Value> = batch
                     .iter()
-                    .filter_map(|r| mcp_server::handle_rpc(r))
+                    .filter_map(mcp_server::handle_rpc)
                     .collect();
                 json!(out)
             } else {
@@ -4747,7 +4747,7 @@ fn spawn_channel_publisher(state_dir: String) {
             let ts_previo = estado
                 .get("ts")
                 .and_then(|v| v.as_str())
-                .and_then(|s| crate::mesh::iso_to_epoch(s))
+                .and_then(crate::mesh::iso_to_epoch)
                 .unwrap_or(0);
             let ahora = SystemTime::now()
                 .duration_since(UNIX_EPOCH)

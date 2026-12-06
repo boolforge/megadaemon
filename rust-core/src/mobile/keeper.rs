@@ -291,11 +291,11 @@ pub fn correr(cfg: &Config) -> ! {
     // Al arrancar, Magisk lanza TODOS los scripts de `service.d` a la vez:
     // dar margen para que el supervisor se instale y el sistema se asiente.
     let espera =
-        super::numero_de_entorno("KEEPER_START_WAIT").unwrap_or_else(|| keeper_espera_inicio_s());
+        super::numero_de_entorno("KEEPER_START_WAIT").unwrap_or_else(keeper_espera_inicio_s);
     let intervalo =
-        super::numero_de_entorno("KEEPER_INTERVAL").unwrap_or_else(|| keeper_intervalo_s());
+        super::numero_de_entorno("KEEPER_INTERVAL").unwrap_or_else(keeper_intervalo_s);
     let reintento = super::numero_de_entorno("KEEPER_RETRY_WAIT")
-        .unwrap_or_else(|| keeper_espera_reintento_s());
+        .unwrap_or_else(keeper_espera_reintento_s);
     std::thread::sleep(std::time::Duration::from_secs(espera));
 
     // The TUNNEL: nobody watched it (MEASURED 2026-12-05: the phone was

@@ -380,7 +380,7 @@ pub fn leer_tar(bytes: &[u8]) -> Vec<Entrada> {
                 offset: pos,
             });
         }
-        pos += ((size as usize) + 511) / 512 * 512;
+        pos += (size as usize).div_ceil(512) * 512;
     }
     out
 }

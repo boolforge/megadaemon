@@ -187,7 +187,7 @@ pub fn h_prime(out_len: usize, input: &[u8]) -> Vec<u8> {
         m.extend_from_slice(input);
         return blake2b(&m, out_len);
     }
-    let r = (out_len + 31) / 32 - 2;
+    let r = out_len.div_ceil(32) - 2;
     let mut out = Vec::with_capacity(out_len);
     let mut v = {
         let mut m = Vec::with_capacity(4 + input.len());
@@ -343,7 +343,7 @@ pub fn argon2_hash_inner(
             m.extend_from_slice(&j.to_le_bytes());
             m.extend_from_slice(&lane.to_le_bytes());
             let block = h_prime(BLOCK, &m);
-            let at = (lane * lane_length + j as u32) as usize;
+            let at = (lane * lane_length + j) as usize;
             for (k, w) in block.chunks(8).enumerate() {
                 mem[at][k] = u64::from_le_bytes(w.try_into().unwrap());
             }
@@ -367,7 +367,7 @@ pub fn argon2_hash_inner(
                     input_block[2] = slice as u64;
                     input_block[3] = m_prime as u64;
                     input_block[4] = t as u64;
-                    input_block[5] = ty as u64 as u64;
+                    input_block[5] = ty as u64;
                 }
 
                 let starting_index = if pass == 0 && slice == 0 { 2 } else { 0 };
@@ -378,7 +378,7 @@ pub fn argon2_hash_inner(
                 let mut curr_offset = lane * lane_length + slice * segment_length + starting_index;
                 // El bloque previo: si el actual es el primero del carril, se
                 // toma el ULTIMO del carril (envuelve dentro del carril).
-                let mut prev_offset = if curr_offset % lane_length == 0 {
+                let mut prev_offset = if curr_offset.is_multiple_of(lane_length) {
                     curr_offset + lane_length - 1
                 } else {
                     curr_offset - 1

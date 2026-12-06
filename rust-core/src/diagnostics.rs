@@ -606,12 +606,12 @@ pub fn a_markdown(v: &Value) -> String {
     ));
     s.push_str("## Log (últimas líneas)\n\n```\n");
     for l in v["log"].as_array().cloned().unwrap_or_default() {
-        s.push_str(&l.as_str().unwrap_or(""));
+        s.push_str(l.as_str().unwrap_or(""));
         s.push('\n');
     }
     s.push_str("```\n\n## Shim (NDJSON)\n\n```\n");
     for l in v["shim"].as_array().cloned().unwrap_or_default() {
-        s.push_str(&l.as_str().unwrap_or(""));
+        s.push_str(l.as_str().unwrap_or(""));
         s.push('\n');
     }
     s.push_str("```\n");

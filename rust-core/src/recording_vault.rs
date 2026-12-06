@@ -177,7 +177,7 @@ pub fn vault_pack(recordings: &[RecordingMeta]) -> Vec<VaultEntry> {
     for r in recordings {
         let day = r
             .modified
-            .map(|t| day_stamp(t))
+            .map(day_stamp)
             .unwrap_or_else(|| "sin-fecha".to_string());
         out.push(VaultEntry {
             source: r.path.clone(),

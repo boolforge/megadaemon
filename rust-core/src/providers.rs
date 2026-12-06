@@ -2380,7 +2380,7 @@ pub fn update_provider_con_modo(
         // v16: el modelo por defecto tampoco puede ser uno RETIRADO ni
         // uno que no exista en la boveda (si no, el daemon arrancaba ya con
         // un default muerto).
-        if provider_catalog::is_retired(&id).is_some() {
+        if provider_catalog::is_retired(id).is_some() {
             return Err(format!("el modelo por defecto '{}' esta RETIRADO", id));
         }
         if !vault.providers.iter().any(|p| p.id == id) {
@@ -4396,7 +4396,7 @@ fn modelo_del_motor() -> Option<crate::modelo_local::Eleccion> {
         // no gastar crédito de pago).  Sin este veto el daemon gastaba en
         // proveedores de pago sin avisar de nada.
         if let Some(permit) = deps.budget_permite {
-            if !permit(&p, capped_max_tokens) {
+            if !permit(p, capped_max_tokens) {
                 trace.push(format!("{} => SALTADO (presupuesto)", p.id));
                 errors.push(format!("{}: veto por presupuesto", p.id));
                 continue;

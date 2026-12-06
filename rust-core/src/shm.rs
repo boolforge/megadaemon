@@ -83,7 +83,7 @@ pub fn encode_bmp_24(width: u32, height: u32, rgb_data: &[u8]) -> Vec<u8> {
     const MAX_DIM: u32 = 16_384;
     let w = width.clamp(1, MAX_DIM);
     let h = height.clamp(1, MAX_DIM);
-    let row_size = ((w as u64 * 3 + 3) / 4) * 4; // filas alineadas a 4 bytes
+    let row_size = (w as u64 * 3).div_ceil(4) * 4; // filas alineadas a 4 bytes
     let pixel_array_size = row_size.saturating_mul(h as u64);
     // Tope duro del BMP: 64 MiB.  Por encima, la cabecera se recorta.
     let pixel_array_size = pixel_array_size.min(64 * 1024 * 1024) as u32;

@@ -528,7 +528,7 @@ pub fn build_edge_graph(w: u32, h: u32) -> GraphDesc {
         const_bytes: Some(
             sobel_filters_i8()
                 .iter()
-                .map(|v| (*v as i32 + QUANT8_OFFSET_BINARY_ZP as i32) as u8)
+                .map(|v| (*v as i32 + QUANT8_OFFSET_BINARY_ZP) as u8)
                 .collect(),
         ),
     });
@@ -1125,7 +1125,7 @@ impl EdgeBackend for NnapiBackend {
             if rc != 0 {
                 return Err(format!("compute rc={}", rc));
             }
-            let zp = out_desc.zero_point as i32;
+            let zp = out_desc.zero_point;
             Ok(out_buf.iter().map(|b| ((*b as i32) - zp) as i8).collect())
         })();
 

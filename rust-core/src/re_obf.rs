@@ -614,7 +614,7 @@ fn fold_internal(dex: Option<&DexFile>, insns: &[u16]) -> FoldSummary {
         }
         let expression = match (&value, reg) {
             (Some(v), Some(r)) => format!("v{r} = {}", v.to_text()),
-            (Some(v), None) => format!("{}", v.to_text()),
+            (Some(v), None) => v.to_text().to_string(),
             (None, Some(r)) => format!("v{r} = ?"),
             (None, None) => String::new(),
         };
@@ -728,7 +728,7 @@ fn aes_sbox() -> [u8; 256] {
 
 /// Expansión de clave de AES (128/192/256).
 fn aes_key_expansion(key: &[u8]) -> Option<(Vec<u8>, usize)> {
-    if key.len() % 4 != 0 {
+    if !key.len().is_multiple_of(4) {
         return None;
     }
     let nk = key.len() / 4;
@@ -826,7 +826,7 @@ fn aes_decrypt_block(block: &[u8], w: &[u8], nr: usize, inv_sbox: &[u8; 256]) ->
 
 /// Descifra en modo ECB (clave de 16, 24 o 32 bytes).
 pub fn aes_ecb_decrypt(data: &[u8], key: &[u8]) -> Option<Vec<u8>> {
-    if data.len() % 16 != 0 || data.is_empty() {
+    if !data.len().is_multiple_of(16) || data.is_empty() {
         return None;
     }
     let (w, nr) = aes_key_expansion(key)?;
@@ -869,7 +869,7 @@ fn aes_mix_columns(s: &mut [u8; 16]) {
 /// verificar la implementación (ida y vuelta) y para construir casos de
 /// prueba con relleno PKCS#5 válido.
 pub fn aes_ecb_encrypt(data: &[u8], key: &[u8]) -> Option<Vec<u8>> {
-    if data.len() % 16 != 0 || data.is_empty() {
+    if !data.len().is_multiple_of(16) || data.is_empty() {
         return None;
     }
     let (w, nr) = aes_key_expansion(key)?;
@@ -2019,11 +2019,11 @@ impl<'a> Interpreter<'a> {
             0x32..=0x37 => {
                 let a = rd(fr, as_reg(ins.a)).as_int();
                 let b = rd(fr, as_reg(ins.b)).as_int();
-                self.branch(info, &decoded, &con_return, ins, fr, a, b, next, false)
+                self.branch(info, &decoded, con_return, ins, fr, a, b, next, false)
             }
             0x38..=0x3d => {
                 let a = rd(fr, as_reg(ins.a)).as_int();
-                self.branch(info, &decoded, &con_return, ins, fr, a, Some(0), next, true)
+                self.branch(info, &decoded, con_return, ins, fr, a, Some(0), next, true)
             }
             0x44..=0x4a => {
                 // Semántica Dalvik MEDIDA: `aget-char vAA, vBB, vCC` →

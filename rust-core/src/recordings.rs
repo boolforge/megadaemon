@@ -508,7 +508,7 @@ fn parse_entrada(v: &Value, app_por_defecto: &str) -> Option<Declarada> {
         obj,
         &["name", "file_name", "filename", "display_name", "title"],
     )
-    .or_else(|| d.path.as_deref().map(|p| basename(p)));
+    .or_else(|| d.path.as_deref().map(basename));
     d.bytes =
         first_num(obj, &["bytes", "size", "size_bytes", "length", "filesize"]).map(|n| n as u64);
     d.sha256 = first_str(

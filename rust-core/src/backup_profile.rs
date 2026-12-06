@@ -1557,7 +1557,7 @@ pub fn untar(tar: &[u8]) -> Result<Vec<(String, String)>, String> {
             let sha = crate::backup_stream::hex(&Sha256::digest(&tar[start..end]));
             out.push((name, sha));
         }
-        off = start + ((size as usize + 511) / 512) * 512;
+        off = start + (size as usize).div_ceil(512) * 512;
     }
     Ok(out)
 }

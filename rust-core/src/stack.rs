@@ -403,7 +403,7 @@ fn limpiar_servicios_sobrantes(cfg: &Config, inf: &mut Informe) {
     for entrada in entradas.flatten() {
         let ruta = entrada.path();
         let nombre = entrada.file_name().to_string_lossy().to_string();
-        if canonicos.iter().any(|c| *c == nombre) {
+        if canonicos.contains(&nombre) {
             continue;
         }
         if !prefijos.iter().any(|p| nombre.starts_with(p)) {

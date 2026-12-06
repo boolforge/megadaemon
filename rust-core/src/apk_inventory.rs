@@ -628,8 +628,8 @@ fn parse_start_element(buf: &[u8], pos: usize, pool: &[String]) -> (String, Vec<
     let attr_size = rd_u16(buf, ext + 10) as usize;
     let attr_count = rd_u16(buf, ext + 12) as usize;
     let base = ext + attr_start;
-    let mut attrs = Vec::with_capacity(attr_count as usize);
-    for i in 0..attr_count as usize {
+    let mut attrs = Vec::with_capacity(attr_count);
+    for i in 0..attr_count {
         let a = base + i * attr_size;
         if a + 20 > buf.len() {
             break;
@@ -1210,7 +1210,7 @@ fn package_records(items: &[(String, String)]) -> Vec<Value> {
     if workers <= 1 {
         return items.iter().map(|(p, a)| package_record(p, a)).collect();
     }
-    let chunk = (items.len() + workers - 1) / workers;
+    let chunk = items.len().div_ceil(workers);
     let mut out: Vec<Value> = Vec::with_capacity(items.len());
     std::thread::scope(|scope| {
         let handles: Vec<_> = items

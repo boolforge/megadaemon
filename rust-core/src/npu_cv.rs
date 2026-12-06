@@ -299,7 +299,7 @@ pub fn start_continuous() {
     }
     let handle = std::thread::Builder::new()
         .name("megadaemon-vision".into())
-        .spawn(|| vision_loop())
+        .spawn(vision_loop)
         .ok();
     if let Some(h) = handle {
         if let Ok(mut slot) = VISION_HANDLE.get_or_init(|| Mutex::new(None)).lock() {
@@ -439,7 +439,7 @@ fn downsample_edge_map(edge: &npu_nnapi::EdgeResult, max_w: u32) -> Vec<u8> {
     if pw == 0 || ph == 0 {
         return Vec::new();
     }
-    let step = ((pw + max_w as usize - 1) / max_w as usize).max(1);
+    let step = pw.div_ceil(max_w as usize).max(1);
     let mut out = Vec::with_capacity((pw / step) * ph);
     for y in 0..ph {
         for x in (0..pw).step_by(step) {
@@ -457,8 +457,8 @@ fn downsample_edge_map_w(edge: &npu_nnapi::EdgeResult, max_w: u32) -> u32 {
     if pw == 0 {
         return 0;
     }
-    let step = ((pw + max_w as usize - 1) / max_w as usize).max(1);
-    ((pw + step - 1) / step) as u32
+    let step = pw.div_ceil(max_w as usize).max(1);
+    pw.div_ceil(step) as u32
 }
 
 fn downsample_edge_map_h(edge: &npu_nnapi::EdgeResult, _max_w: u32) -> u32 {

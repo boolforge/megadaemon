@@ -638,7 +638,7 @@ pub fn puede_propagarse(item: &Item, reglas: &ReglasSync) -> bool {
     {
         return false;
     }
-    if reglas.excluir_apps.iter().any(|p| item.origen == *p) {
+    if reglas.excluir_apps.contains(&item.origen) {
         return false;
     }
     true

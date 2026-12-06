@@ -355,7 +355,7 @@ pub fn extract_single_layer(
     }
 
     // 9. Amiga ADF (OFS / FFS)
-    if (data.starts_with(b"DOS") && data.len() >= 2048 && data.len() % 512 == 0) || ext == "adf" {
+    if (data.starts_with(b"DOS") && data.len() >= 2048 && data.len().is_multiple_of(512)) || ext == "adf" {
         let members = extract_adf(data);
         if !members.is_empty() {
             return Some(("amiga-adf", members));
@@ -1044,7 +1044,7 @@ fn adf_name(block: &[u8]) -> String {
 
 /// Extract files from an AmigaDOS OFS or FFS `.adf` floppy disk image.
 pub fn extract_adf(data: &[u8]) -> Vec<(String, Vec<u8>)> {
-    if data.len() < 2048 || data.len() % 512 != 0 || !data.starts_with(b"DOS") {
+    if data.len() < 2048 || !data.len().is_multiple_of(512) || !data.starts_with(b"DOS") {
         return Vec::new();
     }
     let block_count = (data.len() / 512) as u32;
@@ -1383,7 +1383,7 @@ pub fn extract_fat12_or_16(data: &[u8]) -> Vec<(String, Vec<u8>)> {
         _ => return Vec::new(),
     };
 
-    let root_sector_count = (root_entries * 32 + bytes_per_sector - 1) / bytes_per_sector;
+    let root_sector_count = (root_entries * 32).div_ceil(bytes_per_sector);
     let fat_start = reserved * bytes_per_sector;
     let fat_size = sectors_per_fat * bytes_per_sector;
     let root_start = (reserved + fat_count * sectors_per_fat) * bytes_per_sector;

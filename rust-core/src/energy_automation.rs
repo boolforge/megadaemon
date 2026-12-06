@@ -356,7 +356,7 @@ pub fn choose_profile(snap: &Snapshot, profiles: &[Profile], explicit: &str) -> 
         .iter()
         .find(|p| p.enabled)
         .cloned()
-        .unwrap_or_else(|| Profile::default())
+        .unwrap_or_else(Profile::default)
 }
 
 /// Decide qué hacer con la energía.

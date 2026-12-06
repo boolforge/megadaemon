@@ -280,7 +280,7 @@ fn check_dep(dep: &Dependency) -> (bool, String) {
             (ok, name.to_string())
         }
         Dependency::Module(id) => {
-            let ok = CAPS.iter().any(|c| c.modules.contains(&id));
+            let ok = CAPS.iter().any(|c| c.modules.contains(id));
             (ok, id.to_string())
         }
     }

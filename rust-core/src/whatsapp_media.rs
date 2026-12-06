@@ -85,7 +85,7 @@ pub fn descubrir_layout_media(clave: &[u8], head: &[u8], extension: &str) -> Opt
     // one it is (a JPEG is not a PNG).
     let fuertes = crate::attachments_vault::magico_de_extension(extension);
     let magics: &[(usize, &[u8])] = if fuertes.is_empty() {
-        &crate::attachments_vault::MAGICOS_FUERTES
+        crate::attachments_vault::MAGICOS_FUERTES
     } else {
         fuertes
     };

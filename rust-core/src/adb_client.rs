@@ -443,7 +443,7 @@ impl AdbClient {
         };
         let sa = addr
             .to_socket_addrs()
-            .map_err(|e| AdbError::Io(e))?
+            .map_err(AdbError::Io)?
             .next()
             .ok_or_else(|| AdbError::Protocol(format!("no se pudo resolver {addr}")))?;
         let stream = TcpStream::connect_timeout(&sa, timeout)?;

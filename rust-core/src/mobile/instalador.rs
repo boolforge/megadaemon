@@ -165,7 +165,7 @@ impl Config {
             .ok()
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| crate::state_dir::state_dir());
+            .unwrap_or_else(crate::state_dir::state_dir);
         let service_d = Path::new(&prefijo)
             .parent()
             .unwrap_or_else(|| Path::new("/data/adb"))

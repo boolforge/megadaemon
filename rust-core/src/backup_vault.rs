@@ -674,7 +674,7 @@ impl Aes256 {
                 w[4 * (i - 1) + 2],
                 w[4 * (i - 1) + 3],
             ];
-            if i % NK == 0 {
+            if i.is_multiple_of(NK) {
                 temp = [temp[1], temp[2], temp[3], temp[0]]; // RotWord
                 for b in temp.iter_mut() {
                     *b = SBOX[*b as usize];
@@ -1899,7 +1899,7 @@ pub struct DriveChunk {
 /// `dd` sea reproducible en Android (toybox).
 pub fn drive_chunk_plan(vault: &str, chunk_size: u64) -> Result<Vec<DriveChunk>, String> {
     const MIB: u64 = 1024 * 1024;
-    if chunk_size == 0 || chunk_size % MIB != 0 {
+    if chunk_size == 0 || !chunk_size.is_multiple_of(MIB) {
         return Err("el tamaño de trozo debe ser múltiplo de 1 MiB".into());
     }
     let md = fs::metadata(vault).map_err(|e| format!("lectura de {}: {}", vault, e))?;

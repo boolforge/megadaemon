@@ -114,7 +114,7 @@ fn ensure_freezer_started() -> &'static Mutex<HashMap<String, MemoryLock>> {
 
 pub fn decode_hex_bytes(hex_str: &str) -> Result<Vec<u8>, String> {
     let clean: String = hex_str.chars().filter(|c| c.is_ascii_hexdigit()).collect();
-    if clean.len() % 2 != 0 {
+    if !clean.len().is_multiple_of(2) {
         return Err("Odd hex length".into());
     }
     let mut out = Vec::with_capacity(clean.len() / 2);
