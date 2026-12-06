@@ -1123,7 +1123,11 @@ impl DataDb {
     /// joined with `OR`): a query with punctuation can never break the
     /// parser of SQLite.
     pub fn search_fts(&self, query: &str, limit: Option<u64>) -> DbResult<Vec<SearchHit>> {
-        let limit = limit.unwrap_or_else(datos::busqueda_max).max(1) as i64;
+        // MEASURED (2026-12-06, CI): el gate `knobs` reconoce la lectura de
+        // un knob por la llamada CON parentheses (`datos::busqueda_max()`): al
+        // quitar el cierre, el gate creia que el knob no lo leia nadie y
+        // BLOQUEA.  La forma con el cierre se queda.
+        let limit = limit.unwrap_or_else(|| datos::busqueda_max()).max(1) as i64;
         let expression = fts_expression(query);
         if expression.is_empty() {
             return Ok(Vec::new());
@@ -1452,7 +1456,7 @@ impl DataDb {
     /// The conversations, the most recent first (the knob
     /// `datos.filas_pagina` is the default size of the page).
     pub fn list_conversations(&self, limit: Option<u64>) -> DbResult<Vec<ConversationRow>> {
-        let limit = limit.unwrap_or_else(datos::filas_pagina).max(1) as i64;
+        let limit = limit.unwrap_or_else(|| datos::filas_pagina()).max(1) as i64;
         let mut stmt = self.conn.prepare(
             "SELECT c.id, c.remote_id, c.title, c.updated_at, c.msg_count, s.code
                FROM conversations c JOIN sources s ON s.id = c.source_id
