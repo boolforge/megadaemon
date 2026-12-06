@@ -33,7 +33,13 @@ path = "src/main.rs"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.10"
-ureq = { version = "3.5.2", features = ["rustls", "json"] }
+# EXACTO a proposito: el .gitignore del repo ignora los *.lock (".gitignore:8"),
+# asi que este crate se construye SIN lock en un clon nuevo.  Con "3.5.2" cargo
+# resolveria la 3.6 (la mas nueva de la serie), que usa el proveedor
+# aws-lc-rs en vez de ring: compila un monton de C (lento y pesado) y el binario
+# no es el que se ha medido.  Fijado a 3.5.2 (la version del daemon,
+# rust-core/Cargo.toml) el proveedor es ring.
+ureq = { version = "=3.5.2", features = ["rustls", "json"] }
 
 [profile.release]
 opt-level = 2
