@@ -1,31 +1,31 @@
 name: traduccion
 
-# LA TRADUCCION de los comentarios, hecha por un agente y vigilada por el gate.
+# THE TRANSLATION of the comments, made by an agent and monitored by the gate.
 #
-# POR QUE UN AGENTE Y NO UN TRADUCTOR
+# WHY AN AGENT AND NOT A TRANSLATOR
 # -----------------------------------
-# MEASURED (2026-12-06): el repositorio esta en CASTELLANO y el gate del
+# MEASURED (2026-12-06): the repository is in SPANISH and the gate of the
 # idioma (`md-gates lang`) tiene un RATCHET: el numero de comentarios en
-# castellano solo puede BAJAR (hoy: 20443 de un techo de 20444).  Por eso
-# la traduccion tiene que ser minuciosa: un traductor que resuma, que
-# traduzca los identificadores o que se lleve por delante el codigo rompe
-# el codigo y el gate.
+# Castilian can only GO DOWN (today: 20,443 from a ceiling of 20,444).  That's why
+# The translation has to be thorough: a translator who summarizes, who
+# translate the identifiers or take the broken code ahead
+# the code and the gate.
 #
-# LO QUE NO FUNCIONA AQUI (y por que no esta aqui)
+# WHAT DOESN'T WORK HERE (and why it's not here)
 # -------------------------------------------------
-#   * 'yunwei37/OpenAI-Continuous-Translator': su ultimo commit es de
+# * 'yunwei37/OpenAI-Continuous-Translator': its last commit is from
 #     MARZO DE 2023 (abandonado) y su lista de formatos NO tiene `.rs`:
 #     solo `.md`, `.rst`, `.txt`, `.html`, `.py`, `.js`, `.c`,
 #     `.cpp`.  Los 20.443 comentarios que quedan estan en `.rs` y `.sh`.
-#   * traducir el CODIGO (nombres de variables y funciones): rompe los
-#     imports, las firmas publicas y las pruebas.  No se hace.
+# * translate the CODE (variable and function names): breaks the
+# imports, public signatures and tests.  It is not done.
 #
-# EL AGENTE
+# THE AGENT
 # ---------
-# 'anthropics/claude-code-action' (el oficial de Anthropic, con 10.223
-# estrellas y commits de HOY) con un prompt ESTRICTO: solo los comentarios,
-# el identificador de American English, y las anotaciones MEASURED intactas.
-# Al final se ejecuta el gate: si la traduccion es mala, el ratchet lo ve.
+# 'anthropics/claude-code-action' (the official Anthropic, with 10,223
+# stars and TODAY's commits) with a STRICT prompt: only comments,
+# the American English identifier, and the MEASURED annotations intact.
+# At the end the gate is executed: if the translation is bad, the ratchet sees it.
 
 on:
   workflow_dispatch:
@@ -48,8 +48,8 @@ jobs:
     name: "el agente traduce los comentarios (y el gate juzga)"
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    # El gate es el juez: si el agente deja el ratchet en rojo, el job
-    # falla y el PR no se mergea.
+    # The gate is the judge: if the agent leaves the ratchet in red, the job
+    # fails and the PR does not merge.
     steps:
       - uses: actions/checkout@v4
         with:

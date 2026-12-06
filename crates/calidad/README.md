@@ -9,7 +9,7 @@ rots.
 This crate is that orchestration, in Rust, with ONE verdict and ONE exit
 code.
 
-## What it runs
+# # What it runs
 
 | # | Check | Command | Blocks? |
 |---|---|---|---|
@@ -27,7 +27,7 @@ code.
 | 12 | the inventory of `state/` | `md-gates estado state` | yes |
 | 13 | the inventory of `reference/` | `md-gates estado reference` | yes |
 
-## Use
+# # Use
 
 ```
 cargo build --release --offline --manifest-path crates/calidad/Cargo.toml

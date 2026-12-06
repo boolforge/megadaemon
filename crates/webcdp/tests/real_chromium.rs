@@ -87,7 +87,7 @@ fn start_server() -> (String, std::thread::JoinHandle<()>) {
     (address, handle)
 }
 
-#[test]
+# [test]
 #[ignore = "it needs a real browser (MEGADAEMON_CDP_ADDRESS)"]
 fn the_client_drives_a_real_browser() {
     let address = std::env::var("MEGADAEMON_CDP_ADDRESS")

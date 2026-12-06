@@ -1,22 +1,22 @@
-//! The verdict of the quality check.
+// ! The verdict of the quality check.
 //!
-//! ONE verdict, ONE exit code: the binary says what failed, what is a
-//! warning and what blocks, and it exits 0 only when everything that
-//! blocks today passed.
+// ! ONE verdict, ONE exit code: the binary says what failed, what is a
+// ! warning and what blocks, and it exits 0 only when everything that
+// ! blocks today passed.
 
-/// The state of a step.
+// / The state of a step.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Estado {
     /// It passed.
     Pasa,
-    /// It failed but it does not block (the format and the clippy).
+    // / It failed but it does not block (the format and the clippy).
     Avisa,
-    /// It failed and it blocks.
+    // / It failed and it blocks.
     Falla,
 }
 
 impl Estado {
-    /// The label of the state.
+    // / The label of the state.
     pub fn etiqueta(self) -> &'static str {
         match self {
             Estado::Pasa => "OK",
@@ -26,38 +26,38 @@ impl Estado {
     }
 }
 
-/// The result of one step.
+// / The result of one step.
 #[derive(Debug, Clone)]
 pub struct Resultado {
     pub id: String,
     pub titulo: String,
     pub estado: Estado,
-    /// The exit code of the command (0 when there was none).
+    // / The exit code of the command (0 when there was none).
     pub codigo: i32,
-    /// A line that says what happened.
+    // / A line that says what happened.
     pub detalle: String,
 }
 
-/// The verdict: every step and the red test binaries.
+// / The verdict: every step and the red test binaries.
 #[derive(Debug, Clone, Default)]
 pub struct Veredicto {
     pub pasos: Vec<Resultado>,
-    /// The red test binaries that are on the list of the known reds.
+    // / The red test binaries that are on the list of the known networks.
     pub conocidos: Vec<String>,
-    /// The red test binaries that are NOT on the list: they block.
+    // / The red test binaries that are NOT on the list: they block.
     pub inesperados: Vec<String>,
-    /// The suite failed and no binary could be identified (a compilation
-    /// error, most of the time).
+    // / The suite failed and no binary could be identified (a compilation
+    // / error, most of the time).
     pub sin_binario: bool,
 }
 
 impl Veredicto {
-    /// Does the verdict block?  Only a step that blocks and failed.
+    // / Does the verdict block?  Only a step that blocks and failed.
     pub fn bloquea(&self) -> bool {
         self.pasos.iter().any(|p| p.estado == Estado::Falla)
     }
 
-    /// The exit code of the binary.
+    // / The exit code of the binary.
     pub fn codigo(&self) -> u8 {
         if self.bloquea() {
             1
@@ -66,7 +66,7 @@ impl Veredicto {
         }
     }
 
-    /// The report of the verdict (printed at the end of the run).
+    // / The report of the verdict (printed at the end of the run).
     pub fn informe(&self) -> String {
         let mut out = String::new();
         out.push_str("=== QUALITY VERDICT ===\n");
@@ -111,7 +111,7 @@ impl Veredicto {
     }
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
@@ -125,7 +125,7 @@ mod tests {
         }
     }
 
-    #[test]
+    # [test]
     fn un_aviso_no_bloquea() {
         let v = Veredicto {
             pasos: vec![paso("fmt", Estado::Avisa)],
@@ -135,7 +135,7 @@ mod tests {
         assert_eq!(v.codigo(), 0);
     }
 
-    #[test]
+    # [test]
     fn un_paso_que_bloquea_y_falla_hace_rojo_el_binario() {
         let v = Veredicto {
             pasos: vec![paso("fmt", Estado::Avisa), paso("suite", Estado::Falla)],
@@ -146,7 +146,7 @@ mod tests {
         assert!(v.informe().contains("QUALITY: FAIL"));
     }
 
-    #[test]
+    # [test]
     fn todo_en_verde_pasa() {
         let v = Veredicto {
             pasos: vec![paso("fmt", Estado::Pasa), paso("suite", Estado::Pasa)],
@@ -157,7 +157,7 @@ mod tests {
         assert!(v.informe().contains("QUALITY: PASS"));
     }
 
-    #[test]
+    # [test]
     fn el_informe_dice_cuantos_rojos_hay_y_cuantos_son_conocidos() {
         let v = Veredicto {
             pasos: vec![paso("suite", Estado::Pasa)],

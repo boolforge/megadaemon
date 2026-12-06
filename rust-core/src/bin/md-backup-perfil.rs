@@ -158,7 +158,7 @@ fn chunk_bytes() -> u64 {
         .unwrap_or(bs::DEFAULT_CHUNK_BYTES);
     // Drive exige múltiplos de 256 KiB.
     let g = bs::DRIVE_GRANULARITY;
-    if v % g != 0 {
+    if !v.is_multiple_of(g) {
         return g;
     }
     v
@@ -417,8 +417,8 @@ fn cmd_parts() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     println!(
-        "{:<14} {:<22} {:>12} {:<10} {}",
-        "NOMBRE", "DISPOSITIVO", "TAMAÑO", "FS", "MONTADA"
+        "{:<14} {:<22} {:>12} {:<10} MONTADA",
+        "NOMBRE", "DISPOSITIVO", "TAMAÑO", "FS"
     );
     for p in &parts {
         println!(

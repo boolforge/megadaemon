@@ -1,82 +1,82 @@
-//! md-generar-movil -- assembles tools/megadaemon-movil.sh (the single script).
+// ! md-generar-movil -- assembles tools/megadaemon-movil.sh (the single script).
 //!
-//! WHY IT EXISTS
+// ! WHY IT EXISTS
 //! -------------
-//! The single script of the phone (install + restore + verify) is NOT a copy
-//! written by hand: it is ASSEMBLED with the pieces that are already proven
-//! of the two scripts that came before it:
+// ! The single script of the phone (install + restore + verify) is NOT a copy
+// ! written by hand: it is ASSEMBLED with the pieces that are already proven
+// ! of the two scripts that came before it:
 //!
 //!   * tools/restaurar-movil.sh        -> the helpers (the detection of the
 //! ```text
-//!                                       roles, the stop, the start) and the
+// !                                       roles, the stop, the start) and the
 //!                                       phases 0/5 .. 4/5
 //! ```
 //!   * tools/verificar-movil-dentro.sh -> the helpers (the real CPU, the
 //! ```text
-//!                                       ports) and the 20 checks
+// !                                       ports) and the 20 checks
 //! ```
 //!
-//! If any of the two is edited, it has to be regenerated:
+// ! If any of the two is edited, it has to be regenerated:
 //!
 //! ```text
-//!     md-generar-movil
+// !     md-generate-mobile
 //! ```
 //!
-//! And the bank (the case g_09) checks that the file of the repository is
-//! UP TO DATE: if it is not, the bank fails.  So the single script can never
-//! get old.
+// ! And the bank (the case g_09) checks that the file of the repository is
+// ! UP TO DATE: if it is not, the bank fails.  So the single script can never
+// ! getold.
 //!
-//! EXIT: 0 = the script was written; 1 = a piece of the sources is missing.
+// ! EXIT: 0 = the script was written; 1 = a piece of the sources is missing.
 
 use std::path::{Path, PathBuf};
 
-/// The header of the single script.
+// / The header of the single script.
 const CABECERA: &str = r##"#!/bin/sh
 # ===========================================================================
-# megadaemon-movil.sh — UN SÓLO SCRIPT PARA TODO EL MÓVIL
+# megadaemon-movil.sh — ONE SCRIPT FOR THE ENTIRE MOBILE
 # ===========================================================================
-# Qué hace, en este orden, y con UN veredicto al final:
-#   0. ESPACIO   : cuánto hay y quién lo ocupa (poda lo NUESTRO si hace falta)
-#   1. INSTALAR  : release + sha256 + binario + stack (el one-liner del repo)
-#   2. PARAR     : todo el stack (primero los keepers: son los que relanzan)
-#   3. LIMPIAR   : copias .bak* en service.d y URLs de túnel viejas
-#   4. ARRANCAR  : UNO de cada rol (supervisor, keeper, watchdog, cloudflared,
-#                  daemon) + un guardian que lo mantenga vivo
-#   5. VERIFICAR : comprobaciones con PASA/FALLA/SINDATOS + veredicto
+# What it does, in this order, and with ONE verdict at the end:
+# 0. SPACE: how much there is and who occupies it (prune OURS if necessary)
+# 1. INSTALL: release + sha256 + binary + stack (the one-liner of the repo)
+# 2. STOP: the entire stack (first the keepers: they are the ones who relaunch)
+# 3. CLEAN : .bak* copies in service.d and old tunnel URLs
+# 4. START: ONE of each role (supervisor, keeper, watchdog, cloudflared,
+# daemon) + a guardian to keep it alive
+# 5. VERIFY: checks with PASS/FAIL/SIGNMENTS + verdict
 #
-# CÓMO SE USA (desde Termux) — el COMANDO ÚNICO:
+# HOW TO USE (from Termux) — the SINGLE COMMAND:
 #   curl -fsSL https://raw.githubusercontent.com/boolforge/megadaemon/main/tools/megadaemon-movil.sh -o $HOME/md.sh && [ -s $HOME/md.sh ] && su -mm -c "sh $HOME/md.sh"
 #
-# O en dos pasos (si prefieres ver el fichero antes de ejecutarlo):
+# Or in two steps (if you prefer to see the file before running it):
 #   curl -fsSL https://raw.githubusercontent.com/boolforge/megadaemon/main/tools/megadaemon-movil.sh -o $HOME/md.sh
 #   su -mm -c "sh $HOME/md.sh"
 #
-# Opciones:
-#   --solo=verificar   sólo la fase 5 (SÓLO LECTURA: no para ni arranca nada)
-#   --sin-instalar     no toca la release (fases 2-5)
-#   --sin-guardian     no arranca el guardian
-#   --timeout=N        segundos que espera el one-liner al túnel (45)
-#   --token=XXX        pasa el token de GitHub al one-liner
-#   --local=DIR       el paquete esta DENTRO (autocontenido): sin red
+# Options:
+# --only=check only phase 5 (READ ONLY: nothing stops or starts)
+# --without-install does not touch the release (phases 2-5)
+# --without-guardian the guardian does not start
+# --timeout=N seconds that the one-liner waits for the tunnel (45)
+# --token=XXX passes the GitHub token to the one-liner
+# --local=DIR the packet is INSIDE (self-contained): no network
 #
-# CÓDIGO DE SALIDA: 0 = todo PASA · 1 = hay FALLAs · 2 = no se pudo instalar.
+# EXIT CODE: 0 = everything PASS · 1 = there are FAULTS · 2 = could not be installed.
 #
-# POR QUÉ ESTE SCRIPT ES FIABLE (lo que el móvil destapó):
+# WHY THIS SCRIPT IS RELIABLE (what the mobile phone uncovered):
 #   * el `df` se parsea por la LÍNEA (último campo = punto de montaje), nunca
-#     por "la última línea": con el ruido del shell salía "0 MB libres" con
-#     26 GB de verdad y el instalador se negaba a instalar;
-#   * stderr NO se fusiona con stdout en nada que se parsea;
-#   * la fase 1 descarga a un FICHERO, lo valida y mira su rc: la instalación
-#     no puede fallar en silencio;
+# for "the last line": with the shell noise it came out "0 MB free" with
+# 26 GB really and the installer refused to install;
+# * stderr is NOT merged with stdout in anything that is parsed;
+# * phase 1 downloads to a FILE, validates it and looks at its rc: the installation
+# cannot fail silently;
 #   * un envoltorio (`setsid nohup sh …`, `sh -c …`) NO cuenta como el rol;
 #   * el PID se lee del PRIMER campo del fichero de PID ("<pid> <starttime>");
 #   * el % de CPU es REAL (utime+stime sobre el tiempo de vida), no el `top`
-#     de un solo instante;
-#   * la carga se ATRIBUYE: si el stack va tranquilo, la carga es de otro.
+# of a single moment;
+# * the load is ATTRIBUTED: if the stack is going smoothly, the load belongs to someone else.
 # ===========================================================================
 set -u
-# El shell de Android (mksh) escribe "fc: history functions not available" en
-# stderr al salir de un script: es ruido, pero si se fusiona con stdout
+# The Android shell (mksh) writes "fc: history functions not available" in
+# stderr when exiting a script: it's noise, but if merged with stdout
 # contamina lo que se parsea.  HISTFILE= lo calla.  (NUNCA `set +H`: en dash
 # una opción inválida de `set` es un error FATAL que mata el script.)
 HISTFILE=
@@ -91,15 +91,15 @@ RAW=https://raw.githubusercontent.com/boolforge/megadaemon/main
 
 TOKEN=""
 LOCAL=""
-# MEASURED (2026-11-30, movil): con 45 s el instalador se cansaba antes de que
+# MEASURED (2026-11-30, mobile): with 45 s the installer got tired before
 # el tunel levantara (el movil tarda en arrancar el stack) => decia "el movil
-# NO es alcanzable todavia" y relanzaba el stack de mas (la 7a vuelta del
-# jefe tardo 12 minutos).  El propio instalador usa 120 s por defecto.
+# "is NOT achievable yet" and relaunched the extra stack (the 7th round of the
+# boss took 12 minutes).  The installer itself uses 120 s by default.
 TIMEOUT=120
 GUARDIAN=1
 MODO=todo
 SIN_INSTALAR=0
-# Si la fase 1 no puede instalar, el resto sigue pero el resumen lo dice.
+# If phase 1 fails to install, the rest follows but the summary says so.
 FALLO_INSTALAR=0
 
 OK=0
@@ -116,7 +116,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --token=*) TOKEN="${1#--token=}" ;;
     # --local=<dir>: el paquete esta DENTRO (one-liner autocontenido): no se
-    # descarga nada (ni el instalador ni el bundle).
+    # downloads nothing (neither the installer nor the bundle).
     --local=*) LOCAL="${1#--local=}" ;;
     --sin-guardian) GUARDIAN=0 ;;
     --sin-instalar) SIN_INSTALAR=1 ;;
@@ -129,9 +129,9 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-# --- modo biblioteca (para el banco) ----------------------------------------
-# Con MD_LIB_ONLY=1 este script sólo DEFINE sus funciones (no ejecuta las
-# fases ni exige root): así se puede probar en un laboratorio falso.
+# --- library mode (for bank) ----------------------------------------
+# With MD_LIB_ONLY=1 this script only DEFINES its functions (it does not execute the
+# phases nor does it require root): this way it can be tested in a fake laboratory.
 MD_LIB_ONLY="${MD_LIB_ONLY:-0}"
 if [ "$MD_LIB_ONLY" != "1" ] && [ "$(id -u)" != "0" ]; then
   echo "este script necesita ROOT: su -mm -c \"sh $0\"" >&2
@@ -150,10 +150,10 @@ res() {
 }
 
 "##;
-/// The flow (before the checks).
+// / The flow (before the checks).
 const PIE_A: &str = r##"
 # ===========================================================================
-# EL FLUJO
+# THE FLOW
 # ===========================================================================
 if [ "$MD_LIB_ONLY" = "1" ]; then
   return 0 2>/dev/null || exit 0
@@ -186,16 +186,16 @@ case "$MODO" in
 esac
 
 "##;
-/// The start of the verification.
+// / The start of the verification.
 const PIE_B: &str = r##"
-# --- 5/5 VERIFICAR ----------------------------------------------------------
+# --- 5/5 VERIFY ----------------------------------------------------------
 say "=== 5/5 verificando ==="
 contar_roles
 
 "##;
-/// The verdict at the end.
+// / The verdict at the end.
 const VEREDICTO: &str = r##"
-# --- veredicto --------------------------------------------------------------
+# --- verdict --------------------------------------------------------------
 echo ""
 echo "=== VEREDICTO: $OK PASA / $FALLO FALLA / $SINDATOS SIN DATOS (de $TOTAL) ==="
 if [ "$FALLO" = "0" ]; then
@@ -325,10 +325,10 @@ fn real_main() -> i32 {
     0
 }
 
-/// A piece of a source file: from the first marker to the second one.
+// / A piece of a source file: from the first marker to the second one.
 ///
-/// The end of the piece is cut (the spaces of the end) and it always ends
-/// with a newline.
+// / The end of the piece is cut (the spaces of the end) and it always ends
+// / with a newline.
 fn cut(texto: &str, ini: &str, fin: Option<&str>) -> Option<String> {
     let i = texto.find(ini)?;
     let j = match fin {
@@ -341,7 +341,7 @@ fn cut(texto: &str, ini: &str, fin: Option<&str>) -> Option<String> {
     Some(format!("{}\n", texto[i..j].trim_end()))
 }
 
-/// The directory of the tools (the one with the two sources).
+// / The directory of the tools (the one with the two sources).
 fn dir_tools() -> Option<PathBuf> {
     if let Ok(v) = std::env::var("MD_TOOLS_DIR") {
         let p = PathBuf::from(v);
@@ -374,12 +374,12 @@ fn dir_tools() -> Option<PathBuf> {
     None
 }
 
-/// Whether a directory is the directory of the tools.
+// / Whether a directory is the directory of the tools.
 fn es_dir_tools(dir: &Path) -> bool {
     dir.join("restaurar-movil.sh").is_file() && dir.join("verificar-movil-dentro.sh").is_file()
 }
 
-/// Looks for the directory of the tools above a directory.
+// / Looks for the directory of the tools above a directory.
 fn busca_tools(desde: &Path) -> Option<PathBuf> {
     let mut d = desde.to_path_buf();
     loop {
@@ -393,31 +393,31 @@ fn busca_tools(desde: &Path) -> Option<PathBuf> {
     }
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn el_corte_toma_el_texto_entre_las_marcas() {
         let texto = "antes\nMARCA\nlo que hay\nFIN\ndespues\n";
         let p = cut(texto, "MARCA", Some("FIN")).unwrap();
         assert_eq!(p, "MARCA\nlo que hay\n");
     }
 
-    #[test]
+    # [test]
     fn el_corte_ignora_los_espacios_del_final() {
         let texto = "MARCA\n   \n\nFIN";
         let p = cut(texto, "MARCA", Some("FIN")).unwrap();
         assert_eq!(p, "MARCA\n");
     }
 
-    #[test]
+    # [test]
     fn el_corte_falla_si_no_hay_la_marca() {
         assert!(cut("nada", "MARCA", None).is_none());
         assert!(cut("nada", "MARCA", Some("FIN")).is_none());
     }
 
-    #[test]
+    # [test]
     fn el_corte_sin_fin_toma_el_resto() {
         let p = cut("MARCA\nresto", "MARCA", None).unwrap();
         assert_eq!(p, "MARCA\nresto\n");

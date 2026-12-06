@@ -1,7 +1,7 @@
 //! The fake CDP server: the tests of the crate NEVER open a browser
 //! and NEVER touch the network.
 //!
-//! WHAT IT IS
+// ! WHAT IT IS
 //! ----------
 //! A server that speaks the DevTools protocol on a Unix socket of the
 //! workspace: it answers `Target.*`, `Page.navigate`, `Runtime.evaluate`
@@ -391,7 +391,7 @@ fn client(fake: &FakeCdp) -> CdpClient {
     CdpClient::connect_unix(&fake.path).expect("the connection to the fake")
 }
 
-#[test]
+# [test]
 fn the_handshake_and_the_framing_work() {
     let fake = FakeCdp::start();
     let client = client(&fake);
@@ -407,7 +407,7 @@ fn the_handshake_and_the_framing_work() {
         .any(|r| r.contains("\"method\":\"Target.getTargets\"")));
 }
 
-#[test]
+# [test]
 fn the_session_travels_with_the_request() {
     let fake = FakeCdp::start();
     let client = client(&fake);
@@ -419,7 +419,7 @@ fn the_session_travels_with_the_request() {
     assert!(requests.iter().any(|r| r.contains("\"sessionId\":\"S1\"")));
 }
 
-#[test]
+# [test]
 fn the_wait_polls_until_the_element_is_there() {
     let fake = FakeCdp::start();
     let client = client(&fake);
@@ -433,7 +433,7 @@ fn the_wait_polls_until_the_element_is_there() {
     assert!(fake.polls.load(Ordering::SeqCst) >= 4);
 }
 
-#[test]
+# [test]
 fn the_wait_gives_up_when_the_time_runs_out() {
     let fake = FakeCdp::start();
     let client = client(&fake);
@@ -447,7 +447,7 @@ fn the_wait_gives_up_when_the_time_runs_out() {
     assert!(!found);
 }
 
-#[test]
+# [test]
 fn the_navigate_and_the_events_work() {
     let fake = FakeCdp::start();
     let client = client(&fake);
@@ -469,7 +469,7 @@ fn the_navigate_and_the_events_work() {
 /// are the answers of the network and the daemon reads them after the text
 /// of the page.  With a queue that is emptied by the first read, the
 /// attachments of the page were EMPTY.
-#[test]
+# [test]
 fn the_traffic_of_the_page_can_be_read_twice() {
     let fake = FakeCdp::start();
     let client = client(&fake);
@@ -498,7 +498,7 @@ fn the_traffic_of_the_page_can_be_read_twice() {
 /// endpoint of un Chromium over TCP carries the id of the browser and the
 /// client has to ASK for it with /json/version: the handshake with a fixed
 /// path is refused.
-#[test]
+# [test]
 fn the_path_of_the_endpoint_is_discovered_with_the_version() {
     use std::net::TcpListener;
     let listener = TcpListener::bind("127.0.0.1:0").expect("the port of the test");
@@ -525,7 +525,7 @@ fn the_path_of_the_endpoint_is_discovered_with_the_version() {
     drop(handle);
 }
 
-#[test]
+# [test]
 fn the_cookies_never_show_their_value() {
     let fake = FakeCdp::start();
     let client = client(&fake);
@@ -544,7 +544,7 @@ fn the_cookies_never_show_their_value() {
     assert!(!shown.contains(OTHER_SECRET));
 }
 
-#[test]
+# [test]
 fn the_network_hides_the_secret_headers() {
     let fake = FakeCdp::start();
     let client = client(&fake);
@@ -568,7 +568,7 @@ fn the_network_hides_the_secret_headers() {
     assert!(cookie.1.starts_with("[redacted sha16:"));
 }
 
-#[test]
+# [test]
 fn no_secret_reaches_an_error() {
     let fake = FakeCdp::start();
     let client = client(&fake);
@@ -583,7 +583,7 @@ fn no_secret_reaches_an_error() {
     assert!(message.contains("[redacted]"));
 }
 
-#[test]
+# [test]
 fn the_error_of_the_browser_is_scrubbed() {
     let fake = FakeCdp::start();
     let client = client(&fake);
@@ -607,7 +607,7 @@ fn the_error_of_the_browser_is_scrubbed() {
     }
 }
 
-#[test]
+# [test]
 fn the_screenshot_comes_back_as_bytes() {
     let fake = FakeCdp::start();
     let client = client(&fake);
@@ -617,7 +617,7 @@ fn the_screenshot_comes_back_as_bytes() {
     assert_eq!(picture, b"PNG-OF-THE-TEST");
 }
 
-#[test]
+# [test]
 fn the_account_is_the_fingerprint_of_its_cookie() {
     let fake = FakeCdp::start();
     let client = client(&fake);
@@ -643,7 +643,7 @@ fn the_account_is_the_fingerprint_of_its_cookie() {
     assert!(!other.id.contains(SECRET));
 }
 
-#[test]
+# [test]
 fn the_recipes_are_data_and_none_of_them_is_verified() {
     // MEASURED (2026-12-04, the boss): the owner named EIGHT services
     // for the web versions: claude, chatgpt, gemini, grok, deepseek, kimi,
@@ -659,7 +659,7 @@ fn the_recipes_are_data_and_none_of_them_is_verified() {
     assert!(recipe("does-not-exist").is_none());
 }
 
-#[test]
+# [test]
 fn the_client_of_the_fake_never_writes_the_secret() {
     let fake = FakeCdp::start();
     let client = client(&fake);

@@ -1,15 +1,15 @@
-//! SHA-256 (and its short fingerprint, sha16), without dependencies.
+// ! SHA-256 (and its short fingerprint, sha16), without dependencies.
 //!
-//! WHY HERE AND NOT A LIBRARY
+// ! WHY HERE AND NOT A LIBRARY
 //! ---------------------------
-//! The crate has to build offline in seconds, so it cannot depend on
+// ! The crate has to build offline in seconds, so it cannot depend on
 //! `sha2`.  The hash is used to verify the downloads (the bundle of the
-//! release), to fingerprint the secrets (the sha16 of a key, so a secret can
-//! be compared without being shown) and to check the payload of the
+// ! release), to fingerprint the secrets (the sha16 of a key, so a secret can
+// ! be compared without being shown) and to check the payload of the
 //! self-contained installer.
 //!
-//! The implementation is the standard one (FIPS 180-4) and it is verified
-//! against the known vectors of the tests.
+// ! The implementation is the standard one (FIPS 180-4) and it is verified
+// ! against the known vectors of the tests.
 
 const K: [u32; 64] = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -26,7 +26,7 @@ const H0: [u32; 8] = [
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
 ];
 
-/// The SHA-256 of the bytes.
+// /The SHA-256 of the bytes.
 pub fn sha256(datos: &[u8]) -> [u8; 32] {
     let mut h = H0;
     let mut msg = datos.to_vec();
@@ -94,20 +94,20 @@ pub fn sha256(datos: &[u8]) -> [u8; 32] {
     out
 }
 
-/// The SHA-256 of the bytes, in hexadecimal (64 characters).
+// / The SHA-256 of the bytes, in hexadecimal (64 characters).
 pub fn sha256_hex(datos: &[u8]) -> String {
     hex(&sha256(datos))
 }
 
-/// The SHA-256 of a text, in hexadecimal.
+// / The SHA-256 of a text, in hexadecimal.
 pub fn sha256_hex_str(texto: &str) -> String {
     sha256_hex(texto.as_bytes())
 }
 
-/// The short fingerprint of a secret: 16 hexadecimal characters.
+// / The short fingerprint of a secret: 16 hexadecimal characters.
 ///
-/// It is the ONLY way a secret is shown: two fingerprints can be compared
-/// without ever showing the secret.
+// / It is the ONLY way a secret is shown: two fingerprints can be compared
+// / without ever showing the secret.
 pub fn sha16(texto: &str) -> String {
     let mut h = sha256(texto.as_bytes());
     let s = hex(&h);
@@ -115,7 +115,7 @@ pub fn sha16(texto: &str) -> String {
     s[..16].to_string()
 }
 
-/// The bytes in hexadecimal (lowercase).
+// / The bytes in hexadecimal (lowercase).
 pub fn hex(datos: &[u8]) -> String {
     let mut s = String::with_capacity(datos.len() * 2);
     for b in datos {
@@ -125,7 +125,7 @@ pub fn hex(datos: &[u8]) -> String {
     s
 }
 
-/// The SHA-256 of a file, read in chunks (the file may be big).
+// / The SHA-256 of a file, read in chunks (the file may be big).
 pub fn sha256_file(ruta: &str) -> std::io::Result<String> {
     use std::io::Read;
     let mut f = std::fs::File::open(ruta)?;
@@ -141,7 +141,7 @@ pub fn sha256_file(ruta: &str) -> std::io::Result<String> {
     Ok(hex(&h.finalize()))
 }
 
-/// The SHA-256 that accepts the bytes in chunks.
+// / The SHA-256 that accepts the bytes in chunks.
 pub struct Sha256 {
     estado: [u32; 8],
     buffer: Vec<u8>,
@@ -155,7 +155,7 @@ impl Default for Sha256 {
 }
 
 impl Sha256 {
-    /// A new hash.
+    // /A new hash.
     pub fn new() -> Self {
         Sha256 {
             estado: H0,
@@ -164,7 +164,7 @@ impl Sha256 {
         }
     }
 
-    /// Adds bytes to the hash.
+    // /Adds bytes to the hash.
     pub fn update(&mut self, datos: &[u8]) {
         self.bits = self.bits.wrapping_add((datos.len() as u64).wrapping_mul(8));
         self.buffer.extend_from_slice(datos);
@@ -174,7 +174,7 @@ impl Sha256 {
         }
     }
 
-    /// The hash of everything that was added.
+    // / The hash of everything that was added.
     pub fn finalize(mut self) -> [u8; 32] {
         let bits = self.bits;
         self.buffer.push(0x80);
@@ -254,11 +254,11 @@ impl Sha256 {
     }
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn vectores_conocidos() {
         // FIPS 180-4: the empty string and "abc".
         assert_eq!(
@@ -275,7 +275,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn el_hash_por_trozos_es_el_mismo() {
         let datos = vec![7u8; 5000];
         let mut h = Sha256::new();
@@ -285,7 +285,7 @@ mod tests {
         assert_eq!(hex(&h.finalize()), sha256_hex(&datos));
     }
 
-    #[test]
+    # [test]
     fn la_huella_corta_tiene_16_caracteres() {
         let f = sha16("clave-de-prueba");
         assert_eq!(f.len(), 16);

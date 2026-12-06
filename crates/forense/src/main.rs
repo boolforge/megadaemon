@@ -1,6 +1,6 @@
 //! `mddoctor` — el binario forense AUTÓNOMO.
 //!
-//! POR QUÉ ESTE FICHERO ES TANOSO
+// ! WHY THIS FILE IS SO BIG
 //! -------------------------------
 //! El binario se compila con `no_std` (MEASURED: 281.928 B con `std` frente
 //! a 5.464 B con `no_std`+`alloc`; el gate del CI es de 100 KB ⇒ con
@@ -9,7 +9,7 @@
 //! * declarar el **asignador global** a mano (aquí, el `malloc` de la
 //!   libc del sistema: el binario va al móvil con un `cat` y no puede
 //!   llevar su propio `malloc`);
-//! * declarar el **gestor de pánicos** a mano.
+// ! * declare the **panic manager** by hand.
 //!
 //! CERO `unsafe` EN EL RESTO DEL CRATE
 //! ----------------------------------
@@ -57,17 +57,17 @@ unsafe impl GlobalAlloc for CAlloc {
     }
 }
 
-#[global_allocator]
+# [global_allocator]
 static ASIGNADOR: CAlloc = CAlloc;
 
 /// El gestor de pánicos.
 ///
-/// El binario se usa CUANDO el daemon está roto: un panic debe ser un
+// / The binary is used WHEN the daemon is broken: a panic must be a
 /// mensaje claro en `stderr` y un código de salida, no una pantalla
 /// deforme ni un `abort` del runtime.
 ///
 /// MEASURED: se usa `_exit` (y no `exit`) para no depender del estado de las
-/// bibliotecas de E/S en el momento de abortar.
+// /I/O libraries at abort time.
 #[panic_handler]
 fn panic(info: &PanicInfo) -> ! {
     let mut msg = alloc::string::String::from("mddoctor: panic interno: ");
@@ -81,12 +81,12 @@ fn panic(info: &PanicInfo) -> ! {
     mddoctor_forense::sys::salir(70)
 }
 
-/// El punto de entrada.
+// / The entry point.
 ///
 /// Se declara con la firma de C que llaman `__libc_start_main` en glibc y
-/// en bionic.  Los punteros NO se tocan: los argumentos se leen de
+// / in bionic.  Pointers are NOT touched: arguments are read from
 /// `/proc/self/cmdline` (CERO `unsafe`).
-#[export_name = "main"]
+# [export_name="main"]
 pub extern "C" fn mddoctor_main(_argc: i32, _argv: *const *const u8) -> i32 {
     let args = argumentos();
     let rc = mddoctor_forense::main(&args);

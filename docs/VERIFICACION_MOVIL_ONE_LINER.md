@@ -1122,14 +1122,15 @@ un fichero nuevo al móvil desde fuera ⇒ hacía falta un camino que se cerrara
 
 Por eso el script tiene **dos modos** y el `pega` es el que vale aquí.
 
-### 19.3 El script
+### 19.3 El binario nativo
 
-`tools/renovar-drive.sh` (POSIX sh, sólo `curl` + `sed`; sin `jq`, sin
-`python3`, sin `local`):
+`md-drive-oauth` (crate `crates/drive-oauth`; Rust puro: sin `curl`, sin `sed`,
+sin `jq`, sin `python3`).  MEASURED (2026-12-07): sustituye a
+`tools/renovar-drive.sh` (429 líneas de shell, **borrado**):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/boolforge/megadaemon/main/tools/renovar-drive.sh -o $HOME/renovar.sh
-su -mm -c "sh $HOME/renovar.sh"
+md-drive-oauth verificar          # OK / EXPIRED / REVOKED
+md-drive-oauth autorizar          # imprime UNA url, espera el código, canjea
 ```
 
 Hace, en este orden:
@@ -1139,11 +1140,11 @@ Hace, en este orden:
    ninguno, **dice dónde la espera**.
 2. Lee el `client_id` (y el `client_secret`) del propio fichero ⇒ se
    reutiliza la misma app que ya usa el móvil.
-3. Imprime **5 URLs de autorización** (localhost, localhost:8080,
-   localhost:3000, 127.0.0.1:8765, 127.0.0.1): el jefe abre la primera y,
-   si Google contesta `redirect_uri_mismatch` (comprueba la URI ANTES del
-   login), prueba la siguiente. Se acepta también una sola con
-   `--redirect-uri=`.
+3. Imprime **UNA URL de autorización** (la `redirect_uri` registrada, por
+   defecto `http://localhost`): el jefe la abre y approves.  Ya **no** se
+   imprimen las 5 candidatas (localhost:8080, localhost:3000, 127.0.0.1:8765,
+   127.0.0.1): era lo que el jefe llamaba «29 URLs que no van».  Con
+   `--redirect-uri=` se puede pasar otra.
 4. El jefe **pega el `code`** (o la URL entera). Si pega la URL, el
    `redirect_uri` del intercambio **se deduce de ella** ⇒ el intercambio
    usa exactamente la misma URI que el authorize (Google exige que
@@ -1161,12 +1162,12 @@ imprimen nunca**: del token de acceso sólo se imprime su huella (sha16).
 
 ### 19.4 El banco
 
-`tools/test-renovar-drive.sh`: **12 escenarios** con un `curl` **falso** que
-imita a Google (device code, token, files). Comprueba las ramas —sin
-credencial, `--cred` inexistente, modo `pega`, el fichero intacto si el token
-nuevo no sirve, cliente web que no admite device code, flujo automático,
-`redirect_uri` no autorizado, cliente sin `client_secret`, credencial en
-formato **bonito** (el real), URL pegada entera y lista de candidatas— y que
+`crates/drive-oauth/tests/banco.rs` (RUST, MEASURED 2026-12-07): **8
+escenarios** contra un **Google falso** en localhost (sin red, sin `curl`, sin
+python). Comprueba las ramas —sin credencial, token revocado (`REVOKED`),
+token bueno (`OK`), el canje del código con la validación contra Drive y la
+guarda 0600, el canje fallido (el fichero **intacto**), que **ningún secreto**
+se imprime, que se imprime **una sola** url y que es **idempotente**— y que
 **ningún secreto se filtra** a la salida.
 
 > El banco con dobles daba verde, pero contra el **servicio real** y el

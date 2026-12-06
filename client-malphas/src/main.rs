@@ -1,19 +1,19 @@
 //! =============================================================================
-//! MALPHAS (UR-MALPHAS): EL APEX CLIENT & ARQUITECTO SUPREMO DE MEGADAEMON
+// ! MALPHAS (UR-MALPHAS): THE APEX CLIENT & SUPREME ARCHITECT OF MEGADAEMON
 //! =============================================================================
 //! Fusión hiper-optimizada de Ukobach y Seere en un único binario 100% Rust.
 //! Cero dependencias externas. Consumo de RAM <1.5 MB. Arranque en <3 ms.
 //!
-//! Capacidades:
-//!   - TUI Interactiva de Doble Búfer con 6 pestañas a 30/60 FPS sin parpadeo.
-//!   - Monitor de Vídeo SHM Real (snatcher_vla_shm.bin, 682x448) en TrueColor y Fósforo Matrix.
-//!   - Mente y Corazón Neural (MegaBrain / llama-server local 127.0.0.1:8080).
-//!   - Ingesta y Extracción Universal (PC-8801, MSX2, PC Engine, Sega CD, PS1).
-//!   - Elevación Autónoma a Magisk Root (uid=0), Shizuku (rish) y Gobernador Cortex-X1.
-//!   - Radar Térmico y de Carga Proactivo para evitar el precipicio del Throttling.
-//!   - Analizador Espectral FFT de Audio ("Orejas Grandes").
+// ! Capabilities:
+// !   - Double Buffered Interactive TUI with 6 tabs at 30/60 FPS without flicker.
+// !   - Real SHM Video Monitor (snatcher_vla_shm.bin, 682x448) in TrueColor and Phosphor Matrix.
+// !   - Neural Mind and Heart (MegaBrain / local call-server 127.0.0.1:8080).
+// !   - Universal Intake and Extraction (PC-8801, MSX2, PC Engine, Sega CD, PS1).
+// !   - Autonomous Lift to Magisk Root (uid=0), Shizuku (rish) and Governor Cortex-X1.
+// !   - Proactive Thermal and Charging Radar to avoid the Throttling cliff.
+// !   - FFT Audio Spectral Analyzer ("Big Ears").
 //!   - Crónicas DevLog Autocríticas y Roadmap/Backlog interactivo.
-//!   - Modo CLI scriptable para tuberías Unix y scripts automáticos.
+// !   - Scriptable CLI mode for Unix pipelines and automatic scripts.
 //! =============================================================================
 
 use std::fs::File;
@@ -40,7 +40,7 @@ const C_RESET: &str = "\x1b[0m";
 
 const SHM_PATH: &str = "/data/user/0/com.agy/files/snatcher_vla_shm.bin";
 
-// RAII Terminal Guard: Garantiza que la terminal NUNCA quede rota
+// RAII Terminal Guard: Ensures that the terminal is NEVER broken
 struct TerminalGuard {
     active: bool,
 }

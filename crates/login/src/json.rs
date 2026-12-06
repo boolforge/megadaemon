@@ -2,14 +2,14 @@
 //!
 //! WHY NOT `serde_json`: this crate has to build in seconds, offline and
 //! with nothing else, the same reason as `megadaemon-gates`.  The recipes
-//! are a small document and the reader only has to cover what they use:
+// ! are a small document and the reader only has to cover what they use:
 //! objects, arrays, strings (with the escapes), numbers, `true`, `false`
 //! and `null`.
 //!
 //! The order of the keys is kept: the reader returns a `Vec` of pairs, so
-//! the recipe document can be read and written back without reordering it.
+// ! The recipe document can be read and written back without reordering it.
 
-/// A value of the JSON document.
+// /A value of the JSON document.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
     /// `null`.
@@ -22,12 +22,12 @@ pub enum Value {
     Text(String),
     /// An array.
     Array(Vec<Value>),
-    /// An object: the pairs keep the order of the document.
+    // / An object: the pairs keep the order of the document.
     Object(Vec<(String, Value)>),
 }
 
 impl Value {
-    /// The value of a key of an object.
+    // / The value of a key of an object.
     pub fn get(&self, key: &str) -> Option<&Value> {
         match self {
             Value::Object(pairs) => pairs.iter().find(|(k, _)| k == key).map(|(_, v)| v),
@@ -35,7 +35,7 @@ impl Value {
         }
     }
 
-    /// The value as a string.
+    // /The value as a string.
     pub fn as_str(&self) -> Option<&str> {
         match self {
             Value::Text(t) => Some(t.as_str()),
@@ -43,7 +43,7 @@ impl Value {
         }
     }
 
-    /// The value as a boolean.
+    // / The value as a boolean.
     pub fn as_bool(&self) -> Option<bool> {
         match self {
             Value::Bool(b) => Some(*b),
@@ -51,7 +51,7 @@ impl Value {
         }
     }
 
-    /// The value as a number.
+    // / The value as a number.
     pub fn as_f64(&self) -> Option<f64> {
         match self {
             Value::Number(n) => Some(*n),
@@ -59,7 +59,7 @@ impl Value {
         }
     }
 
-    /// The value as an array.
+    // /The value as an array.
     pub fn as_array(&self) -> Option<&[Value]> {
         match self {
             Value::Array(l) => Some(l.as_slice()),
@@ -67,7 +67,7 @@ impl Value {
         }
     }
 
-    /// The value as a list of strings: a string is also a list of one.
+    // / The value as a list of strings: a string is also a list of one.
     pub fn as_string_list(&self) -> Vec<String> {
         match self {
             Value::Text(t) => vec![t.clone()],
@@ -104,7 +104,7 @@ pub fn to_string(value: &Value) -> Result<String, String> {
     Ok(out)
 }
 
-/// Writes a value (the helper of the writer).
+// / Writes a value (the helper of the writer).
 fn escribir(value: &Value, out: &mut String) {
     match value {
         Value::Null => out.push_str("null"),
@@ -142,7 +142,7 @@ fn escribir(value: &Value, out: &mut String) {
     }
 }
 
-/// Writes a string with its quotes and its escapes.
+// / Writes a string with its quotes and its escapes.
 fn escribir_texto(text: &str, out: &mut String) {
     out.push('"');
     for c in text.chars() {

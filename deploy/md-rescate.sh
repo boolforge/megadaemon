@@ -24,7 +24,8 @@
 #   * NATIVO (crate megadaemon-forense): `mddoctor` audita, repara, recupera
 #     y re-audita (`todo --apply`), y da el forense/testing.
 #   * EXISTENTE: deploy/mdo.sh (release por valor), deploy/md-doctor.sh,
-#     deploy/recover_channels.sh, tools/renovar-drive.sh.
+#     deploy/recover_channels.sh (la renovacion de Drive es ya NATIVA:
+#     el binario md-drive-oauth, no un script).
 #   * AQUÍ SOLO: el arranque HTTPS (release/OAuth/GitHub), que hace falta
 #     antes de que exista binario nativo, y la reparación del megadaemon.env
 #     (CF y MAX_LOAD) que nadie más hace.
@@ -562,8 +563,11 @@ fi
 
 # Los scripts del repo que hacen el trabajo pesado (se reutilizan, no se
 # reimplementan).  Se descargan sueltos: el tarball del repo pesa ~100 MB.
+# MEASURED (2026-12-07): `tools/renovar-drive.sh` ya NO se descarga: la
+# renovacion de la credencial de Drive es el binario NATIVO
+# `md-drive-oauth` (crate `crates/drive-oauth`), que va en el stack.
 for f in deploy/mdo.sh deploy/md-doctor.sh deploy/recover_channels.sh \
-         tools/renovar-drive.sh deploy/96-megadaemon-cuidado.sh; do
+         deploy/96-megadaemon-cuidado.sh; do
   _dest="$TRABAJO/$(basename "$f")"
   [ -s "$_dest" ] && continue
   if descargar "$RAW/$f" "$_dest"; then
@@ -759,7 +763,7 @@ fase_shim() {
   # `mddoctor`, `channel-publish`... también estén disponibles.
   _n2=0
   for d in $SHIM_DIRS; do
-    for b in mddoctor channel-publish megadaemon-core; do
+    for b in mddoctor channel-publish megadaemon-core md-drive-oauth; do
       [ -x "$PREFIXO/$b" ] || [ -x "$PREFIXO/bin/$b" ] || continue
       _real="$PREFIXO/$b"; [ -x "$_real" ] || _real="$PREFIXO/bin/$b"
       ln -sf "$_real" "$d/$b" 2>/dev/null && _n2=$((_n2 + 1))
@@ -952,53 +956,43 @@ elif [ ! -f "$CRED" ]; then
   aviso "no hay credencial de Drive en $CRED: nada que renovar"
   acumula 1
 else
-  # (a) ¿sirve?  Se pregunta a la API real: un 400 invalid_grant = revocada.
-  _dt=""
-  if [ "$TIENE_CURL" = "1" ]; then
-    _dt="$(curl -fsSL --max-time 25 -X POST \
-      "https://oauth2.googleapis.com/token" \
-      -d "client_id=$(leer_json "$CRED" client_id)" \
-      -d "client_secret=$(leer_json "$CRED" client_secret)" \
-      -d "refresh_token=$(leer_json "$CRED" refresh_token)" \
-      -d "grant_type=refresh_token" 2>/dev/null)"
-  fi
-  if [ -n "$_dt" ] && printf '%s' "$_dt" | grep -q '"access_token"'; then
-    DRIVE_VALIDA=1
-    nota "la credencial de Drive SIRVE (access token renovado; no se imprime)"
-    # MEASURED (2026-12-01): si Google rota el refresh_token, hay que
-    # GUARDARLO.  Antes se tiraba la respuesta => el fichero se quedaba con
-    # un token muerto y el siguiente refresco volvia a fallar.
-    _nuevo_rt="$(printf '%s' "$_dt" | tr ',' '\n' | sed -n 's/.*"refresh_token"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
-    _viejo_rt="$(leer_json "$CRED" refresh_token)"
-    if [ -n "$_nuevo_rt" ] && [ "$_nuevo_rt" != "$_viejo_rt" ]; then
-      if guardar_credencial_drive "$CRED" "$_nuevo_rt"; then
-        nota "Google ha rotado el refresh_token: guardado (0600, con copia .bak)"
+  # MEASURED (2026-12-07): la renovacion la hace el binario NATIVO
+  # `md-drive-oauth` (crate `crates/drive-oauth`), que sustituye al script
+  # `tools/renovar-drive.sh` (429 lineas de shell, ya borrado): comprueba el
+  # token (OK / EXPIRED / REVOKED), imprime UNA sola url de autorizacion (la
+  # registrada), canjea el codigo, VALIDA el token nuevo contra la API de
+  # Drive y escribe la credencial 0600 con escritura atomica (si el canje
+  # falla, el fichero bueno queda INTACTO).  El token NUNCA se imprime.
+  _renovar="$PREFIXO/md-drive-oauth"
+  [ -x "$_renovar" ] || _renovar="$PREFIXO/bin/md-drive-oauth"
+  if [ -x "$_renovar" ]; then
+    "$_renovar" verificar --credentials="$CRED" >/dev/null 2>&1
+    _rc=$?
+    if [ "$_rc" = "0" ]; then
+      DRIVE_VALIDA=1
+      nota "la credencial de Drive SIRVE (no se imprime el token)"
+    elif [ "$_rc" = "1" ]; then
+      critico "la credencial de Drive está REVOCADA o caducada"
+      acumula 2
+      if [ "$SOLO_AUDITAR" = "0" ]; then
+        nota "renovando (pega el código de autorización que te dé Google)..."
+        correr "$_renovar" autorizar --credentials="$CRED"
+        rc=$?
+        if [ "$rc" = "0" ]; then
+          DRIVE_VALIDA=1
+          nota "credencial de Drive renovada"
+        else
+          aviso "no se pudo renovar (el fichero bueno se conserva intacto)"
+        fi
       else
-        aviso "Google ha rotado el refresh_token pero no se pudo guardar: el fichero bueno se conserva"
+        nota "para renovarla a mano:"
+        nota "  md-drive-oauth autorizar --credentials=$CRED"
       fi
     else
-      nota "el refresh_token no ha cambiado (sigue siendo el bueno)"
+      aviso "no se pudo comprobar el token de Drive (sin red o error de Google)"
+      acumula 2
     fi
     nota "sha16 de la credencial: $(sha16 "$CRED")"
-  else
-    if printf '%s' "$_dt" | grep -q 'invalid_grant'; then
-      critico "la credencial de Drive está REVOCADA (invalid_grant)"
-    else
-      aviso "no se pudo renovar el token de Drive (sin red o error de Google)"
-    fi
-    acumula 2
-    if [ "$SOLO_AUDITAR" = "0" ] && [ -s "$TRABAJO/renovar-drive.sh" ]; then
-      nota "renovando (pega el código de autorización que te dé Google)..."
-      correr sh "$TRABAJO/renovar-drive.sh" --cred="$CRED"
-      rc=$?
-      acumula "$rc"
-      if [ "$rc" = "0" ]; then nota "credencial de Drive renovada"; else
-        aviso "no se pudo renovar (el fichero bueno se conserva intacto)"
-      fi
-    else
-      nota "para renovarla a mano:"
-      nota "  su -c 'sh tools/renovar-drive.sh --cred=$CRED'"
-    fi
   fi
 fi
 

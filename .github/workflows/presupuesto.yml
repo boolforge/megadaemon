@@ -1,6 +1,6 @@
 name: presupuesto
 
-# The BUDGET of the CI: how many minutes a month and how much artifact
+# The BUDGET of the CI: how many minutes a month and how many artifacts
 # storage, MEASURED from the real runs (not from a guess).
 #
 # MEASURED (2026-12-04, the private-repository lane): the free plan of a
@@ -14,7 +14,7 @@ name: presupuesto
 # measures the last runs, projects the month and FAILS when the projection
 # is over the allowance of the free plan (or the storage is over 500 MB).
 #
-# It runs ONCE A DAY (a job of its own: 1 minute a day, 30 a month).  It
+# It runs ONCE A DAY (a job of its own: 1 minute a day, 30 a month).  Item
 # does NOT build anything.
 
 on:
@@ -49,7 +49,7 @@ jobs:
           # added up with `awk`.
           # MEASURED (2026-12-06): the API of the runs does NOT answer to the
           # NAME of the workflow ("megadaemon-build"): it answers to the FILE
-          # ("build.yml") or to its numeric id.  With the name the call was a
+          # ("build.yml") or to its numerical id.  With the name the call was a
           # 404 and the gate died there too.
           RUNS=$(gh api "repos/$GH_REPO/actions/workflows/build.yml/runs?per_page=100" --paginate \
             --jq "[.workflow_runs[] | select(.created_at >= \"$SINCE\")] | length" \

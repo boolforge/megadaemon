@@ -3948,7 +3948,7 @@ fn handle_client(mut stream: TcpStream) {
         // accesible como POST /api/tool/<nombre> con el cuerpo como args.
         _ if path.starts_with("/api/tool/") => {
             let tool = path.trim_start_matches("/api/tool/").to_string();
-            // MEASURED (2026-12-04, phone): the catalogue advertises 209 tools
+            // MEASURED (2026-12-04, phone): the catalog advertises 209 tools
             // but this dispatcher only asked `mcp_ext`, so the tools of
             // `android` (fs_write, root_exec, system_overview, app_control…)
             // and `adb` answered "unknown_tool" although they exist: writing

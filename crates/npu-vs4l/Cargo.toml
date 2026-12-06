@@ -1,4 +1,4 @@
-# CRATE AISLADO (own workspace): it must build on its own, on a laptop and on
+# ISOLATED CRATE (own workspace): it must build on its own, on a laptop and on
 # the phone, without touching the profile of the daemon crate.
 [workspace]
 

@@ -1,24 +1,24 @@
-//! The SAFETY RULES of the driver.  They are code, not a habit.
+// ! The SAFETY RULES of the driver.  They are code, not a habit.
 //!
-//! THE THREE RULES
+// ! THE THREE RULES
 //! ---------------
-//! 1. A password or a 2FA code is NEVER typed.  When one is on the screen
+// ! 1. A password or a 2FA code is NEVER typed.  When one is on the screen
 //!    the automation STOPS and reports it (`Error::Stopped`).  It does not
-//!    try to fill it, it does not ask the owner for it and it does not leave
-//!    it in the log.
-//! 2. NOTHING IS SENT TO ANY SERVICE.  The driver only drives the screen of
+// !    try to fill it, it does not ask the owner for it and it does not leave
+// !    it in the log.
+// ! 2. NOTHING IS SENT TO ANY SERVICE.  The driver only drives the screen of
 //!    the phone: the commands it can build are a CLOSED list (`uiautomator
 //!    dump`, `input tap`, `input text`, `input keyevent`, `screencap`,
 //!    `monkey` and the harvest of the daemon).  There is no HTTP client in
-//!    this crate and no command of the list opens a socket.
-//! 3. The account is the one that the owner CONFIGURED, never one that the
+// !    this crate and no command of the list opens a socket.
+// ! 3. The account is the one that the owner CONFIGURED, never one that the
 //!    driver picks: the recipe carries the placeholder `${cuenta}` and the
-//!    driver refuses to tap a row whose text is a different account.
+// !    driver refuses to tap a row whose text is a different account.
 
 use crate::error::Error;
 use crate::hier::Node;
 
-/// The tokens that mark a field as a secret.
+// / The tokens that mark a field as a secret.
 const SECRET_TOKENS: &[&str] = &[
     "password",
     "passwd",
@@ -37,7 +37,7 @@ const SECRET_TOKENS: &[&str] = &[
     "onetime",
 ];
 
-/// The phrases that announce a 2FA code (in English and in Spanish).
+// / The phrases that announce a 2FA code (in English and in Spanish).
 const CODE_PHRASES: &[&str] = &[
     "verification code",
     "security code",
@@ -52,13 +52,13 @@ const CODE_PHRASES: &[&str] = &[
     "codigo de autenticacion",
 ];
 
-/// Is this node a field where a secret is typed?
+// / Is this node a field where a secret is typed?
 ///
 /// The answer is YES for the `password` attribute of the system (the
-/// accessibility attribute that marks a masked field) and for an editable
-/// widget whose name says so.  The check is conservative on purpose: a false
-/// positive only stops the automation (the owner sees it and decides), and
-/// a false negative would type a password.
+// / accessibility attribute that marks a masked field) and for an editable
+// / widget whose name says so.  The check is conservative on purpose: a false
+// / positive only stops the automation (the owner sees it and decides), and
+// / a false negative would type a password.
 pub fn is_secret_field(node: &Node) -> bool {
     if node.password {
         return true;
@@ -89,7 +89,7 @@ pub fn is_secret_field(node: &Node) -> bool {
     CODE_PHRASES.iter().any(|f| phrases.contains(f))
 }
 
-/// Why the automation stops, in plain words.
+// / Why the automation stops, in plain words.
 pub fn stop_reason(node: &Node) -> Option<String> {
     if !is_secret_field(node) {
         return None;
@@ -107,10 +107,10 @@ pub fn stop_reason(node: &Node) -> Option<String> {
     Some("a password field is on the screen".to_string())
 }
 
-/// Can this value be typed in this node?
+// / Can this value be typed in this node?
 ///
-/// The rule is the same one that stops the automation: a secret is never
-/// typed, neither the one of the screen nor one that looks like a 2FA code.
+// / The rule is the same one that stops the automation: a secret is never
+// / typed, neither the one of the screen nor one that looks like a 2FA code.
 pub fn can_write(node: &Node, value: &str) -> Result<(), Error> {
     if let Some(reason) = stop_reason(node) {
         return Err(Error::Stopped {
@@ -127,7 +127,7 @@ pub fn can_write(node: &Node, value: &str) -> Result<(), Error> {
     Ok(())
 }
 
-/// Does this value look like a 2FA code (only digits, six or more)?
+// / Does this value look like a 2FA code (only digits, six or more)?
 pub fn looks_like_code(value: &str) -> bool {
     let digits = value.trim();
     if digits.len() < 6 {
@@ -136,7 +136,7 @@ pub fn looks_like_code(value: &str) -> bool {
     digits.chars().all(|c| c.is_ascii_digit())
 }
 
-/// Is this widget one where a text is typed?
+// / Is this widget one where a text is typed?
 fn is_editable(node: &Node) -> bool {
     let class = node.class.to_ascii_lowercase();
     class.contains("edittext")
@@ -168,11 +168,11 @@ fn tokens(text: &str) -> Vec<String> {
     out
 }
 
-/// Masks a text so that it can go into the log.
+// / Masks a text so that it can go into the log.
 ///
-/// What is masked: the runs of six digits or more (a 2FA code) and the long
-/// runs of letters and digits (a token, a cookie, a key).  What is NOT
-/// masked: the words of a sentence, because the log has to be readable.
+// / What is masked: the runs of six digits or more (a 2FA code) and the long
+// / runs of letters and digits (a token, a cookie, a key).  What is NOT
+// / masked: the words of a sentence, because the log has to be readable.
 pub fn mask(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut i = 0usize;
@@ -220,8 +220,8 @@ pub fn mask(text: &str) -> String {
     out
 }
 
-/// Masks an email: the first and the last character of the name and the
-/// domain, so that the log says which account without saying the account.
+// / Masks an email: the first and the last character of the name and the
+// / domain, so that the log says which account without saying the account.
 pub fn mask_account(email: &str) -> String {
     let clean = email.trim();
     let Some((name, domain)) = clean.split_once('@') else {

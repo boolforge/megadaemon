@@ -1,7 +1,5 @@
 //! Arnés de pruebas del gestor de grabaciones (estilo BCR-GUI).
 
-use megadaemon_core::drive_client;
-use megadaemon_core::recording_vault;
 
 use megadaemon_core::recording_vault::*;
 

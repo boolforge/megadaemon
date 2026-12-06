@@ -1,9 +1,9 @@
-//! The recipes as data: they load, they are marked and they are honest.
+// ! The recipes as data: they load, they are marked and they are honest.
 
 use megadaemon_login::recipe::{builtin_recipes, load_recipes, Recipe};
 use megadaemon_login::selector::ACCOUNT_PLACEHOLDER;
 
-#[test]
+# [test]
 fn the_builtin_recipes_load() {
     let recipes = builtin_recipes().expect("the recipes load");
     assert_eq!(recipes.len(), 7, "one recipe per app of the owner");
@@ -18,7 +18,7 @@ fn the_builtin_recipes_load() {
     }
 }
 
-#[test]
+# [test]
 fn no_recipe_claims_to_be_verified() {
     let recipes = builtin_recipes().expect("the recipes load");
     for recipe in &recipes {
@@ -35,7 +35,7 @@ fn no_recipe_claims_to_be_verified() {
     }
 }
 
-#[test]
+# [test]
 fn the_packages_the_repository_knows_are_the_ones_of_the_recipes() {
     let recipes = builtin_recipes().expect("the recipes load");
     let package = |app: &str| {
@@ -57,7 +57,7 @@ fn the_packages_the_repository_knows_are_the_ones_of_the_recipes() {
     assert_eq!(package("manus"), "");
 }
 
-#[test]
+# [test]
 fn the_package_of_the_installed_apps_is_marked_as_measured() {
     let recipes = builtin_recipes().expect("the recipes load");
     let measured = |app: &str| {
@@ -74,7 +74,7 @@ fn the_package_of_the_installed_apps_is_marked_as_measured() {
     );
 }
 
-#[test]
+# [test]
 fn every_recipe_uses_the_placeholder_of_the_account() {
     let recipes = builtin_recipes().expect("the recipes load");
     for recipe in &recipes {
@@ -97,7 +97,7 @@ fn every_recipe_uses_the_placeholder_of_the_account() {
     }
 }
 
-#[test]
+# [test]
 fn no_recipe_hardcodes_an_email() {
     let document = megadaemon_login::recipe::RECIPES_JSON;
     assert!(
@@ -110,7 +110,7 @@ fn no_recipe_hardcodes_an_email() {
     );
 }
 
-#[test]
+# [test]
 fn every_recipe_harvests_the_session_at_the_end() {
     let recipes = builtin_recipes().expect("the recipes load");
     for recipe in &recipes {
@@ -123,7 +123,7 @@ fn every_recipe_harvests_the_session_at_the_end() {
     }
 }
 
-#[test]
+# [test]
 fn a_broken_document_is_an_error() {
     let error = load_recipes("{\"recipes\": [{\"app\": \"x\"}]}")
         .expect_err("the recipe has no steps");

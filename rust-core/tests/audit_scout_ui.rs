@@ -804,7 +804,7 @@ fn ui08_guar_provider_con_id_vacio_no_puede_perder_la_key_en_silencio() {
     println!(
         "[UI-08] POST /api/providers {{\"id\":\"\",\"api_key\":\"sk-ORFAN-123456\"}} -> {}\n{}",
         status,
-        &body.chars().take(200).collect::<String>()
+        body.chars().take(200).collect::<String>()
     );
 
     let raw = fs::read_to_string(providers_path()).unwrap_or_default();
@@ -995,25 +995,22 @@ fn ui10_el_servidor_mcp_responde_a_toda_peticion_con_id() {
         if line.is_empty() || !line.starts_with('{') && !line.starts_with('[') {
             continue;
         }
-        match serde_json::from_str::<serde_json::Value>(line) {
-            Ok(v) => {
-                if let Some(err) = v.get("error") {
-                    if err["code"] == serde_json::json!(-32700) {
-                        parse_errors += 1;
-                    }
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(line) {
+            if let Some(err) = v.get("error") {
+                if err["code"] == serde_json::json!(-32700) {
+                    parse_errors += 1;
                 }
-                if let Some(id) = v.get("id") {
-                    ids.push(id.to_string());
-                }
-                if let Some(arr) = v.as_array() {
-                    for item in arr {
-                        if let Some(id) = item.get("id") {
-                            ids.push(id.to_string());
-                        }
+            }
+            if let Some(id) = v.get("id") {
+                ids.push(id.to_string());
+            }
+            if let Some(arr) = v.as_array() {
+                for item in arr {
+                    if let Some(id) = item.get("id") {
+                        ids.push(id.to_string());
                     }
                 }
             }
-            Err(_) => {}
         }
     }
     println!(
@@ -1117,7 +1114,7 @@ fn ui12_la_ui_no_puede_ejecutar_js_del_id_de_proveedor() {
     let vault_backup = Backup::take(&providers_path());
 
     let evil_id = "x');globalThis.__XSS_MARKER=1;//";
-    let (status, _h, body) = http_with_token(
+    let (status, _h, _body) = http_with_token(
         port,
         "POST",
         "/api/providers",

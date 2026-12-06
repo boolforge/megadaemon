@@ -1,26 +1,26 @@
-//! The PLAN of the restoration: the phases, in the order the phone needs,
-//! and why each one is there.
+// ! The PLAN of the restoration: the phases, in the order the phone needs,
+// ! and why each one is there.
 //!
-//! THE ORDER IS NOT A WHIM
+// ! THE ORDER IS NOT A WHIM
 //! ------------------------
 //!
-//! MEASURED (2026-11-28, Samsung phone + Magisk): the "process pile" (4
+// ! MEASURED (2026-11-28, Samsung phone + Magisk): the "process pile" (4
 //! supervisors, 4 watchdogs, 5 cloudflared, 6 daemons, `load1=58`) is NOT
-//! a leftover: it is RELAUNCHED.  The cause is in
+// ! a leftover: it is RELAUNCHED.  The cause is in
 //! `97-megadaemon-keeper.sh`: `[ -r "$_pp/cmdline" ] || continue` means
-//! that a process whose cmdline cannot be read is counted as DEAD, so the
-//! keeper relaunches a supervisor that is already alive.
+// ! that a process whose cmdline cannot be read is counted as DEAD, so the
+// ! keeper relaunches a supervisor that is already alive.
 //!
-//! Hence the THREE rules of the plan:
+// ! Hence the THREE rules of the plan:
 //!
-//!   1. stop the KEEPER FIRST (it is the one that relaunches): if it is
-//!      stopped last, the stack comes back on its own while it is cleaned;
+// !   1. stop the KEEPER FIRST (it is the one that relaunches): if it is
+// !      stopped last, the stack comes back on its own while it is cleaned;
 //!   2. read the WHOLE argv, not `argv[0]`: a script started with
 //!      `sh /data/adb/service.d/97-megadaemon-keeper.sh` has `argv[0]`
 //!      = `sh`, and the one that counts wrong is the one that only reads
-//!      the first;
-//!   3. start ONE of each role and VERIFY that there is exactly one: the
-//!      number of live processes IS the verdict.
+// !      the first;
+// !   3. start ONE of each role and VERIFY that there is exactly one: the
+// !      number of live processes IS the verdict.
 
 use mddoctor_forense::config::Config;
 use mddoctor_forense::hallazgo::{Informe, Veredicto};
@@ -29,9 +29,9 @@ use mddoctor_forense::salud;
 use mddoctor_forense::sistema;
 use std::path::PathBuf;
 
-/// Los roles del stack y el patron que los reconoce en el ARGV COMPLETO.
+// / The roles of the stack and the pattern that recognizes them in the COMPLETE ARGV.
 ///
-/// El orden es el INVERSO al de arranque: se para primero el que relanza.
+// / The order is the INVERSE of the starting order: the one who restarts stops first.
 pub const ROLES: [(&str, &str); 5] = [
     ("keeper", "97-megadaemon-keeper"),
     ("watchdog", "tunnel-watchdog"),
@@ -40,18 +40,18 @@ pub const ROLES: [(&str, &str); 5] = [
     ("daemon", "megadaemon-core"),
 ];
 
-/// How the colonel was asked to work.
+// / How the colonel was asked to work.
 #[derive(Clone, Debug)]
 pub struct Opciones {
-    /// Apply the repairs (without this it only says what it WOULD do).
+    // / Apply the repairs (without this it only says what it WOULD do).
     pub aplicar: bool,
-    /// The milliseconds it waits between the SIGTERM and the SIGKILL.
+    // / The milliseconds it waits between the SIGTERM and the SIGKILL.
     pub espera_ms: i32,
-    /// The directory where the report is written.
+    // /The directory where the report is written.
     pub salida: Option<PathBuf>,
-    /// Whether the report carries the complete log.
+    // / Whether the report carries the complete log.
     pub con_contenido: bool,
-    /// The cap of the content of ONE file in the report.
+    // / The cap of the content of ONE file in the report.
     pub max_bytes: u64,
 }
 
@@ -67,28 +67,28 @@ impl Default for Opciones {
     }
 }
 
-/// One phase of the plan.
+// / One phase of the plan.
 pub struct Fase {
-    /// The name of the phase.
+    // / The name of the phase.
     pub nombre: &'static str,
-    /// What it did (or what it would do).
+    // / What it did (or what it would do).
     pub detalle: String,
-    /// The code of the phase (0 = it went well).
+    // / The code of the phase (0 = it went well).
     pub rc: i32,
 }
 
-/// The result of the whole plan.
+// / The result of the whole plan.
 pub struct Resultado {
-    /// The phases, in order.
+    // / The phases, in order.
     pub fases: Vec<Fase>,
-    /// The findings of the diagnosis.
+    // / The findings of the diagnosis.
     pub informe: Informe,
-    /// Whether every phase went well.
+    // / Whether every phase went well.
     pub ok: bool,
 }
 
 impl Resultado {
-    /// The report of the plan, for the screen.
+    // / The report of the plan, for the screen.
     pub fn informe_texto(&self) -> String {
         let mut s = String::new();
         for fase in &self.fases {
@@ -104,9 +104,9 @@ impl Resultado {
     }
 }
 
-/// The census of the roles: how many processes of each role are alive.
+// / The census of the roles: how many processes of each role are alive.
 ///
-/// The ARGV COMPLETE is what is looked at (see the header of this file).
+// / The ARGV COMPLETE is what is looked at (see the header of this file).
 pub fn censo(proc: &str) -> Vec<(&'static str, usize)> {
     let mut pids: Vec<i32> = Vec::new();
     if let Ok(lectura) = std::fs::read_dir(proc) {
@@ -147,13 +147,13 @@ pub fn censo(proc: &str) -> Vec<(&'static str, usize)> {
     salida
 }
 
-/// The whole plan: the diagnosis, the stop, the clean, the start and the
+// / The whole plan: the diagnosis, the stop, the clean, the start and the
 /// verification.
 pub fn restaurar(cfg: &Config, opciones: &Opciones) -> Resultado {
     let mut fases: Vec<Fase> = Vec::new();
     let mut informe = Informe::nuevo();
 
-    // --- 1. the diagnosis ---------------------------------------------------
+    // --- 1. the diagnosis ---------------------------------------------------------------
     salud::salud(cfg, &mut informe, opciones.espera_ms);
     sistema::hallazgos_sistema(&mut informe);
     sistema::hallazgos_estado(&mut informe, &cfg.state_dir);
@@ -234,7 +234,7 @@ pub fn restaurar(cfg: &Config, opciones: &Opciones) -> Resultado {
     }
 }
 
-/// The diagnosis alone (no changes at all).
+// / The diagnosis alone (no changes at all).
 pub fn diagnosticar(cfg: &Config, espera_ms: i32) -> Informe {
     let mut informe = Informe::nuevo();
     salud::salud(cfg, &mut informe, espera_ms);
@@ -243,7 +243,7 @@ pub fn diagnosticar(cfg: &Config, espera_ms: i32) -> Informe {
     informe
 }
 
-/// The number of processes of each role (the text of the census).
+// / The number of processes of each role (the text of the census).
 pub fn texto_censo(proc: &str) -> String {
     let mut s = String::new();
     for (rol, n) in censo(proc) {
@@ -255,7 +255,7 @@ pub fn texto_censo(proc: &str) -> String {
     s.trim().to_string()
 }
 
-/// The worst verdict of the findings.
+// / The worst verdict of the findings.
 pub fn peor(informe: &Informe) -> Veredicto {
     let (_, avisos, criticos) = informe.recuento();
     if criticos > 0 {

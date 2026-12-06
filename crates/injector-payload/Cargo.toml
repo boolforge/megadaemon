@@ -12,27 +12,27 @@ name = "megadaemon_hooks_payload"
 crate-type = ["cdylib"]
 
 [dependencies]
-# Únicas dos dependencias, y las dos sin arrastrar nada:
+# Only two dependencies, and both without dragging anything:
 #  * `libc`: llamadas al sistema (open/write/mmap/dlsym...).
 #  * `megadaemon-redact`: la MISMA politica de redaccion de credenciales que
-#    usa el shim del daemon (crates/redact) ⇒ el NDJSON del movil no puede
-#    filtrar un token que el shim si tapa.
+# use the daemon shim (crates/redact) ⇒ the mobile's NDJSON cannot
+# filter a token that the shim does cover.
 libc = "0.2"
 megadaemon-redact = { path = "../redact" }
 
-# Este crate es SU PROPIO workspace: asi sus perfiles no dependen del perfil
-# release del daemon (que esta medido para que entre en 3 GB de RAM) y el
-# CI puede compilarlo aparte, sin tocar el crate grande.
+# This crate is YOUR OWN workspace: so your profiles do not depend on the profile
+# release of the daemon (which is sized to fit into 3 GB of RAM) and the
+# CI can compile it separately, without touching the big crate.
 [workspace]
 
 [profile.release]
-# El payload corre dentro de una app de terceros: interesa POCO binario y
-# POCO tiempo de enlazado (el CI tiene que compilarlo para aarch64).
+# The payload runs inside a third-party app: interesting POCO binary and
+# LITTLE linking time (the CI has to compile it for aarch64).
 opt-level = 1
 lto = false
 codegen-units = 16
 strip = true
 # `panic = "abort"` NO: el constructor corre dentro del cargador de la app y
-# un panic desenrollando a través de marcos de C es UB.  El constructor
+# a panic unwinding through C frameworks is UB.  The builder
 # usa `catch_unwind` y no deja que un fallo tumbe la app.
 panic = "unwind"

@@ -56,7 +56,7 @@ pub struct NetworkEntry {
 pub struct Attachment {
     /// The id of the request that brought it.
     pub request_id: String,
-    /// The name of the file.
+    // /The name of the file.
     pub name: String,
     /// The URL of the file.
     pub url: String,

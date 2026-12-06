@@ -123,8 +123,8 @@ fn main() {
                 println!("{}", serde_json::to_string(&rows).unwrap_or_default());
             } else {
                 println!(
-                    "{:<8} {:>8}  {:<44} {}",
-                    "CSC", "features", "grabacion", "legible"
+                    "{:<8} {:>8}  {:<44} legible",
+                    "CSC", "features", "grabacion"
                 );
                 for r in &rows {
                     println!(

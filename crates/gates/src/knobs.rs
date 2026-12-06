@@ -1,48 +1,48 @@
-//! The gate of the KNOBS: how many of the documented knobs the code REALLY
-//! reads, whether the TYPE of the getter is the type of the value and whether
-//! the DEFAULT of the code is the default of the factory.
+// ! The gate of the KNOBS: how many of the documented knobs the code REALLY
+// ! reads, whether the TYPE of the getter is the type of the value and whether
+// ! the DEFAULT of the code is the default of the factory.
 //!
-//! MEASURED (2026-12-04, the boss): "the knobs have to be useful and used
-//! by everybody".  Measured on the repository: 70 knobs are documented in
+// ! MEASURED (2026-12-04, the boss): "the knobs have to be useful and used
+// ! by everybody". Measured on the repository: 70 knobs are documented in
 //! `effective_config.rs` and only 28 are read by the code: 52 of them were
-//! DECORATION (the UI showed them and changing them did nothing).
+// ! DECORATION (the UI showed them and changing them did nothing).
 //!
-//! The gate is a RATCHET: the number of knobs that nobody reads may not
-//! GROW.  Every knob that somebody starts to read lowers the count, and the
-//! ceiling follows it down (that is how the other ratchets of this
+// ! The gate is a RATCHET: the number of knobs that nobody reads may not
+// ! GROW.  Every knob that someone starts to read lowers the count, and the
+// ! ceiling follows it down (that is how the other ratchets of this
 //! repository work: the `unsafe`, the Python and the shell).
 //!
-//! MEASURED (2026-12-04, the boss: "100 times more knobs"): a knob that is
-//! read is not enough: the getter has to match the TYPE of the value and the
-//! default of the code has to be the default of the factory (otherwise the
-//! code says one thing and the configuration another, and nobody notices
+// ! MEASURED (2026-12-04, the boss: "100 times more knobs"): a knob that is
+// ! read is not enough: the getter has to match the TYPE of the value and the
+// ! default of the code has to be the default of the factory (otherwise the
+// ! code says one thing and the configuration another, and nobody notices
 //! until the knob is missing).  Both are checked now, and `--catalogo` writes
-//! the audit of every knob.
+// ! the audit of every knob.
 //!
-//! A knob that nobody reads is a promise that the system does not keep.
+// ! A knob that nobody reads is a promise that the system does not keep.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-/// The ceiling of knobs that nobody reads (the ratchet).
+// / The ceiling of knobs that nobody reads (the ratchet).
 ///
-/// MEASURED (2026-12-04): 51, with 72 documented and 21 read by the code.
-/// It only goes DOWN: every knob that gets wired lowers it, and the
-/// ceiling follows it down.
+// / MEASURED (2026-12-04): 51, with 72 documented and 21 read by the code.
+// / It only goes DOWN: every knob that gets wired lowers it, and the
+// / ceiling follows it down.
 pub const TECHO_HUERFANOS: usize = 0;
 
-/// The ceiling of reads whose getter does not match the type of the value.
+// / The ceiling of reads whose getter does not match the type of the value.
 pub const TECHO_TIPOS: usize = 0;
 
-/// The ceiling of reads whose default (a literal) is not the factory default.
+// / The ceiling of reads whose default (a literal) is not the factory default.
 pub const TECHO_DEFECTOS: usize = 0;
 
 /// The ceiling of declared sections that are not in the registry of `knobs.rs`.
 pub const TECHO_SIN_REGISTRAR: usize = 0;
 
-/// The getters of the configuration that read a dotted path.
+// / The getters of the configuration that read a dotted path.
 const GETTERS: &[&str] = &[
     "u64_de",
     "f64_de",
@@ -55,10 +55,10 @@ const GETTERS: &[&str] = &[
 
 /// The leaves of the sections of `effective_config.rs`: `(ruta, valor)`.
 ///
-/// MEASURED (2026-12-04): the configuration is ONE function per section
+// / MEASURED (2026-12-04): the configuration is ONE function per section
 /// (`fn seccion_<nombre>() -> Value`), assembled by `por_defecto()`: a single
-/// json! with thousands of keys would blow the recursion limit of the
-/// compiler.  The section of a key is the name of its function.
+// /json! with thousands of keys would blow the recursion limit of the
+// / compiler.  The section of a key is the name of its function.
 fn hojas(raiz: &Path) -> Vec<(String, String)> {
     let ruta = raiz.join("rust-core/src/effective_config.rs");
     let Ok(texto) = fs::read_to_string(&ruta) else {
@@ -133,15 +133,15 @@ fn hojas(raiz: &Path) -> Vec<(String, String)> {
 /// A knob declared with `seccion_knobs!`.
 #[derive(Clone, Debug, Default)]
 pub struct Hoja {
-    /// The dotted path.
+    // / The dotted path.
     pub ruta: String,
-    /// The factory value, as it is written.
+    // / The factory value, as it is written.
     pub valor: String,
     /// The declared type (`u64`, `f64`, `bool`, `str`, `lista`, `mapa`).
     pub tipo: String,
-    /// The lowest value of the range.
+    // / The lowest value of the range.
     pub min: Option<f64>,
-    /// The highest value of the range.
+    // / The highest value of the range.
     pub max: Option<f64>,
     /// Who can write it (`usuario`, `motor`, `ambos`).
     pub autor: String,
@@ -151,8 +151,8 @@ pub struct Hoja {
 
 /// The knobs declared with `seccion_knobs!` (the declarative form).
 ///
-/// MEASURED (2026-12-04): one declaration gives the section, the typed
-/// accessor, the validation and the audit; the gate has to see it.
+// / MEASURED (2026-12-04): one declaration gives the section, the typed
+// / accessor, the validation and the audit; the gate has to see it.
 pub fn declarados(raiz: &Path) -> Vec<Hoja> {
     let ruta = raiz.join("rust-core/src/effective_config.rs");
     let Ok(texto) = fs::read_to_string(&ruta) else {
@@ -203,7 +203,7 @@ pub fn declarados(raiz: &Path) -> Vec<Hoja> {
                 let mut min: Option<f64> = None;
                 let mut max: Option<f64> = None;
                 let mut autor = String::new();
-                // El autor primero: va despues del rango en la declaracion.
+                // Author first: comes after the rank in the statement.
                 if let Some(pos) = valor.find(", por ") {
                     autor = valor[pos + 6..].trim().to_string();
                     valor = valor[..pos].trim().to_string();
@@ -233,14 +233,14 @@ pub fn declarados(raiz: &Path) -> Vec<Hoja> {
     out
 }
 
-/// The knobs that the configuration documents.
+// / The knobs that the configuration documents.
 pub fn documentados(raiz: &Path) -> BTreeSet<String> {
     let mut out: BTreeSet<String> = hojas(raiz).into_iter().map(|(k, _)| k).collect();
     out.extend(declarados(raiz).into_iter().map(|h| h.ruta));
     out
 }
 
-/// The factory value of every documented knob, as it is written.
+// / The factory value of every documented knob, as it is written.
 pub fn fabrica(raiz: &Path) -> BTreeMap<String, String> {
     let mut out: BTreeMap<String, String> = hojas(raiz).into_iter().collect();
     for h in declarados(raiz) {
@@ -249,7 +249,7 @@ pub fn fabrica(raiz: &Path) -> BTreeMap<String, String> {
     out
 }
 
-/// The type of a value as it is written in the configuration.
+// / The type of a value as it is written in the configuration.
 fn tipo_de_valor(valor: &str) -> &'static str {
     if valor == "true" || valor == "false" {
         "bool"
@@ -266,7 +266,7 @@ fn tipo_de_valor(valor: &str) -> &'static str {
     }
 }
 
-/// The type a getter expects.
+// / The type a getter expects.
 fn tipo_del_getter(getter: &str) -> &'static str {
     match getter {
         "u64_de" | "f64_de" => "num",
@@ -278,7 +278,7 @@ fn tipo_del_getter(getter: &str) -> &'static str {
     }
 }
 
-/// Whether the default of the code (a literal) is the default of the factory.
+// / Whether the default of the code (a literal) is the default of the factory.
 fn default_coincide(getter: &str, defecto: &str, fabrica: &str) -> bool {
     if !es_literal(defecto) {
         // A constant or a variable: the gate cannot evaluate it.
@@ -299,7 +299,7 @@ fn default_coincide(getter: &str, defecto: &str, fabrica: &str) -> bool {
     }
 }
 
-/// Whether the text is a literal (a number, a boolean or a string).
+// / Whether the text is a literal (a number, a boolean or a string).
 fn es_literal(texto: &str) -> bool {
     if texto == "true" || texto == "false" {
         return true;
@@ -369,12 +369,12 @@ pub fn lecturas(texto: &str) -> Vec<(String, String, String)> {
     out
 }
 
-/// The dotted paths that the code reads in a text.
+// / The dotted paths that the code reads in a text.
 pub fn leidos_en(texto: &str) -> Vec<String> {
     lecturas(texto).into_iter().map(|(ruta, _, _)| ruta).collect()
 }
 
-/// The knobs that the code reads (and the files that read them).
+// / The knobs that the code reads (and the files that read them).
 pub fn leidos(raiz: &Path) -> BTreeMap<String, BTreeSet<String>> {
     let mut out: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let base = raiz.join("rust-core/src");
@@ -439,7 +439,7 @@ fn lecturas_de_la_raiz(raiz: &Path) -> Vec<(String, String, String, String)> {
     out
 }
 
-/// The knobs that the engine may write, with their safe range: the table of
+// / The knobs that the engine may write, with their safe range: the table of
 /// `validar()` of `effective_config.rs` (`("ruta", min, max)`).
 pub fn rangos(raiz: &Path) -> BTreeMap<String, (u64, u64)> {
     let ruta = raiz.join("rust-core/src/effective_config.rs");
@@ -482,20 +482,20 @@ pub fn rangos(raiz: &Path) -> BTreeMap<String, (u64, u64)> {
     out
 }
 
-/// The constants of the code that could become knobs:
+// / The constants of the code that could become knobs:
 /// `(fichero, linea, nombre, tipo, valor)`.
 ///
-/// MEASURED (2026-12-04, the boss: "a generator of candidates that walks
-/// the constants of the code and proposes knobs, so adding thousands is not
-/// done by hand"): a constant of a number, a boolean or a text in the code
-/// that is not the default of a knob is a candidate.  The tests are skipped
-/// and the ones that are already the default of a knob too.
+// / MEASURED (2026-12-04, the boss: "a generator of candidates that walks
+// / the constants of the code and proposes knobs, so adding thousands is not
+// /done by hand"): a constant of a number, a boolean or a text in the code
+// / that is not the default of a knob is a candidate.  The tests are skipped
+// / and the ones that are already the default of a knob too.
 pub fn candidatos(raiz: &Path) -> Vec<(String, usize, String, String, String)> {
     let lecturas = lecturas_de_la_raiz(raiz);
     candidatos_con(raiz, &lecturas)
 }
 
-/// The same, with the reads already computed (the gate does not scan twice).
+// / The same, with the reads already computed (the gate does not scan twice).
 pub fn candidatos_con(
     raiz: &Path,
     lecturas: &[(String, String, String, String)],
@@ -503,7 +503,7 @@ pub fn candidatos_con(
     let tipos = [
         "u8", "u16", "u32", "u64", "usize", "i32", "i64", "f32", "f64", "bool", "&str",
     ];
-    // Los valores por defecto que ya son un knob.
+    // The default values ​​are already a knob.
     let mut ya_son: BTreeSet<String> = BTreeSet::new();
     for (_, _, d, _) in lecturas {
         if !d.is_empty() {
@@ -569,14 +569,14 @@ pub fn candidatos_con(
     out
 }
 
-/// The documented knobs that nobody reads.
+// / The documented knobs that nobody reads.
 pub fn huerfanos(raiz: &Path) -> Vec<String> {
     let doc = documentados(raiz);
     let lei = leidos(raiz);
     doc.into_iter().filter(|k| !lei.contains_key(k)).collect()
 }
 
-/// A text for JSON.
+// /A text for JSON.
 fn json_texto(s: &str) -> String {
     let mut out = String::from("\"");
     for c in s.chars() {
@@ -780,9 +780,9 @@ pub fn cmd(args: &[String], raiz: &Path) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// The self-test: the gate has to tell a knob that is read from one that is
-/// not, a getter that does not match the type and a default that is not the
-/// one of the factory.
+// / The self-test: the gate has to tell a knob that is read from one that is
+// / not, a getter that does not match the type and a default that is not the
+// /one of the factory.
 pub fn self_test() -> bool {
     let raiz: PathBuf = std::env::temp_dir().join(format!("md-gates-knobs-{}", std::process::id()));
     let _ = fs::remove_dir_all(&raiz);

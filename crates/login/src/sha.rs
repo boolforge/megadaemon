@@ -1,12 +1,12 @@
-//! SHA-256, in this crate, with no dependencies.
+// ! SHA-256, in this crate, with no dependencies.
 //!
-//! WHY: the log of the driver identifies the account and the sessions with a
-//! FINGERPRINT (the first 16 hexadecimal characters of the SHA-256), never
-//! with the value itself.  The crate has to build in seconds and offline, so
+// ! WHY: the log of the driver identifies the account and the sessions with a
+// ! FINGERPRINT (the first 16 hexadecimal characters of the SHA-256), never
+// ! with the value itself.  The crate has to build in seconds and offline, so
 //! it cannot depend on `sha2` or `ring`, and a fingerprint that cannot be
-//! reproduced is worthless: the SHA-256 is here, with its test vectors.
+// ! reproduced is worthless: the SHA-256 is here, with its test vectors.
 
-/// The round constants of the SHA-256.
+// / The round constants of the SHA-256.
 const K: [u32; 64] = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
     0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
@@ -18,12 +18,12 @@ const K: [u32; 64] = [
     0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ];
 
-/// The initial state of the SHA-256.
+// / The initial state of the SHA-256.
 const H0: [u32; 8] = [
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
 ];
 
-/// The SHA-256 of the bytes.
+// /The SHA-256 of the bytes.
 pub fn sha256(datos: &[u8]) -> [u8; 32] {
     let mut mensaje = datos.to_vec();
     let bits = (datos.len() as u64).wrapping_mul(8);
@@ -86,7 +86,7 @@ pub fn sha256(datos: &[u8]) -> [u8; 32] {
     salida
 }
 
-/// The SHA-256 of a text, in hexadecimal.
+// / The SHA-256 of a text, in hexadecimal.
 pub fn sha256_hex(datos: &[u8]) -> String {
     let digest = sha256(datos);
     let mut out = String::with_capacity(64);
@@ -96,10 +96,10 @@ pub fn sha256_hex(datos: &[u8]) -> String {
     out
 }
 
-/// The first 16 hexadecimal characters of the SHA-256 of a text.
+// / The first 16 hexadecimal characters of the SHA-256 of a text.
 ///
-/// This is the FINGERPRINT of a value: it identifies it in the log without
-/// showing it.  It is not a secret and it is not a password.
+// / This is the FINGERPRINT of a value: it identifies it in the log without
+// / showing it.  It is not a secret and it is not a password.
 pub fn sha16(texto: &str) -> String {
     sha256_hex(texto.as_bytes()).chars().take(16).collect()
 }

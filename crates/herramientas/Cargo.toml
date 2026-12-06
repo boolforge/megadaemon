@@ -15,9 +15,9 @@ license = "MIT"
 # first ones that become native.
 #
 # The crate has ZERO external dependencies on purpose:
-#   * it has to build in SECONDS and with the offline flag, in a job that has
-#     no registry cache (the same reason the gates crate has none);
-#   * a tool that the CI runs must not break because a version of a
+# * it has to build in SECONDS and with the offline flag, in a job that has
+# no registry cache (the same reason the gates crate has none);
+# * a tool that the CI runs must not break because a version of a
 #     dependency moved.
 # The JSON parser of the gates crate (zero dependencies) is reused instead of
 # adding a JSON library to the tree.

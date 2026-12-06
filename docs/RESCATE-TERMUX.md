@@ -45,7 +45,7 @@ por qué ser un móvil averiado.
 | 4 | instala lo último | `megadaemon-movil-autocontenido.sh` (1 descarga, 0 red después) y, si falla, `deploy/mdo.sh` (techo 420 s) |
 | 5 | **forense: recuperar + reparar + re-auditar** | `mddoctor todo --apply` (**NATIVO**, crate `megadaemon-forense`) + `mddoctor selftest` |
 | 6 | canales otra vez (túnel + daemon + URL) | `deploy/recover_channels.sh` (techo 240 s) |
-| 7 | **Google Drive**: medir y, si está revocada, renovar | `tools/renovar-drive.sh` |
+| 7 | **Google Drive**: medir y, si está revocada, renovar | `md-drive-oauth` (NATIVO, crate `crates/drive-oauth`) |
 | 8 | **GitHub**: medir el token y plantarlo si vale | `api.github.com/user` |
 | 9 | veredicto (0 OK · 1 avisos · 2 críticos) | — |
 
@@ -238,7 +238,7 @@ Y el contexto físico: `com.agy` 151 MB + `llama-server` 99 MB, `load1` hasta
 | 2.2 guard de carga | `MAX_LOAD=64` en `megadaemon.env` (lo sourcea el watchdog: `tunnel-watchdog.sh:55-57`) |
 | 2.3 CF en la ruta de Termux | `CF=<ruta real>` en `megadaemon.env` |
 | 2.4/2.5 túnel muerto / URL bogus | vacía el `tunnel.url` bogus y `deploy/recover_channels.sh` vuelve a levantar túnel y daemon |
-| 2.6 Drive revocado | lo detecta contra la API real y llama a `tools/renovar-drive.sh` (**verifica el token nuevo ANTES de escribir**) |
+| 2.6 Drive revocado | lo detecta contra la API real y llama a `md-drive-oauth` (**verifica el token nuevo contra la API de Drive ANTES de escribir**) |
 | 2.7 `.gh_token` de 12 B | lo valida contra `api.github.com/user` y sólo lo planta (0600) si responde 200 |
 | 2.8 verificaciones que mienten | el veredicto del script se basa en **preguntar a la API**, no en mirar si el fichero existe |
 
@@ -250,9 +250,10 @@ sitio correcto para estos ajustes.
 
 ## 5. Lo que tiene que hacer el jefe (2 gestos, no más)
 
-1. **Drive**: el script imprime la URL de autorización de Google; se approve en
-   el navegador y se pega el `code`. El fichero bueno **no** se toca hasta que
-   el token nuevo responde (lección del banco `tools/test-renovar-drive.sh`).
+1. **Drive**: el binario `md-drive-oauth` imprime **una** URL de autorización de
+   Google; se approve en el navegador y se pega el `code`. El fichero bueno
+   **no** se toca hasta que el token nuevo responde contra la API de Drive
+   (lección del banco `crates/drive-oauth/tests/banco.rs`).
 2. **GitHub**: un PAT con permiso de escritura en el repo
    (`contents: write` sobre `boolforge/megadaemon`). Se pega cuando lo pida;
    el script lo verifica contra la API antes de plantarlo.

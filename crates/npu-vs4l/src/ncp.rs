@@ -1,29 +1,29 @@
-//! A parser of the compiled graph of the NPU (the NCP blob).
+// ! A parser of the compiled graph of the NPU (the NCP blob).
 //!
-//! The NPU does not run a model: it runs a COMPILED graph, a flat binary
+// ! The NPU does not run a model: it runs a COMPILED graph, a flat binary
 //! that the Samsung compiler (`libsait_npu_compiler.so`) produces.  That
-//! binary is what the driver loads (through the dma-buf of the
+// ! binary is what the driver loads (through the dma-buf of the
 //! `VS4L_VERTEXIOC_S_GRAPH` command) and what the firmware executes.
 //!
-//! The blob starts with a header that describes itself: the magic numbers,
-//! the version, and the offsets of the vectors that describe the tensors
-//! (the feature maps) and their addresses.  Reading that header is the
-//! cheapest way to know what a graph really asks for: how many inputs, how
-//! many outputs, and their shapes.
+// ! The blob starts with a header that describes itself: the magic numbers,
+// ! the version, and the offsets of the vectors that describe the tensors
+// ! (the feature maps) and their addresses.  Reading that header is the
+// ! cheapest way to know what a graph really asks for: how many inputs, how
+// ! many outputs, and their shapes.
 //!
-//! Everything in this module is PURE: it reads a byte slice and returns
-//! structures.  It needs neither the phone nor the driver, so it is unit
-//! tested with a synthetic blob.
+// ! Everything in this module is PURE: it reads a byte slice and returns
+// ! structures.  It needs neither the phone nor the driver, so it is unit
+// ! tested with a synthetic blob.
 
-/// The first magic number of the NCP header.
+// / The first magic number of the NCP header.
 pub const NCP_MAGIC1: u32 = 0x0C0FFEE0;
-/// The second magic number of the NCP header (at its end).
+// / The second magic number of the NCP header (at its end).
 pub const NCP_MAGIC2: u32 = 0xC0DEC0DE;
 
-/// The size of the NCP header, in bytes (37 words).
+// / The size of the NCP header, in bytes (37 words).
 pub const NCP_HEADER_SIZE: usize = 37 * 4;
 
-/// What a memory vector describes.
+// /What a memory vector you describe.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u32)]
 pub enum MemoryType {
@@ -33,9 +33,9 @@ pub enum MemoryType {
     OutFmap = 1,
     /// An intermediate feature map.
     ImFmap = 2,
-    /// The output plane 0.
+    // /The output plane 0.
     OutPix0 = 3,
-    /// The output plane 1.
+    // / The output plan 1.
     OutPix1 = 4,
     /// The output plane 2.
     OutPix2 = 5,
@@ -126,7 +126,7 @@ pub struct NcpHeader {
     pub net_id: u32,
     /// The unique identifier the driver assigns to the session.
     pub unique_id: u32,
-    /// The priority of the request.
+    // / The priority of the request.
     pub priority: u32,
     /// The flags of the request.
     pub flags: u32,
@@ -202,7 +202,7 @@ pub struct AddressVector {
     pub m_addr: u32,
     /// The address on the slave side (the device address).
     pub s_addr: u32,
-    /// The size of the buffer, in bytes.
+    // / The size of the buffer, in bytes.
     pub size: u32,
 }
 

@@ -1,29 +1,29 @@
-//! The STATE of the login automation: what recipes there are and how
-//! far they are verified.
+// ! The STATE of the login automation: what recipes there are and how
+// ! far they are verified.
 
 use crate::recipe::Recipe;
 
-/// What the driver knows about one app.
+// / What the driver knows about one app.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AppState {
-    /// The key of the app.
+    // / The key of the app.
     pub app: String,
-    /// The name of the app.
+    // / The name of the app.
     pub label: String,
-    /// The package of the app on Android (it may be empty: it is NOT
+    // / The package of the app on Android (it may be empty: it is NOT
     /// VERIFIED).
     pub package: String,
-    /// Was the package MEASURED on the phone?
+    // / Was the package MEASURED on the phone?
     pub package_verified: bool,
-    /// Is the recipe verified against the real screen of the phone?
+    // / Is the recipe verified against the real screen of the phone?
     pub verified: bool,
-    /// How many steps the recipe has.
+    // / How many steps the recipe has.
     pub steps: usize,
-    /// What is known about the recipe.
+    // / What is known about the recipe.
     pub note: String,
 }
 
-/// The state of every recipe.
+// / The state of every recipe.
 pub fn state_of_recipes(recipes: &[Recipe]) -> Vec<AppState> {
     recipes
         .iter()
@@ -39,7 +39,7 @@ pub fn state_of_recipes(recipes: &[Recipe]) -> Vec<AppState> {
         .collect()
 }
 
-/// The keys of the apps that have a recipe.
+// / The keys of the apps that have a recipe.
 pub fn apps(recipes: &[Recipe]) -> Vec<String> {
     recipes.iter().map(|r| r.app.clone()).collect()
 }

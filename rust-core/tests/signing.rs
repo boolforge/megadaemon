@@ -4,4 +4,3 @@
 //! aquí directamente con `#[path]`.  En cuanto se añada `pub mod signing;`
 //! a `src/lib.rs`, este arnés puede borrarse sin tocar los tests.
 
-use megadaemon_core::signing;

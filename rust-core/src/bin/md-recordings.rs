@@ -42,7 +42,7 @@
 // => `error[E0432]: unresolved import crate::util_fs` y el binario
 // `md-recordings` no compilaba (build Linux x86_64 y ARM64 en rojo).
 // La copia además se quedaba VIEJA respecto a la librería.
-use megadaemon_core::{call_recorder, drive_client, recordings};
+use megadaemon_core::{call_recorder, recordings};
 
 use recordings::{Informe, Recording, RecordingState};
 use serde_json::{json, Value};

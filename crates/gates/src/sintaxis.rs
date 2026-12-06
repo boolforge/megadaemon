@@ -7,17 +7,17 @@
 //!     release;
 //!   * `rust-core/tests/llm_routing.rs` -> a '<' in the NAME of a test
 //!     => the test binary did not compile => the quality job died.
-//! Compiling the whole crate takes 10 min and eats the RAM of the runner;
-//! rustfmt sees this in SECONDS and without RAM.
+// ! Compiling the whole crate takes 10 min and eats the RAM of the runner;
+// ! rustfmt sees this in SECONDS and without RAM.
 //!
-//! It is not a FORMAT gate: rustfmt only fails here if the file does NOT
+// ! It is not a FORMAT gate: rustfmt only fails here if the file does NOT
 //! PARSE.
 //!
 //! The files of THIRD PARTIES are not analyzed: `artifacts/` holds material
-//! downloaded for analysis (ACPira, acpschema, mcode, goose, Codewhale) plus
+// ! downloaded for analysis (ACPira, acpschema, mcode, goose, Codewhale) plus
 //! the decompiled code of other products: 6.206 foreign `.rs` files, 169 of
-//! them do not parse (they are Rust of other versions): the gate reported 169
-//! errors that were NOT of the repository.
+// ! them do not parse (they are Rust of other versions): the gate reported 169
+// ! errors that were NOT of the repository.
 //!
 //! This module used to be `tools/check-sintaxis.sh` (65 lines).
 
@@ -26,10 +26,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::sync::Mutex;
 
-/// The directories that never hold the code of the crate.
+// / The directories that never hold the code of the crate.
 const EXCLUIDOS: [&str; 3] = ["target", "artifacts", "vendor"];
 
-/// The files of Rust of the repository.
+// /The files of Rust of the repository.
 fn ficheros_rust(raiz: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let mut pila = vec![raiz.to_path_buf()];
@@ -54,7 +54,7 @@ fn ficheros_rust(raiz: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// The gate.
+// / The gate.
 pub fn cmd(_args: &[String], raiz: &Path) -> ExitCode {
     let ficheros = ficheros_rust(raiz);
     let total = ficheros.len();

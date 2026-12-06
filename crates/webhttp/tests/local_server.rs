@@ -82,7 +82,7 @@ fn leer_peticion(stream: &mut TcpStream) -> (String, String) {
 }
 
 /// A POST arrives with its body and its headers, and the answer comes back.
-#[test]
+# [test]
 fn un_post_devuelve_el_cuerpo_y_el_estado() {
     let (url, rx) = servidor(|stream, tx| {
         let (head, body) = leer_peticion(stream);
@@ -119,7 +119,7 @@ fn un_post_devuelve_el_cuerpo_y_el_estado() {
 }
 
 /// A stream of events arrives in pieces and is read event by event.
-#[test]
+# [test]
 fn el_stream_sse_llega_en_trozos_y_se_lee_evento_a_evento() {
     let (url, _rx) = servidor(|stream, _tx| {
         let _ = leer_peticion(stream);
@@ -152,7 +152,7 @@ fn el_stream_sse_llega_en_trozos_y_se_lee_evento_a_evento() {
 }
 
 /// The deadline of a request is respected.
-#[test]
+# [test]
 fn el_tiempo_se_agota() {
     let (url, _rx) = servidor(|stream, _tx| {
         let _ = leer_peticion(stream);
@@ -170,7 +170,7 @@ fn el_tiempo_se_agota() {
 }
 
 /// The cap of the bytes that may be read is respected.
-#[test]
+# [test]
 fn el_tope_de_bytes_se_respeta() {
     let (url, _rx) = servidor(|stream, _tx| {
         let _ = leer_peticion(stream);
@@ -191,7 +191,7 @@ fn el_tope_de_bytes_se_respeta() {
 }
 
 /// A stream that goes over the cap stops and says why.
-#[test]
+# [test]
 fn el_tope_de_bytes_tambien_corta_un_stream() {
     let (url, _rx) = servidor(|stream, _tx| {
         let _ = leer_peticion(stream);
@@ -215,7 +215,7 @@ fn el_tope_de_bytes_tambien_corta_un_stream() {
 }
 
 /// No cookie and no token ever reach an error or a log.
-#[test]
+# [test]
 fn ninguna_credencial_aparece_en_los_errores_ni_en_los_logs() {
     const COOKIE: &str = "sessionKey=VALOR-SECRETO-DE-LA-COOKIE";
     const TOKEN: &str = "VALOR-SECRETO-DEL-TOKEN";
@@ -280,7 +280,7 @@ fn ninguna_credencial_aparece_en_los_errores_ni_en_los_logs() {
 }
 
 /// The range of a request: the bytes that a player asks for.
-#[test]
+# [test]
 fn el_rango_de_la_peticion_se_interpreta() {
     assert_eq!(
         parse_range("bytes=0-1023", 5000),
@@ -333,7 +333,7 @@ fn el_rango_de_la_peticion_se_interpreta() {
 }
 
 /// The fingerprint of a secret is 16 hex digits and it is NOT the secret.
-#[test]
+# [test]
 fn la_huella_de_un_secreto_no_es_el_secreto() {
     let huella = sha16(b"sessionKey=valor");
     assert_eq!(huella.len(), 16);

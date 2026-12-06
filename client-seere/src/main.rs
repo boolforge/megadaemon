@@ -1,12 +1,12 @@
 //! =============================================================================
-//! SEERE (UR-SEAR / SEIR): PRÍNCIPE ALADO, VELOZ & GUAPERAS DE LOS 72 ESPÍRITUS
+// ! SEERE (UR-SEAR / SEIR): WINGED, FAST & HANDSOME PRINCE OF THE 72 SPIRITS
 //! =============================================================================
 //! 100% Native, ultra-fast, zero-overhead, sleek Matrix client for MegaDaemon
 //! Featuring:
-//!   - Direct Zero-Copy SHM Video Monitor (24-bit TrueColor Unicode Half-Blocks)
-//!   - Thermal & Charging Proactive Governor Radar
-//!   - Direct MegaBrain Neural Core Query (127.0.0.1:8080)
-//!   - Universal Asset Extraction Dispatch (PC-8801, MSX2, PC Engine, Sega CD)
+// !   - Direct Zero-Copy SHM Video Monitor (24-bit TrueColor Unicode Half-Blocks)
+// !   - Thermal & Charging Proactive Governor Radar
+// !   - Direct MegaBrain Neural Core Query (127.0.0.1:8080)
+// !   - Universal Asset Extraction Dispatch (PC-8801, MSX2, PC Engine, Sega CD)
 //! =============================================================================
 
 use std::fs::File;
@@ -71,7 +71,7 @@ fn print_seere_banner() {
     print!("{}", MATRIX_RESET);
 }
 
-/// Renders real-time video frame from SHM buffer using 24-bit TrueColor Unicode half-blocks
+// / Renders real-time video frame from SHM buffer using 24-bit TrueColor Unicode half-blocks
 fn render_shm_ascii_monitor() {
     let mut file = match File::open(SHM_PATH) {
         Ok(f) => f,

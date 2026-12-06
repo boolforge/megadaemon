@@ -1,8 +1,8 @@
-//! INTROSPECCIÓN DEL ENTORNO: qué permisos tiene REALMENTE este proceso.
+// ! ENVIRONMENT INTROSPECTION: what permissions this process REALLY has.
 //!
 //! MEASURED: el shell de Android NO tiene `su` fiable, ni `getcap`, ni
 //! `capsh`, ni `ping`, ni `curl`.  Todo esto se lee de `/proc` y `/sys`,
-//! que siempre existen.  Es la respuesta a "¿qué puede hacer este binario
+// ! that always exist.  It is the answer to "what can this binary do
 //! AQUÍ?".
 
 extern crate alloc;
@@ -14,14 +14,14 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-/// Los nombres de las capacidades, EN ORDEN (bit 0 = CHOWN).
+// / The names of the capabilities, IN ORDER (bit 0 = CHOWN).
 ///
-/// MEASURED (en el C): la tabla era un blob CONTIGUO y no un array de
-/// punteros, porque cada puntero costaba una relocalización de 24 B en
+// /MEASURED (in C): the table was a CONTIGUOUS blob and not an array of
+// /pointers, because each pointer cost a 24B relocation in
 /// `.rela.dyn` (el binario tiene que ser pequeño: va al móvil con un
 /// `cat`).  Aquí es un `&[&str]`, que en Rust es un puntero + longitud en
 /// `.rodata` (sin relocalización en Android: el PIE las tiene, pero el
-/// enlazador las resuelve en tiempo de carga sin coste de tamaño).
+// /linker resolves them at load time without size cost).
 const CAP_NOMBRES: [&str; 32] = [
     "CHOWN",
     "DAC_OVERRIDE",
@@ -89,10 +89,10 @@ pub fn status_hex(clave: &str) -> Option<u64> {
 /// El valor hexadecimal de una clave en un TEXTO de `/proc/self/status`.
 ///
 /// MEASURED (2026-12-01): el parser estaba metido dentro de `status_hex`, que
-/// lee el fichero real ⇒ el banco no podía probarlo sin depender de la
-/// plataforma (en el runner del CI, que va en un contenedor SIN
+// / read the real file ⇒ the bank could not prove it without depending on the
+// / platform (in the CI runner, which goes in a container WITHOUT
 /// capacidades, `/proc/self/status` no tiene la línea `CapEff` y el test
-/// fallaba por el ENTORNO, no por el código).
+// / failed because of the ENVIRONMENT, not because of the code).
 pub fn status_hex_de_lineas(texto: &str, clave: &str) -> Option<u64> {
     for linea in texto.lines() {
         if !linea.starts_with(clave) {
@@ -158,7 +158,7 @@ pub fn montajes() -> String {
     )
 }
 
-/// Límites del proceso (ficheros abiertos, pila, memoria).
+// / Process limits (open files, stack, memory).
 pub fn limites() -> String {
     let Some(texto) = util::leer("/proc/self/limits") else {
         return "no se pudo leer /proc/self/limits".to_string();
@@ -180,7 +180,7 @@ pub fn limites() -> String {
     out
 }
 
-/// ¿Este proceso tiene capacidades "casi de root"? (CHOWN + FOWNER).
+// /Does this process have "near-root" capabilities? (CHOWN + FOWNER).
 pub fn es_root_efectivo(cap: u64) -> bool {
     cap & (1u64 << 0) != 0 && cap & (1u64 << 3) != 0
 }
@@ -193,7 +193,7 @@ pub fn identidad() -> (i32, i32, i32) {
 /// Los hallazgos de PERMISOS Y ENTORNO (la función `permisos` del C).
 ///
 /// Los compara el tool MCP `doctor`, la Web UI y los scripts: el ORDEN de
-/// los hallazgos importa (es el orden en que se recogen).
+// / the findings matter (it is the order in which they are collected).
 pub fn permisos(informe: &mut Informe, state_dir: &str) {
     let (euid, uid, _egid) = identidad();
     let v = format!("euid={euid} uid={uid}");
@@ -248,7 +248,7 @@ pub fn permisos(informe: &mut Informe, state_dir: &str) {
         );
     }
 
-    // Herramientas que el entorno puede usar de verdad.
+    // Tools that the environment can really use.
     let herramientas: [(&str, &str, bool); 7] = [
         ("su", "/system/bin/su", true),
         ("magisk", "/sbin/magisk", false),
@@ -299,8 +299,8 @@ pub fn permisos(informe: &mut Informe, state_dir: &str) {
         );
     }
 
-    // INTROSPECCIÓN REAL DEL ENTORNO (todo sale de /proc, sin getcap ni
-    // capsh, que no existen en Android).
+    // REAL INTROSPECTION OF THE ENVIRONMENT (everything comes from /proc, without getcap or
+    // capsh, which do not exist on Android).
     if let Some(cap) = status_hex("CapEff") {
         let caps = capacidades(cap);
         let es_root = es_root_efectivo(cap);
@@ -358,7 +358,7 @@ pub fn hay_linker_android() -> bool {
     .any(|r| util::existe(r))
 }
 
-/// Las herramientas del sistema que se encontrarían en los directorios
+// /The system tools that would be found in the directories
 /// habituales (la lista del modo `entorno`).
 pub fn herramientas_sistema() -> String {
     let herr: [&str; 8] = [

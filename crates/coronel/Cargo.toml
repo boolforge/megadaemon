@@ -5,17 +5,17 @@ edition = "2021"
 description = "El coronel: restaura el sistema entero (diagnostico, parar, limpiar, arrancar, verificar) y deja el informe para el agente."
 license = "MIT"
 
-# POR QUÉ UN CRATE PROPIO
+# WHY A CRATE OF YOUR OWN
 # ----------------------
 # El coronel REUTILIZA el nucleo forense (`megadaemon-forense`, el Rust
 # que sustituyo al `mddoctor` en C), las formas de credencial del gate
 # (`megadaemon-gates`) y las utilidades (`megadaemon-herramientas`): no
-# reimplementa NADA de lo que ya existe.
+# reimplements ANYTHING that already exists.
 #
 # NO vive en `crates/herramientas` porque ese crate tiene CERO dependencias
 # externas y se compila con `--offline` en segundos: si el coronel viviera
 # ahi, el `libc` del forense entraria en ese arbol y se perderia esa
-# propiedad (que el CI mide).
+# property (which IQ measures).
 
 [lib]
 name = "megadaemon_coronel"
@@ -27,11 +27,11 @@ path = "src/bin/md-diagconn4agent.rs"
 
 [dependencies]
 # El nucleo forense (Rust, `no_std`, 5 KB): el diagnostico, el censo de
-# procesos, la parada segura y las reparaciones.
+# processes, safe shutdown and repairs.
 megadaemon-forense = { path = "../forense" }
-# La politica de las formas de credencial (el gate de los secretos).
+# The politics of credential forms (the gate of secrets).
 megadaemon-gates = { path = "../gates" }
-# El sha256, la red y el informe para el agente.
+# The sha256, the network and the report for the agent.
 megadaemon-herramientas = { path = "../herramientas" }
 
 [profile.release]

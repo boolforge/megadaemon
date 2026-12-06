@@ -210,7 +210,7 @@ install_extras() {
     src_dir=$(dirname "$SRC_BIN")
     # `md-clipboard` (portapapeles) y `md-dict` (diccionarios del teclado)
     # son CLIs que se usan directamente en el movil.
-    for b in channel-publish duckdns-updater npu-probe md-lan-listen md-clipboard md-dict; do
+    for b in channel-publish duckdns-updater npu-probe md-lan-listen md-clipboard md-dict md-drive-oauth; do
         [ -f "$src_dir/$b" ] || continue
         if [ "$ON_PHONE" = "1" ]; then
             cp -f "$src_dir/$b" "$PREFIX/$b" 2>/dev/null && chmod 755 "$PREFIX/$b" 2>/dev/null

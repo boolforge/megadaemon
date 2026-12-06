@@ -171,7 +171,7 @@ fn print_human(cmd: &str, v: &Value) {
                             p,
                             if ok { "OK " } else { "MAL" },
                             ms,
-                            &sha.chars().take(16).collect::<String>()
+                            sha.chars().take(16).collect::<String>()
                         );
                     }
                 }

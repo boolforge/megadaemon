@@ -1,37 +1,37 @@
-//! Payload de hooks: **lo que se inyecta** dentro del proceso de la app.
+// ! Hook payload: **what is injected** into the app process.
 //!
-//! Qué hace
+// ! What are you doing
 //! --------
 //! * **SQLite**: intercepta `sqlite3_open_v2`, `sqlite3_prepare_v2` y
 //!   `sqlite3_step` y registra la ruta de la base y la consulta.
 //! * **Red**: intercepta `connect`, `sendto` y `getaddrinfo` y registra
-//!   **host:puerto**.  Esto es lo que **verifica el parche del endpoint**:
-//!   si después de parchear sigue apareciendo
+// !   **host:port**.  This is what **the endpoint patch verifies**:
+// !   If after patching it still appears
 //!   `daily-cloudcode-pa.googleapis.com`, el parche no está aplicado.
 //! * **Ficheros**: intercepta `open`, `openat` y `unlink` y registra ruta y
 //!   acción.
 //!
-//! Todo va a un **NDJSON** (una línea por evento) con las credenciales
-//! **redactadas** con la misma política que el shim del daemon
+// ! Everything goes to **NDJSON** (one line per event) with the credentials
+// ! **written** with the same policy as the daemon shim
 //! (`megadaemon-redact`).
 //!
-//! Por qué hay que **parchear el GOT** y no basta con exportar el símbolo
+// ! Why you have to **patch the GOT** and it is not enough to export the symbol
 //! -----------------------------------------------------------------------
-//! En Android el enlazador resuelve los símbolos **al cargar** la librería
-//! (enlace inmediato): cuando el payload entra, las llamadas de la app ya
+// ! On Android the linker resolves the symbols **when loading** the library
+// ! (immediate link): when the payload comes in, the app calls are already
 //! apuntan a la implementación original ⇒ exportar `sqlite3_prepare_v2` no
-//! cambiaría nada.  Lo que sí funciona es **reescribir la ranura del GOT** de
-//! cada módulo que importa ese símbolo: a partir de ahí, todas las llamadas
-//! de ese módulo pasan por nuestro hook.
+// ! I would change nothing.  What does work is to **rewrite the GOT slot**
+// ! each module that imports that symbol: from there, all calls
+// ! from that module they pass through our hook.
 //!
-//! El payload **no modifica los datos**: sólo lee y registra.  Y está hecho
-//! para que un fallo suyo **no tumbe** la app:
+// ! The payload **does not modify the data**: it only reads and records.  And it's done
+// ! so that a mistake of yours **does not bring down** the app:
 //!
-//! * todas las llamadas al sistema que usa el propio payload van por
+// ! * all system calls used by the payload itself go through
 //!   `syscall()` directo (nunca por el PLT) ⇒ no se auto-intercepta;
 //! * el constructor va envuelto en `catch_unwind`;
-//! * si un símbolo no se puede resolver, ese gancho **no se instala**;
-//! * si una ranura del GOT no se puede parchear, se salta y se sigue.
+// ! * if a symbol cannot be resolved, that hook is **not installed**;
+// ! * If a GOT slot cannot be patched, it is skipped and continued.
 //!
 //! Compilación: `cargo build --release --target aarch64-linux-android`
 //! (el CI lo hace; ver `.github/workflows/build.yml`).
@@ -43,15 +43,15 @@ mod sys;
 use libc::{c_char, c_int, c_void, size_t, sockaddr, socklen_t};
 use std::sync::OnceLock;
 
-// Los alias de firma viven en la FRONTERA (es donde se resuelve el puntero a
-// función): aquí sólo se usan.
+// Signature aliases live on the BORDER (it's where the pointer to
+// function): here they are only used.
 use sys::{
     FnConnect, FnGetaddrinfo, FnOpen, FnOpenat, FnSendto, FnSqliteOpenV2, FnSqlitePrepareV2,
     FnSqliteStep, FnUnlink,
 };
 
 // ========================================================================= //
-// Originales (dlsym)
+// Originals (dlsym)
 // ========================================================================= //
 
 /// Las implementaciones originales (resueltas con `dlsym`).
@@ -72,8 +72,8 @@ static ORIGINALES: OnceLock<Originales> = OnceLock::new();
 
 fn originales() -> &'static Originales {
     ORIGINALES.get_or_init(|| {
-        // Las direcciones de nuestros ganchos: sirven para no resolverlos a
-        // nosotros mismos.
+        // The addresses of our hooks: they serve to avoid solving them
+        // ourselves.
         let p_prepare: FnSqlitePrepareV2 = sqlite3_prepare_v2;
         let p_step: FnSqliteStep = sqlite3_step;
         let p_open_v2: FnSqliteOpenV2 = sqlite3_open_v2;
@@ -105,7 +105,7 @@ fn originales() -> &'static Originales {
 // Utilidades
 // ========================================================================= //
 
-/// Recorta un detalle para que el NDJSON no crezca sin límite.
+// / Trim a detail so that the NDJSON does not grow without limit.
 fn recortar(s: &str, max: usize) -> String {
     if s.chars().count() <= max {
         return s.to_string();
@@ -115,7 +115,7 @@ fn recortar(s: &str, max: usize) -> String {
     out
 }
 
-/// ¿Es una ruta "interna" que no interesa observar?
+// / Is it an "internal" route that is not interesting to observe?
 fn ruta_interna(ruta: &str) -> bool {
     const INTERNAS: &[&str] = &[
         "/proc/",
@@ -139,7 +139,7 @@ fn describir_sockaddr(addr: *const sockaddr, len: socklen_t) -> String {
 }
 
 // ========================================================================= //
-// Ganchos
+// Hooks
 // ========================================================================= //
 
 /// `sqlite3_open_v2`: ruta de la base de datos.
@@ -216,7 +216,7 @@ pub extern "C" fn sendto(
 }
 
 /// `getaddrinfo`: el **nombre** que la app resuelve.  Es el gancho que
-/// verifica el parche del endpoint.
+// /check endpoint patch.
 #[no_mangle]
 pub extern "C" fn getaddrinfo(
     node: *const c_char,
@@ -251,17 +251,17 @@ pub extern "C" fn getaddrinfo(
 /// (`unsafe extern "C" fn(*const i8, i32, ...) -> i32`) ⇒ definirlo con
 /// `#[no_mangle]` (o con `#[export_name]`) y otra firma da el error del
 /// compilador *"invalid definition of the runtime `open` symbol used by the
-/// standard library"*, y con la firma variádica exacta Rust **no deja leer**
+// / standard library"*, and with the exact Rust variadic signature **does not allow reading**
 /// el argumento `mode` (el modo con el que se crea el fichero) ⇒ el gancho
-/// no podría reenviar la llamada.
+// / could not forward the call.
 ///
-/// **Qué se pierde**: los módulos que se carguen **después** del payload no
+// / **What is lost**: modules that are loaded **after** the payload are not
 /// enlazan su `open` con el gancho (los que ya estaban cargados **sí**: el
-/// parche del GOT les reescribe la ranura, que es el mecanismo principal y
-/// el único que funciona en Android, como explica el módulo).
+// / GOT patch rewrites the slot, which is the main mechanism and
+// / the only one that works on Android, as the module explains).
 /// El resto de los ganchos (`sqlite3_*`, `connect`, `sendto`, `getaddrinfo`,
 /// `openat`, `unlink`) **sí** se exportan, porque sus firmas coinciden con
-/// las de la std y no hay conflicto.
+// / those of the std and there is no conflict.
 pub extern "C" fn hook_open(path: *const c_char, flags: c_int, mode: libc::c_uint) -> c_int {
     if let Some(p) = sys::leer_cstr(path, 1024) {
         if !ruta_interna(&p) {
@@ -308,10 +308,10 @@ pub extern "C" fn unlink(path: *const c_char) -> c_int {
 }
 
 // ========================================================================= //
-// Instalación (parcheo del GOT)
+// Installation (GOT patch)
 // ========================================================================= //
 
-/// Una zona de memoria del proceso actual.
+// / A memory area of ​​the current process.
 struct Zona {
     inicio: u64,
     fin: u64,
@@ -359,7 +359,7 @@ fn zonas_propio() -> Vec<Zona> {
     out
 }
 
-/// Bias de carga de una librería (dirección de su primer segmento).
+// / Load bias of a library (address of its first segment).
 fn bias_de(zonas: &[Zona], ruta: &str) -> u64 {
     let mut mejor: Option<u64> = None;
     for z in zonas {
@@ -375,9 +375,9 @@ fn bias_de(zonas: &[Zona], ruta: &str) -> u64 {
     mejor.unwrap_or(0)
 }
 
-/// Dirección de nuestro gancho para un nombre de símbolo (si lo tenemos).
+// / Address of our hook for a symbol name (if we have one).
 fn destino_de(nombre: &str) -> Option<u64> {
-    // MEDIDO (2026-12-01): los alias de firma son los de la FRONTERA y son
+    // MEASURED (2026-12-01): the signature aliases are those of the FRONTERA and are
     // SEGUROS (`extern "C" fn`, no `unsafe extern "C" fn`): la ABI en C es
     // idéntica, pero así el gancho no necesita bloques `unsafe`.
     let p: Option<*const ()> = match nombre {
@@ -437,7 +437,7 @@ fn escribir_ranura(zonas: &[Zona], addr: u64, valor: u64) -> bool {
     };
     // MEDIDO (2026-12-01): el `mprotect` y la escritura en la ranura del GOT
     // viven en la FRONTERA ([`sys::escribir_ranura`]); aquí sólo se decide
-    // si hay que cambiar la protección de la página.
+    // if the page protection needs to be changed.
     sys::escribir_ranura(
         pagina,
         addr,
@@ -446,10 +446,10 @@ fn escribir_ranura(zonas: &[Zona], addr: u64, valor: u64) -> bool {
     )
 }
 
-/// Instala los ganchos parcheando el GOT de los módulos cargados.
+// /Install hooks by patching the GOT of the loaded modules.
 fn parchear_got() -> (usize, usize) {
     let zonas = zonas_propio();
-    // Rutas únicas de librerías (con su bias).
+    // Unique bookstore routes (with their bias).
     let mut vistas: Vec<(String, u64)> = Vec::new();
     for z in &zonas {
         if z.ruta.is_empty() || !z.ruta.starts_with('/') {
@@ -486,7 +486,7 @@ fn parchear_got() -> (usize, usize) {
     (parcheadas, modulos)
 }
 
-/// Punto de entrada: instala los ganchos.
+// / Entry point: install the hooks.
 ///
 /// Se puede llamar a mano (`dlsym("megadaemon_hooks_init")`) y además se
 /// llama **automáticamente** al cargar la librería (`.init_array`).
@@ -531,14 +531,14 @@ pub extern "C" fn megadaemon_hooks_init() {
 
 /// Constructor: se ejecuta al hacer `dlopen` de la librería.
 #[used]
-#[link_section = ".init_array"]
+# [link_section=".init_array"]
 static CONSTRUCTOR: extern "C" fn() = megadaemon_hooks_init;
 
-#[cfg(test)]
+# [cfg(test)]
 mod pruebas {
     use super::*;
 
-    #[test]
+    # [test]
     fn los_nueve_ganchos_estan_declarados() {
         for n in [
             "sqlite3_open_v2",
@@ -556,14 +556,14 @@ mod pruebas {
         assert!(destino_de("no_existe").is_none());
     }
 
-    #[test]
+    # [test]
     fn las_rutas_internas_se_ignoran() {
         assert!(ruta_interna("/proc/self/maps"));
         assert!(ruta_interna("/system/build.prop"));
         assert!(!ruta_interna("/data/data/com.agy.app/files/sesiones.db"));
     }
 
-    #[test]
+    # [test]
     fn recorta_los_detalles_largos() {
         let s = "a".repeat(500);
         let r = recortar(&s, 10);

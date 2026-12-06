@@ -121,9 +121,7 @@ impl LlmTransport for MockTransport {
         if self
             .caidas
             .lock()
-            .unwrap()
-            .iter()
-            .any(|e| *e == req.endpoint)
+            .unwrap().contains(&req.endpoint)
         {
             return Err(ProviderError::Transport {
                 provider: req.model.clone(),

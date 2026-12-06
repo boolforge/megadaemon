@@ -1,27 +1,27 @@
-//! The gates of MegaDaemon, as a LIBRARY.
+// ! The gates of MegaDaemon, as a LIBRARY.
 //!
 //! WHY A SEPARATE CRATE (and not a module of `rust-core`)
 //! -------------------------------------------------------
-//! The gates run BEFORE the big crate compiles: they are the thing that
-//! catches the mistakes in seconds instead of 20 minutes later.  So they live
-//! in their own crate with NO dependencies: it builds in seconds, it needs no
-//! network and it cannot break because a dependency of the daemon changed.
+// ! The gates run BEFORE the big crate compiles: they are the thing that
+// ! catches the mistakes in seconds instead of 20 minutes later.  So they live
+// ! in their own crate with NO dependencies: it builds in seconds, it needs no
+// ! network and it cannot break because a dependency of the daemon changed.
 //!
 //! USAGE
 //! -----
-//!     md-gates lang [--catalogo] [--informa] [--lang en] [--fichero X]
-//!                   [--idioma-bloquea]
+// !     md-gates lang [--catalog] [--informs] [--lang en] [--file
+// !                   [--language-blocks]
 //!
 //! WHAT `lang` CHECKS
 //! ------------------
-//! 1. **CJK / Hangul / Cyrillic** in the sources: they have no place in a
-//!    Latin interface (MEASURED 2026-11-27: the UI of the boss showed
-//!    Chinese characters inside a Spanish sentence).
-//! 2. **Mojibake**: UTF-8 read as Latin-1 (the accented characters come out
-//!    as two strange glyphs): broken text.
-//! 3. **The language of the comments**: they go to the language of the
-//!    project.  The detection is a PROFILE (a list of words), so a new
-//!    language is a new profile and not a new "if spanish" in the code.
+// ! 1. **CJK / Hangul / Cyrillic** in the sources: they have no place in a
+// !    Latin interface (MEASURED 2026-11-27: the UI of the boss showed
+// !    Chinese characters inside a Spanish sentence).
+// ! 2. **Mojibake**: UTF-8 read as Latin-1 (the accented characters come out
+// !    as two strange glyphs): broken text.
+// ! 3. **The language of the comments**: they go to the language of the
+// !    project.  The detection is a PROFILE (a list of words), so a new
+// !    language is a new profile and not a new "if spanish" in the code.
 //! 4. **The i18n catalogs**: the same keys and the same `{...}` placeholders.
 //! 5. **The keys the code uses** exist in `i18n/en.json`.
 
@@ -55,7 +55,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-/// A finding of the gate.
+// / A finding of the gate.
 struct Hallazgo {
     fichero: String,
     linea: usize,
@@ -174,7 +174,7 @@ fn trunc(s: &str, n: usize) -> String {
     out
 }
 
-/// The files the gate walks.
+// / The files the gate walks.
 fn patrones_fichero(p: &Path) -> bool {
     let s = p.to_string_lossy();
     let Some(ext) = p.extension().and_then(|x| x.to_str()) else {
@@ -189,7 +189,7 @@ fn patrones_fichero(p: &Path) -> bool {
     matches!(ext, "rs" | "py" | "sh" | "html" | "js" | "css" | "md")
 }
 
-/// Walks the repository and returns the files to check.
+// / Walks the repository and returns the files to check.
 fn recorrer(raiz: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let mut pila = vec![raiz.to_path_buf()];
@@ -232,8 +232,8 @@ fn recorrer(raiz: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// The files that may contain CJK / mojibake (the fixtures of the detectors,
-/// the RE tooling that works with CJK strings and the documents that name
+// / The files that may contain CJK / mojibake (the fixtures of the detectors,
+// / the RE tooling that works with CJK strings and the documents that name
 /// foreign projects).
 ///
 /// The list is EXPLICIT and justified: `crates/gates/cjk-allowlist.txt`.
@@ -263,11 +263,11 @@ fn cargar_excepciones_cjk(raiz: &Path) -> BTreeSet<String> {
 /// The inventory of a tree (`state` by default) and its rules.
 ///
 /// MEASURED (2026-12-01): the `state/` of the repo is the RUNTIME OUTPUT of
-/// the daemon committed to git (the board, the journals, the grammars, the
-/// registries).  That grows the repo on every run, produces merge conflicts
-/// that nobody can resolve (a SQLite file) and puts the place where the
-/// credentials live in the history.  The inventory says what is there and the
-/// rules say what has to be true.
+// / the daemon committed to git (the board, the journals, the grammars, the
+// /registries).  That grows the repo on every run, produces merge conflicts
+// / that nobody can resolve (a SQLite file) and puts the place where the
+// / credentials live in the history.  The inventory says what is there and the
+// /rules say what has to be true.
 fn cmd_estado(args: &[String]) -> ExitCode {
     let raiz = raiz_repo();
     let arbol = args.first().map(|s| s.as_str()).unwrap_or("state");
@@ -395,12 +395,12 @@ fn cmd_lang(args: &[String]) -> ExitCode {
     };
 
     // 2) CJK / mojibake: what the old gate did (and what has to keep being
-    //    done in ANY language).
+    // done in ANY language).
     //
-    //    There are files where those characters ARE the work (the fixtures
-    //    of the detectors, the RE tooling that studies CJK strings, the
-    //    documents that name foreign projects): they are in the allowlist,
-    //    one by one, with a reason.
+    // There are files where those characters ARE the work (the fixtures
+    // of the detectors, the RE tooling that studies CJK strings, the
+    // documents that name foreign projects): they are in the allowlist,
+    // one by one, with a reason.
     let excepciones = cargar_excepciones_cjk(&raiz);
     let mut n_ficheros = 0usize;
     for f in &objetivos {
@@ -430,7 +430,7 @@ fn cmd_lang(args: &[String]) -> ExitCode {
             }
         }
         // MEASURED (2026-12-04, the boss): "convert ALL to American
-        // English".  The gate only knew Spanish, so a British spelling
+        // English". The gate only knew Spanish, so a British spelling
         // passed as English and the repository ended up with two Englishes.
         for (n, br, us) in lang::britanismos(&txt) {
             hallazgos.push(Hallazgo {
@@ -444,9 +444,9 @@ fn cmd_lang(args: &[String]) -> ExitCode {
 
     // 3) The language of the COMMENTS must be the language of the project.
     //
-    //    The comments go to the language of the code; the texts the boss
-    //    reads (strings) are product and are localized with the i18n
-    //    catalog, not with the gate.
+    // The comments go to the language of the code; the texts the boss
+    // reads (strings) are product and are localized with the i18n
+    // catalog, not with the gate.
     let mut n_comentarios = 0usize;
     for f in &objetivos {
         let ext = f.extension().and_then(|x| x.to_str()).unwrap_or("");
@@ -497,7 +497,7 @@ fn cmd_lang(args: &[String]) -> ExitCode {
     // language findings are a WARNING with the count published: the
     // migration advances in batches and the progress has to be visible.  The
     // CJK/mojibake findings (corrupted text) and the catalogs BLOCK, because
-    // those are already clean.
+    // Those are already clean.
     // MEASURED (2026-12-04): the Spanish comments AND the British spellings
     // are a WARNING with a RATCHET (the migration cannot go back, but a
     // batch that is still pending does not break the build); the CJK and
@@ -510,7 +510,7 @@ fn cmd_lang(args: &[String]) -> ExitCode {
         .collect();
     let avisos = hallazgos.len() - graves.len();
     // MEASURED (2026-12-04, the boss): the gate printed the FIRST 100 findings
-    // and said "and N more": with 22 000 findings that hid everything that
+    // and said "and N more": with 22,000 findings that hid everything that
     // was not in the first hundred files.  Now it prints ALL of them (the
     // log is the record) and, before, a summary by crate so the migration can
     // be planned.
@@ -554,7 +554,7 @@ fn cmd_lang(args: &[String]) -> ExitCode {
     if solo_informa {
         return ExitCode::SUCCESS;
     }
-    // MEASURED (2026-12-04, the boss): "improve massively the gate".  A gate
+    // MEASURED (2026-12-04, the boss): "improve massively the gate".  a gate
     // that only counts does not force anything: the count has to be a
     // RATCHET.  The ceilings live in `tools/idioma-techo.txt` and can only
     // go DOWN: going above one is an ERROR (the migration cannot go back).
@@ -598,7 +598,7 @@ fn cmd_lang(args: &[String]) -> ExitCode {
     ExitCode::from(1)
 }
 
-/// The group of a path: the crate or the area it belongs to.
+// / The group of a path: the crate or the area it belongs to.
 fn grupo_de(fichero: &str) -> String {
     let partes: Vec<&str> = fichero.split('/').collect();
     match partes.as_slice() {
@@ -613,8 +613,8 @@ fn grupo_de(fichero: &str) -> String {
 /// The ratchet of the language: the ceilings of `tools/idioma-techo.txt`.
 ///
 /// Returns `(subidas, bajar)`: the classes that went OVER their ceiling (an
-/// error) and the ones that went under (a warning: the ceiling has to go
-/// down with them).
+// / error) and the ones that went under (a warning: the ceiling has to go
+// / down with them).
 fn comprobar_ratchet_idioma(
     raiz: &Path,
     por_clase: &BTreeMap<&str, usize>,
@@ -641,7 +641,7 @@ fn comprobar_ratchet_idioma(
     Some((subidas, bajar))
 }
 
-/// Validates the i18n catalogs: the same keys as the base and the same
+// / Validates the i18n catalogs: the same keys as the base and the same
 /// placeholders.
 fn validar_catalogos(raiz: &Path) -> ExitCode {
     let dir = raiz.join("i18n");
@@ -735,10 +735,10 @@ fn validar_catalogos(raiz: &Path) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// The i18n keys that the code uses have to exist in the base catalog.
+// / The i18n keys that the code uses have to exist in the base catalog.
 ///
 /// Without this, a `t("routes.get.api.v2.nuevo")` with a typo becomes the key
-/// itself on screen (the text never shows) and nobody notices.
+// / itself on screen (the text never shows) and nobody notices.
 fn validar_claves_usadas(raiz: &Path, cat_base: &lang::Catalogo) -> usize {
     let mut errores = 0usize;
     let mut n_claves = 0usize;

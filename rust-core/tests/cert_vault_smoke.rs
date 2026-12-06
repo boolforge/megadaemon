@@ -9,10 +9,6 @@
 //! `tests/argon2_smoke.rs`): `cert_vault` sólo depende de `crate::argon2` y
 //! `crate::aegis` de la biblioteca.
 
-use megadaemon_core::aegis;
-use megadaemon_core::argon2;
-use megadaemon_core::backup_vault;
-use megadaemon_core::cert_vault;
 
 use megadaemon_core::cert_vault::*;
 use std::fs;
@@ -183,7 +179,7 @@ fn el_fichero_en_disco_no_contiene_la_clave_en_claro() {
 
     // El material de la clave NO puede aparecer en ningún fichero de la bóveda.
     let mut offenders: Vec<String> = Vec::new();
-    for entry in walk(&v.root()) {
+    for entry in walk(v.root()) {
         let data = fs::read(&entry).unwrap();
         if data
             .windows(CLAVE_SINTETICA.len())
@@ -210,7 +206,7 @@ fn el_fichero_en_disco_no_contiene_la_clave_en_claro() {
         0o600,
         "la clave cifrada va con 0600"
     );
-    assert_eq!(mode_of(&v.root()) & 0o777, 0o700, "la bóveda va con 0700");
+    assert_eq!(mode_of(v.root()) & 0o777, 0o700, "la bóveda va con 0700");
 
     let _ = fs::remove_dir_all(&dir);
 }
@@ -515,7 +511,7 @@ fn la_sincronizacion_replica_claves_exportables_solo_con_confirm() {
     assert_eq!(report.manifest_digest, manifest_origen.digest);
 
     // Y en el disco del destino tampoco hay material en claro.
-    for entry in walk(&v2.root()) {
+    for entry in walk(v2.root()) {
         let data = fs::read(&entry).unwrap();
         assert!(
             !data
@@ -548,7 +544,7 @@ fn la_sincronizacion_es_idempotente() {
     // Segunda vez: nada cambia (ni entradas ni ficheros de material).
     // El log de auditoría **sí** crece: es append-only y deja traza de la
     // segunda sincronización (eso es lo que se quiere).
-    let before: Vec<(std::path::PathBuf, Vec<u8>)> = walk(&v2.root())
+    let before: Vec<(std::path::PathBuf, Vec<u8>)> = walk(v2.root())
         .into_iter()
         .filter(|p| p.file_name().map(|n| n != "audit.log").unwrap_or(false))
         .map(|p| {
@@ -564,7 +560,7 @@ fn la_sincronizacion_es_idempotente() {
     );
     assert_eq!(r2.unchanged, 2, "las dos entradas ya estaban");
 
-    let after: Vec<(std::path::PathBuf, Vec<u8>)> = walk(&v2.root())
+    let after: Vec<(std::path::PathBuf, Vec<u8>)> = walk(v2.root())
         .into_iter()
         .filter(|p| p.file_name().map(|n| n != "audit.log").unwrap_or(false))
         .map(|p| {

@@ -1,20 +1,20 @@
-//! The quality check of MegaDaemon, as a binary.
+// ! The quality check of MegaDaemon, as a binary.
 //!
-//! WHY A CRATE OF ITS OWN
+// ! WHY A CRATE OF ITS OWN
 //! -----------------------
 //! The quality job of the CI was a SHELL orchestration: a `cargo fmt`, a
 //! `cargo clippy`, two test banks, a shell script that ran the whole suite
 //! (`tools/ci-suite.sh`) and four gates of the repository.  A shell
-//! orchestration is invisible to the editor, cannot be called by a tool and
-//! rots: the gate that said "the suite failed but the binary could not be
+// ! orchestration is invisible to the editor, cannot be called by a tool and
+// ! rots: the gate that said "the suite failed but the binary could not be
 //! identified" (MEASURED 2026-11-22) was a bug of a `sed` and a `grep` in
-//! a script that only ran in the CI.
+// ! a script that only ran in the CI.
 //!
-//! This crate is that orchestration, in Rust, with ONE verdict and ONE exit
-//! code.  It does NOT depend on the daemon, and the daemon does not depend
-//! on it either: it is a tool of the repository, not a part of the product.
+// ! This crate is that orchestration, in Rust, with ONE verdict and ONE exit
+// ! code.  It does NOT depend on the daemon, and the daemon does not depend
+// ! on it either: it is a tool of the repository, not a part of the product.
 //!
-//! WHAT IT RUNS (the same checks, the same order, the same blocking)
+// ! WHAT IT RUNS (the same checks, the same order, the same blocking)
 //! --------------------------------------------------------------
 //! 1. `cargo fmt --check` (rust-core)             -> it does NOT block
 //! 2. `cargo clippy --release --all-targets`       -> it does NOT block
@@ -26,16 +26,16 @@
 //! 8. the harness policy gate (`harness_policy`)  -> it blocks
 //! 9. the gates: `higiene`, `yaml`, `lang`, `estado` -> they block
 //!
-//! NO NETWORK AND NO DEPENDENCIES: the crate builds in seconds with the
-//! registry cache of the runner, and it works on a checkout where
+// ! NO NETWORK AND NO DEPENDENCIES: the crate builds in seconds with the
+// ! registry cache of the runner, and it works on a checkout where
 //! `rust-core` has never been compiled.
 //!
-//! THE GATES
+// ! THE GATES
 //! ---------
-//! The gates are NOT a dependency of this crate and they are NOT copied
+// ! The gates are NOT a dependency of this crate and they are NOT copied
 //! here: the binary `md-gates` is invoked exactly as the CI invokes it
-//! today.  One implementation, one set of checks, no second version to
-//! keep in sync.
+// ! today.  One implementation, one set of checks, no second version to
+// ! keep in sync.
 
 pub mod cargo_log;
 pub mod check;
@@ -49,26 +49,26 @@ pub mod verdict;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-/// What the binary was asked to do.
+// / What the binary was asked to do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Comando {
-    /// The whole quality check (the default).
+    // / The whole quality check (the default).
     Todo,
     /// Only the suite of `rust-core` (what `tools/ci-suite.sh` runs).
     Suite,
-    /// Print the steps and their commands, without running anything.
+    // / Print the steps and their commands, without running anything.
     Pasos,
 }
 
-/// The options of the run.
+// / The options of the run.
 #[derive(Debug, Clone)]
 pub struct Opciones {
     pub comando: Comando,
-    /// The root of the repository (the default: the current directory, upwards).
+    // / The root of the repository (the default: the current directory, upwards).
     pub repo: Option<PathBuf>,
-    /// Stop at the first blocking failure (the default: the shell stopped too).
+    // / Stop at the first blocking failure (the default: the shell stopped too).
     pub fail_fast: bool,
-    /// The suite runs in the release profile (the default in the CI).
+    // / The suite runs in the release profile (the default in the CI).
     pub release: bool,
     /// The directory of cargo of the suite (the default: `rust-core`).
     pub cargo_dir: Option<PathBuf>,
@@ -89,7 +89,7 @@ impl Default for Opciones {
 /// The root of the repository: it walks up until it finds `.git`.
 ///
 /// The same rule as the gates (`MEGADAEMON_REPO` first, then the parent
-/// directories), so both tools agree about what the repository is.
+// / directories), so both tools agree about what the repository is.
 pub fn raiz_repo() -> PathBuf {
     if let Ok(dir) = std::env::var("MEGADAEMON_REPO") {
         let p = PathBuf::from(dir);
@@ -110,7 +110,7 @@ pub fn raiz_repo() -> PathBuf {
     std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
 }
 
-/// The entry point of the binary.
+// / The entry point of the binary.
 pub fn main_como_binario(args: &[String]) -> ExitCode {
     let mut opciones = Opciones::default();
     // CI_RELEASE=0 asks for the debug profile (the release profile takes

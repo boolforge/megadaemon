@@ -107,7 +107,7 @@ fn la_proporcion_imprimible_se_mide() {
 
 #[test]
 fn el_bloque_se_corta_y_se_declara() {
-    let mut datos = vec![0u8; 5000];
+    let datos = vec![0u8; 5000];
     let o = DetectOptions {
         max_bytes: 1024,
         ..opts()

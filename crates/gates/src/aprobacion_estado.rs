@@ -1,7 +1,7 @@
-//! El ESTADO de una peticion de permiso: que se pide, como queda y quien la
-//! resuelve.
+// ! The STATUS of a permit request: what is requested, how it is and by whom
+// ! resolve.
 //!
-//! # ORIGEN (puerto directo, Apache-2.0)
+// ! # SOURCE (direct port, Apache-2.0)
 //!
 //! | upstream | fichero | simbolo |
 //! |---|---|---|
@@ -9,54 +9,54 @@
 //!
 //! La atribucion esta en `docs/PORTES-TANDA6-LICENCIAS.md`.
 //!
-//! # QUE SE TRASPLANTA (la idea, no el fichero)
+// ! # THAT IS TRANSPLANT (the idea, not the file)
 //!
-//! 1. Una peticion encolada dice QUE se pide (comando, cambio de fichero,
-//!    herramienta, cambio de modo o pregunta) y COMO está (el unico estado no
+// ! 1. A queued request says WHAT is requested (command, file change,
+// !    tool, mode change or question) and AS is (the only state does not
 //!    final es `pendiente`).
-//! 2. Hay dos preguntas distintas que se parecen y no son lo mismo:
+// ! 2. There are two different questions that are similar and are not the same:
 //!    * `permitida` / `denegada` / `aplazada` / `rechazada` son DECISIONES
-//!      sobre una PERMISION;
+// !      about a PERMISSION;
 //!    * `respondida` es la RESPUESTA a una PREGUNTA del agente.
 //!      Por eso `validar` rechaza "permitir una pregunta" y "responder un
-//!      comando": son estados que no se pueden mixingar.
+// !      command": these are states that cannot be mixed.
 //! 3. `es_final` = el agente ya sabe como queda (no espera). `necesita_usuario`
-//!    = todavia hay que mirar la cola (pendientes y aplazadas).
-//! 4. Una peticion CADUCA a los 15 minutos: quien no contesto, caduca.
+// !    = you still have to look at the queue (pending and postponed).
+// ! 4. A request EXPIRES after 15 minutes: whoever does not answer, expires.
 //! 5. `aplazada` es la peticion critica de una tarea desatendida: al agente se
 //!    le dice `no` de inmediato y la decision se guarda para el usuario.
 //!
-//! # ADAPTACIONES (por que no es una copia)
+// ! # ADAPTATIONS (because it is not a copy)
 //!
 //! * `time::OffsetDateTime` -> epoch en segundos (`i64`): el daemon no depende
 //!   del crate `time`.
 //! * El macro `string_enum!` del upstream (y su conversor a texto) se
 //!   reimplementa con `as_str` / `desde_str` a mano.
 //! * `Error` del upstream -> `String` con el motivo: este crate no tiene
-//!   dependencias y el llamante decide que hacer con el error.
+// !   dependencies and the caller decides what to do with the error.
 
 use std::time::Duration;
 
-/// Cuanto espera una peticion antes de caducar (15 minutos).
+// / How long a request waits before expiring (15 minutes).
 pub const TIEMPO_LIMITE: Duration = Duration::from_secs(15 * 60);
 
-/// Que se pide al usuario.
+// / What is requested of the user.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TipoAprobacion {
-    /// Ejecutar un comando.
+    // /Execute a command.
     Comando,
-    /// Cambiar un fichero.
+    // / Change a file.
     CambioFichero,
-    /// Usar otra herramienta.
+    // / Use another tool.
     Herramienta,
-    /// Cambiar el modo de permisos de la sesion.
+    // / Change the session permissions mode.
     CambioModo,
-    /// Responder a una pregunta del agente.
+    // / Answer a question from the agent.
     Pregunta,
 }
 
 impl TipoAprobacion {
-    /// Todos los tipos, en orden.
+    // / All types, in order.
     pub const ALL: [TipoAprobacion; 5] = [
         TipoAprobacion::Comando,
         TipoAprobacion::CambioFichero,
@@ -66,7 +66,7 @@ impl TipoAprobacion {
     ];
 
     /// El nombre en el almacen (`command`, `file_change`, ...).
-    #[must_use]
+    # [must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Comando => "command",
@@ -78,7 +78,7 @@ impl TipoAprobacion {
     }
 
     /// El tipo por su nombre; `None` si no se conoce.
-    #[must_use]
+    # [must_use]
     pub fn desde_str(s: &str) -> Option<Self> {
         match s {
             "command" => Some(Self::Comando),
@@ -91,31 +91,31 @@ impl TipoAprobacion {
     }
 }
 
-/// Como queda una peticion encolada.
+// / How does a queued request look like?
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum EstadoAprobacion {
-    /// Esperando una decision.
+    // / Waiting for a decision.
     Pendiente,
-    /// Permiso concedido.
+    // / Permission granted.
     Permitida,
-    /// Permiso denegado.
+    // / Permission denied.
     Denegada,
-    /// La pregunta tiene respuesta.
+    // / The question has an answer.
     Respondida,
-    /// Nadie contesto a tiempo: un permiso se deniega, una pregunta se queda sin
-    /// nadie.
+    // / Nobody answered in time: a permit is denied, a question is left without
+    // / nobody.
     Caducada,
-    /// El agente dejo de esperar (su turno acabo, la tarea se cancelo).
+    // / The agent stopped waiting (his shift ended, the task was canceled).
     Retirada,
-    /// Peticion critica de una tarea desatendida: se le dice que no al agente y
-    /// se guarda para el usuario.
+    // / Critical request for an unattended task: the agent is told no and
+    // / is saved for the user.
     Aplazada,
-    /// El usuario rechazo una peticion aplazada.
+    // / The user rejected a deferred request.
     Rechazada,
 }
 
 impl EstadoAprobacion {
-    /// Todos los estados, en orden.
+    // / All states, in order.
     pub const ALL: [EstadoAprobacion; 8] = [
         EstadoAprobacion::Pendiente,
         EstadoAprobacion::Permitida,
@@ -128,7 +128,7 @@ impl EstadoAprobacion {
     ];
 
     /// El nombre en el almacen (`pending`, `allowed`, ...).
-    #[must_use]
+    # [must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Pendiente => "pending",
@@ -143,7 +143,7 @@ impl EstadoAprobacion {
     }
 
     /// El estado por su nombre; `None` si no se conoce.
-    #[must_use]
+    # [must_use]
     pub fn desde_str(s: &str) -> Option<Self> {
         match s {
             "pending" => Some(Self::Pendiente),
@@ -159,36 +159,36 @@ impl EstadoAprobacion {
     }
 
     /// Si el agente ya sabe como queda: solo `pendiente` deja en el aire.
-    #[must_use]
+    # [must_use]
     pub const fn es_final(self) -> bool {
         !matches!(self, Self::Pendiente)
     }
 
-    /// Si el usuario todavia tiene que mirarla (pendientes y aplazadas).
-    #[must_use]
+    // / If the user still has to look at it (pending and postponed).
+    # [must_use]
     pub const fn necesita_usuario(self) -> bool {
         matches!(self, Self::Pendiente | Self::Aplazada)
     }
 }
 
-/// Quien zanjó la peticion.
+// / Who settled the petition.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DecididoPor {
-    /// Una persona, por la interfaz o por la linea de ordenes.
+    // / A person, through the interface or through the command line.
     Usuario,
-    /// Caduco el tiempo.
+    // / Time expires.
     Tiempo,
-    /// El daemon: un reinicio, una cancelacion o un turno que acabo.
+    // / The daemon: a restart, a cancellation or a shift that ended.
     Daemon,
-    /// Las clases de riesgo del modo desatendido, mientras el usuario no estaba.
+    // / The risk classes of the unattended mode, while the user was away.
     SinSupervision,
-    /// El agente supervisor, que decide antes que el usuario.
+    // / The supervising agent, who decides before the user.
     Supervisor,
 }
 
 impl DecididoPor {
-    /// El nombre en el almacen.
-    #[must_use]
+    // / The name in the store.
+    # [must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Usuario => "user",
@@ -200,22 +200,22 @@ impl DecididoPor {
     }
 }
 
-/// Como se zanja una peticion pendiente.
+// / How to settle a pending petition.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Decision {
-    /// El estado final.
+    // / The final state.
     pub estado: EstadoAprobacion,
-    /// La respuesta del usuario, o el mensaje al agente.
+    // / The user's response, or the message to the agent.
     pub respuesta: Option<String>,
-    /// Quien decidio.
+    // / Who decided.
     pub decidido_por: DecididoPor,
 }
 
 impl Decision {
     /// Comprueba que esta decision puede zanjar una peticion de `tipo`.
     ///
-    /// Devuelve el motivo del rechazo (texto), no un error tipado: el crate
-    /// no tiene dependencias y el llamante decide que hacer.
+    // / Returns the reason for rejection (text), not a typed error: the crate
+    // / has no dependencies and the caller decides what to do.
     pub fn validar(&self, tipo: TipoAprobacion) -> Result<(), String> {
         match self.estado {
             EstadoAprobacion::Permitida
@@ -252,53 +252,53 @@ impl Decision {
     }
 }
 
-/// Una peticion encolada.
+// / A queued request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Aprobacion {
-    /// Su id en el almacen (lo teclea el usuario).
+    // / Its id in the store (typed by the user).
     pub id: i64,
-    /// La tarea que la pidio.
+    // / The task that asked for it.
     pub tarea: String,
-    /// El agente que la pidio.
+    // / The agent who requested it.
     pub agente: String,
-    /// Que se pide.
+    // / What is requested.
     pub tipo: TipoAprobacion,
-    /// Como esta.
+    // / How are you doing.
     pub estado: EstadoAprobacion,
     /// La herramienta en vocabulario del editor (`Bash`, `Edit`, ...).
     pub herramienta: Option<String>,
-    /// La linea que decide una persona: el comando, las rutas, la pregunta.
+    // / The line that a person decides: the command, the routes, the question.
     pub resumen: String,
-    /// Las respuestas sugeridas de una pregunta.
+    // / Suggested answers to a question.
     pub opciones: Vec<String>,
-    /// La respuesta del usuario, o su mensaje al agente.
+    // / The user's response, or their message to the agent.
     pub respuesta: Option<String>,
-    /// Quien la zanjo.
+    // / Who settled it.
     pub decidido_por: Option<DecididoPor>,
-    /// Cuando se encolo (epoch, segundos).
+    // / When glued (epoch, seconds).
     pub creado_en: i64,
-    /// Cuando caduca (epoch, segundos).
+    // / When expires (epoch, seconds).
     pub expira_en: i64,
-    /// Cuando se zanjo (epoch, segundos).
+    // / When it was settled (epoch, seconds).
     pub decidido_en: Option<i64>,
 }
 
 impl Aprobacion {
     /// Si la peticion ha caducado en `ahora` (y sigue sin decidirse).
-    #[must_use]
+    # [must_use]
     pub fn ha_caducado(&self, ahora: i64) -> bool {
         self.estado == EstadoAprobacion::Pendiente && ahora >= self.expira_en
     }
 
-    /// Que pasaria si nadie contesta: un permiso se deniega y una pregunta se
-    /// queda sin nadie (no se "permite" por omision).
-    #[must_use]
+    // / What would happen if no one answers: a permit is denied and a question is asked
+    // / is left with no one (not "allowed" by default).
+    # [must_use]
     pub fn al_caducar(&self) -> EstadoAprobacion {
         EstadoAprobacion::Caducada
     }
 
-    /// Aplica una decision: devuelve la peticion ya actualizada, o el motivo
-    /// del rechazo.
+    // / Apply a decision: return the request already updated, or the reason
+    // / of rejection.
     pub fn decidir(&mut self, decision: Decision, ahora: i64) -> Result<(), String> {
         decision.validar(self.tipo)?;
         self.estado = decision.estado;
@@ -309,7 +309,7 @@ impl Aprobacion {
     }
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
@@ -331,7 +331,7 @@ mod tests {
         }
     }
 
-    #[test]
+    # [test]
     fn solo_pendiente_no_es_final_y_pendiente_y_aplazada_necesitan_usuario() {
         assert!(!EstadoAprobacion::Pendiente.es_final());
         assert!(EstadoAprobacion::Permitida.es_final());
@@ -341,7 +341,7 @@ mod tests {
         assert!(!EstadoAprobacion::Denegada.necesita_usuario());
     }
 
-    #[test]
+    # [test]
     fn una_pregunta_se_responde_y_un_comando_se_aprueba() {
         let comando = Decision {
             estado: EstadoAprobacion::Permitida,
@@ -355,12 +355,12 @@ mod tests {
             decidido_por: DecididoPor::Usuario,
         };
         assert!(pregunta.validar(TipoAprobacion::Pregunta).is_ok());
-        // Mixingar los dos estados NO se puede.
+        // Mixing the two states is NOT possible.
         assert!(pregunta.validar(TipoAprobacion::Comando).is_err());
         assert!(comando.validar(TipoAprobacion::Pregunta).is_err());
     }
 
-    #[test]
+    # [test]
     fn responder_sin_texto_no_es_responder() {
         let vacia = Decision {
             estado: EstadoAprobacion::Respondida,
@@ -376,7 +376,7 @@ mod tests {
         assert!(sin_texto.validar(TipoAprobacion::Pregunta).is_err());
     }
 
-    #[test]
+    # [test]
     fn pendiente_no_es_una_decision() {
         let d = Decision {
             estado: EstadoAprobacion::Pendiente,
@@ -386,13 +386,13 @@ mod tests {
         assert!(d.validar(TipoAprobacion::Comando).is_err());
     }
 
-    #[test]
+    # [test]
     fn la_peticion_caduca_a_los_quince_minutos() {
         let p = peticion();
         assert!(!p.ha_caducado(p.expira_en - 1));
         assert!(p.ha_caducado(p.expira_en));
         assert_eq!(p.al_caducar(), EstadoAprobacion::Caducada);
-        // Una peticion ya decidida no caduca.
+        // A request already decided does not expire.
         let mut decidida = p.clone();
         let d = Decision {
             estado: EstadoAprobacion::Permitida,
@@ -406,7 +406,7 @@ mod tests {
         assert_eq!(decidida.decidido_en, Some(1_100));
     }
 
-    #[test]
+    # [test]
     fn una_decision_invalida_no_cambia_la_peticion() {
         let mut p = peticion();
         let mala = Decision {
@@ -419,7 +419,7 @@ mod tests {
         assert_eq!(p.decidido_en, None);
     }
 
-    #[test]
+    # [test]
     fn los_nombres_de_tipos_y_estados_van_y_vuelven() {
         for t in TipoAprobacion::ALL {
             assert_eq!(TipoAprobacion::desde_str(t.as_str()), Some(t));

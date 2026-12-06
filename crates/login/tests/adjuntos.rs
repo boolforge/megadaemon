@@ -1,4 +1,4 @@
-//! The attachments of the conversations: the extraction and the manifest.
+// ! The attachments of the conversations: the extraction and the manifest.
 
 use megadaemon_login::adjuntos::{attachments_of_export, manifest, manifest_jsonl, with_bytes};
 
@@ -36,7 +36,7 @@ const EXPORT: &str = r#"{
   }
 }"#;
 
-#[test]
+# [test]
 fn the_export_gives_the_attachments_of_both_parties() {
     let adjuntos = attachments_of_export(EXPORT);
     assert_eq!(adjuntos.len(), 2);
@@ -48,7 +48,7 @@ fn the_export_gives_the_attachments_of_both_parties() {
     assert_eq!(adjuntos[1].from, "user", "the owner sent it");
 }
 
-#[test]
+# [test]
 fn the_bytes_come_with_their_hash_and_their_text() {
     let mut adjuntos = attachments_of_export(EXPORT);
     with_bytes(&mut adjuntos[0], b"%PDF-1.4 the report");
@@ -58,7 +58,7 @@ fn the_bytes_come_with_their_hash_and_their_text() {
     assert_eq!(adjuntos[0].text, "%PDF-1.4 the report");
 }
 
-#[test]
+# [test]
 fn the_manifest_is_for_an_llm_and_says_who_and_which_account() {
     let mut adjuntos = attachments_of_export(EXPORT);
     for a in adjuntos.iter_mut() {
@@ -78,7 +78,7 @@ fn the_manifest_is_for_an_llm_and_says_who_and_which_account() {
     assert!(jsonl.contains("\"from\":\"peer\""));
 }
 
-#[test]
+# [test]
 fn a_broken_export_gives_no_attachments() {
     assert!(attachments_of_export("not json").is_empty());
     assert!(attachments_of_export("{}").is_empty());

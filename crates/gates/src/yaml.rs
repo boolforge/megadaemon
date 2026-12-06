@@ -1,27 +1,27 @@
-//! The linter of the GitHub Actions workflows, in Rust (no dependencies).
+// ! The linter of the GitHub Actions workflows, in Rust (no dependencies).
 //!
-//! WHY IT EXISTS
+// ! WHY IT EXISTS
 //! -------------
 //! A `name:` or a `run:` with ": " WITHOUT quotes makes GitHub **reject the
 //! WHOLE workflow**: the run appears as `failure` with **0 jobs**, and the
-//! symptom is confused with "the tests are red" or "the repository is
-//! broken".  MEASURED in this repository: 6 h without publishing the ARM64
-//! binary while the agents believed they were deploying well.
+// ! symptom is confused with "the tests are red" or "the repository is
+// ! broken". MEASURED in this repository: 6 h without publishing the ARM64
+// ! binary while the agents believed they were deploying well.
 //!
 //! Besides, a `run: |` whose content is less indented than its key breaks the
-//! file in the next line, and GitHub reports it as "You have an error in your
-//! yaml syntax on line N" (the real detail is only in the HTML of the run).
+// ! file in the next line, and GitHub reports it as "You have an error in your
+// ! yaml syntax on line N" (the real detail is only in the HTML of the run).
 //!
-//! WHAT IT CHECKS (the subset of YAML that a workflow needs)
+// ! WHAT IT CHECKS (the subset of YAML that a workflow needs)
 //! ----------------------------------------------------------
-//! 1. Tabs (YAML does not admit them for indentation).
+// ! 1. Tabs (YAML does not support them for indentation).
 //! 2. A scalar with ": " without quotes in the keys `name:`/`run:`/`uses:`/
 //!    `env:`/`if:`/`shell:`/`working-directory:`.
 //! 3. The content of a literal block (`|`) or folded (`>`) less indented than
-//!    its key (it breaks the YAML from there).
+// !    its key (it breaks the YAML from there).
 //! 4. `steps:`/`jobs:` with a content that is not a list.
 //!
-//! Exit code: 0 if everything is fine, 1 if there are errors.
+// ! Exit code: 0 if everything is fine, 1 if there are errors.
 //!
 //! This module used to be `tools/yaml_lint.py` (183 lines) + its test bank
 //! `tools/test_yaml_lint.py` (101 lines).
@@ -30,7 +30,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-/// The keys whose value is a scalar and may carry ": " inside.
+// / The keys whose value is a scalar and may carry ": " inside.
 const CLAVES_ESCALAR: [&str; 23] = [
     "name",
     "run",
@@ -57,13 +57,13 @@ const CLAVES_ESCALAR: [&str; 23] = [
     "components",
 ];
 
-/// A key of a mapping: the key and what comes after the colon.
+// / A key of a mapping: the key and what you come after the colon.
 struct Clave<'a> {
     clave: &'a str,
     resto: &'a str,
 }
 
-/// The key of a line, if the line is one.
+// / The key of a line, if the line is one.
 fn clave_de(linea: &str) -> Option<Clave<'_>> {
     let mut t = linea.trim_start();
     if let Some(r) = t.strip_prefix('-') {
@@ -109,7 +109,7 @@ fn es_item(linea: &str) -> bool {
     }
 }
 
-/// Is the value a quoted scalar?
+// / Is the value a quoted scalar?
 fn citado(texto: &str) -> bool {
     let t = texto.trim_end();
     if t.len() < 2 {
@@ -119,7 +119,7 @@ fn citado(texto: &str) -> bool {
     (c == '\'' || c == '"') && t.ends_with(c)
 }
 
-/// The errors of a workflow: (line, message).
+// / The errors of a workflow: (line, message).
 pub fn lint(texto: &str) -> Vec<(usize, String)> {
     let mut errores: Vec<(usize, String)> = Vec::new();
     // The stack of frames: (indentation, path of keys).
@@ -142,7 +142,7 @@ pub fn lint(texto: &str) -> Vec<(usize, String)> {
         if let Some(min) = en_bloque {
             if !recortado.is_empty() && indent < min {
                 // A comment is not content: the parsers ignore it, so a
-                // dedented comment CLOSES the block but does not break the
+                // dedented comment CLOSE the block but does not break the
                 // workflow.
                 if recortado.starts_with('#') {
                     en_bloque = None;
@@ -244,7 +244,7 @@ fn bloque(resto: &str) -> bool {
     ok
 }
 
-/// A map with a String key and a usize value.
+// / A map with a String key and a usize value.
 struct BTreeMapStr {
     dentro: std::collections::BTreeMap<Vec<String>, usize>,
 }
@@ -311,7 +311,7 @@ pub fn cmd(args: &[String], _raiz: &std::path::Path) -> ExitCode {
     }
 }
 
-/// The self-test: a gate that always passes is a broken gate.
+// / The self-test: a gate that always passes is a broken gate.
 pub fn self_test() -> bool {
     // 1) A scalar with ": " without quotes is caught.
     let malo = "jobs:\n  a:\n    steps:\n      - name: hola: que tal\n";

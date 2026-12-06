@@ -1,18 +1,18 @@
-//! Lector **ELF64 mínimo** (sin dependencias) para el payload de hooks.
+// ! **ELF64 minimum** reader (no dependencies) for the hook payload.
 //!
-//! Para que el payload **realmente** intercepte, no basta con exportar el
-//! símbolo: en Android el enlazador resuelve los símbolos **al cargar**
-//! (enlace inmediato) ⇒ las llamadas que ya estaban resueltas seguirían
-//! yendo a la implementación original.  La forma correcta de interponer en un
-//! proceso vivo es **parchear la ranura del GOT** de cada módulo que importa
+// ! For the payload to **really** intercept, it is not enough to export the
+// ! symbol: on Android the linker resolves symbols **on load**
+// ! (immediate link) ⇒ calls that were already resolved would continue
+// ! going to the original implementation.  The correct way to file in a
+// ! live process is to **patch the GOT slot** of each module it imports
 //! el símbolo.
 //!
 //! Para eso hace falta leer la tabla de relocaciones (`RELA`) y la tabla de
-//! símbolos dinámicos de cada librería cargada.  Aquí se hace con un lector
-//! propio: el payload no puede depender del crate del daemon (es enorme) ni
+// ! dynamic symbols of each loaded library.  Here it is done with a reader
+// ! own: the payload cannot depend on the daemon crate (it is huge) nor
 //! de `goblin` (pesado para una lib que se inyecta en una app).
 //!
-//! Formato (ELF64, little-endian, el de arm64 y x86_64):
+// ! Format (ELF64, little-endian, arm64 and x86_64):
 //! * `PT_DYNAMIC` ⇒ `DT_SYMTAB`, `DT_STRTAB`, `DT_SYMENT`, `DT_HASH` /
 //!   `DT_GNU_HASH` (para saber cuántos símbolos hay), `DT_RELA`/`DT_RELASZ`
 //!   y `DT_JMPREL`/`DT_PLTRELSZ` (las relocaciones).
@@ -24,11 +24,11 @@
 /// Una relocación de una tabla `RELA`.
 #[derive(Debug, Clone)]
 pub struct Relocacion {
-    /// Offset de la ranura (GOT) dentro de la librería.
+    // / Slot offset (GOT) within the library.
     pub offset: u64,
     /// Tipo de relocación (`R_*_JUMP_SLOT`, `R_*_GLOB_DAT`, ...).
     pub tipo: u32,
-    /// Nombre del símbolo importado (vacío si no se pudo leer).
+    // / Name of the imported symbol (empty if it could not be read).
     pub nombre: String,
 }
 
@@ -39,7 +39,7 @@ pub struct Elf {
     strtab: usize,
     syment: usize,
     n_simbolos: usize,
-    /// Tablas de relocaciones: (offset, tamaño en bytes).
+    // / Relocation tables: (offset, size in bytes).
     relas: Vec<(usize, usize)>,
 }
 
@@ -67,13 +67,13 @@ fn rd_u64(d: &[u8], off: usize) -> Option<u64> {
 }
 
 impl Elf {
-    /// Parsea una librería ELF64 dinámica de disco.
+    // / Parse a dynamic disk ELF64 library.
     pub fn cargar(ruta: &str) -> Result<Elf, String> {
         let datos = std::fs::read(ruta).map_err(|e| format!("no se puede leer {}: {}", ruta, e))?;
         Self::parsear(datos).map_err(|e| format!("{}: {}", ruta, e))
     }
 
-    /// Parsea una imagen ELF64 dinámica ya en memoria.
+    // / Parse a dynamic ELF64 image already in memory.
     pub fn parsear(datos: Vec<u8>) -> Result<Elf, String> {
         if datos.len() < 64 || &datos[0..4] != b"\x7fELF" {
             return Err("no es un ELF".to_string());
@@ -117,14 +117,14 @@ impl Elf {
             None
         };
 
-        // Tabla dinámica.
+        // Dynamic table.
         let mut dt_symtab: Option<u64> = None;
         let mut dt_strtab: Option<u64> = None;
         let mut dt_syment: u64 = 24;
         let mut dt_hash: Option<u64> = None;
         let mut dt_gnu_hash: Option<u64> = None;
-        // Los tamaños (DT_RELASZ, DT_PLTRELSZ) pueden venir ANTES o DESPUES
-        // de su tabla: se guardan aparte y se combinan al final.
+        // Sizes (DT_RELASZ, DT_PLTRELSZ) can come BEFORE or AFTER
+        // from your table: they are saved separately and combined at the end.
         let mut dt_rela_v: Option<u64> = None;
         let mut dt_relasz: u64 = 0;
         let mut dt_jmprel_v: Option<u64> = None;
@@ -155,8 +155,8 @@ impl Elf {
         let symtab = vaddr_a_offset(symtab_v).ok_or_else(|| "DT_SYMTAB fuera de PT_LOAD".to_string())?;
         let strtab = vaddr_a_offset(strtab_v).ok_or_else(|| "DT_STRTAB fuera de PT_LOAD".to_string())?;
 
-        // Número de símbolos: DT_HASH.nchain o el final de la cadena de
-        // DT_GNU_HASH (que es lo que usa el cargador de Android).
+        // Number of symbols: DT_HASH.nchain or the end of the chain
+        // DT_GNU_HASH (which is what the Android loader uses).
         let n_simbolos = if let Some(h) = dt_hash {
             let ho = vaddr_a_offset(h).unwrap_or(0);
             rd_u32(&datos, ho + 4).unwrap_or(0) as usize
@@ -169,7 +169,7 @@ impl Elf {
             return Err("no se puede saber el número de símbolos (sin DT_HASH/DT_GNU_HASH)".to_string());
         }
 
-        // Tablas de relocaciones (RELA y JMPREL).
+        // Relocation tables (RELA and JMPREL).
         let mut relas: Vec<(usize, usize)> = Vec::new();
         for (vaddr, tam) in [(dt_rela_v, dt_relasz), (dt_jmprel_v, dt_pltrelsz)] {
             if let (Some(v), t) = (vaddr, tam) {
@@ -191,7 +191,7 @@ impl Elf {
         })
     }
 
-    /// Número de símbolos de la tabla dinámica.
+    // / Number of symbols in the dynamic table.
     fn nchain_gnu_hash(datos: &[u8], off: usize) -> Option<usize> {
         let nbuckets = rd_u32(datos, off)? as usize;
         let symoffset = rd_u32(datos, off + 4)? as usize;
@@ -262,7 +262,7 @@ impl Elf {
         None
     }
 
-    /// Todas las relocaciones con su nombre de símbolo.
+    // / All relocations with their symbol name.
     pub fn relocaciones(&self) -> Vec<Relocacion> {
         let mut out = Vec::new();
         for (off, tam) in &self.relas {

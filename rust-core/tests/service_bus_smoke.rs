@@ -8,7 +8,7 @@
 //!   cd rust-core && cargo test --test service_bus_smoke
 
 use megadaemon_core::service_bus::{
-    antigravity_bridge_config, bridge_with_key, bus_from_runtime, catalog_from_providers_json,
+    antigravity_bridge_config, bridge_with_key, bus_from_runtime,
     entry_from_json, merge_bridge_config, seed_antigravity_client, Budget, CostEstimate, Health,
     Prober, SelectionPolicy, ServiceBus, ServiceEntry, ServiceKind, TaskType, TcpProber,
     UnknownProber,

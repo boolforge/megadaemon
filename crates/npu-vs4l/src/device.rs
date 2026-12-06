@@ -2,12 +2,12 @@
 //!
 //! The node is a character device with the `exynos-npu` driver.  On the
 //! phone of this project it is mode 0644 and owned by `system:system`, so
-//! an unprivileged app can open it (that is a security finding of its own,
+// ! an unprivileged app can open it (that is a security finding of its own,
 //! documented in `docs/ANDROID_EXYNOS2100_FINDINGS.md` §1.4).
 //!
 //! The client here is deliberately thin: it encodes the ABI of `abi` and
-//! nothing else.  Every call returns the raw result of the driver, so a
-//! caller can tell an emergency recovery from a bad parameter.
+// ! nothing else.  Every call returns the raw result of the driver, so a
+// ! caller can tell an emergency recovery from a bad parameter.
 
 use std::fs::OpenOptions;
 use std::io;
@@ -19,19 +19,19 @@ use crate::abi::{
     Vs4lParamList, Vs4lProfiler, Vs4lSchedParam,
 };
 
-/// The default node of the NPU of the Exynos 2100.
+// / The default node of the NPU of the Exynos 2100.
 pub const DEFAULT_NODE: &str = "/dev/vertex10";
 
-/// The answer of the driver to a probe of a command.
+// / The answer of the driver to a probe of a command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProbeOutcome {
-    /// The driver answered with the size of the payload it expects.
+    // / The driver answered with the size of the payload it expects.
     Size(u32),
-    /// The driver refused the command with this errno.
+    // / The driver refused the command with this errno.
     Refused(i32),
 }
 
-/// An open handle of the NPU node.
+// / An open handle of the NPU node.
 #[derive(Debug)]
 pub struct NpuDevice {
     fd: OwnedFd,
@@ -39,7 +39,7 @@ pub struct NpuDevice {
 }
 
 impl NpuDevice {
-    /// Opens the NPU node.
+    // / Opens the NPU node.
     pub fn open(node: &str) -> io::Result<Self> {
         let file = OpenOptions::new().read(true).write(true).open(node)?;
         Ok(Self {
@@ -48,17 +48,17 @@ impl NpuDevice {
         })
     }
 
-    /// Opens the default node of this SoC.
+    // / Opens the default node of this SoC.
     pub fn open_default() -> io::Result<Self> {
         Self::open(DEFAULT_NODE)
     }
 
-    /// The path of the node.
+    // / The path of the node.
     pub fn node(&self) -> &str {
         &self.node
     }
 
-    /// The raw descriptor.
+    // /The raw descriptor.
     pub fn as_raw_fd(&self) -> std::os::fd::RawFd {
         self.fd.as_raw_fd()
     }
@@ -67,12 +67,12 @@ impl NpuDevice {
         crate::sys::ioctl(self.fd.as_raw_fd(), code, arg)
     }
 
-    /// Asks the driver what a command expects, WITHOUT sending a payload.
+    // / Asks the driver what a command expects, WITHOUT sending a payload.
     ///
-    /// This is the probe MEASURED on the phone: with a null argument the
-    /// driver answers with the size of the structure it would copy.  A
-    /// command that does not exist answers EINVAL.  It is the cheapest way
-    /// to know what this kernel supports, and it needs no root.
+    // / This is the probe MEASURED on the phone: with a null argument the
+    // / driver answers with the size of the structure it would copy.  TO
+    // /command that does not exist answers EINVAL.  It is the cheapest way
+    // / to know what this kernel supports, and it needs no root.
     pub fn probe(&self, command: &CommandInfo) -> ProbeOutcome {
         match self.ioctl(command.code, ptr::null_mut()) {
             Ok(size) if size >= 0 => ProbeOutcome::Size(size as u32),
@@ -81,7 +81,7 @@ impl NpuDevice {
         }
     }
 
-    /// Probes every command of the ABI.
+    // / Probes every command of the ABI.
     pub fn probe_all(&self) -> Vec<(CommandInfo, ProbeOutcome)> {
         abi::VS4L_COMMANDS
             .iter()
@@ -200,10 +200,10 @@ impl NpuDevice {
 
 /// Builds the `Vs4lGraph` that loads a compiled graph.
 ///
-/// The Exynos 2100 does NOT take the description of the tensors in this
+// / The Exynos 2100 does NOT take the description of the tensors in this
 /// structure: `addr` points to a `DrvUsrShare`, and the driver copies it
 /// from the user space, fills `id` with the unique id of the session,
-/// copies it back and maps the dma-buf of the NCP blob.
+// / copies it back and maps the dma-buf of the NCP blob.
 pub fn graph_request(share: &DrvUsrShare) -> Vs4lGraph {
     Vs4lGraph {
         id: 0,

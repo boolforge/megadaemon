@@ -1,7 +1,7 @@
-//! The harness gate: a test harness may not COPY a module of the library.
+// ! The harness gate: a test harness may not COPY a module of the library.
 //!
 //! MEASURED (2026-11-28, CI runs 46080915315 and 46103456920): `main` was
-//! RED since 2026-11-21 because of this:
+// ! RED since 2026-11-21 because of this:
 //!
 //!     error[E0433]: cannot find `apk_inventory` in the crate root
 //!       --> src/app_intel.rs:2738
@@ -11,17 +11,17 @@
 //! module.  Inside a harness, `crate::` is the root of the HARNESS, not the
 //! library ⇒ a copied module that uses `crate::` does not resolve and **the
 //! test target does not compile** ⇒ `cargo test` dies with rc=101 without
-//! running a single test.
+// ! running a single test.
 //!
 //! The repository has the guard (`tests/declared_modules.rs`), but it could
-//! not be RUN: the target that contained it was exactly the one that did not
-//! compile.  This gate does the same check in SECONDS, without compiling, so
-//! the error is seen before spending 15-20 min of CI.
+// ! not be RUN: the target that contained it was exactly the one that did not
+// ! compile.  This gate does the same check in SECONDS, without compiling, so
+// ! the error is seen before spending 15-20 min of CI.
 //!
 //! The rule: a harness (a file of `rust-core/tests/`) may not include with
 //! `#[path = "../src/x.rs"]` a module that uses `crate::`.  The right way is
 //! `use megadaemon_core::<modulo>;` (the module lives in the library and its
-//! tests run in the suite of the library).
+// ! tests run in the suite of the library).
 //!
 //! This module used to be `tools/check-arnes.py` (92 lines).
 
@@ -29,10 +29,10 @@ use std::fs;
 use std::path::Path;
 use std::process::ExitCode;
 
-/// The prefix of a copied module.
+// /The prefix of a copied module.
 const PRE: &str = "#[path = \"../src/";
 
-/// The gate.
+// / The gate.
 pub fn cmd(_args: &[String], raiz: &Path) -> ExitCode {
     let tests = raiz.join("rust-core").join("tests");
     let src = raiz.join("rust-core").join("src");

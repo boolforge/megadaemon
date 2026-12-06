@@ -292,7 +292,7 @@ pub fn chat_completions(body: &Value) -> Result<Value, GatewayError> {
 ///
 /// v16: el gateway se testea sin red (mismo formato, otro vault).
 /// The tools the CHAT offers the model (in OpenAI format), from the daemon's
-/// own catalogue: the ones that let it act (plan and run an objective,
+/// own catalog: the ones that let it act (plan and run an objective,
 /// delegate, read the state, look at the queue and the conversations).
 ///
 /// MEASURED (2026-12-04): passing all 209 was impossible for the context of

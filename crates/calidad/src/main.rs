@@ -1,7 +1,7 @@
 //! The thin binary of the crate `megadaemon-calidad`.
 //!
-//! The whole logic lives in the library (so the tests can use it and the
-//! daemon could call it in process, the same way it calls the gates).
+// ! The whole logic lives in the library (so the tests can use it and the
+// ! daemon could call it in process, the same way it calls the gates).
 
 use std::process::ExitCode;
 

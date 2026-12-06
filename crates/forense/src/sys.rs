@@ -1,35 +1,35 @@
 //! `sys` — LA FRONTERA DE `unsafe`.
 //!
-//! POR QUÉ ESTE MÓDULO EXISTE
+// ! WHY THIS MODULE EXISTS
 //! --------------------------
 //! El binario forense se compila con `no_std` (MEASURED 2026-11-30: 5.464 B
 //! con `no_std`+`alloc` frente a 281.928 B con `std`; el gate del CI es de
 //! 100 KB ⇒ con `std` no cabe).  Eso deja fuera `std::fs`, `std::io` y
 //! `std::time`, así que hay que hablar con la libc.
 //!
-//! LA REGLA DEL PROYECTO
+// ! THE PROJECT RULE
 //! ---------------------
 //! **Todo el `unsafe` del crate vive aquí y en ningún otro sitio.**  La API
 //! de este módulo es 100 % segura: quien la usa no puede equivocarse.
 //! Cada función pública declara sus invariantes en un bloque `unsafe`
-//! acotado y justificado.
+// ! limited and justified.
 //!
 //! MEASURED (2026-11-30): el `unsafe` bajó de **35 bloques repartidos por 8
 //! ficheros** a **15 bloques en UN fichero** (`sys.rs`) + 2 en `main.rs`
-//! (el asignador global y el gestor de pánicos, que Rust exige).
+// ! (the global dispatcher and panic manager, which Rust requires).
 //!
-//! LO QUE SE ELIMINÓ (y no se movió de sitio, se eliminó)
+// ! WHAT WAS DELETED (and it was not moved, it was deleted)
 //! ------------------------------------------------------
 //! * `inet_pton` → parser IPv4 en Rust puro (CERO `unsafe`).
 //! * `select` + `fd_set` manipulado a mano → `poll` (CERO `unsafe` y menos
 //!   código: `fd_set` es un `bitfield` de la libc y tocarlo a mano era el
-//!   punto más frágil del binario).
+// !   most fragile point of the binary).
 //! * `argv` crudo del runtime → `/proc/self/cmdline` (CERO `unsafe` y sin
 //!   `transmute`).
 //! * Asignador global con 4 métodos → 2 (`alloc`/`dealloc`); los otros dos
 //!   tienen implementaciones por defecto correctas en `alloc`.
 //!
-//! LO QUE NO SE PUEDE ELIMINAR (y por qué)
+// ! WHAT CANNOT BE DELETED (and why)
 //! -----------------------------------------
 //! * `getaddrinfo`: el resolver de nombres es de la libc.  Se usa con un
 //!   `hints` acotado y la memoria se libera con `freeaddrinfo`.
@@ -51,13 +51,13 @@ use core::ffi::CStr;
 pub struct Stat {
     /// Tamaño en bytes.
     pub tam: u64,
-    /// Fecha de modificación (epoch).
+    // / Modification date (epoch).
     pub mtime: i64,
     /// Modo (`0o7777`).
     pub modo: u32,
-    /// ¿Es un directorio?
+    // / Is it a directory?
     pub es_dir: bool,
-    /// ¿Es un fichero regular?
+    // / Is it a regular file?
     pub es_reg: bool,
 }
 
@@ -67,7 +67,7 @@ fn ruta_c(ruta: &str) -> Option<CString> {
 }
 
 // ---------------------------------------------------------------------------
-// SISTEMA DE FICHEROS
+// FILE SYSTEM
 // ---------------------------------------------------------------------------
 
 /// El `stat` de una ruta (`None` si no existe).
@@ -90,7 +90,7 @@ pub fn stat(ruta: &str) -> Option<Stat> {
     }
 }
 
-/// Lee un fichero entero, con un tope de bytes.
+// / Reads an entire file, with a limit of bytes.
 ///
 /// `None` si no se puede abrir.  Si el fichero es más largo que `max`, se
 /// devuelve el **principio** (no un error): es lo que hace el `head -c`.
@@ -102,13 +102,13 @@ pub fn leer(ruta: &str, max: usize) -> Option<String> {
     Some(String::from_utf8_lossy(&buf).into_owned())
 }
 
-/// Los bytes CRUDOS de un fichero (sin pasar por UTF-8).
+// / The RAW bytes of a file (without going through UTF-8).
 ///
 /// POR QUÉ EXISTE: `leer` convierte el contenido a `String` con
 /// `from_utf8_lossy` ⇒ los bytes que no son UTF-8 válido se convierten en
-/// U+FFFD.  Para TEXTO da igual, pero para HASHEAR un binario cambia el
+// / U+FFFD.  For TEXT it doesn't matter, but for HASHING a binary changes the
 /// resultado: el SHA-256 de un ELF salía distinto del de `sha256sum` y el
-/// forense declaraba "el binario en servicio NO es el nuevo" SIEMPRE.
+// /forensic declared "the binary in service is NOT the new one" ALWAYS.
 pub fn leer_bytes(ruta: &str, max: usize) -> Option<Vec<u8>> {
     let c = ruta_c(ruta)?;
     // SAFETY: `c` es un NUL-terminado válido.  `fd` se comprueba antes de
@@ -138,7 +138,7 @@ pub fn leer_bytes(ruta: &str, max: usize) -> Option<Vec<u8>> {
     }
 }
 
-/// Escribe un fichero (lo crea o lo trunca) con el modo pedido.
+// / Writes a file (creates or truncates it) with the requested mode.
 ///
 /// `true` si se escribió todo.
 pub fn escribir(ruta: &str, datos: &[u8], modo: u32) -> bool {
@@ -147,7 +147,7 @@ pub fn escribir(ruta: &str, datos: &[u8], modo: u32) -> bool {
     };
     // SAFETY: `c` es un NUL-terminado válido; `fd` se comprueba y se
     // cierra una vez.  Los punteros de `datos` son válidos durante la
-    // llamada (no se retienen).
+    // call (not withheld).
     unsafe {
         let fd = libc::open(
             c.as_ptr(),
@@ -174,12 +174,12 @@ pub fn escribir(ruta: &str, datos: &[u8], modo: u32) -> bool {
     }
 }
 
-/// ¿Existe la ruta?
+// / Does the route exist?
 pub fn existe(ruta: &str) -> bool {
     stat(ruta).is_some()
 }
 
-/// ¿Es un directorio?
+// / Is it a directory?
 pub fn es_dir(ruta: &str) -> bool {
     stat(ruta).map(|s| s.es_dir).unwrap_or(false)
 }
@@ -192,7 +192,7 @@ pub fn listar(dir: &str) -> Vec<String> {
     };
     // SAFETY: `c` es un NUL-terminado válido.  `readdir` devuelve punteros
     // válidos mientras el directorio está abierto, y `d_name` es un
-    // NUL-terminado dentro de la entrada.
+    // NUL-terminated within the input.
     unsafe {
         let d = libc::opendir(c.as_ptr());
         if d.is_null() {
@@ -251,7 +251,7 @@ pub fn mkdir_p(ruta: &str, modo: u32) -> bool {
     }
 }
 
-/// Cambia el modo de una ruta.
+// / Change the mode of a route.
 pub fn chmod(ruta: &str, modo: u32) -> bool {
     let Some(c) = ruta_c(ruta) else {
         return false;
@@ -261,7 +261,7 @@ pub fn chmod(ruta: &str, modo: u32) -> bool {
     unsafe { libc::chmod(c.as_ptr(), modo) == 0 }
 }
 
-/// ¿Es ejecutable la ruta?
+// / Is the path executable?
 pub fn acceso_x(ruta: &str) -> bool {
     let Some(c) = ruta_c(ruta) else {
         return false;
@@ -271,14 +271,14 @@ pub fn acceso_x(ruta: &str) -> bool {
     unsafe { libc::access(c.as_ptr(), libc::X_OK) == 0 }
 }
 
-/// Se puede escribir en este directorio?  **Lo intenta de verdad**.
+// / Can this directory be written to?  **Really tries it**.
 ///
 /// ROBUSTEZ (mejor que el C, que usaba un nombre fijo `.mddoctor_probe`):
-/// * el nombre lleva el PID ⇒ dos forenses a la vez no se pisan;
+// /* the name carries the PID ⇒ two forensics at the same time do not step on each other;
 /// * `O_EXCL` ⇒ si el fichero existe, NO se trunca (el C sí lo hacía:
-///   podía pisar el fichero de otro proceso);
+// / could step on the file of another process);
 /// * `O_NOFOLLOW` ⇒ no se sigue un enlace simbólico (el C sí lo seguía:
-///   un adversario podía hacer que el forense escribiera donde fuera);
+// / an adversary could make the coroner write anywhere);
 /// * `O_CLOEXEC` ⇒ el descriptor no se hereda.
 pub fn es_escribible(dir: &str) -> bool {
     let probe = format!("{dir}/.mddoctor_probe.{}", getpid());
@@ -287,7 +287,7 @@ pub fn es_escribible(dir: &str) -> bool {
     };
     // SAFETY: `c` es un NUL-terminado válido; `fd` se comprueba y se
     // cierra una vez.  `O_EXCL|O_NOFOLLOW` garantiza que no se trunca ni
-    // se sigue ningún enlace.
+    // no link is followed.
     unsafe {
         let fd = libc::open(
             c.as_ptr(),
@@ -303,7 +303,7 @@ pub fn es_escribible(dir: &str) -> bool {
     }
 }
 
-/// Espacio libre en MiB de un punto de montaje.
+// / Free space in MiB of a mount point.
 pub fn disco_libre_mb(ruta: &str) -> Option<i64> {
     let Some(c) = ruta_c(ruta) else {
         return None;
@@ -336,16 +336,16 @@ pub fn montaje_ro(ruta: &str) -> Option<bool> {
 }
 
 // ---------------------------------------------------------------------------
-// PROCESO Y ENTORNO
+// PROCESS AND ENVIRONMENT
 // ---------------------------------------------------------------------------
 
-/// El instante actual (epoch, segundos).
+// / The current instant (epoch, seconds).
 pub fn ahora() -> i64 {
     // SAFETY: `time(NULL)` no toca memoria ni conserva punteros.
     unsafe { libc::time(core::ptr::null_mut()) as i64 }
 }
 
-/// El PID de este proceso.
+// / The PID of this process.
 pub fn getpid() -> i32 {
     // SAFETY: `getpid` no tiene argumentos ni efectos secundarios.
     unsafe { libc::getpid() }
@@ -353,7 +353,7 @@ pub fn getpid() -> i32 {
 
 /// La identidad del proceso: `(euid, uid, egid)`.
 pub fn identidad() -> (i32, i32, i32) {
-    // SAFETY: las tres llamadas no tienen argumentos ni efectos
+    // SAFETY: all three calls have no arguments or effects
     // secundarios.  En Android `uid_t` es `u32`: se narrow-convierte a
     // `i32` (los UIDs caben de sobra en 31 bits).
     unsafe {
@@ -371,7 +371,7 @@ pub fn kill(pid: i32, sig: i32) -> bool {
         return false;
     }
     // SAFETY: `kill` con `pid > 0` sólo manda la señal al proceso indicado
-    // y no conserva punteros.
+    // and does not preserve pointers.
     unsafe { libc::kill(pid, sig) == 0 }
 }
 
@@ -386,7 +386,7 @@ pub fn dormir_ms(ms: i32) {
     };
     // SAFETY: `ts` es un `timespec` válido; `nanosleep` puede devolver
     // `EINTR` y en ese caso simplemente dormimos menos (no es un error
-    // que invalide nada).
+    // that invalidates anything).
     unsafe {
         libc::nanosleep(&ts, core::ptr::null_mut());
     }
@@ -397,7 +397,7 @@ pub fn env(nombre: &str) -> Option<String> {
     let c = ruta_c(nombre)?;
     // SAFETY: `c` es un NUL-terminado válido.  `getenv` devuelve un
     // puntero a memoria de la libc (o `NULL`); se copia INMEDIATAMENTE y
-    // no se libera (no es nuestra).
+    // It is not released (it is not ours).
     unsafe {
         let p = libc::getenv(c.as_ptr());
         if p.is_null() {
@@ -427,10 +427,10 @@ pub fn hostname() -> String {
     }
 }
 
-/// Termina el proceso con un código de salida, sin vaciar búferes.
+// / Terminates the process with an exit code, without flushing buffers.
 ///
-/// Se usa en el gestor de pánicos: un panic en un binario que se usa
-/// CUANDO EL DAEMON ESTÁ ROTO debe ser un mensaje claro y un código, no
+// / Used in the panic manager: a panic in a binary that is used
+// / WHEN THE DAEMON IS BROKEN it must be a clear message and a code, not
 /// un `abort` con una pantalla deforme.
 pub fn salir(cod: i32) -> ! {
     // SAFETY: `_exit` no vuelve nunca y no toca memoria.
@@ -443,12 +443,12 @@ pub fn system(cmd: &str) -> i32 {
         return -1;
     };
     // SAFETY: `c` es un NUL-terminado válido; `system` no conserva el
-    // puntero más allá de la llamada.
+    // pointer beyond the call.
     unsafe { libc::system(c.as_ptr()) }
 }
 
 // ---------------------------------------------------------------------------
-// SALIDA
+// EXIT
 // ---------------------------------------------------------------------------
 
 /// Escribe por `stdout` (sin `std::io`: aquí no hay `std`).
@@ -463,7 +463,7 @@ pub fn escribir_stderr(texto: &str) {
 
 fn escribir_fd(fd: libc::c_int, datos: &[u8]) {
     // SAFETY: `datos` es un slice vivo durante la llamada; `write` no lo
-    // retiene.  Se comprueba el retorno y se sale del bucle ante un error.
+    // retains.  The return is checked and the loop is exited if an error occurs.
     unsafe {
         let mut escritos = 0usize;
         while escritos < datos.len() {
@@ -481,14 +481,14 @@ fn escribir_fd(fd: libc::c_int, datos: &[u8]) {
 }
 
 // ---------------------------------------------------------------------------
-// RED
+// GRID
 // ---------------------------------------------------------------------------
 
 /// El resultado de [`tcp_puerto`].
 pub const TCP_CONECTA: i32 = 1;
-/// Resuelve pero no conecta.
+// / Resolves but does not connect.
 pub const TCP_RESUELVE: i32 = 0;
-/// No resuelve.
+// / Does not resolve.
 pub const TCP_NO_RESUELVE: i32 = -1;
 
 /// ¿Conecta por TCP al `host:puerto`?
@@ -569,7 +569,7 @@ pub fn tcp_puerto(host: &str, puerto: i32, ms: i32) -> i32 {
     }
 }
 
-/// Un GET HTTP en crudo a un host IPv4.
+// / A raw HTTP GET to an IPv4 host.
 ///
 /// Devuelve el código HTTP (0 si falló) y deja el cuerpo en `out`.
 ///
@@ -682,7 +682,7 @@ pub fn ipv4_a_octetos(host: &str) -> Option<[u8; 4]> {
     let mut n = 0usize;
     for p in host.split('.') {
         if n >= 4 {
-            // "1.2.3.4.5": sobran octetos.
+            // "1.2.3.4.5": octets left over.
             return None;
         }
         if p.is_empty() || p.len() > 3 || !p.bytes().all(|b| b.is_ascii_digit()) {
@@ -691,9 +691,9 @@ pub fn ipv4_a_octetos(host: &str) -> Option<[u8; 4]> {
         out[n] = p.parse::<u8>().ok()?;
         n += 1;
     }
-    // MEASURED: "1.2.3" se aceptaba como [1,2,3,0] (el cuarto octeto se
+    // MEASURED: "1.2.3" was accepted as [1,2,3,0] (the fourth octet was
     // quedaba a 0 sin decir nada) => el forense hablaba con una IP que
-    // nadie habia pedido.  Una IPv4 tiene EXACTAMENTE 4 octetos.
+    // no one had asked.  An IPv4 has EXACTLY 4 octets.
     if n != 4 {
         return None;
     }

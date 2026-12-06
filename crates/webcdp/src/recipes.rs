@@ -991,11 +991,11 @@ pub fn recipe_json(service: &str) -> Option<serde_json::Value> {
     }))
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn every_service_of_the_owner_has_a_recipe() {
         // MEASURED (2026-12-04, the boss): the owner named EIGHT
         // services for the web versions: Claude, ChatGPT, Gemini, Grok,
@@ -1016,7 +1016,7 @@ mod tests {
         assert_eq!(services().len(), 8);
     }
 
-    #[test]
+    # [test]
     fn the_google_login_is_shared_and_never_types_a_password() {
         let mut google = 0;
         for recipe in RECIPES {
@@ -1049,7 +1049,7 @@ mod tests {
         assert_eq!(google, 8);
     }
 
-    #[test]
+    # [test]
     fn the_email_login_also_stops_at_the_human() {
         // The table of the services that sign in with an email (none of the
         // eight of the owner today) has the same two rules: the daemon never
@@ -1066,7 +1066,7 @@ mod tests {
         }
     }
 
-    #[test]
+    # [test]
     fn no_recipe_claims_to_be_verified() {
         for recipe in RECIPES {
             assert!(!recipe.verified, "{} claims to be verified", recipe.service);

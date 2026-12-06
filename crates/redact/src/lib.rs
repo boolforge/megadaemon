@@ -1,21 +1,21 @@
-//! Redacción de credenciales: **fuente única** de la política de secretos.
+// ! Credential writing: **single source** for the secrecy policy.
 //!
-//! POR QUÉ EXISTE (y por qué es un crate aparte)
+// ! WHY IT EXISTS (and why it is a separate crate)
 //! --------------------------------------------
-//! La misma política de redacción la necesitan TRES programas que **no
-//! comparten proceso ni binario**:
+// ! The same writing policy is needed by THREE programs that **do not
+// ! they share process or binary**:
 //!
 //! 1. El **shim** del daemon (`rust-core/src/agyshim.rs`), que redacta los
-//!    cuerpos HTTP antes de guardarlos en su NDJSON.
+// !    HTTP bodies before saving them to your NDJSON.
 //! 2. El **payload de hooks** (`crates/hooks-payload`), que se compila con
-//!    frida-gum y se carga dentro de un proceso de terceros (Antigravity):
-//!    escribe un NDJSON con lo que ve (SQL, red, ficheros).
+// !    frida-gum and is loaded within a third party process (Antigravity):
+// !    writes an NDJSON with what it sees (SQL, network, files).
 //! 3. El **payload del inyector** (`crates/injector-payload`), la variante
 //!    con `ptrace`.
 //!
-//! Si cada uno tuviera su propia copia, el payload podría filtrar un token
-//! que el shim ya sabe tapar ⇒ el NDJSON del móvil acabaría en el bus.
-//! Por eso la implementación vive AQUÍ y los tres la usan.
+// ! If everyone had their own copy, the payload could leak a token
+// ! that the shim already knows how to cover ⇒ the NDJSON of the mobile would end up on the bus.
+// ! That's why the implementation lives HERE and all three use it.
 //!
 //! REGLAS
 //! ------
@@ -209,36 +209,36 @@ fn recorta(s: String) -> String {
     s
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn redacta_el_valor_de_una_api_key() {
         let t = redactar(r#"{"api_key":"sk-cp-MUY-SECRETO"}"#);
         assert!(!t.contains("MUY-SECRETO"), "la credencial se filtró: {t}");
         assert!(t.contains("REDACTADO"), "no marcó la redacción: {t}");
     }
 
-    #[test]
+    # [test]
     fn redacta_el_bearer() {
         let t = redactar("Authorization: Bearer sk-cp-OTRO-SECRETO");
         assert!(!t.contains("OTRO-SECRETO"), "la credencial se filtró: {t}");
     }
 
-    #[test]
+    # [test]
     fn redacta_el_valor_sin_comillas() {
         let t = redactar("api_key=sk-cp-1234, otra=cosa");
         assert!(!t.contains("sk-cp-1234"), "la credencial se filtró: {t}");
     }
 
-    #[test]
+    # [test]
     fn no_toca_texto_sin_credenciales() {
         let t = redactar("SELECT name FROM sqlite_master");
         assert_eq!(t, "SELECT name FROM sqlite_master");
     }
 
-    #[test]
+    # [test]
     fn no_entra_en_bucle_con_texto_ya_redactado() {
         // Si el cursor no avanzase, esto no terminaría nunca.
         let t = redactar("api_key=<REDACTADO>");
@@ -249,14 +249,14 @@ mod tests {
     //    y la cookie era ROJO porque el terminador del nombre no incluía
     //    `=`; con la corrección, los tres consumidores los pasan).
 
-    #[test]
+    # [test]
     fn la_contrasena_y_la_cookie_no_salen() {
         let t = redactar("password=hunter2 cookie=session-abc");
         assert!(!t.contains("hunter2"), "{t}");
         assert!(!t.contains("session-abc"), "{t}");
     }
 
-    #[test]
+    # [test]
     fn una_tabla_que_se_llama_token_no_se_mutila() {
         // El patrón extra "token" sólo se redacta si va seguido de '=' o ':'.
         let t = redactar("INSERT INTO tokens (a) VALUES (1)");
@@ -264,7 +264,7 @@ mod tests {
         assert!(!t.contains("REDACTADO"), "{t}");
     }
 
-    #[test]
+    # [test]
     fn quita_las_credenciales_de_la_url() {
         let t = quita_credenciales_url("https://user:clave-secreta@ejemplo.com/x");
         assert!(!t.contains("clave-secreta"), "{t}");
@@ -272,13 +272,13 @@ mod tests {
         assert!(t.contains("ejemplo.com"), "{t}");
     }
 
-    #[test]
+    # [test]
     fn una_url_sin_credenciales_no_cambia() {
         let t = quita_credenciales_url("https://ejemplo.com/x?a=1");
         assert_eq!(t, "https://ejemplo.com/x?a=1");
     }
 
-    #[test]
+    # [test]
     fn la_sql_se_recorta() {
         let s = redacta_sql(&"SELECT ".repeat(200));
         assert!(s.chars().count() <= 403, "{}", s.chars().count());

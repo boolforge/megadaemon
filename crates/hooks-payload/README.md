@@ -1,4 +1,4 @@
-# hooks-payload — payload de instrumentación con **frida-gum**
+# hooks-payload — instrumentation payload with **frida-gum**
 
 `cdylib` que se carga (`dlopen`) en el proceso objetivo y registra **SQLite**,
 **red** y **ficheros** en un **NDJSON** (una línea JSON por evento), con las
@@ -7,7 +7,7 @@ credenciales **redactadas**.
 Usa los **bindings oficiales de Frida en Rust** (`frida-gum` 0.17.2 de
 crates.io), **no** un inyector artesanal.
 
-## Crate AISLADO
+# # ISOLATED Crate
 
 Este paquete tiene su propio `[workspace]`: **no** entra en el build del
 daemon (`rust-core`).  El binario principal no depende de gum, ni de
@@ -33,7 +33,7 @@ En el CI: job `build-hooks-payload` de `.github/workflows/build.yml`
 (publica `hooks-payload-arm64` + `.sha256`) y job `hooks-payload-test`
 (tests en el host).
 
-## API de frida-gum usada (0.17.2)
+# # used frida-gum API (0.17.2)
 
 `Gum::obtain()` · `Interceptor::obtain(&gum)` ·
 `Process::obtain(&gum).find_module_by_name()` ·

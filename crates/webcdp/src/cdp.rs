@@ -200,7 +200,7 @@ impl CdpClient {
     }
 
     /// The sockets of the filesystem only exist in Unix.
-    #[cfg(not(unix))]
+    # [cfg(not(unix))]
     pub fn connect_unix(_path: &Path) -> Result<CdpClient, CdpError> {
         Err(CdpError::Protocol(
             "the sockets of the filesystem only exist in Unix".to_string(),

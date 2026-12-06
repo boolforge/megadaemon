@@ -1,14 +1,14 @@
 //! RED: DNS y TCP sin `curl`.
 //!
-//! POR QUÉ
+// ! BECAUSE
 //! -------
 //! MEASURED: el shell de Android NO tiene `curl` ni `wget` (ni `nc` fiable).
 //! Los scripts de estado tenían que traer `toybox wget` o resignarse a no
 //! mirar `/health`.  Aquí el chequeo HTTP va con sockets POSIX: sin
-//! binario externo.
+// ! external binary.
 //!
 //! MEASURED: el `tunnel.log` puede traer `api.trycloudflare.com`, que NO es
-//! un túnel (es la API de Cloudflare).  Eso se filtra en código
+// ! a tunnel (it's the Cloudflare API).  That leaks into code.
 //! ([`crate::salud::leer_tunel`]).
 //!
 //! Este módulo es 100 % SEGURO: la rudimentary de los sockets vive en
@@ -24,7 +24,7 @@ use alloc::string::{String, ToString};
 /// `1` = conecta, `0` = resuelve pero no conecta, `-1` = no resuelve.
 pub use crate::sys::{tcp_puerto, TCP_CONECTA, TCP_NO_RESUELVE, TCP_RESUELVE};
 
-/// Un GET HTTP en crudo a un host IPv4.
+// / A raw HTTP GET to an IPv4 host.
 ///
 /// Devuelve el código HTTP (0 si falló) y deja el cuerpo en `out`.
 ///
@@ -50,7 +50,7 @@ pub fn url_host(url: &str) -> String {
 /// Extrae `"campo":"valor"` de un JSON sin parsearlo entero.
 ///
 /// Heurístico a propósito: el cuerpo de `/health` lo produce el daemon y
-/// aquí sólo se MUESTRA, no se decide nada con él.
+// / here it is only SHOWN, nothing is decided with it.
 pub fn json_campo(json: &str, campo: &str) -> String {
     let patron = format!("\"{campo}\"");
     let mut p = match json.find(&patron) {

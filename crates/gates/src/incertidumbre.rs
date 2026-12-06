@@ -1,45 +1,45 @@
-//! Incertidumbre de la medicion: el gate no da un numero seco, da el
-//! intervalo. Un resultado medido sobre pocas tareas no es un resultado.
+// ! Measurement uncertainty: the gate does not give a dry number, it gives the
+// ! interval. A result measured on few tasks is not a result.
 //!
 //! ORIGEN (campaña de ingeniería inversa, tanda 3): `ranjanj1/ai-bugs-by-language`,
 //! DESTINO: `crates/gates/src/medir.rs` (pieza nueva propia; este modulo NO
 //! edita `medir.rs`).
 //!
-//! LA IDEA (lo que se trasplanta): cuando se mide una proporcion (por
-//! ejemplo, la cuenta de programas que fallan), el numero solo NO vale: hay
-//! que dar el intervalo. Y el intervalo se calcula **por Clusters (tareas)**:
-//! cada tarea se re-muestrea con reemplazo, se recalcula la proporcion sobre
+// ! THE IDEA (what is transplanted): when a proportion is measured (for
+// ! example, the count of programs that fail), the number alone is NOT valid: there are
+// ! than give the interval. And the interval is calculated **by Clusters (tasks)**:
+// ! each task is resampled with replacement, the proportion over
 //! las tareas re-muestreadas y se toman los cuantiles 2,5 % y 97,5 % de los
-//! dibujos.
+// ! drawings.
 //!
-//! La COMPARACION entre dos grupos usa **las MISMAS tareas re-muestreadas**
-//! para los dos: asi el intervalo de la diferencia no se infla por el ruido
-//! de los dos re-muestreos independientes.
+// ! COMPARISON between two groups uses **the SAME resampled tasks**
+// ! for both: this way the difference interval is not inflated by noise
+// ! of the two independent resamplings.
 //!
-//! Determinismo: el generador va con semilla explicita (SplitMix64), asi que
-//! el mismo corpus da el mismo intervalo.
+// ! Determinism: the generator has an explicit seed (SplitMix64), so
+// ! the same corpus gives the same interval.
 
-/// Una fila medida: la tarea (cluster) a la que pertenece y si fallo.
+// / A measured row: the task (cluster) to which it belongs and if it fails.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Muestra {
-    /// Tarea (cluster) de la que sale la fila.
+    // / Task (cluster) from which the row comes.
     pub tarea: String,
-    /// Si la fila conto como fallo.
+    // / If the row counted as a failure.
     pub fallo: bool,
 }
 
-/// Generador determinista (SplitMix64): el mismo patrón, la misma semilla y
-/// los mismos numeros en cualquier maquina.
+// /Deterministic generator (SplitMix64): same pattern, same seed and
+// / the same numbers on any machine.
 #[derive(Debug, Clone)]
 pub struct Semilla(u64);
 
 impl Semilla {
-    /// Semilla nueva.
+    // / New seed.
     pub fn nueva(valor: u64) -> Self {
         Self(valor)
     }
 
-    /// Siguiente numero.
+    // / Next number.
     pub fn siguiente(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.0;
@@ -49,7 +49,7 @@ impl Semilla {
     }
 }
 
-/// La proporcion de fallos de un conjunto de muestras.
+// / The proportion of failures of a set of samples.
 pub fn proporcion(muestras: &[Muestra]) -> Option<f64> {
     if muestras.is_empty() {
         return None;
@@ -58,7 +58,7 @@ pub fn proporcion(muestras: &[Muestra]) -> Option<f64> {
     Some(fallos as f64 / muestras.len() as f64)
 }
 
-/// Agrupa las muestras por tarea: cada tarea con (filas, fallos).
+// / Group samples by task: each task with (rows, faults).
 fn agrupar(muestras: &[Muestra]) -> Vec<(String, usize, usize)> {
     let mut orden: Vec<String> = Vec::new();
     let mut cuenta: std::collections::HashMap<String, (usize, usize)> =
@@ -96,8 +96,8 @@ fn cuantiles(valores: &mut [f64]) -> Option<(f64, f64)> {
 
 /// Intervalo de confianza del 95 % de la proporcion de fallos.
 ///
-/// Bootstrap por clusters: se re-muestrean las TAREAS (con reemplazo) y se
-/// recalcula la proporcion sobre las tareas elegidas.
+// / Bootstrap by clusters: TASKS are re-sampled (with replacement) and
+// / recalculates the proportion on the chosen tasks.
 pub fn intervalo_bootstrap(
     muestras: &[Muestra],
     dibujos: usize,
@@ -124,8 +124,8 @@ pub fn intervalo_bootstrap(
     cuantiles(&mut valores)
 }
 
-/// Intervalo de la DIFERENCIA entre dos grupos, medidos con las MISMAS
-/// tareas re-muestreadas.
+// / Interval of the DIFFERENCE between two groups, measured with the SAME
+// /resampled tasks.
 ///
 /// Devuelve el intervalo de `proporcion(b) - proporcion(a)`.
 pub fn diferencia_con_intervalo(
@@ -163,7 +163,7 @@ pub fn diferencia_con_intervalo(
     cuantiles(&mut valores)
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
@@ -196,14 +196,14 @@ mod tests {
         ]
     }
 
-    #[test]
+    # [test]
     fn la_proporcion_es_la_cuenta_de_fallos() {
         let valor = proporcion(&corpus()).expect("proporcion");
         assert!((valor - 0.5).abs() < 1e-9);
         assert_eq!(proporcion(&[]), None);
     }
 
-    #[test]
+    # [test]
     fn el_intervalo_rodea_a_la_proporcion() {
         let (bajo, alto) = intervalo_bootstrap(&corpus(), 500, 7).expect("intervalo");
         let valor = proporcion(&corpus()).expect("proporcion");
@@ -212,14 +212,14 @@ mod tests {
         assert!(bajo >= 0.0 && alto <= 1.0);
     }
 
-    #[test]
+    # [test]
     fn el_intervalo_es_determinista() {
         let primero = intervalo_bootstrap(&corpus(), 200, 7);
         let segundo = intervalo_bootstrap(&corpus(), 200, 7);
         assert_eq!(primero, segundo);
     }
 
-    #[test]
+    # [test]
     fn con_una_sola_tarea_el_intervalo_es_punto() {
         let muestras = vec![Muestra {
             tarea: "t1".to_string(),
@@ -230,13 +230,13 @@ mod tests {
         assert_eq!(alto, 1.0);
     }
 
-    #[test]
+    # [test]
     fn sin_muestras_no_hay_intervalo() {
         assert_eq!(intervalo_bootstrap(&[], 100, 7), None);
         assert_eq!(intervalo_bootstrap(&corpus(), 0, 7), None);
     }
 
-    #[test]
+    # [test]
     fn la_diferencia_usa_las_mismas_tareas_re_muestreadas() {
         let antes: Vec<Muestra> = vec![
             Muestra {

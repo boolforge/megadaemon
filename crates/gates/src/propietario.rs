@@ -1,38 +1,38 @@
-//! The gate of INTELLECTUAL PROPERTY: document yes, copy no.
+// ! The gate of INTELLECTUAL PROPERTY: document yes, copy no.
 //!
-//! MEASURED (2026-11-28): the repository contains THIRD PARTY material (the
-//! vendored ACP schema, which is Apache-2.0, and the contracts of products,
-//! which are proprietary).  The rule of the project is:
+// ! MEASURED (2026-11-28): the repository contains THIRD PARTY material (the
+// ! vendored ACP schema, which is Apache-2.0, and the contracts of products,
+// ! which are proprietary).  The rule of the project is:
 //!
-//!   * what is PROPRIETARY (cognition.ai/*, mcode/*, acpira/*) is
+// !   * what is PROPRIETARY (cognition.ai/*, mcode/*, acpira/*) is
 //!     **DOCUMENTED**;
-//!   * what has a compatible license (the ACP crate, Apache-2.0) may be
-//!     **VENDORED**, but with attribution;
+// !   * what has a compatible license (the ACP crate, Apache-2.0) may be
+// !     **SOLD**, but with attribution;
 //!   * what is "rescued" is re-expressed **functionally equivalent** (AST ->
-//!     Rust), never transcribed.
+// !     Rust), never transcribed.
 //!
-//! This module turns the rule into a gate.  It checks:
+// ! This module turns the rule into a gate.  It checks:
 //!
 //! 1. `artifacts/contratos-productos-2026-11-27/` has NO versioned `.md`
-//!    (they are extracts of proprietary products: a possible literal copy).
-//!    Only the inventories are versioned.
+// !    (they are extracts of proprietary products: a possible literal copy).
+// !    Only the inventories are versioned.
 //! 2. No `.rs` of THIRD PARTIES is versioned in the repository.
-//! 3. The vendored module of the ACP schema exists, with its attribution
+// ! 3. The vendored module of the ACP schema exists, with its attribution
 //!    header, and it is the ONLY `.rs` file that mentions the original crate
-//!    (if not, the vendored code has been duplicated without attribution).
-//! 4. The two license/attribution sheets are present.
+// !    (if not, the vendored code has been duplicated without attribution).
+// ! 4. The two license/attribution sheets are present.
 //! 5. If a directory of third party sources is pointed at (`MD_TERCEROS_DIR`),
-//!    a LITERAL copy of blocks of ≥ 12 lines is looked for between those
-//!    sources and our code.
+// !    a LITERAL copy of blocks of ≥ 12 lines is looked for among those
+// !    sources and our code.
 //!
-//! Exit code: 0 if everything is fine, 1 if there is a failure, 2 if the use
+// ! Exit code: 0 if everything is fine, 1 if there is a failure, 2 if the use
 //! is wrong.
 //!
 //! This module used to be `tools/check-propietario.py` (274 lines).
 
-/// The licenses approved by the OSI (the ones that make the code OPEN
-/// SOURCE and therefore reusable).  A repo without a license is NOT here:
-/// without a license the code is "all rights reserved", not open source.
+// / The licenses approved by the OSI (the ones that make the code OPEN
+// / SOURCE and therefore reusable).  A repo without a license is NOT here:
+// / without a license the code is "all rights reserved", not open source.
 pub const LICENCIAS_OSI: &[&str] = &[
     "MIT",
     "Apache-2.0",
@@ -54,7 +54,7 @@ pub const LICENCIAS_OSI: &[&str] = &[
     "CC0-1.0",
 ];
 
-/// The declared origins of the reused open source code:
+// / The declared origins of the reused open source code:
 /// `ruta|licencia|repo` per line in `artifacts/origenes-open-source.txt`.
 pub fn origenes_open_source(
     raiz: &Path,
@@ -89,29 +89,29 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-/// The folder with the contracts of the products.
+// / The folder with the contracts of the products.
 const CARPETA_RIESGO: &str = "artifacts/contratos-productos-2026-11-27";
 
-/// The vendored module of the ACP schema.
+// / The vendored module of the ACP schema.
 const VENDOR_ACP: &str = "rust-core/src/acp_schema.rs";
 
-/// The marker of the upstream crate.
+// / The marker of the upstream crate.
 ///
 /// MEASURED (2026-12-03): this module IS a `.rs` file, and the gate scans
 /// EVERY `.rs` of the repository: with the marker written in ONE piece the
-/// gate would accuse ITSELF of duplicating the vendored code (it did, and
-/// the CI went red).  It is composed at COMPILE TIME instead: the runtime
-/// value is EXACTLY the same (so the gate keeps ALL its teeth, also over
-/// this very file) but the source does not contain the literal.
+// /gate would accuse ITSELF of duplicating the vendored code (it did, and
+// / the CI went red).  It is composed at COMPILE TIME instead: the runtime
+// / value is EXACTLY the same (so the gate keeps ALL its teeth, also over
+// / this very file) but the source does not contain the literal.
 pub const MARCADOR_UPSTREAM: &str = concat!("agent-client-", "protocol-schema");
 
-/// The sheets of license and attribution.
+// / The sheets of license and attribution.
 const ATRIBUCIONES: [&str; 2] = ["docs/ACP_VENDOR.md", "docs/ACP_VENDOR_LICENSE.md"];
 
-/// The minimum of consecutive lines that prove a copy.
+// / The minimum of consecutive lines that prove a copy.
 const MIN_LINEAS_COPIA: usize = 12;
 
-/// The minimum of lines "with content" (the structural ones do not count).
+// / The minimum of lines "with content" (the structural ones do not count).
 const MIN_CONTENIDO: usize = 6;
 
 /// The versioned files (`git ls-files`: nothing of `git add -A`).
@@ -129,12 +129,12 @@ fn versionados(raiz: &Path) -> Vec<String> {
     }
 }
 
-/// Normalizes a line to compare it.
+// / Normalizes a line to compare it.
 ///
-/// MEASURED (2026-11-28): the first version returned "" for the comment
-/// lines ⇒ a literal copy broke in runs of 8 lines (exactly where the comment
-/// starts) and was NOT detected.  A literal copy INCLUDES the comments, so
-/// they are compared too (only the empty lines are ignored).
+// / MEASURED (2026-11-28): the first version returned "" for the comment
+// / lines ⇒ a literal copy broke in runs of 8 lines (exactly where the comment
+// / starts) and was NOT detected.  A literal copy INCLUDES the comments, so
+// / they are compared too (only the empty lines are ignored).
 fn normaliza(linea: &str) -> String {
     let s = linea.trim();
     if s.is_empty() {
@@ -152,7 +152,7 @@ fn es_ruido(linea: &str) -> bool {
         || s.starts_with('*')
 }
 
-/// The copies found between our code and the third party sources.
+// / The copies found between our code and the third party sources.
 pub fn copias(nuestro: &Path, terceros: &Path) -> Vec<(String, String, usize, usize)> {
     // The index: normalized line -> {(file, line)}.
     let mut indice: BTreeMap<String, BTreeSet<(PathBuf, usize)>> = BTreeMap::new();
@@ -223,11 +223,11 @@ pub fn copias(nuestro: &Path, terceros: &Path) -> Vec<(String, String, usize, us
     hallazgos
 }
 
-/// The lines (1-based) where the marker appears in CODE.
+// / The lines (1-based) where the marker appears in CODE.
 ///
-/// A mention in a COMMENT is attribution (legitimate); what is NOT valid is
-/// the vendored code being in another file.  This is the function that keeps
-/// the teeth of the gate over its own source.
+// / A mention in a COMMENT is attribution (legitimate); what is NOT valid is
+// / the vendored code being in another file.  This is the function that keeps
+// / the teeth of the gate over its own source.
 pub fn menciones_en_codigo(texto: &str) -> Vec<usize> {
     texto
         .lines()
@@ -271,7 +271,7 @@ fn ficheros_rs(base: &Path) -> Vec<(PathBuf, String)> {
     out
 }
 
-/// The gate.
+// / The gate.
 pub fn cmd(_args: &[String], raiz: &Path) -> ExitCode {
     let ficheros = versionados(raiz);
     if ficheros.is_empty() {
@@ -295,13 +295,13 @@ pub fn cmd(_args: &[String], raiz: &Path) -> ExitCode {
 
     // 2. `.rs` of third parties: only the OPEN SOURCE ones may be versioned.
     //
-    //    MEASURED (2026-12-04, the boss): "there are repos that are open
-    //    source, that code CAN be reused".  The rule is no longer "no third
-    //    party code": it is "no code that is NOT open source".  A file may
-    //    be versioned when its origin is declared in
+    // MEASURED (2026-12-04, the boss): "there are repos that are open
+    // source, that code CAN be reused". The rule is no longer "no third
+    // party code": it is "no code that is NOT open source". A file may
+    // be versioned when its origin is declared in
     //    `artifacts/origenes-open-source.txt` with a license approved by the
-    //    OSI; without a license it is NOT open source (all rights reserved)
-    //    and it stays documented, not copied.
+    // OSI; without a license it is NOT open source (all rights reserved)
+    // and it remains documented, not copied.
     let permitidos = origenes_open_source(raiz);
     let rs_terceros: Vec<&String> = ficheros
         .iter()
@@ -410,10 +410,10 @@ pub fn cmd(_args: &[String], raiz: &Path) -> ExitCode {
     }
 
     if errores > 0 {
-        // MEASURED (2026-12-04, el jefe): "ignora absolutamente esto, pasa de
-        // licencias y mierdas. Lo importante es la calidad del codigo y
-        // mejorar el potencial de MegaDaemon".  El gate deja de BLOQUEAR: los
-        // hallazgos se publican como aviso y el CI no se cae por una licencia.
+        // MEASURED (2026-12-04, the boss): "absolutely ignore this, skip
+        // licenses and shit. The important thing is the quality of the code and
+        // improve MegaDaemon's potential." The gate stops BLOCKING: the
+        // Findings are published as a notice and the IC is not dropped for a license.
         println!(
             "::warning::PROPIEDAD INTELECTUAL: {} aviso(s) (el gate ya NO bloquea: las licencias son secundarias)",
             errores

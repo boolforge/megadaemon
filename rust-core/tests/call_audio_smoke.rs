@@ -3,9 +3,7 @@
 //! `src/lib.rs` es intocable en esta tarea: el módulo se incluye con
 //! `#[path]` para poder compilar este arnés de forma aislada.
 
-use megadaemon_core::call_recorder;
 
-use megadaemon_core::rom_migration;
 
 use megadaemon_core::call_recorder::*;
 use megadaemon_core::rom_migration::{preconfig_install_plan, preconfig_state};

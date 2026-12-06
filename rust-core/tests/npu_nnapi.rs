@@ -177,7 +177,7 @@ fn sin_nnapi_se_cae_a_cpu_y_la_telemetria_lo_dice() {
         !info.fallback_reason.is_empty(),
         "el motivo de fallback debe quedar registrado"
     );
-    assert!(res.total_energy > 0 || res.total_energy == 0); // consistente
+    assert!(res.total_energy >= 0); // consistente
 }
 
 #[test]

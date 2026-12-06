@@ -1,12 +1,12 @@
-//! The whole quality check: the steps, the verdict and the exit code.
+// ! The whole quality check: the steps, the verdict and the exit code.
 //!
-//! THE ORDER OF THE JOB
+// ! THE ORDER OF THE JOB
 //! --------------------
 //! The steps run in the order of the `calidad` job of the CI, and the run
-//! STOPS at the first blocking failure (the shell stopped too, because
+// ! STOPS at the first blocking failure (the shell stopped too, because
 //! every step was a step of the job).  `--no-fail-fast` runs all of them
-//! and reports all the failures: it costs the minutes of the runner, so it
-//! is the option for a local run and for a diagnosis.
+// ! and reports all the failures: it costs the minutes of the runner, so it
+// ! is the option for a local run and for a diagnosis.
 
 use crate::gates;
 use crate::known_red;
@@ -18,7 +18,7 @@ use crate::Opciones;
 use std::path::Path;
 use std::process::ExitCode;
 
-/// The result of a step, with what the suite found.
+// / The result of a step, with what the suite found.
 struct Salida {
     estado: Estado,
     codigo: i32,
@@ -41,7 +41,7 @@ impl Salida {
     }
 }
 
-/// The whole quality check: runs the steps and prints the verdict.
+// / The whole quality check: runs the steps and prints the verdict.
 pub fn comando_todo(raiz: &Path, opciones: &Opciones) -> ExitCode {
     let veredicto = ejecutar(raiz, opciones);
     println!();
@@ -71,7 +71,7 @@ pub fn comando_suite(raiz: &Path, opciones: &Opciones) -> ExitCode {
     ExitCode::from(if resultado.codigo == 0 { 0u8 } else { 1u8 })
 }
 
-/// Prints the steps and their commands (without running anything).
+// / Prints the steps and their commands (without running anything).
 pub fn comando_pasos(raiz: &Path) -> ExitCode {
     println!("the steps of the quality check (the blocking ones fail the job):");
     for paso in steps::pasos(raiz) {
@@ -92,7 +92,7 @@ pub fn comando_pasos(raiz: &Path) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// Runs the steps of the quality check.
+// / Runs the steps of the quality check.
 pub fn ejecutar(raiz: &Path, opciones: &Opciones) -> Veredicto {
     let mut veredicto = Veredicto::default();
     for paso in steps::pasos(raiz) {
@@ -114,7 +114,7 @@ pub fn ejecutar(raiz: &Path, opciones: &Opciones) -> Veredicto {
     veredicto
 }
 
-/// Runs one step.
+// / Runs one step.
 fn ejecutar_paso(raiz: &Path, paso: &steps::Paso, opciones: &Opciones) -> Salida {
     match &paso.accion {
         steps::Accion::Cargo { dir, args, limpio } => {

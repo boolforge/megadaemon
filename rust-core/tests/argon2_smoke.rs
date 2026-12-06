@@ -1,6 +1,5 @@
 //! Arnés de pruebas de Argon2 (RFC 9106) contra los vectores oficiales.
 
-use megadaemon_core::argon2;
 
 use megadaemon_core::argon2::*;
 

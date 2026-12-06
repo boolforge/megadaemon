@@ -1,16 +1,16 @@
-# Ficheros que PUEDEN contener CJK / cirilico / mojibake.
+# Files that MAY contain CJK / Cyrillic / Mojibake.
 #
 # El gate de idioma (`md-gates lang`) prohibe el texto corrupto en TODO el
-# repo, pero hay ficheros donde esos caracteres son el TRABAJO, no el error:
-# los detectores (que necesitan un ejemplo), el utillaje de RE que trabaja
-# con cadenas CJK y los documentos que nombran proyectos extranjeros.
+# repo, but there are files where those characters are the WORK, not the error:
+# the detectors (which need an example), the RE tooling that works
+# with CJK strings and the documents naming foreign projects.
 #
-# Formato:  ruta|motivo
-# Regla: cada linea es una EXCEPCION NOMBRADA.  Si el fichero desaparece, el
-# gate avisa (no deja una excepcion huerfana).
+# Format: path|reason
+# Rule: each line is a NAMED EXCEPTION.  If the file disappears, the
+# gate warns (does not leave an orphan exception).
 #
-# MEASURED 2026-12-01: 25 ficheros con 44 hallazgos.  Los 20.357 comentarios
-# en español que quedan en el repo son de la MIGRACION (no de este gate):
+# MEASURED 2026-12-01: 25 files with 44 findings.  The 20,357 comments
+# in Spanish that remain in the repo are from MIGRATION (not from this gate):
 # se avisan, no se bloquean.
 
 crates/gates/src/lang.rs|los fixtures del propio detector (CJK y mojibake de ejemplo)

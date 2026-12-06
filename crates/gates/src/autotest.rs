@@ -1,11 +1,11 @@
-//! The self-tests of the gates: a gate that always passes is a BROKEN gate.
+// ! The self-tests of the gates: a gate that always passes is a BROKEN gate.
 //!
-//! Each self-test builds a FIXTURE that the gate has to REJECT (and, when it
-//! can, one that it has to accept) and checks that the gate really says so.
-//! A gate that cannot fail is a gate that does not work.
+// ! Each self-test builds a FIXTURE that the gate has to REJECT (and, when it
+// ! can, one that it has to accept) and checks that the gate really says so.
+// ! A gate that cannot fail is a gate that does not work.
 //!
 //! MEASURED (2026-12-03): the `ui-chromium` job was GREEN without validating
-//! anything (the same mistake, not repeated).
+// ! anything (the same mistake, not repeated).
 
 use crate::{
     arnes, higiene, knobs, lang, lex, nativo, propietario, secretos, sintaxis, ui, unsafe_gate, yaml,
@@ -14,7 +14,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-/// A temporary directory for the fixtures.
+// / A temporary directory for the fixtures.
 fn tmp(nombre: &str) -> PathBuf {
     let base = std::env::temp_dir().join(format!("md-selftest-{}-{}", std::process::id(), nombre));
     let _ = fs::remove_dir_all(&base);
@@ -31,7 +31,7 @@ fn escribe(base: &Path, rel: &str, texto: &str) {
     let _ = fs::write(ruta, texto);
 }
 
-/// The self-test of one gate: (name, ok).
+// / The self-test of one gate: (name, ok).
 pub fn todos(real: &Path) -> Vec<(&'static str, bool)> {
     let mut out: Vec<(&'static str, bool)> = Vec::new();
 
@@ -212,18 +212,18 @@ pub fn todos(real: &Path) -> Vec<(&'static str, bool)> {
 
     // --- the language: Spanish comments and British spellings ---------------
     // MEASURED (2026-12-04, the boss): "convert ALL to American English ...
-    // improve massively the gate".  A gate that always passes is a broken
+    // massively improve the gate". A gate that always passes is a broken
     // gate: this proves the detector still finds what it has to find.
     {
         let es = lang::detectar("/// el fichero está en la carpeta del móvil");
         let en = lang::detectar("/// this is the file that we read every day");
         out.push(("lang-espanol", es == lang::Idioma::Es && en == lang::Idioma::En));
 
-        let br = lang::britanismos("/// The colour of the behaviour is analysed.");
+        let br = lang::britanismos("/// The color of the behavior is analyzed.");
         let us = lang::britanismos("/// The color of the behavior is analyzed.");
         out.push((
             "lang-britanico",
-            br.len() == 3 && us.is_empty() && br.iter().any(|(_, b, _)| *b == "colour"),
+            br.len() == 3 && us.is_empty() && br.iter().any(|(_, b, _)| *b == "color"),
         ));
 
         // A word that CONTAINS the British one is not a finding (the

@@ -193,6 +193,25 @@ crate::seccion_knobs! {
         supervisor_backoff_max_exp: u64 = 5, rango 0..=1000000;
         /// The pause before a failed boot is retried.
         supervisor_reintento_s: u64 = 300, rango 0..=86400;
+        /// MEASURED (2026-12-06, the phone): the supervisor waited only 3
+        /// health probes before it restarted a daemon that was ALIVE but
+        /// hung (with load1=22 a /health can take 10 s).  Three failures
+        /// were 15-30 s: the supervisor killed a healthy daemon and the phone
+        /// was without a daemon most of the time.  Now the threshold is 12.
+        supervisor_fallos_sin_respuesta: u64 = 12, rango 0..=1000000;
+        /// MEASURED (2026-12-06, the phone): the grace period after the daemon
+        /// starts.  During the boot /health does not answer yet, and those
+        /// probes were counted as failures.
+        supervisor_gracia_arranque_s: u64 = 60, rango 0..=86400;
+        /// How long the supervisor waits for the daemon to die after a
+        /// SIGTERM before it sends the SIGKILL (the race of 'Address already
+        /// in use' was measured on 2026-11-23).
+        supervisor_espera_sigterm_s: u64 = 5, rango 0..=86400;
+        /// The read timeout of the daemon probe (seconds).  MEASURED
+        /// (2026-12-06, the phone): with load1=22 a /health can take 10 s:
+        /// 12 failures x (5 s + 25 s) = 6 min before the supervisor restarts
+        /// a daemon that is alive but hung.
+        supervisor_sonda_read_timeout_s: u64 = 25, rango 0..=300;
         /// The waits of the supervisor around the daemon.
         supervisor_espera_arranque_s: u64 = 3, rango 0..=86400;
         /// The wait of the health probe of the daemon (seconds).

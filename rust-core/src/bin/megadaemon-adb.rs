@@ -342,7 +342,7 @@ pub struct DeployResult {
 pub fn deploy(
     adb: &str,
     serial: &str,
-    repo: &str,
+    _repo: &str,
     binary: &str,
     template: &str,
     supervisor: &str,
@@ -351,8 +351,8 @@ pub fn deploy(
     wait_secs: u64,
 ) -> DeployResult {
     let mut steps: Vec<(String, bool, String)> = Vec::new();
-    let mut push =
-        |steps: &mut Vec<(String, bool, String)>, label: &str, local: &str, remote: &str| {
+    let push =
+        |steps: &mut Vec<(String, bool, String)>, _label: &str, local: &str, remote: &str| {
             let (ok, out) = run_adb(adb, &["-s", serial, "push", local, remote]);
             steps.push((
                 format!("push {} -> {}", local, remote),

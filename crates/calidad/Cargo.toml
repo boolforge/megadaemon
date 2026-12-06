@@ -8,7 +8,7 @@ license = "MIT"
 # NO dependencies on purpose, for the same reason as the gates crate: this
 # binary runs BEFORE the big crate compiles (it is the thing that says
 # whether the daemon may be built), so it has to build in seconds and with
-# no network.  The gates are NOT a dependency either: they are invoked as
+# not network.  The gates are NOT a dependency either: they are invoked as
 # the same binary the CI invokes today (md-gates), so the checks are the
 # same checks, not a copy of them.
 [lib]

@@ -1,69 +1,69 @@
-//! md-verdict-inventory -- writes docs/SOFTWARE_INVENTORY_VERDICT.md from the
-//! MEASURED data of the phone.
+// ! md-verdict-inventory -- writes docs/SOFTWARE_INVENTORY_VERDICT.md from the
+// ! MEASURED data of the phone.
 //!
-//! Sources (all of them real, none of them invented):
+// ! Sources (all of them real, none of them invented):
 //!
-//!   * inventory/inventory.json      -- the W2 inventory of the S21 Ultra:
+// !   * inventory/inventory.json -- the W2 inventory of the S21 Ultra:
 //! ```text
-//!                                      1719 packages with the permissions
-//!                                      of risk, the signature, the
-//!                                      target_sdk, the version, the state
-//!                                      and the path of the APK.
+// !                                      1719 packages with the permissions
+// !                                      of risk, the signature, the
+// !                                      target_sdk, the version, the state
+// !                                      and the path of the APK.
 //! ```
 //!   * <refs>/dumpsys_package        -- a real dump of dumpsys package: the
 //! ```text
-//!                                      installer, the dates of the
-//!                                      installation/update and the pm state.
+// !                                      installer, the dates of the
+// !                                      installation/update and the pm state.
 //!                                      OPTIONAL: without it, those columns
-//!                                      come out as PENDIENTE (they are not
+// !                                      come out as PENDING (they are not
 //!                                      invented).
 //! ```
-//!   * rust-core/src/app_intel.rs    -- VERDICT_CATALOG: the single source
+// !   * rust-core/src/app_intel.rs -- VERDICT_CATALOG: the single source
 //! ```text
-//!                                      of the verdicts and of the Rust module
-//!                                      of each one.  The code and this
+// !                                      of the verdicts and of the Rust module
+// !                                      of each one.  The code and this
 //!                                      document cannot disagree because
-//!                                      they read the same list.
+// !                                      they read the same list.
 //! ```
 //!
 //! The rules of the verdict (the same ones as crate::app_intel::verdict_for):
 //!
-//!   DESINSTALAR      there is MEASURED evidence: the dangerous permissions
+// !   UNINSTALL there is MEASURED evidence: the dangerous permissions
 //! ```text
-//!                    that the app does not need, a repackaged APK that
-//!                    uploads the APK to a third party, a disabled relic,
+// !                    that the app does not need, a repackaged APK that
+// !                    uploads the APK to a third party, a disabled relic,
 //!                    or a duplicate whose function another app covers.
 //! ```
-//!   REIMPLEMENTAR    the function fits in a concrete module of the Rust
+// !   REIMPLEMENT the function fits in a concrete module of the Rust
 //! ```text
-//!                    mega-binary: the verdict NAMES the target module.
+// !                    mega-binary: the verdict NAMES the target module.
 //! ```
-//!   KEEP             there is no measured evidence against it.  The system
+// !   KEEP there is no measured evidence against it.  The system
 //! ```text
-//!                    apps (Samsung/Google/AOSP) are not uninstalled: they
-//!                    live in the partition.
+// !                    apps (Samsung/Google/AOSP) are not uninstalled: they
+// !                    live in the partition.
 //! ```
 //!
-//! USE:
+// ! USE:
 //! ```text
-//!     md-verdict-inventory                 # writes the document
+// !     md-verdict-inventory # writes the document
 //!     md-verdict-inventory --check         # validates (>=40 measured rows)
-//!     md-verdict-inventory --json          # dumps the verdict
-//!     md-verdict-inventory --refs PATHS    # dumpsys from PATHS
+// !     md-verdict-inventory --json # dumps the verdict
+// !     md-verdict-inventory --refs PATHS # dumpsys from PATHS
 //! ```
 //!
-//! EXIT: 0 = everything is fine; 1 = the catalog or the inventory is missing
-//! (or the --check does not have 40 measured rows).
+// ! EXIT: 0 = everything is fine; 1 = the catalog or the inventory is missing
+// ! (or the --check does not have 40 measured rows).
 
 use megadaemon_herramientas::json::Json;
 use megadaemon_gates::json_lite::{self, Valor};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-/// The date of the W2 dump (the inventory published in the repository).
+// / The date of the W2 dump (the inventory published in the repository).
 const W2_CAPTURE: &str = "2026-07-20";
 
-/// The pm state of a package (dumpsys).
+// / The pm state of a package (dumpsys).
 const PM_STATE: [(&str, &str); 5] = [
     ("0", "activa"),
     ("1", "activa"),
@@ -72,7 +72,7 @@ const PM_STATE: [(&str, &str); 5] = [
     ("4", "deshabilitada hasta que se use"),
 ];
 
-/// One entry of the catalog of verdicts.
+// / One entry of the catalog of verdicts.
 #[derive(Clone, Debug)]
 struct Entrada {
     paquete: String,
@@ -83,7 +83,7 @@ struct Entrada {
     motivo: String,
 }
 
-/// One row of the table (the catalog plus what was measured).
+// / One row of the table (the catalog plus what was measured).
 #[derive(Clone, Debug)]
 struct Fila {
     entrada: Entrada,
@@ -94,7 +94,7 @@ struct Fila {
     pedidos_n: i64,
 }
 
-/// The data of the dump of one package.
+// / The data of the dump of one package.
 #[derive(Clone, Debug, Default)]
 struct Dump {
     installer: Option<String>,
@@ -273,13 +273,13 @@ El comando es uno: `apk_inventory::scan_installed(0)` (ranking de riesgo) y
 `apk_inventory::verdict_installed(0)` (veredicto por app, con el módulo destino).
 "##;
     const REPRODUCIR: &str = r##"```bash
-# regenerar el documento (usa el inventario del repo)
+# regenerate the document (uses repo inventory)
 md-verdict-inventory
 # validar que hay >=40 filas con datos medidos
 md-verdict-inventory --check
-# volcar el veredicto como JSON
+# dump verdict as JSON
 md-verdict-inventory --json | jq '.[0:3]'
-# con el volcado de dumpsys (siesta disponible)
+# with dumpsys dump (nap available)
 md-verdict-inventory --refs /ruta/al/volcado/refs
 ```
 "##;
@@ -459,7 +459,7 @@ md-verdict-inventory --refs /ruta/al/volcado/refs
     0
 }
 
-/// The description of the modules (the ones of the Python script).
+// / The description of the modules (the ones of the Python script).
 const DESCRIPCION_MODULOS: [(&str, &str); 7] = [
     (
         "rust-core/src/recording_vault.rs",
@@ -491,17 +491,17 @@ const DESCRIPCION_MODULOS: [(&str, &str); 7] = [
     ),
 ];
 
-/// Adds a piece to the document (the newlines of the ends are cut).
+// / Adds a piece to the document (the new lines of the ends are cut).
 fn add(doc: &mut Vec<String>, texto: &str) {
     doc.push(texto.trim_matches('\n').to_string());
 }
 
-/// Reads VERDICT_CATALOG of the Rust module (the single source of verdicts).
+// / Reads VERDICT_CATALOG of the Rust module (the single source of verdicts).
 ///
-/// The entries are read exactly as the script read them: six values, one per
-/// line, and the entry has to be closed by a line with a newline after it
-/// (the last entry of the block does not have it, so it is not counted: the
-/// same thing happened with the pattern of the Python script).
+// / The entries are read exactly as the script reads them: six values, one per
+// / line, and the entry has to be closed by a line with a newline after it
+// / (the last entry of the block does not have it, so it is not counted: the
+// / same thing happened with the pattern of the Python script).
 fn parse_rust_catalog(ruta: &Path) -> Result<Vec<Entrada>, String> {
     let src = std::fs::read_to_string(ruta)
         .map_err(|e| format!("no se puede leer {}: {}", ruta.display(), e))?;
@@ -556,8 +556,8 @@ fn parse_rust_catalog(ruta: &Path) -> Result<Vec<Entrada>, String> {
     Ok(entradas)
 }
 
-/// The value of a line of the catalog: a quoted text, or the verdict (the
-/// fourth value of the entry).
+// / The value of a line of the catalog: a quoted text, or the verdict (the
+// / fourth value of the entry).
 fn valor_catalogo(linea: &str, es_veredicto: bool) -> Option<String> {
     let l = linea.strip_prefix("        ")?;
     let l = l.strip_suffix(',')?;
@@ -575,7 +575,7 @@ fn valor_catalogo(linea: &str, es_veredicto: bool) -> Option<String> {
     Some(cuerpo.to_string())
 }
 
-/// The name of a verdict.
+// / The name of a verdict.
 fn etiqueta_veredicto(v: &str) -> String {
     match v {
         "KEEP" => "KEEP".to_string(),
@@ -585,7 +585,7 @@ fn etiqueta_veredicto(v: &str) -> String {
     }
 }
 
-/// Parses dumpsys package (a real dump) into the data of each package.
+// / Parses dumpsys package (a real dump) into the data of each package.
 fn parse_dumpsys(refs_dir: &Path) -> Vec<(String, Dump)> {
     let ruta = refs_dir.join("dumpsys_packages");
     let Ok(texto) = std::fs::read_to_string(&ruta) else {
@@ -627,7 +627,7 @@ fn parse_dumpsys(refs_dir: &Path) -> Vec<(String, Dump)> {
     out
 }
 
-/// The name of a package of a line of dumpsys ("Package [com.x] (hash):").
+// / The name of a package of a line of dumpsys ("Package [com.x] (hash):").
 fn paquete_de(t: &str) -> Option<String> {
     let rest = t.strip_prefix("Package [")?;
     let fin = rest.find(']')?;
@@ -639,7 +639,7 @@ fn paquete_de(t: &str) -> Option<String> {
     }
 }
 
-/// The pm state of a line ("... enabled=0, installed=true ...").
+// / The pm state of a line ("... enabled=0, installed=true ...").
 fn enabled_de(t: &str) -> Option<String> {
     let p = t.find("enabled=")? + "enabled=".len();
     let rest = &t[p..];
@@ -653,13 +653,13 @@ fn enabled_de(t: &str) -> Option<String> {
     }
 }
 
-/// Reads the inventory of the phone.
+// / Reads the inventory of the phone.
 fn load_inventory(ruta: &Path) -> Result<Valor, String> {
     let texto = std::fs::read_to_string(ruta).map_err(|_| format!("FALTA {}", ruta.display()))?;
     json_lite::parse(&texto).map_err(|e| format!("el inventario no es JSON: {}", e))
 }
 
-/// System or installed by the user (by the real path).
+// / System or installed by the user (by the real path).
 fn tipo_de_app(app: &Valor) -> &'static str {
     let ruta = get_str(app, "ruta_apk").unwrap_or("");
     let es_sistema_ruta = [
@@ -683,7 +683,7 @@ fn tipo_de_app(app: &Valor) -> &'static str {
     }
 }
 
-/// The column "measured": only facts of the inventory and of the dump.
+// / The column "measured": only facts of the inventory and of the dump.
 fn medir(app: &Valor, dump: Option<&Dump>) -> String {
     let mut bits: Vec<String> = Vec::new();
     let riesgo = get_list(app, "permisos_riesgo");
@@ -757,7 +757,7 @@ fn medir(app: &Valor, dump: Option<&Dump>) -> String {
     bits.join("; ")
 }
 
-/// The rows of the table.
+// / The rows of the table.
 fn build(inv: &Valor, catalogo: &[Entrada], dumps: &[(String, Dump)]) -> (Vec<Fila>, Vec<String>) {
     let paquetes = get_obj(inv, "apps")
         .and_then(|a| get_list(a, "paquetes"))
@@ -804,7 +804,7 @@ fn build(inv: &Valor, catalogo: &[Entrada], dumps: &[(String, Dump)]) -> (Vec<Fi
     (filas, sin_medir)
 }
 
-/// The table of the document.
+// / The table of the document.
 fn md_table(filas: &[Fila]) -> String {
     let mut out = Vec::new();
     out.push("| App | Paquete | Tipo | Qué aporta | Medido | Veredicto | Módulo Rust destino |".to_string());
@@ -829,7 +829,7 @@ fn md_table(filas: &[Fila]) -> String {
     out.join("\n")
 }
 
-/// The JSON of a row (the order of the keys is the one of the Python).
+// / The JSON of a row (the order of the keys is the one of the Python).
 fn fila_json(f: &Fila) -> Json {
     Json::Obj(vec![
         ("paquete".to_string(), Json::owned(f.entrada.paquete.clone())),
@@ -846,7 +846,7 @@ fn fila_json(f: &Fila) -> Json {
     ])
 }
 
-/// A field of an object.
+// / A field of an object.
 fn get_obj<'a>(v: &'a Valor, nombre: &str) -> Option<&'a Valor> {
     match v {
         Valor::Obj(m) => m.get(nombre),
@@ -886,7 +886,7 @@ fn get_list<'a>(v: &'a Valor, nombre: &str) -> Option<&'a Vec<Valor>> {
     }
 }
 
-/// The root of the repository.
+// /The root of the repository.
 fn raiz_repo() -> Option<PathBuf> {
     if let Ok(cwd) = std::env::current_dir() {
         if es_raiz(&cwd) {
@@ -916,17 +916,17 @@ fn raiz_repo() -> Option<PathBuf> {
     None
 }
 
-/// Whether a directory is the root of the repository.
+// /Whether a directory is the root of the repository.
 fn es_raiz(dir: &Path) -> bool {
     dir.join("inventory").join("inventory.json").is_file()
         && dir.join("rust-core").join("src").join("app_intel.rs").is_file()
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn el_valor_de_una_linea_del_catalogo() {
         assert_eq!(
             valor_catalogo("        \"com.x\",", false).as_deref(),
@@ -941,7 +941,7 @@ mod tests {
         assert_eq!(valor_catalogo("        \"a\"b\",", false), None);
     }
 
-    #[test]
+    # [test]
     fn la_etiqueta_del_veredicto() {
         assert_eq!(etiqueta_veredicto("KEEP"), "KEEP");
         assert_eq!(etiqueta_veredicto("REIMPLEMENTAR"), "REIMPLEMENTAR EN RUST");
@@ -949,7 +949,7 @@ mod tests {
         assert_eq!(etiqueta_veredicto("OTRO"), "OTRO");
     }
 
-    #[test]
+    # [test]
     fn el_paquete_de_una_linea_de_dumpsys() {
         assert_eq!(
             paquete_de("Package [com.axy] (1234):").as_deref(),
@@ -958,7 +958,7 @@ mod tests {
         assert_eq!(paquete_de("  User 0: ceid=0 installed=true"), None);
     }
 
-    #[test]
+    # [test]
     fn el_estado_pm_de_una_linea() {
         assert_eq!(
             enabled_de("User 0: ceid=0 installed=true enabled=3").as_deref(),
@@ -967,7 +967,7 @@ mod tests {
         assert_eq!(enabled_de("User 0: ceid=0 installed=true"), None);
     }
 
-    #[test]
+    # [test]
     fn el_json_del_inventario_se_lee() {
         let v = json_lite::parse(
             "{\"apps\":{\"total\":5,\"de_usuario\":2,\"paquetes\":[{\"paquete\":\"com.x\",\"n_permisos_pedidos\":3,\"permisos_riesgo\":[\"a.b.C\"],\"target_sdk\":34,\"version_name\":\"1.2\",\"firma_sha256_corto\":\"ab\",\"es_sistema\":false,\"ruta_apk\":\"/data/app/x\"}]}}",
@@ -986,7 +986,7 @@ mod tests {
         assert!(medido.contains("v1.2"));
     }
 
-    #[test]
+    # [test]
     fn el_dato_del_volcado_se_mide() {
         let v = json_lite::parse("{\"paquete\":\"com.x\"}").unwrap();
         let d = Dump {
@@ -1001,7 +1001,7 @@ mod tests {
         assert!(medido.contains("instalada 2026-01-02"));
     }
 
-    #[test]
+    # [test]
     fn el_documento_tiene_la_tabla() {
         let filas = vec![Fila {
             entrada: Entrada {

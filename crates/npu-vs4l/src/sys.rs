@@ -1,10 +1,10 @@
 //! The frontier of the crate: every `unsafe` of `megadaemon-npu-vs4l` lives
-//! here, behind a safe signature.
+// ! here, behind a safe signature.
 //!
 //! MEASURED (2026-12-04, CI): the gate of the project (`md-gates unsafe`) only
 //! admits `unsafe` in the frontier (`sys.rs` and `sys/`).  The ioctl, the `mmap`
 //! and the transmute of the ABI were in `device.rs`, `memory.rs` and `abi.rs`
-//! and the ratchet went red; they are here now.
+// ! and the ratchet went red; they are here now.
 
 use std::io;
 use std::os::fd::{FromRawFd, OwnedFd, RawFd};
@@ -21,15 +21,15 @@ pub fn ioctl(fd: RawFd, code: u32, arg: *mut libc::c_void) -> io::Result<libc::c
     }
 }
 
-/// Takes ownership of a descriptor the kernel has just created.
+// / Takes ownership of a descriptor the kernel has just created.
 pub fn owned_fd(fd: RawFd) -> OwnedFd {
     // SAFETY: the caller passes a descriptor the kernel has just created and
     // that nobody else owns.
     unsafe { OwnedFd::from_raw_fd(fd) }
 }
 
-/// Maps a descriptor read/write and shared, as the driver expects for the
-/// tensors.  Returns the mapping or the error of the system.
+// / Maps a descriptor read/write and shared, as the driver expectations for the
+// / tensioners.  Returns the mapping or the error of the system.
 pub fn mmap_shared(fd: RawFd, len: usize) -> io::Result<*mut libc::c_void> {
     // SAFETY: the descriptor is open and `len` is the size of the buffer it
     // describes; the mapping is unmapped exactly once, in `munmap`.

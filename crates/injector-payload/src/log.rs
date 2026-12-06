@@ -1,17 +1,17 @@
-//! Escritor **NDJSON** del payload: una línea por evento observado.
+// ! **NDJSON** payload writer: one line per observed event.
 //!
 //! Por qué NDJSON y no JSON: se **añade** (`O_APPEND`) línea a línea, así que
 //! el daemon puede leerlo con `tail` mientras el proceso sigue vivo, y una
-//! línea rota no invalida lo anterior.
+// ! broken line does not invalidate the above.
 //!
-//! Por qué hay **varias** rutas candidatas: el payload corre **dentro** de una
+// ! Why are there **several** candidate routes: the payload runs **within** one
 //! app de terceros, con el uid de esa app.  `/data/local/tmp` tiene etiqueta
 //! `shell_data_file` y `untrusted_app` **no puede escribir** ahí ⇒ el
 //! `open()` falla con `EACCES` y hay que caer al directorio privado de la app
 //! (`/data/data/<paquete>/files`), que sí es `app_data_file`.  El daemon (root)
-//! lee las dos.
+// ! read both.
 //!
-//! La ruta que **sí** se pudo abrir se escribe en la primera línea del NDJSON
+// ! The route that **could** be opened is written in the first line of the NDJSON
 //! (campo `"f"`), así que el operador no tiene que adivinarla.
 
 use megadaemon_redact::redactar;
@@ -21,26 +21,26 @@ use std::sync::Mutex;
 /// Descriptor del NDJSON: `0` = sin abrir, `-1` = no se pudo abrir, `>0` = fd.
 static FD: AtomicI32 = AtomicI32::new(0);
 
-/// Ruta en uso (para ponerla en cada línea).
+// / Path in use (to put it on each line).
 static RUTA: Mutex<Option<String>> = Mutex::new(None);
 
-/// Directorio y fichero "de referencia" (los que usa el daemon).
+// / Directory and "reference" file (those used by the daemon).
 pub const DIR_REFERENCIA: &str = "/data/local/tmp/megadaemon/state";
 pub const FICHERO_REFERENCIA: &str = "/data/local/tmp/megadaemon/state/hooks.ndjson";
 
-/// Devuelve la lista de rutas candidatas, en orden de preferencia.
+// / Returns the list of candidate routes, in order of preference.
 pub fn rutas_candidatas() -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    // 1) Override por entorno (lo usa el daemon si lo quiere).
+    // 1) Override by environment (used by the daemon if it wants it).
     if let Ok(p) = std::env::var("MEGADAEMON_HOOKS_PATH") {
         if !p.trim().is_empty() {
             out.push(p.trim().to_string());
         }
     }
-    // 2) La ruta de referencia (funciona si el proceso es root/shell).
+    // 2) The reference path (works if the process is root/shell).
     out.push(FICHERO_REFERENCIA.to_string());
-    // 3) El directorio privado de la app (el que de verdad funciona dentro
-    //    de una app de terceros).
+    // 3) The private directory of the app (the one that really works inside
+    // from a third-party app).
     if let Some(paquete) = paquete_actual() {
         out.push(format!("/data/data/{}/files/megadaemon/hooks.ndjson", paquete));
         out.push(format!("/data/user/0/{}/files/megadaemon/hooks.ndjson", paquete));
@@ -63,7 +63,7 @@ pub fn paquete_actual() -> Option<String> {
     }
 }
 
-/// Crea el directorio del NDJSON (mkdir -p, ignorando "ya existe").
+// / Create the NDJSON directory (mkdir -p, ignoring "already exists").
 ///
 /// MEDIDO (2026-12-01): la llamada a `mkdir` vive en la FRONTERA
 /// ([`crate::sys::mkdir_p`]): aquí no queda ningún `unsafe`.
@@ -71,7 +71,7 @@ fn mkdir_p(ruta: &str) -> bool {
     crate::sys::mkdir_p(ruta)
 }
 
-/// Abre el NDJSON en modo "añadir".
+// / Open the NDJSON in "add" mode.
 ///
 /// MEDIDO (2026-12-01): el `openat` por syscall directo vive en la FRONTERA
 /// ([`crate::sys::abrir_ndjson`]): aquí no queda ningún `unsafe`.
@@ -86,7 +86,7 @@ fn abrir(ruta: &str) -> Option<i32> {
     crate::sys::abrir_ndjson(ruta)
 }
 
-/// El descriptor del NDJSON (abre la primera ruta que funcione).
+// / The NDJSON descriptor (opens the first working route).
 fn descriptor() -> i32 {
     let actual = FD.load(Ordering::Acquire);
     if actual != 0 {
@@ -112,7 +112,7 @@ fn descriptor() -> i32 {
     -1
 }
 
-/// Ruta del NDJSON en uso (o la de referencia si aún no se ha abierto).
+// / Path of the NDJSON in use (or the reference one if it has not been opened yet).
 pub fn ruta_actual() -> String {
     if let Ok(g) = RUTA.lock() {
         if let Some(r) = g.as_ref() {
@@ -122,7 +122,7 @@ pub fn ruta_actual() -> String {
     FICHERO_REFERENCIA.to_string()
 }
 
-/// Escapa una cadena para JSON.
+// / Escapes a string for JSON.
 pub fn escapar(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 8);
     for c in s.chars() {
@@ -139,7 +139,7 @@ pub fn escapar(s: &str) -> String {
     out
 }
 
-/// Marca de tiempo en milisegundos (reloj de pared).
+// / Timestamp in milliseconds (wall clock).
 ///
 /// MEDIDO (2026-12-01): el `clock_gettime` vive en la FRONTERA
 /// ([`crate::sys::ahora_ms`]).
@@ -147,7 +147,7 @@ fn ahora_ms() -> u64 {
     crate::sys::ahora_ms()
 }
 
-/// ID del hilo (para distinguir hilos en el NDJSON).
+// /Thread ID (to distinguish threads in the NDJSON).
 ///
 /// MEDIDO (2026-12-01): el `gettid` vive en la FRONTERA
 /// ([`crate::sys::tid`]).
@@ -155,7 +155,7 @@ fn tid() -> i64 {
     crate::sys::tid()
 }
 
-/// Escribe un evento en el NDJSON.
+// / Write an event to the NDJSON.
 ///
 /// El `detalle` se **redacta** con la misma política que el shim del daemon
 /// (`megadaemon-redact`): una credencial no puede salir al bus.
@@ -182,25 +182,25 @@ pub fn evento(hook: &str, tipo: &str, detalle: Option<&str>) {
         escapar(&ruta_actual()),
     );
     // Una sola llamada a `write`: con O_APPEND la línea entra entera (no se
-    // parte en dos escrituras de otro proceso).
+    // part in two writings of another process).
     //
-    // MEDIDO (2026-12-01): la escritura vive en la FRONTERA
+    // MEASURED (2026-12-01): writing lives on the BORDER
     // ([`crate::sys::escribir`]).
     crate::sys::escribir(fd, linea.as_bytes());
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod pruebas {
     use super::*;
 
-    #[test]
+    # [test]
     fn escapa_el_json() {
         assert_eq!(escapar("a\"b"), "a\\\"b");
         assert_eq!(escapar("a\nb"), "a\\nb");
         assert_eq!(escapar("a\\b"), "a\\\\b");
     }
 
-    #[test]
+    # [test]
     fn las_rutas_candidatas_empiezan_por_la_de_referencia() {
         let r = rutas_candidatas();
         assert!(!r.is_empty());

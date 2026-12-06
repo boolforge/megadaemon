@@ -212,7 +212,7 @@ fallback en el móvil (`exec nativo || exec legacy`).  MEASURED: son
 
 ### 4.2 La tabla (orden de retirada)
 
-### OLA 1 (se pueden retirar YA: nadie los usa y hay equivalente nativo) — 20 ficheros, 4673 lineas
+### OLA 1 (se pueden retirar YA: nadie los usa y hay equivalente nativo) — 19 ficheros, 4244 lineas
 | `deploy/91-adb-tcp.sh` | 89 | `movil::adb::correr` |
 | `deploy/antigravity-task-supervisor.sh` | 229 | `movil::antigravity::correr_supervisor` |
 | `deploy/backup_phone.sh` | 192 | `pc::backup::respaldar` |
@@ -232,7 +232,6 @@ fallback en el móvil (`exec nativo || exec legacy`).  MEASURED: son
 | `deploy/repatch_csc_disclaimer.sh` | 11 | `movil::instalador::instalar` (CSC) |
 | `deploy/rom_migrate.sh` | 329 | `pc::rom::migrar_rom` |
 | `tools/megadaemon-movil.sh` | 1027 | `movil::instalador::instalar` (GENERADO por `tools/generar-movil.py`) |
-| `tools/renovar-drive.sh` | 429 | `movil::drive_renovar` |
 
 ### RESTO (dependen de algo o no hay equivalente nativo) — 53 ficheros, 11564 lineas
 | `deploy/97-megadaemon-keeper.sh` | 422 | usa: 99-megadaemon.sh | `movil::keeper::correr` |

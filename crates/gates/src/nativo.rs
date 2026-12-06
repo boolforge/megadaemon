@@ -1,31 +1,31 @@
-//! The nativization meter and gate, in Rust.
+// ! The nativization meter and gate, in Rust.
 //!
-//! WHAT IT MEASURES
+// ! WHAT IT MEASURES
 //! -----------------
-//! The goal (2026-11-30) is "maximize the nativization as much as possible,
+// ! The goal (2026-11-30) is "maximize the nativization as much as possible,
 //! to 100 %".  This module turns that into something VERIFIABLE in the CI:
 //!
 //!   * **CLOSED ALLOWLIST**: every `.sh` of the WHOLE repository (not only of
 //!     `deploy/` and `tools/`) has to be in `tools/nativo-allowlist.txt`.  A new
-//!     one that is not declared fails the CI: shell cannot sneak in.
+// !     one that is not declared fails the CI: shell cannot sneak in.
 //!     MEASURED (2026-12-06): the scan covers 100 % of the tree; the family
 //!     `artifacts` is the only exclusion (campaign data, not product).
 //!   * **RATCHET**: a file marked `pendiente` (product that has to become
-//!     native) may not GROW.  Every phase that nativizes it lowers its
-//!     ceiling and the meter goes up.  The shell does not come back.
-//!   * **METER**: it prints how many lines of shell are left to nativize.
+// !     native) may not GROW.  Every phase that nativizes it lowers its
+// !     ceiling and the meter goes up.  The shell does not come back.
+// !   * **METER**: it prints how many lines of shell are left to nativize.
 //!
-//! WHY SOME SHELL STAYS
+// ! WHY SOME SHELL STAYS
 //! --------------------
 //!   * `deploy/megadaemon-oneliner.sh` — the GATEWAY: it is the FIRST thing
-//!     that runs on the phone, when there is no binary to install yet.
+// !     that runs on the phone, when there is no binary to install yet.
 //!   * the TEST BANKS (`tools/test-oneliner*.sh`) — they fake the phone (their
 //!     `grep` and their `kill` are fake): a bank in Rust could not mount the
 //!     same scenario.
-//!   * the INFRASTRUCTURE of the CI — it is installed neither in the phone
-//!     nor in the server.
+// !   * the INFRASTRUCTURE of the CI — it is installed neither in the phone
+// !     nor in the server.
 //!
-//! What is INSTALLED and RUN (the phone, the server, the PC) has to be
+// ! What is INSTALLED and RUN (the phone, the server, the PC) has to be
 //! 100 % native: that is the goal, and this gate keeps it that way.
 //!
 //! This module used to be `tools/check-nativo.sh` (114 lines).
@@ -35,17 +35,17 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, ExitCode};
 
-/// The allowlist of the shell.
+// /The allowlist of the shell.
 const LISTA: &str = "tools/nativo-allowlist.txt";
 
-/// An entry of the allowlist.
+// / An entry of the allowlist.
 struct Entrada {
     rel: String,
     max: usize,
     queda: bool,
 }
 
-/// Reads the allowlist.
+// /Reads the allowlist.
 fn cargar_lista(raiz: &Path) -> Vec<Entrada> {
     let mut out = Vec::new();
     let Ok(texto) = fs::read_to_string(raiz.join(LISTA)) else {
@@ -78,14 +78,14 @@ fn cargar_lista(raiz: &Path) -> Vec<Entrada> {
 }
 
 /// The versioned shell files (`git ls-files`): the gate measures the
-/// REPOSITORY, not the worktree (which may have files of another agent).
+// / REPOSITORY, not the worktree (which may have files from another agent).
 ///
 /// MEASURED (2026-12-06): the gate used to look ONLY at `deploy/*.sh` and
 /// `tools/*.sh`, so the shell that hides in `daad/`, `go-retool/` or
 /// `rust-core/assets/` was invisible: the meter said its percentage while the
-/// repository had 114 shell files and the gate only knew about 111.  The
+// /repository had 114 shell files and the gate only knew about 111. The
 /// requirement is 100 % of the repository, so the scan is the whole tree and
-/// the policy of exclusion is the SAME as the Python gate (only the family
+// / the policy of exclusion is the SAME as the Python gate (only the family
 /// `artifacts` is out: it is campaign data, not product).
 fn ficheros_sh(raiz: &Path) -> Vec<String> {
     let salida = Command::new("git")
@@ -113,7 +113,7 @@ fn ficheros_sh(raiz: &Path) -> Vec<String> {
     out
 }
 
-/// The recursive walk of the fallback: the WHOLE tree, not two folders.
+// / The recursive walk of the fallback: the WHOLE tree, not two folders.
 fn caminar_sh(dir: &Path, raiz: &Path, out: &mut Vec<String>) {
     let Ok(entradas) = fs::read_dir(dir) else {
         return;
@@ -139,7 +139,7 @@ fn lineas(datos: &[u8]) -> usize {
     datos.iter().filter(|b| **b == b'\n').count()
 }
 
-/// The gate.
+// / The gate.
 pub fn cmd(_args: &[String], raiz: &Path) -> ExitCode {
     let lista = cargar_lista(raiz);
     if lista.is_empty() && !raiz.join(LISTA).exists() {

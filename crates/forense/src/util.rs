@@ -1,6 +1,6 @@
-//! Utilidades de alto nivel del núcleo forense.
+// ! High-level forensic core utilities.
 //!
-//! POR QUÉ ESTE MÓDULO EXISTE
+// ! WHY THIS MODULE EXISTS
 //! ---------------------------
 //! El binario forense se compila con `no_std` (MEASURED: 5.464 B con
 //! `no_std`+`alloc` frente a 281.928 B con `std`; el gate del CI es de
@@ -12,7 +12,7 @@
 //!
 //! El `trim` también vive aquí porque hay un FALLO REAL documentado en el
 //! C: comparar `"up\n"` con `"up"` no casa, y sin `trim` **ninguna interfaz
-//! de red contaba como arriba**.
+// ! network counted as above**.
 
 extern crate alloc;
 
@@ -21,16 +21,16 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-/// Quita el salto de línea y los espacios del final.
+// / Removes line breaks and trailing spaces.
 ///
 /// MEASURED (en el C, 2026-11-27): `read_file` deja el `"\n"` y comparar
 /// `"up\n"` con `"up"` NO casa ⇒ ninguna interfaz de red contaba como
-/// "arriba".  Esta función es la corrección.
+// / "above".  This function is the correction.
 pub fn trim(s: &str) -> &str {
     s.trim_end_matches(|c| c == '\n' || c == '\r' || c == ' ' || c == '\t')
 }
 
-/// Lee un fichero entero, con un tope de bytes.
+// / Reads an entire file, with a limit of bytes.
 ///
 /// Devuelve `None` si no se puede abrir.  Si el fichero es más largo que
 /// `max`, se devuelve el **principio** (no un error): es lo que hace el
@@ -39,7 +39,7 @@ pub fn leer_acotado(ruta: &str, max: usize) -> Option<String> {
     sys::leer(ruta, max)
 }
 
-/// Lee un fichero entero (tope generoso: 1 MiB).
+// / Reads an entire file (generous limit: 1 MiB).
 pub fn leer(ruta: &str) -> Option<String> {
     sys::leer(ruta, 1024 * 1024)
 }
@@ -54,7 +54,7 @@ pub fn primer_entero(ruta: &str) -> Option<i64> {
 }
 
 /// El primer entero de un texto (el `first_int` del C, separado para poder
-/// probarlo sin disco).
+// / try it without disk).
 pub fn primer_entero_texto(texto: &str) -> Option<i64> {
     let mut acc: i64 = 0;
     let mut visto = false;
@@ -88,16 +88,16 @@ pub fn meminfo_kb(clave: &str) -> Option<i64> {
     None
 }
 
-/// ¿Existe la ruta?
+// / Does the route exist?
 pub fn existe(ruta: &str) -> bool {
     sys::existe(ruta)
 }
 
-/// ¿Es esta URL un **túnel** válido?
+// / Is this URL a valid **tunnel**?
 ///
 /// MEASURED (2026-12-01, móvil del jefe): `state/tunnel.url` llegó a valer
 /// `https://api.trycloudflare.com` (la URL de la **API** de Cloudflare, NO
-/// un túnel) y el doctor lo daba por BUENO.  El criterio es el mismo que
+// / a tunnel) and the doctor thought it was GOOD.  The criterion is the same as
 /// usa el daemon (`autorreparacion::url_tunel_valida`): host
 /// `*.trycloudflare.com` que no sea `api.` ni `developers.`.
 pub fn url_tunel_valida(url: &str) -> bool {
@@ -123,9 +123,9 @@ pub fn stat(ruta: &str) -> Option<Stat> {
     sys::stat(ruta)
 }
 
-/// Se puede escribir en este directorio?  **Lo intenta de verdad**
-/// (crea un fichero y lo borra): es lo que hace el C, pero con un nombre
-/// único por PID y sin seguir enlaces simbólicos (ver
+// / Can this directory be written to?  **Really tries it**
+// / (creates a file and deletes it): this is what C does, but with a name
+// / unique per PID and without following symbolic links (see
 /// [`sys::es_escribible`]).
 pub fn escribible(dir: &str) -> bool {
     sys::es_escribible(dir)
@@ -173,7 +173,7 @@ pub fn linea_stdout(texto: &str) {
 /// POR QUÉ HASTA EL PRIMER NUL: el C leía el `cmdline` crudo y buscaba con
 /// `strstr`, que en C trata el buffer como cadena ⇒ **sólo miraba el
 /// primer argumento**.  Replicar eso es lo fiel; mirar el `argv` entero
-/// cambiaría el comportamiento (mataría de más).
+// / would change behavior (kill more).
 pub fn cmdline_primero(pid: i32) -> Option<String> {
     let bytes = sys::leer(&format!("/proc/{pid}/cmdline"), 4096)?;
     let corte = bytes

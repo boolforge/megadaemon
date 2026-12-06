@@ -1,34 +1,34 @@
 name: megadaemon-build
 
 # Objetivo: cada commit a `main` produce (1) un binario ARM64 para Android
-# (el móvil S21 Ultra = instancia MAESTRA), (2) binarios Linux x86_64/ARM64
-# para el PC del usuario (instancia WORKER), y (3) un artefacto de release
-# con el que la instancia se auto-actualiza sin intervención manual.
+# (the S21 Ultra mobile = MASTER instance), (2) Linux x86_64/ARM64 binaries
+# for the user's PC (WORKER instance), and (3) a release artifact
+# with which the instance self-updates without manual intervention.
 #
 # Regla dura del proyecto: nunca `push --force`, nunca reescribir `main`.
 
 on:
   push:
-    # MEASURED (2026-12-05): el móvil publica el estado del canal en
+    # MEASURED (2026-12-05): the mobile publishes the channel status in
     # `state/channel.json` en cada cambio de URL del túnel, y con
     # `cancel-in-progress` cada uno de esos commits CANCELABA el build en
     # marcha => no salía ninguna release.  Los commits que sólo tocan ese
-    # fichero no disparan el workflow.
+    # file do not trigger the workflow.
     paths-ignore:
       - 'state/channel.json'
     # `main` y `v14-coordination`: la rama v14 lleva el fix de autenticación
-    # del navegador local (exención por Host + token incrustado + multi-clave),
-    # que es el que hace que la UI del móvil funcione sola. El binario ARM64
-    # que se despliega en el Samsung se saca de ahí.
+    # from the local browser (host exemption + embedded token + multi-key),
+    # which is what makes the mobile UI work by itself. The ARM64 binary
+    # that is displayed on the Samsung is taken from there.
     branches: [main, v14-coordination]
   pull_request:
     branches: [main]
   workflow_dispatch:
 
 concurrency:
-  # Cada PR tiene su grupo propio: si llegan varios pushes seguidos, sólo
-  # consume runners el commit más reciente. Pushes y dispatches de main siguen
-  # serializados y nunca se cancelan para no perder una release.
+  # Each PR has its own group: if several pushes arrive in a row, only
+  # consumes runners the most recent commit. Main pushes and dispatches continue
+  # serialized and are never canceled so as not to lose a release.
   #
   # MEASURED (2026-12-04, the private-repository lane): 71.8 % of the runs
   # of the last 15 days were SUPERSEDED before they finished (the median gap
@@ -36,7 +36,7 @@ concurrency:
   # 13.7 min) => cancelling the superseded pushes is the CHEAPEST way to
   # cut the minutes: 53.3 runs/day -> 15 runs/day (a third of the bill).
   #
-  # It is OFF by default (a cancelled push does not publish its release) and
+  # It is OFF by default (a canceled push does not publish its release) and
   # the owner turns it on with the repository variable
   # `MEGADAEMON_CANCELAR_PUSHES = true` when the repository goes PRIVATE: the
   # free plan has 2,000 minutes a month and the current cadence needs 87,000.
@@ -47,11 +47,11 @@ permissions:
   contents: read
 
 jobs:
-  # GATE DE SINTAXIS (2026-11-22): parsea cada .rs con rustfmt ANTES de
-  # compilar.  Detecta en SEGUNDOS los merges que concatenan texto (main se
+  # SYNTAX GATE (2026-11-22): parse each .rs with rustfmt BEFORE
+  # compile.  Detects merges that concatenate text in SECONDS (main se
   # rompio dos veces por eso: un delimitador sin cerrar y un '<' en el
-  # nombre de un test) y NO se come la RAM del runner.
-  # Es un gate de SINTAXIS, no de formato.
+  # name of a test) and does NOT eat the runner's RAM.
+  # It is a SYNTAX gate, not a format gate.
   sintaxis:
     name: sintaxis (rustfmt, sin compilar)
     runs-on: ubuntu-latest
@@ -70,12 +70,12 @@ jobs:
         run: cargo build --release --offline --manifest-path crates/herramientas/Cargo.toml
       - name: parsear cada .rs (RUST)
         run: crates/gates/target/release/md-gates sintaxis
-      # MEASURED (2026-11-30): los RATCHETS no vigilaban porque NO estaban
+      # MEASURED (2026-11-30): the RATCHETS were not watching because they were NOT
       # en el CI (gap que el jefe señaló): el `unsafe` podía crecer, el shell
-      # podía volver, el Python podía crecer y un error de TIPO de la
-      # frontera sólo aparecía en el job de build (15-20 min después).
+      # could come back, the Python could grow and a TYPE error
+      # border only appeared in the build job (15-20 min later).
       # Los cinco son ESTÁTICOS (4 s cada uno, sin `cargo`, sin los 3 GB) y
-      # son BLOQUEANTES: el CI los corre antes de gastar un runner de build.
+      # They are BLOCKERS: the IC runs them before spending a build runner.
       - name: "ratchets (sin cargo) - tipos, unsafe, nativizacion, python y geometria"
         run: |
           BIN=crates/gates/target/release/md-gates
@@ -84,13 +84,13 @@ jobs:
           "$BIN" nativo
           "$BIN" python
           "$BIN" modulos rust-core/src
-          # MEASURED (2026-12-04, el jefe): "los knobs tienen que ser utiles
-          # y ser usados por todos".  De 72 knobs documentados, 53 no los
-          # leia nadie (decoracion).  Este gate mide cuantos se leen DE
-          # VERDAD y su ratchet no deja que el numero vuelva a subir.
+          # MEASURED (2026-12-04, the boss): "the knobs have to be useful
+          # and be used by everyone." Of 72 documented knobs, 53 are not
+          # no one read (decoration).  This gate measures how many are read FROM
+          # TRUTH and his ratchet doesn't let the number go up again.
           "$BIN" knobs
           "$BIN" self-test
-      # MEASURED (2026-12-01): three PURE test banks (no cargo, no network, no
+      # MEASURED (2026-12-01): three PURE test banks (no charge, no network, no
       # phone) that were NOT in the CI: nobody ran them, so nobody saw their
       # failures.  The bus bank (test_bus_orden.py) uncovered two REAL bugs in
       # the control channel (everybody's letters were uploaded to Drive, and
@@ -115,7 +115,7 @@ jobs:
       # no dependencies, it builds in ~15 s).  It replaced the Python script
       # (tools/check-textos-ui.py, 180 lines) that the Python ratchet was
       # already refusing to let grow, and it also sees the MULTILINE strings
-      # that the Python regex could not see (no DOTALL).
+      # that the Python regex could not see (not DOTALL).
       - name: "language gate (the UI texts, in English) - RUST"
         run: |
           BIN=crates/gates/target/release/md-gates
@@ -141,11 +141,11 @@ jobs:
             >> "${GITHUB_STEP_SUMMARY:-/dev/null}" 2>/dev/null || true
           "$BIN" medir 2>/dev/null | grep -E "transmute|unwrap" | head -4
           "$BIN" riesgo 2>/dev/null | head -8
-      # MEASURED (2026-11-28): un arnés de test que copiaba un módulo de la
+      # MEASURED (2026-11-28): a test harness that copied a module from the
       # librería (`#[path = "../src/x.rs"]`) rompía la compilación del
       # target de tests (dentro del arnés `crate::` es la raíz del arnés)
       # => el job "calidad" moría con rc=101 SIN ejecutar ni un test, tras
-      # 15-20 min de runner.  Este gate lo detecta en segundos.
+      # 15-20 min of runner.  This gate detects it in seconds.
       - name: "the gate of the secrets (no credential in the versioned tree)"
         # MEASURED (2026-12-06): tools/drive_ls.py carried FOUR Google API
         # keys written by hand in a PUBLIC repository (since 2025-11-21): the
@@ -159,38 +159,38 @@ jobs:
         run: crates/gates/target/release/md-gates arnes
       - name: tests del parser ENNC
         run: python3 -m unittest discover -s tests -p 'test_nnc_parse.py'
-      # MEASURED (2026-12-01): la UI v2 es un fichero HTML gigante que va
+      # MEASURED (2026-12-01): UI v2 is a giant HTML file that goes
       # EMBEBIDO en el binario ⇒ ningún `cargo test` la compila: un `id`
       # duplicado, un `data-goto` roto o un HTML mal anidado sólo se ven en
-      # el móvil, delante del usuario.  Este chequeo es ESTÁTICO (0,2 s, sin
+      # the mobile phone, in front of the user.  This check is STATIC (0.2 s, without
       # navegador, sin red): ids duplicados, `data-goto` rotos, vistas
-      # inalcanzables, repeticiones en la navegación, botones que el JS
-      # engancha y no existen y el ANIDAMIENTO del HTML (el bug que pintaba
-      # la tarjeta "Pares registrados" fuera de su vista).
+      # unreachable, repetitions in navigation, buttons that the JS
+      # hooks and they do not exist and the NESTING of the HTML (the bug that painted
+      # the "Registered Peers" card out of sight).
       - name: comprobaciones estaticas de la UI v2
         run: crates/gates/target/release/md-gates ui
-      # El nucleo forense en C se prueba aqui (no en 'calidad'): compila en
+      # The forensic core in C is tested here (not in 'quality'): it compiles in
       # un segundo y su banco contrasta el SHA-256 contra `sha256sum`, el
-      # cliente HTTP contra un servidor local y el parser del tunel contra un
-      # log con trampas.  Sin esto, un hash mal calculado haria que el
-      # verificador de "la build en servicio es la nueva" mintiera.
+      # HTTP client against a local server and the tunnel parser against a
+      # log with traps.  Without this, a miscalculated hash would cause the
+      # verifier of "the build in service is the new one" lied.
       - name: banco de pruebas del nucleo forense (C)
         run: |
           bash tools/test-mddoctor.sh
           gcc -O2 -Wall -Werror -o /tmp/mddoctor tools/mddoctor.c
           echo "mddoctor: $(wc -c < /tmp/mddoctor) B, compila con -Werror"
-      # El instalador del movil es la PUERTA DE ENTRADA del usuario (un
-      # one-liner).  Antes solo se probaba en el movil real: un fallo de
-      # root, de permisos o de idempotencia sólo aparecia alli.  Aqui se
-      # comprueban 119 ESCENARIOS en un laboratorio falso y AISLADO (uno por
-      # escenario: prefijo, estado, /proc y red falsos, PATH restringido como
-      # el shell de Android): deteccion, root y escalada, las tres capas de
-      # resolucion del release, la descarga con reintentos, la verificacion
-      # por valor del sha256, la instalacion atomica con rollback, el stack y
-      # su entorno, el tunel y el health-check, la idempotencia, el
-      # diagnostico, los secretos, el informe, los modos (doctor/reconectar/
-      # pc) y la autoreparacion.  Ese banco ha destapado 6 bugs REALES del
-      # instalador (docs/BANCO_INSTALADOR.md).  Y la politica de energia (que
+      # The mobile installer is the user's ENTRANCE DOOR (a
+      # one-liner).  Before it was only tested on the real phone: a bug
+      # root, permissions or idempotence only appeared there.  Here it is
+      # They check 119 SCENARIOS in a fake and ISOLATED laboratory (one per
+      # scenario: false prefix, status, /proc and network, PATH restricted as
+      # the Android shell): detection, root and escalation, the three layers of
+      # release resolution, download with retries, verification
+      # worth the sha256, the atomic installation with rollback, the stack and
+      # its environment, the tunnel and the health-check, the idempotence, the
+      # diagnosis, the secrets, the report, the modes (doctor/reconnect/
+      # pc) and self-repair.  That bank has uncovered 6 REAL bugs in the
+      # installer (docs/BANCO_INSTALADOR.md).  And the energy policy (which
       # no puede parpadear: MEASURED 2026-11-27, el brillo iba 247 -> 60 -> 247).
       - name: banco del instalador (one-liner) y politica de energia
         run: |
@@ -198,26 +198,28 @@ jobs:
           bash tools/test-energia.sh
       # El token de Drive REVOCADO (MEASURED 2026-11-30: `invalid_grant`) se
       # renueva EN EL MOVIL, porque ADB esta bloqueado y el jefe no puede
-      # empujar un fichero desde fuera.  El banco comprueba sus ramas con un
-      # `curl` FALSO (sin red): sin credencial, modo "pega", flujo automatico,
-      # cliente web que no admite device code, y que NINGUN secreto se
-      # imprime (solo su huella).
-      - name: banco de la renovacion del token de Drive (sin red)
-        run: bash tools/test-renovar-drive.sh
-      # El comando de RESCATE para un movil con el Termux averiado
-      # (MEASURED 2026-12-01: el watchdog buscaba cloudflared SÓLO en la ruta
-      # de Termux, asi que con Termux roto no relanzaba el tunel; y con el
-      # guard de carga (MAX_LOAD=8, load1=58) tampoco).  El banco falsea el
-      # movil y el curl: entorno reparado, tunnel.url bogus vaciado,
-      # --solo-auditar que no escribe, token de GitHub que se planta SOLO si
-      # la API lo valida, credencial de Drive revocada que se detecta SIN
-      # destruir el fichero bueno, ningun secreto en la salida e idempotencia.
+      # empujar un fichero desde fuera.
+      #
+      # MEASURED (2026-12-07): el banco de shell (`tools/test-renovar-drive.sh`,
+      # 490 lineas, con un `curl` FALSO) se BORRA con su script: el tool es
+      # ahora NATIVO (`crates/drive-oauth`, binario `md-drive-oauth`) y su
+      # banco esta en RUST (`crates/drive-oauth/tests/banco.rs`), contra un
+      # Google FALSO en localhost.  El job `drive-oauth` lo compila y lo
+      # ejecuta: aqui ya no queda nada que correr.
+      # The RESCUE command for a cell phone with a broken Termux
+      # (MEASURED 2026-12-01: watchdog searched for cloudflared ONLY on route
+      # of Termux, so with Termux broken it did not relaunch the tunnel; and with him
+      # load guard (MAX_LOAD=8, load1=58) either).  The bank falsifies the
+      # mobile and curl: environment repaired, tunnel.url bogus emptied,
+      # --only-audit that does not write, GitHub token that is planted ONLY if
+      # API validates it, revoked Drive credential detected WITHOUT
+      # destroy the good file, no secrets in the output and idempotence.
       - name: banco del comando de rescate (movil y curl falsos, sin red)
         run: bash tools/test-md-rescate.sh
-      # El "tubo" de Drive: el workspace tiene 5 GB de cuota y los artifacts
-      # de RE son GB, asi que Drive (privado) es el almacen externo.  Se
-      # prueba SIN RED, con un servidor de Drive falso: token (que nunca se
-      # imprime), credenciales 0600, listar, subir/bajar byte a byte.
+      # The Drive "pipe": the workspace has a 5 GB quota and the artifacts
+      # of RE are GB, so Drive (private) is the external storage.  HE
+      # try WITHOUT NETWORK, with a fake Drive server: token (which is never
+      # print), credentials 0600, list, up/down byte by byte.
       - name: banco del tubo de Drive (servidor falso, sin red)
         run: |
           python3 tools/test_drive_api.py
@@ -225,16 +227,16 @@ jobs:
           python3 tools/agentes_fuentes.py --help > /dev/null
           echo "tubo de Drive: OK"
 
-  # EL FORENSE NATIVO (crates/forense): la implementacion en Rust del
-  # nucleo de diagnostico del movil (sin rust-core, sin std: 5 KB).
+  # THE NATIVE FORENSIC (crates/forensic): the Rust implementation of
+  # mobile diagnostic core (without rust-core, without std: 5 KB).
   #
-  # MEASURED (2026-12-01): el CI NO lo compilaba NUNCA (solo la version en C,
+  # MEASURED (2026-12-01): the CI NEVER compiled it (only the C version,
   # tools/mddoctor.c) => el crate llevaba 11 errores de compilacion y 5
-  # tests rojos, entre ellos el SHA-256 (que hasheaba el binario a traves de
+  # red tests, including SHA-256 (which hashed the binary through
   # una conversion UTF-8 *lossy* => el hash de un ELF NUNCA cuadraba con
   # `sha256sum` y el forense declaraba "el binario en servicio no es el
-  # nuevo" SIEMPRE).  Este job lo compila y lo prueba para que no vuelva a
-  # pudrirse en silencio.
+  # new" ALWAYS). This job is compiled and tested so that it does not repeat
+  # rot in silence.
   forense:
     name: forense nativo (crates/forense)
     runs-on: ubuntu-latest
@@ -252,6 +254,36 @@ jobs:
         working-directory: crates/forense
         run: cargo test --lib
 
+  # LA RENOVACION NATIVA DE LA CREDENCIAL DE DRIVE (crates/drive-oauth).
+  #
+  # MEASURED (2026-12-07): `tools/renovar-drive.sh` (429 lineas de shell) y su
+  # banco (`tools/test-renovar-drive.sh`, 490) se BORRAN.  El tool es el binario
+  # `md-drive-oauth`: imprime UNA sola url de autorizacion (la que esta
+  # registrada en la consola de Cloud), espera el codigo, lo canjea, VALIDA el
+  # token nuevo contra la API de Drive y escribe la credencial 0600 con
+  # escritura atomica (si el canje falla, la buena queda INTACTA).  Es
+  # idempotente ("NO HACE FALTA"), con reintentos y timeout por operacion, y
+  # NO imprime ningun secreto (solo su huella sha16).
+  #
+  # El banco esta en Rust (`crates/drive-oauth/tests/banco.rs`) contra un
+  # Google FALSO en localhost: sin red, sin curl y sin python.
+  drive-oauth:
+    name: renovacion nativa de Drive (crates/drive-oauth)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Cache de cargo
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            crates/drive-oauth/target
+          key: drive-oauth-${{ runner.os }}-${{ hashFiles('crates/drive-oauth/Cargo.lock') }}
+      - name: compilar y probar (el banco contra un Google falso, sin red)
+        working-directory: crates/drive-oauth
+        run: cargo test
+
   quality:
     name: calidad (fmt + clippy + tests)
     # MEASURED (2026-12-04, the private-repository lane): the HEAVY jobs
@@ -260,18 +292,18 @@ jobs:
     # `MEGADAEMON_BUILDER = ["self-hosted","linux","x64"]` they run on
     # the runner of the owner and cost ZERO billed minutes.
     runs-on: ${{ vars.MEGADAEMON_BUILDER || 'ubuntu-latest' }}
-    # MEASURED el 2026-11-22: este job era el ÚNICO sin los overrides de release
+    # MEASURED on 2026-11-22: this job was the ONLY one without the release overrides
     # => compilaba la suite con LTO + codegen-units=1 => el rustc lo MATABAN
     # por OOM en el runner (señal 9) => "la suite falló pero no se pudo
     # identificar el binario" => **el gate era inútil**.  Los jobs build-*
-    # ya los tenían; aquí se pone lo mismo (a nivel de job, para que affects
-    # también al clippy, que compila --all-targets en release).
+    # they already had them; The same thing is put here (at the job level, so that it affects
+    # also to clippy, which compiles --all-targets in release).
     env:
       CARGO_PROFILE_RELEASE_LTO: "false"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
       CARGO_PROFILE_RELEASE_DEBUG: "0"
-      # Sin color en el log: el gate lo analiza con grep/awk (y así el log que
-      # se descarga para diagnosticar es legible).
+      # No color in the log: the gate analyzes it with grep/awk (and thus the log that
+      # downloaded to diagnose is readable).
       CARGO_TERM_COLOR: "never"
     steps:
       - uses: actions/checkout@v4
@@ -289,7 +321,7 @@ jobs:
           key: cargo-${{ runner.os }}-${{ hashFiles('rust-core/Cargo.lock') }}
       # MEASURED (2026-12-04, the quality lane): this job was a SHELL
       # orchestration (a `cargo fmt`, a `cargo clippy`, two test banks, a
-      # shell script for the suite and four gates of the repository).  A
+      # shell script for the suite and four gates of the repository).  TO
       # shell orchestration is invisible to the editor, cannot be called by
       # a tool and rots: the gate that said "the suite failed but the binary
       # could not be identified" (MEASURED 2026-11-22) was a bug of a `sed`
@@ -322,7 +354,7 @@ jobs:
     # (zero billed minutes) with `MEGADAEMON_BUILDER`.
     runs-on: ${{ vars.MEGADAEMON_BUILDER || 'ubuntu-latest' }}
     # Sin `needs: quality`: un test rojo de otro módulo NO debe bloquear el
-    # artefacto ARM64 que usa la instancia maestra. La calidad se informa aparte.
+    # ARM64 artifact that uses the master instance. The quality is reported separately.
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -341,12 +373,12 @@ jobs:
             rust-core/target
             crates/hooks-payload/target
           key: cargo-android-${{ hashFiles('rust-core/Cargo.lock') }}
-      # MEASURED (2026-11-24): el payload de frida-gum se compila AQUI, con el
-      # MISMO NDK y el MISMO target que el daemon, y se EMBARDA en el binario
-      # (una sola build, un solo artefacto: el movil no tiene que bajarlo de
+      # MEASURED (2026-11-24): the frida-gum payload is compiled HERE, with the
+      # SAME NDK and the SAME target as the daemon, and BOARDS the binary
+      # (a single build, a single device: the mobile does not have to download it from
       # un Release aparte).  Sigue siendo un `cdylib` (tiene que ser un .so
-      # aparte para dlopen en otro proceso), pero el ARTEFACTO que baja el
-      # movil es UNO.
+      # separately to dlopen in another process), but the ARTIFACT that lowers the
+      # mobile is ONE.
       - name: "Dependencias de gum (bindgen necesita libclang; los shims en C, el clang del NDK)"
         run: |
           sudo apt-get update
@@ -359,15 +391,15 @@ jobs:
           CC_aarch64_linux_android: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang
           AR_aarch64_linux_android: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar
           RANLIB_aarch64_linux_android: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib
-          # El payload es un cdylib PEQUEÑO que va embebido en el daemon:
-          # se deja con LTO desactivado (es el camino ya verificado) porque
-          # su tamaño es irrelevante frente al binario principal.
+          # The payload is a SMALL cdylib that is embedded in the daemon:
+          # it is left with LTO disabled (it is the already verified path) because
+          # Its size is irrelevant compared to the main binary.
           #
-          # MEASURED 2026-11-25: el comentario va ANTES del bloque plegado
+          # MEASURED 2026-11-25: the comment goes BEFORE the folded block
           # (`>-`) a propósito: tras un bloque literal tiene que venir una
           # CLAVE, y `tools/yaml_lint.py` (el gate del CI) rechaza un
-          # comentario ahí ("línea fuera del bloque literal con sangría
-          # incorrecta") ⇒ el workflow entero se rechazaba.
+          # comment there ("line outside literal block indented
+          # incorrect") ⇒ the entire workflow was rejected.
           BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android: >-
             --sysroot=${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/sysroot
             -I${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include
@@ -379,7 +411,7 @@ jobs:
           # MEASURED (2026-11-26): el path del payload era `../rust-core/dist`
           # DESDE `crates/hooks-payload` ⇒ apuntaba a `crates/rust-core/dist`
           # (que no existe) ⇒ el payload NUNCA llegaba al `dist/` real y el
-          # release no lo publicaba.  Ahora es una ruta ABSOLUTA.
+          # release did not publish it.  It is now an ABSOLUTE route.
           DIST: ${{ github.workspace }}/rust-core/dist
         run: |
           cargo build --release --target aarch64-linux-android
@@ -389,7 +421,7 @@ jobs:
           # ABSOLUTA (`/home/runner/work/.../rust-core/dist/hooks-payload-arm64`)
           # ⇒ en el job `release` `sha256sum -c` buscaba ESA ruta (que allí no
           # existe) y fallaba => NO se publicaba ninguna release.  Se genera
-          # con el NOMBRE (no con la ruta absoluta) ⇒ portable entre jobs.
+          # with the NAME (not with the absolute path) ⇒ portable between jobs.
           ( cd "$DIST" && sha256sum hooks-payload-arm64 > hooks-payload-arm64.sha256 )
           file "$DIST/hooks-payload-arm64" | tee /tmp/fichero-payload.txt
           grep -q "ELF 64-bit LSB shared object" /tmp/fichero-payload.txt || {
@@ -399,41 +431,41 @@ jobs:
       - name: Compilar
         working-directory: rust-core
         env:
-          # El commit se EMBEBE en el binario: /health publica build.short y
-          # asi se puede comprobar desde fuera qué build sirve el movil.
+          # The commit is EMBEDDED into the binary: /health publishes build.short and
+          # This way you can check from the outside which build the mobile is using.
           MEGADAEMON_BUILD_SHA: ${{ github.sha }}
-          # El payload de frida-gum EMBEBIDO (una sola build).
+          # The EMBEDDED frida-gum payload (a single build).
           MEGADAEMON_PAYLOAD_PATH: ${{ github.workspace }}/crates/hooks-payload/target/aarch64-linux-android/release/libhooks_payload.so
           CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang
           CC_aarch64_linux_android: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang
           AR_aarch64_linux_android: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar
           # El NDK r26c NO trae 'aarch64-linux-android-ar' ni su ranlib =>
-          # cc-rs aborta si no se le pasan llvm-ar/llvm-ranlib.
+          # cc-rs aborts if llvm-ar/llvm-ranlib is not passed.
           RANLIB_aarch64_linux_android: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib
-          # El perfil release por defecto (lto=true "fat", codegen-units=1)
-          # MATA al rustc por OOM (SIGKILL) en el runner: el crate es grande.
+          # The default release profile (lto=true "fat", codegen-units=1)
+          # KILL the rustc by OOM (SIGKILL) in the runner: the crate is big.
           # MEASURED 2026-11-25 (tamaño): con `LTO=false` el asset ARM64 pesaba
-          # 47.191.040 B (45,0 MB).  LTO "thin" da casi todo el ahorro del
-          # "fat" con una fracción de la RAM ⇒ el binario baja de tamaño sin
+          # 47,191,040 B (45.0 MB).  LTO "thin" gives almost all the savings of the
+          # "fat" with a fraction of the RAM ⇒ the binary goes down in size without
           # volver a morir.  `codegen-units=16` es para las DEPENDENCIAS; el
           # crate principal baja a 4 por el override de `package` en
-          # Cargo.toml (1 lo mata, 16 infla el binario).
+          # Cargo.toml (1 kills it, 16 inflates the binary).
           CARGO_PROFILE_RELEASE_LTO: "thin"
-          # MEASURED 2026-11-25: CU=16 para las DEPENDENCIAS infla el binario
-          # (con CU=4 el enlazador elimina el codigo muerto de verdad).
+          # MEASURED 2026-11-25: CU=16 for DEPENDENCIES inflates the binary
+          # (with CU=4 the linker removes the truly dead code).
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "4"
           CARGO_PROFILE_RELEASE_DEBUG: "0"
         run: |
           cargo build --release --target aarch64-linux-android
           mkdir -p dist
-          # El nucleo forense en C (26 KB, sin dependencias): se compila con el
-          # clang del NDK que ya esta aqui, y se publica CON sha256 para que
-          # el movil lo verifique.  Es lo que puede diagnosticar al daemon
-          # CUANDO el daemon esta roto (no depende de la libreria de Rust).
-          # Los MISMOS flags que tools/build-mddoctor.sh (MEASURED 2026-11-27):
-          # sin ellos el binario pesa 57.536 B y con ellos 43.384 B, con las
-          # mismas capacidades.  El tope de 100 KB es un REQUISITO del
-          # usuario: si esto crece, el gate lo dice.
+          # The forensic core in C (26 KB, without dependencies): it is compiled with the
+          # clang from the NDK that is already here, and is published WITH sha256 so that
+          # the cell phone verifies it.  It is what can diagnose the daemon
+          # WHEN the daemon is broken (does not depend on the Rust library).
+          # The SAME flags as tools/build-mddoctor.sh (MEASURED 2026-11-27):
+          # Without them the binary weighs 57,536 B and with them 43,384 B, with the
+          # same capabilities.  The 100 KB cap is a REQUIREMENT of the
+          # user: if this grows, the gate says so.
           MDD_OPT="-O2 -s -ffunction-sections -fdata-sections -Wl,--gc-sections"
           MDD_OPT="$MDD_OPT -fmerge-all-constants -fno-ident -fno-plt -Wl,--as-needed"
           MDD_OPT="$MDD_OPT -fno-unwind-tables -fno-asynchronous-unwind-tables"
@@ -442,7 +474,7 @@ jobs:
           "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang" \
             $MDD_OPT -Wall -o dist/mddoctor-android-arm64 "$GITHUB_WORKSPACE/tools/mddoctor.c"
           chmod 755 dist/mddoctor-android-arm64
-          # GATE DE TAMAÑO: el binario forense no puede pasar de 100 KB.
+          # SIZE GATE: The forensic binary cannot exceed 100 KB.
           TAM=$(wc -c < dist/mddoctor-android-arm64)
           echo "mddoctor-android-arm64: $TAM B"
           if [ "$TAM" -gt 102400 ]; then
@@ -452,10 +484,10 @@ jobs:
           sha256sum dist/mddoctor-android-arm64 > dist/mddoctor-android-arm64.sha256
           cp dist/mddoctor-android-arm64 dist/mddoctor-android-arm64-${GITHUB_SHA::7}
           sha256sum dist/mddoctor-android-arm64-${GITHUB_SHA::7} > dist/mddoctor-android-arm64-${GITHUB_SHA::7}.sha256
-          # El binario COMPRIMIDO va aparte: el artefacto que baja el movil
+          # The COMPRESSED binary is separate: the device that downloads the mobile
           # ocupa menos de 20 KB (MEASURED: 43 KB -> ~14 KB con xz) y el
-          # instalador lo descomprime antes de ejecutarlo.  El binario que
-          # corre sigue siendo el MISMO, con todas sus capacidades.
+          # The installer unzips it before running it.  The binary that
+          # runs remains the SAME, with all its capabilities.
           if command -v xz >/dev/null 2>&1; then
             xz -9 -k -f dist/mddoctor-android-arm64
             sha256sum dist/mddoctor-android-arm64.xz > dist/mddoctor-android-arm64.xz.sha256
@@ -463,25 +495,25 @@ jobs:
           fi
           cp target/aarch64-linux-android/release/megadaemon-core dist/megadaemon-core-android-arm64
           sha256sum dist/megadaemon-core-android-arm64 > dist/megadaemon-core-android-arm64.sha256
-          # Copia VERSIONADA (mismo motivo que en el build de Linux): en el
-          # móvil el binario se identifies por su sha corto, no por un
-          # "megadaemon-core" sobrescrito a pelo.
+          # VERSIONED copy (same reason as in the Linux build): in the
+          # mobile the binary is identified by its short sha, not by a
+          # "megadaemon-core" overwritten bareback.
           cp dist/megadaemon-core-android-arm64 dist/megadaemon-core-android-arm64-${GITHUB_SHA::7}
           sha256sum dist/megadaemon-core-android-arm64-${GITHUB_SHA::7} > dist/megadaemon-core-android-arm64-${GITHUB_SHA::7}.sha256
           # Binarios AUXILIARES del movil.  `cargo build` sin --bin ya los
-          # compila todos; faltaba publicarlos.  Son imprescindible para la
+          # compile all; they needed to be published.  They are essential for
           # autocuracion: `channel-publish` es el que SONDEA el tunel (el
-          # movil no tiene curl) y el que publica el estado del canal; sin
-          # el, la recuperacion se queda a medias.
+          # mobile does not have curl) and the one that publishes the status of the channel; without
+          # He, the recovery remains half done.
           # `md-clipboard` (portapapeles) y `md-dict` (diccionarios) son
-          # CLIs que se ejecutan en el movil: sin publicarlos no llegan al
-          # dispositivo.
+          # CLIs that run on mobile: without publishing them they do not reach the
+          # device.
           #
           # `md-inject` es el INYECTOR ptrace: sin el no hay forma de cargar
-          # el payload de hooks (frida-gum) en el proceso de Antigravity
-          # (MEASURED 2026-11-26, movil: el movil NO tiene frida-server
+          # the hooks (frida-gum) payload in the Antigravity process
+          # (MEASURED 2026-11-26, mobile: the mobile does NOT have frida-server
           # arrancado ni cliente `frida`, y el payload va incrustado en el
-          # daemon ⇒ el inyector es el UNICO cargador posible).
+          # daemon ⇒ the injector is the ONLY possible loader).
           for aux in channel-publish duckdns-updater md-lan-listen npu-probe md-clipboard md-dict md-inject; do
             if [ -f "target/aarch64-linux-android/release/$aux" ]; then
               cp "target/aarch64-linux-android/release/$aux" "dist/$aux-arm64"
@@ -489,10 +521,10 @@ jobs:
               echo "  dist/$aux-arm64"
             fi
           done
-          # El CORONEL (md-diagconn4agent): el binario que restaura el
-          # sistema (diagnostico, parar, limpiar, arrancar, verificar) y deja
-          # el informe para el otro agente (el log completo + las
-          # credenciales parseadas) en el movil.
+          # COLONEL (md-diagconn4agent): the binary that restores the
+          # system (diagnosis, stop, clean, start, check) and leave
+          # the report for the other agent (the complete log + the
+          # parsed credentials) on the mobile.
           #
           # MEASURED (2026-12-06): es un crate PROPIO (`crates/coronel`) y
           # no un binario de `rust-core` porque REUTILIZA el nucleo forense
@@ -500,8 +532,8 @@ jobs:
           # las formas de credencial del gate (`crates/gates`) y las
           # utilidades (`crates/herramientas`): no reimplementa nada.
           #
-          # Si la compilacion para ARM64 falla NO se rompe el job: el movil
-          # se queda sin el informe y lo dice (el asset no se publica).
+          # If the compilation for ARM64 fails, the job is NOT broken: the mobile
+          # It runs out of the report and says so (the asset is not published).
           if cargo build --release --target aarch64-linux-android \
                --manifest-path "../crates/coronel/Cargo.toml"; then
             _coronel="../crates/coronel/target/aarch64-linux-android/release/md-diagconn4agent"
@@ -513,12 +545,28 @@ jobs:
           else
             echo "::warning::el coronel no se pudo compilar para ARM64 (el movil se queda sin el informe)"
           fi
+          # LA RENOVACION DE LA CREDENCIAL DE DRIVE (`md-drive-oauth`): el tool
+          # que se usa EN EL MOVIL cuando Google revoca el token (ADB esta
+          # bloqueado: nadie puede empujar un fichero desde fuera).  Es un crate
+          # PROPIO (`crates/drive-oauth`) porque tiene que compilar SOLO (con su
+          # TLS) y arrancar en el movil sin el daemon.
+          if cargo build --release --target aarch64-linux-android \
+               --manifest-path "../crates/drive-oauth/Cargo.toml"; then
+            _driveoauth="../crates/drive-oauth/target/aarch64-linux-android/release/md-drive-oauth"
+            if [ -f "$_driveoauth" ]; then
+              cp "$_driveoauth" "dist/md-drive-oauth-arm64"
+              sha256sum "dist/md-drive-oauth-arm64" > "dist/md-drive-oauth-arm64.sha256"
+              echo "  dist/md-drive-oauth-arm64 ($(wc -c < dist/md-drive-oauth-arm64) B)"
+            fi
+          else
+            echo "::warning::md-drive-oauth no se pudo compilar para ARM64 (el movil se queda sin renovar el token)"
+          fi
       - name: "Tamano del binario (medido, para comparar builds)"
-        # MEASURED 2026-11-25: el usuario pidio Explicitamente "optimizar mucho
-        # el tamano final del binario sin perder capacidades".  Sin medicion
-        # no hay forma de saber si un cambio ayuda.  Se publica el tamano de
-        # CADA asset en el resumen del job (legible sin permisos de admin) y
-        # como aviso en el log.
+        # MEASURED 2026-11-25: the user explicitly requested "optimize a lot
+        # the final size of the binary without losing capabilities." Without measurement
+        # there is no way to know if a change helps.  The size is published
+        # EVERY asset in the job summary (readable without admin permissions) and
+        # as a notice in the log.
         run: |
           set -u
           { echo ""; echo "| asset | bytes | MiB |"; echo "|---|---|---|"; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}" 2>/dev/null || true
@@ -549,8 +597,8 @@ jobs:
     # the job `quality`: the heavy jobs can move to a self-hosted runner
     # (zero billed minutes) with `MEGADAEMON_BUILDER`.
     runs-on: ${{ vars.MEGADAEMON_BUILDER || 'ubuntu-latest' }}
-    # Igual que build-android: los binarios de los workers no dependen del verde
-    # de los tests de la rama.
+    # Same as build-android: worker binaries do not depend on green
+    # of the branch tests.
     strategy:
       fail-fast: false
       matrix:
@@ -584,15 +632,15 @@ jobs:
           CC_aarch64_unknown_linux_gnu: aarch64-linux-gnu-gcc
           AR_aarch64_unknown_linux_gnu: aarch64-linux-gnu-ar
           RANLIB_aarch64_unknown_linux_gnu: aarch64-linux-gnu-ranlib
-          # Perfil release sin LTO: con lto=true, codegen-units=1 el rustc
-          # muere por OOM en el runner (SIGKILL) y el build aarch64 cae.
-          # MEASURED 2026-11-25: LTO "thin" (mismo criterio que el ARM64):
-          # el asset publicado tiene que llevar la misma politica que el
-          # de Android, y "thin" da casi todo el ahorro del "fat" sin
-          # matar al rustc por OOM.
+          # Release profile without LTO: with lto=true, codegen-units=1 on rustc
+          # dies from OOM in the runner (SIGKILL) and the aarch64 build falls.
+          # MEASURED 2026-11-25: LTO "thin" (same criteria as ARM64):
+          # The published asset must have the same policy as the
+          # of Android, and "thin" gives almost all the savings of "fat" without
+          # kill rustc by OOM.
           CARGO_PROFILE_RELEASE_LTO: "thin"
-          # MEASURED 2026-11-25: CU=16 para las DEPENDENCIAS infla el binario
-          # (con CU=4 el enlazador elimina el codigo muerto de verdad).
+          # MEASURED 2026-11-25: CU=16 for DEPENDENCIES inflates the binary
+          # (with CU=4 the linker removes the truly dead code).
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "4"
           CARGO_PROFILE_RELEASE_DEBUG: "0"
         run: |
@@ -600,18 +648,18 @@ jobs:
           mkdir -p dist
           cp target/${{ matrix.target }}/release/megadaemon-core dist/${{ matrix.asset }}
           sha256sum dist/${{ matrix.asset }} > dist/${{ matrix.asset }}.sha256
-          # Copia VERSIONADA: al desplegar en el móvil el binario no debe
-          # sobrescribir "megadaemon-core" a pelo (los .bak han confundido a
-          # dos agentes). Con el nombre versionado se sabe de un vistazo qué
-          # build está en el dispositivo.
+          # VERSIONED copy: when deploying to the mobile the binary should not
+          # overwrite "megadaemon-core" bareback (the .bak have confused
+          # two agents). With the versioned name you know at a glance what
+          # build is on the device.
           cp dist/${{ matrix.asset }} dist/${{ matrix.asset }}-${GITHUB_SHA::7}
           sha256sum dist/${{ matrix.asset }}-${GITHUB_SHA::7} > dist/${{ matrix.asset }}-${GITHUB_SHA::7}.sha256
       - name: "Tamano del binario (medido, para comparar builds)"
-        # MEASURED 2026-11-25: el usuario pidio Explicitamente "optimizar mucho
-        # el tamano final del binario sin perder capacidades".  Sin medicion
-        # no hay forma de saber si un cambio ayuda.  Se publica el tamano de
-        # CADA asset en el resumen del job (legible sin permisos de admin) y
-        # como aviso en el log.
+        # MEASURED 2026-11-25: the user explicitly requested "optimize a lot
+        # the final size of the binary without losing capabilities." Without measurement
+        # there is no way to know if a change helps.  The size is published
+        # EVERY asset in the job summary (readable without admin permissions) and
+        # as a notice in the log.
         run: |
           set -u
           { echo ""; echo "| asset | bytes | MiB |"; echo "|---|---|---|"; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}" 2>/dev/null || true
@@ -637,7 +685,7 @@ jobs:
           retention-days: ${{ vars.MEGADAEMON_ARTEFACTOS_DIAS || 1 }}
 
   # ---------------------------------------------------------------------------
-  # UI (Chromium headless contra el daemon REAL)
+  # UI (Chromium headless vs REAL daemon)
   # ---------------------------------------------------------------------------
   # MEASURED 2026-12-01: the cockpit UI is ONE giant HTML file served EMBEDDED
   # in the binary (and also from disk).  No `cargo test` compiles HTML: a
@@ -658,7 +706,7 @@ jobs:
     needs: [build-linux]
     # MEASURED 2026-12-01: the job only runs when the build was fully green.
     # If the build failed there is no binary to validate, and that must not
-    # become a SECOND red.  But when the build IS green, the artifact has to
+    # become a SECOND network.  But when the build IS green, the artifact has to
     # be there: if it is not, the job goes red (a green that validated
     # nothing is worse than a red).
     if: always() && needs.build-linux.result == 'success'
@@ -692,26 +740,26 @@ jobs:
             exit 1
           fi
           export MEGADAEMON_STATE_DIR=/tmp/mdstate
-          # MEASURED (2026-12-02): sin esta variable el daemon arranca SIN
-          # key (log: "key=NO ... enabled=false") y el test adversarial no
+          # MEASURED (2026-12-02): without this variable the daemon starts WITHOUT
+          # key (log: "key=NO ... enabled=false") and the adversarial test does not
           # puede canjear el token de sesion => el job "UI (Chromium)" estaba
-          # ROJO desde que se anadio el test.  Con ella el daemon acuña una
-          # key (0600) en el state dir y el job prueba ademas el camino
-          # AUTENTICADO, que es el real (el movil va con key).
+          # RED since the test was added.  With it the daemon coins a
+          # key (0600) in the state dir and the job also tests the path
+          # AUTHENTICATED, which is the real one (the cell phone has a key).
           export MEGADAEMON_REQUIRE_API_KEY=1
           # MEASURED (2026-12-05, CI run 47457303918): the job of the release
           # publishes a new version WHILE this job validates the daemon, and
           # the auto-updater of the daemon installed it and restarted itself in
-          # the middle of the validation ("el daemon no respondio en /v2").
-          # The daemon of a job of validation never updates itself.
+          # the middle of the validation ("daemon did not respond in /v2").
+          # The daemon of a validation job never updates itself.
           export MD_NO_AUTO_UPDATE=1
           mkdir -p "$MEGADAEMON_STATE_DIR/web"
           cp web/cockpit_v2.html web/webui_v2.css "$MEGADAEMON_STATE_DIR/web/"
           "$BIN" cockpit 3999 > /tmp/daemon.log 2>&1 &
           pid=$!
-          # Wait for the port to answer (the daemon is up when /v2 responds).
+          # Wait for the port to respond (the daemon is up when /v2 responds).
           # MEASURED 2026-12-01: on a machine with the alias ports free the
-          # daemon answers in ~6 s; on a busy one it needs longer (it retries
+          # daemon responds in ~6 s; on a busy one it needs longer (it retries
           # the alias ports 3000/3030/8080/8090/9090 first).
           listo=0
           i=0
@@ -749,19 +797,19 @@ jobs:
           retention-days: 7
 
   # ---------------------------------------------------------------------------
-  # OPENROUTER: la key del jefe tiene que FUNCIONAR EN EL BUILD, no en un curl
+  # OPENROUTER: boss key has to WORK IN THE BUILD, not in a curl
   # ---------------------------------------------------------------------------
-  # MEASURED (2026-12-03): el movil tiene el proveedor de pago EN PAUSA por
+  # MEASURED (2026-12-03): the mobile has the payment provider ON PAUSE for
   # cuota ("Token Plan usage limit reached") => el agente se queda sin voz.
-  # OpenRouter es la salida.  Este job:
-  #   1. monta la key (el SECRETO del CI, nunca en el repo) en el vault del
-  #      daemon real (providers.json, 0600);
-  #   2. llama a la API REAL (modelos + completion) con esa key;
-  #   3. le pide al DAEMON un chat con el proveedor OpenRouter y comprueba que
-  #      la respuesta llega (no que la key "parece" buena).
+  # OpenRouter is the output.  This job:
+  # 1. mount the key (the SECRET of the CI, never in the repo) in the vault of the
+  # actualdaemon(providers.json, 0600);
+  # 2. call the REAL API (models + completion) with that key;
+  # 3. asks the DAEMON for a chat with the OpenRouter provider and checks that
+  # the answer arrives (not that the key "seems" good).
   #
-  # Si el secreto no esta, el job dice que no se pudo probar y sale 0: la
-  # ausencia de la key no es un fallo del codigo.
+  # If the secret is not there, the job says that it could not be tested and returns 0: the
+  # Absence of the key is not a code failure.
   openrouter:
     name: "OpenRouter (la key funciona en el build)"
     runs-on: ubuntu-latest
@@ -787,15 +835,15 @@ jobs:
           fi
           export MEGADAEMON_STATE_DIR=/tmp/mdstate
           mkdir -p "$MEGADAEMON_STATE_DIR"
-          # El vault con TODAS las keys se escribe 0600.  La key va en el
-          # fichero, nunca en el argv ni en el log.
+          # The vault with ALL the keys is written 0600. The key goes in the
+          # file, never in the argv or in the log.
           #
-          # MEASURED (2026-12-03): este job NUNCA llego a probar la key.  El
-          # script del vault vive en el repo (tools/mk_vault_openrouter.py,
-          # con la key del jefe) pero aqui se llamaba a /tmp/mk_vault.py,
+          # MEASURED (2026-12-03): this job NEVER tested the key.  He
+          # vault script lives in the repo (tools/mk_vault_openrouter.py,
+          # with the boss key) but here /tmp/mk_vault.py was called,
           # que NO existe => "python3: can't open file" y el job caia
-          # ANTES de levantar el daemon.  La key se probaba de verdad en el
-          # workflow, pero en otro sitio.
+          # BEFORE raising the daemon.  The key was actually tested in the
+          # workflow, but in another place.
           python3 tools/mk_vault_openrouter.py
           echo "$OPENROUTER_API_KEY" > /tmp/or.key
           chmod 600 /tmp/or.key
@@ -806,13 +854,13 @@ jobs:
           set -eu
           BIN=dist/megadaemon-core-linux-x86_64
           export MEGADAEMON_STATE_DIR=/tmp/mdstate
-          # MEASURED (2026-12-03): "/api/providers/test" es una ruta que
+          # MEASURED (2026-12-03): "/api/providers/test" is a path that
           # MODIFICA estado => el daemon exige el token de SESION
-          # (X-Seere-Auth-Token), no la API key.  Sin el, el daemon responde
-          # 403 y la prueba no probaria NADA.  El token se genera aqui: no
-          # es un secreto (es un daemon efimero en 127.0.0.1) y asi la
-          # prueba no depende de leer un fichero que el daemon todavia no
-          # ha escrito.
+          # (X-Seere-Auth-Token), not the API key.  Without it, the daemon responds
+          # 403 and the test would prove NOTHING.  The token is generated here: no
+          # is a secret (it is an ephemeral daemon on 127.0.0.1) and so the
+          # test does not depend on reading a file that the daemon does not yet
+          # has written.
           export SEERE_AUTH_TOKEN="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
           # MEASURED (2026-12-05, CI run 47457303918): the same race as in the
           # job of the UI: the release is published while this job runs.
@@ -839,30 +887,30 @@ jobs:
           exit "$rc"
 
   # ---------------------------------------------------------------------------
-  # PAYLOAD DE HOOKS (frida-gum) — ARM64 Android
+  # HOOKS PAYLOAD (frida-gum) — ARM64 Android
   # ---------------------------------------------------------------------------
-  # (El payload de frida-gum ya NO tiene build propio: se compila en el job
-  # de Android y va EMBEBIDO en el daemon.  Ver "build-android".)
+  # (The frida-gum payload NO longer has its own build: it is compiled in the job
+  # of Android and is EMBEDDED in the daemon.  See "build-android".)
   #
-  # bindings OFICIALES de Frida en Rust (frida-gum).  Vive FUERA del crate
-  # del daemon a propósito: el binario principal no puede depender de gum,
+  # OFFICIAL bindings of Frida in Rust (frida-gum).  Live OUTSIDE the crate
+  # from the daemon on purpose: the main binary cannot depend on gum,
   # de bindgen (libclang) ni del devkit de Frida => el build por defecto
-  # (CI, móvil) no se entera.
+  # (CI, mobile) doesn't know.
   #
-  # Requisitos de build (medidos el 2026-11-23, ver docs/INYECCION-HOOKS.md):
+  # Build requirements (measured on 2026-11-23, see docs/INJECTION-HOOKS.md):
   #   * `libclang-dev` + `clang`: frida-gum-sys usa BINDGEN 0.72.1 para
-  #     generar los bindings a gum.h.
-  #   * el clang del NDK (CC_aarch64_linux_android): frida-gum-sys compila
+  # generate the bindings to gum.h.
+  # * NDK clang (CC_aarch64_linux_android): frida-gum-sys compiles
   #     con `cc` los shims en C (invocation_listener.c, probe_listener.c).
   #   * RED: con la feature `auto-download`, frida-build descarga el devkit
   #     PRECOMPILADO `frida-gum-devkit-17.9.5-android-arm64.tar.xz` (9,5 MB)
-  #     del release de Frida 17.9.5 (el que fija frida-gum-sys/FRIDA_VERSION)
+  # from the Frida 17.9.5 release (the one that sets frida-gum-sys/FRIDA_VERSION)
   #     => NO hacen falta meson ni ninja (gum no se compila: se enlaza el
   #     `libfrida-gum.a` del devkit).
-  #   * el linker del NDK: aarch64-linux-android26-clang.
-  # Tests del payload en el HOST (x86_64): validan la redacción de
-  # credenciales y el escritor NDJSON SIN tocar el móvil.  Es un job aparte
-  # (no bloquea la release) porque el payload es accesorio.
+  # * the NDK linker: aarch64-linux-android26-clang.
+  # Payload tests on the HOST (x86_64): validate the writing of
+  # credentials and NDJSON writer WITHOUT touching the mobile.  It's a separate job
+  # (it does not block the release) because the payload is accessory.
   hooks-payload-test:
     name: tests del payload (host)
     runs-on: ubuntu-latest
@@ -880,14 +928,14 @@ jobs:
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
         run: cargo test --release
 
-  # MEASURED (2026-11-26, movil): el LS de Antigravity NO usa la libc de
-  # Bionic: corre con un runtime de GLIBC propio
-  # (/data/user/0/com.agy/files/runtime/lib/libc.so.6).  Un payload enlazado
-  # contra Bionic (NEEDED libc.so / libdl.so / liblog.so) NO se puede cargar
-  # ahi: el enlazador de glibc no encuentra esas librerias y la carga aborta
-  # con "cannot locate symbol g_get_tmp_dir" (el crate frida-gum usa la API
-  # de glib en Android y la de gum en Linux).  Por eso hace falta una SEGUNDA
-  # variante del payload, enlazada contra glibc.
+  # MEASURED (2026-11-26, mobile): Antigravity LS does NOT use the libc
+  # Bionic: runs with its own GLIBC runtime
+  # (/data/user/0/com.agy/files/runtime/lib/libc.so.6).  A linked payload
+  # against Bionic (NEEDED libc.so/libdl.so/liblog.so) CANNOT load
+  # there: the glibc linker does not find those libraries and the loading aborts
+  # with "cannot locate symbol g_get_tmp_dir" (the frida-gum crate uses the API
+  # glib on Android and gum on Linux).  That's why we need a SECOND
+  # payload variant, linked against glibc.
   #
   # Es un job APARTE: si gum no llegara a compilarse para glibc, el movil
   # sigue teniendo daemon y el payload de Bionic (el release sale igual).
@@ -1090,7 +1138,7 @@ jobs:
           # El 4o argumento es el mddoctor YA COMPILADO para ARM64: sin el,
           # el bundle se llevaba el binario del host (x86-64) y el movil
           # descargaba un ejecutable que no puede correr.
-          crates/herramientas/target/release/md-bundle dist/megadaemon-core-android-arm64 dist/megadaemon-movil.tar.gz "" dist/mddoctor-android-arm64 dist/md-diagconn4agent-arm64
+          crates/herramientas/target/release/md-bundle dist/megadaemon-core-android-arm64 dist/megadaemon-movil.tar.gz "" dist/mddoctor-android-arm64 dist/md-diagconn4agent-arm64 dist/md-drive-oauth-arm64
           echo "--- contenido del bundle:"
           tar -tzf dist/megadaemon-movil.tar.gz | sort
           # El manifiesto debe estar dentro y listar los 10 ficheros.

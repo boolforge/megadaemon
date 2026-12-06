@@ -1,24 +1,24 @@
 //! The `unsafe` ratchet, in Rust.
 //!
-//! WHAT IT CHECKS
+// ! WHAT IT CHECKS
 //! --------------
 //! 1. **RATCHET**: no file outside its frontier may GROW its `unsafe`.  The
 //!    ceiling of each file is in `tools/unsafe-ceiling.tsv`.  When an owner
-//!    migrates its file, the ceiling goes DOWN: the number may only go down.
+// !    migrates its file, the ceiling goes DOWN: the number may only go down.
 //! 2. **REGISTERED EXCEPTIONS**: every file with `unsafe` outside the
-//!    frontier has to be in the ceiling (with its owner).  There is no
+// !    frontier has to be in the ceiling (with its owner).  There is no
 //!    `unsafe` "of contraband".
-//! 3. **WARNINGS** (they do not break the build, but they are printed):
+// ! 3. **WARNINGS** (they do not break the build, but they are printed):
 //!    `transmute`, `unsafe fn` or `unsafe impl` outside the frontier.  Each
-//!    one says WHO owns it, so the next one that touches it knows what to do.
+// !    one says WHO owns it, so the next one that touches it knows what to do.
 //! 4. **THE `// Safety:` NOTE**: every `unsafe fn` (that is not an FFI
 //!    declaration) carries its invariant written next to it.
 //!
-//! WHY A RATCHET AND NOT AN ABSOLUTE "OK/FAIL"
+// ! WHY A RATCHET AND NOT AN ABSOLUTE "OK/FAIL"
 //! ------------------------------------------
 //! `signing.rs`, `inject.rs` and the satellite crates have the `unsafe` of
-//! OTHER owners.  An absolute zero would block their migrations and, worse,
-//! any legitimate change.  The ratchet forces every migration to lower the
+// ! OTHER owners.  An absolute zero would block their migrations and, worse,
+// ! any legitimate change.  The ratchet forces every migration to lower the
 //! ceiling.
 //!
 //! This module used to be `tools/unsafe_gate.py` (234 lines) + its shell
@@ -30,10 +30,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-/// The roots of Rust code that are scanned.
+// / The roots of Rust code that are scanned.
 const RAICES: [&str; 2] = ["rust-core/src", "crates"];
 
-/// The file with the ceilings.
+// / The file with the ceilings.
 const TECHO: &str = "tools/unsafe-ceiling.tsv";
 
 /// A file with `unsafe` in it.
@@ -50,12 +50,12 @@ struct Fila {
 /// Is this file the FRONTIER of its crate (`sys.rs` or `sys/`)?
 ///
 /// The frontier is where the `unsafe` of a crate lives: that is the place
-/// where it is allowed.
+// / where it is allowed.
 fn es_frontera(rel: &str) -> bool {
     rel.ends_with("sys.rs") || rel.contains("/sys/")
 }
 
-/// The files of Rust under a root, sorted.
+// / The files of Rust under a root, sorted.
 fn ficheros_rust(raiz: &Path, base: &str) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let dir = raiz.join(base);
@@ -159,7 +159,7 @@ fn declaraciones_unsafe_fn(limpio: &str) -> Vec<(usize, bool)> {
     out
 }
 
-/// The gate.
+// / The gate.
 pub fn cmd(args: &[String], raiz: &Path) -> ExitCode {
     let solo_inventario = args.iter().any(|a| a == "--print");
     let actualizar = args.iter().any(|a| a == "--update");

@@ -1,35 +1,35 @@
-//! md-bundle -- the META BUILD: one artefact with EVERYTHING inside.
+// ! md-bundle -- the META BUILD: one artifact with EVERYTHING inside.
 //!
-//! WHY
+// ! WHY
 //! ---
-//! The owner asked (2026-11-25) that "the megadaemon itself updates
-//! EVERYTHING and it is self-contained and the meta build has everything
+// ! The owner asked (2026-11-25) that "the megadaemon itself updates
+// ! EVERYTHING and it is self-contained and the meta build has everything
 //! inside".
 //!
-//! There are two complementary layers:
-//!   * self-contained: the binary carries the stack inside (supervisor,
+// ! There are two complementary layers:
+// !   * self-contained: the binary carries the stack inside (supervisor,
 //! ```text
 //!     keeper, scripts and Web UI) and reconciles it alone => offline
-//!     self-repair, without network (the stack module).
+// !     self-repair, without network (the stack module).
 //! ```
-//!   * meta build: a .tar.gz with the binary + the stack + a manifest.json
+// !   * meta build: a .tar.gz with the binary + the stack + a manifest.json
 //! ```text
 //!     with the SHA-256 of every file => a COMPLETE install and update in
-//!     one go, verifiable (the bundle module).
+// !     one go, verifiable (the bundle module).
 //! ```
 //!
-//! USE:
+// ! USE:
 //! ```text
-//!     md-bundle <binario> <salida.tar.gz> [prefijo] [mddoctor]
+//!     md-bundle <binario> <salida.tar.gz> [prefijo] [mddoctor] [coronel] [drive-oauth]
 //! ```
 //!
 //! <mddoctor> is the forensics binary ALREADY COMPILED for the architecture
-//! of the daemon (the CI passes dist/mddoctor-android-arm64).  Without it,
-//! the one of the host is compiled, which does NOT run on a phone: that is
-//! why it is CHECKED that the embedded binary has the same architecture as
-//! the daemon.
+// ! of the daemon (the CI passes dist/mddoctor-android-arm64).  Without it,
+// ! the one of the host is compiled, which does NOT run on a phone: that is
+// ! why it is CHECKED that the embedded binary has the same architecture as
+// ! the daemon.
 //!
-//! The manifest uses RELATIVE destinations to the prefix of the install:
+// ! The manifest uses RELATIVE destinations to the prefix of the install:
 //!   prefix/<file>   -> <prefix>/<file>
 //!   service/<file>  -> <parent of the prefix>/service.d/<file>
 
@@ -38,7 +38,7 @@ use megadaemon_herramientas::sha::sha256_file;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// The files of the stack (the same ones the daemon carries inside).
+// / The files of the stack (the same ones the daemon carries inside).
 const STACK: [&str; 7] = [
     "99-megadaemon.sh",
     "97-megadaemon-keeper.sh",
@@ -49,7 +49,7 @@ const STACK: [&str; 7] = [
     "tunnel-watchdog.sh",
 ];
 
-/// The files of the Web UI.
+// /The files of the Web UI.
 const WEB: [&str; 3] = ["cockpit_v2.html", "webui_v2.css", "cockpit_template.html"];
 
 fn main() {
@@ -76,6 +76,12 @@ fn real_main() -> i32 {
     // one-liner does NOT grow a single line (the nativization ratchet has
     // ZERO slack: MEASURED 2026-12-06).
     let coronel = args.get(4).cloned().unwrap_or_default();
+    // El renovador NATIVO de la credencial de Drive (MEASURED 2026-12-07):
+    // `md-drive-oauth` (crate `crates/drive-oauth`) sustituye al script
+    // `tools/renovar-drive.sh`, que ya no existe.  Viaja en el bundle para
+    // que el movil lo tenga SIN que ningun script de shell crezca una linea
+    // (el ratchet de la nativizacion tiene CERO holgura).
+    let drive_oauth = args.get(5).cloned().unwrap_or_default();
 
     let Some(raiz) = raiz_repo() else {
         eprintln!("no se encuentra la raiz del repositorio");
@@ -90,7 +96,9 @@ fn real_main() -> i32 {
             return 1;
         }
     };
-    let _guard = StageGuard { ruta: stage.clone() };
+    let _guard = StageGuard {
+        ruta: stage.clone(),
+    };
 
     for d in ["deploy", "web", "bin"] {
         if let Err(e) = std::fs::create_dir_all(stage.join(d)) {
@@ -139,6 +147,15 @@ fn real_main() -> i32 {
         }
         chmod(&destino_coronel, 0o755);
     }
+    // El renovador de Drive (si el CI lo compilo para ARM64).
+    let destino_drive = stage.join("bin").join("md-drive-oauth");
+    if !drive_oauth.is_empty() && Path::new(&drive_oauth).is_file() {
+        if let Err(e) = copiar(Path::new(&drive_oauth), &destino_drive) {
+            eprintln!("no se pudo copiar el renovador de Drive: {}", e);
+            return 1;
+        }
+        chmod(&destino_drive, 0o755);
+    }
 
     if destino_mddoctor.exists() {
         let a_bin = arquitectura(&binario);
@@ -182,17 +199,28 @@ fn real_main() -> i32 {
         // works even when the daemon is broken.  It goes to the prefix so
         // that the phone always has it.
         ("bin/mddoctor", "prefijo/mddoctor", 0o755),
-        // The colonel: the commander that restores the system and writes the
+        // The colonel: the commander who restores the system and writes the
         // report for the other agent.  If it is not there, the bundle does
-        // not carry it (the loop warns) and the phone keeps working.
+        // don't carry it (the loop warns) and the phone keeps working.
         ("bin/md-diagconn4agent", "prefijo/md-diagconn4agent", 0o755),
-        ("deploy/99-megadaemon.sh", "servicio/99-megadaemon.sh", 0o755),
+        // El renovador NATIVO de la credencial de Drive (2026-12-07):
+        // sustituye a tools/renovar-drive.sh (que ya no existe).
+        ("bin/md-drive-oauth", "prefijo/md-drive-oauth", 0o755),
+        (
+            "deploy/99-megadaemon.sh",
+            "servicio/99-megadaemon.sh",
+            0o755,
+        ),
         (
             "deploy/97-megadaemon-keeper.sh",
             "servicio/97-megadaemon-keeper.sh",
             0o755,
         ),
-        ("deploy/98-cloudflared.sh", "servicio/98-cloudflared.sh", 0o755),
+        (
+            "deploy/98-cloudflared.sh",
+            "servicio/98-cloudflared.sh",
+            0o755,
+        ),
         ("deploy/91-adb-tcp.sh", "servicio/91-adb-tcp.sh", 0o755),
         (
             "deploy/antigravity-task-runner.sh",
@@ -246,11 +274,7 @@ fn real_main() -> i32 {
         eprintln!("no se pudo escribir el manifiesto: {}", e);
         return 1;
     }
-    println!(
-        "   manifiesto: {} ficheros, build {}",
-        lista.len(),
-        build
-    );
+    println!("   manifiesto: {} ficheros, build {}", lista.len(), build);
 
     // 4) Pack it (reproducible: fixed mtime and stable order).
     let tar = Command::new("tar")
@@ -281,13 +305,16 @@ fn real_main() -> i32 {
     println!("   bundle: {} B", bytes);
     let sha = sha256_file(&salida.to_string_lossy()).unwrap_or_default();
     let linea = format!("   sha256: {}", sha);
-    let _ = std::fs::write(format!("{}.sha256", salida.display()), format!("{}\n", linea));
+    let _ = std::fs::write(
+        format!("{}.sha256", salida.display()),
+        format!("{}\n", linea),
+    );
     println!("{}", linea);
     0
 }
 
-/// The e_machine of an ELF (the offset 18, 2 bytes little endian): 183 =
-/// aarch64, 62 = x86-64.  Empty when the file is not an ELF.
+// / The e_machine of an ELF (the offset 18, 2 bytes little endian): 183 =
+// /aarch64, 62 = x86-64.  Empty when the file is not an ELF.
 fn arquitectura(fichero: &Path) -> String {
     let Ok(datos) = std::fs::read(fichero) else {
         return String::new();
@@ -304,7 +331,7 @@ fn copiar(origen: &Path, destino: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Changes the mode of a file.
+// / Changes the mode of a file.
 fn chmod(fichero: &Path, modo: u32) {
     #[cfg(unix)]
     {
@@ -321,7 +348,7 @@ fn chmod(fichero: &Path, modo: u32) {
     }
 }
 
-/// A temporary directory for the stage.
+// / A temporary directory for the stage.
 fn crea_stage() -> std::io::Result<PathBuf> {
     let base = std::env::var("TMPDIR").unwrap_or_else(|_| "/tmp".to_string());
     for n in 0..1000 {
@@ -333,7 +360,7 @@ fn crea_stage() -> std::io::Result<PathBuf> {
     Err(std::io::Error::other("no se pudo crear el temporal"))
 }
 
-/// Removes the stage when the tool ends.
+// / Removes the stage when the tool ends.
 struct StageGuard {
     ruta: PathBuf,
 }
@@ -344,7 +371,7 @@ impl Drop for StageGuard {
     }
 }
 
-/// The root of the repository.
+// /The root of the repository.
 fn raiz_repo() -> Option<PathBuf> {
     if let Ok(cwd) = std::env::current_dir() {
         let mut d = cwd;
@@ -371,7 +398,7 @@ fn raiz_repo() -> Option<PathBuf> {
     None
 }
 
-/// Whether a directory is the root of the repository.
+// /Whether a directory is the root of the repository.
 fn es_raiz(dir: &Path) -> bool {
     dir.join("deploy").join("99-megadaemon.sh").is_file()
         && dir.join("web").join("cockpit_v2.html").is_file()

@@ -1,34 +1,34 @@
-//! md-movil-autocontenido -- the one-liner of the phone WITH THE PACKAGE
+// ! md-movil-autocontenido -- the one-liner of the phone WITH THE PACKAGE
 //! INSIDE.
 //!
-//! What it does: it builds ONE executable file that carries inside (compressed)
-//! the package of the phone (the ARM64 daemon, the forensics core, the Magisk
-//! stack) and the two scripts that install it.  It is the idea of the .run
-//! installer of the NVIDIA drivers: you download ONE file and it unpacks
+// ! What it does: it builds ONE executable file that carries inside (compressed)
+// ! the package of the phone (the ARM64 daemon, the forensics core, the Magisk
+// ! stack) and the two scripts that install it.  It is the idea of ​​the .run
+// ! installer of the NVIDIA drivers: you download ONE file and it unpacks
 //! itself.
 //!
-//! WHY (MEASURED 2026-11-30, the phone): the normal install is THREE steps of
-//! network (the script of the raw, the bundle and its sha256).  With any of
-//! the three down, the phone stays without a daemon.  With this file: ONE
-//! download and ZERO network after it, and the exact content that was
-//! proven (the sha256 is written inside and it is checked when it is
+// ! WHY (MEASURED 2026-11-30, the phone): the normal install is THREE steps of
+// ! network (the script of the raw, the bundle and its sha256).  With any of
+// ! the three down, the phone stays without a daemon.  With this file: ONE
+// ! download and ZERO network after it, and the exact content that was
+// ! proven (the sha256 is written inside and it is checked when it is
 //! extracted).
 //!
-//! USE:
+// ! USE:
 //! ```text
 //!     md-movil-autocontenido dist/megadaemon-movil.tar.gz \
 //!                                    dist/megadaemon-movil-autocontenido.sh
 //! ```
 //!
-//! (the CI does it this way and publishes it as an asset of the release)
+// ! (the CI does it this way and publishes it as an asset of the release)
 //!
-//! The file that comes out:
-//!   * a POSIX-sh header (it extracts the payload, it verifies it and it
+// ! The file that comes out:
+// !   * a POSIX-sh header (it extracts the payload, it verifies it and it
 //! ```text
-//!     calls the installer with --bundle-dir: without resolving the release
-//!     and without downloading);
+// !     calls the installer with --bundle-dir: without resolving the release
+// !     and without downloading);
 //! ```
-//!   * behind, pasted, the payload (a tar.gz with pkg/ and md/).
+// !   * behind, pasted, the payload (a tar.gz with pkg/ and md/).
 
 use megadaemon_herramientas::sha::{sha256_file, Sha256};
 use std::io::Read;
@@ -268,7 +268,7 @@ fn real_main() -> i32 {
     0
 }
 
-/// Changes the mode of a file.
+// / Changes the mode of a file.
 fn chmod(fichero: &Path, modo: u32) {
     #[cfg(unix)]
     {
@@ -279,7 +279,7 @@ fn chmod(fichero: &Path, modo: u32) {
             let _ = std::fs::set_permissions(fichero, p);
         }
     }
-    #[cfg(not(unix))]
+    # [cfg(not(unix))]
     {
         let _ = (fichero, modo);
     }
@@ -297,7 +297,7 @@ fn crea_work() -> std::io::Result<PathBuf> {
     Err(std::io::Error::other("no se pudo crear el temporal"))
 }
 
-/// Removes the temporary directory when the tool ends.
+// / Removes the temporary directory when the tool ends.
 struct WorkGuard {
     ruta: PathBuf,
 }
@@ -308,7 +308,7 @@ impl Drop for WorkGuard {
     }
 }
 
-/// The root of the repository.
+// /The root of the repository.
 fn raiz_repo() -> Option<PathBuf> {
     if let Ok(cwd) = std::env::current_dir() {
         let mut d = cwd;
@@ -335,13 +335,13 @@ fn raiz_repo() -> Option<PathBuf> {
     None
 }
 
-/// Whether a directory is the root of the repository.
+// /Whether a directory is the root of the repository.
 fn es_raiz(dir: &Path) -> bool {
     dir.join("deploy").join("megadaemon-oneliner.sh").is_file()
         && dir.join("tools").join("megadaemon-movil-autocontenido.sh.in").is_file()
 }
 
-/// The hash of a file, read in chunks (it can be big).
+// / The hash of a file, read in chunks (it can be big).
 pub fn sha_de_fichero(ruta: &Path) -> String {
     let mut h = Sha256::new();
     if let Ok(mut f) = std::fs::File::open(ruta) {
@@ -357,17 +357,17 @@ pub fn sha_de_fichero(ruta: &Path) -> String {
     megadaemon_herramientas::sha::hex(&h.finalize())
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn un_directorio_que_no_existe_no_es_el_raiz() {
         // The tool looks for the template of the header in the repository.
         assert!(!es_raiz(Path::new("/no/existe")));
     }
 
-    #[test]
+    # [test]
     fn la_cabecera_cambia_los_dos_datos() {
         let texto = "#PAYLOAD_BYTES=0\n#PAYLOAD_SHA256=\"\"\nresto\n";
         let cabecera: String = texto

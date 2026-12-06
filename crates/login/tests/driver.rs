@@ -1,4 +1,4 @@
-//! The driver with the fakes: no phone, no sleep, no network.
+// ! The driver with the fakes: no phone, no sleep, no network.
 
 use megadaemon_login::account::AccountRef;
 use megadaemon_login::driver::{Clock, Driver, Executor, RunState};
@@ -12,7 +12,7 @@ const PICKER: &str = include_str!("fixtures/account_picker.xml");
 const PASSWORD: &str = include_str!("fixtures/password_prompt.xml");
 const TWO_FACTOR: &str = include_str!("fixtures/two_factor_prompt.xml");
 
-/// A clock that advances without sleeping.
+// / A clock that advances without sleeping.
 struct FakeClock {
     now: u64,
 }
@@ -33,16 +33,16 @@ impl Clock for FakeClock {
     }
 }
 
-/// A phone that answers with the screens of the test.
+// / A phone that answers with the screens of the test.
 struct FakePhone {
     screens: Vec<String>,
     index: usize,
     commands: Vec<Command>,
     log: Vec<String>,
-    /// What the phone answers when the dump of uiautomator writes nothing
-    /// and the driver asks for the views of the ActivityManager.
+    // / What the phone responds when the dump of uiautomator writes nothing
+    // / and the driver asks for the views of the ActivityManager.
     views: String,
-    /// The dump of uiautomator writes nothing (MEASURED 2026-12-04).
+    // / The dump of uiautomator writes nothing (MEASURED 2026-12-04).
     dump_empty: bool,
 }
 
@@ -58,9 +58,9 @@ impl FakePhone {
         }
     }
 
-    /// A phone whose dump of uiautomator is EMPTY (it is what this phone
-    /// does: MEASURED 2026-12-04) and whose views of the ActivityManager
-    /// are the given ones.
+    // / A phone whose dump of uiautomator is EMPTY (it is what this phone
+    // / does: MEASURED 2026-12-04) and whose views of the ActivityManager
+    // / are the given ones.
     fn with_views(views: &str) -> Self {
         FakePhone {
             views: views.to_string(),
@@ -104,7 +104,7 @@ impl Executor for FakePhone {
     }
 }
 
-/// The context of the tests: the account of the owner.
+// / The context of the tests: the account of the owner.
 fn ctx() -> Context {
     Context::with_account(
         "com.google.android.apps.bard",
@@ -113,7 +113,7 @@ fn ctx() -> Context {
     )
 }
 
-/// The context of the tests WITHOUT an account.
+// / The context of the tests WITHOUT an account.
 fn ctx_sin_cuenta() -> Context {
     Context::new("com.google.android.apps.bard")
 }
@@ -152,7 +152,7 @@ fn recipe() -> Recipe {
     }
 }
 
-#[test]
+# [test]
 fn the_driver_walks_the_recipe() {
     let phone = FakePhone::new(&[APP, APP, APP, APP, PICKER]);
     let mut driver = Driver::new(
@@ -186,13 +186,13 @@ fn the_driver_walks_the_recipe() {
     // The tap of the account is the row of owner@example.com.
     assert!(commands.contains(&Command::Tap { x: 540, y: 460 }));
     // The harvest carries the account: the sessions of two accounts of the
-    // same service never end up in the same place.
+    // same service never ends up in the same place.
     assert!(commands.contains(&Command::Harvest {
         account: Some(AccountRef::from_email("gemini", "owner@example.com")),
     }));
 }
 
-#[test]
+# [test]
 fn the_driver_stops_when_a_password_is_on_the_screen() {
     let phone = FakePhone::new(&[PASSWORD]);
     let mut driver = Driver::new(
@@ -215,7 +215,7 @@ fn the_driver_stops_when_a_password_is_on_the_screen() {
     );
 }
 
-#[test]
+# [test]
 fn the_driver_stops_when_a_two_factor_code_is_on_the_screen() {
     let phone = FakePhone::new(&[TWO_FACTOR]);
     let mut driver = Driver::new(
@@ -231,7 +231,7 @@ fn the_driver_stops_when_a_two_factor_code_is_on_the_screen() {
     );
 }
 
-#[test]
+# [test]
 fn the_driver_does_not_guess_the_account() {
     let phone = FakePhone::new(&[APP, APP, APP, APP, PICKER]);
     let mut driver = Driver::new(
@@ -247,7 +247,7 @@ fn the_driver_does_not_guess_the_account() {
     );
 }
 
-#[test]
+# [test]
 fn the_log_has_no_secret() {
     let phone = FakePhone::new(&[APP, APP, APP, APP, PICKER]);
     let mut driver = Driver::new(
@@ -265,7 +265,7 @@ fn the_log_has_no_secret() {
     }
 }
 
-#[test]
+# [test]
 fn the_wait_ends_when_the_time_is_over() {
     let phone = FakePhone::new(&[APP]);
     let mut driver = Driver::new(
@@ -284,10 +284,10 @@ fn the_wait_ends_when_the_time_is_over() {
     assert_eq!(report.error.expect("there is an error").code(), "timeout");
 }
 
-/// The hierarchy of the ActivityManager of the phone (MEASURED).
+// / The hierarchy of the ActivityManager of the phone (MEASURED).
 const VIEWS: &str = include_str!("fixtures/dumpsys_chatgpt.xml");
 
-#[test]
+# [test]
 fn the_driver_falls_back_to_the_views_when_the_dump_writes_nothing() {
     // MEASURED (2026-12-04, lane login): on this phone the dump of
     // uiautomator writes NOTHING, so the driver asks for the views of the
@@ -323,7 +323,7 @@ fn the_driver_falls_back_to_the_views_when_the_dump_writes_nothing() {
     );
 }
 
-#[test]
+# [test]
 fn a_text_selector_does_not_resolve_with_the_second_source() {
     // The views of the ActivityManager do not have the text of the views:
     // the step that taps the Google button cannot be resolved with them.
@@ -337,7 +337,7 @@ fn a_text_selector_does_not_resolve_with_the_second_source() {
     );
 }
 
-#[test]
+# [test]
 fn the_driver_never_types_with_the_second_source_either() {
     let phone = FakePhone::with_views(VIEWS);
     let mut driver = Driver::new(phone, FakeClock::new(), ctx());

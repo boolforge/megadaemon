@@ -6,39 +6,39 @@ publish = false
 description = "Núcleo forense de MegaDaemon: diagnóstico, salud y recuperación del daemon (binario AUTÓNOMO, sin rust-core)"
 license = "MIT"
 
-# CRATE AISLADO (regla dura del FRENTE 2): este paquete NO pertenece al
+# ISOLATED CRATE (FRONT 2 hard rule): this package does NOT belong to the
 # workspace del daemon.  Es su PROPIO workspace (`[workspace]` vacío) para
 # que sus perfiles no dependan del perfil release de `megadaemon-core`
-# (que está medido para que entre en 3 GB de RAM).
+# (which is sized to fit 3GB of RAM).
 #
 # POR QUÉ NO DEPENDE DE `rust-core`
 # ---------------------------------
-# Este binario diagnostica al daemon **CUANDO EL DAEMON ESTÁ ROTO**.  Si
-# dependiera del crate de 242 módulos (160 MB de binario) no se podría ni
-# compilar en el móvil ni arrancar cuando el daemon no funciona: que es
-# justo cuando hace falta.  Su RAZÓN DE EXISTIR es ser autónomo.
+# This binary diagnoses the daemon **WHEN THE DAEMON IS BROKEN**.  Yeah
+# If it depended on the crate of 242 modules (160 MB of binary), it could not even be
+# compile on mobile or boot when the daemon doesn't work: what is it
+# just when it's needed.  Its REASON FOR EXISTING is to be autonomous.
 #
 # POR QUÉ ES `no_std`
 # -------------------
-# MEASURED (2026-11-30, este repo):
+# MEASURED (2026-11-30, this repo):
 #   * binario con `std` (opt-level=z, LTO, panic=abort, strip): **281.928 B**
 #   * binario con `no_std` + `alloc` (mismos flags):            **  5.464 B**
 #   * el gate del CI es de 100 KB (102.400 B) ⇒ con `std` NO CABE (2,7x).
 # `no_std` + `alloc` es la única forma de respetar el gate Y el requisito
-# de "arranca donde no hay RAM ni red".
+# of "boots where there is no RAM or network".
 #
 # ÚNICA DEPENDENCIA: `libc` (los sockets, `getaddrinfo`, `statvfs`,
 # `opendir`, `kill`...).  Ni `serde_json` (el JSON se arma a mano: son
-# cuatro campos por hallazgo y una función de escapado) ni nada más.
+# four fields per find and an escape function) or anything else.
 [workspace]
 
 [lib]
 name = "mddoctor_forense"
 path = "src/lib.rs"
 
-# El binario conserva el NOMBRE que el CI publica
+# The binary retains the NAME that the CI publishes
 # (`dist/mddoctor-android-arm64`), para que la integración sea un cambio de
-# una línea en el workflow.
+# a line in the workflow.
 [[bin]]
 name = "mddoctor"
 path = "src/main.rs"
@@ -55,15 +55,15 @@ libc = "0.2"
 
 [profile.release]
 # MEASURED (2026-11-30): con `opt-level = 3` + LTO el binario `no_std` del
-# forense sale en decenas de KB ⇒ hay HOLGURA de sobra para el gate de
-# 100 KB, así que se prioriza la VELOCIDAD (el SHA-256 y las sondas TCP
+# forensic comes out in tens of KB ⇒ there is plenty of CLEARANCE for the gate
+# 100 KB, so SPEED is prioritized (SHA-256 and TCP probes
 # son el camino caliente; el C lo medía y por eso tenía `MD_HOT`/`MD_COLD`).
 opt-level = 3
 lto = true
 codegen-units = 1
-# Sin desenrollado: no hay C++ que desenrollar y cada tabla de desenrollado
+# No unrolling: no C++ to unroll and every unroll table
 # son bytes en un binario que sube al móvil con un `cat`.
 panic = "abort"
-# Sin tabla de símbolos: el móvil no las necesita (MEASURED en el daemon:
+# No symbol table: the mobile does not need them (MEASURED in the daemon:
 # `.symtab`+`.strtab` eran el 15,9 % del binario).
 strip = true

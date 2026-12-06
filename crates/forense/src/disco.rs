@@ -1,9 +1,9 @@
-//! FORENSE DE DISCO: qué se está comiendo el espacio.
+// ! DISK FORENSIC: what is eating space.
 //!
-//! MEASURED (2026-11-27, el C): el escaneo bajaba 4 niveles y paraba ahí
+// ! MEASURED (2026-11-27, C): the scan went down 4 levels and stopped there
 //! (`prof > 3`), con un tope de 32 ficheros grandes.  Se replica EXACTO:
-//! el mismo límite de profundidad y el mismo tope, porque el tiempo de
-//! escaneo es tiempo de daemon parado.
+// ! the same depth limit and the same top, because the time of
+// ! scanning is daemon time stopped.
 
 extern crate alloc;
 
@@ -17,29 +17,29 @@ use alloc::vec::Vec;
 /// Cuántos ficheros grandes se guardan (el `MAXG` del C).
 pub const MAX_GRANDES: usize = 32;
 
-/// Un fichero grande.
+// / A large file.
 #[derive(Debug, Clone)]
 pub struct Grande {
-    /// La ruta.
+    // / The route.
     pub ruta: String,
     /// El tamaño en bytes.
     pub bytes: u64,
 }
 
-/// El resultado del escaneo.
+// / The scan result.
 #[derive(Debug, Clone, Default)]
 pub struct Escaneo {
-    /// Cuántos ficheros se vieron.
+    // / How many files were viewed.
     pub ficheros: usize,
-    /// El total en bytes.
+    // / The total in bytes.
     pub total: u64,
-    /// Cuántos tienen más de 30 días.
+    // / How many are more than 30 days old.
     pub viejos: usize,
-    /// Los ficheros más grandes (ordenados de mayor a menor).
+    // / The largest files (ordered from largest to smallest).
     pub grandes: Vec<Grande>,
 }
 
-/// Escanea un directorio (hasta 4 niveles de profundidad).
+// / Scans a directory (up to 4 levels deep).
 ///
 /// El C era recursivo con `lstat` (no seguía enlaces simbólicos) y paraba
 /// en `prof > 3`.  El límite de profundidad protege al daemon: un
@@ -47,7 +47,7 @@ pub struct Escaneo {
 pub fn escanear(dir: &str, prof: u32) -> Escaneo {
     let mut r = Escaneo::default();
     escanear_en(dir, prof, &mut r);
-    // Orden por tamaño (descendente): el C hacía una inserción en línea.
+    // Sort by size (descending): C did an inline insert.
     let mut i = 1;
     while i < r.grandes.len() {
         let t = r.grandes[i].clone();
@@ -94,7 +94,7 @@ fn escanear_en(dir: &str, prof: u32, r: &mut Escaneo) {
     }
 }
 
-/// El instante actual (epoch, segundos).
+// / The current instant (epoch, seconds).
 pub fn ahora_epoch() -> i64 {
     sys::ahora()
 }

@@ -1,18 +1,18 @@
 title = "MegaDaemon"
 
-# La configuracion de gitleaks (el revisor de secretos CON entropia).
+# The configuration of gitleaks (the secrets reviewer WITH entropy).
 #
-# MEASURED (2026-12-06): gitleaks encuentra 27 cosas en el arbol y NINGUNA
-# es una credencial: son las fixtures de los bancos de pruebas (las
-# constantes "api_key" de los tests), el codigo que GENERA claves (la
-# firma, el certificado autofirmado) y los comandos de la documentacion
-# con un marcador de posicion.  El gate de los secretos del repo
-# (crates/gates/src/secretos.rs) es el que bloquea de verdad, y ya tiene
-# su lista con el numero esperado de hallazgos por fichero.
+# MEASURED (2026-12-06): gitleaks finds 27 things in the tree and NONE
+# is a credential: they are the fixtures of the test benches (the
+# constants "api_key" of the tests), the code that GENERATES keys (the
+# signature, the self-signed certificate) and the documentation commands
+# with a placeholder.  The gate of repo secrets
+# (crates/gates/src/secretos.rs) is the one that really blocks, and it already has
+# your list with the expected number of findings per file.
 #
-# La lista de aqui es la MEDIDA de lo que sale (no una suposicion) y es
-# de RUTA + FORMA: una credencial nueva en esas rutas seguiria saliendo
-# (las formas de los tests son las constantes, no un patron libre).
+# The list here is the MEASUREMENT of what comes out (not a guess) and is
+# ROUTE + FORM: a new credential on those routes would still be issued
+# (the forms of the tests are constants, not a free pattern).
 [extend]
 useDefault = true
 

@@ -1,16 +1,16 @@
-//! The language gate of the UI, in Rust.
+// ! The language gate of the UI, in Rust.
 //!
-//! WHY HERE (and not in Python)
+// ! WHY HERE (and not in Python)
 //! ----------------------------
 //! The gate used to be `tools/check-textos-ui.py` (169 lines of Python).  The
-//! boss asked for the rewrite in Rust ("Reescribir? Si, en Rust") and the
-//! ratchet of Python says the same: the Python may only shrink.  This crate
-//! has NO dependencies and builds in seconds, so the gate is even FASTER than
-//! the script was.
+// ! boss asked for the rewrite in Rust ("Rewrite? Yes, in Rust") and the
+// ! ratchet of Python says the same: the Python may only shrink.  This crate
+// ! has NO dependencies and builds in seconds, so the gate is even FASTER than
+// ! the script was.
 //!
-//! WHAT IT CHECKS
+// ! WHAT IT CHECKS
 //! --------------
-//! 1. **HTML** (blocks): the visible text of the three cockpit files (text
+// ! 1. **HTML** (blocks): the visible text of the three cockpit files (text
 //!    nodes outside `<script>`, `<style>` and comments) may not be Spanish
 //!    prose.
 //! 2. **Rust** (blocks): in `rust-core/src`, the values of the keys the UI
@@ -19,46 +19,46 @@
 //!    `etiqueta`) may not be Spanish prose either.  The migration finished
 //!    (264 -> 0) and the gate blocks so it cannot come back.
 //!
-//! WHAT IT DELIBERATELY DOES NOT COUNT
+// ! WHAT IT DELIBERATELY DOES NOT COUNT
 //! -----------------------------------
 //! Machine values (`aplicado`, `fallo`, `in situ`, tool names, action names,
-//! paths, snake_case codes), source comments (a separate batch) and test
-//! data.
+// ! paths, snake_case codes), source comments (a separate batch) and test
+// ! data.
 //!
 //! A gate that always passes is a broken gate: `--self-test` proves the
-//! detector still finds Spanish and still leaves English alone.
+// ! detector still finds Spanish and still leaves English alone.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-/// The cockpit files whose visible text the boss reads.
+// / The cockpit files whose visible text the boss reads.
 pub const HTML: &[&str] = &[
     "web/cockpit_v2.html",
     "web/cockpit_antigravity.html",
     "web/cockpit_template.html",
 ];
 
-/// The keys whose values the UI renders (and that therefore must be English).
+// / The keys whose values ​​the UI renders (and that therefore must be English).
 pub const CLAVES_RUST: &[&str] = &[
     "motivo", "hint", "detail", "reason", "nota", "description", "policy",
     "exchange", "texto", "mensaje", "error", "label", "etiqueta",
-    // MEASURED (2026-12-03): la clave "summary" (la salida del agente, la
-    // que ve el jefe en la cola de trabajos) seguia en espanol y el gate
-    // no la vigilaba: un gate que no mira lo que se lee es un gate roto.
+    // MEASURED (2026-12-03): the "summary" key (the agent's output, the
+    // what the boss sees in the job queue) was still in Spanish and the gate
+    // I didn't watch it: a gate that doesn't look at what it reads is a broken gate.
     "summary",
 ];
 
-/// Words that give Spanish prose away.
+// / Words that give Spanish prose away.
 ///
-/// NOTE: "no" and "error" are NOT here: they are English words ("no data",
-/// "unknown error") and would be false positives.
+// / NOTE: "no" and "error" are NOT here: they are English words ("no data",
+// / "unknown error") and would be false positives.
 ///
-/// MEASURED 2026-12-01: the list is split in two.  The WEAK ones are ALSO
-/// machine values of this codebase (the node "movil", the actions "todo",
-/// "guardar", "comprobar", "buscar", "vista", "cuando"): an English text
-/// that mentions them ("In accion=salud or todo:") is NOT Spanish prose.
-/// One weak word is not enough to condemn a text; two are.
+// / MEASURED 2026-12-01: the list is split into two.  The WEAK ones are ALSO
+// / machine values ​​of this codebase (the node "movil", the actions "todo",
+// / "save", "check", "search", "view", "when"): an English text
+// / that mentions them ("In accion=salud or todo:") is NOT Spanish prose.
+// / One weak word is not enough to condemn a text; two are.
 const PALABRAS: &[&str] = &[
     "el", "la", "los", "las", "un", "una", "unos", "unas", "del", "que",
     "para", "con", "por", "sin", "sobre", "está", "están", "más", "como",
@@ -71,13 +71,13 @@ const PALABRAS: &[&str] = &[
     "misma",
 ];
 
-/// The weak words (counted separately).
+// / The weak words (counted separately).
 const DEBILES: &[&str] = &[
     "todo", "toda", "movil", "guardar", "comprobar", "buscar", "vista",
     "cuando",
 ];
 
-/// Machine values and keys: NOT prose.
+// / Machine values ​​and keys: NOT prose.
 const MAQUINA: &[&str] = &[
     "aplicado", "aplicado_ahora", "omitido", "fallo", "aplazado", "falso",
     "in situ", "ninguno", "ok", "activo", "inactivo", "sin_verificar",
@@ -90,14 +90,14 @@ const MAQUINA: &[&str] = &[
     "accion_desconocida",
 ];
 
-/// A text that looks like a machine value (not prose).
+// / A text that looks like a machine value (not prose).
 fn es_codigo(t: &str) -> bool {
     !t.is_empty()
         && t.chars()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "_./:@%+=?&#-".contains(c))
 }
 
-/// The words of a text (lowercase, accents kept).
+// / The words of a text (lowercase, accents kept).
 fn palabras(t: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
@@ -116,7 +116,7 @@ fn palabras(t: &str) -> Vec<String> {
     out
 }
 
-/// Does this text look like Spanish prose?
+// / Does this text look like Spanish prose?
 pub fn prosa(texto: &str) -> bool {
     let t = texto.trim();
     if t.chars().count() < 3 || MAQUINA.contains(&t) {
@@ -134,7 +134,7 @@ pub fn prosa(texto: &str) -> bool {
     }
     // One weak word (a machine value that is also a Spanish word) is not
     // enough: two are.  But if the text carries a LIST of machine values
-    // ("estado | movil | guardar"), the weak words are values, not prose.
+    // ("status | mobile | save"), the weak words are values, not prose.
     if t.contains('|') {
         return false;
     }
@@ -144,7 +144,7 @@ pub fn prosa(texto: &str) -> bool {
         >= 2
 }
 
-/// Removes the comments and the script/style blocks.
+// / Removes the comments and the script/style blocks.
 fn limpia_html(html: &str) -> String {
     let mut out = String::with_capacity(html.len());
     let mut resto = html;
@@ -177,7 +177,7 @@ fn limpia_html(html: &str) -> String {
     out
 }
 
-/// The text nodes the boss reads (outside script, style and comments).
+// / The text nodes the boss reads (outside script, style and comments).
 pub fn texto_visible(html: &str) -> Vec<String> {
     let limpio = limpia_html(html);
     let mut out = Vec::new();
@@ -203,7 +203,7 @@ pub fn texto_visible(html: &str) -> Vec<String> {
     out
 }
 
-/// The values of the UI keys found in a Rust source.
+// / The values ​​of the UI keys found in a Rust source.
 pub fn valores_rust(txt: &str) -> Vec<(String, String)> {
     let b: Vec<char> = txt.chars().collect();
     let mut out = Vec::new();
@@ -270,7 +270,7 @@ pub fn valores_rust(txt: &str) -> Vec<(String, String)> {
     out
 }
 
-/// Every .rs file under dir.
+// / Every .rs file under dir.
 fn ficheros_rs(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entradas) = fs::read_dir(dir) else { return };
     for e in entradas.flatten() {
@@ -283,7 +283,7 @@ fn ficheros_rs(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// The self-test: the detector must have teeth.
+// / The self-test: the detector must have teeth.
 fn self_test() -> ExitCode {
     let casos: &[(&str, bool)] = &[
         ("el brillo por defecto NO se aplica solo", true),
@@ -305,7 +305,7 @@ fn self_test() -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// Runs the gate.  The --informa mode never blocks (it only reports).
+// / Runs the gate.  The --informa mode never blocks (it only reports).
 pub fn cmd(args: &[String], raiz: &Path) -> ExitCode {
     let informa = args.iter().any(|a| a == "--informa");
     let mut ficheros: Vec<String> = Vec::new();
@@ -395,7 +395,7 @@ pub fn cmd(args: &[String], raiz: &Path) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// Entry point of the subcommand.
+// / Entry point of the subcommand.
 pub fn main(args: &[String], raiz: &Path) -> ExitCode {
     if args.iter().any(|a| a == "--self-test") {
         return self_test();

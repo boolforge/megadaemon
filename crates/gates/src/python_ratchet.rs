@@ -1,36 +1,36 @@
-//! The Python ratchet, in Rust.
+// ! The Python ratchet, in Rust.
 //!
-//! WHY HERE (and not in Python)
+// ! WHY HERE (and not in Python)
 //! ----------------------------
 //! MEASURED (2026-11-30): the nativization meter (`md-gates nativo`)
-//! counted **only the shell**.  The Python of the repository was 82.204
-//! lines (468 files) and **had no ceiling at all**: it could grow without
-//! anybody noticing.  This module IS that ceiling.
+// ! counted **only the shell**.  The Python of the repository was 82.204
+// ! lines (468 files) and **had no ceiling at all**: it could grow without
+// ! anybody noticing.  This module IS that ceiling.
 //!
-//! The boss asked for the gates in Rust ("Reescribir? Si, en Rust") and the
-//! Python ratchet says the same: the Python may only shrink.  This module
+// ! The boss asked for the gates in Rust ("Rewrite? Yes, in Rust") and the
+// ! Python ratchet says the same: the Python may only shrink.  This module
 //! used to be `tools/check-python.py` (149 lines).
 //!
-//! WHAT IT MEASURES
+// ! WHAT IT MEASURES
 //! ----------------
-//! * By **family** of Python files (the first directory): the number of
+// ! * By **family** of Python files (the first directory): the number of
 //!   lines may not GROW.  The ceilings live in `tools/python-allowlist.txt`.
-//! * The **total** of the repository: it may not grow either.
+// ! * The **total** of the repository: it may not grow either.
 //!
 //! The files it measures are the VERSIONED ones (`git ls-files '*.py'`):
-//! the gate measures the repository, not the worktree of whoever is
+// ! the gate measures the repository, not the worktree of whoever is
 //! working on it.
 //!
 //! A gate that always passes is a broken gate: `--self-test` proves that
-//! the detector still finds a family over its ceiling and still accepts a
-//! family under it.
+// ! the detector still finds a family over its ceiling and still accepts a
+// ! family under it.
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-/// A family of Python files with its ceiling.
+// / A family of Python files with its ceiling.
 #[derive(Clone, Debug)]
 pub struct Familia {
     pub nombre: String,
@@ -38,27 +38,27 @@ pub struct Familia {
     pub techo: Option<u64>,
 }
 
-/// The families that are NOT measured: material of THIRD PARTIES.
+// / The families that are NOT measured: material of THIRD PARTIES.
 ///
 /// MEASURED (2026-12-04): `artifacts/` holds the material of the RE
-/// campaign (the dossiers of other repositories and the scripts that
-/// harvest them).  It is DOCUMENTATION, not product code: it never reaches
-/// the phone and it is not part of the daemon.  The gate of syntax already
-/// excludes it (same reason, same list) and the gate of language excludes
-/// it too: leaving it out of the Python ratchet is the same criterion.
+// / campaign (the dossiers of other repositories and the scripts that
+// /harvest them).  It is DOCUMENTATION, not product code: it never reaches
+// / the phone and it is not part of the daemon.  The gate of syntax already
+// / excludes it (same reason, same list) and the gate of language excludes
+// / it too: leaving it out of the Python ratchet is the same criterion.
 ///
-/// Before this exclusion, every script of a campaign wave made the gate
+// / Before this exclusion, every script of a campaign wave made the gate
 /// fail with "NO CEILING" (the family `artifacts` has no ceiling on
-/// purpose), and the CI went red for something that is not product code.
-/// The families of the PRODUCT keep their ceilings and keep shrinking.
+// / purpose), and the CI went red for something that is not product code.
+// / The families of the PRODUCT keep their ceilings and keep shrinking.
 pub const EXCLUIDOS: [&str; 1] = ["artifacts"];
 
-/// Whether a file belongs to an excluded family.
+// / Whether a file belongs to an excluded family.
 pub fn excluido(rel: &str) -> bool {
     EXCLUIDOS.contains(&familia(rel))
 }
 
-/// The family of a file: its first directory ("(raiz)" at the top).
+// / The family of a file: its first directory ("(root)" at the top).
 pub fn familia(rel: &str) -> &str {
     match rel.split_once('/') {
         Some((primero, _)) => primero,
@@ -66,10 +66,10 @@ pub fn familia(rel: &str) -> &str {
     }
 }
 
-/// The number of lines of a file.
+// / The number of lines of a file.
 ///
 /// The bytes are enough: a line is a '\n'.  A file that does not end in a
-/// newline still has its last line counted (like Python's file iteration).
+// /newline still has its last line counted (like Python's file iteration).
 pub fn lineas(datos: &[u8]) -> usize {
     if datos.is_empty() {
         return 0;
@@ -100,7 +100,7 @@ pub fn parse_allowlist(texto: &str) -> BTreeMap<String, u64> {
     salida
 }
 
-/// Evaluates the families against the ceilings.
+// / Evaluates the families against the ceilings.
 /// Returns (errors, warnings).
 pub fn evalua(familias: &[Familia]) -> (usize, usize) {
     let mut errores = 0;
@@ -182,7 +182,7 @@ pub fn normaliza(p: &Path) -> PathBuf {
     out
 }
 
-/// The gate.
+// / The gate.
 pub fn cmd(args: &[String], raiz: &Path) -> ExitCode {
     if args.iter().any(|a| a == "--self-test") {
         return self_test();
@@ -263,7 +263,7 @@ pub fn cmd(args: &[String], raiz: &Path) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// The self-test: the gate must still have teeth.
+// / The self-test: the gate must still have teeth.
 fn self_test() -> ExitCode {
     assert_eq!(familia("tools/check-python.py"), "tools");
     assert_eq!(familia("main.py"), "(raiz)");

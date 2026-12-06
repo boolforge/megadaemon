@@ -1534,7 +1534,7 @@ fn main() {
             println!("{}", serde_json::to_string_pretty(&r).unwrap_or_default());
         }
         "sshd" => {
-            let port = args
+            let _port = args
                 .get(2)
                 .and_then(|s| s.parse::<u16>().ok())
                 .unwrap_or(2222);

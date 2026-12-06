@@ -1,30 +1,30 @@
-//! The STATIC checks of the UI v2 of the cockpit (no browser, no network).
+// ! The STATIC checks the UI v2 of the cockpit (no browser, no network).
 //!
-//! WHY
+// ! WHY
 //! ----
 //! The UI (`web/cockpit_v2.html`) travels EMBEDDED in the binary and it is
 //! also served from disk.  No `cargo test` compiles it: a duplicated `id` or a
 //! broken `data-goto` is only seen in the phone, in front of the user.
 //!
-//! MEASURED (2026-12-01): the navigation bar had 19 tabs and one of them was
+// ! MEASURED (2026-12-01): the navigation bar had 19 tabs and one of them was
 //! DUPLICATED (`tab-antigravity` twice, with the SAME `id`) ⇒ invalid HTML and
-//! two tabs that went to the same view.  This gate catches it.
+// ! two tabs that went to the same view.  This gate catches it.
 //!
-//! WHAT IT CHECKS
+// ! WHAT IT CHECKS
 //! ---------------
 //! 1. No duplicated `id` in the HTML.
 //! 2. Every `data-goto="X"` has a view `#view-X` in the document.
 //! 3. Every view (`section.view`) is reachable: it is in the sub-navigation
 //!    (`#subnav`, `data-view`) ⇒ reorganizing the navigation does not lose a
-//!    view.
+// !    view.
 //! 4. The sub-navigation repeats neither a view nor an `id`, and the section
 //!    bar (`#tabbar`, `data-section`) neither.
 //! 5. The buttons with an `id` that the JS hooks (`$("#btn-...")`) EXIST in
 //!    the HTML (an `addEventListener` on a missing id breaks the view).
-//! 6. The HTML is well NESTED (the views are laid out inside the right
+// ! 6. The HTML is well NESTED (the views are laid out inside the right
 //!    `.section`).
 //!
-//! Exit code: 0 if everything is fine, 1 if there is a problem.
+// ! Exit code: 0 if everything is fine, 1 if there is a problem.
 //!
 //! This module used to be `tools/check-ui.py` (192 lines).
 
@@ -33,7 +33,7 @@ use std::fs;
 use std::path::Path;
 use std::process::ExitCode;
 
-/// A tag of the document.
+// / A tag of the document.
 struct Etiqueta {
     nombre: String,
     cierre: bool,
@@ -42,7 +42,7 @@ struct Etiqueta {
     linea: usize,
 }
 
-/// The tags that never have a closing one.
+// / The tags that never have a closing one.
 const VACIOS: [&str; 12] = [
     "meta", "link", "br", "hr", "img", "input", "path", "circle", "rect", "use", "area", "source",
 ];
@@ -64,8 +64,8 @@ fn busca_ignore(pajar: &str, aguja: &str) -> Option<usize> {
 }
 
 /// Blanks the `<script>`, `<style>` and the comments (their content may
-/// contain tags inside a string of JS; and a comment that mentions a tag
-/// counted as an open one).
+// / contain tags inside a string of JS; and a comment that mentions a tag
+// / counted as an open one).
 fn limpia(html: &str) -> String {
     let mut out = String::with_capacity(html.len());
     let mut i = 0usize;
@@ -121,14 +121,14 @@ fn bloque_cdatos(html: &str, i: usize) -> Option<(&'static str, usize)> {
     None
 }
 
-/// Blanks every character that is not a newline.
+// /Blanks every character that is not a newline.
 fn enmascara(destino: &mut String, trozo: &str) {
     for c in trozo.chars() {
         destino.push(if c == '\n' { '\n' } else { ' ' });
     }
 }
 
-/// The tags of the document.
+// / The tags of the document.
 fn escanea(html: &str) -> Vec<Etiqueta> {
     let mut out = Vec::new();
     let bytes = html.as_bytes();
@@ -245,7 +245,7 @@ fn escanea(html: &str) -> Vec<Etiqueta> {
     out
 }
 
-/// The gate.
+// / The gate.
 pub fn cmd(_args: &[String], raiz: &Path) -> ExitCode {
     let ruta = raiz.join("web").join("cockpit_v2.html");
     let Ok(html) = fs::read_to_string(&ruta) else {
@@ -353,7 +353,7 @@ pub fn cmd(_args: &[String], raiz: &Path) -> ExitCode {
 
     // 5) the buttons that the JS hooks exist
     //
-    // OJO: there are ids that are created AT RUNTIME (the modal inserts its
+    // NOTE: there are ids that are created AT RUNTIME (the modal inserts its
     // own HTML), so the id is looked for in the WHOLE file, not only in the
     // attributes of the static HTML.
     let declarados: BTreeSet<&String> = ids.iter().collect();
@@ -417,7 +417,7 @@ fn botones_del_js(html: &str) -> Vec<String> {
     }
     out
 }
-/// The failures of the nesting: the HTML that does not close what it opens.
+// / The failures of the nesting: the HTML that does not close what it opens.
 fn anidamiento(etiquetas: &[Etiqueta]) -> Vec<String> {
     let mut pila: Vec<(String, usize)> = Vec::new();
     let mut fallos = Vec::new();

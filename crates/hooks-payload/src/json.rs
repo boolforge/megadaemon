@@ -1,15 +1,15 @@
-//! JSON mínimo para el NDJSON del payload.
+// ! Minimum JSON for the NDJSON of the payload.
 //!
 //! El payload **no** arrastra `serde`/`serde_json` a propósito: se carga en
-//! el proceso de una app de terceros y cada dependencia es peso y superficie
-//! de ataque.  Aquí sólo hace faltaescapar cadenas y montar pares
+// ! the process of a third-party app and each dependency is weight and surface
+// ! of attack.  Here you only need to escape chains and assemble pairs
 //! `"clave":"valor"`.
 
-/// Escapa una cadena para JSON y la devuelve **sin** comillas.
+// / Escapes a string to JSON and returns it **without** quotes.
 ///
 /// Reglas (RFC 8259): `"` → `\"`, `\` → `\\`, control (< 0x20) → `\u00XX`.
-/// Los bytes UTF-8 inválidos se pierden (el texto de los hooks es ASCII o
-/// UTF-8 válido; si no lo es, se degrada a texto plano en vez de romper la
+// / Invalid UTF-8 bytes are lost (hooks text is ASCII or
+// / valid UTF-8; if it is not, it is degraded to plain text instead of breaking the
 /// línea).
 pub fn escapa(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 8);
@@ -41,16 +41,16 @@ pub fn campo_num(clave: &str, valor: u64) -> String {
     format!("\"{}\":{}", escapa(clave), valor)
 }
 
-/// Une los campos de un objeto JSON (sin llaves) con comas.
+// / Join the fields of a JSON object (without curly braces) with commas.
 pub fn une(campos: &[String]) -> String {
     campos.join(",")
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn escapa_las_comillas_y_el_salto_de_linea() {
         assert_eq!(escapa("a\"b"), "a\\\"b");
         assert_eq!(escapa("a\\b"), "a\\\\b");
@@ -58,7 +58,7 @@ mod tests {
         assert_eq!(escapa("a\u{1}b"), "a\\u0001b");
     }
 
-    #[test]
+    # [test]
     fn el_campo_queda_escapado() {
         assert_eq!(campo("sql", "SELECT 'x'"), "\"sql\":\"SELECT 'x'\"");
         assert_eq!(campo_num("puerto", 443), "\"puerto\":443");

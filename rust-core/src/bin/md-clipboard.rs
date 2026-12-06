@@ -262,7 +262,7 @@ fn main() -> ExitCode {
         }
 
         Some("clear") => {
-            let mut h = Historial::nuevo();
+            let h = Historial::nuevo();
             if let Err(e) = guardar(&state_dir, &h) {
                 eprintln!("No se pudo guardar: {e}");
                 return ExitCode::from(1);
@@ -295,7 +295,7 @@ fn main() -> ExitCode {
                                 } else {
                                     ""
                                 },
-                                &t.chars().take(60).collect::<String>()
+                                t.chars().take(60).collect::<String>()
                             );
                             let _ = aceptado;
                         }

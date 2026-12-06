@@ -1,22 +1,22 @@
-//! El banco de pruebas del núcleo forense (el equivalente Rust de
+// ! The Forensic Core Testbed (the Rust equivalent of
 //! `tools/test-mddoctor.c`).
 //!
-//! POR QUÉ EXISTE
+// ! WHY IT EXISTS
 //! --------------
-//! El binario se publica en el móvil y se usa CUANDO el daemon está roto.
-//! Si su SHA-256 o su cliente HTTP estuvieran mal, el verificador de "la
-//! build en servicio es la nueva" daría una falsa confianza: PEOR que no
-//! verificar.  Por eso el banco contrasta el hash contra vectores
-//! conocidos, el cliente HTTP contra un servidor real y el parser del
+// ! The binary is published to mobile and used WHEN the daemon is broken.
+// ! If your SHA-256 or HTTP client were wrong, the
+// ! build in service is the new" would give false confidence: WORSE than not
+// ! verify.  That is why the bank contrasts the hash against vectors
+// ! known, the HTTP client against a real server and the parser of the
 //! túnel contra un log con trampas (`api.trycloudflare.com` NO es un
 //! túnel).
 //!
-//! FIDELIDAD
+// ! FIDELITY
 //! ---------
 //! Los tests marcados con `FALLA CON EL CÓDIGO VIEJO`detectan defectos
 //! REALES del binario en C (`tools/mddoctor.c`), que quedó retirado al
-//! nativizar el forense.  Los demás comprueban que el puerto conserva
-//! EXACTAMENTE el comportamiento del C.
+// ! nativize the forensic.  The others verify that the port maintains
+// ! EXACTLY the behavior of C.
 
 use crate::config::Config;
 use crate::entorno;
@@ -31,7 +31,7 @@ use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::PathBuf;
 
-/// Un directorio temporal único para los fixtures.
+// / A single temporary directory for fixtures.
 fn tmpdir(nombre: &str) -> PathBuf {
     let base = std::env::temp_dir().join(format!(
         "mdforense-{}-{}-{}",
@@ -47,8 +47,8 @@ fn tmpdir(nombre: &str) -> PathBuf {
 // SHA-256
 // ---------------------------------------------------------------------------
 
-/// El vector conocido de la RFC (cadena vacía).
-#[test]
+// /The known vector of the RFC (empty string).
+# [test]
 fn sha256_de_la_cadena_vacia() {
     assert_eq!(
         sha256_hex("/dev/null"),
@@ -56,8 +56,8 @@ fn sha256_de_la_cadena_vacia() {
     );
 }
 
-/// El vector conocido de la RFC ("abc").
-#[test]
+// / The known vector of the RFC ("abc").
+# [test]
 fn sha256_de_abc() {
     let d = tmpdir("abc");
     let f = d.join("abc");
@@ -68,9 +68,9 @@ fn sha256_de_abc() {
     );
 }
 
-/// Un vector de varios bloques (56 bytes: cae justo en el límite del
-/// relleno ⇒ es el caso que rompe las implementaciones mal hechas).
-#[test]
+// / A vector of several blocks (56 bytes: falls right on the boundary of the
+// / padding ⇒ is the case that breaks poorly made implementations).
+# [test]
 fn sha256_de_varios_bloques() {
     let d = tmpdir("multi");
     let f = d.join("multi");
@@ -85,31 +85,31 @@ fn sha256_de_varios_bloques() {
     );
 }
 
-/// Un fichero de 100 KB (varios bloques de 8 KB): el bucle de lectura del
-/// fichero tiene que encadenar bien.
-#[test]
+// / A 100 KB file (several 8 KB blocks): the read loop of the
+// / file has to chain well.
+# [test]
 fn sha256_de_100kb() {
     let d = tmpdir("grande");
     let f = d.join("grande");
     let datos: Vec<u8> = (0..100_000u32).map(|i| (i % 251) as u8).collect();
     fs::write(&f, &datos).unwrap();
-    // Referencia: el mismo algoritmo sobre los mismos bytes, calculado en
-    // un bloque (sin el bucle de fichero).
+    // Reference: the same algorithm over the same bytes, calculated in
+    // a block (without the file loop).
     let esperado = crate::sha256::sha256_bytes(&datos);
     assert_eq!(sha256_hex(f.to_str().unwrap()), esperado);
 }
 
 /// Un fichero que no existe ⇒ `"?"` (no un hash inventado).
-#[test]
+# [test]
 fn sha256_de_un_fichero_inexistente() {
     assert_eq!(sha256_hex("/no/existe/nada"), "?");
 }
 
 // ---------------------------------------------------------------------------
-// EL CLIENTE HTTP (contra un servidor REAL)
+// THE HTTP CLIENT (against a REAL server)
 // ---------------------------------------------------------------------------
 
-/// Levanta un servidor HTTP de un solo disparo y devuelve su puerto.
+// / Raises an HTTP server in one shot and returns its port.
 fn servidor_health(cuerpo: &'static str) -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
     let puerto = listener.local_addr().unwrap().port();
@@ -129,8 +129,8 @@ fn servidor_health(cuerpo: &'static str) -> u16 {
     puerto
 }
 
-/// El cliente HTTP devuelve 200 y el cuerpo llega íntegro.
-#[test]
+// / The HTTP client returns 200 and the body arrives intact.
+# [test]
 fn http_get_contra_un_servidor_real() {
     let cuerpo = r#"{"status": "ok", "build": {"short": "abc1234", "sha": "deadbeef"}}"#;
     let puerto = servidor_health(cuerpo);
@@ -147,15 +147,15 @@ fn http_get_contra_un_servidor_real() {
     assert!(texto.starts_with("HTTP/1.0 200 OK"), "la cabecera llega");
 }
 
-/// Un puerto sin servidor da 0 (no un código inventado).
-#[test]
+// / A serverless port gives 0 (not a made up code).
+# [test]
 fn http_get_a_un_puerto_cerrado_da_cero() {
     let mut buf = [0u8; 4096];
     assert_eq!(net::http_get("127.0.0.1", 1, "/health", &mut buf), 0);
 }
 
 /// El campo JSON se lee; si no existe, `"?"`.
-#[test]
+# [test]
 fn json_campo_lectura_y_ausencia() {
     let cuerpo = r#"{"status": "ok", "build": {"short": "abc1234", "sha": "deadbeef"}}"#;
     assert_eq!(net::json_campo(cuerpo, "short"), "abc1234");
@@ -164,12 +164,12 @@ fn json_campo_lectura_y_ausencia() {
 }
 
 // ---------------------------------------------------------------------------
-// EL TÚNEL (con trampas)
+// THE TUNNEL (with traps)
 // ---------------------------------------------------------------------------
 
 /// La URL real del túnel: `api.trycloudflare.com` NO es un túnel y se
 /// toma el ÚLTIMO host bueno (como el `tail -1` del script).
-#[test]
+# [test]
 fn el_tunel_ignora_la_api_y_toma_el_ultimo() {
     let d = tmpdir("tunel");
     fs::create_dir_all(d.join("prefix")).unwrap();
@@ -191,7 +191,7 @@ fn el_tunel_ignora_la_api_y_toma_el_ultimo() {
 }
 
 /// Si no hay log, se usa el fichero `tunnel.url`.
-#[test]
+# [test]
 fn el_tunel_cae_al_fichero_url() {
     let d = tmpdir("tunel2");
     fs::create_dir_all(d.join("prefix")).unwrap();
@@ -209,11 +209,11 @@ fn el_tunel_cae_al_fichero_url() {
 }
 
 // ---------------------------------------------------------------------------
-// LAS CAPACIDADES
+// THE CAPABILITIES
 // ---------------------------------------------------------------------------
 
-/// La máscara se decodifica con los NOMBRES, no con los números.
-#[test]
+// / The mask is decoded with NAMES, not numbers.
+# [test]
 fn las_capacidades_se_decodifican_con_nombres() {
     let mask = (1u64 << 0) | (1u64 << 5) | (1u64 << 21);
     assert_eq!(entorno::capacidades(mask), "CHOWN KILL SYS_ADMIN");
@@ -223,12 +223,12 @@ fn las_capacidades_se_decodifican_con_nombres() {
 /// `CapEff` se lee de `/proc/self/status`.
 ///
 /// MEASURED (2026-12-01): este test exigía "CapEff existe y > 0" y fallaba en
-/// el runner del CI, que va en un contenedor SIN capacidades (ahí
+// / the CI runner, which goes in a container WITHOUT capabilities (there
 /// `/proc/self/status` no tiene la línea `CapEff`): era un fallo por el
-/// ENTORNO, no por el código.  Ahora el PARSER se prueba con líneas
+// / ENVIRONMENT, not by code.  Now the PARSER is tested with lines
 /// sintéticas (igual en cualquier plataforma) y el `/proc` real sólo se
-/// comprueba SI la línea existe.
-#[test]
+// /checks IF the line exists.
+# [test]
 fn se_lee_cap_eff_de_proc_self_status() {
     assert_eq!(
         entorno::status_hex_de_lineas("CapEff:\t0000003fffffffff", "CapEff"),
@@ -250,7 +250,7 @@ fn se_lee_cap_eff_de_proc_self_status() {
         None,
         "un valor que no es hexadecimal no se inventa"
     );
-    // El /proc real: si la línea está, tiene que nombrarse.
+    // The actual /proc: if the line is there, it has to be named.
     if let Some(cap) = entorno::status_hex("CapEff") {
         assert!(
             !entorno::capacidades(cap).is_empty(),
@@ -263,11 +263,11 @@ fn se_lee_cap_eff_de_proc_self_status() {
 }
 
 // ---------------------------------------------------------------------------
-// LAS URLs
+// THE URLs
 // ---------------------------------------------------------------------------
 
-/// El host de una URL: sin ruta y sin puerto.
-#[test]
+// /The host of a URL: no route and no port.
+# [test]
 fn el_host_de_una_url() {
     assert_eq!(
         net::url_host("https://abc-def.trycloudflare.com/health"),
@@ -277,18 +277,18 @@ fn el_host_de_una_url() {
 }
 
 // ---------------------------------------------------------------------------
-// LA CABECERA ELF
+// THE ELF HEADER
 // ---------------------------------------------------------------------------
 
-/// Un fichero cualquiera NO es un ELF; un ELF de verdad se identifica.
-#[test]
+// / Any file is NOT an ELF; a real ELF identifies.
+# [test]
 fn la_cabecera_elf() {
     let d = tmpdir("elf");
     let f = d.join("grande");
     fs::write(&f, vec![7u8; 100]).unwrap();
     assert!(salud::elf_info(f.to_str().unwrap()).starts_with("NO es un ELF"));
 
-    // Un ELF de verdad: la cabecera del propio binario de prueba.
+    // A real ELF: the header of the test binary itself.
     let propio = std::env::current_exe().unwrap();
     let info = salud::elf_info(propio.to_str().unwrap());
     assert!(
@@ -298,12 +298,12 @@ fn la_cabecera_elf() {
 }
 
 // ---------------------------------------------------------------------------
-// LAS RUTAS SEGURAS (inyección de comandos)
+// SAFE ROUTES (command injection)
 // ---------------------------------------------------------------------------
 
 /// Una ruta con `;`, `$` o comillas se rechaza: el binario no ejecuta lo
-/// que le metan.
-#[test]
+// / that they put him in.
+# [test]
 fn las_rutas_peligrosas_se_rechazan() {
     assert!(reparacion::ruta_segura("/data/adb/megadaemon/state"));
     assert!(!reparacion::ruta_segura("/tmp/x; rm -rf /"));
@@ -314,12 +314,12 @@ fn las_rutas_peligrosas_se_rechazan() {
 }
 
 // ---------------------------------------------------------------------------
-// RED SIN CURL
+// NET WITHOUT CURL
 // ---------------------------------------------------------------------------
 
-/// Un puerto cerrado da 0 (resuelve pero no conecta); un host que no
-/// resuelve da -1.
-#[test]
+// / A closed port gives 0 (resolves but does not connect); a host that does not
+// / resolves gives -1.
+# [test]
 fn la_red_sin_curl() {
     assert_eq!(net::tcp_puerto("127.0.0.1", 1, 500), net::TCP_RESUELVE);
     assert_eq!(
@@ -329,11 +329,11 @@ fn la_red_sin_curl() {
 }
 
 // ---------------------------------------------------------------------------
-// LA COLA DE LÍNEAS
+// THE QUEUE OF LINES
 // ---------------------------------------------------------------------------
 
-/// La cola de líneas da las últimas N y ni una más.
-#[test]
+// / The queue of lines gives the last N and not one more.
+# [test]
 fn la_cola_de_lineas() {
     let d = tmpdir("lineas");
     let f = d.join("lineas");
@@ -349,11 +349,11 @@ fn la_cola_de_lineas() {
 }
 
 // ---------------------------------------------------------------------------
-// EL RECONECTAR EN MODO PLAN
+// RECONNECTING IN PLAN MODE
 // ---------------------------------------------------------------------------
 
 /// `reconectar` en modo plan sale bien y NO toca nada.
-#[test]
+# [test]
 fn reconectar_en_modo_plan_no_toca_nada() {
     let d = tmpdir("plan");
     let cfg = Config::nueva(
@@ -372,11 +372,11 @@ fn reconectar_en_modo_plan_no_toca_nada() {
 }
 
 // ---------------------------------------------------------------------------
-// LOS PROCESOS (sin pgrep)
+// THE PROCESSES (without pgrep)
 // ---------------------------------------------------------------------------
 
-/// La lista de procesos de MegaDaemon devuelve algo (o "ninguno").
-#[test]
+// /MegaDaemon's process list returns something (or "none").
+# [test]
 fn los_procesos_se_listan_sin_pgrep() {
     let v = salud::procesos_megadaemon();
     assert!(!v.is_empty());
@@ -386,22 +386,22 @@ fn los_procesos_se_listan_sin_pgrep() {
 // EL AUTOTEST
 // ---------------------------------------------------------------------------
 
-/// FALLA CON EL CÓDIGO VIEJO: el autotest del C abría los DIRECTORIOS
+// / FAILURE WITH OLD CODE: the C self-test opened the DIRECTORIES
 /// (`/sys/class/thermal`, `/sys/class/net`, `/sys/class/power_supply`) con
 /// `open` + `read`; en un directorio `read` falla con `EISDIR` ⇒ el
-/// autotest declaraba SIEMPRE 3 sondas "fallidas" en un móvil real (y el
-/// código de salida era 1 = fallo, siempre).
+// / autotest ALWAYS declared 3 "failed" probes on a real mobile (and the
+// / exit code was 1 = failure, always).
 ///
-/// Rust distingue: un directorio está si EXISTE; un fichero tiene que
-/// además poder LEERSE.
-#[test]
+// / Rust distinguishes: a directory is if EXISTS; a file has to
+// / also be able to READ.
+# [test]
 fn autotest_no_cuenta_directorios_como_sondas_rotoas() {
     let (ok, total, fallos) = crate::selftest();
     assert_eq!(total, 10, "las 10 sondas del forense");
-    // Una sonda FALLA si existe y no se puede leer.  Un DIRECTORIO existe
-    // (no se puede leer: EISDIR) y una plataforma que no tiene esa sonda
-    // (p.ej. /proc/pressure sin PSI) no es una sonda rota.  Lo que no puede
-    // pasar es lo que hacía el C: 3 fallos SIEMPRE por abrir directorios.
+    // A probe FAILS if it exists and cannot be read.  A DIRECTORY exists
+    // (cannot read: EISDIR) and a platform that does not have that probe
+    // (e.g. /proc/pressure without PSI) is not a broken probe.  What can't
+    // passing is what C: 3 errors ALWAYS did for opening directories.
     let ausentes = crate::salud::SONDAS
         .iter()
         .filter(|(_n, r)| !crate::util::existe(r))
@@ -411,23 +411,23 @@ fn autotest_no_cuenta_directorios_como_sondas_rotoas() {
         ausentes,
         "un directorio EXISTE: no es una sonda rota (el C contaba 3 fallos siempre)"
     );
-    // Las sondas que responden + las que fallan = todas (las ausentes no
-    // son ni "ok" ni "fallo": la plataforma no las tiene).
+    // Probes that respond + those that fail = all (the absent ones do not
+    // They are neither "ok" nor "fail": the platform does not have them).
     assert_eq!(ok + fallos, total);
 }
 
 // ---------------------------------------------------------------------------
-// EL JSON (aquí el C tenía un defecto REAL)
+// THE JSON (here the C had a REAL defect)
 // ---------------------------------------------------------------------------
 
-/// FALLA CON EL CÓDIGO VIEJO: el C imprimía los valores SIN escapar, así
+// / FAILED WITH OLD CODE: C printed the values ​​WITHOUT escaping, like this
 /// que un valor con una comilla (un `cmdline` con `--flag="x"`, o un
-/// nombre de fichero raro) rompía el JSON y el consumidor (el tool MCP
+// / strange filename) broke the JSON and the consumer (the MCP tool
 /// `doctor`, la Web UI) se comía un error de parseo.
 ///
-/// Aquí el JSON se escapa de verdad: para cualquier valor normal es
-/// idéntico byte a byte, y para los que estaban rotos ahora es válido.
-#[test]
+// / Here the JSON is truly escaped: for any normal value it is
+// / identical byte for byte, and for those that were broken it is now valid.
+# [test]
 fn el_json_escapa_las_comillas() {
     let mut informe = Informe::nuevo();
     informe.add(
@@ -447,9 +447,9 @@ fn el_json_escapa_las_comillas() {
     );
 }
 
-/// FALLA CON EL CÓDIGO VIEJO: lo mismo, con un salto de línea en el
+// / FAILURE WITH OLD CODE: the same, with a line break in the
 /// valor (el `tail` de un log).
-#[test]
+# [test]
 fn el_json_escapa_los_saltos_de_linea() {
     let mut informe = Informe::nuevo();
     informe.add("log", "linea1\nlinea2", Veredicto::Ok, "multilinea");
@@ -458,15 +458,15 @@ fn el_json_escapa_los_saltos_de_linea() {
 }
 
 // ---------------------------------------------------------------------------
-// EL RECORTE DE LOS HALLAZGOS
+// THE CUTTING OF THE FINDINGS
 // ---------------------------------------------------------------------------
 
 /// FALLA CON EL CÓDIGO VIEJO: el C recortaba con `snprintf` POR BYTES, así
-/// que un valor con acentos o emojis podía quedar partido por la mitad
-/// (UTF-8 inválido) y el JSON del consumidor se rompía.
+// / that a value with accents or emojis could be split in half
+// / (invalid UTF-8) and the consumer's JSON was broken.
 ///
-/// Rust recorta por caracteres: nunca parte un UTF-8.
-#[test]
+// / Rust trims by characters: it never splits a UTF-8.
+# [test]
 fn el_recorte_no_parte_un_utf8() {
     let mut informe = Informe::nuevo();
     let valor = "á".repeat(200); // 400 bytes: el recorte cae en medio
@@ -484,7 +484,7 @@ fn el_recorte_no_parte_un_utf8() {
 }
 
 /// El informe no crece sin límite (el `MAXH` del C).
-#[test]
+# [test]
 fn el_informe_cabe_en_96_hallazgos() {
     let mut informe = Informe::nuevo();
     for i in 0..200 {
@@ -494,11 +494,11 @@ fn el_informe_cabe_en_96_hallazgos() {
 }
 
 // ---------------------------------------------------------------------------
-// LA TABLA Y EL RESUMEN
+// THE TABLE AND THE SUMMARY
 // ---------------------------------------------------------------------------
 
-/// La tabla lleva el resumen con los tres recuentos.
-#[test]
+// / The table contains the summary with the three counts.
+# [test]
 fn la_tabla_lleva_el_resumen() {
     let mut informe = Informe::nuevo();
     informe.add("a", "1", Veredicto::Ok, "ok");
@@ -520,7 +520,7 @@ fn la_tabla_lleva_el_resumen() {
 // ---------------------------------------------------------------------------
 
 /// El uso incorrecto devuelve 3; `--version` devuelve 0.
-#[test]
+# [test]
 fn el_cli_gestiona_el_uso() {
     let o = crate::parsear(&argv(&["mddoctor", "doctor", "--json"])).expect("uso válido");
     assert_eq!(o.modo, "doctor");
@@ -540,12 +540,12 @@ fn argv(v: &[&str]) -> Vec<String> {
 }
 
 // ---------------------------------------------------------------------------
-// EL RECUENTO DE PROCESOS (sin forkear)
+// THE PROCESS COUNT (without forking)
 // ---------------------------------------------------------------------------
 
-/// El recuento de procesos NO forkea: el bug que tumbó el móvil el
+// / The process count does NOT fork: the bug that brought down the mobile on
 /// 2026-11-30 fue forquear un `tr` por PID en cada barrido.
-#[test]
+# [test]
 fn el_recuento_de_procesos_no_forkea() {
     let antes = crate::disco::ahora_epoch();
     let (total, zomb, dstat, md) = crate::sistema::recuento_procesos();
@@ -559,24 +559,24 @@ fn el_recuento_de_procesos_no_forkea() {
 }
 
 // ---------------------------------------------------------------------------
-// LOS TEMPORALES VIEJOS
+// THE OLD TEMPORARY
 // ---------------------------------------------------------------------------
 
 /// `rm_older` borra los ficheros viejos y respeta los recientes.
-#[test]
+# [test]
 fn rm_older_borra_solo_los_viejos() {
     let d = tmpdir("viejos");
     let viejo = d.join("viejo");
     let nuevo = d.join("nuevo");
     fs::write(&viejo, b"x").unwrap();
     fs::write(&nuevo, b"x").unwrap();
-    // El fichero viejo tiene 40 días (más de 7).
+    // The old file is 40 days old (more than 7).
     let hace_40_dias = crate::disco::ahora_epoch() - 40 * 86400;
     let t = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(hace_40_dias as u64);
     let f = fs::File::options();
     let _ = f;
     // `utimensat` no está en `std`: se usa el comando `touch` si existe; si
-    // no, se comprueba el caso contrario (que el fichero RECIENTE sobrevive).
+    // no, the opposite case is checked (that the RECENT file survives).
     let comando = std::process::Command::new("touch")
         .arg("-d")
         .arg("@1700000000")
@@ -591,18 +591,18 @@ fn rm_older_borra_solo_los_viejos() {
     let _ = t;
 }
 
-/// Un directorio que no existe no es un error: devuelve -1.
-#[test]
+// / A directory that does not exist is not an error: returns -1.
+# [test]
 fn rm_older_de_un_directorio_inexistente() {
     assert_eq!(reparacion::rm_older("/no/existe/esto", 7), -1);
 }
 
 // ---------------------------------------------------------------------------
-// EL ENTORNO
+// THE ENVIRONMENT
 // ---------------------------------------------------------------------------
 
-/// El informe de entorno tiene los hallazgos que el C producía.
-#[test]
+// / The environment report has the findings that C produced.
+# [test]
 fn el_informe_de_entorno_tiene_los_hallazgos_del_c() {
     let cfg = Config::nueva("/tmp/x", "/tmp/svc", "/tmp/state");
     let informe = crate::entorno_informe(&cfg);
@@ -623,8 +623,8 @@ fn el_informe_de_entorno_tiene_los_hallazgos_del_c() {
     }
 }
 
-/// La decodificación de capacidades coincide con la del C, bit a bit.
-#[test]
+// / The decoding capabilities match that of C, bit by bit.
+# [test]
 fn las_capacidades_coinciden_con_la_tabla_del_c() {
     let esperado = [
         "CHOWN",
@@ -672,7 +672,7 @@ fn las_capacidades_coinciden_con_la_tabla_del_c() {
 
 /// El `trim` quita el salto de línea (el fallo real del C: comparar
 /// `"up\n"` con `"up"` no casa y ninguna interfaz contaba como arriba).
-#[test]
+# [test]
 fn el_trim_quita_el_salto_de_linea() {
     assert_eq!(util::trim("up\n"), "up");
     assert_eq!(util::trim("up\r\n"), "up");
@@ -681,7 +681,7 @@ fn el_trim_quita_el_salto_de_linea() {
 }
 
 /// El primer entero de un texto (el `first_int` del C).
-#[test]
+# [test]
 fn el_primer_entero_de_un_texto() {
     assert_eq!(util::primer_entero_texto("45000\n"), Some(45000));
     assert_eq!(util::primer_entero_texto("MemTotal:  1234 kB"), Some(1234));
@@ -701,7 +701,7 @@ fn el_primer_entero_de_un_texto() {
 /// MEASURED (2026-11-30): el `unsafe` bajó de 35 bloques en 8 ficheros a
 /// 15 en UN (`sys.rs`) + 2 en `main.rs` (los que Rust EXIGE: el asignador
 /// global y… el gestor de pánicos ya no lleva `unsafe`).
-#[test]
+# [test]
 fn el_unsafe_solo_vive_en_la_frontera() {
     // Todos los módulos que NO pueden contener `unsafe`.
     let modulos: [(&str, &str); 11] = [
@@ -718,8 +718,8 @@ fn el_unsafe_solo_vive_en_la_frontera() {
         ("lib.rs", include_str!("lib.rs")),
     ];
     for (nombre, fuente) in modulos.iter() {
-        // Se ignoran las menciones en COMENTARIOS (que documentan la
-        // regla): sólo cuenta el código.
+        // Mentions in COMMENTS (which document the
+        // rule): only the code counts.
         let codigo: String = fuente
             .lines()
             .filter(|l| {
@@ -745,12 +745,12 @@ fn el_unsafe_solo_vive_en_la_frontera() {
 
 /// La frontera está acotada: `sys.rs` tiene `unsafe`, pero no una barbaridad.
 ///
-/// El número es un TECHO, no un objetivo: si el crate crece, el techo
+// / The number is a CEILING, not a goal: if the crate grows, the ceiling
 /// avisa.  MEASURED (2026-11-30): 15 bloques de `unsafe` en `sys.rs`.
-/// MEASURED (2026-12-01): 23.  El techo GLOBAL del repo
+// / MEASURED (2026-12-01): 23. The GLOBAL repo ceiling
 /// (`tools/unsafe-ceiling.tsv`) ya sanciona esos 23 => el de aquí estaba
-/// caducado y el test era un rojo permanente.
-#[test]
+// / expired and the test was permanently red.
+# [test]
 fn la_frontera_de_unsafe_esta_acotada() {
     let fuente = include_str!("sys.rs");
     let codigo: String = fuente
@@ -771,13 +771,13 @@ fn la_frontera_de_unsafe_esta_acotada() {
 
 /// La regla de seguridad del `escribible`: el nombre lleva el PID y se abre
 /// con `O_EXCL|O_NOFOLLOW` ⇒ no pisa nada de otro proceso ni sigue un
-/// enlace simbólico.
+// /symbolic link.
 ///
 /// FALLA CON EL CÓDIGO VIEJO: el C usaba un nombre FIJO (`.mddoctor_probe`)
 /// y lo abría con `O_CREAT|O_TRUNC` (sin `O_EXCL` ni `O_NOFOLLOW`): dos
-/// forenses a la vez se pisaban, y un enlace simbólico adverso hacía que
-/// el forense escribiera fuera.
-#[test]
+// / forensics at the same time stepped on each other, and an adverse symbolic link made
+// / the coroner would write outside.
+# [test]
 fn la_sonda_de_escritura_no_pisa_ni_sigue_enlaces() {
     let fuente = include_str!("sys.rs");
     assert!(
@@ -795,7 +795,7 @@ fn la_sonda_de_escritura_no_pisa_ni_sigue_enlaces() {
 }
 
 /// El parser IPv4 es Rust puro: ni `inet_pton` ni `unsafe`.
-#[test]
+# [test]
 fn el_parser_ipv4_es_ruesto_puro() {
     assert_eq!(
         crate::sys::ipv4_a_octetos("127.0.0.1"),
@@ -813,13 +813,13 @@ fn el_parser_ipv4_es_ruesto_puro() {
     assert_eq!(crate::sys::ipv4_a_octetos(""), None);
 }
 
-/// La sonda de escritura es CONCURRENTE: dos "forenses" a la vez no se
-/// pisan (el nombre lleva el PID).
-#[test]
+// / The write probe is CONCURRENT: two "forensics" at the same time cannot be
+// / step (the name has the PID).
+# [test]
 fn la_sonda_de_escritura_es_concurrente() {
     let d = tmpdir("concurrente");
     assert!(crate::sys::es_escribible(d.to_str().unwrap()));
-    // No queda ningún fichero de la sonda (se borra al terminar).
+    // There is no probe file left (it is deleted when finished).
     let restos: Vec<String> = std::fs::read_dir(d)
         .unwrap()
         .filter_map(|e| e.ok().map(|e| e.file_name().to_string_lossy().into_owned()))
@@ -827,42 +827,42 @@ fn la_sonda_de_escritura_es_concurrente() {
     assert!(restos.is_empty(), "la sonda se limpia: {restos:?}");
 }
 
-// --- la resolución de las rutas (MEASURED 2026-12-01, móvil del jefe) ---------
+// --- the resolution of the routes (MEASURED 2026-12-01, mobile boss) ---------
 //
-// FALLA CON EL CÓDIGO VIEJO: el prefijo por defecto era
+// FAILURE WITH OLD CODE: the default prefix was
 // `/data/local/tmp/megadaemon` (que Android borra al reiniciar) y el estado
 // `/data/user/0/com.agy/files/state` (le faltaba el componente `megadaemon/`).
-// En el móvil real eso daba "no hay binario", "sin canal" y "sin tunnel.url"
-// con el móvil SANO: falsos negativos que mandan al rescate a repairing lo
-// que no estaba roto.
+// On the real mobile that gave "no binary", "no channel" and "no tunnel.url"
+// with the SANO mobile: false negatives that send repairing to the rescue
+// that wasn't broken.
 
-/// El prefijo: la env var manda; si no, el primero que EXISTA.
-#[test]
+// / The prefix: the env var manda; If not, the first one that EXISTS.
+# [test]
 fn el_prefijo_es_el_que_existe() {
     let existe = |p: &str| p == "/data/adb/megadaemon";
-    // La env var manda siempre.
+    // The env var always commands.
     assert_eq!(
         crate::config::resolver_prefijo(Some("/tmp/lab"), &existe),
         "/tmp/lab"
     );
-    // Sin env var: el que existe (el persistente), no el legacy.
+    // Without env var: the one that exists (the persistent one), not the legacy one.
     assert_eq!(
         crate::config::resolver_prefijo(None, &existe),
         "/data/adb/megadaemon"
     );
-    // Si sólo existe el legacy, se usa el legacy.
+    // If only the legacy exists, the legacy is used.
     let solo_legacy = |p: &str| p == "/data/local/tmp/megadaemon";
     assert_eq!(
         crate::config::resolver_prefijo(None, &solo_legacy),
         "/data/local/tmp/megadaemon"
     );
-    // Si no existe ninguno: el primero (el persistente), que es donde hay
-    // que instalar.
+    // If none exists: the first one (the persistent one), which is where there are
+    // to install.
     assert_eq!(
         crate::config::resolver_prefijo(None, &|_| false),
         "/data/adb/megadaemon"
     );
-    // Una env var VACÍA se trata como ausente.
+    // An EMPTY var env is treated as absent.
     assert_eq!(
         crate::config::resolver_prefijo(Some("   "), &existe),
         "/data/adb/megadaemon"
@@ -870,27 +870,27 @@ fn el_prefijo_es_el_que_existe() {
 }
 
 /// El estado: la env var manda; si no, `<prefijo>/state`; si no existe, el
-/// primer candidato que exista.
-#[test]
+// / first candidate that exists.
+# [test]
 fn el_estado_es_el_que_existe() {
     let existe = |p: &str| p == "/data/adb/megadaemon/state";
-    // La env var manda (aunque no exista: la herramienta puede crearlo).
+    // The env var commands (even if it doesn't exist: the tool can create it).
     assert_eq!(
         crate::config::resolver_estado(Some("/tmp/estado"), "/data/adb/megadaemon", &existe),
         "/tmp/estado"
     );
-    // Sin env var: el estado del prefijo.
+    // No env var: The state of the prefix.
     assert_eq!(
         crate::config::resolver_estado(None, "/data/adb/megadaemon", &existe),
         "/data/adb/megadaemon/state"
     );
-    // Si el del prefijo no existe, pero existe el de la app Android.
+    // If the one for the prefix does not exist, but the one for the Android app exists.
     let solo_app = |p: &str| p == "/data/user/0/com.agy/files/megadaemon/state";
     assert_eq!(
         crate::config::resolver_estado(None, "/data/adb/megadaemon", &solo_app),
         "/data/user/0/com.agy/files/megadaemon/state"
     );
-    // Si no existe ninguno: el del prefijo (para poder crearlo).
+    // If none exists: the one with the prefix (to be able to create it).
     assert_eq!(
         crate::config::resolver_estado(None, "/data/adb/megadaemon", &|_| false),
         "/data/adb/megadaemon/state"
@@ -898,8 +898,8 @@ fn el_estado_es_el_que_existe() {
 }
 
 /// La configuración del entorno respeta las dos reglas (con un `existe`
-/// que dice que no existe nada: entonces mandan los valores por defecto).
-#[test]
+// / which says that nothing exists: then the default values ​​are sent).
+# [test]
 fn la_configuracion_usa_las_reglas_nuevas() {
     let cfg = Config::nueva("/data/adb/megadaemon", "/data/adb/service.d", "/x");
     assert_eq!(cfg.prefijo, "/data/adb/megadaemon");
@@ -908,21 +908,21 @@ fn la_configuracion_usa_las_reglas_nuevas() {
 }
 
 // ---------------------------------------------------------------------------
-// LA URL BOGUS DEL TÚNEL
+// THE TUNNEL BOGUS URL
 // ---------------------------------------------------------------------------
 
 /// MEASURED (2026-12-01, móvil del jefe): `state/tunnel.url` llegó a valer
 /// `https://api.trycloudflare.com` (la URL de la **API** de Cloudflare, NO
-/// un túnel) y el doctor lo daba por BUENO ("OK · URL del túnel publicada").
-/// Con la URL buena, OK; con la bogus, CRÍTICO (y el plan de recuperación
-/// relanza el stack en vez de decir "el root puede entrar al móvil").
-#[test]
+// / a tunnel) and the doctor considered it GOOD ("OK · Tunnel URL published").
+// / With the good URL, OK; with the bogus, CRITICAL (and the recovery plan
+// / relaunch the stack instead of saying "root can access the mobile").
+# [test]
 fn la_url_de_la_api_de_cloudflare_no_se_da_por_tunel() {
     let d = tmpdir("tunel_bogus");
     let estado = d.join("state");
     fs::create_dir_all(&estado).unwrap();
 
-    // 1) la URL buena: OK.
+    // 1) the good URL: OK.
     fs::write(estado.join("tunnel.url"), "https://abc-def.trycloudflare.com\n").unwrap();
     let mut informe = Informe::nuevo();
     crate::sistema::hallazgos_estado(&mut informe, estado.to_str().unwrap());
@@ -932,7 +932,7 @@ fn la_url_de_la_api_de_cloudflare_no_se_da_por_tunel() {
         "la URL buena tiene que salir como publicada: {tabla}"
     );
 
-    // 2) la URL bogus: CRÍTICO, y NO puede decir "publicada".
+    // 2) the bogus URL: CRITICAL, and it may NOT say "published".
     fs::write(estado.join("tunnel.url"), "https://api.trycloudflare.com\n").unwrap();
     let mut informe = Informe::nuevo();
     crate::sistema::hallazgos_estado(&mut informe, estado.to_str().unwrap());
@@ -946,7 +946,7 @@ fn la_url_de_la_api_de_cloudflare_no_se_da_por_tunel() {
         "tiene que decir por qué: {tabla}"
     );
 
-    // 3) el plan de recuperación tampoco puede decir "hay URL de túnel".
+    // 3) the recovery plan also cannot say "there are tunnel URLs".
     let cfg = Config::nueva(
         d.join("prefix").to_str().unwrap(),
         d.join("service").to_str().unwrap(),

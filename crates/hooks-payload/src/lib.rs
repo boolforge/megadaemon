@@ -1,15 +1,15 @@
-//! **Payload de instrumentación en Rust con frida-gum** (bindings oficiales
-//! de Frida) para observar el proceso objetivo: **SQLite**, **red** y
-//! **ficheros**, sin tocar sus datos.
+// ! **Rust instrumentation payload with frida-gum** (official bindings
+// ! of Frida) to observe the target process: **SQLite**, **red** and
+// ! **files**, without touching your data.
 //!
 //! # Qué es
 //!
 //! Una `cdylib` que se carga (`dlopen`) en el proceso que se quiere observar
 //! (la app de Antigravity, `com.agy`, en el móvil).  Al cargarse, instala
-//! hooks con **frida-gum** y escribe **una línea JSON por evento** (NDJSON)
-//! en un fichero que el daemon lee.
+// ! hooks with **frida-gum** and writes **one JSON line per event** (NDJSON)
+// ! in a file that the daemon reads.
 //!
-//! # API de frida-gum usada (0.17.2, la publicada en crates.io)
+// ! # frida-gum API used (0.17.2, the one published in crates.io)
 //!
 //! | Qué | Cómo |
 //! |---|---|
@@ -23,20 +23,20 @@
 //! Docs: <https://docs.rs/frida-gum/0.17.2/frida_gum/> y
 //! <https://docs.rs/frida-gum/0.17.2/frida_gum/interceptor/>.
 //!
-//! # Reglas
+// ! # Rules
 //!
-//! * **observar, no modificar**: los hooks sólo leen y registran;
+// ! * **observe, do not modify**: hooks only read and record;
 //! * **nada de credenciales**: todo pasa por [`redact`];
 //! * **nunca panic**: cada hook va envuelto en `catch_unwind`;
-//! * **nunca deadlock**: el escritor NDJSON tiene un guardián de re-entrada;
+// ! * **never deadlock**: the NDJSON writer has a re-entry watchdog;
 //! * **sin `std::fs` en el camino caliente**: `libc::open` + `libc::write`.
 
 pub mod hooks;
 pub mod plan;
 mod json;
 // La politica de redaccion vive en `crates/redact` (fuente unica para el
-// shim, el payload de hooks y el payload del inyector).  Aqui solo se
-// reexporta para no cambiar las llamadas.
+// shim, the hooks payload and the injector payload).  Here I only know
+// re-exports so as not to change calls.
 pub use megadaemon_redact as redact;
 mod sink;
 mod sys;
@@ -45,32 +45,32 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use frida_gum::Gum;
 
-// El constructor de ELF sólo existe fuera de los tests (en el binario de
-// test el payload no debe auto-instalarse).
-#[cfg(not(test))]
+// The ELF constructor only exists outside of tests (in the binary of
+// test the payload should not auto-install).
+# [cfg(not(test))]
 use ctor::ctor;
 
-/// Versión del payload (para el que lo carga).
+// / Payload version (for the one who loads it).
 pub const VERSION: u32 = 1;
 
-/// Gum (uno solo en todo el proceso).
+// / Gum (only one in the entire process).
 static GUM: OnceLock<Gum> = OnceLock::new();
 
 /// El `Interceptor` (nunca se suelta: gum desengancha los hooks cuando se
-/// libera el interceptor).
+// /releases the interceptor).
 ///
 /// Va detrás de un `Mutex` y NO se expone como `&'static mut`: dos `&mut`
-/// al mismo objeto serían UB (aliasing).  El mutex da acceso exclusivo.
+// / to the same object would be UB (aliasing).  The mutex gives exclusive access.
 ///
 /// MEDIDO (2026-12-01): el tipo (y su `unsafe impl Send`) viven en la
 /// FRONTERA ([`sys::InterceptorBloqueado`]): aquí no queda ningún `unsafe`.
 
 static INTERCEPTOR: OnceLock<Mutex<sys::InterceptorBloqueado>> = OnceLock::new();
 
-/// Informe de la instalación (para que la llamada sea idempotente).
+// / Installation report (so that the call is idempotent).
 static INFORME: OnceLock<hooks::Informe> = OnceLock::new();
 
-/// Serializa la instalación (dos hilos a la vez no deben hookear dos veces).
+// / Serializes the installation (two threads at the same time should not hook twice).
 static CERROJO: Mutex<()> = Mutex::new(());
 
 /// El runtime de gum.
@@ -78,13 +78,13 @@ pub fn gum() -> &'static Gum {
     GUM.get_or_init(Gum::obtain)
 }
 
-/// El interceptor global (vive lo que el proceso).
+// / The global interceptor (lives what the process does).
 fn interceptor() -> &'static Mutex<sys::InterceptorBloqueado> {
     INTERCEPTOR.get_or_init(|| Mutex::new(sys::InterceptorBloqueado(frida_gum::interceptor::Interceptor::obtain(gum()))))
 }
 
-/// Acceso exclusivo al interceptor (sin envenenarse: un panic en un hook no
-/// puede dejar el mutex envenenado para los demás hilos).
+// / Exclusive access to the interceptor (without poisoning: a panic in a hook does not
+// / can leave the mutex poisoned for the other threads).
 fn interceptor_bloqueado() -> MutexGuard<'static, sys::InterceptorBloqueado> {
     match interceptor().lock() {
         Ok(g) => g,
@@ -92,14 +92,14 @@ fn interceptor_bloqueado() -> MutexGuard<'static, sys::InterceptorBloqueado> {
     }
 }
 
-/// Rutas candidatas del NDJSON, **en orden de preferencia**.
+// / NDJSON candidate routes, **in order of preference**.
 ///
-/// La primera (la del contrato) es
+// / The first (the one in the contract) is
 /// `/data/local/tmp/megadaemon/state/hooks.ndjson`; pero el payload se
-/// ejecuta en el proceso de una app, que normalmente **no** puede escribir
+// / executes in the process of an app, which normally **cannot** write
 /// ahí (`/data/local/tmp` es de root), así que se prueban también rutas que
 /// la app sí puede escribir (su `cache`).  La ruta que se acaba usando se
-/// escribe en el primer evento del NDJSON.
+// / writes to the first event of the NDJSON.
 pub fn candidatas_ndjson(gum: &Gum) -> Vec<String> {
     let mut v: Vec<String> = Vec::new();
     if let Ok(p) = std::env::var("MEGADAEMON_HOOKS_NDJSON") {
@@ -122,7 +122,7 @@ pub fn candidatas_ndjson(gum: &Gum) -> Vec<String> {
     if !tmp.is_empty() {
         v.push(format!("{tmp}/megadaemon-hooks-{uid}.ndjson"));
     }
-    // Último recurso: el TMPDIR del entorno (en el host y en CI).
+    // Last resort: the TMPDIR of the environment (on the host and in CI).
     if let Ok(t) = std::env::var("TMPDIR") {
         let t = t.trim().trim_end_matches('/');
         if !t.is_empty() {
@@ -132,7 +132,7 @@ pub fn candidatas_ndjson(gum: &Gum) -> Vec<String> {
     v
 }
 
-/// Instala los hooks (idempotente).
+// / Install hooks (idempotent).
 pub fn instalar() -> Result<hooks::Informe, String> {
     if let Some(i) = INFORME.get() {
         return Ok(i.clone());
@@ -143,17 +143,17 @@ pub fn instalar() -> Result<hooks::Informe, String> {
     }
     let g = gum();
     // 1) El NDJSON PRIMEERO: a partir de aquí, cualquier `open` del propio
-    //    proceso ya se registra (y el guardián de re-entrada evita el bucle).
+    // process is already registered (and the re-entry watchdog prevents the loop).
     let candidatas = candidatas_ndjson(g);
     let ruta = sink::Sink::global().abrir(&candidatas)?;
-    // 2) Los hooks.
+    // 2) The hooks.
     let mut inter = interceptor_bloqueado();
     let mut informe = hooks::instalar(&mut inter.0, g);
-    // 2b) Los hooks del PLAN: funciones Go del .so por direccion (pclntab).
-    //     El .so real no se toca: gum intercepta en memoria.
+    // 2b) The PLAN hooks: .so Go functions by address (pclntab).
+    // The real .so is not touched: gum intercepts in memory.
     hooks::instala_plan(&mut inter.0, g, &crate::plan::ruta(), &mut informe);
     informe.ndjson = ruta.clone();
-    // 3) El evento de arranque (con el informe completo).
+    // 3) The boot event (with full report).
     //    OJO: el escritor ya pone `ts`, `pid` y `tid` ⇒ aquí no se repiten.
     let mut campos = vec![
         json::campo("hook", "payload"),
@@ -174,15 +174,15 @@ pub fn instalar() -> Result<hooks::Informe, String> {
         })
         .collect();
     campos.push(format!("\"ganchos\":[{}]", ganchos.join(",")));
-    // El evento de arranque NO se puede perder (dice qué ruta de NDJSON se
-    // está usando y qué hooks quedaron instalados) ⇒ se escribe esperando
+    // The boot event CANNOT be lost (it tells which NDJSON path is
+    // is using and what hooks were installed) ⇒ it is written waiting
     // el mutex, no descartándolo.
     sink::Sink::global().evento_bloqueante(0, &json::une(&campos));
     let _ = INFORME.set(informe.clone());
     Ok(informe)
 }
 
-/// **Punto de entrada exportado**: lo puede llamar el cargador (por
+// /**Exported entry point**: Can be called by the loader (e.g.
 /// `dlsym`) o el constructor de la librería.
 ///
 /// Devuelve `0` si los hooks quedaron instalados, `-1` si no.
@@ -200,7 +200,7 @@ pub extern "C" fn megadaemon_hooks_start() -> i32 {
     }
 }
 
-/// ¿Están los hooks instalados? (1 = sí, 0 = no).
+// / Are the hooks installed? (1 = yes, 0 = no).
 #[no_mangle]
 pub extern "C" fn megadaemon_hooks_installed() -> i32 {
     match INFORME.get() {
@@ -209,16 +209,16 @@ pub extern "C" fn megadaemon_hooks_installed() -> i32 {
     }
 }
 
-/// Versión del payload.
+// / Payload version.
 #[no_mangle]
 pub extern "C" fn megadaemon_hooks_version() -> u32 {
     VERSION
 }
 
-/// Se auto-instala al cargar la librería (constructor de ELF).
+// / It is self-installed when loading the library (ELF builder).
 ///
 /// Se puede desactivar con `MEGADAEMON_HOOKS_AUTOSTART=0` (útil para
-/// cargar la librería y activarla después a mano).
+// / load the library and activate it later by hand).
 ///
 /// MEASURED (2026-11-23, crate `ctor` 1.0.14 leído del `.crate`): el
 /// atributo **exige** `unsafe`:
@@ -227,9 +227,9 @@ pub extern "C" fn megadaemon_hooks_version() -> u32 {
 /// NO es `unsafe fn` y el atributo no lleva `unsafe`.  Con `#[ctor]` a secas
 /// el crate NO COMPILABA (y el CI `build-hooks-payload` se caía).
 /// El `unsafe` de `#[ctor(unsafe)]` significa "puede correr antes de que el
-/// runtime de Rust esté listo": aquí es seguro porque el payload se carga con
+// /Rust runtime is ready": here it is safe because the payload is loaded with
 /// `dlopen` dentro de un proceso que ya tiene el runtime.
-#[cfg(not(test))]
+# [cfg(not(test))]
 #[ctor(unsafe)]
 fn autostart() {
     if std::env::var("MEGADAEMON_HOOKS_AUTOSTART")

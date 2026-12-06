@@ -1,6 +1,6 @@
-//! RECUPERACIÓN: las acciones seguras y explícitas.
+// ! RECOVERY: safe and explicit actions.
 //!
-//! TRES MODOS, como el C:
+// ! THREE MODES, like C:
 //! * [`recuperar`] — el plan de recuperación (temporales viejos, locks
 //!   rancios, túnel).
 //! * [`reparar`] — lo que se puede arreglar SIN el daemon.
@@ -18,10 +18,10 @@ use alloc::vec::Vec;
 
 /// ¿Es esta ruta segura para meterla en un `system()`?
 ///
-/// MEASURED (el C, 2026-11-27): las rutas llegan del ENTORNO y el modo
+// / MEASURED (on C, 2026-11-27): the routes arrive from the ENVIRONMENT and the mode
 /// `repair` las mete en `system()`.  Una ruta con comillas o `;` sería una
-/// inyección de comandos, así que se rechaza: **el binario no ejecuta lo
-/// que le metan**.
+// /command injection, so it is rejected: **the binary does not execute what
+// / that they put** him.
 pub fn ruta_segura(p: &str) -> bool {
     if p.is_empty() {
         return false;
@@ -35,7 +35,7 @@ pub fn ruta_segura(p: &str) -> bool {
 /// Devuelve cuántos borró (`-1` si el directorio no existe).
 ///
 /// El C saltaba los ficheros ocultos (`.` al principio) y sólo tocaba los
-/// regulares.
+// /regular.
 pub fn rm_older(dir: &str, dias: i64) -> i32 {
     if !util::existe(dir) {
         return -1;
@@ -65,7 +65,7 @@ pub fn rm_older(dir: &str, dias: i64) -> i32 {
 
 /// El plan de recuperación (`mddoctor recover`).
 ///
-/// Devuelve el número de acciones planeadas (0 = nada que hacer) y
+// / Returns the number of planned actions (0 = nothing to do) and
 /// escribe el informe en `out`.
 pub fn recuperar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
     let sd = cfg.state_dir.as_str();
@@ -94,7 +94,7 @@ pub fn recuperar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
         ));
     }
 
-    // 2) locks rancios: un lock mas viejo que 1 hora es de un proceso muerto
+    // 2) stale locks: a lock older than 1 hour is from a dead process
     let ahora = crate::disco::ahora_epoch();
     for e in util::listar(sd) {
         if e.len() < 5 || !e.ends_with(".lock") {
@@ -121,12 +121,12 @@ pub fn recuperar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
         out.push_str("  [nada]  locks: ninguno rancio\n");
     }
 
-    // 3) el tunel: si hay URL pero el daemon no esta vivo, hay que relanzar
+    // 3) the tunnel: if there is a URL but the daemon is not alive, it must be relaunched
     let f = format!("{sd}/tunnel.url");
-    // MEASURED (2026-12-01, móvil del jefe): el fichero puede valer
+    // MEASURED (2026-12-01, boss's mobile): the file may be valid
     // "https://api.trycloudflare.com" (la API de Cloudflare, NO un túnel) =>
-    // el plan decía "hay URL de tunel: el root puede entrar al móvil" y no
-    // relanzaba nada.  Ahora se mira el CONTENIDO.
+    // the plan said "there is a tunnel URL: root can enter the mobile" and no
+    // relaunched nothing.  Now look at the CONTENT.
     let url = util::leer(&f).map(|t| util::trim(&t).to_string()).unwrap_or_default();
     if util::url_tunel_valida(&url) {
         out.push_str("  [info]  hay URL de tunel: el root puede entrar al movil\n");
@@ -152,7 +152,7 @@ pub fn recuperar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
 
 /// La recuperación que se puede hacer SIN el daemon (`mddoctor repair`).
 ///
-/// Devuelve 0 si no hay problemas, 1 si los hay.
+// / Returns 0 if there are no problems, 1 if there are.
 pub fn reparar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
     let sd = cfg.state_dir.as_str();
     let bin = format!("{}/megadaemon-core", cfg.prefijo);
@@ -163,11 +163,11 @@ pub fn reparar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
         return 1;
     }
 
-    // 1) el directorio de estado
+    // 1) the state directory
     if !util::existe(sd) {
         if aplicar {
-            // mkdir/chmod DIRECTOS: sin shell (el movil no siempre tiene
-            // uno util) y sin inyectar la ruta en una linea de comandos.
+            // DIRECT mkdir/chmod: without shell (the mobile phone does not always have
+            // a useful one) and without injecting the path into a command line.
             sys::mkdir_p(sd, 0o700);
             sys::chmod(sd, 0o700);
             if util::existe(sd) && util::escribible(sd) {
@@ -203,7 +203,7 @@ pub fn reparar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
         ));
     }
 
-    // 2) el binario en servicio
+    // 2) the binary in service
     if util::existe(&bin) {
         if !es_ejecutable(&bin) {
             if aplicar {
@@ -229,16 +229,16 @@ pub fn reparar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
         problemas += 1;
     }
 
-    // 3) los procesos del daemon: SOLO se tocan si están ROTOS.
+    // 3) daemon processes: ONLY touched if BROKEN.
     //
     // MEASURED (2026-12-01, móvil del jefe): `repair --apply` terminaba el
-    // daemon SIEMPRE, aunque el doctor acabara de decir "daemon: vivo" y
-    // "/health: 200".  Eso no es reparar: es reiniciar, y en un móvil
-    // saturado (load1=58) tira el stack abajo un momento.  Ahora:
+    // daemon ALWAYS, even if the doctor had just said "daemon: alive" and
+    // "/health: 200".  That's not repairing: it's rebooting, and on a mobile
+    // saturated (load1=58) pulls the stack down for a moment.  Now:
     //   * binario roto (no existe o no es ejecutable) -> se mata: está
-    //     corriendo algo roto;
+    // running something broken;
     //   * el daemon no responde a /health -> se mata: está COLGADO (el
-    //     defecto medido del móvil: 68 veces en 49 h);
+    // measured mobile defect: 68 times in 49 h);
     //   * el daemon responde -> NO se toca.
     let procs = salud::procesos_megadaemon();
     let hay = procs != "ninguno";
@@ -266,7 +266,7 @@ pub fn reparar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
         ));
     }
 
-    // 4) relanzar el supervisor (si esta instalado)
+    // 4) relaunch the supervisor (if installed)
     let sup = format!("{}/99-megadaemon.sh", cfg.service_d);
     if util::existe(&sup) && salud::vivos_con("99-megadaemon.sh") > 0 {
         out.push_str(
@@ -306,9 +306,9 @@ pub fn reparar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
 
 /// Devolver el control cuando el movil se ha ido (`mddoctor reconectar`).
 ///
-/// Es la acción mas valiosa cuando el daemon está muerto: relanza lo que
+// / It is the most valuable action when the daemon is dead: it relaunches what
 /// falte (tunel, daemon), espera a que `/health` vuelva y DICE la URL
-/// nueva.
+// / new.
 pub fn reconectar(cfg: &Config, aplicar: bool, espera: i32, out: &mut String) -> i32 {
     let procs = salud::procesos_megadaemon();
     let hay_daemon = procs.contains("megadaemon-core");
@@ -357,7 +357,7 @@ pub fn reconectar(cfg: &Config, aplicar: bool, espera: i32, out: &mut String) ->
                 "  [FALLO] no hay {cloud}: el tunel no se puede relanzar\n"
             ));
         }
-        // El tunel tarda en levantar: se le da un respiro antes de medir.
+        // The tunnel takes a while to lift: it is given a break before measuring.
         salud::nanosleep(5000);
     }
 
@@ -378,7 +378,7 @@ pub fn reconectar(cfg: &Config, aplicar: bool, espera: i32, out: &mut String) ->
         }
     }
 
-    // 3) esperar a que /health vuelva
+    // 3) wait for /health to return
     let mut body = [0u8; 4096];
     let mut code = 0i32;
     let intentos = if espera > 0 {
@@ -403,7 +403,7 @@ pub fn reconectar(cfg: &Config, aplicar: bool, espera: i32, out: &mut String) ->
         ));
     }
 
-    // 4) la URL NUEVA: el tunel cambia de hostname en cada reconexion
+    // 4) the NEW URL: the tunnel changes hostname on each reconnection
     let url = salud::leer_tunel(cfg);
     if !url.is_empty() {
         out.push_str(&format!("  tunel ahora: {url}\n"));
@@ -426,7 +426,7 @@ pub fn reconectar(cfg: &Config, aplicar: bool, espera: i32, out: &mut String) ->
     }
 }
 
-/// El cuerpo del buffer HTTP como texto.
+// /The body of the HTTP buffer as text.
 fn cuerpo_a_texto(buf: &[u8]) -> String {
     let fin = buf.iter().position(|c| *c == 0).unwrap_or(buf.len());
     String::from_utf8_lossy(&buf[..fin]).into_owned()

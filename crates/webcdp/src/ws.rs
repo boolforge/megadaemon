@@ -366,7 +366,7 @@ pub fn random_bytes(n: usize) -> io::Result<Vec<u8>> {
         file.read_exact(&mut buf)?;
         Ok(buf)
     }
-    #[cfg(not(unix))]
+    # [cfg(not(unix))]
     {
         // The mask only has to be unpredictable enough to avoid a proxy that
         // caches the frames; the systems without /dev/urandom are the ones
@@ -386,11 +386,11 @@ pub fn random_bytes(n: usize) -> io::Result<Vec<u8>> {
     }
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn base64_of_the_vectors() {
         assert_eq!(base64_encode(b""), "");
         assert_eq!(base64_encode(b"f"), "Zg==");
@@ -399,7 +399,7 @@ mod tests {
         assert_eq!(base64_encode(b"foobar"), "Zm9vYmFy");
     }
 
-    #[test]
+    # [test]
     fn sha1_of_the_vectors() {
         let hex = |v: &[u8]| -> String {
             v.iter()
@@ -414,7 +414,7 @@ mod tests {
         assert_eq!(hex(&sha1(b"")), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
     }
 
-    #[test]
+    # [test]
     fn the_accept_of_the_handshake_is_the_one_of_the_rfc() {
         // The example of RFC 6455: the key "dGhlIHNhbXBsZSBub25jZQ==" answers
         // "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=".

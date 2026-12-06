@@ -1,12 +1,12 @@
-//! The HYGIENE gate, in Rust: the modules declared twice and the files that
+// ! The HYGIENE gate, in Rust: the modules declared twice and the files that
 //! nobody declared.
 //!
-//! MEASURED (2026-12-03): the CI ran this with a SHELL block (grep + sed +
+// ! MEASURED (2026-12-03): the CI ran this with a SHELL block (grep + sed +
 //! a for loop) inside the `calidad` job: a script that only runs in the
-//! CI, that the editor cannot check and that nobody can call from a tool.
-//! Now it is a gate of the repository, in Rust, with a self-test.
+// ! CI, that the editor cannot check and that nobody can call from a tool.
+// ! Now it is a gate of the repository, in Rust, with a self-test.
 //!
-//! MEASURED (2026-11-21, three times): a merge of fleet left
+// ! MEASURED (2026-11-21, three times): a merge of fleet left
 //! `pub mod peers;` and `pub mod backup_ab;` DECLARED TWICE (E0428) and
 //! `store_manager` without declaration (E0433) => the lib did not compile
 //! => the four jobs of the CI went red => NO ARM64 was published (10 h
@@ -44,7 +44,7 @@ fn declaraciones(texto: &str) -> Vec<(String, usize)> {
     out
 }
 
-/// The modules declared more than once.
+// / The modules declared more than once.
 pub fn duplicados(texto: &str) -> Vec<(String, Vec<usize>)> {
     let mut cuenta: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     for (nombre, linea) in declaraciones(texto) {
@@ -131,7 +131,7 @@ pub fn cmd(args: &[String], raiz: &Path) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// The self-test: the gate sees its own problems.
+// / The self-test: the gate sees its own problems.
 pub fn self_test() -> bool {
     let dir = std::env::temp_dir().join(format!("md-selftest-higiene-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
@@ -147,16 +147,16 @@ pub fn self_test() -> bool {
     ok
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn ve_los_duplicados_y_los_huerfanos() {
         assert!(self_test());
     }
 
-    #[test]
+    # [test]
     fn los_bloques_en_linea_no_son_declaraciones() {
         let d = declaraciones("mod a {\n}\npub mod b;\n");
         assert_eq!(d.len(), 1);

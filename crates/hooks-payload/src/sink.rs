@@ -1,18 +1,18 @@
-//! Escritor **NDJSON** del payload: una línea JSON por evento.
+// ! **NDJSON** payload writer: one JSON line per event.
 //!
-//! Reglas (durdas):
+// ! Rules (hard):
 //!
 //! * **Nunca `std::fs`**: el escritor se llama DENTRO de un interceptor (el
 //!   hilo de la app hookeada).  `std::fs` puede bloquear y paniquear; aquí
 //!   sólo `libc::open` + `libc::write` (una llamada al sistema por línea).
-//! * **O_APPEND**: cada línea se añade al final; dos hilos que escriben a la
-//!   vez no se pisan.
+// ! * **O_APPEND**: each line is appended at the end; two threads that write to the
+// !   sometimes they don't step on each other.
 //! * **Una línea = un `write`**: la línea completa (con su `\n`) se escribe
-//!   de una vez, así que el fichero siempre es un NDJSON válido.
+// !   at once, so the file is always a valid NDJSON.
 //! * **Re-entrada**: nuestro propio `open()` dispara el hook de ficheros ⇒
 //!   un guardián por hilo (`EN_ESCRITURA`) hace que ese hook se ignore.
 //! * **Nunca deadlock**: el mutex sólo protege el `fd` y el contador; dentro
-//!   de la seccion critica no se llama a ninguna funcion hookeada salvo
+// !   of the critical section no hooked function is called except
 //!   `open` (protegido por el guardian) y `write` (que no hookeamos).
 
 use std::cell::Cell;
@@ -21,31 +21,31 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 thread_local! {
     /// Guardián de re-entrada: `true` mientras el escritor está trabajando
-    /// (los hooks miran esta bandera y se hacen los sordos).
+    // / (the hooks look at this flag and turn a deaf ear).
     static EN_ESCRITURA: Cell<bool> = Cell::new(false);
 }
 
-/// ¿Estamos dentro del escritor?  (los hooks lo consultan para no recursar)
+// / Are we inside the writer?  (the hooks consult it so as not to recurse)
 pub fn en_escritura() -> bool {
     EN_ESCRITURA.with(|c| c.get())
 }
 
-/// Estado interno del escritor.
+// / Internal state of the writer.
 #[derive(Default)]
 struct Estado {
     /// `fd` abierto en modo `O_APPEND` (o `None` si no se pudo abrir).
     fd: Option<i32>,
-    /// Ruta elegida (la que sí se pudo abrir).
+    // / Chosen route (the one that could be opened).
     ruta: Option<String>,
-    /// Último error (para poder informarlo sin escribirlo en el NDJSON).
+    // / Last error (to be able to report it without writing it to the NDJSON).
     error: Option<String>,
-    /// Líneas escritas.
+    // / Written lines.
     lineas: u64,
-    /// Bytes escritos.
+    // / Bytes written.
     bytes: u64,
 }
 
-/// El escritor NDJSON (uno solo en todo el proceso).
+// / The NDJSON writer (only one in the entire process).
 pub struct Sink {
     estado: Mutex<Estado>,
 }
@@ -57,14 +57,14 @@ impl Sink {
         }
     }
 
-    /// El escritor global.
+    // / The global writer.
     pub fn global() -> &'static Sink {
         static SINK: OnceLock<Sink> = OnceLock::new();
         SINK.get_or_init(Sink::nuevo)
     }
 
-    /// Bloquea el estado sin envenenarse (un panic dentro del escritor no
-    /// puede dejar el mutex envenenado para los demás hilos).
+    // / Locks the state without poisoning (a panic within the writer does not
+    // / can leave the mutex poisoned for the other threads).
     fn lock(&self) -> MutexGuard<'_, Estado> {
         match self.estado.lock() {
             Ok(g) => g,
@@ -72,9 +72,9 @@ impl Sink {
         }
     }
 
-    /// Abre el NDJSON: prueba las rutas candidatas **en orden** y se queda
-    /// con la primera que se puede abrir (creando el directorio si hace
-    /// falta).  Devuelve la ruta elegida.
+    // / Open the NDJSON: try the candidate routes **in order** and stay
+    // / with the first one that can be opened (creating the directory if you do
+    // / lack).  Returns the chosen route.
     pub fn abrir(&self, candidatas: &[String]) -> Result<String, String> {
         let mut ultimo: Option<String> = None;
         for ruta in candidatas {
@@ -122,9 +122,9 @@ impl Sink {
             return false;
         };
         if !write_all(fd, bytes) {
-            // El descriptor se cerró por fuera (o el disco falló): se anota
-            // y se deja de escribir (no se reintenta en bucle: el hook está
-            // en el hilo de la app).
+            // The descriptor was closed from the outside (or the disk failed): it is noted
+            // and the writing stops (it is not retried in the loop: the hook is
+            // in the app thread).
             e.error = Some("write() falló".to_string());
             return false;
         }
@@ -140,11 +140,11 @@ impl Sink {
     }
 
     /// Igual que [`Sink::evento`] pero llamado FUERA de un hook: se queda
-    /// esperando el mutex si hace falta.
+    // / waiting for the mutex if necessary.
     ///
-    /// El evento de ARRANQUE (que dice que ruta de NDJSON se usa y que hooks
-    /// quedaron instalados) no se puede perder: si se descarta, el payload
-    /// parece mudo aunque este escribiendo.
+    // / The STARTUP event (which tells which NDJSON path is used and which hooks
+    // / were installed) cannot be lost: if it is discarded, the payload
+    // / He seems mute even though he is writing.
     ///
     /// MEASURED (2026-11-23, CI): el llamador usaba `evento_bloqueante`, que
     /// no existia => E0599 y el crate no compilaba.
@@ -152,23 +152,23 @@ impl Sink {
         self.escribir(&linea_evento(tid, cuerpo));
     }
 
-    /// Ruta en la que se está escribiendo (si alguna).
+    // / Path being written to (if any).
     pub fn ruta(&self) -> Option<String> {
         self.lock().ruta.clone()
     }
 
-    /// Último error del escritor.
+    // / Writer's last mistake.
     pub fn error(&self) -> Option<String> {
         self.lock().error.clone()
     }
 
-    /// Número de líneas escritas.
+    // / Number of lines written.
     pub fn lineas(&self) -> u64 {
         self.lock().lineas
     }
 }
 
-/// Milisegundos desde la época Unix.
+// /Milliseconds since the Unix era.
 pub fn ahora_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -190,8 +190,8 @@ fn write_all(fd: i32, buf: &[u8]) -> bool {
     crate::sys::write_all(fd, buf)
 }
 
-/// Crea el directorio (y sus ancestros) con modo 0700.  Los fallos NO son
-/// fatales: el escritor probará la siguiente ruta candidata.
+// / Creates the directory (and its ancestors) with mode 0700. Failures are NOT
+// /fatal: The writer will try the next candidate route.
 fn mkdir_p(dir: &str) -> bool {
     let mut ok = true;
     let mut ruta = String::from("/");
@@ -212,11 +212,11 @@ fn mkdir_p(dir: &str) -> bool {
     ok
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn escribe_una_linea_por_evento() {
         let dir = format!("/tmp/megadaemon_sink_{}", std::process::id());
         let ruta = format!("{dir}/eventos.ndjson");
@@ -235,7 +235,7 @@ mod tests {
         let _ = std::fs::remove_file(&ruta);
     }
 
-    #[test]
+    # [test]
     fn una_ruta_imposible_da_error_explicito() {
         let sink = Sink::nuevo();
         let cand = vec!["/proc/esto-no-existe/x.ndjson".to_string()];

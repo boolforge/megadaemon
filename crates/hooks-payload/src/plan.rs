@@ -1,15 +1,15 @@
 //! **Plan de hooks por dirección**: las funciones Go del `.so` de
 //! Antigravity (el language server).
 //!
-//! POR QUÉ UN PLAN Y NO SÍMBOLOS
+// ! WHY A PLAN AND NOT SYMBOLS
 //! ------------------------------
 //! El `.so` es un binario **Go 1.28 stripped**: sus símbolos dinámicos son
 //! 558 (sólo del runtime) ⇒ **no hay `dlsym` que valga** y los ganchos de
-//! libc no disparan (Go usa syscalls crudas).  La única forma de hookear
-//! una función interna es saber **su dirección**, y esa la da el
+// ! libc do not fire (Go uses raw syscalls).  The only way to hook
+// ! An internal function is to know **its address**, and that is given by the
 //! `pclntab` (lo resuelve `go-retool`, ya en MegaDaemon).
 //!
-//! FORMATO DEL PLAN (texto plano, una línea por hook, tabulado)
+// ! PLAN FORMAT (plain text, one line per hook, tabulated)
 //! ----------------------------------------------------------
 //! ```text
 //! RUTA_DEL_MODULO<TAB>VA_ELF_HEX<TAB>ID<TAB>TAREA
@@ -18,51 +18,51 @@
 //! * `RUTA_DEL_MODULO`: ruta del fichero del módulo (o su nombre) tal como
 //!   se cargó en el proceso (p. ej. `liblanguage_server.so`).
 //! * `VA_ELF_HEX`: dirección virtual de la función **en el ELF** (sin el
-//!   bias de carga).  El payload le suma el base del módulo en runtime.
+// !   load bias).  The payload adds the base of the module in runtime.
 //! * `ID`: nombre corto del hook (para el NDJSON).
 //! * `TAREA`: `observar` (loguear) o `sustituir_url` (cambiar el retorno).
 //!
-//! El texto plano (y no JSON) es a propósito: el payload **no** depende de
-//! serde y así el plan se puede generar con cualquier herramienta.
+// ! The plain text (and not JSON) is on purpose: the payload does **not** depend on
+// ! serde and thus the plan can be generated with any tool.
 //!
 //! ⚠️ **La dirección buena es la del `pclntab`**: el índice de Ghidra del
 //! corpus está **+0x1000000 (1 MiB)** por encima (medido, 93 % de las
-//! funciones).  Un plan hecho con direcciones de Ghidra apunta 1 MiB
-//! equivocado.
+// ! functions).  A plan made with Ghidra addresses targets 1 MiB
+// ! mistaken.
 
-/// Un hook del plan.
+// / A hook of the plan.
 #[derive(Debug, Clone)]
 pub struct Objetivo {
-    /// Ruta o nombre del módulo donde vive la función.
+    // / Path or name of the module where the function lives.
     pub modulo: String,
-    /// Dirección de la función en el ELF (sin bias).
+    // / Address of the function in the ELF (without bias).
     pub va_elf: u64,
-    /// Nombre corto (sale en el NDJSON).
+    // / Short name (appears in NDJSON).
     pub id: String,
     /// Qué se hace con la llamada (`observar`, `sustituir_url`, ...).
     pub tarea: String,
-    /// Valor a DEVOLVER (en hexadecimal) cuando la tarea sustituye: es el
-    /// contenido con el que se reemplaza el retorno de la función.
+    // / Value to RETURN (in hexadecimal) when the task replaces: is the
+    // /content with which the function return is replaced.
     ///
     /// Para una `string` de Go el retorno son **dos** registros (puntero +
-    /// longitud): el payload escribe los bytes en memoria del proceso y
-    /// cambia x0 y x1 (AArch64) / rax y rdx (x86_64).
+    // / length): the payload writes the bytes to the process memory and
+    // / changes x0 and x1 (AArch64) / rax and rdx (x86_64).
     pub valor: Option<Vec<u8>>,
 }
 
-/// Dónde se busca el plan por defecto (en el móvil).
+// / Where to search for the default plan (on mobile).
 pub const RUTA_PLAN_POR_DEFECTO: &str = "/data/local/tmp/megadaemon/hooks-plan.txt";
 
-/// Variable de entorno que puede sobreescribir la ruta del plan.
+// /Environment variable that can override the plan path.
 pub const ENV_PLAN: &str = "MEGADAEMON_HOOK_PLAN";
 
-/// Ruta del plan: la del entorno si está, si no la de por defecto.
+// / Plan route: the one in the environment if it exists, if not the default one.
 pub fn ruta() -> String {
     std::env::var(ENV_PLAN).unwrap_or_else(|_| RUTA_PLAN_POR_DEFECTO.to_string())
 }
 
-/// Lee el plan.  Las líneas malformed se ignoran (un plan a medias es
-/// mejor que ningún plan).
+// / Read the plan.  Malformed lines are ignored (a half-baked plan is
+// / better than no plan).
 pub fn lee(ruta: &str) -> Vec<Objetivo> {
     let Ok(txt) = std::fs::read_to_string(ruta) else {
         return Vec::new();
@@ -81,7 +81,7 @@ pub fn lee(ruta: &str) -> Vec<Objetivo> {
         if va == 0 {
             continue;
         }
-        // Quinta columna opcional: el valor de substitution, en HEX.
+        // Optional fifth column: the substitution value, in HEX.
         let valor = p.get(4).map(|v| v.trim()).filter(|v| !v.is_empty()).map(|v| {
             let limpio: String = v.chars().filter(|c| c.is_ascii_hexdigit()).collect();
             let bytes = limpio.as_bytes().to_vec();
@@ -105,11 +105,11 @@ pub fn lee(ruta: &str) -> Vec<Objetivo> {
     out
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn lee_un_plan_de_una_linea_por_hook() {
         let txt = "# comentario\n\
                    /data/x/liblanguage_server.so\t0x66a2f78\tGenerateContent\tobservar\n\
@@ -126,7 +126,7 @@ mod tests {
         let _ = std::fs::remove_file(&dir);
     }
 
-    #[test]
+    # [test]
     fn ignora_lineas_mal_formadas() {
         let dir = std::env::temp_dir().join("md_plan_bad.txt");
         std::fs::write(&dir, "basura\nsin-tab\nmod\tzzz\tid\tobs\n").unwrap();

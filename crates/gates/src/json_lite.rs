@@ -1,6 +1,6 @@
 //! A minimal JSON parser (no dependencies).
 //!
-//! The gate has to build in seconds and without network, so it cannot use
+// ! The gate has to build in seconds and without network, so it cannot be used
 //! `serde_json`.  This parser covers what the i18n catalogs need: objects,
 //! arrays, strings (with escapes), numbers, `true`, `false` and `null`.
 

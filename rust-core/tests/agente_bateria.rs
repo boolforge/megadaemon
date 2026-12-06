@@ -4,7 +4,7 @@
 //! tests agenticos de todo tipo".  This bank exercises the agent end to end
 //! WITHOUT network and without the phone: the planner (every shape a model
 //! answers in, the invented kinds, the empty answers), the task kinds it is
-//! allowed to produce, the run persistence, the tool catalogue of the chat,
+//! allowed to produce, the run persistence, the tool catalog of the chat,
 //! the mode of an account and the budget rules.
 use megadaemon_core::agent_core as core;
 use megadaemon_core::api_registry as registry;
@@ -146,7 +146,7 @@ fn el_chat_ofrece_tools_reales_del_catalogo() {
                     .any(|d| d.get("name").and_then(|n| n.as_str()) == Some(nombre))
             })
             .unwrap_or(false);
-        assert!(existe, "the tool {nombre} exists in the catalogue");
+        assert!(existe, "the tool {nombre} exists in the catalog");
     }
 }
 

@@ -1,13 +1,13 @@
-//! The command line of the NPU client.
+// ! The command line of the NPU client.
 //!
-//! Three commands:
+// ! Three commands:
 //!
 //! * `inventory` — what the phone has: the node, the firmware, the user
-//!   land libraries, the heaps.  Read only.
+// !   land libraries, the heaps.  Read only.
 //! * `probe` — open the node and ask the driver, command by command, what
-//!   it supports (the size probe, without a payload).
+// !   it supports (the size probe, without a payload).
 //! * `ncp` — parse a compiled graph and print its tensors.  Pure: it does
-//!   not need the phone.
+// !   don't need the phone.
 
 use std::fs;
 use std::os::unix::fs::MetadataExt;
@@ -51,7 +51,7 @@ fn main() {
     std::process::exit(code);
 }
 
-/// The libraries of the NPU runtime of Samsung, as they are on the phone.
+// / The libraries of the NPU runtime of Samsung, as they are on the phone.
 const EDEN_LIBRARIES: [&str; 14] = [
     "/vendor/lib64/libeden_ud_npu.so",
     "/vendor/lib64/libeden_ud_cpu.so",

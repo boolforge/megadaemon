@@ -1,8 +1,8 @@
-//! The unit tests of the crate.
+// ! The unit tests of the crate.
 //!
-//! NONE of them needs the phone: they check the ABI against the numbers
-//! MEASURED on the live driver of this phone, and they check the parser of
-//! the compiled graph against a synthetic blob.
+// ! NONE of them needs the phone: they check the ABI against the numbers
+// ! MEASURED on the live driver of this phone, and they check the parser of
+// ! the compiled graph against a synthetic blob.
 
 use crate::abi::*;
 use crate::device::graph_request;
@@ -12,11 +12,11 @@ use crate::ncp::{MemoryType, NcpError, NcpGraph, NCP_HEADER_SIZE, NCP_MAGIC1, NC
 // The ABI against the live driver
 // ---------------------------------------------------------------------------
 
-/// The command codes MEASURED on the live driver of this phone.
+// / The command codes MEASURED on the live driver of this phone.
 ///
 /// Source: `docs/ANDROID_EXYNOS2100_FINDINGS.md` §1.2 (the probe with a
 /// null argument) and `docs/npu_ioctl_table.json` (the table extracted
-/// from the vendor userland).
+// / from the vendor userland).
 #[cfg(target_pointer_width = "64")]
 const MEASURED: [(&str, u32, u32); 9] = [
     ("S_GRAPH", 0x4020_5600, 32),
@@ -30,7 +30,7 @@ const MEASURED: [(&str, u32, u32); 9] = [
     ("SCHED_PARAM", 0x4008_560a, 8),
 ];
 
-/// The same commands on a 32 bit build (the driver translates them).
+// / The same commands on a 32 bit build (the driver translates them).
 #[cfg(target_pointer_width = "32")]
 const MEASURED: [(&str, u32, u32); 9] = [
     ("S_GRAPH", 0x4018_5600, 24),
@@ -60,7 +60,7 @@ fn size_of_command(name: &str) -> u32 {
         .size
 }
 
-#[test]
+# [test]
 fn the_codes_are_the_ones_measured_on_the_phone() {
     for (name, code, size) in MEASURED {
         assert_eq!(
@@ -76,7 +76,7 @@ fn the_codes_are_the_ones_measured_on_the_phone() {
     }
 }
 
-#[test]
+# [test]
 fn the_encoding_is_the_linux_one() {
     // The arithmetic of asm-generic/ioctl.h, reproduced.
     assert_eq!(ioc(0, 0x56, 4, 0), 0x0000_5604);
@@ -86,7 +86,7 @@ fn the_encoding_is_the_linux_one() {
     assert_eq!(ioc(3, b'H' as u32, 0, 16), 0xc010_4800);
 }
 
-#[test]
+# [test]
 fn the_structures_have_the_size_the_driver_expects() {
     assert_eq!(
         core::mem::size_of::<Vs4lGraph>(),
@@ -110,7 +110,7 @@ fn the_structures_have_the_size_the_driver_expects() {
     );
 }
 
-#[test]
+# [test]
 fn the_container_list_is_the_layout_the_driver_copies() {
     // The fields the driver reads, at the offsets it expects.
     let list = Vs4lContainerList {
@@ -134,7 +134,7 @@ fn the_container_list_is_the_layout_the_driver_copies() {
     assert_eq!(&list.count as *const _ as usize - base, 112);
 }
 
-#[test]
+# [test]
 fn every_command_of_the_abi_is_listed() {
     let names: Vec<&str> = VS4L_COMMANDS.iter().map(|command| command.name).collect();
     for expected in [
@@ -157,7 +157,7 @@ fn every_command_of_the_abi_is_listed() {
     assert_eq!(VS4L_COMMANDS.len(), 13);
 }
 
-#[test]
+# [test]
 fn the_graph_request_points_at_the_user_share() {
     let share = DrvUsrShare {
         id: 0,
@@ -175,7 +175,7 @@ fn the_graph_request_points_at_the_user_share() {
 // The parser of the compiled graph
 // ---------------------------------------------------------------------------
 
-/// Builds a synthetic NCP blob with the given tensors.
+// / Builds a synthetic NCP blob with the given tensors.
 fn synthetic_ncp(tensors: &[(u32, u32, u32, u32)]) -> Vec<u8> {
     let address_offset = NCP_HEADER_SIZE as u32;
     let address_count = tensors.len() as u32;
@@ -221,7 +221,7 @@ fn synthetic_ncp(tensors: &[(u32, u32, u32, u32)]) -> Vec<u8> {
     bytes
 }
 
-#[test]
+# [test]
 fn the_parser_reads_the_tensors_of_a_graph() {
     let bytes = synthetic_ncp(&[
         (MemoryType::InFmap as u32, 224, 224, 3),
@@ -246,7 +246,7 @@ fn the_parser_reads_the_tensors_of_a_graph() {
     assert_eq!(outputs[0].bytes, 112 * 112 * 16);
 }
 
-#[test]
+# [test]
 fn the_parser_rejects_a_blob_without_magic() {
     let mut bytes = synthetic_ncp(&[(MemoryType::InFmap as u32, 8, 8, 1)]);
     bytes[0..4].copy_from_slice(&0u32.to_le_bytes());
@@ -259,7 +259,7 @@ fn the_parser_rejects_a_blob_without_magic() {
     }
 }
 
-#[test]
+# [test]
 fn the_parser_rejects_a_short_blob() {
     let bytes = vec![0u8; 16];
     match NcpGraph::parse(&bytes) {
@@ -271,7 +271,7 @@ fn the_parser_rejects_a_short_blob() {
     }
 }
 
-#[test]
+# [test]
 fn the_parser_rejects_a_vector_outside_the_blob() {
     let mut bytes = synthetic_ncp(&[(MemoryType::InFmap as u32, 8, 8, 1)]);
     // The memory vector claims 16 entries in a blob that has one.
@@ -282,7 +282,7 @@ fn the_parser_rejects_a_vector_outside_the_blob() {
     }
 }
 
-#[test]
+# [test]
 fn the_weights_are_counted() {
     let bytes = synthetic_ncp(&[
         (MemoryType::InFmap as u32, 4, 4, 1),

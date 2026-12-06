@@ -1,4 +1,4 @@
-//! The safety rules: the secret is never typed and the log has no secrets.
+// ! The safety rules: the secret is never typed and the log has no secrets.
 
 use megadaemon_login::hier;
 use megadaemon_login::safety;
@@ -7,7 +7,7 @@ const PASSWORD: &str = include_str!("fixtures/password_prompt.xml");
 const TWO_FACTOR: &str = include_str!("fixtures/two_factor_prompt.xml");
 const PICKER: &str = include_str!("fixtures/account_picker.xml");
 
-#[test]
+# [test]
 fn a_password_field_is_a_secret() {
     let root = hier::parse(PASSWORD).expect("the dump parses");
     let field = root
@@ -20,7 +20,7 @@ fn a_password_field_is_a_secret() {
     assert!(reason.contains("password"), "the reason says what it is");
 }
 
-#[test]
+# [test]
 fn a_two_factor_field_is_a_secret() {
     let root = hier::parse(TWO_FACTOR).expect("the dump parses");
     let field = root
@@ -33,7 +33,7 @@ fn a_two_factor_field_is_a_secret() {
     assert!(reason.contains("2FA"), "the reason says what it is");
 }
 
-#[test]
+# [test]
 fn the_accounts_of_the_picker_are_not_secrets() {
     let root = hier::parse(PICKER).expect("the dump parses");
     for node in root.all() {
@@ -45,7 +45,7 @@ fn the_accounts_of_the_picker_are_not_secrets() {
     }
 }
 
-#[test]
+# [test]
 fn a_value_that_looks_like_a_code_is_never_written() {
     let root = hier::parse(PICKER).expect("the dump parses");
     let field = root
@@ -58,7 +58,7 @@ fn a_value_that_looks_like_a_code_is_never_written() {
     assert!(safety::can_write(field, "owner@example.com").is_ok());
 }
 
-#[test]
+# [test]
 fn the_log_masks_the_codes_and_the_tokens() {
     assert_eq!(safety::mask("the code is 123456"), "the code is ******");
     assert_eq!(
@@ -72,7 +72,7 @@ fn the_log_masks_the_codes_and_the_tokens() {
     );
 }
 
-#[test]
+# [test]
 fn the_mask_always_ends() {
     // MEASURED (2026-12-04): the mask looped FOREVER with a dot or a slash
     // in the text: it is the kind of bug that only shows up on the phone.
@@ -93,13 +93,13 @@ fn the_mask_always_ends() {
     );
 }
 
-#[test]
+# [test]
 fn the_log_masks_the_account() {
     assert_eq!(safety::mask_account("owner@example.com"), "o***r@example.com");
     assert_eq!(safety::mask_account("not-an-email"), "not-an-email");
 }
 
-#[test]
+# [test]
 fn a_code_is_a_run_of_six_digits() {
     assert!(safety::looks_like_code("123456"));
     assert!(safety::looks_like_code(" 123456 "));
@@ -107,7 +107,7 @@ fn a_code_is_a_run_of_six_digits() {
     assert!(!safety::looks_like_code("owner@example.com"));
 }
 
-#[test]
+# [test]
 fn the_fingerprint_is_sixteen_hexadecimal_characters() {
     let fingerprint = megadaemon_login::sha16("owner@example.com");
     assert_eq!(fingerprint.len(), 16);
@@ -115,7 +115,7 @@ fn the_fingerprint_is_sixteen_hexadecimal_characters() {
     assert_ne!(fingerprint, megadaemon_login::sha16("other@example.com"));
 }
 
-#[test]
+# [test]
 fn the_sha256_is_the_one_of_the_standard() {
     // The vector of the standard: the digest of "abc".
     assert_eq!(

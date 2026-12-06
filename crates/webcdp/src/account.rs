@@ -1,6 +1,6 @@
 //! The account of a session: WHO is signed in.
 //!
-//! WHY
+// ! WHY
 //! ---
 //! MEASURED (2026-12-04, the boss): "every synced account must be
 //! distinguished by its identifier (user, phone, id of the Google account,

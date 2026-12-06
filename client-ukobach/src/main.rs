@@ -1,5 +1,5 @@
 //! =============================================================================
-//! UKOBACH (UR-OBACH): DEMONIO MENOR DE LAS CALDERAS & CLIENTE NATIVO EN RUST
+// ! UKOBACH (UR-OBACH): LESSER DEMON OF THE BOILERS & NATIVE CUSTOMER IN RUST
 //! =============================================================================
 //! 100% Native, ultra-low latency, zero-dependency Matrix cockpit client for
 //! MegaDaemon Snatcher Ecosystem running directly on Android Linux (aarch64).

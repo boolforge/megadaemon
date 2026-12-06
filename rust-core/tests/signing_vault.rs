@@ -10,7 +10,6 @@
 //! instancias, que es la parte que el bus necesita para poder replicar el
 //! vault a toda la flota.
 
-use megadaemon_core::signing_vault;
 
 use base64ct::Encoding;
 use megadaemon_core::signing_vault::{sha256_hex, SigningVault, Zone};

@@ -1,36 +1,36 @@
-//! The REPORT for the other agent: the complete log + the parsed
-//! credentials + the diagnosis, in ONE file whose NAME carries the DATE and
-//! the TIME.
+// ! The REPORT for the other agent: the complete log + the parsed
+// ! credentials + the diagnosis, in ONE file whose NAME carries the DATE and
+// ! the TIME.
 //!
-//! WHY A FILE AND NOT A SERVICE
+// ! WHY A FILE AND NOT A SERVICE
 //! -----------------------------
-//! MEASURED (2026-12-06): the credentials of the phone (the Google ones for
-//! Drive, the GitHub token for the channel) and the logs that explain what
-//! happened were spread over 74 files whose names change with the hour
+// ! MEASURED (2026-12-06): the credentials of the phone (the Google ones for
+// ! Drive, the GitHub token for the channel) and the logs that explain what
+// ! happened were spread over 74 files whose names changed with the hour
 //! (`megadaemon-daemon-20261206-194018.log.txt`).  To get them back
-//! somebody had to ask, again and again, always the same thing.
+// ! Somebody had to ask, again and again, always the same thing.
 //!
-//! The answer is ONE file, ONE time, with the DATE in the name:
+// ! The answer is ONE file, ONE time, with the DATE in the name:
 //!
 //! ```text
 //! diagconn4agent-20261206-205148-formateado.txt
 //! ```
 //!
 //!   * the commander (`md-diagconn4agent`) writes it at the end of the
-//!     restoration, in the state dir and in the sdcard (to pull it without
+// !     restoration, in the state dir and in the sdcard (to pull it without
 //!     root);
-//!   * the binary stays INSTALLED in the prefix: it is regenerated when it
+// !   * the binary stays INSTALLED in the prefix: it is regenerated when it
 //!     is needed without asking anybody;
-//!   * the content is the COMPLETE LOG (every text file), the PARSED
-//!     CREDENTIALS (with their shape, file and line) and the KEYS of the
+// !   * the content is the COMPLETE LOG (every text file), the PARSED
+// !     CREDENTIALS (with their shape, file and line) and the KEYS of the
 //!     credential files.
 //!
-//! THE POLICY OF THE SHAPES IS A SINGLE ONE
+// ! THE POLICY OF THE SHAPES IS A SINGLE ONE
 //! -----------------------------------------
-//! The shapes of a credential are the ones of the gate of the secrets
+// ! The shapes of a credential are the ones of the gate of the secrets
 //! (`crates/gates/src/secretos.rs`): the same prefixes, the same minimum
-//! length of the tail and the same frontier rule.  If the report and the
-//! gate had different policies, one of them would let through what the
+// ! length of the tail and the same frontier rule.  If the report and the
+// ! gate had different policies, one of them would let through what the
 //! other forbids.
 
 use megadaemon_gates::json_lite::{self, Valor};
@@ -40,45 +40,45 @@ use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-/// The prefix of the name of the report.
+// / The prefix of the name of the report.
 pub const PREFIJO: &str = "diagconn4agent";
 
-/// The suffix of the name of the report.
+// / The suffix of the name of the report.
 pub const SUFIJO: &str = "-formateado.txt";
 
-/// The copy that can be pulled WITHOUT root (the sdcard of the user).
+// / The copy that can be pulled WITHOUT root (the sdcard of the user).
 pub const COPIA_POR_DEFECTO: &str = "/sdcard/megadaemon";
 
-/// The cap of the content of ONE file (the log of the daemon is 8 MB).
+// / The cap of the content of ONE file (the log of the daemon is 8 MB).
 pub const MAX_POR_DEFECTO: u64 = 4 * 1024 * 1024;
 
-/// One file of the inventory.
+// /One file of the inventory.
 pub struct Entrada {
-    /// The path relative to the root that was scanned.
+    // / The path relative to the root that was scanned.
     pub rel: String,
-    /// The absolute path.
+    // / The absolute path.
     pub ruta: PathBuf,
-    /// The size in bytes.
+    // /The size in bytes.
     pub bytes: u64,
-    /// The SHA-256 (empty if it could not be read).
+    // / The SHA-256 (empty if it could not be read).
     pub sha: String,
-    /// Whether the file is text (and therefore can go into the report).
+    // / Whether the file is text (and therefore can go into the report).
     pub texto: bool,
 }
 
-/// One credential found.
+// /One credential found.
 pub struct Credencial {
-    /// The shape of the credential.
+    // / The shape of the credential.
     pub forma: String,
-    /// The file where it is.
+    // /The file where it is.
     pub fichero: String,
-    /// The line (1 = the first).
+    // / The line (1 = the first).
     pub linea: usize,
-    /// The value.
+    // / The value.
     pub valor: String,
 }
 
-/// The date in UTC (without a dependency: the epoch seconds of the clock).
+// / The date in UTC (without a dependency: the epoch seconds of the clock).
 pub fn ahora_utc() -> String {
     let (a, m, d, h, mi, s) = fecha_hora();
     format!(
@@ -87,19 +87,19 @@ pub fn ahora_utc() -> String {
     )
 }
 
-/// The stamp of the name of the file: YYYYMMDD-HHMMSS (UTC).
+// / The stamp of the name of the file: YYYYMMDD-HHMMSS (UTC).
 pub fn sello() -> String {
     let (a, m, d, h, mi, s) = fecha_hora();
     format!("{:04}{:02}{:02}-{:02}{:02}{:02}", a, m, d, h, mi, s)
 }
 
-/// The name of the report with the date and the hour in it.
+// / The name of the report with the date and the time in it.
 pub fn nombre_fichero() -> String {
     format!("{}-{}{}", PREFIJO, sello(), SUFIJO)
 }
 
-/// The civil date and time (the algorithm of Howard Hinnant: it does not
-/// need a calendar library).
+// / The civil date and time (the algorithm of Howard Hinnant: it does not
+// /need a calendar library).
 fn fecha_hora() -> (i64, u32, u32, u32, u32, u32) {
     let seg = match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
         Ok(d) => d.as_secs() as i64,
@@ -123,7 +123,7 @@ fn fecha_hora() -> (i64, u32, u32, u32, u32, u32) {
     (a, m, d, h, mi, s)
 }
 
-/// Walks the directory and builds the inventory (sorted, deterministic).
+// / Walks the directory and builds the inventory (sorted, deterministic).
 pub fn inventariar(raiz: &Path) -> Vec<Entrada> {
     let mut out: Vec<Entrada> = Vec::new();
     let mut pendientes: Vec<PathBuf> = vec![raiz.to_path_buf()];
@@ -168,8 +168,8 @@ pub fn inventariar(raiz: &Path) -> Vec<Entrada> {
     out
 }
 
-/// Is the file text? (the same rule as the gate of the secrets: no NUL in
-/// the head and it decodes as UTF-8).
+// / Is the file text? (the same rule as the gate of the secrets: no NUL in
+// / the head and it decodes as UTF-8).
 pub fn es_texto(ruta: &Path) -> bool {
     let Ok(mut f) = File::open(ruta) else {
         return false;
@@ -188,7 +188,7 @@ pub fn es_texto(ruta: &Path) -> bool {
     String::from_utf8(datos).is_ok()
 }
 
-/// Looks for the credentials in every text file (the shapes of the gate).
+// / Looks for the credentials in every text file (the shapes of the gate).
 pub fn buscar_credenciales(entradas: &[Entrada]) -> Vec<Credencial> {
     let mut out: Vec<Credencial> = Vec::new();
     for entrada in entradas {
@@ -211,9 +211,9 @@ pub fn buscar_credenciales(entradas: &[Entrada]) -> Vec<Credencial> {
     out
 }
 
-/// The keys of the files of credentials (the ADC of Google, the credentials
-/// of Drive): a 'client_id' is not a shape of credential but it is PART of
-/// the credential, so it is listed too.
+// / The keys of the files of credentials (the ADC of Google, the credentials
+// / of Drive): a 'client_id' is not a shape of credential but it is PART of
+// / the credential, so it is listed too.
 pub fn claves_de_credenciales(entradas: &[Entrada]) -> Vec<(String, String, String)> {
     let mut out: Vec<(String, String, String)> = Vec::new();
     for entrada in entradas {
@@ -248,9 +248,9 @@ pub fn claves_de_credenciales(entradas: &[Entrada]) -> Vec<(String, String, Stri
     out
 }
 
-/// Writes the report in the destination and in the copy of the sdcard.
+// / Writes the report in the destination and in the copy of the sdcard.
 ///
-/// Returns the path of the report that was written.
+// / Returns the path of the report that was written.
 pub fn escribir(
     raiz: &Path,
     destino: &Path,
@@ -288,7 +288,7 @@ pub fn escribir(
     Ok((destino.to_path_buf(), entradas.len(), credenciales.len()))
 }
 
-/// The report.
+// / The report.
 pub fn informe(
     raiz: &Path,
     entradas: &[Entrada],
@@ -312,7 +312,7 @@ pub fn informe(
     s.push_str("si se filtra, la credencial se rota.\n");
     s.push_str("================================================================================\n\n");
 
-    // --- 1. the inventory ---------------------------------------------------
+    // --- 1. the inventory ------------------------------------------------------------------
     s.push_str("## 1. INVENTARIO\n\n");
     s.push_str("| fichero | bytes | sha256 |\n|---|---:|---|\n");
     for e in entradas {
@@ -372,7 +372,7 @@ pub fn informe(
         s.push('\n');
     }
 
-    // --- 4. the diagnosis (the extra sections) ------------------------------
+    // --- 4. the diagnosis (the extra sections) ---------------------------
     if !extras.is_empty() {
         s.push_str("## 4. DIAGNOSTICO\n");
         for (titulo, cuerpo) in extras {

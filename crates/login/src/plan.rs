@@ -1,14 +1,14 @@
-//! The PLAN: the commands that a step of a recipe means.
+// ! The PLAN: the commands that a step of a recipe means.
 //!
-//! The plan is the PURE CORE of the driver: given a hierarchy and a step it
-//! returns the commands to run, and it never touches the phone.  That is
-//! what makes the driver testable without a phone: the tests give it a
-//! synthetic hierarchy and check the commands it would run.
+// ! The plan is the PURE CORE of the driver: given a hierarchy and a step it
+// ! returns the commands to run, and it never touches the phone.  That is
+// ! what makes the driver testable without a phone: the tests give it a
+// ! synthetic hierarchy and check the commands it would run.
 //!
 //! THE VOCABULARY IS CLOSED: a `Command` knows how to render itself as a
-//! shell command and it only renders the seven commands below.  There is no
+// ! shell command and it only renders the seven commands below.  There is no
 //! way to smuggle a `curl` or a `rm` through the driver: the tests check
-//! the list of the programs that the templates may use.
+// ! the list of the programs that the templates may use.
 
 use crate::account::AccountRef;
 use crate::error::Error;
@@ -17,10 +17,10 @@ use crate::recipe::{Recipe, Step};
 use crate::safety;
 use crate::selector::Selector;
 
-/// The programs that the commands of the driver may run.
+// / The programs that the commands of the driver may run.
 ///
-/// The rule of the driver is that it does not talk to any service: it only
-/// drives the screen of the phone and takes the evidence.
+// / The rule of the driver is that it does not talk to any service: it only
+// / drives the screen of the phone and takes the evidence.
 pub const ALLOWED_PROGRAMS: &[&str] = &[
     "uiautomator",
     "cmd uiautomator",
@@ -36,76 +36,76 @@ pub const ALLOWED_PROGRAMS: &[&str] = &[
     "sh",
 ];
 
-/// Where the dump of the hierarchy is written on the phone.
+// / Where the dump of the hierarchy is written on the phone.
 pub const DUMP_PATH: &str = "/data/local/tmp/megadaemon/login-ui.xml";
 
-/// What a step means for the phone.
+// / What a step means for the phone.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
-    /// Read the hierarchy of the screen.
+    // / Read the hierarchy of the screen.
     Dump,
-    /// Read the hierarchy of the screen with the ActivityManager.
+    // / Read the hierarchy of the screen with the ActivityManager.
     ///
     /// MEASURED (2026-12-04, lane login): on this phone `uiautomator
     /// dump` does NOT work (the ART runtime dies silently in the shell
     /// that `su` opens), so the driver falls back to the view hierarchy
     /// of `dumpsys activity top`.  That source has the ids and the
-    /// bounds of the views, but NOT their text.
+    // / bounds of the views, but NOT their text.
     DumpViews {
-        /// The package of the app whose task is read.
+        // /The package of the app whose task is read.
         package: String,
     },
-    /// Open the app.
+    // /Open the app.
     Launch {
-        /// The package of the app.
+        // /The package of the app.
         package: String,
     },
-    /// Tap a point of the screen.
+    // / Tap a point on the screen.
     Tap {
-        /// The horizontal position.
+        // / The horizontal position.
         x: i32,
-        /// The vertical position.
+        // / The vertical position.
         y: i32,
     },
-    /// Write a text in the focused field.
+    // /Write a text in the focused field.
     Write {
-        /// The text to write.
+        // / The text to write.
         value: String,
     },
-    /// Send a key event.
+    // /Send a key event.
     Key {
-        /// The key code.
+        // /The key code.
         code: String,
     },
-    /// Take a screenshot.
+    // /Take a screenshot.
     Screenshot {
-        /// Where the file is written.
+        // /Where the file is written.
         path: String,
     },
-    /// Wait until a node matches the selector.
+    // / Wait until a node matches the selector.
     Wait {
-        /// The node to wait for.
+        // / The node to wait for.
         selector: Selector,
-        /// How long to wait, in milliseconds.
+        // / How long to wait, in milliseconds.
         timeout_ms: u64,
-        /// A wait that may end without the node (and go on).
+        // / A wait that may end without the node (and go on).
         optional: bool,
     },
-    /// Harvest the session of the apps.
+    // / Harvest the session of the apps.
     Harvest {
-        /// The account the session belongs to (the harvest keeps the
+        // / The account the session belongs to (the harvest keeps the
         /// accounts apart).
         account: Option<AccountRef>,
     },
 }
 
 impl Command {
-    /// The shell template of the command and the values to interpolate.
+    // / The shell template of the command and the values ​​to interpolate.
     ///
-    /// The values are NOT quoted here: the caller quotes them with the
-    /// escaping of the daemon, so that there is only ONE escaping in the
+    // / The values ​​are NOT quoted here: the caller quotes them with the
+    // / escaping of the daemon, so that there is only ONE escaping in the
     /// repository.  `None` means that the command does not run on the
-    /// shell: the driver does it itself.
+    // / shell: the driver does it itself.
     pub fn template(&self) -> Option<(&'static str, Vec<String>)> {
         match self {
             Command::Dump => Some((
@@ -128,7 +128,7 @@ impl Command {
         }
     }
 
-    /// A short description of the command, for the log.
+    // / A short description of the command, for the log.
     pub fn description(&self) -> String {
         match self {
             Command::Dump => "read the hierarchy".to_string(),
@@ -158,21 +158,21 @@ impl Command {
     }
 }
 
-/// What the driver needs to know besides the hierarchy.
+// / What the driver needs to know besides the hierarchy.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Context {
-    /// The package of the app of the recipe.
+    // / The package of the app of the recipe.
     pub package: String,
     /// The key of the app (`gemini`, `chatgpt`, ...).
     pub service: String,
-    /// The identity of the account of the owner (never guessed).
+    // / The identity of the account of the owner (never guessed).
     pub account: Option<AccountRef>,
-    /// Where the screenshots are written.
+    // / Where the screenshots are written.
     pub evidence_dir: String,
 }
 
 impl Context {
-    /// A context with the package of the recipe and no account.
+    // / A context with the package of the recipe and no account.
     pub fn new(package: &str) -> Self {
         Context {
             package: package.to_string(),
@@ -182,7 +182,7 @@ impl Context {
         }
     }
 
-    /// The context with the identity of the account of the owner.
+    // / The context with the identity of the account of the owner.
     pub fn with_account(
         package: &str,
         service: &str,
@@ -197,10 +197,10 @@ impl Context {
     }
 }
 
-/// The commands of a step, given the hierarchy of the screen.
+// / The commands of a step, given the hierarchy of the screen.
 ///
-/// This function is PURE: it reads the hierarchy and it returns the commands.
-/// It never writes and it never asks anything to the phone.
+// / This function is PURE: it reads the hierarchy and it returns the commands.
+// / It never writes and it never asks anything to the phone.
 pub fn plan_step(step: &Step, hierarchy: &Node, ctx: &Context) -> Result<Vec<Command>, Error> {
     match step {
         Step::Launch => Ok(vec![Command::Launch {
@@ -268,12 +268,12 @@ pub fn plan_step(step: &Step, hierarchy: &Node, ctx: &Context) -> Result<Vec<Com
 }
 
 
-/// The commands that a step WOULD run, without a phone: the dry run.
+// / The commands that a step WOULD run, without a phone: the dry run.
 ///
-/// The coordinates are not known yet (they come from the hierarchy of the
-/// screen), so the tap is shown with a placeholder.  This is what
+// / The coordinates are not known yet (they come from the hierarchy of the
+// / screen), so the tap is shown with a placeholder.  This is what
 /// `login_app` with `dry_run` returns: the plan of the recipe, with
-/// nothing touched on the phone.
+// / nothing touched on the phone.
 pub fn preview_step(step: &Step, ctx: &Context) -> Vec<String> {
     match step {
         Step::Launch => preview(&Command::Launch {
@@ -326,7 +326,7 @@ pub fn preview_step(step: &Step, ctx: &Context) -> Vec<String> {
     }
 }
 
-/// The shell command of a command, with its values.
+// / The shell command of a command, with its values.
 fn preview(command: &Command) -> Vec<String> {
     match command.template() {
         Some((template, values)) => {
@@ -340,9 +340,9 @@ fn preview(command: &Command) -> Vec<String> {
     }
 }
 
-/// The commands of the WHOLE recipe, given ONE hierarchy.
+// / The commands of the WHOLE recipe, given ONE hierarchy.
 ///
-/// It is the plan of the recipe in a single screen: it is what the tests
+// / It is the plan of the recipe in a single screen: it is what the tests
 /// use and what the dry run of `login_app` shows.
 pub fn plan_recipe(
     recipe: &Recipe,
@@ -356,13 +356,13 @@ pub fn plan_recipe(
     Ok(out)
 }
 
-/// The command that taps the center of the node.
+// / The command that taps the center of the node.
 fn tap(node: &Node) -> Command {
     let (x, y) = node.bounds.center();
     Command::Tap { x, y }
 }
 
-/// Resolves the selector with the account of the owner.
+// / Resolves the selector with the account of the owner.
 pub fn resolve_selector(selector: &Selector, ctx: &Context) -> Result<Selector, Error> {
     if !selector.uses_account() {
         return Ok(selector.clone());
@@ -373,12 +373,12 @@ pub fn resolve_selector(selector: &Selector, ctx: &Context) -> Result<Selector, 
     Ok(selector.resolve(&account.id))
 }
 
-/// Finds the node of a step, applying the rules of the account.
+// / Finds the node of a step, applying the rules of the account.
 fn resolve_node(selector: &Selector, hierarchy: &Node, ctx: &Context) -> Result<Node, Error> {
     let text_available = hierarchy.has_text();
     if selector.uses_account() && !text_available {
         // MEASURED (2026-12-04, lane login): the hierarchy of the
-        // ActivityManager does not print the text of the views, so the row
+        // ActivityManager does not print the text of the views, but the row
         // of the account cannot be CHECKED.  The driver does not tap a row
         // that it cannot verify: it stops and says what the owner has to
         // tap.  (It is NOT a "wrong account": nobody was seen.)
@@ -420,7 +420,7 @@ fn resolve_node(selector: &Selector, hierarchy: &Node, ctx: &Context) -> Result<
     Ok(node)
 }
 
-/// The accounts that the screen shows, masked (for the report of an error).
+// / The accounts that the screen shows, masked (for the report of an error).
 fn cuentas_de_la_pantalla(hierarchy: &Node) -> String {
     let cuentas: Vec<String> = hierarchy
         .all()
@@ -471,7 +471,7 @@ fn verify_account(node: &Node, ctx: &Context, text_available: bool) -> Result<()
     };
     if !text_available {
         // MEASURED (2026-12-04, lane login): the hierarchy of the
-        // ActivityManager does not print the text of the views, so the row
+        // ActivityManager does not print the text of the views, but the row
         // of the account cannot be CHECKED.  The driver does not tap a row
         // that it cannot verify: it stops and says what the owner has to
         // tap.

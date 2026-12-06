@@ -1,10 +1,10 @@
-//! Los hallazgos: la unidad de salida del forense.
+// ! The findings: the coroner's exit unit.
 //!
-//! UN HALLAZGO = (clave, valor, veredicto, motivo).  El C los guardaba en
+// ! A FINDING = (key, value, verdict, reason).  The C kept them in
 //! un array estático de 96 (`MAXH`) con cuatro `snprintf` que **truncan**:
-//! la clave a 64 bytes, el valor a 220 y el motivo a 180.  Aquí se replica
+// ! the key to 64 bytes, the value to 220 and the reason to 180. Here it is replicated
 //! ese recorte EXACTO, porque el JSON que consume el tool MCP `doctor`, la
-//! Web UI y los scripts tienen que seguir siendo el mismo.
+// ! Web UI and scripts have to remain the same.
 
 extern crate alloc;
 
@@ -12,18 +12,18 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-/// El veredicto de un hallazgo.
+// / The verdict of a discovery.
 ///
 /// Los TEXTOS son parte del contrato (los consume el tool MCP `doctor` y
-/// la Web UI): no se cambian.
+// / Web UI): are not changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub enum Veredicto {
-    /// Todo bien.
+    // / All good.
     #[default]
     Ok,
-    /// Algo que no está roto pero conviene mirar.
+    // / Something that is not broken but should be looked at.
     Aviso,
-    /// Algo roto.
+    // / Something broken.
     Critico,
 }
 
@@ -37,7 +37,7 @@ impl Veredicto {
         }
     }
 
-    /// El código de salida que este veredicto impone (0/1/2).
+    // / The exit code that this verdict imposes (0/1/2).
     pub fn codigo(&self) -> i32 {
         match self {
             Veredicto::Ok => 0,
@@ -50,31 +50,31 @@ impl Veredicto {
 /// Cuántos hallazgos caben (el `MAXH` del C).
 pub const MAX_HALLAZGOS: usize = 96;
 
-/// Recorte de la clave.
+// / Key cutting.
 pub const MAX_CLAVE: usize = 64;
-/// Recorte del valor.
+// / Value cut.
 pub const MAX_VALOR: usize = 220;
-/// Recorte del motivo.
+// / Cutout of the motif.
 pub const MAX_MOTIVO: usize = 180;
 
-/// Un hallazgo.
+// / A find.
 #[derive(Debug, Clone)]
 pub struct Hallazgo {
     /// La clave (p. ej. `"bateria"`).
     pub clave: String,
     /// El valor (p. ej. `"37% discharging"`).
     pub valor: String,
-    /// El veredicto.
+    // / The verdict.
     pub veredicto: Veredicto,
-    /// El motivo (por qué).
+    // / The reason (why).
     pub motivo: String,
 }
 
 /// Recorta a `n` bytes sin partir un carácter UTF-8.
 ///
 /// El `snprintf` del C cortaba por BYTES (puede partir un UTF-8 a la
-/// mitad); aquí se recorta por caracteres, que es lo correcto y sólo
-/// cambia el caso patológico.
+// / half); here it is cut by characters, which is correct and only
+// / changes the pathological case.
 pub fn corta(s: &str, n: usize) -> String {
     if s.len() <= n {
         return s.to_string();
@@ -86,17 +86,17 @@ pub fn corta(s: &str, n: usize) -> String {
     s[..fin].to_string()
 }
 
-/// El informe: la lista de hallazgos y el peor veredicto.
+// / The report: the list of findings and the worst verdict.
 #[derive(Debug, Clone, Default)]
 pub struct Informe {
-    /// Los hallazgos, en el orden en que se recogieron.
+    // / The findings, in the order in which they were collected.
     pub hallazgos: Vec<Hallazgo>,
-    /// El peor veredicto (el que manda en el código de salida).
+    // / The worst verdict (the one that controls the exit code).
     pub peor: Veredicto,
 }
 
 impl Informe {
-    /// Un informe vacío.
+    // / An empty report.
     pub fn nuevo() -> Informe {
         Informe {
             hallazgos: Vec::new(),
@@ -104,7 +104,7 @@ impl Informe {
         }
     }
 
-    /// Añade un hallazgo (con recorte, como el C).
+    // / Add a finding (with clipping, like C).
     ///
     /// Si ya hay [`MAX_HALLAZGOS`], se **ignora** (igual que el C: `add`
     /// comprobaba `NH >= MAXH` y salía).
@@ -165,10 +165,10 @@ impl Informe {
 
     /// El JSON (el `imprimir_json` del C).
     ///
-    /// MEASURED/DECIDIDO: el C imprimía los valores **sin escapar**, así que
+    // /MEASURED/DECIDED: C printed the values ​​**without escaping**, so
     /// un `cmdline` con comillas rompía el JSON.  Aquí se escapan de
-    /// verdad: para cualquier valor normal el resultado es idéntico byte a
-    /// byte, y para los que estaban rotos ahora es JSON válido.
+    // / true: for any normal value the result is byte identical to
+    // /byte, and for those that were broken it is now valid JSON.
     pub fn json(&self, version: &str, schema: &str, host: &str, memoria_kb: i64) -> String {
         let mut s = String::new();
         s.push_str("{\n");
@@ -193,7 +193,7 @@ impl Informe {
     }
 }
 
-/// Escapa una cadena para JSON (comillas, barras y controles).
+// / Escapes a string for JSON (quotes, slashes, and controls).
 pub fn escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 8);
     for c in s.chars() {

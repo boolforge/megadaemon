@@ -1,57 +1,57 @@
-//! md-mirror -- the CONSTANT MIRRORS of the repository.
+// ! md-mirror -- the CONSTANT MIRRORS of the repository.
 //!
-//! WHAT IT DOES
+// ! WHAT IT DOES
 //! -------------
-//!   1. pushes main and EVERY TAG to each mirror (GitLab, Codeberg, Gitea);
-//!   2. says which mirror is BEHIND (and by how much) and which one DIVERGED.
+// !   1. pushes main and EVERY TAG to each mirror (GitLab, Codeberg, Gitea);
+// !   2. says which mirror is BEHIND (and by how much) and which one DIVERGED.
 //!
-//! WHY (the private-repository lane, 2026-12-04)
+// ! WHY (the private-repository lane, 2026-12-04)
 //! --------------------------------------------
-//!   * the repository is going PRIVATE: the public URL of the releases stops
+// !   * the repository is going PRIVATE: the public URL of the releases stops
 //! ```text
-//!     working for anybody without a token;
+// !     working for anybody without a token;
 //! ```
-//!   * a mirror that is CONSTANT is the way to keep a public copy of the
+// !   * a mirror that is CONSTANT is the way to keep a public copy of the
 //! ```text
-//!     code without giving up the private development repository;
+// !     code without giving up the private development repository;
 //! ```
-//!   * a mirror that is BEHIND is worse than no mirror: it is a trap for the
+// !   * a mirror that is BEHIND is worse than no mirror: it is a trap for the
 //! ```text
-//!     reader who downloads an old binary believing it is the new one.  So
-//!     the check is part of the same tool and it FAILS when a mirror is
+// !     reader who downloads an old binary believing it is the new one.  SW
+// !     the check is part of the same tool and it FAILS when a mirror is
 //!     behind.
 //! ```
 //!
-//! THE TOKEN (not negotiable)
+// ! THE TOKEN (not negotiable)
 //! --------------------------
-//!   * it NEVER goes to the argv (it would be visible in ps);
-//!   * it NEVER goes to a log;
-//!   * it is read from a 0600 file by an askpass script (0700) that git
+// !   * it NEVER goes to the argv (it would be visible in ps);
+// !   * it NEVER goes to a log;
+// !   * it is read from a 0600 file by an askpass script (0700) that git
 //! ```text
-//!     calls: the URL of the remote has NO credential in it.
+// !     calls: the URL of the remote has NO credential in it.
 //! ```
 //!
-//! THE ENVIRONMENTS (the secrets of the CI):
+// ! THE ENVIRONMENTS (the secrets of the CI):
 //!
 //!   MD_MIRROR_<NAME>_URL      the URL of the remote (no credential in it)
 //!   MD_MIRROR_<NAME>_TOKEN    the token (the file with it: MD_MIRROR_TOKEN_FILE)
-//!   MD_MIRROR_NAMES           the names, separated by spaces (default: all)
+// !   MD_MIRROR_NAMES the names, separated by spaces (default: all)
 //!
-//! A remote without a token is skipped: a PUBLIC mirror does not need one.
+// ! A remote without a token is skipped: a PUBLIC mirror does not need one.
 //!
-//! THE USE:
+// ! THE USE:
 //!
-//!   md-mirror --push     # push main + the tags, then check
-//!   md-mirror --check    # only check (what is behind)
+// !   md-mirror --push # push main + the tags, then check
+// !   md-mirror --check # only check (what is behind)
 //!   md-mirror --push gitlab
 //!
-//! EXIT: 0 = every mirror is up to date; 1 = a mirror is behind or diverged.
+// ! EXIT: 0 = every mirror is up to date; 1 = a mirror is behind or diverged.
 
 use megadaemon_herramientas::proc::{run_in, Output};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// The help (the header of the tool).
+// / The help (the header of the tool).
 const HELP: &str = "\
 ===========================================================================
 tools/mirror.sh -- the CONSTANT MIRRORS of the repository.
@@ -201,7 +201,7 @@ fn real_main() -> i32 {
         }
     }
 
-    // --- the push ---------------------------------------------------------
+    // --- the push -----------------------------------------------------------------------
     if accion == "push" {
         // The askpass is prepared once: the token of each mirror is exported
         // before its own push (the file it reads changes with the mirror).
@@ -259,8 +259,8 @@ fn real_main() -> i32 {
     0
 }
 
-/// The filter (the names the owner asked for).  WITHOUT a filter every
-/// mirror is checked: an empty filter must not skip everything.
+// / The filter (the names the owner asked for).  WITHOUT a filter every
+// / mirror is checked: an empty filter must not skip everything.
 fn pasa_filtro(nombre: &str, filtros: &[String]) -> bool {
     if filtros.is_empty() {
         return true;
@@ -268,18 +268,18 @@ fn pasa_filtro(nombre: &str, filtros: &[String]) -> bool {
     filtros.iter().any(|f| f == nombre)
 }
 
-/// The short SHA (7 characters): what a human reads.
+// / The short SHA (7 characters): what a human reads.
 fn corto(sha: &str) -> String {
     sha.chars().take(7).collect()
 }
 
-/// The URL of a mirror (without any credential in it).
+// / The URL of a mirror (without any credentials in it).
 fn url_de(nombre: &str) -> String {
     let clave = format!("MD_MIRROR_{}_URL", nombre.to_uppercase());
     std::env::var(clave).unwrap_or_default()
 }
 
-/// The file of the token of a mirror (empty if it has none).
+// / The file of the token of a mirror (empty if it has none).
 fn token_file_de(nombre: &str) -> String {
     let clave = format!("MD_MIRROR_{}_TOKEN_FILE", nombre.to_uppercase());
     match std::env::var(clave) {
@@ -288,7 +288,7 @@ fn token_file_de(nombre: &str) -> String {
     }
 }
 
-/// The root of the repository (where the git commands run).
+// / The root of the repository (where the git commands run).
 fn raiz_repo() -> Option<PathBuf> {
     if let Ok(v) = std::env::var("MD_MIRROR_ROOT") {
         if !v.is_empty() {
@@ -319,17 +319,17 @@ fn raiz_repo() -> Option<PathBuf> {
     None
 }
 
-/// Whether a directory is the root of the repository.
+// /Whether a directory is the root of the repository.
 fn es_raiz(dir: &Path) -> bool {
     dir.join(".git").exists() || dir.join("tools").join("nativo-allowlist.txt").is_file()
 }
 
-/// Runs a git command in the root and reads its answer.
+// / Runs a git command in the root and reads its answer.
 fn git(raiz: &Path, args: &[&str]) -> Option<Output> {
     run_in(raiz, "git", args)
 }
 
-/// The SHA of a ref in a remote (empty if the remote does not have it).
+// / The SHA of a ref in a remote (empty if the remote does not have it).
 fn sha_de(raiz: &Path, url: &str, refspec: &str) -> String {
     let o = match run_in(raiz, "git", &["ls-remote", url, refspec]) {
         Some(o) => o,
@@ -346,7 +346,7 @@ fn sha_de(raiz: &Path, url: &str, refspec: &str) -> String {
         .to_string()
 }
 
-/// Whether a commit is an ancestor of another one.
+// / Whether a commit is an ancestor of another one.
 fn ancestro(raiz: &Path, ancestro: &str, descendiente: &str) -> bool {
     match run_in(
         raiz,
@@ -358,7 +358,7 @@ fn ancestro(raiz: &Path, ancestro: &str, descendiente: &str) -> bool {
     }
 }
 
-/// The number of commits that the local has and the remote does not.
+// / The number of commits that the local has and the remote does not.
 fn commits_de(raiz: &Path, remoto: &str, local: &str) -> String {
     let rango = format!("{}..{}", remoto, local);
     match run_in(raiz, "git", &["rev-list", "--count", &rango]) {
@@ -367,7 +367,7 @@ fn commits_de(raiz: &Path, remoto: &str, local: &str) -> String {
     }
 }
 
-/// The push to a mirror (the output is indented, as the script did).
+// / The push to a mirror (the output is indented, as the script did).
 fn git_push(raiz: &Path, url: &str, refspec: &str, asks: &Path, usuario: &str) -> Output {
     let mut cmd = Command::new("git");
     cmd.arg("push").arg(url).arg(refspec);
@@ -402,7 +402,7 @@ fn git_push(raiz: &Path, url: &str, refspec: &str, asks: &Path, usuario: &str) -
     }
 }
 
-/// Writes the askpass script (0700) that git calls for the credential.
+// / Writes the askpass script (0700) that git calls for the credential.
 fn preparar_askpass(ruta: &Path, token_file: &str) {
     if token_file.is_empty() || !Path::new(token_file).is_file() {
         return;
@@ -423,7 +423,7 @@ fn preparar_askpass(ruta: &Path, token_file: &str) {
     let _ = f.write_all(guion.as_bytes());
 }
 
-/// Removes the askpass when the tool ends (also when it fails).
+// / Removes the askpass when the tool ends (also when it fails).
 struct AskpassGuard {
     ruta: PathBuf,
 }
@@ -434,24 +434,24 @@ impl Drop for AskpassGuard {
     }
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn el_corto_parte_siete_caracteres() {
         assert_eq!(corto("0123456789abcdef"), "0123456");
         assert_eq!(corto("abc"), "abc");
     }
 
-    #[test]
+    # [test]
     fn el_filtro_vacio_no_tapa_nada() {
         assert!(pasa_filtro("gitlab", &[]));
         assert!(!pasa_filtro("gitlab", &["gitea".to_string()]));
         assert!(pasa_filtro("gitlab", &["gitea".to_string(), "gitlab".to_string()]));
     }
 
-    #[test]
+    # [test]
     fn la_url_se_busca_con_el_nombre_en_mayusculas() {
         std::env::set_var("MD_MIRROR_GITLAB_URL", "https://gitlab.com/x/y.git");
         assert_eq!(url_de("gitlab"), "https://gitlab.com/x/y.git");
@@ -459,7 +459,7 @@ mod tests {
         std::env::remove_var("MD_MIRROR_GITLAB_URL");
     }
 
-    #[test]
+    # [test]
     fn el_fichero_del_token_cae_al_comun() {
         std::env::set_var("MD_MIRROR_TOKEN_FILE", "/tmp/comun");
         std::env::remove_var("MD_MIRROR_CODEBERG_TOKEN_FILE");

@@ -5,32 +5,32 @@ edition = "2021"
 publish = false
 description = "Payload de instrumentacion en Rust con frida-gum (bindings oficiales de Frida)"
 
-# CRATE AISLADO (regla dura del proyecto): este paquete NO pertenece al
+# ISOLATED CRATE (hard project rule): This package does NOT belong to the
 # workspace del daemon.  `rust-core` sigue compilando sin gum, sin bindgen y
-# sin el devkit de Frida; el payload se compila aparte, para
+# without Frida's devkit; The payload is compiled separately, to
 # `aarch64-linux-android`, en el job de CI `build-hooks-payload`.
 #
 # El `[workspace]` vacío hace que cargo trate este paquete como la raíz de su
-# propio workspace (si no, intentaría heredarlo del repo).
+# own workspace (if not, I would try to inherit it from the repo).
 [workspace]
 
 [lib]
 name = "hooks_payload"
 path = "src/lib.rs"
 # `cdylib` ⇒ el artefacto es un .so que se puede `dlopen` en el proceso
-# objetivo (Zygisk, frida-server, o cualquier cargador).
+# target (Zygisk, frida-server, or any loader).
 crate-type = ["cdylib"]
 
 [dependencies]
-# BINDINGS OFICIALES de Frida en Rust (NO un inyector artesanal).
+# OFFICIAL BINDINGS of Frida in Rust (NOT a handcrafted injector).
 #
 # * `invocation-listener` → habilita `Interceptor::attach` con
 #   `InvocationListener` (el shim en C que gum necesita).
 # * `auto-download`        → `frida-gum-sys` descarga el devkit PRECOMPILADO
 #   de gum (headers + `libfrida-gum.a`) del release de Frida que fija
 #   `frida-gum-sys/FRIDA_VERSION` (17.9.5 para 0.17.2) ⇒ NO hace falta
-#   meson/ninja para compilar gum: hace falta red + libclang (bindgen) + un
-#   compilador C del NDK (los shims en C).
+# meson/ninja to compile gum: you need network + libclang (bindgen) + a
+# NDK C compiler (the shims in C).
 # * `std`                 → gum con `std` (por defecto `frida-gum` es no_std).
 #
 # Versión EXACTA a propósito: la API de gum cambió en `main` de frida-rust
@@ -44,20 +44,20 @@ frida-gum = { version = "=0.17.2", features = [
 # `libc` para el NDJSON (open/write/mkdir): en un interceptor NUNCA se usa
 # `std::fs` (puede bloquear y paniquear).
 libc = "0.2"
-# Politica de redaccion: **la MISMA** que el shim del daemon y el
+# Editorial policy: **the SAME** as the daemon shim and the
 # payload del inyector (`crates/redact`).  Antes este paquete tenia una
 # COPIA (con un bug: en texto plano `password=` no se redactaba) => el
-# NDJSON del movil podia filtrar un token que el shim si tapaba.
+# The mobile's NDJSON could leak a token that the shim did cover.
 megadaemon-redact = { path = "../redact" }
-# Constructores de ELF: el payload se auto-instala al ser cargado (dlopen).
+# ELF builders: the payload installs itself when loaded (dlopen).
 ctor = "1"
 
 [profile.release]
-# El payload es I/O puro: gum viene precompilado, así que el perfil sólo
-# afecta a nuestro código.
+# The payload is pure I/O: gum comes precompiled, so the profile only
+# It affects our code.
 opt-level = 1
 lto = false
 codegen-units = 16
 strip = true
 # SIN `panic = "abort"`: el payload envuelve cada hook en `catch_unwind`
-# (un panic dentro de un interceptor atravesaría frames de C).
+# (a panic inside an interceptor would traverse C frames).

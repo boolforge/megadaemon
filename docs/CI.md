@@ -116,7 +116,7 @@ build would only show 15–20 minutes later (`.github/workflows/build.yml:41-48`
 | the static checks of the UI v2 | `:138-145` | (see the workflow) |
 | the forensics bank (C) | `:145-163` | (see the workflow) |
 | the installer bank and the energy policy | `:163-173` | `tools/test-oneliner*.sh`, `tools/test-energia.sh` |
-| the Drive token renewal bank | `:173-183` | `tools/test-renovar-drive.sh` |
+| the Drive token renewal bank | job `drive-oauth` | `cargo test` in `crates/drive-oauth` (fake Google on localhost, no network) |
 | the rescue command bank | `:183-189` | `tools/test-md-rescate.sh` (fake phone and fake curl, no network) |
 | the Drive tube bank | `:189-206` | `tools/drive_stream_acceptance.sh` (fake server, no network) |
 

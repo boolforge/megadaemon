@@ -57,7 +57,7 @@ es nativo. Lo único que queda en shell es lo **irreducible**, y son tres cosas:
 | Irreducible | Por qué no puede ser nativo |
 |---|---|
 | `deploy/megadaemon-oneliner.sh` (el portón) | es lo **primero** que corre en el móvil, cuando todavía no hay binario que instalar |
-| el banco (`tools/test-oneliner*.sh`, `tools/test-renovar-drive.sh`) | **falsifica** el móvil (su `grep` y su `kill` son de mentira): un banco en Rust no montaría el mismo escenario |
+| el banco (`tools/test-oneliner*.sh`) | **falsifica** el móvil (su `grep` y su `kill` son de mentira): un banco en Rust no montaría el mismo escenario |
 | la infra del CI (`ci-suite.sh`, `build-queue.sh`, `guardia-compilacion.sh`, …) | no se instala en ningún sitio |
 
 **Cómo se mide y se exige** — `tools/check-nativo.sh` + `tools/nativo-allowlist.txt`,
@@ -189,7 +189,7 @@ un runner de CI, **no** en local) ⇒ dead-code real.
 | `tools/mddoctor.c` (1.943 L) | `megadaemon-core doctor --movil` | `doctor.rs`, `diagnostics.rs`, `cockpit_doctor.rs`, `repair_environment.rs` |
 | `tools/restaurar-movil.sh` (539 L) | `megadaemon-core autorreparar` | `self_repair.rs::restaurar()` |
 | `tools/verificar-movil-dentro.sh` (523 L) | `megadaemon-core verificar` | `self_repair.rs::verificar()` + `stack.rs::estado_json()` |
-| `tools/renovar-drive.sh` (429 L) | `megadaemon-core drive renew` | `google_auth.rs` + `drive_native.rs` |
+| ~~`tools/renovar-drive.sh`~~ (429 L) | **HECHO (2026-12-07)**: crate `crates/drive-oauth` (binario `md-drive-oauth`) | `ureq` + `serde_json`; el daemon conserva su copia en `mobile/drive_renovar.rs` |
 | `tools/megadaemon-movil.sh` (1.018 L, **GENERADO**) | deja de generarse: el binario nativo hace lo mismo | `stack.rs` |
 
 **Clave**: `self_repair.rs` ya está escrito contra `trait Sistema` ⇒ **es testeable en
@@ -200,8 +200,11 @@ escenarios sin depender del Samsung.
 responsabilidad (hoy "contar roles de proceso" está en 5 sitios; debe quedar en 1:
 `autorreparacion::rol_de`).
 
-**Riesgo**: bajo (no toca el móvil), salvo `renovar-drive.sh`, que hoy funciona con
-**13 escenarios** verdes: la versión Rust debe superarlos **uno a uno**, no en paralelo.
+**Riesgo**: bajo (no toca el móvil). `renovar-drive.sh` ya se retiró (2026-12-07):
+lo sustituyó el crate `crates/drive-oauth` (binario `md-drive-oauth`), con su banco
+propio en Rust (`crates/drive-oauth/tests/banco.rs`: 8 escenarios contra un Google
+falso en localhost, sin red). Los 13 escenarios del banco de shell quedaron
+cubiertos por 28 pruebas unitarias + las 8 del banco nativo.
 
 ### Fase 5 — El one-liner adelgazado
 `deploy/megadaemon-oneliner.sh` (2.599 L) queda en: **descargar → verificar sha256 → instalar
@@ -235,7 +238,7 @@ Todo lo que sigue es un **requisito**, no una idea. Cada punto se cierra con un 
 | Clasificar el rol de un proceso | `autorreparacion::rol_de()` **y** `contar_roles` en `verificar-movil-dentro.sh` **y** `matar_duplicados` en el keeper **y** `es_supervisor_canonico` en `stack.rs` **y** el grep del one-liner | `autorreparacion::rol_de()` (1) |
 | Instalar el stack | `stack.rs::reconciliar()` **y** `stack.rs` + `supervisor.rs` (dos listas) | `stack.rs::STACK` (1) |
 | Estado/diagnóstico | `mddoctor.c` (1.943 L) **y** `doctor.rs` **y** `cockpit_doctor.rs` **y** `verificar-movil-dentro.sh` | `doctor.rs` + `diagnostics.rs` |
-| Renovación de Drive | `renovar-drive.sh` (429 L) **y** `google_auth.rs` (483 L, con `start_device_flow()` **muerto**: nadie lo llama) | `google_auth.rs` |
+| Renovación de Drive | `renovar-drive.sh` (429 L, **BORRADO**) **y** `google_auth.rs` (483 L, con `start_device_flow()` **muerto**: nadie lo llama) | `google_auth.rs` + el crate `crates/drive-oauth` |
 | Puente web / LLM / shell-serve | shell con `setsid nohup sh -c "while true; …"` | proceso nativo con reintento/backoff |
 
 ## 6. Métricas de aceptación
@@ -293,7 +296,7 @@ Todo lo que sigue es un **requisito**, no una idea. Cada punto se cierra con un 
 
 ## 9. Cómo se verifica
 
-1. **Banco local** (`tools/test-oneliner.sh`, `tools/test-renovar-drive.sh`): verde antes de push.
+1. **Banco local** (`tools/test-oneliner.sh`, el banco de `crates/drive-oauth`): verde antes de push.
 2. **CI**: 8/8 jobs, incluidos `sintaxis` y `calidad` (suite completa).
 3. **Crate aislado en `/tmp`** para el Rust nuevo: `#[path]` a los módulos reales + stubs,
    `cargo test --offline --lib` con `CARGO_TARGET_DIR`/`GOCACHE`/`TMPDIR` en `/tmp`

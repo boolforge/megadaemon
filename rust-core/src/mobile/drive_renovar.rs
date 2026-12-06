@@ -1,5 +1,10 @@
 //! Renovación **NATIVA** de la credencial de Google Drive en el móvil.
 //!
+//! MEASURED (2026-12-07): `tools/renovar-drive.sh` (429 líneas de shell)
+//! ya está BORRADO: el tool nativo standalone es el crate `crates/drive-oauth`
+//! (binario `md-drive-oauth`), que imprime UNA sola url de autorización (este
+//! módulo sigue con las 5 candidatas, `REDIRECT_CANDIDATAS`).
+//!
 //! Sustituye a `tools/renovar-drive.sh` (429 líneas de shell): mismo
 //! contrato, mismo texto, pero en Rust puro y **sin un solo binario externo**
 //! (ni `curl`, ni `sh`, ni `dd`, ni `pgrep`): HTTP con `ureq` (el mismo agente

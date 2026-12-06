@@ -80,7 +80,7 @@ fn main() {
             // imprime con su `Debug`: el JSON es para maquinas y para el
             // diagnostico, no para un humano.
             let v = megadaemon_core::mobile::supervisor::estado_daemon(&cfg);
-            println!("{}", json!({ "estado": format!("{v:?}") }).to_string());
+            println!("{}", json!({ "estado": format!("{v:?}") }));
         }
         "mantenimiento" => {
             // El MISMO dispatcher que sirve el cockpit en `/api/mantenimiento`
@@ -92,7 +92,7 @@ fn main() {
                 None => json!({ "accion": args.get(2).map(|s| s.as_str()).unwrap_or("estado") }),
             };
             let v = megadaemon_core::maintenance::dispatch(&cuerpo);
-            println!("{}", v.to_string());
+            println!("{}", v);
             if v.get("ok").and_then(|o| o.as_bool()) == Some(false) {
                 std::process::exit(1);
             }

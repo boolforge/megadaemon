@@ -14,13 +14,12 @@
 use megadaemon_core::rom_migration;
 
 use megadaemon_core::rom_migration::{
-    compare_inventories, csc_feature_get, csc_feature_set, csc_features,
+    compare_inventories, csc_feature_get, csc_feature_set,
     csc_recording_module_files, dry_run_report, efs_backup_plan, flash_plan, mark_efs_verified,
     omc_decode, omc_decode_gzip, omc_encode, omc_encode_gzip, omc_feature_patch_plan, plan_json,
     preflight, recording_value_has_disclaimer, recording_value_recommended, select_rom, AvbState,
     DeviceFacts, EfsBackupPlan, FlashStage, RomPackage, SelectionCriteria, UnlockState,
-    EFS_SAFE_WORLD, RECORDING_FEATURE, RECORDING_VALUE_ALLOWED,
-    RECORDING_VALUE_ALLOWED_WITH_DISCLAIMER, RECORDING_VALUE_ALLOWED_WITH_DISCLAIMER_INDIA,
+    EFS_SAFE_WORLD, RECORDING_FEATURE, RECORDING_VALUE_ALLOWED, RECORDING_VALUE_ALLOWED_WITH_DISCLAIMER_INDIA,
 };
 use std::collections::BTreeMap;
 

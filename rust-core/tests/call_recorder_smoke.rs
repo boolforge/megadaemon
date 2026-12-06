@@ -11,7 +11,6 @@
 //! real. El módulo tiene 11 tests propios; este arnés añade la comprobación
 //! de extremo a extremo con la forma exacta de la salida de `dumpsys audio`.
 
-use megadaemon_core::call_recorder;
 
 use megadaemon_core::call_recorder::{
     detect_active_call, detect_media_projection, detect_source, list_recordings, plan_capture,
@@ -115,5 +114,5 @@ fn la_sesion_se_puede_cerrar_y_serializar() {
 #[test]
 fn listar_grabaciones_devuelve_lista_vacia_si_no_hay_directorio() {
     let l = list_recordings("/data/local/tmp/no-existe-esta-ruta-xyz");
-    assert!(l.is_empty() || l.len() == 0);
+    assert!(l.is_empty() || l.is_empty());
 }

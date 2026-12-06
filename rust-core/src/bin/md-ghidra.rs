@@ -326,7 +326,7 @@ fn main() -> ExitCode {
             parse_anchors_tsv(&tsv)
                 .map(|a| serde_json::json!({ "ok": true, "count": a.len(), "anchors": a }))
         }
-        other => {
+        _other => {
             uso();
             return ExitCode::from(2);
         }

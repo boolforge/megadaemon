@@ -1,6 +1,6 @@
-//! The Rust lexer: what is CODE and what is TEXT.
+// ! The Rust lexer: what is CODE and what is TEXT.
 //!
-//! WHY (measured 2026-11-30)
+// ! WHY (measured 2026-11-30)
 //! -------------------------
 //! The meters of the `unsafe` directive counted the word `unsafe` in the
 //! WHOLE TEXT of the file: a comment like "// the `unsafe fn` is 0" counted
@@ -12,10 +12,10 @@
 //!
 //!     let url = "http://x"; Self::comprobar(url);   // <- Self::comprobar is gone
 //!
-//! That produces false NEGATIVES (real code that is not counted).  So this is
-//! a STATE MACHINE that walks the file and knows where everything is.
+// ! That produces false NEGATIVES (real code that is not counted).  So this is
+// ! a STATE MACHINE that walks the file and knows where everything is.
 //!
-//! WHAT IT UNDERSTANDS
+// ! WHAT IT UNDERSTANDS
 //! -------------------
 //! * line comments `// …` and block comments `/* … */` (NESTED, as in Rust);
 //! * normal strings `"…"` with escapes;
@@ -24,17 +24,17 @@
 //!   number of `#`; in a raw string the backslash is NOT an escape);
 //! * character literals `'a'`, `'\n'` versus LIFETIMES `'a`, `'static`.
 //!
-//! The result preserves the line breaks (comments and strings become
-//! spaces), so the LINE NUMBERS of the result are the ones of the original.
+// ! The result preserves the line breaks (comments and strings become
+// ! spaces), so the LINE NUMBERS of the result are the ones of the original.
 //!
 //! USED BY
 //! -------
 //! `unsafe_gate.rs`, `medir.rs` and the self-test of the gate: ONE
-//! definition of "what is code" for the whole repository.
+// ! definition of "what is code" for the whole repository.
 //!
 //! This module used to be `tools/lex_rust.py` (269 lines).
 
-/// Blanks every byte that is not a newline.
+// /Blanks every byte that is not a newline.
 fn enmascara(destino: &mut Vec<u8>, trozo: &[u8]) {
     for &b in trozo {
         destino.push(if b == b'\n' { b'\n' } else { b' ' });
@@ -94,11 +94,11 @@ fn prefijo_crudo(b: &[u8]) -> Option<(usize, usize)> {
     Some((i + 1, hashes))
 }
 
-/// The text of a Rust file without its comments and without the CONTENT of
+// / The text of a Rust file without its comments and without the CONTENT of
 /// its strings.
 ///
-/// The comments and the strings become SPACES (the line breaks are kept), so
-/// the positions and the line numbers do not change.
+// / The comments and the strings become SPACES (the line breaks are kept), so
+// / the positions and the line numbers do not change.
 pub fn sin_comentarios(texto: &str) -> String {
     let b = texto.as_bytes();
     let n = b.len();
@@ -206,7 +206,7 @@ pub fn sin_comentarios(texto: &str) -> String {
             continue;
         }
 
-        // ---- normal code ---------------------------------------------------
+        // ---- normal code ------------------------------------------------------------------
         let mut j = i;
         while j < n && !matches!(b[j], b'/' | b'"' | b'\'' | b'r') {
             j += 1;
@@ -275,10 +275,10 @@ pub fn sin_comentarios(texto: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// The brace balance of the CODE (without comments and without strings).
+// / The brace balance of the CODE (without comments and without strings).
 ///
-/// In a Rust file that compiles it has to be 0.  MEASURED (2026-11-30):
-/// 351/351 files of the repository comply with this scanner.
+// / In a Rust file that compiles it has to be 0. MEASURED (2026-11-30):
+// /351/351 files of the repository comply with this scanner.
 pub fn balance_llaves(texto: &str) -> i32 {
     let limpio = sin_comentarios(texto);
     let mut bal = 0i32;
@@ -293,7 +293,7 @@ pub fn balance_llaves(texto: &str) -> i32 {
 }
 
 /// Counts the occurrences of `aguja` that start a WORD (the character
-/// before is not a word character).
+// / before is not a word character).
 ///
 /// This is the Rust equivalent of the `\baguja\b` of the regular
 /// expressions: `unsafe` does not match inside `unsafe_fn`.
@@ -455,8 +455,8 @@ pub fn cuenta_macro(codigo: &str, nombre: &str) -> usize {
     c
 }
 
-/// Counts the macros WITH their bang: §panic!§, §todo!§, §unreachable!§…
-/// (the bang is part of the name in Rust: §panic§ alone is a variable).
+// / Counts the macros WITH their bang: §panic!§, §todo!§, §unreachable!§…
+// / (the bang is part of the name in Rust: §panic§ alone is a variable).
 pub fn cuenta_macro_bang(codigo: &str, nombre: &str) -> usize {
     let b = codigo.as_bytes();
     let mut c = 0usize;
@@ -475,15 +475,15 @@ pub fn cuenta_macro_bang(codigo: &str, nombre: &str) -> usize {
     c
 }
 
-/// The line number (1-based) of a byte offset.
+// / The line number (1-based) of a byte offset.
 pub fn linea_de(texto: &str, offset: usize) -> usize {
     texto[..offset.min(texto.len())].matches('\n').count() + 1
 }
 
-/// The self-test of the gate: a gate that always passes is a broken gate.
+// / The self-test of the gate: a gate that always passes is a broken gate.
 ///
-/// It proves that the scanner really sees the difference between code and
-/// text, and that the line numbers survive the cleaning.
+// / It proves that the scanner really sees the difference between code and
+// / text, and that the line numbers survive the cleaning.
 pub fn self_test() -> bool {
     // 1) A comment is not code.
     let t = "fn a() { /* unsafe { */ let x = 1; }";
@@ -529,11 +529,11 @@ pub fn self_test() -> bool {
     true
 }
 
-/// The CLI of the lexer: §md-gates lex [--check] [directorio…]§.
+// / The CLI of the lexer: §md-gates lex [--check] [directory…]§.
 ///
-/// It checks that the brace balance of the CODE of every file of Rust is 0
-/// (the hardest test of the scanner: if it gets a string wrong, the balance
-/// comes out crooked and it is seen).
+// / It checks that the brace balance of the CODE of every file of Rust is 0
+// / (the hardest test of the scanner: if it gets a string wrong, the balance
+// / comes out crooked and it is seen).
 pub fn cmd(args: &[String], raiz: &std::path::Path) -> std::process::ExitCode {
     let volcar = args.iter().any(|a| a == "--dump");
     let comprobar = args.iter().any(|a| a == "--check");
@@ -588,7 +588,7 @@ pub fn cmd(args: &[String], raiz: &std::path::Path) -> std::process::ExitCode {
     std::process::ExitCode::SUCCESS
 }
 
-/// Walks a directory looking for §.rs§ files.
+// / Walks a directory looking for §.rs§ files.
 fn recoge(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
     let Ok(entradas) = std::fs::read_dir(dir) else {
         return;

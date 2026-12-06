@@ -1,6 +1,6 @@
 //! The meters of `unsafe` and of the production risk, in Rust.
 //!
-//! WHAT THEY MEASURE
+// ! WHAT THEY MEASURE
 //! -----------------
 //!   * the blocks `unsafe {` per module (the number that has to go down),
 //!   * `unsafe fn` / `unsafe impl` (the ones that need a `# Safety`),
@@ -9,19 +9,19 @@
 //!   * `unwrap()`/`expect()`/`panic!` in PRODUCTION code,
 //!   * and whether the `unsafe` is CONFINED in the frontier module `sys.rs`.
 //!
-//! WHY
+// ! WHY
 //! ---
 //! The goal is "nativization at 100 % with the maximum quality".  That is not
-//! proven with a sentence: it is proven with a NUMBER before and a NUMBER
-//! after.  These meters give the numbers and they make sure that the
-//! improvement does not UNDO itself with the next commit.
+// ! proven with a sentence: it is proven with a NUMBER before and a NUMBER
+// ! after.  These meters give the numbers and they make sure that the
+// ! improvement does not UNDO itself with the next commit.
 //!
-//! MEASURED 2026-11-30 (SM-G998B / NAS): the starting point = 131 blocks
+// ! MEASURED 2026-11-30 (SM-G998B / NAS): the starting point = 131 blocks
 //! `unsafe {` in 22 files, 8 `transmute`, 7 `unsafe fn`/`unsafe impl`.
 //!
-//! NOTE: these meters count LINES (as the shell did), comments included: they
+// ! NOTE: these meters count LINES (as the shell did), comments included: they
 //! are INDICATIVE.  The GATE (`md-gates unsafe`) counts the real points and
-//! ignores the comments.
+// ! ignore the comments.
 //!
 //! These meters used to be `tools/medir-unsafe.sh` (175 lines),
 //! `tools/measure_unsafe.py` (109 lines) and `tools/measure_prod_risk.py`
@@ -33,17 +33,17 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-/// The code of the daemon.
+// / The code of the daemon.
 const CORE: &str = "rust-core/src";
 
-/// The frontier module.
+// /The frontier module.
 const FRONTERA: &str = "sys.rs";
 
-/// A pattern of the meter: the literal and whether the character before it
-/// has to be a word boundary.
+// / A pattern of the meter: the literal and whether the character before it
+// / has to be a word boundary.
 type Patron = (&'static str, bool);
 
-/// The lines that contain any of the patterns.
+// / The lines that contain any of the patterns.
 fn lineas_con(texto: &str, patrones: &[Patron]) -> usize {
     let mut n = 0usize;
     for linea in texto.lines() {
@@ -68,10 +68,10 @@ fn lineas_con(texto: &str, patrones: &[Patron]) -> usize {
     n
 }
 
-/// The files of Rust under a directory, sorted.
+// / The files of Rust under a directory, sorted.
 ///
-/// The order is the one of the PATHS (by components), like the Python did:
-/// it is the order that makes both meters comparable.
+// / The order is the one of the PATHS (by components), like the Python did:
+// / it is the order that makes both meters comparable.
 fn ficheros_rust(base: &Path) -> Vec<(PathBuf, String)> {
     let mut out = Vec::new();
     recoge(base, base, &mut out);
@@ -79,7 +79,7 @@ fn ficheros_rust(base: &Path) -> Vec<(PathBuf, String)> {
     out
 }
 
-/// Walks the tree reading the files.
+// / Walks the tree reading the files.
 fn recoge(base: &Path, dir: &Path, out: &mut Vec<(PathBuf, String)>) {
     let Ok(entradas) = fs::read_dir(dir) else {
         return;
@@ -178,7 +178,7 @@ pub fn cmd(args: &[String], raiz: &Path) -> ExitCode {
                 unsafe_fuera += n_unsafe;
             }
         }
-        // The transmute outside the frontier counts in EVERY file that is not
+        // The transmute outside the border counts in EVERY file that is not
         // the frontier module (the shell excluded it by name).
         if !rel.ends_with(FRONTERA) {
             transmute_fuera += n_transmute;
@@ -301,7 +301,7 @@ pub fn cmd(args: &[String], raiz: &Path) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// The value of an option.
+// / The value of an option.
 fn valor_de(args: &[String], opcion: &str) -> Option<String> {
     let mut i = 0usize;
     while i < args.len() {
@@ -469,7 +469,7 @@ pub fn cmd_riesgo(args: &[String], raiz: &Path) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// The lines that are TEST code.
+// / The lines that are TEST code.
 ///
 /// It covers `#[cfg(test)] mod … { }`, `#[cfg(test)] fn … { }` and the loose
 /// tests `#[test] fn … { }` / `#[tokio::test] async fn … { }`.

@@ -4,7 +4,7 @@
 
 ---
 
-## 1. Key Capabilities (v13.0 Zenith)
+# #1.Key Capabilities (v13.0 Zenith)
 
 - **100% Pure-Rust Web Cockpit (`127.0.0.1:3000`) & Mobile-First `ui-ux-pro` UI:** Obsidian Phoenix palette, zero structural emojis, WCAG AAA contrast, fixed bottom 4-tab thumb navigation (`SWARM`, `INSPECT`, `VRAM`, `SYSTEM`), and **unrestricted file uploads up to 100 MB** (`.7z`, `.exe`, `.dll`, `.apk`, `.dex`, `.elf`, `.so`, `.macho`, `.com`, `.md`, `.py`, `.rs`, `.bin`, `.iso`).
 - **Parasitic Multi-LLM Swarm (`src/providers.rs`):** Native Rust router supporting **MiniMax M2.7 / M2.7-highspeed / M2.5 / M2.5-highspeed**, **GitHub Models (Free via `gh` CLI)**, **Pollinations (Zero-Key)**, **OpenRouter `:free`**, **Groq Free**, **Cerebras Free**, **Google AI Studio Free**, **Mistral Free**, **Hybrid (Rust RE Tools + Cloud)**, and **Local SEERE v12 (Offline GBNF)**. API keys live strictly in gitignored `state/providers.json`.

@@ -220,7 +220,7 @@ fn cmd_inventory() -> Result<ExitCode, String> {
                 "{:<45} {:>12} {:>8} {:>12} {:>6}",
                 a.package,
                 a.data_bytes
-                    .map(|b| human_bytes(b))
+                    .map(human_bytes)
                     .unwrap_or_else(|| "-".to_string()),
                 a.file_count
                     .map(|n| n.to_string())

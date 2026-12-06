@@ -1,11 +1,11 @@
 //! SALUD DEL MÓVIL: `estado-movil.sh` + `verificar-movil.sh` en Rust.
 //!
-//! POR QUÉ EN RUST Y NO EN SHELL
+// ! WHY IN RUST AND NOT IN SHELL
 //! -----------------------------
 //! MEASURED: el shell de Android NO tiene `curl` ni `wget`.  Los scripts de
 //! estado tenían que traer `toybox wget` o resignarse a no mirar `/health`.
 //! Aquí el chequeo HTTP va con sockets POSIX: sin `curl`, sin `wget`, sin
-//! binario externo.
+// ! external binary.
 //!
 //! MEASURED: el `tunnel.log` puede traer `api.trycloudflare.com`, que NO es
 //! un túnel (es la API de Cloudflare).  Aquí se filtra en código.
@@ -66,9 +66,9 @@ pub fn leer_tunel(cfg: &Config) -> String {
         let u = format!("{pre}/tunnel.url");
         if let Some(b) = util::leer(&u) {
             let b = util::trim(&b).to_string();
-            // MEASURED (2026-12-01, móvil del jefe): el fichero llegó a valer
+            // MEASURED (2026-12-01, boss's mobile): the file became valid
             // "https://api.trycloudflare.com" (la API de Cloudflare, NO un
-            // túnel) y el forense lo daba por bueno.
+            // tunnel) and the coroner considered it okay.
             if !b.is_empty() && util::url_tunel_valida(&b) {
                 return b.chars().take(400).collect();
             }
@@ -78,7 +78,7 @@ pub fn leer_tunel(cfg: &Config) -> String {
 }
 
 /// Los procesos de MegaDaemon, leídos de `/proc` (sin `pgrep`: `pgrep` no
-/// existe en todos los Android).
+// / exists on all Androids).
 ///
 /// El texto es `"<pid> <argv0>"` por línea (como el C).  MEASURED: el C
 /// leía el `cmdline` CRUDO y lo imprimía con `%.400s`, que corta en el
@@ -113,11 +113,11 @@ pub fn procesos_megadaemon() -> String {
 
 /// Cuántos procesos vivos hay cuyo `argv[0]` contiene `patron`.
 ///
-/// MEASURED (2026-11-30, móvil): el mddoctor relanzaba el supervisor
-/// INCONDICIONALMENTE ⇒ con uno ya vivo quedaban DOS, el segundo no podía
-/// coger el puerto del daemon (EADDRINUSE) y el móvil se quedaba SIN
-/// daemon (el verificador: "supervisor: 2 procesos" y "daemon: NINGUN
-/// proceso").  Antes de relanzar hay que preguntar si ya hay uno.
+// / MEASURED (2026-11-30, mobile): mddoctor relaunched the supervisor
+// / UNCONDITIONALLY ⇒ with one already alive there were TWO left, the second could not
+// / catch the daemon port (EADDRINUSE) and the mobile was left WITHOUT
+// /daemon (the checker: "supervisor: 2 processes" and "daemon: NONE
+// / process"). Before relaunching you have to ask if there is already one.
 pub fn vivos_con(patron: &str) -> usize {
     let self_pid = sys::getpid();
     let mut n = 0usize;
@@ -137,11 +137,11 @@ pub fn vivos_con(patron: &str) -> usize {
 /// Termina los procesos cuyo `argv[0]` contiene `patron`.
 ///
 /// `SIGTERM` primero y `SIGKILL` si hace falta.  Devuelve cuántos ha
-/// terminado.
+// / finished.
 ///
-/// CERO FORKS: se recorren los PIDs y se mandan señales; no se lanza
-/// ningún proceso hijo (el bug que tumbó el móvil el 2026-11-30 era
-/// justamente forquear en el barrido).
+// / ZERO FORKS: the PIDs are cycled and signals are sent; does not launch
+// / no child process (the bug that brought down the mobile on 11-30-2026 was
+// / just forge in the sweep).
 pub fn matar(patron: &str, espera_ms: i32) -> i32 {
     let self_pid = sys::getpid();
     let mut pids: Vec<i32> = Vec::new();
@@ -183,8 +183,8 @@ pub fn nanosleep(ms: i32) {
 /// Las últimas `n` líneas de un fichero.
 ///
 /// El C usaba una ventana estática de 16 líneas × 256 bytes (sin `malloc`);
-/// aquí se lee el fichero y se cogen las últimas líneas, con el mismo tope
-/// de 16 líneas y 255 bytes por línea.
+// / here the file is read and the last lines are taken, with the same stop
+// / 16 lines and 255 bytes per line.
 pub fn tail_file(path: &str, n: usize) -> String {
     let mut out = String::new();
     if n == 0 {
@@ -209,7 +209,7 @@ pub fn tail_file(path: &str, n: usize) -> String {
     out
 }
 
-/// El binario en servicio: es un ELF válido y de qué arquitectura.
+// / The binary in service: is it a valid ELF and what architecture.
 pub fn elf_info(path: &str) -> String {
     let Some(h) = util::leer_acotado(path, 20) else {
         return "no se puede leer".to_string();
@@ -234,7 +234,7 @@ pub fn elf_info(path: &str) -> String {
     format!("ELF {clase} {arch}")
 }
 
-/// El binario en servicio (el primero que exista).
+// / The binary in service (the first one that exists).
 pub fn binario_en_servicio(cfg: &Config) -> Option<String> {
     let candidatos = [
         format!("{}/megadaemon-core", cfg.prefijo),
@@ -247,7 +247,7 @@ pub fn binario_en_servicio(cfg: &Config) -> Option<String> {
 ///
 /// `espera` son segundos de espera por `/health` (el bucle de espera de
 /// `verificar-movil.sh`, contra el ORIGEN local: la parte que funciona
-/// sin TLS).
+// / without TLS).
 pub fn salud(cfg: &Config, informe: &mut Informe, espera: i32) {
     let url = leer_tunel(cfg);
     if !url.is_empty() {
@@ -261,8 +261,8 @@ pub fn salud(cfg: &Config, informe: &mut Informe, espera: i32) {
         );
     }
 
-    // ¿El túnel está vivo?  DNS + TCP, sin curl.  Esto dice SI el corte
-    // está en el DNS, en el túnel o más abajo.
+    // Is the tunnel alive?  DNS + TCP, without curl.  This says YES the cut
+    // it is in the DNS, in the tunnel or further down.
     if !url.is_empty() {
         let host = net::url_host(&url);
         let r = net::tcp_puerto(&host, 443, 3000);
@@ -413,13 +413,13 @@ pub fn salud(cfg: &Config, informe: &mut Informe, espera: i32) {
     }
 }
 
-/// El cuerpo del buffer HTTP como texto.
+// /The body of the HTTP buffer as text.
 fn cuerpo_de(buf: &[u8]) -> String {
     let fin = buf.iter().position(|c| *c == 0).unwrap_or(buf.len());
     String::from_utf8_lossy(&buf[..fin]).into_owned()
 }
 
-/// Texto extra del modo salud (sólo modo texto): las colas de log.
+// / Health mode extra text (text mode only): log queues.
 pub fn salud_tails(cfg: &Config) -> String {
     let mut s = String::new();
     let autolog = format!("{}/state/auto_update.log", cfg.prefijo);
@@ -438,11 +438,11 @@ pub fn salud_tails(cfg: &Config) -> String {
     s
 }
 
-/// EL AUTOTEST: el propio diagnóstico se prueba a sí mismo.
+// / THE SELF-TEST: the diagnosis itself tests itself.
 ///
-/// Comprueba que responden las sondas que usa este binario.
-/// Las sondas del autotest (públicas: el banco las usa para saber cuántas
-/// DEBERÍAN fallar en una plataforma que no tiene esa sonda).
+// / Check that the probes used by this binary respond.
+// / The self-test probes (public: the bank uses them to know how many
+// / SHOULD fail on a platform that doesn't have that probe).
 pub const SONDAS: [(&str, &str); 10] = [
         ("meminfo", "/proc/meminfo"),
         ("loadavg", "/proc/loadavg"),
@@ -463,11 +463,11 @@ pub fn autotest() -> (usize, usize, usize) {
     let mut fallos = 0usize;
     for (_n, r) in sondas.iter() {
         total += 1;
-        // MEASURED: el C abría los DIRECTORIOS (/sys/class/thermal,
-        // /sys/class/net, /sys/class/power_supply) con open+read; en un
+        // MEASURED: C opened DIRECTORIES (/sys/class/thermal,
+        // /sys/class/net, /sys/class/power_supply) with open+read; in a
         // directorio `read` falla con EISDIR => declaraba 3 sondas
-        // "rotas" SIEMPRE en un móvil real.  Un directorio EXISTE; lo que
-        // tiene que poder leerse es un FICHERO.
+        // ALWAYS "broken" on a real mobile.  A directory EXISTS; which
+        // It has to be readable, it is a FILE.
         let bien = if crate::sys::es_dir(r) {
             true
         } else {

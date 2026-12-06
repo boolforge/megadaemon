@@ -2,13 +2,13 @@ name: canal
 
 # ¿DÓNDE ESTÁ EL MÓVIL?
 #
-# MEASURED (2026-11-26): el "quick tunnel" del móvil regenera el hostname cada
-# vez que cloudflared se relanza y el sandbox se queda CIEGO: el hostname
-# viejo ya no resuelve y el relay canónico (mdtmfnc.duckdns.org) puede estar
-# caído o filtrado desde la red del sandbox.
+# MEASURED (2026-11-26): the mobile's "quick tunnel" regenerates the hostname every
+# time cloudflared relaunches and the sandbox goes BLIND: the hostname
+# old no longer resolves and the canonical relay (mdtmfnc.duckdns.org) may be
+# dropped or leaked from the sandbox network.
 #
-# Este workflow sondea el canal DESDE UNA RED SIN FILTROS (el runner) y
-# dice cuál de las fuentes responde y cuál es la URL VIVA:
+# This workflow polls the channel FROM AN UNFILTERED NETWORK (the runner) and
+# it says which of the sources responds and which is the LIVE URL:
 #
 #   1. el relay canónico (https://mdtmfnc.duckdns.org/channel.json),
 #   2. la API de Contents del repo (NO el `raw`, que cachea en CDN),
@@ -18,7 +18,7 @@ name: canal
 on:
   workflow_dispatch:
   schedule:
-    # cada 20 min: el watchdog del móvil puede haber cambiado el túnel
+    # every 20 min: the mobile watchdog may have changed the tunnel
     - cron: "*/20 * * * *"
 
 jobs:
@@ -34,8 +34,8 @@ jobs:
         run: |
           # `set -u` (variables definidas) pero NO `set -e`: el runner usa
           # `bash -e` y un `head` sobre un fichero inexistente abortaba el
-          # paso entero (medido 2026-11-26: el sondeo moría en el primer
-          # HTTP 000 y no llegaba a decir nada más).
+          # entire step (measured 2026-11-26: the probe died in the first
+          # HTTP 000 and didn't say anything else).
           set -u
           set +e
           echo "### 1) RELAY (canónico)"

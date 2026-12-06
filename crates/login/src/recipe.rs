@@ -1,125 +1,125 @@
-//! The RECIPES: what to do in each app, as DATA.
+// ! The RECIPES: what to do in each app, as DATA.
 //!
-//! A recipe is a list of steps and a step is a selector.  The recipes do not
+// ! A recipe is a list of steps and a step is a selector.  The recipes do not
 //! contain code: they are a JSON document (`data/recetas.json`) that is
-//! embedded in the binary and read at startup.
+// ! embedded in the binary and read at startup.
 //!
-//! WHY DATA AND NOT CODE: the texts of the buttons change with the version
-//! of the app and with the language of the phone.  When that happens the
-//! answer is to edit the JSON, not to edit the driver and to rebuild it.
+// ! WHY DATA AND NOT CODE: the texts of the buttons change with the version
+// ! of the app and with the language of the phone.  When that happens the
+// ! answer is to edit the JSON, not to edit the driver and to rebuild it.
 
 use crate::error::Error;
 use crate::json::Value;
 use crate::selector::Selector;
 
-/// The recipes of the apps, as they travel inside the binary.
+// / The recipes of the apps, as they travel inside the binary.
 pub const RECIPES_JSON: &str = include_str!("../data/recetas.json");
 
-/// The recipe of one app.
+// / The recipe of one app.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Recipe {
     /// The key of the app (`gemini`, `chatgpt`, ...).
     pub app: String,
-    /// The name of the app, for the report.
+    // / The name of the app, for the report.
     pub label: String,
-    /// The package of the app on Android (it may be empty: it is NOT
+    // / The package of the app on Android (it may be empty: it is NOT
     /// VERIFIED).
     pub package: String,
-    /// Was the package MEASURED on the phone?
+    // / Was the package MEASURED on the phone?
     ///
-    /// MEASURED (2026-12-04, lane login): the package of six of the seven
+    // / MEASURED (2026-12-04, lane login): the package of six of the seven
     /// apps answers to `pm path` on the phone.  The package of Manus is
-    /// still empty: the app is not installed.
+    // / still empty: the app is not installed.
     pub package_verified: bool,
-    /// Is the recipe VERIFIED against the real screen of the phone?
+    // / Is the recipe VERIFIED against the real screen of the phone?
     ///
     /// It is `false` for every recipe until it runs on the phone: the
-    /// texts and the selectors are the ones the documentation suggests, not
-    /// the ones that were measured.
+    // /texts and the selectors are the ones the documentation suggests, not
+    // / the ones that were measured.
     pub verified: bool,
-    /// What is known about the recipe (and what is NOT).
+    // / What is known about the recipe (and what is NOT).
     pub note: String,
-    /// The steps, in order.
+    // / The steps, in order.
     pub steps: Vec<Step>,
 }
 
 /// A step of a recipe.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Step {
-    /// Open the app.
+    // /Open the app.
     Launch,
-    /// Take a screenshot (the evidence of the step).
+    // / Take a screenshot (the evidence of the step).
     Screenshot {
-        /// The name of the file, without the extension.
+        // / The name of the file, without the extension.
         name: String,
-        /// What the screenshot shows.
+        // / What the screenshot shows.
         note: String,
     },
-    /// Tap the node that matches the selector.
+    // / Tap the node that matches the selector.
     Tap {
-        /// The node to tap.
+        // / The node to tap.
         selector: Selector,
-        /// Why this step is here.
+        // / Why this step is here.
         note: String,
     },
-    /// Tap the node if it is there (and go on if it is not).
+    // / Tap the node if it is there (and go on if it is not).
     TapIfThere {
-        /// The node to tap.
+        // / The node to tap.
         selector: Selector,
-        /// Why this step is here.
+        // / Why this step is here.
         note: String,
     },
-    /// Write a value in the node that matches the selector.
+    // / Write a value in the node that matches the selector.
     Write {
-        /// The field to write in.
+        // / The field to write in.
         selector: Selector,
-        /// The value to write.
+        // / The value to write.
         value: String,
-        /// Why this step is here.
+        // / Why this step is here.
         note: String,
     },
-    /// Send a key event.
+    // /Send a key event.
     Key {
         /// The key code (`KEYCODE_ENTER`).
         code: String,
-        /// Why this step is here.
+        // / Why this step is here.
         note: String,
     },
-    /// Wait until a node matches the selector (and fail if it never does).
+    // / Wait until a node matches the selector (and fail if it never does).
     Wait {
-        /// The node to wait for.
+        // / The node to wait for.
         selector: Selector,
-        /// How long to wait, in milliseconds.
+        // / How long to wait, in milliseconds.
         timeout_ms: u64,
-        /// Why this step is here.
+        // / Why this step is here.
         note: String,
     },
-    /// Wait until a node matches the selector, but go on if it never does.
+    // / Wait until a node matches the selector, but go on if it never does.
     WaitIfThere {
-        /// The node to wait for.
+        // / The node to wait for.
         selector: Selector,
-        /// How long to wait, in milliseconds.
+        // / How long to wait, in milliseconds.
         timeout_ms: u64,
-        /// Why this step is here.
+        // / Why this step is here.
         note: String,
     },
-    /// Wait a fixed time (the screen of the app needs to settle).
+    // / Wait a fixed time (the screen of the app needs to settle).
     Sleep {
-        /// How long to wait, in milliseconds.
+        // / How long to wait, in milliseconds.
         ms: u64,
-        /// Why this step is here.
+        // / Why this step is here.
         note: String,
     },
-    /// Harvest the session of the apps (the cookies of the WebView, the
-    /// tokens of the apps).
+    // / Harvest the session of the apps (the cookies of the WebView, the
+    // / tokens of the apps).
     Harvest {
-        /// Why this step is here.
+        // / Why this step is here.
         note: String,
     },
 }
 
 impl Step {
-    /// The name of the type of the step (as it is written in the JSON).
+    // / The name of the type of the step (as it is written in the JSON).
     pub fn kind(&self) -> &'static str {
         match self {
             Step::Launch => "launch",
@@ -135,7 +135,7 @@ impl Step {
         }
     }
 
-    /// A short description of the step, for the log.
+    // / A short description of the step, for the log.
     pub fn description(&self) -> String {
         match self {
             Step::Launch => "open the app".to_string(),
@@ -161,7 +161,7 @@ impl Step {
 }
 
 impl Recipe {
-    /// The recipe of an app.
+    // / The recipe of an app.
     pub fn for_app<'a>(recipes: &'a [Recipe], app: &str) -> Option<&'a Recipe> {
         let app = app.trim().to_ascii_lowercase();
         recipes
@@ -170,7 +170,7 @@ impl Recipe {
     }
 }
 
-/// Reads the recipes of the JSON document.
+// / Reads the recipes of the JSON document.
 pub fn load_recipes(document: &str) -> Result<Vec<Recipe>, Error> {
     let value = crate::json::parse(document).map_err(Error::Recipe)?;
     let Some(list) = value.get("recipes").and_then(|v| v.as_array()) else {
@@ -188,12 +188,12 @@ pub fn load_recipes(document: &str) -> Result<Vec<Recipe>, Error> {
     Ok(out)
 }
 
-/// The recipes that travel inside the binary.
+// / The recipes that travel inside the binary.
 pub fn builtin_recipes() -> Result<Vec<Recipe>, Error> {
     load_recipes(RECIPES_JSON)
 }
 
-/// Reads one recipe.
+// / Reads one recipe.
 fn read_recipe(value: &Value) -> Result<Recipe, Error> {
     let app = text(value, "app").ok_or_else(|| {
         Error::Recipe("a recipe without an \"app\"".to_string())
@@ -228,7 +228,7 @@ fn read_recipe(value: &Value) -> Result<Recipe, Error> {
     })
 }
 
-/// Reads one step.
+// / Reads one step.
 fn read_step(value: &Value, app: &str) -> Result<Step, Error> {
     let kind = text(value, "type")
         .ok_or_else(|| Error::Recipe(format!("a step of {} without a \"type\"", app)))?;
@@ -282,7 +282,7 @@ fn read_step(value: &Value, app: &str) -> Result<Step, Error> {
     }
 }
 
-/// The timeout of a step, in milliseconds.
+// / The timeout of a step, in milliseconds.
 fn timeout(value: &Value) -> u64 {
     value
         .get("timeout_ms")
@@ -325,7 +325,7 @@ fn read_selector(value: &Value, app: &str) -> Result<Selector, Error> {
     })
 }
 
-/// A list of strings, accepting the plural key and the singular one.
+// / A list of strings, accepting the plural key and the singular one.
 fn string_list(value: &Value, plural: &str, singular: &str) -> Vec<String> {
     let mut out = Vec::new();
     if let Some(v) = value.get(plural) {
@@ -338,7 +338,7 @@ fn string_list(value: &Value, plural: &str, singular: &str) -> Vec<String> {
     out
 }
 
-/// A string of the document.
+// / A string of the document.
 fn text(value: &Value, key: &str) -> Option<String> {
     value
         .get(key)

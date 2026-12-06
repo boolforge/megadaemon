@@ -2,39 +2,39 @@
 //!
 //! QUÉ ES
 //! ------
-//! Un binario diminuto y **autónomo** que:
-//!   1. RECOGE el estado real del sistema y del daemon (batería, térmica,
-//!      memoria, disco, red, procesos, estado de MegaDaemon, logs).
-//!   2. CLASIFICA cada hallazgo (OK / AVISO / CRITICO) con el motivo.
-//!   3. Propone (o aplica) una RECUPERACIÓN segura y concreta.
+// ! A tiny, **self-contained** binary that:
+// !   1. COLLECT the real state of the system and the daemon (battery, thermal,
+// !      memory, disk, network, processes, MegaDaemon state, logs).
+// !   2. CLASSIFY each finding (OK / NOTICE / CRITICAL) with the reason.
+// !   3. Proposes (or applies) a safe and concrete RECOVERY.
 //!
 //! POR QUÉ EXISTE (y por qué NO depende de `rust-core`)
 //! ---------------------------------------------------
-//! Este binario diagnostica al daemon **CUANDO EL DAEMON ESTÁ ROTO**: si
-//! dependiera del crate de 242 módulos (160 MB de binario) no se podría ni
-//! compilar en el móvil ni arrancar cuando el daemon no funciona, que es
-//! justo cuando hace falta.  Su razón de existir es ser autónomo.
+// ! This binary diagnoses the daemon **WHEN THE DAEMON IS BROKEN**: yes
+// ! If it depended on the crate of 242 modules (160 MB of binary), it could not even be
+// ! compile on mobile or boot when the daemon doesn't work, which is
+// ! just when it's needed.  Its reason for existing is to be autonomous.
 //!
 //! POR QUÉ ES `no_std`
 //! -------------------
-//! MEASURED (2026-11-30, este repo):
+// ! MEASURED (2026-11-30, this repo):
 //!   * con `std` (opt-level=z, LTO, panic=abort, strip): **281.928 B**
 //!   * con `no_std` + `alloc` (los mismos flags):          **  5.464 B**
 //!   * el gate del CI es de 100 KB (102.400 B) ⇒ con `std` NO CABE.
 //!
-//! CÓMO SE USA
+// ! HOW TO USE
 //! -----------
 //! ```text
-//!   mddoctor scan            # sólo recoge y lista los hechos
-//!   mddoctor doctor          # recoge + clasifica + dice qué está mal
-//!   mddoctor doctor --json   # lo mismo, en JSON (para otros programas)
-//!   mddoctor recover         # aplica la recuperación SEGURA
-//!   mddoctor recover --apply --yes
+// !   mddoctor scan # only collects and lists the facts
+// !   mddoctor doctor # collect + classify + tell what's wrong
+// !   mddoctor doctor --json # the same, in JSON (for other programs)
+// !   mddoctor recover # applies SECURE recovery
+// !   mddoctor recover --apply --yes
 //! ```
 //!
-//! CÓDIGOS DE SALIDA
+// ! EXIT CODES
 //! -----------------
-//!   0 = todo OK · 1 = hay avisos · 2 = hay hallazgos críticos · 3 = error de uso
+// !   0 = all OK · 1 = there are warnings · 2 = there are critical findings · 3 = usage error
 
 #![cfg_attr(not(test), no_std)]
 // `unsafe_op_in_unsafe_fn` OBLIGADO: dentro de un `unsafe fn` hay que
@@ -64,7 +64,7 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests;
 
 pub use config::Config;
@@ -76,17 +76,17 @@ pub const VERSION: &str = "1.2.0";
 /// El esquema del JSON (el del C: `MDDOCTOR_SCHEMA`).
 pub const SCHEMA: &str = "megadaemon.doctor/1";
 
-/// El nombre del binario (para los mensajes).
+// /The name of the binary (for messages).
 pub const NOMBRE: &str = "mddoctor";
 
 // ---------------------------------------------------------------------------
-// LOS TRES INFORMES
+// THE THREE REPORTS
 // ---------------------------------------------------------------------------
 
 /// Recoge los hechos y los clasifica (el `clasificar` del C).
 ///
-/// El ORDEN de los hallazgos es parte del contrato (así los comparaba el
-/// banco de pruebas y la Web UI).
+// / The ORDER of the findings is part of the contract (this is how the
+// / testbench and Web UI).
 pub fn clasificar(cfg: &Config) -> Informe {
     let mut informe = Informe::nuevo();
     entorno::permisos(&mut informe, &cfg.state_dir);
@@ -188,13 +188,13 @@ pub fn salud_informe(cfg: &Config, espera: i32) -> Informe {
 
 /// La huella de memoria del propio binario (`VmHWM` = pico de RSS).
 ///
-/// Se publica en el JSON para que el consumidor vea el coste real.
+// / It is published in the JSON so that the consumer can see the real cost.
 pub fn memoria_kb() -> i64 {
     let b = entorno::status_txt("VmHWM");
     util::primer_entero_texto(&b).unwrap_or(0)
 }
 
-/// El AUTOTEST: el propio diagnóstico se prueba a sí mismo.
+// / The SELF-TEST: the diagnosis itself tests itself.
 ///
 /// Devuelve `(ok, total, fallos)`.
 pub fn selftest() -> (usize, usize, usize) {
@@ -205,16 +205,16 @@ pub fn selftest() -> (usize, usize, usize) {
 // EL CLI
 // ---------------------------------------------------------------------------
 
-/// El resultado del parseo de los argumentos.
+// / The result of parsing the arguments.
 #[derive(Debug, Clone, Default)]
 pub struct Opciones {
-    /// El modo pedido.
+    // / The requested mode.
     pub modo: String,
-    /// ¿Salida en JSON?
+    // / Output in JSON?
     pub json: bool,
-    /// ¿Aplicar los cambios?
+    // / Apply the changes?
     pub aplicar: bool,
-    /// ¿Ejecutar también el autotest al final?
+    // / Also run the self-test at the end?
     pub todo: bool,
     /// Segundos de espera por `/health`.
     pub espera: i32,
@@ -259,7 +259,7 @@ pub fn parsear(argv: &[String]) -> Option<Opciones> {
     Some(o)
 }
 
-/// El CLI completo: devuelve el código de salida.
+// / The full CLI: returns the exit code.
 ///
 /// `argv[0]` es el nombre del programa (como en el C).
 pub fn main(argv: &[String]) -> i32 {
@@ -318,10 +318,10 @@ pub fn main(argv: &[String]) -> i32 {
             salud::salud(&cfg, &mut informe, o.espera);
             // MEASURED (2026-12-01): `todo` era de SÓLO LECTURA.  Con
             // `--apply` ahora es EL comando único que hace lo que pedia el
-            // jefe: "reparar y recuperar y auditar el sistema y todo a la
+            // boss: "repair and recover and audit the system and everything at the
             // vez, diagnostics maximo" => repara lo reparable, ejecuta el
-            // plan de recuperacion y RE-AUDITA (el informe final es el
-            // estado de DESPUES, que es el que importa).
+            // recovery plan and RE-AUDIT (the final report is the
+            // AFTER state, which is what matters).
             if o.aplicar {
                 let mut acc = String::new();
                 reparacion::reparar(&cfg, true, &mut acc);
@@ -360,7 +360,7 @@ pub fn main(argv: &[String]) -> i32 {
     informe.peor.codigo()
 }
 
-/// Imprime el informe (JSON o tabla).
+// / Print the report (JSON or table).
 pub fn imprimir(informe: &Informe, json: bool) {
     if json {
         let host = util::hostname();

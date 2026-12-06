@@ -1,24 +1,24 @@
-//! The TYPE bank of the frontier (without cargo, without linking).
+// ! The TYPE bank of the frontier (without charge, without linking).
 //!
-//! WHAT IT IS
+// ! WHAT IT IS
 //! ----------
-//! A static check of TYPES: it compiles REAL files of the repository with
+// ! A static check of TYPES: it compiles REAL files of the repository with
 //! `rustc --emit=metadata` (no `cargo`, no linking, not the 3 GB of the
 //! crate).
 //!
-//! WHY IT EXISTS
+// ! WHY IT EXISTS
 //! -------------
 //! `tools/verificar-commit.sh` checks the FORMAT and the GEOMETRY of the
 //! modules, but NOT the types: a type error (a `transmute` with the wrong
 //! type, a `libc::WALL` that does not exist, a signature that no longer
-//! fits) is only seen by the compiler of the whole crate, which takes
-//! 10-15 min and kills the process with OOM.
+// ! fits) is only seen by the compiler of the whole crate, which takes
+// ! 10-15 min and kills the process with OOM.
 //!
 //! MEASURED (2026-11-30): this bank caught 3 errors that `main` had
 //! (`libc::ptrace` with `c_int` where glibc wants `c_uint`, `libc::WALL` that
 //! does not exist in libc 0.2.191, and a `clasificar`/`clasificar` of mine).
 //!
-//! THERE ARE TWO BANKS
+// ! THERE ARE TWO BANKS
 //! -------------------
 //! 1. `tools/banco-tipos/banco.rs`: it replicates the API of
 //!    `rust-core/src/sys.rs` and compiles `sys/proc.rs` + `sys/ficheros.rs`
@@ -26,13 +26,13 @@
 //! 2. (generated in a temporary tree) it compiles the REAL `rust-core/src/sys.rs`
 //!    —with its `sys/` submodules— and the REAL `rust-core/src/inject.rs`.
 //!
-//! The second one uses STUBS for the external dependencies that are not
+// ! The second one uses STUBS for the external dependencies that are not
 //! compiled here (`libloading`, `serde`): only TYPES are checked, nothing
 //! runs.
 //!
 //! It needs a `.rlib` of `libc` already compiled (any `cargo` of the
-//! repository produces one).  If it does not find it, it does NOT fail: it
-//! warns and exits 0 (the CI is the real validator; this is the quick filet).
+// ! repository produces one).  If it does not find it, it does NOT fail: it
+// ! warns and exits 0 (the CI is the real validator; this is the quick filet).
 //!
 //! This module used to be `tools/banco-tipos.py` (173 lines) + its shell
 //! wrapper `tools/banco-tipos.sh` (16 lines).
@@ -41,7 +41,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-/// The directory of the stubs.
+// /The directory of the stubs.
 const BANCO: &str = "tools/banco-tipos";
 
 /// The `.rlib` of libc already compiled.
@@ -115,14 +115,14 @@ fn rustc(args: &[String]) -> (bool, String) {
     }
 }
 
-/// A temporary directory of this process.
+// / A temporary directory of this process.
 fn tmp_dir() -> PathBuf {
     let base = std::env::temp_dir().join(format!("md-tipos-{}", std::process::id()));
     let _ = fs::create_dir_all(&base);
     base
 }
 
-/// The gate.
+// / The gate.
 pub fn cmd(_args: &[String], raiz: &Path) -> ExitCode {
     let Some(rlib) = rlib_libc(raiz) else {
         println!("banco-tipos: no hay rlib de libc; se omite (el CI valida de verdad)");

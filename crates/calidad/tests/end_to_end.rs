@@ -1,15 +1,15 @@
-//! The end-to-end test of the binary: a FAKE cargo and a FAKE gates binary.
+// ! The end-to-end test of the binary: a FAKE charge and a FAKE gates binary.
 //!
-//! WHY A FAKE
+// ! WHY A FAKE
 //! ----------
 //! `cargo check` of `rust-core` dies of OOM in a box of 3 GB, so the
-//! suite of the daemon cannot be run here (the CI is the only compiler of
-//! the big crate).  With a fake cargo the WHOLE verdict can be checked in
-//! seconds and without the network: the red that is known, the red that is
-//! unexpected, the compilation error without a binary and the gate that
+// ! suite of the daemon cannot be run here (the CI is the only compiler of
+// ! the big crate).  With a fake charge the WHOLE verdict can be checked in
+// ! seconds and without the network: the red that is known, the red that is
+// ! unexpected, the compilation error without a binary and the gate that
 //! fails.
 //!
-//! It also proves the promise of the crate: the binary works on a checkout
+// ! It also proves the promise of the crate: the binary works on a checkout
 //! where `rust-core` has NEVER been compiled (the fake repository has an
 //! empty `rust-core/`).
 
@@ -18,8 +18,8 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::Command;
 
-/// A fake repository: the files the binary reads, a fake cargo and a fake
-/// binary of the gates.
+// / A fake repository: the files the binary reads, a fake charge and a fake
+// /binary of the gates.
 struct Repo {
     dir: PathBuf,
 }
@@ -61,7 +61,7 @@ impl Repo {
         Repo { dir }
     }
 
-    /// Writes the fake cargo.
+    // / Writes the fake charge.
     fn cargo_falso(&self) {
         let bin = self.dir.join("bin");
         fs::create_dir_all(&bin).unwrap();
@@ -106,7 +106,7 @@ exit 0
     }
 }
 
-/// The environment of the fakes: the defaults of the scripts.
+// / The environment of the fakes: the defaults of the scripts.
 fn entorno(repo: &Repo, modo: &str) -> Vec<(String, String)> {
     vec![
         (
@@ -128,7 +128,7 @@ fn entorno(repo: &Repo, modo: &str) -> Vec<(String, String)> {
     ]
 }
 
-/// Runs the binary and returns its exit code and everything it printed.
+// / Runs the binary and returns its exit code and everything is printed.
 fn correr(repo: &Repo, modo: &str, extra: &[&str]) -> (i32, String) {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_md-calidad"));
     cmd.args(extra);
@@ -141,7 +141,7 @@ fn correr(repo: &Repo, modo: &str, extra: &[&str]) -> (i32, String) {
     (salida.status.code().unwrap_or(-1), texto)
 }
 
-/// Runs the binary with some variables of the fakes changed.
+// / Runs the binary with some variables of the fakes changed.
 fn correr_con(repo: &Repo, modo: &str, extra: &[&str], cambios: &[(&str, &str)]) -> (i32, String) {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_md-calidad"));
     cmd.args(extra);
@@ -157,7 +157,7 @@ fn correr_con(repo: &Repo, modo: &str, extra: &[&str], cambios: &[(&str, &str)])
     (salida.status.code().unwrap_or(-1), texto)
 }
 
-#[test]
+# [test]
 fn todo_en_verde_pasa() {
     let repo = Repo::nuevo("verde");
     repo.cargo_falso();
@@ -199,7 +199,7 @@ fn todo_en_verde_pasa() {
     }
 }
 
-#[test]
+# [test]
 fn un_rojo_conocido_no_bloquea() {
     let repo = Repo::nuevo("conocido");
     repo.cargo_falso();
@@ -214,7 +214,7 @@ fn un_rojo_conocido_no_bloquea() {
     assert!(texto.contains("QUALITY: PASS"), "{}", texto);
 }
 
-#[test]
+# [test]
 fn un_rojo_inesperado_bloquea_y_nombra_el_binario() {
     let repo = Repo::nuevo("inesperado");
     repo.cargo_falso();
@@ -227,7 +227,7 @@ fn un_rojo_inesperado_bloquea_y_nombra_el_binario() {
     assert!(texto.contains("the output of malo"), "{}", texto);
 }
 
-#[test]
+# [test]
 fn un_error_de_compilacion_sin_binario_se_publica() {
     let repo = Repo::nuevo("compilacion");
     repo.cargo_falso();
@@ -242,7 +242,7 @@ fn un_error_de_compilacion_sin_binario_se_publica() {
     assert!(texto.contains("QUALITY: FAIL"), "{}", texto);
 }
 
-#[test]
+# [test]
 fn el_formato_y_el_clippy_avisan_pero_no_bloquean() {
     let repo = Repo::nuevo("avisos");
     repo.cargo_falso();
@@ -257,7 +257,7 @@ fn el_formato_y_el_clippy_avisan_pero_no_bloquean() {
     assert!(texto.contains("QUALITY: PASS"), "{}", texto);
 }
 
-#[test]
+# [test]
 fn un_gate_que_falla_bloquea() {
     let repo = Repo::nuevo("gate");
     repo.cargo_falso();
@@ -266,7 +266,7 @@ fn un_gate_que_falla_bloquea() {
     assert!(texto.contains("QUALITY: FAIL"), "{}", texto);
 }
 
-#[test]
+# [test]
 fn la_suite_sola_es_el_mismo_veredicto() {
     let repo = Repo::nuevo("suite");
     repo.cargo_falso();
@@ -278,7 +278,7 @@ fn la_suite_sola_es_el_mismo_veredicto() {
     assert!(texto.contains("the whole suite is GREEN"), "{}", texto);
 }
 
-#[test]
+# [test]
 fn los_pasos_se_imprimen_sin_ejecutar_nada() {
     let repo = Repo::nuevo("pasos");
     let (codigo, texto) = correr(&repo, "green", &["steps"]);
@@ -288,7 +288,7 @@ fn los_pasos_se_imprimen_sin_ejecutar_nada() {
     assert!(texto.contains("it does NOT block the job"), "{}", texto);
 }
 
-#[test]
+# [test]
 fn la_raiz_del_repositorio_se_busca_hacia_arriba() {
     // The binary finds the root by walking up from the current directory
     // (the same rule as the gates).

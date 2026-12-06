@@ -627,7 +627,7 @@ fn el_manifiesto_se_escribe_al_final() {
     let out = work_dir("final");
     let mut opts = base_options(&out);
     opts.segment_bytes = 1024;
-    let present = Arc::new(Mutex::new(Vec::<bool>::new()));
+    let _present = Arc::new(Mutex::new(Vec::<bool>::new()));
     let seen = Arc::new(Mutex::new(Vec::<bool>::new()));
     struct Probe {
         out: PathBuf,

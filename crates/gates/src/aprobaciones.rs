@@ -1,6 +1,6 @@
-//! Una aprobacion que el daemon espera antes de hacer algo.
+// ! An approval that the daemon waits for before doing something.
 //!
-//! # ORIGEN (puerto directo, MIT)
+// ! # ORIGIN (direct port, MIT)
 //!
 //! | upstream | fichero | simbolo |
 //! |---|---|---|
@@ -8,54 +8,54 @@
 //!
 //! La atribucion esta en `docs/PORTES-TANDA6-LICENCIAS.md`.
 //!
-//! # LAS REGLAS (tal cual, que son el valor del upstream)
+// ! # THE RULES (as is, which are the value of the upstream)
 //!
 //! 1. Una aprobacion `pending` (o sin estado) se PIDE: una peticion, que se
-//!    queda de pie mientras dure la tarea. Una ya pedida no se pide dos veces.
-//! 2. Una aprobacion del mismo id con CUALQUIER otro estado esta DECIDIDA:
-//!    su peticion se retira.
-//! 3. Una peticion a la que alguien respondio, con la aprobacion sin decidir,
+// !    remains standing for the duration of the task. One already ordered cannot be ordered twice.
+// ! 2. An approval of the same id with ANY other state is DECIDED:
+// !    Your petition is withdrawn.
+// ! 3. A request to which someone responded, with undecided approval,
 //!    se vuelve a hacer a los `OTRO_VEZ`, y asi hasta que se decida. Una que
-//!    el daemon no pudo hacer, o que no llego a nadie, o que se perdio, se
+// !    the daemon could not do, or that it did not reach anyone, or that it was lost, it was
 //!    vuelve a hacer a los `MAS_TARDE`.
-//! 4. Cuando la tarea acaba, se retiran TODAS las peticiones que siguen de pie.
+// ! 4. When the task is finished, ALL standing requests are removed.
 //!
-//! # ADAPTACIONES (por que no es una copia)
+// ! # ADAPTATIONS (because it is not a copy)
 //!
 //! * El upstream es async (tokio, `Notify`) y este crate es SIN DEPENDENCIAS:
-//!   aqui la peticion la hace el llamante y aqui solo queda la POLITICA
-//!   (que accion toca). Las reglas son las mismas.
-//! * El texto de la peticion va en español (el daemon habla español) y el
-//!   comando se encierra en una valla mas larga que cualquier serie de
-//!   acentos graves del propio comando.
+// !   here the request is made by the caller and here only the POLICY remains
+// !   (what action does it take). The rules are the same.
+// ! * The text of the request is in Spanish (the daemon speaks Spanish) and the
+// !   command is enclosed in a fence longer than any series of
+// !   serious accents of the command itself.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-/// Cuando se vuelve a pedir una peticion a la que ALGUIEN respondio.
+// / When a request to which SOMEONE responded is requested again.
 pub const OTRO_VEZ: Duration = Duration::from_secs(3);
-/// Cuando se vuelve a pedir una peticion que no llego a nadie o se perdio.
+// / When a request is requested again that did not reach anyone or was lost.
 pub const MAS_TARDE: Duration = Duration::from_secs(30);
 
-/// Una aprobacion, tal y como la da el que la pide.
+// / An approval, just as it is given by the one who asks for it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Aprobacion {
-    /// Su identificador: es la clave de todo el ciclo.
+    // / Your identifier: it is the key to the entire cycle.
     pub id: String,
-    /// Que se va a hacer (lo que el proveedor dio).
+    // / What is going to be done (what the supplier gave).
     pub resumen: Option<String>,
-    /// Por que hace falta (lo que el proveedor dio).
+    // / Why it is needed (what the supplier gave).
     pub motivo: Option<String>,
     /// Su estado; `None` o `pending` = sin decidir.
     pub estado: Option<String>,
-    /// El comando exacto que se quiere ejecutar (lo que el proveedor dio).
+    // / The exact command you want to execute (what the provider gave).
     pub comando: Option<String>,
 }
 
 impl Aprobacion {
-    /// Si la aprobacion sigue SIN DECIDIR.
-    #[must_use]
+    // / If the approval remains UNDECIDED.
+    # [must_use]
     pub fn sin_decidir(&self) -> bool {
         match self.estado.as_deref() {
             None => true,
@@ -64,24 +64,24 @@ impl Aprobacion {
     }
 }
 
-/// Lo que hay que hacer con una aprobacion.
+// / What to do with an approval.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Accion {
-    /// Pedirla: el texto va dentro.
+    // / Ask for it: the text goes inside.
     Pedir(String),
-    /// Retirar la peticion que estaba de pie.
+    // / Withdraw the petition that was standing.
     Retirar {
-        /// El id de la aprobacion retirada.
+        // / The id of the withdrawn approval.
         id: String,
     },
-    /// No hay nada que hacer.
+    // / There is nothing to do.
     Nada,
 }
 
-/// El texto de la peticion (regla 1).
+// / The text of the petition (rule 1).
 ///
-/// Lo que el proveedor no dio se deja fuera (y el enlace va al final).
-#[must_use]
+// / What the provider didn't give is left out (and the link goes at the end).
+# [must_use]
 pub fn texto(bot: &str, aprobacion: &Aprobacion, frontend: Option<&str>) -> String {
     let mut out = format!("Se necesita aprobacion para `{bot}`");
     match aprobacion.resumen.as_deref().filter(|r| !r.is_empty()) {
@@ -93,7 +93,7 @@ pub fn texto(bot: &str, aprobacion: &Aprobacion, frontend: Option<&str>) -> Stri
         out.push_str(motivo);
     }
     if let Some(comando) = aprobacion.comando.as_deref().filter(|c| !c.is_empty()) {
-        // Una valla mas larga que cualquier serie de acentos graves del comando.
+        // A fence longer than any series of serious command accents.
         let largo = comando.split(|c| c != '`').map(str::len).max().unwrap_or(0);
         let valla = "`".repeat(largo.max(2) + 1);
         out.push_str(&format!("\n\n{valla}\n{comando}\n{valla}"));
@@ -106,30 +106,30 @@ pub fn texto(bot: &str, aprobacion: &Aprobacion, frontend: Option<&str>) -> Stri
     out
 }
 
-/// El estado interno de una peticion de pie.
+// / The internal state of a standing request.
 #[derive(Debug, Clone)]
 struct Pedido {
-    /// Cuando se puede volver a pedir.
+    // / When you can order again.
     proximo: Instant,
-    /// Cuantas veces se ha pedido.
+    // / How many times has it been requested.
     veces: u32,
-    /// El texto de la peticion, para poder repetirla tal cual.
+    // / The text of the request, to be able to repeat it as is.
     texto: String,
 }
 
-/// Las aprobaciones de una tarea: las que se piden y las que no.
+// / Approvals of a task: those that are requested and those that are not.
 ///
-/// Al soltar el objeto (regla 4) se retiran todas las peticiones de pie.
+// / When you release the object (rule 4) all standing requests are withdrawn.
 #[derive(Debug, Default)]
 pub struct Aprobaciones {
     pedidas: HashMap<String, Pedido>,
-    /// Donde se anotan las retiradas (para poder observarlas en las pruebas).
+    // / Where the withdrawals are noted (to be able to observe them in the tests).
     registro: Option<Arc<Mutex<Vec<String>>>>,
 }
 
 impl Aprobaciones {
-    /// Un conjunto vacio.
-    #[must_use]
+    // / An empty set.
+    # [must_use]
     pub fn nuevo() -> Self {
         Self {
             pedidas: HashMap::new(),
@@ -138,8 +138,8 @@ impl Aprobaciones {
     }
 
     /// Un conjunto que anota cada retirada en `registro` (lo usa el daemon
-    /// para auditar y las pruebas para comprobarlo).
-    #[must_use]
+    // / to audit and tests to verify it).
+    # [must_use]
     pub fn con_registro(registro: Arc<Mutex<Vec<String>>>) -> Self {
         Self {
             pedidas: HashMap::new(),
@@ -147,14 +147,14 @@ impl Aprobaciones {
         }
     }
 
-    /// Regla 1: que hay que hacer con una aprobacion.
+    // / Rule 1: what to do with an approval.
     pub fn item(&mut self, bot: &str, aprobacion: &Aprobacion, ahora: Instant) -> Accion {
         if !aprobacion.sin_decidir() {
-            // Regla 2: esta decidida, su peticion se retira.
+            // Rule 2: is decided, your petition is withdrawn.
             return self.decidir(&aprobacion.id);
         }
         if self.pedidas.contains_key(&aprobacion.id) {
-            // Regla 1: una ya pedida no se pide dos veces.
+            // Rule 1: An already ordered item cannot be ordered twice.
             return Accion::Nada;
         }
         let texto = texto(bot, aprobacion, None);
@@ -169,46 +169,46 @@ impl Aprobaciones {
         Accion::Pedir(texto)
     }
 
-    /// Regla 2: la aprobacion esta decidida, su peticion se retira.
+    // / Rule 2: approval is decided, your request is withdrawn.
     pub fn decidir(&mut self, id: &str) -> Accion {
         self.pedidas.remove(id);
         self.anotar(id);
         Accion::Retirar { id: id.to_string() }
     }
 
-    /// Regla 3: alguien respondio, con la aprobacion sin decidir: se vuelve a
+    // / Rule 3: someone responded, with undecided approval: it is returned to
     /// pedir a los `OTRO_VEZ`.
     pub fn respondida(&mut self, id: &str, ahora: Instant) -> Accion {
         self.reintentar(id, ahora, OTRO_VEZ)
     }
 
-    /// Regla 3: la peticion no llego a nadie o se perdio: se vuelve a pedir a
+    // / Rule 3: the request did not reach anyone or was lost: it is requested again
     /// los `MAS_TARDE`.
     pub fn perdida(&mut self, id: &str, ahora: Instant) -> Accion {
         self.reintentar(id, ahora, MAS_TARDE)
     }
 
-    /// Los ids de las aprobaciones con peticion de pie.
-    #[must_use]
+    // / The ids of the approvals with standing request.
+    # [must_use]
     pub fn pendientes(&self) -> Vec<String> {
         let mut ids: Vec<String> = self.pedidas.keys().cloned().collect();
         ids.sort();
         ids
     }
 
-    /// Si hay una peticion de pie para ese id.
-    #[must_use]
+    // / If there is a standing request for that id.
+    # [must_use]
     pub fn esta_de_pie(&self, id: &str) -> bool {
         self.pedidas.contains_key(id)
     }
 
-    /// Cuantas veces se ha pedido una aprobacion.
-    #[must_use]
+    // / How many times has approval been requested.
+    # [must_use]
     pub fn veces_pedida(&self, id: &str) -> u32 {
         self.pedidas.get(id).map(|p| p.veces).unwrap_or(0)
     }
 
-    /// Regla 4: retira todas las peticiones de pie.
+    // / Rule 4: withdraw all standing petitions.
     pub fn retirar_todas(&mut self) {
         let ids: Vec<String> = self.pedidas.keys().cloned().collect();
         for id in ids {
@@ -222,7 +222,7 @@ impl Aprobaciones {
             return Accion::Nada;
         };
         if ahora < pedido.proximo {
-            // Todavia no toca reintentar.
+            // It's not time to retry yet.
             return Accion::Nada;
         }
         pedido.proximo = ahora + espera;
@@ -239,17 +239,17 @@ impl Aprobaciones {
 }
 
 impl Drop for Aprobaciones {
-    /// Regla 4.
+    // / Rule 4.
     fn drop(&mut self) {
         self.retirar_todas();
     }
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    /// El acento grave, para las vallas del texto.
+    // / The serious accent, for the borders of the text.
     const TIC: char = '\u{60}';
 
     fn valla(n: usize) -> String {
@@ -266,7 +266,7 @@ mod tests {
         }
     }
 
-    #[test]
+    # [test]
     fn la_peticion_dice_que_se_pide_y_donde_se_decide() {
         let t = texto(
             "Tobias",
@@ -284,7 +284,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn lo_que_el_proveedor_no_dio_se_deja_fuera() {
         let vacia = Aprobacion {
             id: "1".to_string(),
@@ -310,7 +310,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn se_pide_una_vez_y_no_se_repite() {
         let mut aprobaciones = Aprobaciones::nuevo();
         let ahora = Instant::now();
@@ -320,12 +320,12 @@ mod tests {
             otra => panic!("se esperaba Pedir, hubo {:?}", otra),
         }
         assert_eq!(aprobaciones.pendientes(), vec!["889c".to_string()]);
-        // Una ya pedida no se pide dos veces.
+        // One already ordered cannot be ordered twice.
         assert_eq!(aprobaciones.item("Tobias", &a, ahora), Accion::Nada);
         assert_eq!(aprobaciones.veces_pedida("889c"), 1);
     }
 
-    #[test]
+    # [test]
     fn decidir_retira_la_peticion() {
         let mut aprobaciones = Aprobaciones::nuevo();
         let ahora = Instant::now();
@@ -340,22 +340,22 @@ mod tests {
         assert!(!aprobaciones.esta_de_pie("889c"));
     }
 
-    #[test]
+    # [test]
     fn lo_que_se_responde_se_repite_pronto_y_lo_perdido_tarde() {
         let mut aprobaciones = Aprobaciones::nuevo();
         let inicio = Instant::now();
         let a = aprobacion();
         let _ = aprobaciones.item("Tobias", &a, inicio);
-        // Nadie respondio todavia: no se repite.
+        // Nobody responded yet: it is not repeated.
         assert_eq!(aprobaciones.respondida("889c", inicio), Accion::Nada);
-        // Pasados los 3 segundos, se vuelve a pedir (con el mismo texto).
+        // After 3 seconds, it is requested again (with the same text).
         let despues = inicio + OTRO_VEZ;
         match aprobaciones.respondida("889c", despues) {
             Accion::Pedir(t) => assert!(t.contains("Se necesita aprobacion")),
             otra => panic!("se esperaba Pedir, hubo {:?}", otra),
         }
         assert_eq!(aprobaciones.veces_pedida("889c"), 2);
-        // Una peticion perdida se repite mas tarde (30 s).
+        // A missed request is repeated later (30 s).
         let mut aprobaciones = Aprobaciones::nuevo();
         let _ = aprobaciones.item("Tobias", &a, inicio);
         assert_eq!(aprobaciones.perdida("889c", inicio), Accion::Nada);
@@ -367,7 +367,7 @@ mod tests {
         assert_eq!(aprobaciones.veces_pedida("889c"), 2);
     }
 
-    #[test]
+    # [test]
     fn al_soltar_el_conjunto_se_retiran_todas() {
         let registro = Arc::new(Mutex::new(Vec::new()));
         {

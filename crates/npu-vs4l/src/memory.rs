@@ -1,19 +1,19 @@
-//! The memory the NPU driver expects: ION / dma-buf.
+// ! The memory the NPU driver expects: ION / dma-buf.
 //!
-//! The driver of this phone maps the buffers of the NPU with the IOMMU:
+// ! The driver of this phone maps the buffers of the NPU with the IOMMU:
 //! `dma_buf_get` + `dma_buf_attach` + `dma_buf_map_attachment` +
 //! `ion_iovmm_map`.  In other words, the user space hands over a FILE
-//! DESCRIPTOR of a dma-buf, not a pointer.
+// ! DESCRIPTOR of a dma-buf, not a pointer.
 //!
-//! Two ways to get one, both in this module:
+// ! Two ways to get one, both in this module:
 //!
 //! * the modern dma-buf heap (`/dev/dma_heap/system`), which is what
-//!   Android has used since the 11;
+// !   Android has used since the 11;
 //! * the legacy Exynos ION (`/dev/ion`), which is what the driver of the
 //!   NPU uses internally (`ion_alloc_dmabuf("ion_system_heap", ...)`).
 //!
-//! The heap id of the legacy path is NOT VERIFIED on this phone: it is a
-//! parameter of the call, not a constant of the crate.
+// ! The heap id of the legacy path is NOT VERIFIED on this phone: it is a
+// ! parameter of the call, not a constant of the crate.
 
 use std::fs::{File, OpenOptions};
 use std::io;
@@ -44,7 +44,7 @@ struct IonAllocation {
     fd: i32,
 }
 
-/// The heap a buffer is taken from.
+// / The heap a buffer is taken from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HeapKind {
     /// The modern dma-buf heap: `/dev/dma_heap/<name>`.
@@ -53,7 +53,7 @@ pub enum HeapKind {
     LegacyIon(u32),
 }
 
-/// A dma-buf owned by this process, with its user space mapping.
+// / A dma-buf owned by this process, with its user space mapping.
 #[derive(Debug)]
 pub struct DmaBuf {
     file: File,
@@ -113,7 +113,7 @@ impl DmaBuf {
 
     fn from_fd(fd: OwnedFd, len: usize) -> io::Result<Self> {
         // The descriptor is owned by `fd` and stays alive in the struct; the
-        // mapping is read/write and shared, like the driver expects for the
+        // mapping is read/write and shared, like the driver expectations for the
         // tensors.
         let ptr = crate::sys::mmap_shared(fd.as_raw_fd(), len)?;
         let file = File::from(fd);
@@ -124,17 +124,17 @@ impl DmaBuf {
         })
     }
 
-    /// The descriptor of the buffer: this is what goes into the container.
+    // / The descriptor of the buffer: this is what goes into the container.
     pub fn fd(&self) -> std::os::fd::RawFd {
         self.file.as_raw_fd()
     }
 
-    /// The user space mapping of the buffer.
+    // / The user space mapping of the buffer.
     pub fn as_ptr(&self) -> *mut u8 {
         self.ptr
     }
 
-    /// The size of the buffer, in bytes.
+    // / The size of the buffer, in bytes.
     pub fn len(&self) -> usize {
         self.len
     }

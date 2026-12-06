@@ -189,8 +189,8 @@ fn print_list(value: &Value) {
         return;
     };
     println!(
-        "{:<18} {:<20} {:<24} {}",
-        "SERVICIO", "ORIGEN", "NIVEL", "QUÉ FALTA"
+        "{:<18} {:<20} {:<24} QUÉ FALTA",
+        "SERVICIO", "ORIGEN", "NIVEL"
     );
     for it in items {
         println!(
@@ -259,8 +259,8 @@ fn print_status(value: &Value) {
     );
     if let Some(cat) = value["catalog"].as_object() {
         println!(
-            "\n{:<18} {:<24} {:<10} {}",
-            "SERVICIO", "NIVEL", "EN ALMACÉN", "CURSOR"
+            "\n{:<18} {:<24} {:<10} CURSOR",
+            "SERVICIO", "NIVEL", "EN ALMACÉN"
         );
         for (svc, info) in cat {
             let cursor = info

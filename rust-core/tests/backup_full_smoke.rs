@@ -10,7 +10,6 @@
 //! la zona pública se replica a todas las instancias y la zona privada
 //! **nunca sale del dispositivo**.
 
-use megadaemon_core::backup_full;
 
 use megadaemon_core::backup_full::{
     build_pack, chunk_sha256, classify_zone, level_specs, not_recoverable, plan_chunks,

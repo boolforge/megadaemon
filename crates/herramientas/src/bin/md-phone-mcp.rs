@@ -1,27 +1,27 @@
-//! md-phone-mcp -- the client of the phone (S21) through the tunnel:
-//! MCP JSON-RPC over /mcp.
+// ! md-phone-mcp -- the client of the phone (S21) through the tunnel:
+// ! MCP JSON-RPC over /mcp.
 //!
 //! ```text
 //!     md-phone-mcp <tool> '<json-args>'
 //! ```
 //!
-//! The credentials are NOT printed and NOT versioned: they are read from the
+// ! The credentials are NOT printed and NOT versioned: they are read from the
 //! canonical file of secrets (/workspace/md-secrets/instance.env), which is
-//! 0600.  The file is read here (it is a list of KEY=value), the credentials
-//! travel in the headers of the request and they NEVER go to the argv of a
-//! process (the transport reads them from a file with mode 0600).
+// ! 0600. The file is read here (it is a list of KEY=value), the credentials
+// ! travel in the headers of the request and they NEVER go to the argv of a
+// ! process (the transport reads them from a file with mode 0600).
 //!
-//! EXIT: 0 = the tool answered; 1 = the call failed; 2 = the usage is wrong.
+// ! EXIT: 0 = the tool answered; 1 = the call failed; 2 = the usage is wrong.
 
 use megadaemon_herramientas::json::{de_valor, Json};
 use megadaemon_herramientas::net;
 use megadaemon_gates::json_lite::{self, Valor};
 
-/// The tunnel of the instance (the default one).
+// / The tunnel of the instance (the default one).
 const URL_POR_DEFECTO: &str = "https://graphical-subscriber-sys-oil.trycloudflare.com";
-/// The file of the secrets (0600, outside the repository).
+// / The file of the secrets (0600, outside the repository).
 const ENV_POR_DEFECTO: &str = "/workspace/md-secrets/instance.env";
-/// The timeout of the call (the tools of the daemon may take long).
+// / The timeout of the call (the tools of the daemon may take long).
 const TIMEOUT_S: u64 = 1800;
 
 fn main() {
@@ -32,7 +32,7 @@ fn main() {
 fn real_main() -> i32 {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let tool = args.first().cloned().unwrap_or_default();
-    // The default of the arguments is an empty object (the shell had a typo
+    // The default of the arguments is an empty object (the shell had a type
     // there: it built the invalid text {\}).
     let argumentos_txt = args.get(1).cloned().unwrap_or_else(|| "{}".to_string());
 
@@ -143,8 +143,8 @@ fn real_main() -> i32 {
     0
 }
 
-/// The credentials of the instance: the file of secrets has the priority
-/// over the environment (the script sourced the file).
+// / The credentials of the instance: the file of secrets has the priority
+// /over the environment (the script sourced the file).
 fn credenciales(env_file: &str) -> (Option<String>, Option<String>) {
     let del_entorno = |n: &str| std::env::var(n).ok().filter(|v| !v.is_empty());
     let mut key = del_entorno("MEGADAEMON_API_KEY");
@@ -166,7 +166,7 @@ fn credenciales(env_file: &str) -> (Option<String>, Option<String>) {
     (key, tok)
 }
 
-/// The variables of a file of secrets (KEY=value, one per line).
+// / The variables of a file of secrets (KEY=value, one per line).
 pub fn variables(texto: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();
     for linea in texto.lines() {
@@ -197,18 +197,18 @@ pub fn variables(texto: &str) -> Vec<(String, String)> {
     out
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn el_fichero_de_secrets_se_lee() {
         let v = variables("MEGADAEMON_API_KEY=abc\n# a comment\nMEGADAEMON_COCKPIT_TOKEN=\"t1\"\n");
         assert_eq!(v[0], ("MEGADAEMON_API_KEY".to_string(), "abc".to_string()));
         assert_eq!(v[1], ("MEGADAEMON_COCKPIT_TOKEN".to_string(), "t1".to_string()));
     }
 
-    #[test]
+    # [test]
     fn el_fichero_de_secrets_ignora_lo_que_no_es_variable() {
         let v = variables("export MD_X=1\n\nno es una variable\n2BAD=2\n");
         assert_eq!(v.len(), 1);

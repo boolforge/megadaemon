@@ -1,44 +1,44 @@
-//! The steps of the quality check: what runs, where and whether it
+// ! The steps of the quality check: what runs, where and whether it
 //! blocks.
 //!
-//! THE LIST IS THE JOB
+// ! THE LIST IS THE JOB
 //! -------------------
 //! Every step here is a step of the `calidad` job of the CI, with the same
-//! command, the same directory and the same blocking.  The mapping is in
+// ! command, the same directory and the same blocking.  The mapping is in
 //! `docs/CI.md` and the test `las_ordenes_son_las_del_job` checks that
-//! this list does not drift away from the job.
+// ! This list does not drift away from the job.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// What a step does.
+// / What a step does.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Accion {
-    /// A command of cargo, in a directory.
+    // / A command of cargo, in a directory.
     Cargo {
         dir: PathBuf,
         args: Vec<String>,
-        /// The environment without the API key and the tokens.
+        // / The environment without the API key and the tokens.
         limpio: bool,
     },
-    /// The whole suite of tests (the known reds included).
+    // / The whole suite of tests (the known networks included).
     Suite { dir: PathBuf },
     /// A gate of the repository (`md-gates <nombre> <args>`).
     Gate { nombre: String, args: Vec<String> },
 }
 
-/// One step of the quality check.
+// / One step of the quality check.
 #[derive(Debug, Clone)]
 pub struct Paso {
     pub id: String,
     pub titulo: String,
-    /// Whether a failure of this step fails the job.
+    // / Whether a failure of this step fails the job.
     pub bloquea: bool,
     pub accion: Accion,
 }
 
 impl Paso {
-    /// The command of the step, as the CI writes it.
+    // / The command of the step, as the CI writes it.
     pub fn comando(&self) -> String {
         match &self.accion {
             Accion::Cargo { dir, args, .. } => {
@@ -61,7 +61,7 @@ impl Paso {
     }
 }
 
-/// The steps of the quality check, in the order of the job.
+// / The steps of the quality check, in the order of the job.
 pub fn pasos(raiz: &Path) -> Vec<Paso> {
     let rust_core = raiz.join("rust-core");
     vec![
@@ -242,11 +242,11 @@ pub fn workflows(raiz: &Path) -> Vec<String> {
     out
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn las_ordenes_son_las_del_job() {
         let raiz = repo_de_prueba();
         let pasos = pasos(&raiz);
@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(comandos, esperado);
     }
 
-    /// A fake repository with one workflow: the shell expanded
+    // / A fake repository with one workflow: the shell expanded
     /// `.github/workflows/*.yml` and the gate receives the files.
     fn repo_de_prueba() -> PathBuf {
         let dir = std::env::temp_dir().join(format!("md-calidad-pasos-{}", std::process::id()));
@@ -302,7 +302,7 @@ mod tests {
         dir
     }
 
-    #[test]
+    # [test]
     fn solo_el_formato_y_el_clippy_no_bloquean() {
         let raiz = Path::new("/repo");
         let no_bloquean: Vec<String> = pasos(raiz)
@@ -313,7 +313,7 @@ mod tests {
         assert_eq!(no_bloquean, vec!["fmt".to_string(), "clippy".to_string()]);
     }
 
-    #[test]
+    # [test]
     fn los_pasos_de_cargo_de_las_pruebas_de_autenticacion_no_ven_las_claves() {
         let raiz = Path::new("/repo");
         for paso in pasos(raiz) {

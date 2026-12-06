@@ -1,34 +1,34 @@
-//! The language engine: it tells what language a text is written in, it
-//! finds the corrupted text (CJK/mojibake) and it validates the i18n
+// ! The language engine: it tells what language a text is written in, it
+// ! finds the corrupted text (CJK/mojibake) and it validates the i18n
 //! catalogs.
 //!
-//! WHY A PROFILE AND NOT A "IS THIS SPANISH" CHECK
+// ! WHY A PROFILE AND NOT A "IS THIS SPANISH" CHECK
 //! -------------------------------------------------
-//! The project is English *for now*, but it has to be an international one:
-//! the day the boss reads it in Spanish, the gate has to keep working with
-//! the new language.  So a language is a PROFILE (a list of unambiguous
-//! words, technical words and orthographic marks) and adding one is adding
+// ! The project is English *for now*, but it has to be an international one:
+// ! the day the boss reads it in Spanish, the gate has to keep working with
+// ! the new language.  So a language is a PROFILE (a list of unambiguous
+// ! words, technical words and orthographic marks) and adding one is adding
 //! a profile: no code changes.
 //!
-//! The thresholds are CONSERVATIVE on purpose: a false positive (accusing a
-//! text that is fine) is worse than a false negative, because a gate that
-//! cries wolf gets ignored.
+// ! The thresholds are CONSERVATIVE on purpose: a false positive (accusing a
+// ! text that is fine) is worse than a false negative, because a gate that
+// ! cries wolf gets ignored.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-/// The language of the project (the code and the comments).
+// / The language of the project (the code and the comments).
 pub const IDIOMA_PROYECTO: &str = "en";
 
 /// A language profile.
 pub struct Perfil {
     pub codigo: &'static str,
-    /// Unambiguous words: one of them is already a proof.
+    // / Unambiguous words: one of them is already a proof.
     pub fuertes: &'static [&'static str],
-    /// Words that only exist in this language (technical or everyday).
+    // / Words that only exist in this language (technical or everyday).
     pub tecnico: &'static [&'static str],
-    /// Words that exist in several languages: they prove NOTHING.
+    // / Words that exist in several languages: they provide NOTHING.
     pub debiles: &'static [&'static str],
-    /// Orthographic marks of the language (accents, inverted marks...).
+    // / Orthographic marks of the language (accents, inverted marks...).
     pub marcas: &'static [char],
 }
 
@@ -90,7 +90,7 @@ const EN_DEBIL: &[&str] = &[
 const EN_MARCAS: &[char] = &[];
 
 // ---------------------------------------------------------------------------
-// SPANISH
+// ENGLISH
 // ---------------------------------------------------------------------------
 
 const ES_FUERTES: &[&str] = &[
@@ -126,13 +126,13 @@ const ES_DEBIL: &[&str] = &[
 
 const ES_MARCAS: &[char] = &['á', 'é', 'í', 'ó', 'ú', 'ü', 'ñ', '¿', '¡'];
 
-/// British spellings and their American form.
+// / British spellings and their American form.
 ///
-/// MEASURED (2026-12-04, the boss): "convert ALL to American English".
-/// The language gate only knew Spanish, so a British spelling passed as
-/// English and the repository ended up with two Englishes.  The list is the
-/// usual suspects of technical prose: the -ise/-ize and -our/-or families,
-/// the doubled consonants and the words that differ outright.
+// / MEASURED (2026-12-04, the boss): "convert ALL to American English".
+// / The language gate only knew Spanish, so a British spelling passed as
+// / English and the repository ended up with two Englishes.  The list is the
+// / usual suspects of technical prose: the -ise/-ize and -our/-or families,
+// / the doubled consonants and the words that differ outright.
 pub const BRITANICOS: &[(&str, &str)] = &[
     ("analyse", "analyze"),
     ("analysed", "analyzed"),
@@ -200,11 +200,11 @@ pub const BRITANICOS: &[(&str, &str)] = &[
     ("whilst", "while"),
 ];
 
-/// The British spellings of a text: (line, british, american).
+// / The British spellings of a text: (line, british, american).
 ///
-/// The match is on whole words, case-insensitive: "license" is a finding,
-/// "licences" too, and a path or an identifier that contains it as a part
-/// is not (the boundary keeps the false positives away).
+// / The match is on whole words, case-insensitive: "license" is a finding,
+// / "licenses" too, and a path or an identifier that contains it as a part
+// / is not (the boundary keeps the false positives away).
 pub fn britanismos(texto: &str) -> Vec<(usize, &'static str, &'static str)> {
     let mut out = Vec::new();
     for (n, linea) in texto.lines().enumerate() {
@@ -218,7 +218,7 @@ pub fn britanismos(texto: &str) -> Vec<(usize, &'static str, &'static str)> {
     out
 }
 
-/// Does the text contain the word (whole word, case-insensitive)?
+// / Does the text contain the word (whole word, case-insensitive)?
 fn contiene_palabra(texto: &str, palabra: &str) -> bool {
     let mut desde = 0usize;
     while let Some(i) = texto[desde..].find(palabra) {
@@ -236,7 +236,7 @@ fn contiene_palabra(texto: &str, palabra: &str) -> bool {
     false
 }
 
-/// The known languages.
+// / The known languages.
 pub const PERFILES: &[Perfil] = &[
     Perfil {
         codigo: "en",
@@ -254,7 +254,7 @@ pub const PERFILES: &[Perfil] = &[
     },
 ];
 
-/// The language of a text.
+// / The language of a text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Idioma {
     En,
@@ -272,12 +272,12 @@ impl Idioma {
     }
 }
 
-/// The profile of a language code.
+// / The profile of a language code.
 pub fn perfil(codigo: &str) -> Option<&'static Perfil> {
     PERFILES.iter().find(|p| p.codigo == codigo)
 }
 
-/// The words of a text (lowercase, without punctuation).
+// / The words of a text (lower case, without punctuation).
 pub fn palabras(texto: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut actual = String::new();
@@ -294,7 +294,7 @@ pub fn palabras(texto: &str) -> Vec<String> {
     out
 }
 
-/// Scores a text against a profile: (points, distinct proving words, marks).
+// / Scores a text against a profile: (points, distinct proving words, marks).
 fn puntuar(texto: &str, p: &Perfil) -> (i64, usize, i64) {
     let ws = palabras(texto);
     let mut puntos = 0i64;
@@ -321,7 +321,7 @@ fn puntuar(texto: &str, p: &Perfil) -> (i64, usize, i64) {
     (puntos, pruebas, marcas)
 }
 
-/// The language of a text.
+// / The language of a text.
 ///
 /// `Otro` means "no proof": the text is too short, too technical or too
 /// mixed.  The gate NEVER blocks on `Otro`.
@@ -349,7 +349,7 @@ pub fn detectar(texto: &str) -> Idioma {
     }
 }
 
-/// CJK, Hangul or Cyrillic: they have no place in a Latin UI.
+// / CJK, Hangul or Cyrillic: they have no place in a Latin UI.
 pub fn tiene_cjk(texto: &str) -> bool {
     texto.chars().any(|c| {
         let n = c as u32;
@@ -362,7 +362,7 @@ pub fn tiene_cjk(texto: &str) -> bool {
     })
 }
 
-/// Mojibake: UTF-8 read as Latin-1/CP1252.
+// / Mojibake: UTF-8 read as Latin-1/CP1252.
 pub fn tiene_mojibake(texto: &str) -> bool {
     const SECUENCIAS: &[&str] = &[
         "Ã¡", "Ã©", "Ã­", "Ã³", "Ãº", "Ã±", "Â¿", "Â¡", "â€™", "â€œ", "â€", "Â«", "Â»",
@@ -519,7 +519,7 @@ pub fn parsear_catalogo(texto: &str) -> Result<Catalogo, String> {
 ///
 /// ONLY a name that looks like an identifier is a placeholder (`{nombre}`).
 /// A `{...}` that carries prose (the body of a request, for example) is not:
-/// comparing those across languages would accuse the translation of
+// / comparing those across languages ​​would accuse the translation of
 /// translating the EXAMPLE (MEASURED 2026-12-01: `[[old, new]]` vs
 /// `[[viejo, nuevo]]` is not a broken placeholder, it is a translation).
 pub fn huecos(texto: &str) -> BTreeSet<String> {
@@ -546,7 +546,7 @@ pub fn huecos(texto: &str) -> BTreeSet<String> {
     out
 }
 
-/// Is this the name of a placeholder (and not prose)?
+// / Is this the name of a placeholder (and not prose)?
 fn es_nombre_de_hueco(nombre: &str) -> bool {
     !nombre.is_empty()
         && nombre.len() <= 32
@@ -555,7 +555,7 @@ fn es_nombre_de_hueco(nombre: &str) -> bool {
             .all(|c| c.is_alphanumeric() || c == '_' || c == '-')
 }
 
-/// Compares a catalog against the reference one.
+// / Compares a catalog against the reference one.
 pub struct DiffCatalogos {
     pub faltan: Vec<String>,
     pub sobran: Vec<String>,
@@ -594,7 +594,7 @@ pub fn comparar_catalogos(base: &Catalogo, destino: &Catalogo) -> DiffCatalogos 
 // THE i18n KEYS THAT THE CODE USES
 // ---------------------------------------------------------------------------
 
-/// Returns (index after the literal, newlines of the literal).
+// / Returns (index after the literal, newlines of the literal).
 fn fin_literal(texto: &str, inicio: usize) -> (usize, usize) {
     let bytes = texto.as_bytes();
     let mut j = inicio + 1;
@@ -617,14 +617,14 @@ fn fin_literal(texto: &str, inicio: usize) -> (usize, usize) {
 /// The i18n keys that the code uses (`t("…")`, `t_con("…")`, `t_with("…")`,
 /// `text_in(locale, "…")`).
 ///
-/// The literals are skipped as a whole: the text INSIDE a string is not code
-/// (so the gate does not see the calls that are written in a test or in a
-/// document).  The COMMENTS are skipped too (a doc comment that shows an
+// / The literals are skipped as a whole: the text INSIDE a string is not code
+// / (so the gate does not see the calls that are written in a test or in a
+// /document).  The COMMENTS are skipped too (a doc comment that shows an
 /// example is not a call), and the `#[cfg(test)]` block is not read (the
-/// tests use keys that do not exist on purpose).
+// / tests use keys that do not exist on purpose).
 ///
-/// Only LITERAL keys are detected: a key built at runtime cannot be checked
-/// by a static gate (and the compiler cannot either).
+// / Only LITERAL keys are detected: a key built at runtime cannot be checked
+// / by a static gate (and the compiler cannot either).
 pub fn claves_i18n(texto: &str) -> Vec<(usize, String)> {
     const NOMBRES: [&str; 4] = ["t_with(", "t_con(", "text_in(", "t("];
     // The tests use keys that do not exist on purpose: they are not checked.
@@ -718,11 +718,11 @@ pub fn claves_i18n(texto: &str) -> Vec<(usize, String)> {
     out
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn detecta_espanol_en_ingles_y_al_reves() {
         assert_eq!(detectar("el tablero se busca en todas las candidatas"), Idioma::Es);
         assert_eq!(
@@ -731,20 +731,20 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn detecta_espanol_con_acentos_y_tecnicos() {
         assert_eq!(detectar("el movil se rompia porque no tenia cargador"), Idioma::Es);
         assert_eq!(detectar("la UI no muestra los nodos conectados"), Idioma::Es);
     }
 
-    #[test]
+    # [test]
     fn no_acusa_un_texto_corto() {
         assert_eq!(detectar("ok"), Idioma::Otro);
         assert_eq!(detectar("no"), Idioma::Otro);
         assert_eq!(detectar("error"), Idioma::Otro);
     }
 
-    #[test]
+    # [test]
     fn detecta_los_marcas_ortograficas() {
         assert!(tiene_cjk("Pregunta,轨道射"));
         assert!(tiene_cjk("Привет"));
@@ -753,7 +753,7 @@ mod tests {
         assert!(!tiene_mojibake("normal"));
     }
 
-    #[test]
+    # [test]
     fn los_comentarios_no_confunden_las_cadenas() {
         let src = r#"let url = "http://ejemplo/x"; // esto es un comentario
 fn main() { let s = "no es un comentario"; }"#;
@@ -762,18 +762,18 @@ fn main() { let s = "no es un comentario"; }"#;
         assert!(c[0].1.contains("comentario"));
     }
 
-    #[test]
+    # [test]
     fn los_huecos_se_detectan() {
         let h = huecos("hola {nombre} y {otro}");
         assert_eq!(h.len(), 2);
         assert!(h.contains("nombre"));
         // The prose inside braces is NOT a placeholder (it is an example).
         assert!(huecos("body: {accion: aplicar|plan, limite?: n}").is_empty());
-        // And it does not panic with a multi-byte character inside.
+        // And it doesn't panic with a multi-byte character inside.
         assert!(huecos("cuerpo {accion: activar|desactivar, oculto?: [ids]}").is_empty());
     }
 
-    #[test]
+    # [test]
     fn los_catalogos_se_parsean_y_se_comparan() {
         let a = parsear_catalogo(r#"{"k": "v {x}", "k2": "w"}"#).expect("catalogo");
         let b = parsear_catalogo(r#"{"k": "otro {x}"}"#).expect("catalogo");
@@ -782,7 +782,7 @@ fn main() { let s = "no es un comentario"; }"#;
         assert!(d.sobran.is_empty());
     }
 
-    #[test]
+    # [test]
     fn ve_las_claves_i18n_del_codigo() {
         let src = r#"
 fn a() { let x = t("routes.get.api.v2.dashboard"); }
@@ -797,21 +797,21 @@ fn d() { let w = print!("no es una clave"); }
         assert!(!claves.contains(&"no es una clave".to_string()));
     }
 
-    #[test]
+    # [test]
     fn el_texto_de_una_cadena_no_es_codigo() {
         // The call names written inside a literal are not calls.
         let src = r#"const NAMES: [&str; 2] = ["t_with(", "t("];"#;
         assert!(claves_i18n(src).is_empty());
     }
 
-    #[test]
+    # [test]
     fn los_comentarios_no_son_claves() {
         // A doc comment that shows an example is not a call.
         let src = "/// use t(\"routes.get.api.v2.dashboard\") here\nfn a() {}\n";
         assert!(claves_i18n(src).is_empty());
     }
 
-    #[test]
+    # [test]
     fn los_tests_no_se_revisan() {
         let src = "fn a() { let x = t(\"routes.get.api.v2.dashboard\"); }\n\
                    #[cfg(test)]\nmod tests { fn b() { t(\"no.existe\"); } }\n";

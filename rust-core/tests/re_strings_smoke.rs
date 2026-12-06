@@ -6,7 +6,7 @@
 //! generado con los bytes de cabecera y una tabla de símbolos a mano.
 
 use megadaemon_core::re_strings::{
-    collect_symbols, extract_ascii, extract_strings, extract_utf16le, StrEncoding, SymKind,
+    collect_symbols, extract_ascii, extract_strings, extract_utf16le, StrEncoding,
 };
 
 #[test]

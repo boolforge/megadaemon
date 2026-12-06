@@ -1,30 +1,30 @@
 //! The VS4L ABI of the Samsung Exynos NPU driver (`/dev/vertex10`).
 //!
-//! The ioctl encoding is the Linux one, so it is reproducible in one line:
+// ! The ioctl encoding is the Linux one, so it is reproducible in one line:
 //!
 //! ```text
 //! code = (dir << 30) | (size << 16) | (type << 8) | nr
 //! ```
 //!
 //! with `type = 'V' = 0x56`.  The `size` is NOT advisory: it is the size
-//! of the structure the driver copies from the user, so it must match the
-//! Rust structure byte for byte.
+// ! of the structure the driver copies from the user, so it must match the
+// ! Rust structure byte for byte.
 //!
 //! MEASURED on the phone (see `docs/ANDROID_EXYNOS2100_FINDINGS.md` §1.2):
-//! the live driver of the Exynos 2100 answers the probe of a command
-//! WITHOUT an argument with the size it expects, and that size is exactly
-//! the one of the structure below.  The unit tests of this crate check the
-//! Rust layout against those measured numbers, so a change in either side
-//! breaks the build instead of breaking the phone.
+// ! the live driver of the Exynos 2100 answers the probe of a command
+// ! WITHOUT an argument with the size it expects, and that size is exactly
+// ! the one of the structure below.  The unit tests of this crate check the
+// ! Rust layout against those measured numbers, so a change on either side
+// ! breaks the build instead of breaking the phone.
 
 use core::mem::size_of;
 
 /// The ioctl type byte of the vision family: `'V'` (0x56).
 pub const VS4L_TYPE: u32 = b'V' as u32;
-/// Alias kept for the callers that prefer the vendor spelling.
+// / Alias ​​kept for the callers that prefer the vendor spelling.
 pub const VS4L_IOCTL_TYPE: u32 = VS4L_TYPE;
 
-/// No direction (the command carries no data).
+// / No direction (the command carries no data).
 pub const IOC_NONE: u32 = 0;
 /// User to kernel.
 pub const IOC_WRITE: u32 = 1;
@@ -33,7 +33,7 @@ pub const IOC_READ: u32 = 2;
 /// Both directions.
 pub const IOC_READ_WRITE: u32 = 3;
 
-/// The Linux ioctl encoding.
+// / The Linux ioctl encoding.
 #[inline]
 pub const fn ioc(dir: u32, ty: u32, nr: u32, size: u32) -> u32 {
     (dir << 30) | (size << 16) | (ty << 8) | nr
@@ -60,22 +60,22 @@ pub const fn io(nr: u32) -> u32 {
 
 /// `struct vs4l_graph` — the payload of `VS4L_VERTEXIOC_S_GRAPH`.
 ///
-/// On the Exynos 2100 the driver does NOT read the tensor description from
+// / On the Exynos 2100 the driver does NOT read the tensor description from
 /// here: `addr` points to a `DrvUsrShare`, which carries the dma-buf
-/// descriptor of the compiled graph.  The rest of the fields are the
-/// scheduling information of the request.
+// / descriptor of the compiled graph.  The rest of the fields are the
+// / information scheduling of the request.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Vs4lGraph {
-    /// The identifier the driver assigns to the session.
+    // / The identifier the driver assigns to the session.
     pub id: u32,
-    /// The priority of the request.
+    // / The priority of the request.
     pub priority: u32,
     /// The period of the request, in milliseconds.
     pub time: u32,
     /// The flags of the graph (see `Vs4lGraphFlag`).
     pub flags: u32,
-    /// The size of the data, in bytes.
+    // / The size of the data, in bytes.
     pub size: u32,
     /// The user pointer to the payload (`DrvUsrShare` on this SoC).
     pub addr: usize,
@@ -83,15 +83,15 @@ pub struct Vs4lGraph {
 
 /// The flags of `Vs4lGraph::flags`.
 pub mod graph_flag {
-    /// The graph has a fixed shape.
+    // / The graph has a fixed shape.
     pub const FIXED: u32 = 1 << 0;
-    /// The graph is shared among the subchains.
+    // / The graph is shared among the subchains.
     pub const SHARED_AMONG_SUBCHAINS: u32 = 1 << 1;
-    /// The sharing among subchains is preferred.
+    // / The sharing among subchains is preferred.
     pub const SHARING_AMONG_SUBCHAINS_PREFERRED: u32 = 1 << 2;
-    /// The graph is shared among the tasks.
+    // / The graph is shared among the tasks.
     pub const SHARED_AMONG_TASKS: u32 = 1 << 3;
-    /// The sharing among tasks is preferred.
+    // / The sharing among tasks is preferred.
     pub const SHARING_AMONG_TASKS_PREFERRED: u32 = 1 << 4;
     /// The latency balancing is disabled.
     pub const DSBL_LATENCY_BALANCING: u32 = 1 << 5;
@@ -204,7 +204,7 @@ pub mod param_id {
     pub const CPU_AFF: u32 = 0x890003;
     /// The performance mode of the NPU.
     pub const PERF_MODE: u32 = 0x900000;
-    /// The priority of the request.
+    // / The priority of the request.
     pub const PRIORITY: u32 = 0x900001;
     /// The throughput of the firmware.
     pub const TPF: u32 = 0x900002;
@@ -503,7 +503,7 @@ pub const VS4L_COMMANDS: [CommandInfo; 13] = [
 /// One command of the vertex device.
 pub type Command = CommandInfo;
 
-#[cfg(test)]
+# [cfg(test)]
 mod layout {
     use super::*;
 
@@ -512,7 +512,7 @@ mod layout {
     /// The right column is the size MEASURED on the live driver of this
     /// phone (the driver answers the probe of a command with the size it
     /// expects).  The left column is what this crate computes.
-    #[test]
+    # [test]
     fn the_sizes_are_the_ones_the_driver_expects() {
         #[cfg(target_pointer_width = "64")]
         let measured: [(u32, u32); 9] = [

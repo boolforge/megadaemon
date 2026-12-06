@@ -1,11 +1,11 @@
-# cargo-deny: las licencias, los avisos y las dependencias prohibidas.
+# cargo-deny: prohibited licenses, notices and dependencies.
 #
-# MEASURED (2026-12-06): el repositorio tiene ~300 dependencias y el gate
+# MEASURED (2026-12-06): the repository has ~300 dependencies and the gate
 # de la propiedad intelectual (`md-gates propietario`) mira el codigo
-# PROPIO, no el arbol de las dependencias: cargo-deny es el que mira el
-# arbol (las licencias que se traigan y los avisos de seguridad).
+# OWN, not the tree of dependencies: cargo-deny is the one that looks at the
+# tree (the licenses that are brought and the security notices).
 #
-# Las licencias que se permiten son las que el gate de la propiedad ya
+# The licenses that are allowed are those that the property gate already
 # considera de codigo abierto (`crates/gates/src/propietario.rs`).
 [graph]
 all-features = false

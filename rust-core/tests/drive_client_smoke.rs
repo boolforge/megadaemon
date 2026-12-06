@@ -1,6 +1,5 @@
 //! Arnés de pruebas del cliente de Drive en streaming.
 
-use megadaemon_core::drive_client;
 
 use megadaemon_core::drive_client::*;
 
@@ -129,9 +128,8 @@ fn la_descarga_escribe_y_verifica_el_hash_en_la_misma_pasada() {
     assert_eq!(n, 300_000);
     assert_eq!(h2, r.sha256);
     // el hash calculado coincide con el del fichero ya escrito
-    assert_eq!(
-        verify_file_sha256(&path.to_string_lossy(), &r.sha256).is_ok(),
-        true
+    assert!(
+        verify_file_sha256(&path.to_string_lossy(), &r.sha256).is_ok()
     );
     let _ = std::fs::remove_dir_all(&dir);
 }

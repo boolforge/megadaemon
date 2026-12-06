@@ -1,13 +1,13 @@
 //! A small JSON writer (no dependencies).
 //!
-//! WHY IT EXISTS
+// ! WHY IT EXISTS
 //! -------------
-//! The doctor prints its answer in JSON (--json) and the CI parses it.  The
-//! gate of the repository already has a JSON parser with zero dependencies
+// ! The doctor prints his answer in JSON (--json) and the CI parses it.  The
+// ! gate of the repository already has a JSON parser with zero dependencies
 //! (megadaemon_gates::json_lite); this is its counterpart for writing: the
-//! objects keep the ORDER of their keys (the Python tools printed
-//! dictionaries, and dictionaries keep the order of their insertion), so the
-//! output of the native tool is byte for byte the output of the script it
+// ! objects keep the ORDER of their keys (the Python tools printed
+// ! dictionaries, and dictionaries keep the order of their insertion), so the
+// ! output of the native tool is byte for byte the output of the script it
 //! replaces.
 
 use megadaemon_gates::json_lite::Valor;
@@ -17,17 +17,17 @@ use megadaemon_gates::json_lite::Valor;
 pub enum Json {
     /// null
     Null,
-    /// true or false
+    // / true or false
     Bool(bool),
     /// A whole number.
     Int(i64),
-    /// A number with decimals.
+    // / A number with decimals.
     Num(f64),
     /// A text.
     Str(String),
     /// A list.
     Arr(Vec<Json>),
-    /// An object (the keys keep their order).
+    // / An object (the keys keep their order).
     Obj(Vec<(String, Json)>),
 }
 
@@ -37,33 +37,33 @@ impl Json {
         Json::Str(v.to_string())
     }
 
-    /// A text from an owned string.
+    // / A text from an owned string.
     pub fn owned(v: String) -> Json {
         Json::Str(v)
     }
 
-    /// The JSON of the value, with the indentation of the Python tools
+    // / The JSON of the value, with the indentation of the Python tools
     /// (indent=1).
     pub fn pretty(&self) -> String {
         self.pretty_indent(1)
     }
 
-    /// The JSON of the value with the indentation asked for.
+    // / The JSON of the value with the indentation asked for.
     pub fn pretty_indent(&self, ancho: usize) -> String {
         let mut out = String::new();
         self.write(&mut out, 0, ancho);
         out
     }
 
-    /// The JSON of the value in one line (the separators of Python).
+    // / The JSON of the value in one line (the separators of Python).
     pub fn compacto(&self) -> String {
         let mut out = String::new();
         self.write_compacto(&mut out, false);
         out
     }
 
-    /// The JSON of the value in one line with the separators of Python
-    /// (a comma and a space, a colon and a space).
+    // / The JSON of the value in one line with the separators of Python
+    // / (a comma and a space, a colon and a space).
     pub fn plano(&self) -> String {
         let mut out = String::new();
         self.write_compacto(&mut out, true);
@@ -153,7 +153,7 @@ impl Json {
     }
 }
 
-/// The JSON of a parsed value (the parser of the gates crate).
+// / The JSON of a parsed value (the parser of the gates crate).
 pub fn de_valor(v: &Valor) -> Json {
     match v {
         Valor::Nulo => Json::Null,
@@ -175,7 +175,7 @@ pub fn de_valor(v: &Valor) -> Json {
     }
 }
 
-/// The text of a JSON string (the escapes of the Python library).
+// / The text of a JSON string (the escapes of the Python library).
 pub fn escapar(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');
@@ -196,7 +196,7 @@ pub fn escapar(s: &str) -> String {
     out
 }
 
-/// The text of a number (the Python prints 1.0 and not 1).
+// / The text of a number (the Python prints 1.0 and not 1).
 fn numero(n: f64) -> String {
     if !n.is_finite() {
         return "null".to_string();
@@ -208,18 +208,18 @@ fn numero(n: f64) -> String {
     }
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn el_texto_se_escapa() {
         assert_eq!(escapar("hola"), "\"hola\"");
         assert_eq!(escapar("a\"b"), "\"a\\\"b\"");
         assert_eq!(escapar("a\nb"), "\"a\\nb\"");
     }
 
-    #[test]
+    # [test]
     fn el_objeto_conserva_el_orden() {
         let o = Json::Obj(vec![
             ("b".to_string(), Json::Int(1)),
@@ -228,13 +228,13 @@ mod tests {
         assert_eq!(o.compacto(), "{\"b\":1,\"a\":2}");
     }
 
-    #[test]
+    # [test]
     fn la_lista_vacia_y_el_objeto_vacio() {
         assert_eq!(Json::Arr(vec![]).pretty(), "[]");
         assert_eq!(Json::Obj(vec![]).pretty(), "{}");
     }
 
-    #[test]
+    # [test]
     fn el_formato_es_el_de_python() {
         let o = Json::Obj(vec![
             ("link".to_string(), Json::s("dns")),
@@ -245,7 +245,7 @@ mod tests {
         assert_eq!(o.plano(), "{\"link\": \"dns\", \"code\": 0}");
     }
 
-    #[test]
+    # [test]
     fn el_convertidor_toma_el_valor_parseado() {
         let v = megadaemon_gates::json_lite::parse("{\"a\": 1, \"b\": [true, null]}").unwrap();
         let j = de_valor(&v);

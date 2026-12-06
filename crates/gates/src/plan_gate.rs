@@ -1,75 +1,75 @@
-//! Puerta de revision de planes: la decision humana sobre un plan y el
-//! registro de las revisiones que esperan.
+// ! Plan revision gate: the human decision about a plan and the
+// ! record of the revisions they expect.
 //!
-//! LA IDEA (lo que se trasplanta): cuando un agente pide salir del modo
-//! plan, el daemon puede **retener** la peticion para que una persona la
-//! mire. La retencion tiene que ser honesta en sus tres salidas posibles:
+// ! THE IDEA (what is transplanted): when an agent asks to leave the mode
+// ! plan, the daemon can **hold** the request for a person to
+// ! Look. The retention has to be honest in its three possible outputs:
 //!
-//! - **aprobar**: se permite el plan.
-//! - **devolver**: se deniega con una critica, que es lo que el agente
-//!   revisa para corregir el plan.
-//! - **sin decision**: el daemon se aparta y deja que la pregunta propia del
-//!   cliente se encargue.
+// ! - **approve**: the plan is allowed.
+// ! - **return**: it is denied with a criticism, which is what the agent
+// !   review to correct the plan.
+// ! - **without decision**: the daemon steps aside and lets the daemon's own question
+// !   client takes care of it.
 //!
-//! La tercera salida es la importante: **la puerta puede retrasar un plan,
-//! pero nunca puede aprobarlo en silencio ni bloquearlo**. Todo fallo
-//! (tiempo agotado, hook cancelado, peticion malformada) degrada a "sin
-//! decision".
+// ! The third exit is the important one: **the door can delay a plan,
+// ! but you can never silently approve or block it**. All failure
+// ! (timeout, hook canceled, malformed request) downgrades to "without
+// ! decision".
 //!
 //! ORIGEN (campaña de ingenieria inversa, tanda 2): `rdmontgomery/eigenform`,
 //! `crates/daemon/src/plan_gate.rs`.
 //! DESTINO: `crates/gates/src/plan_gate.rs` (pieza nueva propia; este modulo
-//! NO edita ningun modulo compartido).
+// ! DOES NOT edit any shared module).
 //!
 //! ADAPTACIONES: el upstream usa `tokio` (canales `oneshot`), `axum`,
 //! `serde_json` y `chrono`. Aqui la pieza se trasplanta **sin dependencias**
 //! (el crate `megadaemon-gates` no tiene ninguna a proposito): las
-//! decisiones se representan con tipos propios, el cuerpo de la respuesta se
-//! construye a mano y las marcas de tiempo son milisegundos desde epoch. La
-//! parte asincrona (esperar al humano) se queda en el llamante; aqui vive la
-//! parte que decide: **que se responde, que se retiene y cuando se suelta**.
+// ! decisions are represented with their own types, the body of the response is
+// ! builds by hand and timestamps are milliseconds from epoch. The
+// ! asynchronous part (wait for human) stays with the caller; here lives the
+// ! part that decides: **what is answered, what is retained and when is released**.
 //!
-//! CONVENCIONES DEL DAEMON: nombres y documentacion en castellano, sin
+// ! DAEMON CONVENTIONS: names and documentation in Spanish, without
 //! `panic!` en la biblioteca y test propio en el fichero.
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
-/// Tiempo que se retiene una revision antes de devolverla al cliente.
+// / Time a revision is held before returning it to the client.
 ///
-/// Un poco por debajo del timeout del hook (1800 s): el daemon contesta
-/// ("sin decision") antes de que el cliente se rinda, de modo que el
-/// cliente pueda hacer su propia pregunta.
+// / A little below the hook timeout (1800 s): the daemon answers
+// / ("no decision") before the client gives up, so that the
+// / client can ask their own question.
 pub const HOLD_POR_DEFECTO_SEGS: u64 = 1740;
 
-/// Timeout del hook en el cliente.
+// / Hook timeout on the client.
 pub const TIMEOUT_HOOK_SEGS: u64 = 1800;
 
-/// Que decide una persona sobre el plan.
+// / That a person decides about the plan.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Decision {
-    /// Aprobar el plan tal cual.
+    // / Approve the plan as is.
     Aprobar,
-    /// Devolver el plan con una critica, que es lo que el agente revisa.
+    // / Return the plan with a critique, which is what the agent reviews.
     Devolver(String),
-    /// Sin decision: se aparta el daemon y contesta el cliente.
+    // / No decision: the daemon moves away and the client answers.
     Terminal,
 }
 
-/// Como se traduce una decision al hook.
+// / How a decision is translated into the hook.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Comportamiento {
-    /// Se permite continuar.
+    // / Allowed to continue.
     Permitir,
-    /// Se deniega, con el motivo (la critica al plan).
+    // / It is denied, with the reason (criticism of the plan).
     Denegar(String),
-    /// No hay decision: responde el cliente con su propia pregunta.
+    // / There is no decision: the client responds with his own question.
     SinDecision,
 }
 
-/// Traduce una decision al comportamiento que ve el hook.
-#[must_use]
+// / Translates a decision to the behavior seen by the hook.
+# [must_use]
 pub fn comportamiento(decision: &Decision) -> Comportamiento {
     match decision {
         Decision::Aprobar => Comportamiento::Permitir,
@@ -78,13 +78,13 @@ pub fn comportamiento(decision: &Decision) -> Comportamiento {
     }
 }
 
-/// Cuerpo de la respuesta del hook para una decision.
+// / Body of the hook response for a decision.
 ///
-/// "Sin decision" es una respuesta **vacia**: es lo que el cliente
-/// interpreta como "no hay opinion" y hace que salga su propia pregunta.
-/// Nunca se devuelve un cuerpo vacio por error de formato: si el motivo
-/// lleva comillas se escapan.
-#[must_use]
+// / "No decision" is an **empty** response: it is what the client
+// / interprets it as "no opinion" and raises its own question.
+// / An empty body is never returned due to a format error: if the reason
+// / has quotes are escaped.
+# [must_use]
 pub fn cuerpo_respuesta(decision: &Decision) -> String {
     let decision_json = match decision {
         Decision::Aprobar => "{\"behavior\":\"allow\"}".to_owned(),
@@ -101,7 +101,7 @@ pub fn cuerpo_respuesta(decision: &Decision) -> String {
     )
 }
 
-/// Escapa un texto para poder ir dentro de una cadena JSON.
+// / Escapes a text to be able to go inside a JSON string.
 fn escapar_json(texto: &str) -> String {
     let mut salida = String::with_capacity(texto.len());
     for c in texto.chars() {
@@ -120,12 +120,12 @@ fn escapar_json(texto: &str) -> String {
     salida
 }
 
-/// Tiempo de retencion efectivo, en segundos.
+// / Effective retention time, in seconds.
 ///
-/// Con 0 (o un valor que no se/configurado) se usa el valor por defecto,
-/// que es menor que el timeout del hook: el daemon siempre contesta antes
-/// de que el cliente se rinda.
-#[must_use]
+// / With 0 (or a value that is not/configured) the default value is used,
+// / which is less than the hook timeout: the daemon always answers first
+// / for the client to give up.
+# [must_use]
 pub fn hold_efectivo(segundos_configurados: u64) -> u64 {
     if segundos_configurados == 0 {
         HOLD_POR_DEFECTO_SEGS
@@ -137,10 +137,10 @@ pub fn hold_efectivo(segundos_configurados: u64) -> u64 {
 /// Decide si un `Origin` viene del propio daemon.
 ///
 /// `None` (el cliente no manda `Origin`) se acepta: el hook del cliente no
-/// lo manda, pero un navegador siempre lo manda en un POST cruzado. Un
+// / sends it, but a browser always sends it in a cross POST. A
 /// `Origin` que no sea local se rechaza, para que un formulario de otro
-/// sitio no pueda aprobar un plan.
-#[must_use]
+// / site cannot approve a plan.
+# [must_use]
 pub fn origen_es_local(origen: Option<&str>) -> bool {
     let Some(origen) = origen else {
         return true;
@@ -151,17 +151,17 @@ pub fn origen_es_local(origen: Option<&str>) -> bool {
         .any(|prefijo| origen == *prefijo || origen.starts_with(&format!("{prefijo}:")))
 }
 
-/// Texto del plan y de donde salio.
+// / Text of the plan and where it came from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextoPlan {
-    /// El texto del plan (vacio si no se pudo leer).
+    // / The text of the plan (empty if it could not be read).
     pub texto: String,
     /// De donde salio: `tool_input.plan`, la ruta del fichero, o
     /// `none`.
     pub origen: String,
 }
 
-/// Extrae el texto del plan de los campos de la peticion.
+// / Extracts the plan text from the request fields.
 ///
 /// Primero se mira el campo `plan`; si no hay, se busca un campo cuyo
 /// nombre parezca una ruta (`*path*` o `*file*`) que apunte a un
@@ -169,8 +169,8 @@ pub struct TextoPlan {
 /// en un fichero, no en el JSON.
 ///
 /// `campos` son los pares (clave, valor) del objeto de entrada, en el orden
-/// que los tenga el llamante.
-#[must_use]
+// / that the caller has them.
+# [must_use]
 pub fn texto_plan(campos: &[(&str, &str)]) -> TextoPlan {
     for (clave, valor) in campos {
         if clave.eq_ignore_ascii_case("plan") && !valor.trim().is_empty() {
@@ -201,28 +201,28 @@ pub fn texto_plan(campos: &[(&str, &str)]) -> TextoPlan {
     }
 }
 
-/// Una revision de plan en espera.
+// / A plan review on hold.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Revision {
     /// Identificador de la revision.
     pub id: String,
-    /// Sesion que pide la revision, si la manda.
+    // / Session that requests the review, if sent.
     pub sesion: Option<String>,
-    /// Directorio de trabajo, si lo manda.
+    // / Work directory, if you send it.
     pub cwd: Option<String>,
-    /// Texto del plan.
+    // / Text of the plan.
     pub plan: String,
-    /// De donde salio el texto del plan.
+    // / Where did the text of the plan come from?
     pub origen: String,
-    /// Momento de la aparicion (ms desde epoch).
+    // / Time of appearance (more since epoch).
     pub creada_en_ms: u64,
 }
 
-/// Registro de las revisiones de plan en espera.
+// / Record of pending plan revisions.
 ///
-/// Cada revision se decide **una sola vez**: el primero que decide gana y
+// / Each review is decided **only once**: the first to decide wins and
 /// el resto recibe `false`. Eso evita el caso peligroso de dos personas (o
-/// dos hilos) que aprueban y deniegan a la vez.
+// / two threads) that approve and deny at the same time.
 #[derive(Debug, Default)]
 pub struct PuertaDePlanes {
     pendientes: Mutex<BTreeMap<String, Revision>>,
@@ -230,8 +230,8 @@ pub struct PuertaDePlanes {
 }
 
 impl PuertaDePlanes {
-    /// Registro vacio.
-    #[must_use]
+    // / Empty record.
+    # [must_use]
     pub fn new() -> Self {
         Self {
             pendientes: Mutex::new(BTreeMap::new()),
@@ -239,16 +239,16 @@ impl PuertaDePlanes {
         }
     }
 
-    /// Apara una revision y devuelve su identificador.
+    // / Prepares a review and returns its identifier.
     ///
-    /// El identificador lleva un contador y la marca de tiempo: dos
-    /// revisiones del mismo milisegundo no se confunden.
+    // / The identifier has a counter and the timestamp: two
+    // / revisions of the same millisecond are not confused.
     ///
-    /// El contador es **por registro**, igual que en el upstream: la
-    /// unicidad del identificador va de la mano del registro que lo emite
-    /// (en el daemon hay una sola puerta de planes, asi que no hay
-    /// colision). Quien guarde un identificador tiene que guardar tambien
-    /// de que registro salio.
+    // / The counter is **per record**, the same as in the upstream: the
+    // / uniqueness of the identifier goes hand in hand with the record that issues it
+    // / (in the daemon there is only one plan door, so there is no
+    // / collision). Whoever saves an identifier must also save
+    // / What record did it come from?
     pub fn aparcar(&self, mut revision: Revision, ahora_ms: u64) -> String {
         let n = self.contador.fetch_add(1, Ordering::Relaxed);
         let id = format!("pr{n}-{ahora_ms}");
@@ -259,8 +259,8 @@ impl PuertaDePlanes {
         id
     }
 
-    /// Revisiones en espera, de la mas antigua a la mas reciente.
-    #[must_use]
+    // / Revisions waiting, from oldest to most recent.
+    # [must_use]
     pub fn listar(&self) -> Vec<Revision> {
         match self.pendientes.lock() {
             Ok(pendientes) => pendientes.values().cloned().collect(),
@@ -268,16 +268,16 @@ impl PuertaDePlanes {
         }
     }
 
-    /// Texto del plan de una revision en espera.
-    #[must_use]
+    // / Text of the plan of a pending review.
+    # [must_use]
     pub fn plan(&self, id: &str) -> Option<String> {
         self.pendientes.lock().ok()?.get(id).map(|r| r.plan.clone())
     }
 
-    /// Decide una revision en espera.
+    // / Decides a review on hold.
     ///
     /// Devuelve `false` si no hay ninguna revision con ese identificador
-    /// (ya decidida, caducada o cancelada).
+    // / (already decided, expired or canceled).
     pub fn decidir(&self, id: &str, _decision: &Decision) -> bool {
         match self.pendientes.lock() {
             Ok(mut pendientes) => pendientes.remove(id).is_some(),
@@ -285,10 +285,10 @@ impl PuertaDePlanes {
         }
     }
 
-    /// Cancela una revision (hook cancelado, tiempo agotado, cierre).
+    // / Cancels a review (hook canceled, time out, close).
     ///
-    /// Devuelve la revision si estaba en espera.
-    #[must_use]
+    // / Returns the revision if it was waiting.
+    # [must_use]
     pub fn cancelar(&self, id: &str) -> Option<Revision> {
         match self.pendientes.lock() {
             Ok(mut pendientes) => pendientes.remove(id),
@@ -296,22 +296,22 @@ impl PuertaDePlanes {
         }
     }
 
-    /// Numero de revisiones en espera.
-    #[must_use]
+    // / Number of reviews waiting.
+    # [must_use]
     pub fn pendientes(&self) -> usize {
         self.pendientes.lock().map(|p| p.len()).unwrap_or(0)
     }
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    /// Directorio temporal unico para esta prueba.
+    // / Unique temporary directory for this test.
     ///
-    /// El nombre lleva PID y nanos: dos pruebas del mismo modulo que se
-    /// ejecuten a la vez (o dos veces seguidas en el mismo nodo, con el
-    /// /tmp compartido) no pueden pisarse el fichero.
+    // / The name has PID and nanos: two tests of the same module that are
+    // / run at the same time (or twice in a row on the same node, with the
+    // / /tmp shared) cannot be accessed by the file.
     fn temporal_unico(nombre: &str) -> std::path::PathBuf {
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -331,7 +331,7 @@ mod tests {
         }
     }
 
-    #[test]
+    # [test]
     fn aprobar_responde_allow() {
         let cuerpo = cuerpo_respuesta(&Decision::Aprobar);
         assert!(cuerpo.contains("\"behavior\":\"allow\""), "{cuerpo}");
@@ -339,7 +339,7 @@ mod tests {
         assert_eq!(comportamiento(&Decision::Aprobar), Comportamiento::Permitir);
     }
 
-    #[test]
+    # [test]
     fn devolver_responde_deny_con_el_motivo() {
         let cuerpo = cuerpo_respuesta(&Decision::Devolver("falta el rollback".to_owned()));
         assert!(cuerpo.contains("\"behavior\":\"deny\""), "{cuerpo}");
@@ -350,7 +350,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn sin_decision_la_respuesta_vacia() {
         assert_eq!(cuerpo_respuesta(&Decision::Terminal), "");
         assert_eq!(
@@ -359,7 +359,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn el_motivo_se_escapa_para_poder_ir_en_json() {
         let cuerpo = cuerpo_respuesta(&Decision::Devolver("digamos \"asi\"\nfin".to_owned()));
         assert!(cuerpo.contains("\\\"asi\\\""), "{cuerpo}");
@@ -369,14 +369,14 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn el_hold_por_defecto_es_menor_que_el_timeout_del_hook() {
         assert!(HOLD_POR_DEFECTO_SEGS < TIMEOUT_HOOK_SEGS);
         assert_eq!(hold_efectivo(0), HOLD_POR_DEFECTO_SEGS);
         assert_eq!(hold_efectivo(120), 120);
     }
 
-    #[test]
+    # [test]
     fn un_origin_de_otro_sitio_no_puede_aprobar_un_plan() {
         assert!(origen_es_local(None), "el cliente no manda Origin");
         assert!(origen_es_local(Some("http://127.0.0.1:8080")));
@@ -386,21 +386,21 @@ mod tests {
         assert!(!origen_es_local(Some("http://127.0.0.1.evil.com")));
     }
 
-    #[test]
+    # [test]
     fn el_texto_del_plan_sale_del_campo_plan() {
         let texto = texto_plan(&[("session_id", "s1"), ("plan", "# Plan\n1. ship")]);
         assert_eq!(texto.texto, "# Plan\n1. ship");
         assert_eq!(texto.origen, "tool_input.plan");
     }
 
-    #[test]
+    # [test]
     fn un_campo_plan_vacio_no_gana() {
         let texto = texto_plan(&[("plan", "   ")]);
         assert_eq!(texto.texto, "");
         assert_eq!(texto.origen, "none");
     }
 
-    #[test]
+    # [test]
     fn el_plan_tambien_puede_venir_en_un_fichero_markdown() {
         let dir = temporal_unico("gates_plan_gate_test");
         std::fs::create_dir_all(&dir).expect("se puede crear el directorio temporal");
@@ -415,10 +415,10 @@ mod tests {
         let _ = std::fs::remove_file(&ruta);
     }
 
-    #[test]
+    # [test]
     fn un_fichero_que_no_es_markdown_no_se_usa() {
-        // El filtro de extension es lo que impide que un plan se lea de un
-        // fichero cualquiera: sin el, el gate leeria cualquier ruta.
+        // The extension filter is what prevents a plan from being read from a
+        // Any file: without it, the gate would read any route.
         let dir = temporal_unico("gates_plan_gate_ext_test");
         std::fs::create_dir_all(&dir).expect("se puede crear el directorio temporal");
         let ruta = dir.join("plan.txt");
@@ -432,14 +432,14 @@ mod tests {
         let _ = std::fs::remove_file(&ruta);
     }
 
-    #[test]
+    # [test]
     fn sin_plan_el_origen_es_none() {
         let texto = texto_plan(&[("session_id", "s1"), ("cwd", "/tmp")]);
         assert_eq!(texto.texto, "");
         assert_eq!(texto.origen, "none");
     }
 
-    #[test]
+    # [test]
     fn una_revision_se_decide_una_sola_vez() {
         let puerta = PuertaDePlanes::new();
         let id = puerta.aparcar(revision("# Plan"), 1_000);
@@ -455,7 +455,7 @@ mod tests {
         assert_eq!(puerta.pendientes(), 0);
     }
 
-    #[test]
+    # [test]
     fn cancelar_devuelve_la_revision() {
         let puerta = PuertaDePlanes::new();
         let id = puerta.aparcar(revision("# Plan"), 2_000);
@@ -466,7 +466,7 @@ mod tests {
         assert_eq!(puerta.pendientes(), 0);
     }
 
-    #[test]
+    # [test]
     fn las_revisiones_se_listan_de_mas_antigua_a_mas_reciente() {
         let puerta = PuertaDePlanes::new();
         let a = puerta.aparcar(revision("A"), 1_000);
@@ -480,10 +480,10 @@ mod tests {
         assert!(a < b, "los identificadores ordenan por aparicion");
     }
 
-    #[test]
+    # [test]
     fn el_contador_es_por_registro() {
-        // Cada registro cuenta desde cero: la unicidad del id va de la mano
-        // del registro que lo emite (en el daemon hay una sola puerta).
+        // Each record counts from scratch: the uniqueness of the id goes hand in hand
+        // of the register that issues it (in the daemon there is only one door).
         let uno = PuertaDePlanes::new();
         let otro = PuertaDePlanes::new();
         let a = uno.aparcar(revision("A"), 1_000);
@@ -495,7 +495,7 @@ mod tests {
         assert_eq!(otro.plan(&b).as_deref(), Some("B"));
     }
 
-    #[test]
+    # [test]
     fn dentro_de_un_registro_los_identificadores_no_se_repiten() {
         let puerta = PuertaDePlanes::new();
         let a = puerta.aparcar(revision("A"), 1_000);

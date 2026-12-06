@@ -1,47 +1,47 @@
 //! The inventory of the `state/` and `reference/` trees.
 //!
-//! WHY THIS EXISTS
+// ! WHY THIS EXISTS
 //! ---------------
 //! MEASURED (2026-12-01): the `state/` folder of the repo is the RUNTIME
-//! OUTPUT of the daemon committed to git: the board, the journals, the
-//! grammars, the instance registry and the agent registry are all written
-//! by the daemon (or by the swarm tools) while it runs, and they end up in
-//! the history.  That is three problems at once:
+// ! OUTPUT of the daemon committed to git: the board, the journals, the
+// ! grammars, the instance registry and the agent registry are all written
+// ! by the daemon (or by the swarm tools) while it runs, and they end up in
+// ! the history.  That is three problems at once:
 //!
-//! * the repo grows with data that changes on every run;
-//! * two agents that run the daemon produce MERGE CONFLICTS on a binary
+// ! * the repo grows with data that changes on every run;
+// ! * two agents that run the daemon produce MERGE CONFLICTS on a binary
 //!   file (`board.sqlite`) that nobody can resolve by hand;
-//! * the instance registry names where the credentials live, and a
-//!   credential that lands here is a credential in the history FOREVER.
+// ! * the instance registry names where the credentials live, and a
+// !   credential that lands here is a credential in the history FOREVER.
 //!
 //! And `reference/` is the conformance material (the SEERE engine of the
 //! analyst and the Go `lsauth` contract): it has to keep saying what the
-//! Rust implementation has to satisfy, or it rots silently.
+// ! Rust implementation has to satisfy, or it rots silently.
 //!
-//! So this module INVENTORIES both trees (what is there, who writes it,
-//! whether it is volatile, whether it has a schema version) and CHECKS the
-//! invariants that keep them honest.
+// ! So this module INVENTORIES both trees (what is there, who writes it,
+// ! whether it is volatile, whether it has a schema version) and CHECKS the
+// ! invariants that keep them honest.
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The kind of a file of the tree.
+// / The kind of a file of the tree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Clase {
-    /// Written by the daemon or the swarm while it runs.
+    // / Written by the daemon or the swarm while it runs.
     Runtime,
     /// A fixed asset (a grammar, a prompt).
     Activo,
-    /// The registry of the agents of the swarm.
+    // / The registry of the agents of the swarm.
     Registro,
-    /// The corpus published by the swarm (the RE findings).
+    // / The corpus published by the swarm (the RE findings).
     Corpus,
-    /// The contract (the JSON that the Rust implementation must satisfy).
+    // / The contract (the JSON that the Rust implementation must satisfy).
     Contrato,
-    /// The reference implementation (the Python engine, the Go package).
+    // / The reference implementation (the Python engine, the Go package).
     Referencia,
-    /// A fixture of the regression.
+    // / A fixture of the regression.
     Fixture,
     /// A document.
     Documento,
@@ -61,13 +61,13 @@ impl Clase {
         }
     }
 
-    /// Does the daemon (or the swarm) write this file while it runs?
+    // / Does the daemon (or the swarm) write this file while it runs?
     pub fn es_volatil(&self) -> bool {
         matches!(self, Clase::Runtime | Clase::Registro)
     }
 }
 
-/// The files that the daemon writes at runtime, with the reason.
+// / The files that the daemon writes at runtime, with the reason.
 ///
 /// MEASURED (2026-12-01): `rust-core/src/seere_v11.rs` writes the grammars
 /// and the prompts INTO the state dir (`fs::write("{STATE_DIR}/seere.gbnf",
@@ -91,7 +91,7 @@ const RUNTIME: &[(&str, &str)] = &[
     ("state/seere_prompt_es.txt", "el prompt en espanol: idem"),
 ];
 
-/// The registry of the agents (written by the swarm tools).
+// / The registry of the agents (written by the swarm tools).
 const REGISTRO: &[&str] = &[
     "state/agents/agent-general.json",
     "state/agents/antigravity-general.json",
@@ -100,10 +100,10 @@ const REGISTRO: &[&str] = &[
     "state/agents/phone-inventory.json",
 ];
 
-/// The corpus published by the swarm.
+// / The corpus published by the swarm.
 const CORPUS: &[&str] = &["state/sync/re_cloud-sandbox.ndjson", "state/sync/re_inventory-agent.ndjson"];
 
-/// The class of a path.
+// / The class of a path.
 pub fn clase(ruta_rel: &str) -> Clase {
     if RUNTIME.iter().any(|(p, _)| *p == ruta_rel) {
         return Clase::Runtime;
@@ -137,7 +137,7 @@ pub fn clase(ruta_rel: &str) -> Clase {
     Clase::Activo
 }
 
-/// One line of the inventory.
+// / One line of the inventory.
 pub struct Entrada {
     pub ruta: String,
     pub clase: Clase,
@@ -146,7 +146,7 @@ pub struct Entrada {
     pub version: Option<String>,
 }
 
-/// Walks a tree and inventories it.
+// / Walks a tree and inventories it.
 pub fn inventariar(raiz: &Path, subdir: &str) -> Vec<Entrada> {
     let mut out = Vec::new();
     let dir = raiz.join(subdir);
@@ -212,7 +212,7 @@ pub fn version_de(texto: &str) -> Option<String> {
     None
 }
 
-/// A finding of the inventory.
+// / A finding of the inventory.
 pub struct Hallazgo {
     pub ruta: String,
     pub clase: &'static str,
@@ -220,11 +220,11 @@ pub struct Hallazgo {
     pub grave: bool,
 }
 
-/// The secrets that must NEVER be in the tree.
+// / The secrets that must NEVER be in the tree.
 ///
-/// The rule is not "the word appears": a registry that says WHERE the
+// / The rule is not "the word appears": a registry that says WHERE the
 /// credential lives (`api_key_file`) is fine; a file that CONTAINS the
-/// credential is not.
+// /credential is not.
 pub fn buscar_secretos(texto: &str) -> Vec<String> {
     let mut out = Vec::new();
     for clave in [
@@ -278,7 +278,7 @@ pub fn buscar_secretos(texto: &str) -> Vec<String> {
     out
 }
 
-/// The checks of the tree.
+// / The checks of the tree.
 ///
 /// * `tracked`: the files that git tracks (the ones that go to the history).
 /// * `ignorado`: the paths that `.gitignore` already covers.
@@ -370,11 +370,11 @@ pub fn ficheros_tracked(raiz: &Path) -> BTreeMap<String, bool> {
     out
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn la_clase_de_un_fichero_no_se_inventa() {
         assert_eq!(clase("state/board.sqlite"), Clase::Runtime);
         assert_eq!(clase("state/agents/agent-general.json"), Clase::Registro);
@@ -383,14 +383,14 @@ mod tests {
         assert_eq!(clase("reference/go/lsauth/decision.go"), Clase::Referencia);
     }
 
-    #[test]
+    # [test]
     fn la_version_se_lee_del_json() {
         assert_eq!(version_de(r#"{"version": 3, "a": 1}"#).as_deref(), Some("3"));
         assert_eq!(version_de(r#"{"schema": "2"}"#).as_deref(), Some("2"));
         assert_eq!(version_de(r#"{"a": 1}"#), None);
     }
 
-    #[test]
+    # [test]
     fn un_secreto_se_distingue_de_una_ruta() {
         let txt = r#"{"api_key_file": "/data/secret/env", "api_key": "AKIA1234567890ABCDEF"}"#;
         let s = buscar_secretos(txt);

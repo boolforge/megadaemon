@@ -1,13 +1,13 @@
-//! The gate of the SECRETS: no credential-shaped literal in the versioned tree.
+// ! The gate of the SECRETS: no credential-shaped literal in the versioned tree.
 //!
 //! MEASURED (2026-12-06): `tools/drive_ls.py` carried FOUR Google API keys
 //! written by hand, in a PUBLIC repository, since 2025-11-21 (commit 235c399).
-//! The repository documented it as H-2/P0 and the forensic audit as P0.1, and
-//! nobody removed them: a gate that only warns is not a gate.
+// ! The repository documented it as H-2/P0 and the forensic audit as P0.1, and
+// ! nobody removed them: a gate that only warns is not a gate.
 //!
-//! What this gate looks for (the SHAPE of a credential, with a minimum
-//! length, so that the code of the redaction module is not accused of
-//! carrying one):
+// ! What this gate looks for (the SHAPE of a credential, with a minimum
+// ! length, so that the code of the redaction module is not accused of
+// ! carrying one):
 //!
 //!   * Google API key (`AIza` + 30)
 //!   * Google OAuth client secret (`GOCSPX-` + 20)
@@ -22,23 +22,23 @@
 //!
 //! The ALLOWLIST (`tools/secretos-allowlist.txt`) has one line per file with
 //! fixtures: `path|motivo|esperado`.  The number of hits of that file has to
-//! be EXACTLY the expected one: a new secret in an allowlisted file changes
-//! the number and the gate goes red (the hole of an allowlist by path only).
+// ! be EXACTLY the expected one: a new secret in an allowlisted file changes
+// ! the number and the gate goes red (the hole of an allowlist by path only).
 //!
-//! Exit code: 0 if there is no credential, 1 if there is one, 2 on a bad use.
+// ! Exit code: 0 if there is no credential, 1 if there is one, 2 on a bad use.
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-/// A shape of credential: the prefix and the minimum length of the tail.
+// / A shape of credential: the prefix and the minimum length of the tail.
 pub struct Patron {
-    /// The name of the shape (in the report).
+    // / The name of the shape (in the report).
     pub nombre: &'static str,
-    /// The prefix of the credential.
+    // /The prefix of the credential.
     pub prefijo: &'static str,
-    /// The minimum length of the tail (the characters after the prefix).
+    // / The minimum length of the tail (the characters after the prefix).
     pub min_cola: usize,
 }
 
@@ -51,7 +51,7 @@ const PEM_EC: &str = concat!("BEGIN ", "EC PRIVATE KEY");
 const PEM_OPENSSH: &str = concat!("BEGIN ", "OPENSSH PRIVATE KEY");
 const PEM_PGP: &str = concat!("BEGIN ", "PGP PRIVATE KEY");
 
-/// The shapes of a credential that the gate looks for.
+// / The shapes of a credential that the gate looks for.
 pub const PATRONES: &[Patron] = &[
     Patron {
         nombre: "Google API key",
@@ -155,44 +155,44 @@ pub const PATRONES: &[Patron] = &[
     },
 ];
 
-/// The files bigger than this are not read (the big ones are binaries).
+// / The files bigger than this are not read (the big ones are binaries).
 const MAX_BYTES: u64 = 2 * 1024 * 1024;
 
-/// Can this character be part of the tail of a credential?
+// / Can this character be part of the tail of a credential?
 fn es_cola(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_' || c == '-'
 }
 
-/// Does the credential start at the beginning of a word?
+// / Does the credential start at the beginning of a word?
 ///
-/// MEASURED (2026-12-06): without this, the routes of the APKs of the
-/// inventory matched the shape of a Slack token ("com.legalitas.alexapp-ikR2")
+// / MEASURED (2026-12-06): without this, the routes of the APKs of the
+// / inventory matched the shape of a Slack token ("com.legalitas.alexapp-ikR2")
 /// => two false positives that stopped the CI of a repository with no secret.
 fn es_frontera(c: char) -> bool {
     !(c.is_ascii_alphanumeric() || c == '_')
 }
 
-/// A hit of a credential WITH its value.
+// / A hit of a credential WITH its value.
 #[derive(Clone, Debug)]
 pub struct Hit {
-    /// The name of the shape (as it appears in the report).
+    // / The name of the shape (as it appears in the report).
     pub forma: &'static str,
-    /// The value of the credential (the whole match, the prefix included).
+    // / The value of the credential (the whole match, the prefix included).
     pub valor: String,
-    /// The line of the hit (1 = the first line of the text).
+    // / The line of the hit (1 = the first line of the text).
     pub linea: usize,
 }
 
-/// The hits of one text WITH their values.
+// / The hits of one text WITH their values.
 ///
-/// MEASURED (2026-12-06): the gate COUNTS the hits but it does not keep the
+// / MEASURED (2026-12-06): the gate COUNTS the hits but it does not keep the
 /// value, and the report of the device (`md-diagconn4agent`, the file that
-/// the one-liner leaves on the phone) needs the value: it is the file that
-/// hands the credentials over.  The policy of the shapes has to be ONE (the
-/// same prefixes, the same minimum length of the tail and the same frontier
-/// rule) or the report and the gate would disagree about what a credential
-/// is.  This function is that single source: the gate counts with it and the
-/// report prints with it.
+// / the one-liner leaves on the phone) needs the value: it is the file that
+// /hands the credentials over.  The politics of the shapes has to be ONE (the
+// / same prefixes, the same minimum length of the tail and the same frontier
+// / rule) or the report and the gate would disagree about what a credential
+// / es.  This function is that single source: the gate counts with it and the
+// /report prints with it.
 pub fn escanear_con_valores(texto: &str) -> Vec<Hit> {
     let mut out: Vec<Hit> = Vec::new();
     for patron in PATRONES {
@@ -216,7 +216,7 @@ pub fn escanear_con_valores(texto: &str) -> Vec<Hit> {
     out
 }
 
-/// The hits of one text: (name of the shape, line).
+// / The hits of one text: (name of the shape, line).
 fn cuenta(texto: &str) -> Vec<(&'static str, usize)> {
     escanear_con_valores(texto)
         .into_iter()
@@ -224,7 +224,7 @@ fn cuenta(texto: &str) -> Vec<(&'static str, usize)> {
         .collect()
 }
 
-/// Scans the files and returns the hits: (file, name of the shape, line).
+// / Scans the files and returns the hits: (file, name of the shape, line).
 pub fn escanear(raiz: &Path, rutas: &[PathBuf]) -> Vec<(String, &'static str, usize)> {
     let mut out: Vec<(String, &'static str, usize)> = Vec::new();
     for rel in rutas {
@@ -355,7 +355,7 @@ pub fn cmd(args: &[String], raiz: &Path) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// The self-test: the gate sees a credential and says so.
+// / The self-test: the gate sees a credential and says so.
 pub fn self_test() -> bool {
     let dir = std::env::temp_dir().join(format!("md-secretos-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);

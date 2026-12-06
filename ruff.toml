@@ -1,13 +1,13 @@
-# Ruff: el linter de Python del repositorio.
+# Ruff - The repository's Python linter.
 #
-# MEASURED (2026-12-06): el repositorio tiene 469 ficheros .py y el
+# MEASURED (2026-12-06): the repository has 469 .py files and the
 # "corpus" (`daad/`) es material de TERCEROS: revisarlo es ruido y, peor,
-# da la impresion de que el codigo del proyecto es ese.
+# It gives the impression that the project code is that.
 #
-# Las reglas que se activan son las de PYTHONICALLY CORRECT (errores reales)
-# y las de IMPORTS (el orden), no las de estilo: el estilo lo fija el
+# The rules that are activated are PYTHONICALLY CORRECT (real errors)
+# and those of IMPORTS (the order), not those of style: the style is set by the
 # `cargo fmt` del Rust y el gate de la nativizacion (que pide que el
-# Python NO crezca).
+# Python DOES NOT grow).
 target-version = "py311"
 line-length = 100
 
@@ -25,9 +25,9 @@ exclude = [
 [lint]
 select = ["E4", "E7", "E9", "F", "I"]
 ignore = [
-  # El repositorio tiene scripts que se ejecutan con python3 del movil:
-  # la importacion de un modulo que no esta en el movil es un problema del
-  # script, no del linter.
+  # The repository has scripts that run with mobile python3:
+  # Importing a module that is not on the mobile is a problem
+  # script, not the linter.
   "E402",
   "E501",
 ]

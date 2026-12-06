@@ -261,7 +261,7 @@ fn la_importacion_deja_solo_referencias_y_sincroniza_el_parte_publico() {
     let v2 = CertVault::new(&vdir2).unwrap();
     let r = v2.read_sync_bundle(&mut cursor).unwrap();
     assert_eq!(r.imported, 1);
-    assert!(v2.get(&scan.certs[0].id).unwrap().key.is_exportable() == false);
+    assert!(!v2.get(&scan.certs[0].id).unwrap().key.is_exportable());
 
     let _ = fs::remove_dir_all(&dir);
     let _ = fs::remove_dir_all(&vdir);
@@ -327,7 +327,7 @@ fn un_fichero_que_no_es_certificado_se_descarta() {
 #[test]
 fn los_aliases_del_keystore_son_solo_nombres() {
     let dir = tmp_dir("alias");
-    let sources = fake_device(&dir);
+    let _sources = fake_device(&dir);
     let ks = dir.join("keystore");
     let aliases = keystore_aliases(&ks.display().to_string()).unwrap();
     assert_eq!(aliases, vec!["alias1".to_string()]);

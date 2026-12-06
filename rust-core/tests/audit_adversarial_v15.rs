@@ -389,14 +389,12 @@ fn adv_a19_el_tunel_no_recibe_el_token_root() {
     std::thread::sleep(Duration::from_millis(800));
     let token = cockpit_server::auth_token().to_string();
 
-    let mut req = format!(
-        "POST /api/session/exchange HTTP/1.1\r\n\
+    let mut req = "POST /api/session/exchange HTTP/1.1\r\n\
          Host: tunel-ejemplo.trycloudflare.com\r\n\
          CF-Connecting-IP: 203.0.113.9\r\n\
          Content-Type: application/json\r\n\
          Content-Length: 30\r\n\
-         Connection: close\r\n\r\n"
-    );
+         Connection: close\r\n\r\n".to_string();
     req.push_str("{\"api_key\":\"esta-no-es-la-key\"}");
     let (st, body) = http(port, &req);
     // El túnel exige la API key real: con una key inventada, 403 (fail-closed)

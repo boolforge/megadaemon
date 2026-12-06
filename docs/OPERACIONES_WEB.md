@@ -16,7 +16,7 @@ El móvil del jefe quedó **medio arreglado** después del rescate del 2026-12-0
 |---|---|---|
 | El daemon no publica telemetría | `oauth2 devolvió 400: invalid_grant — Token has been expired or revoked` | el `refresh_token` de Drive está **revocado** |
 | El canal no llega al repo | `el canal NO se pudo publicar en el repo` · `.gh_token` de **12 B** | no hay un token de GitHub válido en el móvil |
-| Renovar el Drive exigía un terminal root | `su -c "sh tools/renovar-drive.sh"` + pegar el código de Google | la renovación sólo existía como **script de shell** |
+| Renovar el Drive exigía un terminal root | `md-drive-oauth autorizar` + pegar el código de Google | la renovación sólo existía como **script de shell** (hoy: binario nativo `crates/drive-oauth`) |
 | Plantar el token de GitHub, otro terminal root | `printf '%s' "$TOKEN" > .gh_token` (0600, a mano) | el daemon **no sabía** escribirlo |
 
 Y el plano de control del móvil ya existía en el daemon (`/api/mantenimiento`

@@ -1,23 +1,23 @@
-//! md-doctor-local -- the diagnosis of the local chain of MegaDaemon.
+// ! md-doctor-local -- the diagnosis of the local chain of MegaDaemon.
 //!
-//! It answers the question that costs half an hour: what is down, the phone,
-//! the network, the relay or the credential?
+// ! It answers the question that costs half an hour: what is down, the phone,
+// ! the network, the relay or the credential?
 //!
-//! The key distinction (measured on 2026-11-20/21, when the fleet lost time
-//! chasing the wrong phone):
+// ! The key distinction (measured on 2026-11-20/21, when the fleet lost time
+// ! chasing the wrong phone):
 //!
 //!   * 000 / no connection  => there is no route: the phone is off without
 //! ```text
-//!     wifi, the tunnel is dead, or the relay is down.  The phone may be
+// !     wifi, the tunnel is dead, or the relay is down.  The phone may be
 //!     perfectly alive.
 //! ```
 //!   * 502/503/504          => the ORIGIN (the daemon) does not answer: the
 //! ```text
-//!     phone IS on the network, but the process is not.
+// !     phone IS on the network, but the process is not.
 //! ```
 //!   * 530                  => the Cloudflare tunnel is NOT connected to the
 //! ```text
-//!     edge: the process exists but it does not reach the Internet.
+// !     edge: the process exists but it does not reach the Internet.
 //! ```
 //!   * 403 + a JSON body
 //! ```text
@@ -26,18 +26,18 @@
 //! ```
 //!   * 401                  => the write token is missing (or the Bearer).
 //!
-//! This tool NEVER prints the value of a credential: of the key it only
-//! takes the sha16 (16 hex) and the length, so it can be compared without
+// ! This tool NEVER prints the value of a credential: of the key it only
+// ! takes the sha16 (16 hex) and the length, so it can be compared without
 //! leaking it.
 //!
-//! USE:
+// ! USE:
 //! ```text
-//!     md-doctor-local                 # the whole diagnosis
-//!     md-doctor-local --json          # the answer in JSON
-//!     md-doctor-local --selftest      # the deterministic tests (no network)
+// !     md-doctor-local # the whole diagnosis
+// !     md-doctor-local --json # the answer in JSON
+// !     md-doctor-local --selftest # the deterministic tests (no network)
 //! ```
 //!
-//! EXIT: 0 = everything is green; 1 = there are red links (with the detail).
+// ! EXIT: 0 = everything is green; 1 = there are red links (with the detail).
 
 use megadaemon_herramientas::json::Json;
 use megadaemon_herramientas::net;
@@ -49,7 +49,7 @@ use std::path::Path;
 const DOMINIO_POR_DEFECTO: &str = "mdtmfnc.duckdns.org";
 const MOVIL_POR_DEFECTO: &str = "192.168.1.124";
 const CLAVE_POR_DEFECTO: &str = "/workspace/md-secrets/instance.env";
-/// The state of a link.
+// / The state of a link.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Estado {
     Verde,
@@ -58,7 +58,7 @@ enum Estado {
 }
 
 impl Estado {
-    /// The name of the state (the one of the JSON and of the report).
+    // / The name of the state (the one of the JSON and of the report).
     fn codigo(&self) -> &'static str {
         match self {
             Estado::Verde => "verde",
@@ -67,7 +67,7 @@ impl Estado {
         }
     }
 
-    /// The icon of the report.
+    // / The icon of the report.
     fn icono(&self) -> &'static str {
         match self {
             Estado::Verde => "OK  ",
@@ -77,7 +77,7 @@ impl Estado {
     }
 }
 
-/// One link of the chain.
+// / One link of the chain.
 struct Check {
     link: String,
     target: String,
@@ -89,7 +89,7 @@ struct Check {
 }
 
 impl Check {
-    /// The JSON of the check (the order of the keys is the one of the
+    // / The JSON of the check (the order of the keys is the one of the
     /// Python script).
     fn json(&self) -> Json {
         let mut campos = vec![
@@ -107,7 +107,7 @@ impl Check {
     }
 }
 
-/// The options of the tool.
+// / The options of the tool.
 struct Args {
     domain: String,
     phone: String,
@@ -141,7 +141,7 @@ fn real_main() -> i32 {
     print_report(&checks)
 }
 
-/// The options (the same names and the same defaults of the script).
+// / The options (the same names and the same defaults of the script).
 fn parse_args() -> Args {
     let mut a = Args {
         domain: std::env::var("MD_DOMAIN").unwrap_or_else(|_| DOMINIO_POR_DEFECTO.to_string()),
@@ -187,7 +187,7 @@ fn parse_args() -> Args {
     a
 }
 
-/// The diagnosis.
+// / The diagnosis.
 fn run_doctor(args: &Args) -> Vec<Check> {
     let mut checks: Vec<Check> = Vec::new();
     let domain = args.domain.clone();
@@ -243,7 +243,7 @@ fn run_doctor(args: &Args) -> Vec<Check> {
         });
     }
 
-    // 4. Phone over the LAN
+    // 4.Phone over the LAN
     for (port, label) in [
         (3000u16, "phone_web"),
         (8080u16, "phone_bridge"),
@@ -368,7 +368,7 @@ fn run_doctor(args: &Args) -> Vec<Check> {
     checks
 }
 
-/// The report.
+// / The report.
 fn print_report(checks: &[Check]) -> i32 {
     println!("{}", "=".repeat(78));
     println!("MegaDaemon local — diagnóstico de la cadena");
@@ -427,9 +427,9 @@ fn pad(texto: &str, ancho: usize) -> String {
     }
 }
 
-/// The diagnosis of a (code, body) pair.
+// / The diagnosis of a (code, body) pair.
 ///
-/// It is deterministic and it does not touch the network: it is what the
+// / It is deterministic and it does not touch the network: it is what the
 /// selftest checks.
 fn classify(code: i64, body: &str, transport: &str) -> (Estado, String, String) {
     let body_l = body.to_lowercase();
@@ -502,11 +502,11 @@ fn classify(code: i64, body: &str, transport: &str) -> (Estado, String, String) 
     )
 }
 
-/// The 403 of the daemon carries the diagnosis of the runbook:
-/// reason + key_path + sent_key_fp (the fingerprint of the key the client
-/// sent) + key_rotated_at (the mtime of the key in force).  With that it is
-/// known whether the credential is the one in force, whether it is expired,
-/// or whether the daemon has none at all.
+// / The 403 of the daemon carries the diagnosis of the runbook:
+// / reason + key_path + sent_key_fp (the fingerprint of the key the client
+// /sent) + key_rotated_at (the mtime of the key in force).  With that it is
+// / known whether the credential is the one in force, whether it is expired,
+// / or whether the daemon has none at all.
 fn interpret_403(body: &str) -> (Estado, String, String) {
     let j = match json_lite::parse(body) {
         Ok(v) => v,
@@ -571,7 +571,7 @@ fn interpret_403(body: &str) -> (Estado, String, String) {
     )
 }
 
-/// A field of a JSON object, as a text (the Python str() of the value).
+// / A field of a JSON object, as a text (the Python str() of the value).
 fn campo(j: &Valor, nombre: &str, por_defecto: &str) -> String {
     let Valor::Obj(m) = j else {
         return por_defecto.to_string();
@@ -592,7 +592,7 @@ fn campo(j: &Valor, nombre: &str, por_defecto: &str) -> String {
     }
 }
 
-/// The API key of a file (KEY=value, 0600, outside the repository).
+// / The API key of a file (KEY=value, 0600, outside the repository).
 fn read_key_from_file(path: &str) -> String {
     if path.is_empty() || !Path::new(path).exists() {
         return String::new();
@@ -611,7 +611,7 @@ fn read_key_from_file(path: &str) -> String {
     String::new()
 }
 
-/// Reads a file of the phone through adb (if there is adb).
+// / Reads a file of the phone through adb (if there is adb).
 fn adb_read(phone: &str, path: &str) -> (bool, String) {
     if proc::which("adb").is_none() {
         return (false, "adb no instalado".to_string());
@@ -642,7 +642,7 @@ fn adb_read(phone: &str, path: &str) -> (bool, String) {
     (false, recortada)
 }
 
-/// The deterministic tests (no network).
+// / The deterministic tests (no network).
 fn selftest() -> i32 {
     let mut fails: Vec<String> = Vec::new();
     let eq = |a: &str, b: &str, msg: &str, fails: &mut Vec<String>| {
@@ -728,11 +728,11 @@ fn selftest() -> i32 {
     0
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn la_clasificacion_es_la_del_script() {
         assert_eq!(classify(0, "", "http").0, Estado::Rojo);
         assert_eq!(classify(0, "", "tcp").0, Estado::Rojo);
@@ -747,21 +747,21 @@ mod tests {
         assert_eq!(classify(999, "", "http").0, Estado::Amarillo);
     }
 
-    #[test]
+    # [test]
     fn el_403_dice_que_es_la_credencial() {
         let (st, causa, _f) = classify(403, "{\"hint\":\"API key invalida\"}", "http");
         assert_eq!(st, Estado::Rojo);
         assert!(causa.to_uppercase().contains("CREDENCIAL"));
     }
 
-    #[test]
+    # [test]
     fn el_403_sin_json_no_es_el_daemon() {
         let (st, causa, _f) = interpret_403("no soy json");
         assert_eq!(st, Estado::Rojo);
         assert!(causa.contains("proxy"));
     }
 
-    #[test]
+    # [test]
     fn el_daemon_sin_key_dice_el_state_dir() {
         let (st, _c, arreglo) =
             interpret_403("{\"reason\":\"el daemon no tiene ninguna key configurada\"}");
@@ -769,7 +769,7 @@ mod tests {
         assert!(arreglo.contains("state_dir"));
     }
 
-    #[test]
+    # [test]
     fn la_key_caducada_lo_dice() {
         let (st, causa, _f) = interpret_403(
             "{\"reason\":\"API key invalida\",\"sent_key_fp\":\"aaaa\",\"key_rotated_at\":\"bbbb\"}",
@@ -778,14 +778,14 @@ mod tests {
         assert!(causa.contains("NO es la vigente"));
     }
 
-    #[test]
+    # [test]
     fn el_relleno_es_el_de_python() {
         assert_eq!(pad("OK", 6), "OK    ");
         assert_eq!(pad("FALLO", 6), "FALLO ");
         assert_eq!(pad("abc", 2), "abc");
     }
 
-    #[test]
+    # [test]
     fn el_campo_de_un_json_se_toma_como_texto() {
         let j = json_lite::parse("{\"reason\":\"hola\",\"n\":3,\"b\":true}").unwrap();
         assert_eq!(campo(&j, "reason", ""), "hola");

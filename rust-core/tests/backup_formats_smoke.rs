@@ -1,6 +1,5 @@
 //! Arnés de pruebas de los lectores de formatos externos (tar / zip / Swift).
 
-use megadaemon_core::backup_formats;
 
 use flate2::write::DeflateEncoder;
 use flate2::Compression;
@@ -39,7 +38,7 @@ fn tar_append(out: &mut Vec<u8>, name: &str, data: &[u8], typeflag: u8) {
     out.extend_from_slice(&tar_header(name, data.len() as u64, typeflag));
     out.extend_from_slice(data);
     let pad = (512 - (data.len() % 512)) % 512;
-    out.extend(std::iter::repeat(0u8).take(pad));
+    out.extend(std::iter::repeat_n(0u8, pad));
 }
 
 fn crc32(data: &[u8]) -> u32 {
@@ -175,7 +174,7 @@ fn el_zip_se_lee_con_los_dos_metodos() {
     assert_eq!(e[0].size, 14);
     assert_eq!(e[1].method, 8);
     assert_eq!(e[1].size, 5000);
-    assert_eq!(e[1].compressed_size < 5000, true);
+    assert!(e[1].compressed_size < 5000);
     assert_eq!(zip_read_data(&z, &e[0]).unwrap(), b"sqlite payload");
     assert_eq!(zip_read_data(&z, &e[1]).unwrap().len(), 5000);
 }

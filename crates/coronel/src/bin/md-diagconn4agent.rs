@@ -1,35 +1,35 @@
-//! md-diagconn4agent -- EL CORONEL de MegaDaemon.
+// ! md-diagconn4agent -- THE COLONEL by MegaDaemon.
 //!
-//! WHAT IT DOES
+// ! WHAT IT DOES
 //! -------------
-//! Four modes (the first one that appears is the one that runs):
+// ! Four modes (the first one that appears is the one that runs):
 //!
 //!   `scan`      READ ONLY: the diagnosis (the forensic core) and the
-//!                census of the processes of the stack.  It changes NOTHING.
+// !                census of the processes of the stack.  It changes NOTHING.
 //!   `restaurar` the whole plan: diagnose, STOP (the keeper first), clean,
 //!                start one of each role and VERIFY.  Without `--aplicar`
-//!                it says what it would do and touches nothing.
+// !                it says what it would do and touches nothing.
 //!   `informe`   writes the report for the other agent and nothing else.
 //!   `todo`      the three, in this order, and one verdict at the end.
 //!
-//! WHAT IT LEAVES
+// ! WHAT IT LEAVES
 //! --------------
 //!   * `diagconn4agent-<YYYYMMDD-HHMMSS>-formateado.txt` in the state dir
-//!     (and a copy in the sdcard, to pull it without root): the COMPLETE
-//!     LOG, the PARSED CREDENTIALS and the diagnosis.
+// !     (and a copy in the sdcard, to pull it without root): the COMPLETE
+// !     LOG, the PARSED CREDENTIALS and the diagnosis.
 //!
-//! USO
+// ! USE
 //! ---
 //! ```text
 //! md-diagconn4agent scan
-//! md-diagconn4agent restaurar --aplicar
-//! md-diagconn4agent informe
-//! md-diagconn4agent todo --aplicar
+// ! md-diagconn4agent restore --apply
+// ! md-diagconn4agent report
+// ! md-diagconn4agent all --apply
 //! ```
 //!
-//! CODIGOS DE SALIDA
+// ! EXIT CODES
 //! -----------------
-//!   0 = todo OK · 1 = hay avisos · 2 = hay hallazgos criticos · 3 = uso.
+// !   0 = everything OK · 1 = there are warnings · 2 = there are critical findings · 3 = use.
 
 use mddoctor_forense::config::Config;
 use mddoctor_forense::hallazgo::Informe;
@@ -89,7 +89,7 @@ fn main() {
     opciones.salida = salida.clone();
 
     // MEASURED (2026-12-06): giving ONLY one of the three paths (for
-    // example --estado) must not be ignored: the ones that were not given
+    // example --state) must not be ignored: the ones that were not given
     // come from the environment.  Before, with a single path, the WHOLE
     // environment was used and the report came out empty (0 files) without
     // saying anything.
@@ -161,7 +161,7 @@ fn main() {
     std::process::exit(rc);
 }
 
-/// The help.
+// / The help.
 const AYUDA: &str = "md-diagconn4agent -- el coronel: diagnostico, restauracion e informe
 
     md-diagconn4agent scan           # solo lectura: diagnostico y censo

@@ -1,4 +1,4 @@
-//! The parser of the hierarchy and the lookup of the nodes.
+// ! The parser of the hierarchy and the lookup of the nodes.
 
 use megadaemon_login::hier;
 use megadaemon_login::selector::Selector;
@@ -6,7 +6,7 @@ use megadaemon_login::selector::Selector;
 const PICKER: &str = include_str!("fixtures/account_picker.xml");
 const APP: &str = include_str!("fixtures/app_screen.xml");
 
-#[test]
+# [test]
 fn parses_the_tree_of_the_picker() {
     let root = hier::parse(PICKER).expect("the dump parses");
     assert_eq!(root.class, "android.widget.FrameLayout");
@@ -21,7 +21,7 @@ fn parses_the_tree_of_the_picker() {
     assert_eq!(list.children.len(), 3);
 }
 
-#[test]
+# [test]
 fn finds_a_node_by_its_text() {
     let root = hier::parse(PICKER).expect("the dump parses");
     let node = root
@@ -32,7 +32,7 @@ fn finds_a_node_by_its_text() {
     assert!(node.clickable);
 }
 
-#[test]
+# [test]
 fn finds_a_node_by_its_resource_id() {
     let root = hier::parse(PICKER).expect("the dump parses");
     let node = root
@@ -43,7 +43,7 @@ fn finds_a_node_by_its_resource_id() {
     assert_eq!(node.text, "Use another account");
 }
 
-#[test]
+# [test]
 fn finds_a_node_by_its_content_description() {
     let root = hier::parse(PICKER).expect("the dump parses");
     let mut selector = Selector::by_text(&[]);
@@ -52,7 +52,7 @@ fn finds_a_node_by_its_content_description() {
     assert_eq!(node.text, "Choose an account");
 }
 
-#[test]
+# [test]
 fn the_center_of_the_bounds_is_the_point_to_tap() {
     let root = hier::parse(PICKER).expect("the dump parses");
     let node = root
@@ -65,7 +65,7 @@ fn the_center_of_the_bounds_is_the_point_to_tap() {
     assert_eq!(node.bounds.center(), (540, 460));
 }
 
-#[test]
+# [test]
 fn the_escapes_of_the_xml_are_decoded() {
     let root = hier::parse(PICKER).expect("the dump parses");
     let node = root
@@ -74,14 +74,14 @@ fn the_escapes_of_the_xml_are_decoded() {
     assert_eq!(node.text, "A & B");
 }
 
-#[test]
+# [test]
 fn a_dump_without_a_node_is_an_error() {
     let error = hier::parse("<hierarchy rotation=\"0\"></hierarchy>")
         .expect_err("there is no node");
     assert_eq!(error.code(), "xml_invalid");
 }
 
-#[test]
+# [test]
 fn the_text_of_the_tree_is_the_sum_of_its_nodes() {
     let root = hier::parse(APP).expect("the dump parses");
     let text = root.combined_text();

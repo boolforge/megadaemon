@@ -1,44 +1,44 @@
-//! The accounts of the owner: the emails that the recipes use.
+// ! The accounts of the owner: the emails that the recipes use.
 //!
-//! THE RULE: the account is the one that the owner configured, NEVER one
-//! that the driver picks.  A recipe writes the placeholder
+// ! THE RULE: the account is the one that the owner configured, NEVER one
+// ! that the driver picks.  A recipe writes the placeholder
 //! `${cuenta}` and the driver replaces it with the configured email.  If
 //! there is no configured account, the driver STOPS (`Error::NoAccount`):
-//! it does not open the picker and it does not tap the first row.
+// ! it does not open the picker and it does not tap the first row.
 //!
 //! SEVERAL ACCOUNTS
 //! ----------------
-//! MEASURED (2026-12-04, the boss): the phone has SEVEN Google accounts and
-//! every AI app has its own.  The file of the accounts is therefore a LIST:
-//! ONE email per line.  The driver uses the account that the call asks for
-//! and NEVER taps a row that is not it.
+// ! MEASURED (2026-12-04, the boss): the phone has SEVEN Google accounts and
+// ! every AI app has its own.  The file of the accounts is therefore a LIST:
+// ! ONE email per line.  The driver uses the account that the call asks for
+// ! and NEVER taps a row that is not it.
 //!
-//! The old format (ONE email in the file, without a newline) is still
-//! valid: it is the list of ONE account.  The empty lines and the lines
+// ! The old format (ONE email in the file, without a newline) is still
+// ! valid: it is the list of ONE account.  The empty lines and the lines
 //! that start with `#` are ignored.
 
 use crate::error::Error;
 use crate::safety;
 
-/// The kind of the identifier of an account.
+// / The kind of the identifier of an account.
 ///
-/// The kind matters: the same service can have several accounts and the
-/// owner has to be able to tell them apart (an email is not a phone number
-/// and it is not a user id).
+// / The kind matters: the same service can have several accounts and the
+// / owner has to be able to tell them apart (an email is not a phone number
+// / and it is not a user id).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AccountKind {
-    /// The identifier is the email of the account.
+    // / The identifier is the email of the account.
     Email,
-    /// The identifier is the phone number of the account.
+    // / The identifier is the phone number of the account.
     Phone,
-    /// The identifier is the user id of the service.
+    // / The identifier is the user id of the service.
     User,
-    /// The identifier is the id of the Google account.
+    // / The identifier is the id of the Google account.
     GoogleAccount,
 }
 
 impl AccountKind {
-    /// The name of the kind, as it travels in the reports.
+    // / The name of the kind, as it travels in the reports.
     pub fn as_str(&self) -> &'static str {
         match self {
             AccountKind::Email => "email",
@@ -49,21 +49,21 @@ impl AccountKind {
     }
 }
 
-/// The identity of an account: the service, the identifier, the kind of the
-/// identifier and the label that the owner sees.
+// / The identity of an account: the service, the identifier, the kind of the
+// / identifier and the label that the owner sees.
 ///
-/// This is what a session and a conversation carry: without it, two accounts
-/// of the same service end up in the same place and the store becomes a
+// / This is what a session and a conversation carry: without it, two accounts
+// / of the same service end up in the same place and the store becomes a
 /// mess.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AccountRef {
     /// The service of the account (`chatgpt`, `telegram`, ...).
     pub service: String,
-    /// The identifier of the account (the email, the phone, the user id).
+    // / The identifier of the account (the email, the phone, the user id).
     pub id: String,
-    /// The kind of the identifier.
+    // / The kind of the identifier.
     pub kind: AccountKind,
-    /// The label that the owner sees (it may be masked).
+    // / The label that the owner sees (it may be masked).
     pub label: String,
 }
 
@@ -78,7 +78,7 @@ impl AccountRef {
         }
     }
 
-    /// The identity of an account that is identified by its email.
+    // / The identity of an account that is identified by its email.
     pub fn from_email(service: &str, email: &str) -> Self {
         let canonical = email.trim().to_ascii_lowercase();
         AccountRef {
@@ -89,38 +89,38 @@ impl AccountRef {
         }
     }
 
-    /// The fingerprint of the identity (16 hexadecimal characters): it tells
-    /// two accounts apart in the log without showing them.
+    // / The fingerprint of the identity (16 hexadecimal characters): it tells
+    // / two accounts apart in the log without showing them.
     pub fn fingerprint(&self) -> String {
         crate::sha::sha16(&format!("{}/{}", self.service, self.id))
     }
 
-    /// The key that keeps the accounts apart in the store.
+    // / The key that keeps the accounts apart in the store.
     pub fn key(&self) -> String {
         format!("{}::{}", self.service, self.id)
     }
 }
 
 impl Account {
-    /// The identity of the account in a service.
+    // / The identity of the account in a service.
     pub fn reference(&self, service: &str) -> AccountRef {
         AccountRef::from_email(service, &self.canonical())
     }
 }
 
-/// The account of the owner.
+// / The account of the owner.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Account {
-    /// The email, exactly as it was configured.
+    // / The email, exactly as it was configured.
     pub email: String,
 }
 
 impl Account {
-    /// Validates the email and builds the account.
+    // / Validates the email and builds the account.
     ///
-    /// The validation is deliberately strict: an email that is not an email
-    /// is a configuration mistake, and a configuration mistake must stop the
-    /// automation, not type something strange on the screen.
+    // / The validation is deliberately strict: an email that is not an email
+    // / is a configuration error, and a configuration error must stop the
+    // / automation, don't type something strange on the screen.
     pub fn new(email: &str) -> Result<Self, Error> {
         let clean = email.trim();
         if clean.is_empty() {
@@ -152,34 +152,34 @@ impl Account {
         self.email.trim().to_ascii_lowercase()
     }
 
-    /// The account as it appears in the log: masked, never in clear.
+    // / The account as it appears in the log: masked, never in clear.
     pub fn masked(&self) -> String {
         safety::mask_account(&self.email)
     }
 
-    /// The fingerprint of the account (16 hexadecimal characters).
+    // / The fingerprint of the account (16 hexadecimal characters).
     pub fn fingerprint(&self) -> String {
         crate::sha::sha16(&self.canonical())
     }
 }
 
-/// THE LIST OF THE ACCOUNTS that the owner configured.
+// / THE LIST OF THE ACCOUNTS that the owner configured.
 ///
-/// MEASURED (2026-12-04): the file of the accounts of the owner holds ONE
-/// email per line.  The first line is the account that the driver uses when
-/// the call does not name one; every line is an account that the driver is
-/// allowed to use.
+// / MEASURED (2026-12-04): the file of the accounts of the owner holds ONE
+// / email per line.  The first line is the account that the driver uses when
+// / the call does not name one; every line is an account that the driver is
+// / allowed to use.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Accounts {
     entries: Vec<Account>,
 }
 
 impl Accounts {
-    /// Parses the file of the accounts.
+    // / Parses the file of the accounts.
     ///
-    /// It returns the accounts that are valid and the lines that were
-    /// rejected (a line that is not an email is a configuration mistake and
-    /// the owner has to know about it: it is never ignored in silence).
+    // / It returns the accounts that are valid and the lines that were
+    // / rejected (a line that is not an email is a configuration error and
+    // / the owner has to know about it: it is never ignored in silence).
     pub fn parse(text: &str) -> (Accounts, Vec<String>) {
         let mut entries: Vec<Account> = vec![];
         let mut rejected: Vec<String> = vec![];
@@ -203,33 +203,33 @@ impl Accounts {
         (Accounts { entries }, rejected)
     }
 
-    /// Every account of the list, in the order of the file.
+    // / Every account of the list, in the order of the file.
     pub fn all(&self) -> &[Account] {
         &self.entries
     }
 
-    /// The number of accounts of the list.
+    // / The number of accounts of the list.
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
-    /// Whether the list is empty (there is no configured account).
+    // / Whether the list is empty (there is no configured account).
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
-    /// The account that the driver uses when the call does not name one.
+    // / The account that the driver uses when the call does not name one.
     ///
-    /// It is the FIRST one of the file: the order of the file is the order
-    /// of the preference of the owner.
+    // / It is the FIRST one of the file: the order of the file is the order
+    // / of the preference of the owner.
     pub fn default_account(&self) -> Option<&Account> {
         self.entries.first()
     }
 
-    /// The account with this email (the case does not matter).
+    // / The account with this email (the case does not matter).
     ///
-    /// It also accepts the fingerprint of the account (16 hexadecimal
-    /// characters): the owner can name the account without writing it.
+    // / It also accepts the fingerprint of the account (16 hexadecimal
+    // / characters): the owner can name the account without writing it.
     pub fn find(&self, wanted: &str) -> Option<&Account> {
         let wanted = wanted.trim();
         if wanted.is_empty() {
@@ -247,21 +247,21 @@ impl Accounts {
             .find(|a| a.fingerprint() == wanted.to_ascii_lowercase())
     }
 
-    /// Whether the list allows this account.
+    // / Whether the list allows this account.
     ///
-    /// The rule of the driver: the account that is used is the one that the
-    /// owner configured.  A list that is EMPTY does not allow anything (the
+    // / The rule of the driver: the account that is used is the one that the
+    // /owner configured.  A list that is EMPTY does not allow anything (the
     /// driver stops with `no_account_configured`).
     pub fn allows(&self, wanted: &str) -> bool {
         self.find(wanted).is_some()
     }
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn the_old_format_is_the_list_of_one_account() {
         let (accounts, rejected) = Accounts::parse("jfcarrb@gmail.com");
         assert_eq!(accounts.len(), 1);
@@ -272,7 +272,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn the_list_holds_one_account_per_line() {
         let (accounts, rejected) = Accounts::parse(
             "jfcarrb@gmail.com\ntimofonic@gmail.com\ninesbenitezmendez@gmail.com\n",
@@ -288,7 +288,7 @@ mod tests {
         assert!(!accounts.allows("darkataro@gmail.com"));
     }
 
-    #[test]
+    # [test]
     fn the_empty_lines_and_the_comments_are_ignored() {
         let (accounts, rejected) =
             Accounts::parse("\n# the accounts of the owner\njfcarrb@gmail.com\n\n");
@@ -296,20 +296,20 @@ mod tests {
         assert!(rejected.is_empty());
     }
 
-    #[test]
+    # [test]
     fn a_line_that_is_not_an_email_is_reported_and_never_used() {
         let (accounts, rejected) = Accounts::parse("jfcarrb@gmail.com\nnot-an-email\n");
         assert_eq!(accounts.len(), 1);
         assert_eq!(rejected, vec!["not-an-email".to_string()]);
     }
 
-    #[test]
+    # [test]
     fn the_same_email_twice_is_one_account() {
         let (accounts, _) = Accounts::parse("jfcarrb@gmail.com\nJFCARRB@GMAIL.COM\n");
         assert_eq!(accounts.len(), 1);
     }
 
-    #[test]
+    # [test]
     fn the_account_can_be_named_by_its_fingerprint() {
         let (accounts, _) = Accounts::parse("jfcarrb@gmail.com\ntimofonic@gmail.com\n");
         let huella = accounts.all()[1].fingerprint();
@@ -321,7 +321,7 @@ mod tests {
         assert!(accounts.allows(&huella));
     }
 
-    #[test]
+    # [test]
     fn an_empty_list_allows_nothing() {
         let (accounts, _) = Accounts::parse("");
         assert!(accounts.is_empty());
@@ -329,7 +329,7 @@ mod tests {
         assert!(!accounts.allows("jfcarrb@gmail.com"));
     }
 
-    #[test]
+    # [test]
     fn two_accounts_of_the_same_service_never_mix() {
         let (accounts, _) = Accounts::parse("jfcarrb@gmail.com\ntimofonic@gmail.com\n");
         let a = accounts

@@ -1,4 +1,4 @@
-//! The module-resolution gate, in Rust.
+// ! The module-resolution gate, in Rust.
 //!
 //! It used to be `tools/check-modulos.py` (134 lines).
 //!
@@ -9,7 +9,7 @@
 //! * A file `dir/stem/mod.rs` is the module `p::stem`; its children live
 //!   in `dir/stem/`.
 //! * An `#[path = "x.rs"]` is resolved against the DIRECTORY of the file
-//!   that contains it.
+// !   that contains it.
 //! * An inline `mod N { ... }` block: its children live in `<dir>/N/`.
 //!
 //! WHY IT EXISTS: `rustfmt` on a loose file treats that file as the root
@@ -17,18 +17,18 @@
 //! `pub mod build;` and the real file is `pc/build.rs`, not
 //! `pc/base/build.rs`; rustfmt only saw it when fixing `pc.rs`).
 //!
-//! BUG FIXED IN THE PORT (2026-12-03): the Python version only counted the
-//! braces of a line when a block was ALREADY open, so the block that the
-//! line itself opened was closed again on the next line (its depth was
-//! never increased).  The children of an inline block were then looked up
-//! in the WRONG directory.  Here the depth is counted on every line and a
-//! block is closed when the depth goes BELOW the depth it was opened at.
+// ! BUG FIXED IN THE PORT (2026-12-03): the Python version only counted the
+// ! braces of a line when a block was ALREADY open, so the block that the
+// ! line itself opened was closed again on the next line (its depth was
+// ! never increased).  The children of an inline block were then looked up
+// ! in the WRONG directory.  Here the depth is counted on every line and a
+// ! block is closed when the depth goes BELOW the depth it was opened at.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-/// A module declaration that does not resolve to a file.
+// / A module declaration that does not resolve to a file.
 #[derive(Clone, Debug)]
 pub struct Problema {
     pub linea: usize,
@@ -36,7 +36,7 @@ pub struct Problema {
     pub candidato: PathBuf,
 }
 
-/// Strips the comment of a line (enough for this analysis).
+// / Strips the comment of a line (enough for this analysis).
 pub fn fuera_de_comentario(linea: &str) -> &str {
     match linea.find("//") {
         Some(i) => &linea[..i],
@@ -46,7 +46,7 @@ pub fn fuera_de_comentario(linea: &str) -> &str {
 
 /// The `mod` declaration of a line: (name, is_inline_block).
 ///
-/// The grammar (the Python used three regexps):
+// /The grammar (the Python used three regexps):
 ///   `^s*(pub(\(...\))?s+)?mods+NAMEs*;`   -> a declaration
 ///   `^s*(pub(\(...\))?s+)?mods+NAMEs*{`   -> an inline block
 pub fn mod_de_linea(linea: &str) -> Option<(String, bool)> {
@@ -109,7 +109,7 @@ pub fn path_attr(linea: &str) -> Option<String> {
     Some(tras[..k].to_string())
 }
 
-/// Where the children of the module defined by this file live.
+// /Where the children of the module defined by this file live.
 pub fn hijos_dir(ruta: &Path) -> PathBuf {
     let dir = ruta.parent().unwrap_or(Path::new(""));
     let base = ruta
@@ -125,7 +125,7 @@ pub fn hijos_dir(ruta: &Path) -> PathBuf {
     dir.join(base.trim_end_matches(".rs"))
 }
 
-/// The declarations of a file that do not resolve.
+// / The declarations of a file that do not resolve.
 pub fn comprobar(ruta: &Path) -> Vec<Problema> {
     let datos = fs::read(ruta).unwrap_or_default();
     let texto = String::from_utf8_lossy(&datos).to_string();
@@ -201,7 +201,7 @@ pub fn comprobar(ruta: &Path) -> Vec<Problema> {
     problemas
 }
 
-/// The gate.
+// / The gate.
 pub fn cmd(args: &[String], raiz: &Path) -> ExitCode {
     if args.iter().any(|a| a == "--self-test") {
         return self_test();
@@ -259,7 +259,7 @@ fn caminar(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// The self-test: the gate must still have teeth.
+// / The self-test: the gate must still have teeth.
 fn self_test() -> ExitCode {
     let base = std::env::temp_dir().join(format!("md-gates-modulos-{}", std::process::id()));
     let _ = fs::remove_dir_all(&base);

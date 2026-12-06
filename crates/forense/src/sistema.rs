@@ -1,4 +1,4 @@
-//! RECOGIDA: batería, térmica, memoria, disco, red, procesos y estado del
+// ! COLLECTION: battery, thermal, memory, disk, network, processes and device status
 //! daemon.
 //!
 //! TODO sale de `/proc` y `/sys`: no hay `curl`, ni `jq`, ni `top`, ni
@@ -56,7 +56,7 @@ pub fn temp_max() -> Option<(i64, String)> {
     }
 }
 
-/// La carga de CPU (1, 5 y 15 minutos).
+// / CPU load (1, 5 and 15 minutes).
 pub fn loadavg() -> Option<(f64, f64, f64)> {
     let la = util::leer("/proc/loadavg")?;
     let mut nums: Vec<f64> = Vec::new();
@@ -72,7 +72,7 @@ pub fn loadavg() -> Option<(f64, f64, f64)> {
     Some((nums[0], nums[1], nums[2]))
 }
 
-/// La presión de CPU (PSI): el indicador fino de "voy a morir".
+// / CPU pressure (PSI): the fine indicator of "I'm going to die".
 ///
 /// Devuelve el `some avg10` en tanto por ciento.
 pub fn presion_cpu() -> Option<f64> {
@@ -89,7 +89,7 @@ pub fn presion_cpu() -> Option<f64> {
 /// El estado de un proceso por su `/proc/<pid>/stat`.
 ///
 /// El C buscaba el **ÚLTIMO** `)` (el `comm` puede llevar paréntesis
-/// dentro) y miraba el carácter de detrás.
+// / inside) and looked at the character behind.
 pub fn estado_proceso(pid: i32) -> Option<char> {
     let texto = util::leer_acotado(&format!("/proc/{pid}/stat"), 4096)?;
     let p = texto.rfind(')')?;
@@ -153,7 +153,7 @@ pub fn interfaces_red() -> (usize, usize, String) {
 }
 
 /// Los hallazgos del sistema (la parte de `clasificar` que NO es del
-/// entorno ni del estado del daemon).
+// / environment or the state of the daemon).
 pub fn hallazgos_sistema(informe: &mut Informe) {
     // --- batería -------------------------------------------------------
     match bateria() {
@@ -217,7 +217,7 @@ pub fn hallazgos_sistema(informe: &mut Informe) {
         }
     }
 
-    // --- memoria --------------------------------------------------------
+    // --- memory --------------------------------------------------------
     let tot = util::meminfo_kb("MemTotal:");
     let av = util::meminfo_kb("MemAvailable:");
     let swt = util::meminfo_kb("SwapTotal:");
@@ -280,7 +280,7 @@ pub fn hallazgos_sistema(informe: &mut Informe) {
         }
     }
 
-    // --- carga ----------------------------------------------------------
+    // --- burden ----------------------------------------------------------
     if let Some((l1, l5, l15)) = loadavg() {
         let v = format!("{l1:.2} {l5:.2} {l15:.2}");
         if l1 >= 4.0 {
@@ -297,7 +297,7 @@ pub fn hallazgos_sistema(informe: &mut Informe) {
         }
     }
 
-    // --- disco ----------------------------------------------------------
+    // --- disk ----------------------------------------------------------
     for ruta in ["/data", "/storage/emulated/0", "/"] {
         let Some(mb) = util::disco_libre_mb(ruta) else {
             continue;
@@ -327,7 +327,7 @@ pub fn hallazgos_sistema(informe: &mut Informe) {
         }
     }
 
-    // --- red: tráfico por interfaz y estado ------------------------------
+    // --- network: traffic by interface and state ------------------------------
     {
         let (ifaces, arriba, lista) = interfaces_red();
         if ifaces > 0 {
@@ -352,7 +352,7 @@ pub fn hallazgos_sistema(informe: &mut Informe) {
         }
     }
 
-    // --- procesos: zombies y estado D ------------------------------------
+    // --- processes: zombies and D state ------------------------------------
     {
         let (total, zomb, dstat, md) = recuento_procesos();
         let v = format!("{total} procesos, {zomb} zombie, {dstat} en D");
@@ -381,7 +381,7 @@ pub fn hallazgos_sistema(informe: &mut Informe) {
 }
 
 /// Los hallazgos del ESTADO del daemon (`instance.json`, canal, forense de
-/// disco y URL del túnel).
+// /disk and tunnel URL).
 pub fn hallazgos_estado(informe: &mut Informe, state_dir: &str) {
     if !util::existe(state_dir) {
         informe.add(
@@ -432,8 +432,8 @@ pub fn hallazgos_estado(informe: &mut Informe, state_dir: &str) {
         }
         u = u.trim().to_string();
         // MEASURED (2026-12-01, móvil del jefe): "https://api.trycloudflare.com"
-        // NO es un túnel (es la API de Cloudflare) y el doctor lo daba por
-        // bueno.  Ahora sale como CRÍTICO con el motivo.
+        // It is NOT a tunnel (it is the Cloudflare API) and the doctor assumed it
+        // Well.  Now he comes out as CRITICAL with the reason.
         if util::url_tunel_valida(&u) {
             informe.add("tunel", &u, Veredicto::Ok, "URL del tunel publicada");
         } else if u.is_empty() {

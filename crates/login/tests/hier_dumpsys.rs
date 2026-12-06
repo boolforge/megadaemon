@@ -1,11 +1,11 @@
-//! The SECOND source of the hierarchy: the view hierarchy of the
+// ! The SECOND source of the hierarchy: the view hierarchy of the
 //! ActivityManager.
 //!
-//! MEASURED (2026-12-04, lane login): on the phone of the owner the dump of
+// ! MEASURED (2026-12-04, lane login): on the phone of the owner the dump of
 //! `uiautomator` writes NOTHING (the ART runtime dies silently in the shell
 //! that `su` opens), so the driver reads the views of the ActivityManager
-//! instead.  That source has the class, the flags, the bounds and the
-//! resource id of the views, but NOT their text.
+// ! instead.  That source has the class, the flags, the bounds and the
+// ! resource id of the views, but NOT their text.
 
 use megadaemon_login::hier;
 use megadaemon_login::selector::Selector;
@@ -13,7 +13,7 @@ use megadaemon_login::selector::Selector;
 const VIEWS: &str = include_str!("fixtures/dumpsys_chatgpt.xml");
 const APP: &str = include_str!("fixtures/app_screen.xml");
 
-#[test]
+# [test]
 fn the_hierarchy_of_the_activity_manager_parses() {
     let root = hier::parse(VIEWS).expect("the dump parses");
     // The root is the frame of the screen (like the `hierarchy` of the XML
@@ -29,7 +29,7 @@ fn the_hierarchy_of_the_activity_manager_parses() {
     assert_eq!(activity.children[1].class, "android.widget.FrameLayout");
 }
 
-#[test]
+# [test]
 fn the_bounds_of_a_view_are_read() {
     let root = hier::parse(VIEWS).expect("the dump parses");
     let content = root
@@ -49,7 +49,7 @@ fn the_bounds_of_a_view_are_read() {
     );
 }
 
-#[test]
+# [test]
 fn the_resource_id_of_a_view_is_read() {
     let root = hier::parse(VIEWS).expect("the dump parses");
     let ids: Vec<String> = root
@@ -70,7 +70,7 @@ fn the_resource_id_of_a_view_is_read() {
     );
 }
 
-#[test]
+# [test]
 fn the_flags_of_a_view_are_read() {
     let root = hier::parse(VIEWS).expect("the dump parses");
     let stub = root
@@ -88,7 +88,7 @@ fn the_flags_of_a_view_are_read() {
     assert!(content.visible, "the content is visible");
 }
 
-#[test]
+# [test]
 fn this_source_has_no_text() {
     let root = hier::parse(VIEWS).expect("the dump parses");
     assert!(
@@ -97,7 +97,7 @@ fn this_source_has_no_text() {
     );
 }
 
-#[test]
+# [test]
 fn a_selector_of_text_does_not_match_without_the_text() {
     let root = hier::parse(VIEWS).expect("the dump parses");
     let selector = Selector::by_text(&["Sign in with Google"]);
@@ -107,7 +107,7 @@ fn a_selector_of_text_does_not_match_without_the_text() {
     );
 }
 
-#[test]
+# [test]
 fn a_selector_of_resource_id_matches_with_both_forms_of_the_id() {
     let root = hier::parse(VIEWS).expect("the dump parses");
     // The XML of uiautomator writes "com.openai.chatgpt:id/action_bar_root"
@@ -123,7 +123,7 @@ fn a_selector_of_resource_id_matches_with_both_forms_of_the_id() {
     }
 }
 
-#[test]
+# [test]
 fn the_first_source_still_has_the_text() {
     let root = hier::parse(APP).expect("the dump parses");
     assert!(
@@ -138,7 +138,7 @@ fn the_first_source_still_has_the_text() {
     );
 }
 
-#[test]
+# [test]
 fn a_dump_without_views_is_an_error() {
     let error = hier::parse_dumpsys("TASK 1:com.x id=1\n  ACTIVITY com.x/.A\n")
         .expect_err("there is no view");

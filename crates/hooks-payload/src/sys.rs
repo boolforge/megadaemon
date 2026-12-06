@@ -1,26 +1,26 @@
-//! Lecturas de memoria del proceso hookeado (punteros de argumentos).
+// ! Memory reads of the hooked process (argument pointers).
 //!
-//! Todo lo que aquí se lee viene de los argumentos de una función hookeada:
-//! son punteros válidos *en el caso normal*, pero un hook no puede
-//! comprobarlo sin coste.  Mitigaciones aplicadas:
+// ! Everything you read here comes from the arguments of a hooked function:
+// ! are valid pointers *in the normal case*, but a hook cannot
+// ! check it at no cost.  Applied mitigations:
 //!
-//! * **tope de longitud**: nunca se leen más de N bytes (una cadena sin NUL
-//!   no se sale del buffer);
-//! * **puntero mínimo**: se descartan los punteros obviously inválidos
+// ! * **length cap**: never read more than N bytes (a non-NUL string
+// !   does not exit the buffer);
+// ! * **minimum pointer**: obviously invalid pointers are discarded
 //!   (`< 0x1000`);
 //! * **todo el acceso va con `unsafe` y está acotado**: no hay iteraciones
-//!   infinitas.
+// !   infinite.
 //!
-//! LA FRONTERA (MEDIDO 2026-12-01)
+// ! THE BORDER (MEASUREMENT 2026-12-01)
 //! -------------------------------
 //! Este módulo es **la única** parte del crate con `unsafe`: la lectura de
 //! punteros, el `open`/`write`/`mkdir` del NDJSON y el `mmap` del propio
 //! proceso.  Los módulos de arriba (`hooks.rs`, `sink.rs`, `lib.rs`) llaman a
-//! estas funciones y no tocan un solo puntero crudo.
+// ! these functions and do not touch a single raw pointer.
 
 use std::ptr;
 
-/// Familias de direcciones que sabemos interpretar.
+// / Address families that we know how to interpret.
 const AF_UNIX: u16 = 1;
 const AF_INET: u16 = 2;
 const AF_INET6: u16 = 10;
@@ -34,7 +34,7 @@ pub fn lee_cstr(ptr: usize, max: usize) -> Option<String> {
     let mut i = 0usize;
     while i < max {
         // SAFETY: se lee un byte cada vez dentro del rango `max`; si el
-        // puntero no es válido, la aplicación ya estaba rota antes de
+        // pointer is invalid, the application was already broken before
         // hookearla (mismo riesgo que el `readCString()` de los scripts JS).
         let b = unsafe { *(ptr.wrapping_add(i) as *const u8) };
         if b == 0 {
@@ -116,13 +116,13 @@ fn formatea_ipv6(b: &[u8]) -> String {
     partes.join(":")
 }
 
-/// UID del proceso (para el nombre del fichero cuando el NDJSON va al
-/// directorio del proceso).
+// / UID of the process (for the file name when the NDJSON goes to
+// /process directory).
 pub fn uid() -> u32 {
     unsafe { libc::getuid() }
 }
 
-/// PID del proceso.
+// / PID of the process.
 pub fn pid() -> i32 {
     unsafe { libc::getpid() }
 }
@@ -140,10 +140,10 @@ pub fn nombre_proceso() -> Option<String> {
     }
 }
 
-/// Deducir el paquete de una app de Android a partir del nombre del proceso.
+// / Deduce the package of an Android app from the process name.
 ///
 /// Se acepta sólo lo que parece un paquete (`com.agy`, `com.google.android.…`):
-/// un nombre de proceso con puntos es, casi siempre, un paquete.
+// / a dotted process name is almost always a package.
 pub fn paquete_android() -> Option<String> {
     let n = nombre_proceso()?;
     if n.contains('.') && !n.contains(' ') && n.len() > 4 {
@@ -159,12 +159,12 @@ pub fn paquete_android() -> Option<String> {
 /// (aquí está todo el `unsafe` del crate).  El `Interceptor` de gum contiene
 /// un puntero crudo y NO es `Send`; aquí sólo se usa bajo el mutex de
 /// `lib.rs` (`instalar` es la única vía) y gum no exige que el hilo que
-/// adjunta y el que llama sean el mismo.
+// /attached and the caller are the same.
 pub struct InterceptorBloqueado(pub frida_gum::interceptor::Interceptor);
 
 // SAFETY: el `Interceptor` de gum contiene un puntero crudo y NO es `Send`.
 // Aquí sólo se usa bajo el mutex de `lib.rs` (`instalar` es la única vía) y
-// gum no exige que el hilo que adjunta y el que llama sean el mismo.
+// gum does not require that the attaching thread and the calling thread be the same.
 unsafe impl Send for InterceptorBloqueado {}
 
 /// Lee un `usize` (8 bytes) en un puntero.
@@ -175,7 +175,7 @@ pub fn lee_usize(ptr: usize) -> Option<usize> {
     if ptr < 0x1000 {
         return None;
     }
-    // SAFETY: lectura de 8 bytes en un puntero que la propia SQLite escribió
+    // SAFETY: reading 8 bytes into a pointer that SQLite itself wrote
     // (`ppStmt`); si no fuera válido, la app ya estaba rota.
     let v = unsafe { ptr::read_unaligned(ptr as *const usize) };
     Some(v)
@@ -183,7 +183,7 @@ pub fn lee_usize(ptr: usize) -> Option<usize> {
 
 /// Lee de un descriptor en una posición (`pread`).
 ///
-/// Se usa para leer la memoria del proceso **sin** tocar la señal: si la
+// / Used to read the process memory **without** touching the signal: if the
 /// dirección no está mapeada, `pread` devuelve -1 (EIO) en vez de proponer
 /// un SIGSEGV.
 pub fn pread(fd: i32, buf: &mut [u8], offset: i64) -> isize {
@@ -201,7 +201,7 @@ pub fn pread(fd: i32, buf: &mut [u8], offset: i64) -> isize {
 
 /// Abre un fichero en sólo lectura (`O_RDONLY|O_CLOEXEC`).
 ///
-/// Devuelve el descriptor (o -1).
+// / Returns the descriptor (or -1).
 pub fn abrir_lectura(ruta: &str) -> i32 {
     let c = match std::ffi::CString::new(ruta) {
         Ok(c) => c,
@@ -236,7 +236,7 @@ pub fn mmap_anon(largo: usize) -> Option<usize> {
     Some(p as usize)
 }
 
-/// Copia bytes en la memoria del proceso (en una página reservada con
+// /Copies bytes into process memory (on a reserved page with
 /// [`mmap_anon`]).
 pub fn copiar_en_proceso(destino: usize, bytes: &[u8]) {
     // SAFETY: `destino` es una página reservada por nosotros (`mmap_anon`) y
@@ -292,7 +292,7 @@ pub fn write_all(fd: i32, buf: &[u8]) -> bool {
     true
 }
 
-/// Crea el directorio (y sus padres) con modo 0700.
+// / Create the directory (and its parents) with mode 0700.
 pub fn mkdir_p(ruta: &str) -> bool {
     let mut acumulado = String::new();
     for parte in ruta.split('/') {
@@ -308,7 +308,7 @@ pub fn mkdir_p(ruta: &str) -> bool {
             Ok(c) => c,
             Err(_) => return false,
         };
-        // 0700: el NDJSON puede contener fragmentos de consultas.
+        // 0700: NDJSON may contain query fragments.
         // SAFETY: `c` es un `CString` válido (con su NUL final).
         if unsafe { libc::mkdir(c.as_ptr(), 0o700) } != 0 {
             let e = std::io::Error::last_os_error();
@@ -320,17 +320,17 @@ pub fn mkdir_p(ruta: &str) -> bool {
     true
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn un_puntero_pequeno_se_rechaza() {
         assert!(lee_cstr(0, 16).is_none());
         assert!(lee_cstr(0x10, 16).is_none());
     }
 
-    #[test]
+    # [test]
     fn formatea_las_direcciones() {
         assert_eq!(formatea_ipv4(&[1, 2, 3, 4]), "1.2.3.4");
         assert_eq!(

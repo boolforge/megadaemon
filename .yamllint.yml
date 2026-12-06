@@ -1,9 +1,9 @@
-# El estilo del YAML del repositorio.
+# The style of the repository's YAML.
 #
-# MEASURED (2026-12-06): los workflows del repositorio tienen comentarios
-# largos (el "por que" de cada paso) y lineas largas: sin esto el revisor
-# de YAML enseña 400 cosas que nadie va a arreglar.  Con esto el revisor
-# se queda con lo que SI se rompe.
+# MEASURED (2026-12-06): repository workflows have comments
+# long (the "why" of each step) and long lines: without this the reviewer
+# YAML teaches 400 things that no one is going to fix.  With this the reviewer
+# he stays with what DOES break.
 extends: default
 
 rules:

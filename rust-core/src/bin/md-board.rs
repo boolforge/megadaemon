@@ -155,8 +155,8 @@ fn main() -> ExitCode {
             } else {
                 let tasks = store.list_tasks(&filter).unwrap_or_default();
                 println!(
-                    "{:<24} {:<10} {:<14} {:<6} {}",
-                    "id", "estado", "dueno", "prio", "titulo"
+                    "{:<24} {:<10} {:<14} {:<6} titulo",
+                    "id", "estado", "dueno", "prio"
                 );
                 for t in &tasks {
                     println!(

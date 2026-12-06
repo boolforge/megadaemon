@@ -1,6 +1,6 @@
 //! MegaDaemon - the CDP client: the browser of the web versions.
 //!
-//! WHY A CRATE OF ITS OWN
+// ! WHY A CRATE OF ITS OWN
 //! ----------------------
 //! MEASURED (2026-12-04, the boss): "all the services have a web version and
 //! I want them automated: get, send and even configure, some kind of

@@ -6,4 +6,3 @@
 //! del módulo copiado no resolvía (E0433) y **el target de test no compilaba**
 //! => la suite entera moría sin ejecutar ni un test.
 
-use megadaemon_core::adb_client;
