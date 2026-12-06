@@ -311,6 +311,10 @@ struct StoreFingerprint {
     mtime_sum: u128,
     /// La modificación más reciente (nanosegundos).
     mtime_max: u128,
+    /// La suma de los inodes (unix): una escritura por *rename* (que es como
+    /// escribe save_store) cambia el inode aunque el tamaño y la fecha sean
+    /// exactamente los mismos.
+    inodes: u64,
 }
 
 /// La huella del directorio de sincronización (sin leer los ficheros).
@@ -330,6 +334,11 @@ fn store_fingerprint() -> StoreFingerprint {
         };
         fp.files += 1;
         fp.bytes = fp.bytes.saturating_add(meta.len());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            fp.inodes = fp.inodes.wrapping_add(meta.ino());
+        }
         if let Ok(t) = meta.modified() {
             if let Ok(d) = t.duration_since(std::time::UNIX_EPOCH) {
                 let nanos = d.as_nanos();
@@ -364,6 +373,13 @@ fn store_caché() -> &'static Mutex<Option<(StoreFingerprint, Arc<Store>)>> {
 /// MEDIDO (2026-12-06): la RAM del daemon llegó a 679 MB con 7 GB de estado
 /// (revisión #2, sección 4.1).  La caché y esta función quitan las COPIAS:
 /// los datos siguen estando en RAM una vez, no seis.
+///
+/// LA CACHÉ ES UN PISO DEL RSS, NO UN EXTRA: el almacén entero (ya parseado)
+/// vive en RAM una vez mientras la caché esté viva.  El suelo del daemon
+/// pasa a ser el tamaño del almacén en memoria.  Si el almacén creciese
+/// mucho, el siguiente paso sería cachear POR SERVICIO (o mantener sólo el
+/// índice y los documentos en disco).  Se mide con:
+///   du -sk <state_dir>/sync
 pub fn with_store<R>(f: impl FnOnce(&Store) -> R) -> R {
     let store = store_arc();
     f(&store)
