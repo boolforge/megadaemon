@@ -1,0 +1,35 @@
+[package]
+name = "megadaemon-tunnel-watchdog"
+version = "1.0.0"
+edition = "2021"
+description = "El vigilante NATIVO del tunel publico: lo sondea y relanza el cloudflared SOLO cuando esta muerto de verdad (el reemplazo de deploy/tunnel-watchdog.sh)"
+license = "MIT"
+
+[lib]
+name = "megadaemon_tunnel_watchdog"
+path = "src/lib.rs"
+# No hay ni un ejemplo de doc y el rustdoc del sandbox esta bloqueado.
+doctest = false
+
+# El binario: la MISMA logica que la libreria, para poder sondear y
+# relanzar el tunel sin el daemon (y para el CI).
+[[bin]]
+name = "md-watchdog-tunel"
+path = "src/main.rs"
+
+# SOLO crates que el daemon ya tiene en su lock: NADA nuevo.
+# MEASURED (2026-12-06): ureq 3.6 arrastra aws-lc-sys (una libreria en C que
+# el movil NO compila y que el CI tampoco tiene); 3.5.2 usa el proveedor
+# ring, que es el del daemon (ring 0.17.14).
+[dependencies]
+libc = "0.2"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+ureq = { version = "3.5.2", features = ["rustls"] }
+
+[profile.release]
+opt-level = 2
+lto = true
+codegen-units = 1
+strip = true
