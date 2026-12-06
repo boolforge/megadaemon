@@ -255,7 +255,7 @@ pub fn aplicar_desde_drive(state_dir: Option<&str>) -> Value {
             }
         }
         let antes = crate::effective_config::valor(ruta).unwrap_or(Value::Null);
-        if antes.as_ref() == Some(valor) {
+        if antes == *valor {
             continue;
         }
         let anidado = anida(ruta, valor.clone());
