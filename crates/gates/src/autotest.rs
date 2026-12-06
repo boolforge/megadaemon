@@ -8,7 +8,7 @@
 //! anything (the same mistake, not repeated).
 
 use crate::{
-    arnes, higiene, knobs, lang, lex, nativo, propietario, sintaxis, ui, unsafe_gate, yaml,
+    arnes, higiene, knobs, lang, lex, nativo, propietario, secretos, sintaxis, ui, unsafe_gate, yaml,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -37,6 +37,9 @@ pub fn todos(real: &Path) -> Vec<(&'static str, bool)> {
 
     // --- the lexer ---------------------------------------------------------
     out.push(("lex", lex::self_test()));
+
+    // --- the gate of the secrets -------------------------------------------
+    out.push(("secretos", secretos::self_test()));
 
     // --- the linter of the workflows ---------------------------------------
     out.push(("yaml", yaml::self_test()));

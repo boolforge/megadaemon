@@ -48,6 +48,7 @@ pub mod ui;
 pub mod ui_textos;
 pub mod unsafe_gate;
 pub mod yaml;
+pub mod secretos;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -86,6 +87,7 @@ pub fn main_como_binario() -> ExitCode {
         "tipos" => tipos::cmd(&args[1..], &raiz_repo()),
         "sintaxis" => sintaxis::cmd(&args[1..], &raiz_repo()),
         "propietario" => propietario::cmd(&args[1..], &raiz_repo()),
+        "secretos" => secretos::cmd(&args[1..], &raiz_repo()),
         "medir" => medir::cmd(&args[1..], &raiz_repo()),
         "riesgo" => medir::cmd_riesgo(&args[1..], &raiz_repo()),
         "-h" | "--help" | "help" => {
@@ -118,6 +120,9 @@ fn usage() {
         "md-gates arnes                           (no harness copies a module of the library)"
     );
     println!("md-gates tipos                           (the type bank of the frontier)");
+    println!(
+        "md-gates secretos                         (no credential-shaped literal in the tree)"
+    );
     println!("md-gates propietario                     (document yes, copy no)");
     println!("md-gates ui                              (the static checks of the cockpit UI)");
     println!("md-gates sintaxis                        (every .rs is parsed with rustfmt)");

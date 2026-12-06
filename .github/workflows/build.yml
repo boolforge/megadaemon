@@ -146,6 +146,15 @@ jobs:
       # target de tests (dentro del arnés `crate::` es la raíz del arnés)
       # => el job "calidad" moría con rc=101 SIN ejecutar ni un test, tras
       # 15-20 min de runner.  Este gate lo detecta en segundos.
+      - name: "the gate of the secrets (no credential in the versioned tree)"
+        # MEASURED (2026-12-06): tools/drive_ls.py carried FOUR Google API
+        # keys written by hand in a PUBLIC repository (since 2025-11-21): the
+        # repository documented it as H-2/P0 and nobody removed them.  This
+        # gate is the answer: the shape of a credential in the versioned tree
+        # is an ERROR (the allowlist has the fixtures, with their count).
+        run: |
+          BIN=crates/gates/target/release/md-gates
+          "$BIN" secretos
       - name: ningun arnés copia módulos de la librería
         run: crates/gates/target/release/md-gates arnes
       - name: tests del parser ENNC
