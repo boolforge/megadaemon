@@ -174,12 +174,26 @@ pub fn arrancar_daemon(cfg: &Config) -> Arranque {
         cmd.stdout(std::process::Stdio::from(log));
         cmd.stderr(std::process::Stdio::from(abrir_log(&cfg.log).unwrap()));
     }
-    // `setsid`: el daemon NO es hijo del supervisor (que puede morir).
+    // `setsid`: el daemon va a su propia sesion (no recibe el SIGHUP del
+    // terminal).
+    //
+    // MEASURED (2026-12-06, el movil): el comentario de aqui decia que el
+    // daemon "NO es hijo del supervisor" => FALSO.  `setsid` no cambia la
+    // relacion padre-hijo (solo la sesion y el grupo de procesos): el daemon
+    // SIGUE siendo hijo del supervisor, asi que si nadie lo espera, cada
+    // daemon muerto deja un ZOMBIE (207 medidos).
     desensillar_publica(&mut cmd);
-    let pid = match cmd.spawn() {
-        Ok(p) => p.id() as i32,
+    let mut hijo = match cmd.spawn() {
+        Ok(p) => p,
         Err(e) => return Arranque::Reintentar(format!("arrancar el daemon: {e}")),
     };
+    let pid = hijo.id() as i32;
+    // Un hilo espera al hijo: asi se recoge (reap) y no deja zombis.
+    // Es el mismo patron que ya usa el motor local (mas abajo en este
+    // fichero).
+    std::thread::spawn(move || {
+        let _ = hijo.wait();
+    });
     super::log_linea(
         cfg,
         &format!(
@@ -407,6 +421,54 @@ pub fn espera_salud_s() -> u64 {
 /// The wait before the tunnel is started again (seconds).
 pub fn espera_previo_s() -> u64 {
     crate::effective_config::u64_de("red.supervisor_espera_previo_s", 2)
+}
+
+/// Whether a failed probe of the daemon is INSIDE the grace of the start
+/// (and therefore is NOT a failure).
+///
+/// MEASURED (2026-12-06, the phone): during the start the daemon does not
+/// answer /health yet and the old code counted it as a failure.
+pub fn en_gracia_arranque(
+    arranque: Option<std::time::Instant>,
+    ahora: std::time::Instant,
+    gracia_s: u64,
+) -> bool {
+    match arranque {
+        Some(t) => ahora.duration_since(t).as_secs() < gracia_s,
+        None => false,
+    }
+}
+
+/// How many failed /health probes in a row the supervisor tolerates before
+/// it considers the daemon dead and restarts it.
+///
+/// MEASURED (2026-12-06, the phone): it was **3**.  With load1 = 22 and
+/// 8.834 tasks in /proc (22 runnable) the cockpit takes more than the
+/// timeout of the probe to answer, so three failures in a row were enough to
+/// SIGKILL a **healthy** daemon; the next turn saw it dead and relaunched
+/// it, and so on every 5 s (the loop of the supervisor).  That is the loop
+/// the boss saw on the phone.  Now the threshold is 12 (60 s of sustained
+/// unresponsiveness, with the grace below, before a restart).
+pub fn fallos_sin_respuesta() -> u32 {
+    crate::effective_config::u64_de("red.supervisor_fallos_sin_respuesta", 12) as u32
+}
+
+/// The grace after the daemon is started: during it a failed /health is
+/// NOT a failure (the daemon is still coming up and does not answer yet).
+///
+/// MEASURED (2026-12-06, the phone): the daemon needs seconds to open the
+/// cockpit; with the old code the FIRST probe of the next turn failed and
+/// counted.  60 s covers the start with a wide margin.
+pub fn gracia_arranque_s() -> u64 {
+    crate::effective_config::u64_de("red.supervisor_gracia_arranque_s", 60)
+}
+
+/// The wait between the SIGTERM and the SIGKILL of the daemon (seconds).
+///
+/// MEASURED (2026-12-06, the phone): the daemon was killed with SIGKILL
+/// directly, so it never closed its state and the port could stay busy.
+pub fn espera_sigterm_s() -> u64 {
+    crate::effective_config::u64_de("red.supervisor_espera_sigterm_s", 5)
 }
 
 /// How many times the supervisor waits for the port to be free.
@@ -1288,10 +1350,16 @@ pub fn arrancar_cloudflared(cfg: &Config) -> Result<i32, String> {
         ));
     }
     desensillar_publica(&mut cmd);
-    let pid = cmd
+    // MEASURED (2026-12-06, el movil): igual que el daemon, el `cloudflared`
+    // se soltaba SIN esperar => cada tunnel muerto dejaba un zombie del
+    // supervisor.  Un hilo lo recoge (el mismo patron del motor local).
+    let mut hijo = cmd
         .spawn()
-        .map_err(|e| format!("arrancar cloudflared: {e}"))?
-        .id() as i32;
+        .map_err(|e| format!("arrancar cloudflared: {e}"))?;
+    let pid = hijo.id() as i32;
+    std::thread::spawn(move || {
+        let _ = hijo.wait();
+    });
     std::thread::sleep(Duration::from_secs(espera_salud_s()));
     let _ = procs::pid_escribe(&cfg.pid_cloudflared, pid);
     Ok(pid)
@@ -1676,6 +1744,19 @@ pub struct Estado {
     pub secretos: EstadoSecretos,
     /// Vuelta del bucle (para no repetir trabajo cada vuelta).
     pub turno: u64,
+    /// Cuando arranco el daemon por ultima vez (la gracia del arranque).
+    ///
+    /// MEASURED (2026-12-06, el movil): durante el arranque el daemon NO
+    /// contesta /health y eso NO es un fallo.
+    pub arranque_daemon: Option<std::time::Instant>,
+    /// Cuantos reinicios se han hecho por "vivo pero no responde".
+    ///
+    /// Es el exponente del backoff: sin esto el supervisor reiniciaba en
+    /// cada vuelta.
+    pub reinicios_sin_respuesta: u32,
+    /// El instante mas temprano en que se permite otro reinicio por
+    /// "vivo pero no responde" (el backoff).
+    pub proximo_reinicio: Option<std::time::Instant>,
 }
 
 /// Toma el **puesto** del supervisor (un solo supervisor en el móvil).
@@ -1876,6 +1957,13 @@ pub fn correr(cfg: &Config) -> ! {
         // El puente de Antigravity se resincroniza cuando cambia el token o
         // el fichero (la huella evita tocar nada si no ha cambiado).
         sincronizar_puente_antigravity(&cfg);
+        // MEASURED (2026-12-06, el movil): el tunel se ASEGURABA solo en la
+        // rama "el daemon esta VIVO": si el daemon moria, el tunel se
+        // quedaba caido y el movil se quedaba SIN PUERTA DE ENTRADA (530
+        // medido a las 22:44 UTC).  Ahora se asegura en CADA vuelta (vivo
+        // o muerto): el tunel es la entrada al movil, no un extra del
+        // daemon.
+        let _ = asegurar_tunel(&cfg, &mut estado.tunel, &sonda);
 
         match estado_daemon(&cfg) {
             procs::EstadoPid::Inconcluyente => {
@@ -1892,6 +1980,10 @@ pub fn correr(cfg: &Config) -> ! {
                     Arranque::Vivo(_) => {
                         estado.fast_fails = 0;
                         estado.unresponsive_streak = 0;
+                        // MEASURED (2026-12-06, el movil): la gracia del
+                        // arranque empieza aqui: el daemon acaba de
+                        // levantarse y todavia no contesta /health.
+                        estado.arranque_daemon = Some(std::time::Instant::now());
                     }
                     Arranque::Reintentar(motivo) => {
                         estado.fast_fails += 1;
@@ -1932,27 +2024,63 @@ pub fn correr(cfg: &Config) -> ! {
                 // v15: vivo ≠ funcional (un mutex envenenado por un panic
                 // deja el proceso vivo pero cada petición muere a medias).
                 if !daemon_responsivo(&cfg, &sonda) {
-                    estado.unresponsive_streak += 1;
-                    super::log_linea(
-                        &cfg,
-                        &format!(
-                            "el daemon no responde /health (fallo {}/3)",
-                            estado.unresponsive_streak
-                        ),
+                    // MEASURED (2026-12-06, el movil): with load1=22 and
+                    // 8.834 tasks a /health can take MORE than the timeout of
+                    // the probe => the supervisor killed a HEALTHY daemon
+                    // (3 failures in a row) and relaunched it every 5 s (the
+                    // loop the boss saw).  Now there is a GRACE (during the
+                    // start it does not count), the threshold is 12 and
+                    // there is a BACKOFF (it does not restart every turn).
+                    let en_gracia = en_gracia_arranque(
+                        estado.arranque_daemon,
+                        std::time::Instant::now(),
+                        gracia_arranque_s(),
                     );
-                    if estado.unresponsive_streak >= 3 {
+                    if en_gracia {
+                        // The grace: the daemon has just started and does
+                        // not answer yet.  It is NOT a failure.
                         estado.unresponsive_streak = 0;
                         super::log_linea(
                             &cfg,
-                            "el daemon esta VIVO pero NO responde: lo reinicio (puede ser un mutex envenenado)",
+                            "el daemon no responde /health pero esta en la gracia de arranque: no lo cuento como fallo",
                         );
-                        reiniciar_daemon(&cfg);
+                    } else {
+                        estado.unresponsive_streak += 1;
+                        super::log_linea(
+                            &cfg,
+                            &format!(
+                                "el daemon no responde /health (fallo {}/{})",
+                                estado.unresponsive_streak,
+                                fallos_sin_respuesta()
+                            ),
+                        );
+                        // The backoff: between a restart and the next one
+                        // there is a wait (10 s, 20 s, 40 s ... up to 300 s).
+                        let toca = estado
+                            .proximo_reinicio
+                            .map(|t| std::time::Instant::now() >= t)
+                            .unwrap_or(true);
+                        if estado.unresponsive_streak >= fallos_sin_respuesta() && toca {
+                            estado.unresponsive_streak = 0;
+                            estado.reinicios_sin_respuesta =
+                                estado.reinicios_sin_respuesta.saturating_add(1);
+                            let espera = backoff(estado.reinicios_sin_respuesta);
+                            estado.proximo_reinicio =
+                                Some(std::time::Instant::now() + Duration::from_secs(espera));
+                            super::log_linea(
+                                &cfg,
+                                &format!(
+                                    "el daemon esta VIVO pero NO responde: lo reinicio (puede ser un mutex envenenado); el siguiente reinicio no antes de {espera} s"
+                                ),
+                            );
+                            reiniciar_daemon(&cfg);
+                            estado.arranque_daemon = Some(std::time::Instant::now());
+                        }
                     }
                 } else {
                     estado.unresponsive_streak = 0;
                 }
                 aplicar_politica_energia(&cfg);
-                let _ = asegurar_tunel(&cfg, &mut estado.tunel, &sonda);
                 // MEASURED (2026-12-03): el motor local del agente lo
                 // supervisaba el shell y no Rust => en el movil el agente
                 // se quedaba sin motor propio (y sin voz con la nube en
@@ -2115,12 +2243,12 @@ pub fn reiniciar_daemon(cfg: &Config) {
     // Primero el daemon registrado (verificado por su `starttime`) y luego
     // los que aparezcan en el barrido (verificados por su `argv`): nunca se
     // mata un PID sin comprobar que es el suyo.
-    let mut muertos = Vec::new();
+    let mut objetivos: Vec<i32> = Vec::new();
     if let Some((pid, starttime)) = procs::pid_lee(&cfg.pid_daemon) {
         if starttime != 0 {
             if let Some((ahora, _)) = procs::info_proceso(pid) {
-                if ahora == starttime && procs::senal(pid, procs::SIGKILL) {
-                    muertos.push(pid);
+                if ahora == starttime {
+                    objetivos.push(pid);
                 }
             }
         }
@@ -2130,9 +2258,30 @@ pub fn reiniciar_daemon(cfg: &Config) {
         if procs::cmdline(p.pid)
             .map(|c| c.contains(&"cockpit".to_string()))
             .unwrap_or(false)
-            && procs::senal(p.pid, procs::SIGKILL)
         {
-            muertos.push(p.pid);
+            objetivos.push(p.pid);
+        }
+    }
+    objetivos.sort_unstable();
+    objetivos.dedup();
+    // MEASURED (2026-12-06, el movil): antes era SIGKILL DIRECTO: el daemon
+    // no tenia tiempo de cerrar su estado (y el movil se quedaba con el
+    // puerto ocupado).  Ahora: SIGTERM primero (cierre limpio) y, si sigue
+    // vivo tras la espera, SIGKILL.
+    for pid in &objetivos {
+        let _ = procs::senal(*pid, procs::SIGTERM);
+    }
+    let limite = std::time::Instant::now() + Duration::from_secs(espera_sigterm_s());
+    while std::time::Instant::now() < limite {
+        if objetivos.iter().all(|p| !procs::vivo(*p)) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    let mut muertos = Vec::new();
+    for pid in &objetivos {
+        if procs::vivo(*pid) && procs::senal(*pid, procs::SIGKILL) {
+            muertos.push(*pid);
         }
     }
     if !muertos.is_empty() {
@@ -2502,5 +2651,44 @@ mod tests {
                 "{que} no debe lanzar comandos de Android"
             );
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// TESTS (sin red, sin movil, sin daemon)
+// ---------------------------------------------------------------------------
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// La gracia del arranque: un /health que falla nada mas arrancar el
+    /// daemon NO es un fallo (si lo fuera, el supervisor mataba a un daemon
+    /// sano con la carga medida en el movil).
+    #[test]
+    fn la_gracia_cubre_el_arranque() {
+        let ahora = std::time::Instant::now();
+        // Sin arranque no hay gracia (el daemon lleva tiempo vivo).
+        assert!(!en_gracia_arranque(None, ahora, 60));
+        // Recien arrancado: hay gracia.
+        assert!(en_gracia_arranque(Some(ahora), ahora, 60));
+        // Arrancado hace mas de la gracia: no hay gracia.
+        let viejo = ahora - Duration::from_secs(61);
+        assert!(!en_gracia_arranque(Some(viejo), ahora, 60));
+    }
+
+    /// El umbral de fallos tiene que ser MAYOR que 3 (el valor viejo): con
+    /// load1=22 un /health lento puede fallar varias vueltas seguidas.
+    #[test]
+    fn el_umbral_es_mayor_que_tres() {
+        assert!(fallos_sin_respuesta() >= 12);
+    }
+
+    /// El backoff del reinicio crece y no baja de un minuto.
+    #[test]
+    fn el_backoff_crece() {
+        let primero = backoff(1);
+        let segundo = backoff(2);
+        assert!(segundo >= primero, "el backoff tiene que crecer");
+        assert!(primero >= 10);
     }
 }

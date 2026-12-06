@@ -469,10 +469,15 @@ pub fn http_get(url: &str, tope: usize) -> Option<(u16, String)> {
         },
         Err(_) => return None,
     };
-    let Ok(stream) = std::net::TcpStream::connect_timeout(&Ip, Duration::from_secs(5)) else {
+    // MEASURED (2026-12-06, el movil): con load1=22 y 8.834 tareas un
+    // /health de 5 s de connect y 8 s de read es NORMAL (no es un fallo): el
+    // supervisor lo contaba como fallo y mataba a un daemon sano.  Connect
+    // 10 s y read 25 s: con la carga medida, un /health lento NO es un
+    // fallo.
+    let Ok(stream) = std::net::TcpStream::connect_timeout(&Ip, Duration::from_secs(10)) else {
         return None;
     };
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(8)));
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(25)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
     let peticion = format!(
         "GET {} HTTP/1.1\r\nHost: {}\r\nUser-Agent: megadaemon-movil\r\nAccept: */*\r\nConnection: close\r\n\r\n",
