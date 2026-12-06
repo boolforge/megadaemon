@@ -2253,7 +2253,11 @@ fn token_de_github(sd: &str) -> Option<String> {
 /// significan "**respondió**" ⇒ está vivo.
 pub fn daemon_responsivo(cfg: &Config, sonda: &dyn Sonda) -> bool {
     let url = format!("http://127.0.0.1:{}/health", cfg.port);
-    let codigo = sonda.codigo(&url);
+    // El read timeout de ESTA sonda es un knob (red.supervisor_sonda_read_timeout_s):
+    // es el multiplicador del caso caro del reinicio (12 fallos x (5 s de vuelta
+    // + el timeout) = 6 min con un daemon vivo-pero-colgado).  Ninguna otra
+    // sonda usa el knob.
+    let codigo = sonda.codigo_con_timeout(&url, sonda_read_timeout_s());
     matches!(codigo, 200 | 401 | 403)
 }
 
