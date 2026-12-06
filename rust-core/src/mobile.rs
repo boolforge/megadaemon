@@ -477,7 +477,12 @@ pub fn http_get(url: &str, tope: usize) -> Option<(u16, String)> {
     let Ok(stream) = std::net::TcpStream::connect_timeout(&Ip, Duration::from_secs(10)) else {
         return None;
     };
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(25)));
+    // El read timeout es un knob (red.supervisor_sonda_read_timeout_s): es el
+    // multiplicador del caso caro del reinicio (12 fallos x (5 s + 25 s) =
+    // 6 min con un daemon vivo-pero-colgado).
+    let _ = stream.set_read_timeout(Some(
+        Duration::from_secs(supervisor::sonda_read_timeout_s()),
+    ));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
     let peticion = format!(
         "GET {} HTTP/1.1\r\nHost: {}\r\nUser-Agent: megadaemon-movil\r\nAccept: */*\r\nConnection: close\r\n\r\n",
