@@ -101,6 +101,7 @@ fn fabrica() -> &'static Value {
             ("modelos", seccion_modelos()),
             ("forense", seccion_forense()),
             ("movil", seccion_movil()),
+            ("boveda", seccion_boveda()),
             ("sistema", seccion_sistema()),
             ("datos", seccion_datos()),
             ("backups", seccion_backups()),
@@ -226,6 +227,31 @@ crate::seccion_knobs! {
         supervisor_secreto_cada_vueltas: u64 = 12, rango 0..=1000000;
         /// The characters of the SHA-256 that identify a binary.
         supervisor_sha16_chars: u64 = 16, rango 0..=100000000;
+        /// How many CONSECUTIVE failures of the health probe of the daemon
+        /// are needed before the supervisor kills it.
+        ///
+        /// MEASURED (2026-12-06, the phone SM-G998B): with load1 = 22 the
+        /// cockpit needs more than 8 s to answer /health, and the supervisor
+        /// was killing a HEALTHY daemon (and relaunching it) every ~15 s.
+        /// The price of this threshold (it only applies to a daemon that is
+        /// ALIVE but does not answer): 2 min if the port is closed, 7 min if
+        /// the port is open but the daemon is hung (12 probes of 25 s).
+        supervisor_fallos_sin_respuesta: u64 = 12, rango 0..=1000000;
+        /// The grace after the daemon is started (the failures during the
+        /// start are not failures: /health does not answer yet).
+        supervisor_gracia_arranque_s: u64 = 60, rango 0..=86400;
+        /// The wait between the SIGTERM and the SIGKILL of the daemon.
+        ///
+        /// MEASURED (2026-12-05): the daemon had no SIGTERM handler, so the
+        /// kernel ends it (exit code 143). The wait is what removes the race
+        /// of "Address already in use" with the alias ports.
+        supervisor_espera_sigterm_s: u64 = 5, rango 0..=86400;
+        /// The read timeout of the health probe of the daemon (seconds).
+        ///
+        /// MEASURED (2026-12-06): with load1 = 22 a /health of 10 s is
+        /// normal. It multiplies the price of the worst case of the
+        /// threshold above (12 probes of this timeout).
+        supervisor_sonda_read_timeout_s: u64 = 25, rango 0..=300;
         /// The ports where the cockpit is expected to listen.
         doctor_puertos: lista = ["3000", "3030", "8090", "9090"];
         /// The timeout of the HTTP probe of the doctor.
@@ -874,9 +900,22 @@ crate::seccion_knobs! {
         /// was invisible for hours with the cloudflared alive and the
         /// hostname burnt.  The keeper is a separate process, so it is the
         /// one that brings the tunnel back.
-        keeper_intervalo_tunel_s: u64 = 120, rango 0..=86400;
+        /// MEASURED (2026-12-06, the phone): 120 s x 3 failures = 6 minutes
+        /// without a way in. The guardian of the tunnel now watches it every
+        /// 30 s.
+        keeper_intervalo_tunel_s: u64 = 30, rango 0..=86400;
         /// How many failed probes in a row before the tunnel is relaunched.
-        keeper_fallos_tunel: u64 = 3, rango 1..=100;
+        ///
+        /// MEASURED (2026-12-06, the phone): 3 failures x 120 s left the
+        /// phone WITHOUT a way in for 6 minutes, right when it was saturated.
+        keeper_fallos_tunel: u64 = 2, rango 1..=100;
+        /// The timeout of the probe of the public tunnel (seconds).
+        ///
+        /// MEASURED (2026-12-06): the probe goes through the Internet, and
+        /// the network of this phone to Cloudflare is unstable (timeouts of
+        /// DNS and UDP): a short timeout makes the probe fail for the wrong
+        /// reason and relaunches a tunnel that is fine.
+        keeper_timeout_tunel_s: u64 = 10, rango 1..=300;
         /// The folders where the binary of the engine may live.
         motor_local_binarios: lista = ["/data/data/com.agy/files/runtime/bin/llama-server", "/data/data/com.agy/files/usr/bin/llama-server", "/data/adb/megadaemon/runtime/bin/llama-server"];
         /// The type of the KV cache of the local engine ("f16" or "q8_0").
@@ -937,6 +976,34 @@ crate::seccion_knobs! {
         /// the watchdog with one that does not refuse because of the load
         /// (the watchdog does not relaunch the tunnel while load >= MAX_LOAD).
         presion_tunel_forzar_ciclos: u64 = 2, rango 0..=1000;
+        /// The load of one minute from which the pressure is "aviso" (the
+        /// local engine is not started and no NEW heavy work is allowed).
+        ///
+        /// MEASURED (2026-12-06, the phone SM-G998B): load1 = 22 with 8
+        /// cores, and the load was caused by the stack itself, so the local
+        /// engine could never start. The recommended value for a phone with
+        /// 8 cores is 32 (4 x the cores); 48 for "critico" (6 x the cores).
+        presion_carga_aviso: u64 = 12, rango 0..=1000;
+        /// The load of one minute from which the pressure is "critico" (the
+        /// engine and the benchmarks are stopped and the control plane is
+        /// protected).
+        presion_carga_critico: u64 = 30, rango 0..=1000;
+        /// Whether the guardian stops the local engine when the pressure is
+        /// "aviso" (and not only when it is "critico").
+        ///
+        /// MEASURED (2026-12-05): with the engine at 1,6 GB and the swap at
+        /// 79 % the phone stopped answering. With this off the engine stays
+        /// up at "aviso" (but never at "critico").
+        presion_parar_motor_aviso: bool = true;
+        /// The percentage of the swap in use that is already a warning.
+        ///
+        /// MEASURED (2026-12-05): 79 % of the swap in use and 4 GB
+        /// "available" (reclaimable cache) and the guardian said "normal"
+        /// while the phone did not answer: the PERCENTAGE is what tells the
+        /// thrashing.
+        presion_swap_usado_aviso_pct: u64 = 60, rango 0..=100;
+        /// The percentage of the swap in use that is critical.
+        presion_swap_usado_critico_pct: u64 = 85, rango 0..=100;
         /// Whether the guardian starts `cloudflared` itself when the watchdog
         /// of the tunnel is not there.
         ///
@@ -985,6 +1052,29 @@ crate::seccion_knobs! {
     }
 }
 
+// The factory values of the section `boveda`.
+//
+// MEASURED (2026-12-06, the phone): the vault of the attachments was 5,8 GB
+// and NOTHING pruned it: the cap was per import, not global.
+crate::seccion_knobs! {
+    seccion_boveda, mod boveda {
+        /// The maximum size of the vault of the attachments (bytes). What does
+        /// not fit is NOT copied: the attachment stays on the device and it
+        /// is served from there, with the reason.
+        max_bytes: u64 = 8589934592, rango 0..=1099511627776;
+        /// How old the contents of the vault must be to be pruned (days).
+        poda_dias: u64 = 90, rango 0..=3650;
+        /// The maximum number of contents pruned in ONE pass.
+        poda_maximo: u64 = 500, rango 0..=1000000;
+        /// The time budget of ONE prune (seconds).
+        ///
+        /// MEASURED (2026-12-06): a prune must never lengthen the extraction
+        /// that calls it: when the budget is spent the prune stops and the
+        /// rest is left for the next call.
+        poda_segundos: u64 = 30, rango 0..=3600;
+    }
+}
+
 // The factory values of the section `sistema`.
 //
 // MEASURED (2026-12-04, the boss: the knobs have to grow a lot): this
@@ -1021,6 +1111,16 @@ crate::seccion_knobs! {
         /// The size of the piece of a payload that is written at once (bytes).
         android_troceado_bytes: u64 = 49152, rango 0..=1073741824;
         /// The ceiling of concurrent clients of the cockpit.
+        /// The maximum size of the audit file (bytes) before it is rotated.
+        ///
+        /// MEASURED (2026-12-06, the phone): the audit grew without limit
+        /// (1,9 MB and counting). The rotation is the same scheme as the
+        /// log of the supervisor (10 MB x 5).
+        audit_max_bytes: u64 = 10485760, rango 0..=1073741824;
+        /// How many rotated audit files are kept.
+        audit_ficheros: u64 = 5, rango 0..=1000;
+        /// How old a rotated audit file must be to be deleted (days).
+        audit_dias: u64 = 30, rango 0..=3650;
         cockpit_max_clientes: u64 = 64, rango 0..=1000000;
         /// The ceiling of the body of a request (bytes).
         cockpit_max_cuerpo_bytes: u64 = 8388608, rango 0..=1073741824;
