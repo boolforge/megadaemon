@@ -993,10 +993,18 @@ pub fn get_conversation(service: &str, id: &str, account: Option<&str>) -> Value
             // each one (an <img> or an <audio> cannot send the headers of
             // the API) and the UI only paints it.
             let mut conv = v.clone();
-            // MEASURED (2026-12-04, the boss): "if they delete something,
-            // keep it safe and let it show that it was deleted".  The
-            // vault knows the contents whose original disappeared: the
-            // thread says so and the copy is still served.
+            // MEASURED (2026-12-04, the jefe): "si borran algo,
+            // guardalo seguro y que se vea que se boro".  La boveda sabe
+            // que contenidos tienen su origen desaparecido: el hilo lo dice
+            // y la copia se sigue sirviendo.
+            //
+            // MEDIDO (2026-12-06, frente P4): la invariante vive en el
+            // modulo que POSEE los datos (attachments_vault::borrados()):
+            // si el indice (deleted.json) no esta, la boveda lo reconstruye
+            // UNA vez y lo escribe; si no puede, devuelve vacio y lo deja
+            // registrado (nunca un pico de RAM).  Aqui solo se pide el
+            // indice por su API PUBLICA: una lectura de un fichero, sin
+            // recorrer los sidecars.
             let borrados = crate::attachments_vault::borrados();
             if let Some(msgs) = conv["messages"].as_array_mut() {
                 let mut n = 0usize;
