@@ -823,6 +823,24 @@ pub fn guardar_estado(sis: &dyn Sistema, ruta: &str, e: &Estado) -> Result<(), S
     )
 }
 
+/// The cap of restorations per hour (the budget that `forzar` does NOT skip).
+///
+/// MEASURED (2026-12-06, the forensic audit): `forzar` skipped the WHOLE
+/// budget and the remote endpoint can ask for it: one call could restore
+/// without limit.  Now `forzar` skips only the cooling (the "I did it a
+/// moment ago") and this cap is ALWAYS respected.
+pub fn motivo_presupuesto_hora(cfg: &Config, e: &Estado, ahora: i64) -> String {
+    let hora = ahora - 3600;
+    let n = e.restauraciones.iter().filter(|r| r.ts >= hora).count() as u32;
+    if n >= cfg.max_por_hora {
+        return format!(
+            "presupuesto: {n} restauracion(es) en la ultima hora (tope {})",
+            cfg.max_por_hora
+        );
+    }
+    String::new()
+}
+
 /// Por qué **no** se puede restaurar ahora (vacío = se puede).
 pub fn motivo_bloqueo(
     sis: &dyn Sistema,
@@ -841,14 +859,10 @@ pub fn motivo_bloqueo(
         );
     }
 
-    // 2) presupuesto por hora.
-    let hora = ahora - 3600;
-    let n = e.restauraciones.iter().filter(|r| r.ts >= hora).count() as u32;
-    if n >= cfg.max_por_hora {
-        return format!(
-            "presupuesto: {n} restauracion(es) en la ultima hora (tope {})",
-            cfg.max_por_hora
-        );
+    // 2) presupuesto por hora (el tope que `forzar` NO salta).
+    let tope = motivo_presupuesto_hora(cfg, e, ahora);
+    if !tope.is_empty() {
+        return tope;
     }
 
     // 3) la marca de "ya restaurado" (enfriamiento).
@@ -1288,21 +1302,27 @@ pub fn restaurar(sis: &dyn Sistema, cfg: &Config, sintomas: &[Sintoma], forzar: 
     // --- 0) el presupuesto (el bucle) -----------------------------------
     let ruta_estado = cfg.ruta_estado();
     let mut estado = cargar_estado(sis, &ruta_estado);
-    if !forzar {
-        let bloqueo = motivo_bloqueo(sis, cfg, &estado, sintomas, inicio);
-        if !bloqueo.is_empty() {
-            let informe = Informe {
-                resultado: Resultado::Presupuesto,
-                sintomas: nombres,
-                acciones,
-                verificacion,
-                motivo: Some(bloqueo),
-                ts: inicio,
-                duracion_s: 0,
-            };
-            let _ = guardar_estado(sis, &ruta_estado, &estado);
-            return informe;
-        }
+    // MEASURED (2026-12-06, the forensic audit): `forzar` skipped the budget
+    // ENTIRELY (and the remote endpoint can ask for it): one call could
+    // restore without limit.  Now `forzar` skips only the cooling; the cap
+    // per hour is ALWAYS respected.
+    let bloqueo = if forzar {
+        motivo_presupuesto_hora(cfg, &estado, inicio)
+    } else {
+        motivo_bloqueo(sis, cfg, &estado, sintomas, inicio)
+    };
+    if !bloqueo.is_empty() {
+        let informe = Informe {
+            resultado: Resultado::Presupuesto,
+            sintomas: nombres,
+            acciones,
+            verificacion,
+            motivo: Some(bloqueo),
+            ts: inicio,
+            duracion_s: 0,
+        };
+        let _ = guardar_estado(sis, &ruta_estado, &estado);
+        return informe;
     }
 
     // --- 1) PARAR: el stack, en el ORDEN INVERSO al de arranque ---------
@@ -1450,6 +1470,22 @@ pub fn restaurar(sis: &dyn Sistema, cfg: &Config, sintomas: &[Sintoma], forzar: 
 ///   * de cada rol se deja **UNO**: el canónico, o el más antiguo.
 ///   * con el túnel **caído** el `cloudflared` se para **entero** (arranque
 ///     en frío): es el único caso en que se para el que se quedaba.
+/// Stops a process with grace: SIGTERM first and SIGKILL only if it does not
+/// die.
+///
+/// MEASURED (2026-12-06, the forensic audit): the processes were killed with
+/// SIGKILL and they may be WRITING board.sqlite: the kill could leave the
+/// database half written.  Now the process is ASKED to die (SIGTERM), it has
+/// a second to close what it has open, and only then is it killed.
+pub fn parar_proceso(sis: &dyn Sistema, pid: i32) -> bool {
+    let _ = sis.senal(pid, 15);
+    std::thread::sleep(std::time::Duration::from_millis(1000));
+    if !vivo(sis, pid) {
+        return true;
+    }
+    sis.senal(pid, 9)
+}
+
 pub fn parar(sis: &dyn Sistema, cfg: &Config, sintomas: &[Sintoma]) -> Vec<String> {
     let mut acciones = Vec::new();
     let yo = std::process::id() as i32;
@@ -1489,7 +1525,7 @@ pub fn parar(sis: &dyn Sistema, cfg: &Config, sintomas: &[Sintoma]) -> Vec<Strin
             if !frio && p.pid == se_queda.pid {
                 continue; // se queda UNO de cada
             }
-            let ok = sis.senal(p.pid, 9);
+            let ok = parar_proceso(sis, p.pid);
             acciones.push(format!(
                 "{}: pid {} {} ({})",
                 rol.nombre(),
@@ -1626,7 +1662,9 @@ pub fn reiniciar_daemon(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
     }
     for p in &vs {
         if p.pid == yo {
-            let cmd = format!("sleep 3; kill -9 {yo}");
+            // MEASURED (2026-12-06): SIGTERM first (the daemon closes the
+            // database and exits clean) and SIGKILL only if it does not die.
+            let cmd = format!("sleep 3; kill -TERM {yo}; sleep 5; kill -9 {yo}");
             match sis.lanzar(&["sh", "-c", &cmd]) {
                 Ok(_) => acciones.push(format!(
                     "daemon (pid {yo}): reinicio pedido (lo revive el supervisor)"
@@ -1635,7 +1673,7 @@ pub fn reiniciar_daemon(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
             }
             continue;
         }
-        let ok = sis.senal(p.pid, 9);
+        let ok = parar_proceso(sis, p.pid);
         acciones.push(format!(
             "daemon: pid {} {} (lo revive el supervisor)",
             p.pid,
@@ -1660,7 +1698,7 @@ pub fn parar_legacy(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
         if p.pid == yo {
             continue;
         }
-        let ok = sis.senal(p.pid, 9);
+        let ok = parar_proceso(sis, p.pid);
         acciones.push(format!(
             "8765: pid {} {} (listener legacy)",
             p.pid,
@@ -2227,6 +2265,17 @@ pub fn run_cli(args: &[String]) -> i32 {
 mod tests {
     use super::*;
     use std::cell::RefCell;
+
+    #[test]
+    fn el_tope_por_hora_no_lo_salta_la_fuerza() {
+        // MEASURED (2026-12-06, the forensic audit): `forzar` skipped the
+        // whole budget (and the remote endpoint can ask for it).
+        let mut cfg = Config::del_entorno();
+        cfg.max_por_hora = 0;
+        let estado = Estado::default();
+        let bloqueo = motivo_presupuesto_hora(&cfg, &estado, 1_000);
+        assert!(bloqueo.contains("presupuesto"), "el tope avisa: {bloqueo}");
+    }
 
     /// Sistema de mentira: sin disco, sin `/proc`, sin red.
     #[derive(Default)]

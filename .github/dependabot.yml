@@ -1,0 +1,47 @@
+# Dependabot: the dependencies of the repository.
+#
+# MEASURED (2026-12-06): the option `dependabot_security_updates` of the
+# repository is ENABLED, but without this file Dependabot does NOT look at
+# anything: it needs to know the ecosystem and the directory of every lock
+# file.  There are FIVE of them (the daemon, the payload of the hooks and the
+# three clients): they do not share a lock file, so each one is an entry.
+#
+# The rhythm: the daemon and the actions every week (that is where the
+# vulnerabilities arrive); the clients and the payload every month (they
+# change rarely and every PR of them is a whole CI run).
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /rust-core
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      cargo:
+        patterns:
+          - "*"
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: cargo
+    directory: /crates/hooks-payload
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+  - package-ecosystem: cargo
+    directory: /client-malphas
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+  - package-ecosystem: cargo
+    directory: /client-seere
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+  - package-ecosystem: cargo
+    directory: /client-ukobach
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3

@@ -338,7 +338,7 @@ pub fn secreto_agente() -> String {
     // el fichero es de 16 bytes: no hace falta leerlo cada vez.
     //
     // MEASURED (2026-11-23): con `get` + `set` dos hilos podían inicializar a
-    // la vez y obtener **secretos DISTINTOS** (el plan B usa el reloj) ⇒ la
+    // la vez y obtener **secretos DISTINTOS** (el plan B usaba el reloj) ⇒ la
     // URL parcheada y el secreto del gate no cuadraban (y el fichero
     // acababa con otro valor).  `get_or_init` garantiza una sola
     // inicialización.
@@ -372,26 +372,28 @@ fn secreto_agente_real() -> String {
             .take(largo_secreto())
             .collect::<String>()
     } else {
-        // Plan B (sin /dev/urandom): el commit de la build (estable entre
-        // reinicios ⇒ no obliga a re-patchear los 181 MB en cada arranque).
-        let sha = crate::self_update::build_commit();
-        let t = sha
+        // Plan B (sin /dev/urandom): el UUID del kernel (Linux y Android lo
+        // tienen) => 32 hex de verdad aleatorios.
+        //
+        // MEASURED (2026-12-06, the forensic audit): the OLD plan B derived
+        // the secret from the COMMIT of the build, and that commit is PUBLIC
+        // (it is in the URL of the release) => anybody could compute the
+        // secret of the phone.  The old last resort (the clock and the PID)
+        // was the same thing.  Now, with no entropy at all, the secret is
+        // EMPTY: the patcher refuses to patch and the route of the agent
+        // stays closed (FAIL-CLOSED: better no agent than an agent with a
+        // public secret).
+        let ruta_uuid = "/proc/sys/kernel/random/uuid";
+        let uuid = std::fs::read_to_string(ruta_uuid).unwrap_or_default();
+        let t: String = uuid
             .chars()
             .filter(|c| c.is_ascii_hexdigit())
             .take(largo_secreto())
-            .collect::<String>();
+            .collect();
         if t.len() == largo_secreto() {
             t
         } else {
-            let n = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos() as u64)
-                .unwrap_or(0);
-            format!(
-                "{:0width$x}",
-                n ^ (std::process::id() as u64).wrapping_mul(0x9E3779B97F4A7C15),
-                width = largo_secreto()
-            )
+            String::new()
         }
     };
     let _ = std::fs::create_dir_all(&dir);
@@ -478,7 +480,12 @@ pub fn es_ruta_del_agente(ruta: &str) -> bool {
 /// ¿La URL destino conserva la longitud exacta de la original?
 pub fn url_destino_valido(puerto: u16) -> bool {
     let u = url_destino(puerto);
-    u.len() == cloudcode_url().len() && u.contains(&secreto_agente())
+    // MEASURED (2026-12-06): with an EMPTY secret (no entropy at all) the
+    // patch must NOT be applied: the URL would be a trap and the route of
+    // the agent would be open to anybody.
+    !secreto_agente().is_empty()
+        && u.len() == cloudcode_url().len()
+        && u.contains(&secreto_agente())
 }
 
 /// Catálogo de modelos en formato Gemini (`GET /v1beta/models`).
