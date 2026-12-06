@@ -17,6 +17,7 @@
 
 pub mod json;
 pub mod net;
+pub mod para;
 pub mod proc;
 pub mod sha;
 

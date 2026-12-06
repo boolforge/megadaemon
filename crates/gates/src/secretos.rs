@@ -172,9 +172,29 @@ fn es_frontera(c: char) -> bool {
     !(c.is_ascii_alphanumeric() || c == '_')
 }
 
-/// The hits of one text: (name of the shape, line).
-fn cuenta(texto: &str) -> Vec<(&'static str, usize)> {
-    let mut out: Vec<(&'static str, usize)> = Vec::new();
+/// A hit of a credential WITH its value.
+#[derive(Clone, Debug)]
+pub struct Hit {
+    /// The name of the shape (as it appears in the report).
+    pub forma: &'static str,
+    /// The value of the credential (the whole match, the prefix included).
+    pub valor: String,
+    /// The line of the hit (1 = the first line of the text).
+    pub linea: usize,
+}
+
+/// The hits of one text WITH their values.
+///
+/// MEASURED (2026-12-06): the gate COUNTS the hits but it does not keep the
+/// value, and the report of the device (`md-para-minimax`, the file that
+/// the one-liner leaves on the phone) needs the value: it is the file that
+/// hands the credentials over.  The policy of the shapes has to be ONE (the
+/// same prefixes, the same minimum length of the tail and the same frontier
+/// rule) or the report and the gate would disagree about what a credential
+/// is.  This function is that single source: the gate counts with it and the
+/// report prints with it.
+pub fn escanear_con_valores(texto: &str) -> Vec<Hit> {
+    let mut out: Vec<Hit> = Vec::new();
     for patron in PATRONES {
         let mut desde = 0usize;
         while let Some(i) = texto[desde..].find(patron.prefijo) {
@@ -184,12 +204,24 @@ fn cuenta(texto: &str) -> Vec<(&'static str, usize)> {
             let previo = texto[..ini].chars().next_back().unwrap_or(' ');
             if cola >= patron.min_cola && es_frontera(previo) {
                 let linea = texto[..ini].matches('\n').count() + 1;
-                out.push((patron.nombre, linea));
+                out.push(Hit {
+                    forma: patron.nombre,
+                    valor: texto[ini..fin + cola].to_string(),
+                    linea,
+                });
             }
             desde = fin;
         }
     }
     out
+}
+
+/// The hits of one text: (name of the shape, line).
+fn cuenta(texto: &str) -> Vec<(&'static str, usize)> {
+    escanear_con_valores(texto)
+        .into_iter()
+        .map(|h| (h.forma, h.linea))
+        .collect()
 }
 
 /// Scans the files and returns the hits: (file, name of the shape, line).

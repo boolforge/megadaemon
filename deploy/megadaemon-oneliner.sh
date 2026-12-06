@@ -2134,6 +2134,29 @@ instalar() {
     fi
   fi
 
+  # El CORONEL (md-diagconn4agent): el binario que restaura el sistema y
+  # deja el INFORME para el otro agente (el log COMPLETO + las credenciales
+  # parseadas) en el state dir y en el sdcard.
+  #
+  # MEASURED (2026-12-06): se EJECUTA al final de la instalacion, no se
+  # queda esperando a que lo pidas: el fichero tiene que estar ahi siempre.
+  # Si no se puede instalar, se DICE y se sigue (el movil queda funcional
+  # igual: el coronel es un extra, no un requisito).
+  CORONEL_BIN="$PREFIX/md-diagconn4agent"
+  if [ ! -x "$CORONEL_BIN" ]; then
+    if [ -n "$BUNDLE_DIR" ] && [ -f "$BUNDLE_DIR/bin/md-diagconn4agent" ]; then
+      cp -f "$BUNDLE_DIR/bin/md-diagconn4agent" "$CORONEL_BIN" 2>/dev/null && chmod 755 "$CORONEL_BIN" 2>/dev/null \
+        && say "coronel instalado (del paquete local)" \
+        || warn "no se pudo instalar el coronel (no habra informe)"
+    elif descargar "$RELEASES_LATEST/download/md-diagconn4agent-arm64" "$WORK/md-diagconn4agent-arm64" 300; then
+      r "cp -f '$WORK/md-diagconn4agent-arm64' '$CORONEL_BIN' && chmod 755 '$CORONEL_BIN'" >/dev/null 2>&1 \
+        && say "coronel instalado" \
+        || warn "no se pudo instalar el coronel (no habra informe)"
+    else
+      warn "no se pudo descargar el coronel (no habra informe)"
+    fi
+  fi
+
   say "=== 3/8 instalando (atómico, con rollback) ==="
   BACKUP=""
   if existe "$DAEMON"; then
@@ -2591,6 +2614,10 @@ instalar() {
   if r "test -x '$DOC'" >/dev/null 2>&1; then
     say "--- veredicto del nucleo forense (root) ---"
     r "'$DOC' todo" 2>&1 | tail -n 14
+  fi
+  if r "test -x '$CORONEL_BIN'" >/dev/null 2>&1; then
+    say "--- informe para el agente (el log completo + las credenciales) ---"
+    r "'$CORONEL_BIN' informe --estado '$STATE' 2>&1 | tail -n 3" | sed 's/^/  /'
   fi
   r "rm -rf '$STAGE' '$WORK'" >/dev/null 2>&1
   T1=$(date +%s 2>/dev/null || echo 0)

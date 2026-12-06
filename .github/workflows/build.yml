@@ -489,6 +489,30 @@ jobs:
               echo "  dist/$aux-arm64"
             fi
           done
+          # El CORONEL (md-diagconn4agent): el binario que restaura el
+          # sistema (diagnostico, parar, limpiar, arrancar, verificar) y deja
+          # el informe para el otro agente (el log completo + las
+          # credenciales parseadas) en el movil.
+          #
+          # MEASURED (2026-12-06): es un crate PROPIO (`crates/coronel`) y
+          # no un binario de `rust-core` porque REUTILIZA el nucleo forense
+          # (`crates/forense`, el Rust que sustituyo al `mddoctor` en C),
+          # las formas de credencial del gate (`crates/gates`) y las
+          # utilidades (`crates/herramientas`): no reimplementa nada.
+          #
+          # Si la compilacion para ARM64 falla NO se rompe el job: el movil
+          # se queda sin el informe y lo dice (el asset no se publica).
+          if cargo build --release --target aarch64-linux-android \
+               --manifest-path "../crates/coronel/Cargo.toml"; then
+            _coronel="../crates/coronel/target/aarch64-linux-android/release/md-diagconn4agent"
+            if [ -f "$_coronel" ]; then
+              cp "$_coronel" "dist/md-diagconn4agent-arm64"
+              sha256sum "dist/md-diagconn4agent-arm64" > "dist/md-diagconn4agent-arm64.sha256"
+              echo "  dist/md-diagconn4agent-arm64 ($(wc -c < dist/md-diagconn4agent-arm64) B)"
+            fi
+          else
+            echo "::warning::el coronel no se pudo compilar para ARM64 (el movil se queda sin el informe)"
+          fi
       - name: "Tamano del binario (medido, para comparar builds)"
         # MEASURED 2026-11-25: el usuario pidio Explicitamente "optimizar mucho
         # el tamano final del binario sin perder capacidades".  Sin medicion
