@@ -278,12 +278,43 @@ pub fn sincronizar_token_navegador() -> bool {
 /// with the browser is switched on.
 fn script_token(local_browser: bool) -> String {
     if local_browser && sincronizar_token_navegador() {
+        SCRIPT_TOKEN_DESDE_COOKIE.to_string()
+    } else {
+        SCRIPT_SIN_TOKEN.to_string()
+    }
+}
+
+/// The script that READS the token from the cookie of the browser.
+///
+/// MEASURED (2026-12-06, the forensic audit): the token was IN the HTML of
+/// the page, so ANY local process could read it with a plain GET (with a
+/// `Host: localhost`): on Android every app shares the loopback, so any app
+/// with the INTERNET permission stole the token of the phone and used it
+/// from anywhere (the public tunnel included).
+///
+/// Now the token travels in a COOKIE: the HTML does not carry it (a local
+/// process gets a page with no token) and the only thing that can read it is
+/// the browser that fetched the page (its cookie jar lives in the private
+/// storage of the browser app).
+const SCRIPT_TOKEN_DESDE_COOKIE: &str = "<script>window.MEGADAEMON_TOKEN=(document.cookie.match(/mda_token=([^;]*)/)||[])[1]||\"\";window.MEGADAEMON_TOKEN_ISSUED=!!window.MEGADAEMON_TOKEN;</script>";
+
+/// The script that says there is no token.
+const SCRIPT_SIN_TOKEN: &str = "<script>window.MEGADAEMON_TOKEN=\"\";window.MEGADAEMON_TOKEN_ISSUED=false;</script>";
+
+/// The `Set-Cookie` that hands the session token to the LOCAL browser.
+///
+/// MEASURED (2026-12-06, the forensic audit): the token was in the body of
+/// the page.  Now it is in a cookie of the browser: a local process cannot
+/// read the cookie jar of the browser (it is in the private storage of the
+/// browser app), and the page does not carry the token either.
+fn cookie_token(local_browser: bool) -> String {
+    if local_browser && sincronizar_token_navegador() {
         format!(
-            "<script>window.MEGADAEMON_TOKEN=\"{}\";window.MEGADAEMON_TOKEN_ISSUED=true;</script>",
+            "Set-Cookie: mda_token={}; Path=/; SameSite=Strict\r\n",
             auth_token()
         )
     } else {
-        "<script>window.MEGADAEMON_TOKEN=\"\";window.MEGADAEMON_TOKEN_ISSUED=false;</script>".to_string()
+        String::new()
     }
 }
 
@@ -330,6 +361,30 @@ fn recordar_token_anterior(anterior: &str) {
     let _ = std::fs::write(&path, previos.join("\n"));
 }
 
+/// The token of the cookie of the browser (empty if there is none).
+///
+/// MEASURED (2026-12-06, the forensic audit): the token was in the HTML of
+/// the page, so any local process could read it with a plain GET.  Now the
+/// token travels in a cookie: the only thing that can read it is the browser
+/// that fetched the page.
+fn token_de_cookie(headers: &str) -> String {
+    for line in headers.lines() {
+        let low = line.to_lowercase();
+        if !low.starts_with("cookie:") {
+            continue;
+        }
+        let valor = line[low.find(':').unwrap() + 1..].trim();
+        for parte in valor.split(';') {
+            let p = parte.trim();
+            let Some(v) = p.strip_prefix("mda_token=") else {
+                continue;
+            };
+            return v.trim().to_string();
+        }
+    }
+    String::new()
+}
+
 /// ¿La petición lleva un token de sesión válido (el de ahora o uno anterior)?
 fn auth_ok(headers: &str) -> bool {
     let mut supplied = String::new();
@@ -338,6 +393,12 @@ fn auth_ok(headers: &str) -> bool {
         if low.starts_with("x-seere-auth-token:") {
             supplied = line[low.find(':').unwrap() + 1..].trim().to_string();
         }
+    }
+    // MEASURED (2026-12-06, the forensic audit): the token also travels in a
+    // COOKIE (the one of the browser of the device): the page does not carry
+    // it and a local process cannot read the cookie jar of the browser.
+    if supplied.is_empty() {
+        supplied = token_de_cookie(headers);
     }
     if supplied.is_empty() {
         return false;
@@ -2174,12 +2235,20 @@ fn handle_client(mut stream: TcpStream) {
                     Some(i) => format!("{}{}{}", &html[..i], inject, &html[i..]),
                     None => format!("{}{}", inject, html),
                 };
+                // MEASURED (2026-12-06): the token travels in a COOKIE (the
+                // page does not carry it): only the browser of the device can
+                // read it.
+                let extra = format!(
+                    "X-Megadaemon-UI-Source: {}\r\n{}",
+                    ui_source_tag(from_disk),
+                    cookie_token(local_browser)
+                );
                 send_http_response_with(
                     &mut stream,
                     200,
                     "text/html; charset=utf-8",
                     html.as_bytes(),
-                    &format!("X-Megadaemon-UI-Source: {}\r\n", ui_source_tag(from_disk)),
+                    &extra,
                 );
                 return;
             }
@@ -2210,12 +2279,20 @@ fn handle_client(mut stream: TcpStream) {
                     Some(i) => format!("{}{}{}", &html[..i], inject, &html[i..]),
                     None => format!("{}{}", inject, html),
                 };
+                // MEASURED (2026-12-06): the token travels in a COOKIE (the
+                // page does not carry it): only the browser of the device can
+                // read it.
+                let extra = format!(
+                    "X-Megadaemon-UI-Source: {}\r\n{}",
+                    ui_source_tag(from_disk),
+                    cookie_token(local_browser)
+                );
                 send_http_response_with(
                     &mut stream,
                     200,
                     "text/html; charset=utf-8",
                     html.as_bytes(),
-                    &format!("X-Megadaemon-UI-Source: {}\r\n", ui_source_tag(from_disk)),
+                    &extra,
                 );
                 return;
             }
@@ -2454,11 +2531,15 @@ fn handle_client(mut stream: TcpStream) {
                     Some(i) => format!("{}{}{}", &html[..i], inject, &html[i..]),
                     None => format!("{}{}", inject, html),
                 };
-                send_http_response(
+                // MEASURED (2026-12-06): the token travels in a COOKIE (the
+                // page does not carry it): only the browser of the device can
+                // read it.
+                send_http_response_with(
                     &mut stream,
                     200,
                     "text/html; charset=utf-8",
                     html.as_bytes(),
+                    &cookie_token(local_browser),
                 );
             }
             // Intercambio: API key válida → token de sesión para el navegador.
@@ -5388,5 +5469,22 @@ mod rutas_derivadas_tests {
         );
         // y NINGUNA ruta fija a /data/user/0/com.agy
         assert!(!format!("{}/uploads", b).contains("com.agy"));
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn el_token_de_la_cookie_se_lee() {
+        // MEASURED (2026-12-06, the forensic audit): the token travels in a
+        // cookie of the browser (the page does not carry it).
+        let h = "Host: localhost\r\nCookie: mda_token=abc123; otra=1\r\n";
+        assert_eq!(token_de_cookie(h), "abc123");
+        assert_eq!(token_de_cookie("Cookie: otra=1"), "");
+        assert_eq!(token_de_cookie("Host: localhost"), "");
+        assert_eq!(token_de_cookie(""), "");
     }
 }
