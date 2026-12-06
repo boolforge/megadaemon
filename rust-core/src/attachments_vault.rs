@@ -683,6 +683,19 @@ fn ruta_indice_borrados() -> PathBuf {
 ///
 /// The index is a small file next to the sidecars: the thread of a
 /// conversation asks for it and it must not read every sidecar.
+///
+/// MEASURED (2026-12-06): this function is called by the copy
+/// (`attachments_sync.rs:594`), by the state (`:787`, and the state is
+/// what the Web UI asks for) and by the store (`sync.rs:828`).  When the
+/// index file is NOT there, the old code **rebuilt it from the sidecars**:
+/// that sweep reads EVERY sidecar of the vault into memory (`fichas()`)
+/// and it was happening on **every read** of the state.
+///
+/// **THE RULE NOW:** the READING path never rebuilds.  It reads the index
+/// and, if there is none, it returns what is there (empty) — the rebuild is
+/// an explicit job of `reconstruir_indice_borrados()`, which is called
+/// when the index is WRITTEN (a deletion is marked) and not when it is read.
+/// So the sweep happens once, in a controlled place, and not on every read.
 pub fn borrados() -> BTreeMap<String, Borrado> {
     let mut out: BTreeMap<String, Borrado> = BTreeMap::new();
     if let Ok(texto) = fs::read_to_string(ruta_indice_borrados()) {
@@ -701,13 +714,43 @@ pub fn borrados() -> BTreeMap<String, Borrado> {
             }
         }
     }
-    // The index is not there: it is rebuilt from the sidecars.
-    for f in fichas() {
+    // The index is not there: the reading path does NOT rebuild it (that
+    // sweep reads every sidecar into memory and it was happening on every
+    // read of the state).  The rebuild is an explicit job.
+    out
+}
+
+/// Rebuilds the index of the deletions from the sidecars and writes it.
+///
+/// It is the sweep that the reading path no longer does.  It is called when
+/// the index is WRITTEN (a deletion is marked) so that the index is always
+/// there and nobody has to rebuild it later.
+///
+/// It reads the sidecars ONE BY ONE (the phone goes just of memory and the
+/// vault has ~1.000 sidecars).
+pub fn reconstruir_indice_borrados() -> BTreeMap<String, Borrado> {
+    let mut out: BTreeMap<String, Borrado> = BTreeMap::new();
+    let dir = vault_dir();
+    let Ok(entradas) = fs::read_dir(&dir) else {
+        return out;
+    };
+    for e in entradas.flatten() {
+        let nombre = e.file_name().to_string_lossy().to_string();
+        if nombre.starts_with('.') || !nombre.ends_with(".json") {
+            continue;
+        }
+        let sha = nombre.trim_end_matches(".json").to_string();
+        if sha.len() != 64 || !sha.chars().all(|c| c.is_ascii_hexdigit()) {
+            continue;
+        }
+        let Some(f) = Ficha::leer(&sha) else {
+            continue;
+        };
         if f.deleted_at.is_empty() {
             continue;
         }
         out.insert(
-            f.sha256.clone(),
+            sha,
             Borrado {
                 at: f.deleted_at.clone(),
                 origen: f.deleted_source.clone(),
@@ -742,6 +785,11 @@ pub fn marca_borrado(sha: &str, origen: &str, cuando: &str) -> Result<(), String
         ficha.escribir()?;
     }
     let mut mapa = borrados();
+    if mapa.is_empty() && !ruta_indice_borrados().exists() {
+        // The index is not there: it is rebuilt NOW (the writing path), not
+        // later in a read (that sweep reads every sidecar into memory).
+        mapa = reconstruir_indice_borrados();
+    }
     mapa.entry(sha.to_string()).or_insert(Borrado {
         at: cuando.to_string(),
         origen: origen.to_string(),
@@ -842,6 +890,52 @@ pub fn limpia_temporales() -> usize {
 }
 
 /// Every file of the vault, by its SHA-256.
+/// Reads the sidecars ONE BY ONE and does NOT accumulate them.
+///
+/// MEASURED (2026-12-06): the phone has ~1.000 sidecars of the vault and it
+/// goes just of memory (load1 22-23).  `fichas()` accumulates them ALL in a
+/// vector: with the owners of every one, that is a peak of RAM that the
+/// mobile does not need.  This walk hands one sidecar at a time and drops
+/// it, so the peak is ONE sidecar.
+///
+/// The order is the same as `fichas()` (by sha256) so the behaviour does not
+/// change.
+pub fn cada_ficha<T>(mut f: impl FnMut(Ficha) -> T) -> Vec<T> {
+    let dir = vault_dir();
+    let Ok(entradas) = fs::read_dir(&dir) else {
+        return Vec::new();
+    };
+    let mut shas: Vec<String> = Vec::new();
+    for e in entradas.flatten() {
+        let nombre = e.file_name().to_string_lossy().to_string();
+        if nombre.starts_with('.') || !nombre.ends_with(".json") {
+            continue;
+        }
+        let sha = nombre.trim_end_matches(".json").to_string();
+        if sha.len() != 64 || !sha.chars().all(|c| c.is_ascii_hexdigit()) {
+            continue;
+        }
+        shas.push(sha);
+    }
+    shas.sort();
+    let mut out = Vec::new();
+    for sha in shas {
+        if let Some(ficha) = Ficha::leer(&sha) {
+            out.push(f(ficha));
+        }
+    }
+    out
+}
+
+/// Every sidecar of the vault, in RAM.
+///
+/// MEASURED (2026-12-06): this accumulates EVERY sidecar (with its owners)
+/// in a vector.  On the phone (~1.000 sidecars) that is a peak of RAM: the
+/// callers that only need to LOOK at them should use `cada_ficha()` (one
+/// at a time).  **It has no callers left on purpose**: it was the peak of
+/// RAM of the vault and nobody needs it (the callers that filtered by
+/// service filtered AFTER accumulating; now they filter before).
+#[allow(dead_code)]
 fn fichas() -> Vec<Ficha> {
     let dir = vault_dir();
     let Ok(entradas) = fs::read_dir(&dir) else {
@@ -871,7 +965,10 @@ fn fichas() -> Vec<Ficha> {
 /// with a message it lists only the ones of that message.
 pub fn listar(service: &str, conversacion: &str, mensaje: &str) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
-    for f in fichas() {
+    // MEASURED (2026-12-06): the sidecars are walked ONE AT A TIME (the
+    // filter is applied before anything is accumulated): with ~1.000
+    // sidecars of the phone, the vector of `fichas()` was a peak of RAM.
+    cada_ficha(|f| {
         for d in &f.dueños {
             if !service.is_empty() && d.service != service {
                 continue;
@@ -890,28 +987,37 @@ pub fn listar(service: &str, conversacion: &str, mensaje: &str) -> Vec<Value> {
             v["source_path"] = json!(f.origen);
             out.push(v);
         }
-    }
+    });
     out
 }
 
 /// What the vault holds (the files, the bytes and the owners).
 pub fn estado() -> Value {
-    let fichas = fichas();
+    // MEASURED (2026-12-06): the state is asked by the Web UI, so this runs
+    // often.  It walks the sidecars ONE AT A TIME (`cada_ficha`) and does not
+    // accumulate them: with ~1.000 sidecars of the phone, the vector of
+    // `fichas()` was a peak of RAM that the mobile does not need.
     let mut por_conversacion: BTreeMap<String, usize> = BTreeMap::new();
     let mut owners = 0usize;
-    for f in &fichas {
+    let mut ficheros = 0usize;
+    let mut bytes = 0u64;
+    let mut borrados = 0usize;
+    cada_ficha(|f| {
+        ficheros += 1;
+        bytes = bytes.saturating_add(f.bytes);
+        if !f.deleted_at.is_empty() {
+            borrados += 1;
+        }
         for d in &f.dueños {
             owners += 1;
             let clave = format!("{}|{}", d.service, d.conversacion);
             *por_conversacion.entry(clave).or_insert(0) += 1;
         }
-    }
-    let bytes: u64 = fichas.iter().map(|f| f.bytes).sum();
-    let borrados = fichas.iter().filter(|f| !f.deleted_at.is_empty()).count();
+    });
     json!({
         "ok": true,
         "vault": vault_dir().display().to_string(),
-        "files": fichas.len(),
+        "files": ficheros,
         "bytes": bytes,
         "owners": owners,
         "conversations": por_conversacion.len(),
