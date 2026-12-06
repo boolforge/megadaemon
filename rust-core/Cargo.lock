@@ -1951,17 +1951,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "megadaemon-tunnel-watchdog"
-version = "1.0.0"
-dependencies = [
- "libc",
- "serde",
- "serde_json",
- "sha2",
- "ureq",
-]
-
-[[package]]
 name = "megadaemon-core"
 version = "13.4.0"
 dependencies = [
@@ -2043,6 +2032,17 @@ version = "1.0.0"
 [[package]]
 name = "megadaemon-redact"
 version = "1.0.0"
+
+[[package]]
+name = "megadaemon-tunnel-watchdog"
+version = "1.0.0"
+dependencies = [
+ "libc",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "ureq",
+]
 
 [[package]]
 name = "megadaemon-webcdp"
