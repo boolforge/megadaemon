@@ -417,6 +417,7 @@ pub mod data_db;
 pub mod output_ceiling;
 pub mod sync;
 pub mod sync_chats;
+pub mod chatgpt_forense;
 pub mod sync_web;
 pub mod sys;
 pub mod task_scheduler;
