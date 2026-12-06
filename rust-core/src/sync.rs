@@ -26,6 +26,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// The conversation import hub: EVERY conversation the daemon can reach, in
 /// ONE place, ready for the search and for the digest.
@@ -287,6 +288,107 @@ fn load_store() -> HashMap<String, Value> {
     map
 }
 
+/// El tipo del almacén: `clave -> conversación`.
+pub type Store = HashMap<String, Value>;
+
+/// La huella del almacén en disco.
+///
+/// Se calcula con `stat` (sin leer ni un byte de los ficheros): cambia
+/// cuando se escribe, se borra o se toca un *.ndjson del directorio de
+/// sincronización.  Es lo que decide si la caché sirve o hay que releer.
+///
+/// MEDIDO (2026-12-06, revisión #2): el daemon llegaba a 679 MB de RSS con
+/// 7 GB de estado porque releía y re-parseaba TODO el almacén en cada ciclo
+/// de importación (y el hub lo llamaba una vez por fuente: hasta seis
+/// copias del almacén en RAM a la vez).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct StoreFingerprint {
+    /// Cuántos ficheros hay en el directorio.
+    files: usize,
+    /// Los bytes que ocupan en total.
+    bytes: u64,
+    /// La suma de las fechas de modificación (nanosegundos).
+    mtime_sum: u128,
+    /// La modificación más reciente (nanosegundos).
+    mtime_max: u128,
+}
+
+/// La huella del directorio de sincronización (sin leer los ficheros).
+fn store_fingerprint() -> StoreFingerprint {
+    let mut fp = StoreFingerprint::default();
+    let dir = sync_dir();
+    let Ok(entries) = fs::read_dir(&dir) else {
+        return fp;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("ndjson") {
+            continue;
+        }
+        let Ok(meta) = entry.metadata() else {
+            continue;
+        };
+        fp.files += 1;
+        fp.bytes = fp.bytes.saturating_add(meta.len());
+        if let Ok(t) = meta.modified() {
+            if let Ok(d) = t.duration_since(std::time::UNIX_EPOCH) {
+                let nanos = d.as_nanos();
+                fp.mtime_sum = fp.mtime_sum.saturating_add(nanos);
+                if nanos > fp.mtime_max {
+                    fp.mtime_max = nanos;
+                }
+            }
+        }
+    }
+    fp
+}
+
+/// La caché del almacén: la huella que tiene y el almacén en sí.
+///
+/// El almacén se guarda en un `Arc` para que TODOS los lectores compartan
+/// la misma copia (antes cada llamada a `stored_conversations()` se llevaba
+/// la suya).
+static STORE_CACHE: OnceLock<Mutex<Option<(StoreFingerprint, Arc<Store>)>>> = OnceLock::new();
+
+/// El hueco de la caché del almacén.
+fn store_caché() -> &'static Mutex<Option<(StoreFingerprint, Arc<Store>)>> {
+    STORE_CACHE.get_or_init(|| Mutex::new(None))
+}
+
+/// El almacén SIN COPIAR: la función recibe una referencia.
+///
+/// Es la vía para los que sólo necesitan LEER o CONTAR.  Con
+/// `stored_conversations()` el llamador se llevaba una copia entera del
+/// almacén por cada llamada.
+///
+/// MEDIDO (2026-12-06): la RAM del daemon llegó a 679 MB con 7 GB de estado
+/// (revisión #2, sección 4.1).  La caché y esta función quitan las COPIAS:
+/// los datos siguen estando en RAM una vez, no seis.
+pub fn with_store<R>(f: impl FnOnce(&Store) -> R) -> R {
+    let store = store_arc();
+    f(&store)
+}
+
+/// El almacén cacheado (releyendo sólo cuando ha cambiado de verdad).
+fn store_arc() -> Arc<Store> {
+    let mut guard = store_caché().lock().unwrap_or_else(|p| p.into_inner());
+    let fp = store_fingerprint();
+    if let Some((cached, store)) = guard.as_ref() {
+        if cached == &fp {
+            return Arc::clone(store);
+        }
+    }
+    let store = Arc::new(load_store());
+    *guard = Some((fp, Arc::clone(&store)));
+    store
+}
+
+/// Olvida la caché del almacén (después de escribir en el).
+pub fn invalidate_store_caché() {
+    let mut guard = store_caché().lock().unwrap_or_else(|p| p.into_inner());
+    *guard = None;
+}
+
 /// Guarda el almacén (un fichero NDJSON por servicio).
 fn save_store(map: &HashMap<String, Value>) -> Result<(), String> {
     let dir = sync_dir();
@@ -324,6 +426,8 @@ fn save_store(map: &HashMap<String, Value>) -> Result<(), String> {
         fs::write(&tmp, buf.as_bytes()).map_err(|e| format!("write {:?}: {}", tmp, e))?;
         fs::rename(&tmp, &path).map_err(|e| format!("rename: {}", e))?;
     }
+    // El almacén del disco ya es otro: la caché está caduca.
+    invalidate_store_caché();
     Ok(())
 }
 
@@ -490,7 +594,7 @@ fn read_sync_meta() -> Value {
 /// Devuelve cuántas han quedado en total.
 pub fn ingest_conversations(convs: Vec<Value>) -> usize {
     if convs.is_empty() {
-        return load_store().len();
+        return store_arc().len();
     }
     let mut store = load_store();
     for c in convs {
@@ -529,12 +633,61 @@ pub fn ingest_conversations(convs: Vec<Value>) -> usize {
 /// merge what it imports with what is already there (a partial read must
 /// never lose data) and to count how many conversations each source has.
 pub fn stored_conversations() -> Vec<Value> {
-    load_store().into_values().collect()
+    with_store(|store| store.values().cloned().collect())
+}
+
+/// The conversations of ONE service (only those are copied).
+///
+/// The filter is applied BEFORE the copy: the old way cloned the whole
+/// store and then threw away everything that was not of the service.
+pub fn stored_conversations_of(service: &str) -> Vec<Value> {
+    with_store(|store| {
+        store
+            .values()
+            .filter(|v| v.get("service").and_then(|x| x.as_str()) == Some(service))
+            .cloned()
+            .collect()
+    })
+}
+
+/// The conversations of ONE service, at most `max`.
+///
+/// The cap is applied to the FILTERED result: only `max` documents are
+/// ever copied (before: the whole store was copied and then cut).
+pub fn stored_conversations_of_capped(service: &str, max: usize) -> Vec<Value> {
+    with_store(|store| {
+        store
+            .values()
+            .filter(|v| v.get("service").and_then(|x| x.as_str()) == Some(service))
+            .take(max)
+            .cloned()
+            .collect()
+    })
+}
+
+/// The conversations of the store, at most `max` (the cap is applied BEFORE
+/// the copy).
+pub fn stored_conversations_capped(max: usize) -> Vec<Value> {
+    with_store(|store| store.values().take(max).cloned().collect())
+}
+
+/// How many conversations the store has (of one service, or of all of them)
+/// WITHOUT copying a single document.
+pub fn stored_count_of(service: Option<&str>) -> usize {
+    with_store(|store| {
+        store
+            .values()
+            .filter(|v| match service {
+                Some(s) => v.get("service").and_then(|x| x.as_str()) == Some(s),
+                None => true,
+            })
+            .count()
+    })
 }
 
 /// Estado del almacén.
 pub fn status() -> Value {
-    let store = load_store();
+    let store = store_arc();
     let mut per_service: HashMap<String, (usize, usize, usize)> = HashMap::new(); // conv, msgs, chars
     for v in store.values() {
         let svc = v
@@ -542,23 +695,26 @@ pub fn status() -> Value {
             .and_then(|x| x.as_str())
             .unwrap_or("unknown")
             .to_string();
-        let msgs = v
-            .get("messages")
-            .and_then(|m| m.as_array())
-            .cloned()
-            .unwrap_or_default();
+        // Los mensajes se CUENTAN por referencia: el array no se copia
+        // (antes `.cloned()` copiaba los mensajes de TODAS las
+        // conversaciones, un array entero por conversación).
+        let msgs = v.get("messages").and_then(|m| m.as_array());
+        let n_msgs = msgs.map(|a| a.len()).unwrap_or(0);
         let chars: usize = msgs
-            .iter()
-            .map(|m| {
-                m.get("content")
-                    .and_then(|c| c.as_str())
-                    .unwrap_or("")
-                    .len()
+            .map(|a| {
+                a.iter()
+                    .map(|m| {
+                        m.get("content")
+                            .and_then(|c| c.as_str())
+                            .unwrap_or("")
+                            .len()
+                    })
+                    .sum()
             })
-            .sum();
+            .unwrap_or(0);
         let e = per_service.entry(svc).or_insert((0, 0, 0));
         e.0 += 1;
-        e.1 += msgs.len();
+        e.1 += n_msgs;
         e.2 += chars;
     }
     let mut services = serde_json::Map::new();
@@ -628,7 +784,7 @@ pub fn search(
     if terms.is_empty() {
         return json!({ "ok": true, "query": query, "hits": [], "note": "consulta vacía" });
     }
-    let store = load_store();
+    let store = store_arc();
     let mut hits: Vec<(f64, Value)> = vec![];
     for v in store.values() {
         if let Some(svc) = service {
@@ -754,7 +910,7 @@ fn snippet_de(v: &Value) -> String {
 
 /// Lista conversaciones de un servicio.
 pub fn list_conversations(service: Option<&str>, account: Option<&str>, limit: usize) -> Value {
-    let store = load_store();
+    let store = store_arc();
     let mut items: Vec<Value> = store
         .values()
         .filter(|v| match service {
@@ -799,7 +955,7 @@ pub fn list_conversations(service: Option<&str>, account: Option<&str>, limit: u
 /// account when the owner chooses it).  If more than one answers, the most
 /// recent one wins.  The answer carries the account of the conversation.
 pub fn get_conversation(service: &str, id: &str, account: Option<&str>) -> Value {
-    let store = load_store();
+    let store = store_arc();
     let encontrada: Option<Value> = store
         .values()
         .filter(|v| v.get("service").and_then(|x| x.as_str()) == Some(service))
@@ -875,14 +1031,15 @@ pub fn list_accounts(service: Option<&str>) -> Value {
         }
         cuentas.entry(id).or_insert((a.to_json(), 0));
     }
-    for doc in stored_conversations() {
+    let store = store_arc();
+    for doc in store.values() {
         let svc = doc.get("service").and_then(|x| x.as_str()).unwrap_or("");
         if let Some(s) = service {
             if svc != s {
                 continue;
             }
         }
-        let cuenta = account_of(&doc);
+        let cuenta = account_of(doc);
         if cuenta.is_empty() {
             continue;
         }

@@ -379,11 +379,9 @@ fn collect_whatsapp(max: usize) -> SourceResult {
         }
     }
     let mut convs = Vec::new();
-    for doc in crate::sync::stored_conversations()
-        .into_iter()
-        .filter(|d| d["service"].as_str() == Some("whatsapp"))
-        .take(max)
-    {
+    // El filtro y el tope se aplican ANTES de la copia: sólo se copian
+    // las conversaciones de WhatsApp (y como mucho `max`).
+    for doc in crate::sync::stored_conversations_of_capped("whatsapp", max) {
         if let Some(c) = from_search_doc(&doc, "whatsapp") {
             convs.push(c);
         }
@@ -416,11 +414,8 @@ fn collect_telegram(max: usize) -> SourceResult {
         }
     }
     let mut convs = Vec::new();
-    for doc in crate::sync::stored_conversations()
-        .into_iter()
-        .filter(|d| d["service"].as_str() == Some("telegram"))
-        .take(max)
-    {
+    // El filtro y el tope se aplican ANTES de la copia.
+    for doc in crate::sync::stored_conversations_of_capped("telegram", max) {
         if let Some(c) = from_search_doc(&doc, "telegram") {
             convs.push(c);
         }
@@ -467,7 +462,9 @@ fn collect_web_versions(max: usize) -> SourceResult {
 /// The conversations already in the AI app store (the one the search reads).
 fn collect_sync_store(max: usize) -> SourceResult {
     let mut convs = Vec::new();
-    for doc in crate::sync::stored_conversations().into_iter().take(max) {
+    // El tope se aplica ANTES de la copia (antes se copiaba el almacén
+    // entero para tirar casi todo).
+    for doc in crate::sync::stored_conversations_capped(max) {
         if let Some(c) = from_search_doc(&doc, "sync_store") {
             convs.push(c);
         }
@@ -1313,15 +1310,24 @@ fn persist(convs: &[HubConversation]) -> (usize, DigestStats) {
 
     // The search store (the one `search.conversations` reads).
     let mut stored: BTreeMap<String, Value> = BTreeMap::new();
-    for doc in crate::sync::stored_conversations() {
-        let svc = doc.get("service").and_then(|v| v.as_str()).unwrap_or("");
-        let id = doc.get("id").and_then(|v| v.as_str()).unwrap_or("");
-        if svc.is_empty() || id.is_empty() {
-            continue;
+    // SOLO se copian las conversaciones que se van a fusionar: el almacén
+    // se LEE sin copiarlo (antes se copiaba entero en cada importación).
+    crate::sync::with_store(|store| {
+        for doc in store.values() {
+            let svc = doc.get("service").and_then(|v| v.as_str()).unwrap_or("");
+            let id = doc.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            if svc.is_empty() || id.is_empty() {
+                continue;
+            }
+            let cuenta =
+                crate::accounts::Ref::from_json(doc.get("account").unwrap_or(&Value::Null));
+            let key = crate::sync_chats::conversation_key_of(svc, &cuenta.id, id);
+            if !grouped.contains_key(&key) {
+                continue;
+            }
+            stored.insert(key, doc.clone());
         }
-        let cuenta = crate::accounts::Ref::from_json(doc.get("account").unwrap_or(&Value::Null));
-        stored.insert(crate::sync_chats::conversation_key_of(svc, &cuenta.id, id), doc);
-    }
+    });
     let mut docs: Vec<Value> = Vec::new();
     for (key, c) in &grouped {
         let merged = merge_search_doc(stored.get(key), &to_search_doc(c));
@@ -1558,25 +1564,27 @@ fn digest_store_status() -> Value {
 /// The hub inventory: the sources, how many conversations each one has and
 /// the state of the last import.
 pub fn inventory() -> Value {
-    let stored = crate::sync::stored_conversations();
+    // El inventario sólo CUENTA: el almacén se lee sin copiarlo.
     let mut per_source: BTreeMap<String, (usize, usize)> = BTreeMap::new();
-    for doc in &stored {
-        let tag = doc
-            .get("hub_source")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .trim();
-        if tag.is_empty() {
-            continue;
+    crate::sync::with_store(|store| {
+        for doc in store.values() {
+            let tag = doc
+                .get("hub_source")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim();
+            if tag.is_empty() {
+                continue;
+            }
+            let e = per_source.entry(tag.to_string()).or_insert((0, 0));
+            e.0 += 1;
+            e.1 += doc
+                .get("messages")
+                .and_then(|m| m.as_array())
+                .map(|a| a.len())
+                .unwrap_or(0);
         }
-        let e = per_source.entry(tag.to_string()).or_insert((0, 0));
-        e.0 += 1;
-        e.1 += doc
-            .get("messages")
-            .and_then(|m| m.as_array())
-            .map(|a| a.len())
-            .unwrap_or(0);
-    }
+    });
     let mut list: Vec<Value> = Vec::new();
     for spec in SOURCES {
         let (convs, msgs) = per_source.get(spec.id).copied().unwrap_or((0, 0));
