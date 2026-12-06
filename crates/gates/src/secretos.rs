@@ -163,6 +163,15 @@ fn es_cola(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_' || c == '-'
 }
 
+/// Does the credential start at the beginning of a word?
+///
+/// MEASURED (2026-12-06): without this, the routes of the APKs of the
+/// inventory matched the shape of a Slack token ("com.legalitas.alexapp-ikR2")
+/// => two false positives that stopped the CI of a repository with no secret.
+fn es_frontera(c: char) -> bool {
+    !(c.is_ascii_alphanumeric() || c == '_')
+}
+
 /// The hits of one text: (name of the shape, line).
 fn cuenta(texto: &str) -> Vec<(&'static str, usize)> {
     let mut out: Vec<(&'static str, usize)> = Vec::new();
@@ -172,7 +181,8 @@ fn cuenta(texto: &str) -> Vec<(&'static str, usize)> {
             let ini = desde + i;
             let fin = ini + patron.prefijo.len();
             let cola = texto[fin..].chars().take_while(|c| es_cola(*c)).count();
-            if cola >= patron.min_cola {
+            let previo = texto[..ini].chars().next_back().unwrap_or(' ');
+            if cola >= patron.min_cola && es_frontera(previo) {
                 let linea = texto[..ini].matches('\n').count() + 1;
                 out.push((patron.nombre, linea));
             }
@@ -325,13 +335,23 @@ pub fn self_test() -> bool {
         dir.join("con-secreto.txt"),
         concat!("clave = AIza", "0000000000000000000000000000000000000000", "\n"),
     );
-    let rutas = vec![PathBuf::from("limpio.txt"), PathBuf::from("con-secreto.txt")];
+    // The same shape inside a word is NOT a credential (the route of an APK).
+    let _ = fs::write(
+        dir.join("falso.txt"),
+        "ruta = com.legalitas.alexapp-ikR2aZotfDMfG2CX6_Qr1A==\n",
+    );
+    let rutas = vec![
+        PathBuf::from("limpio.txt"),
+        PathBuf::from("con-secreto.txt"),
+        PathBuf::from("falso.txt"),
+    ];
     let hits = escanear(&dir, &rutas);
     let con = hits
         .iter()
         .filter(|(f, _, _)| f == "con-secreto.txt")
         .count();
     let sin = hits.iter().filter(|(f, _, _)| f == "limpio.txt").count();
+    let falso = hits.iter().filter(|(f, _, _)| f == "falso.txt").count();
     let _ = fs::remove_dir_all(&dir);
-    con == 1 && sin == 0
+    con == 1 && sin == 0 && falso == 0
 }
