@@ -815,7 +815,7 @@ fn elegir_proveedor(estado: &mut Estado, now: u64) -> Option<ProviderRef> {
         .chain(estado.proveedores.iter().filter(|p| p.local).cloned())
         .collect();
     for p in order {
-        if estado.probados.iter().any(|t| *t == p.id) {
+        if estado.probados.contains(&p.id) {
             continue;
         }
         let br = estado

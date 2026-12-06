@@ -114,7 +114,7 @@ pub fn verificar(
             v.divergencias.push(Divergencia::Sobra(ruta.clone()));
         }
     }
-    v.divergencias.sort_by(|a, b| ruta_de(a).cmp(&ruta_de(b)));
+    v.divergencias.sort_by(|a, b| ruta_de(a).cmp(ruta_de(b)));
     v
 }
 

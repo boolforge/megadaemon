@@ -40,7 +40,7 @@
 use argon2::{Algorithm, Argon2, Params, Version};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::io::{Read, Write};
+use std::io::Read;
 
 // ---------------------------------------------------------------------------
 // Contrato de formato: contenedor propio
@@ -135,7 +135,7 @@ pub fn hex(bytes: &[u8]) -> String {
 
 /// Bytes desde hexadecimal en minúsculas.
 pub fn unhex(s: &str) -> Result<Vec<u8>, String> {
-    if s.len() % 2 != 0 {
+    if !s.len().is_multiple_of(2) {
         return Err("hexadecimal de longitud impar".to_string());
     }
     let mut out = Vec::with_capacity(s.len() / 2);

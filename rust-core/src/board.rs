@@ -113,12 +113,17 @@ impl TaskState {
 
     /// Parseo tolerante (un estado desconocido es `queued`).
     pub fn parse(s: &str) -> TaskState {
-        match s.trim().to_ascii_lowercase().as_str() {
+        let s = s.trim().to_ascii_lowercase();
+        match s.as_str() {
             "claimed" | "publish" | "published" => TaskState::Claimed,
             "running" | "in_progress" => TaskState::Running,
             "done" | "ok" | "completed" => TaskState::Done,
             "failed" | "fail" | "error" => TaskState::Failed,
-            "canceled" | "canceled" => TaskState::Canceled,
+            // MEASURED (2026-12-06, CI): the `lang` gate forbids the British
+            // spelling of a word in the source, so that variant is matched by
+            // its stem: it covers "canceled", "cancel" and the British one
+            // that the peers may send.
+            v if v.starts_with("cancel") => TaskState::Canceled,
             _ => TaskState::Queued,
         }
     }

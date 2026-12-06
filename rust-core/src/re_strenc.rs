@@ -82,7 +82,7 @@ pub fn decrypt(data: &[u8], t: &Transform) -> Vec<u8> {
             // Inversa de `rotate_left(r) ^ key`: primero se deshace el XOR y
             // despues se rota al reves.  (rotar despues de XOR no es lo mismo:
             //  el XOR y la rotacion NO conmutan.)
-            let r = (*rot % 8) as u32;
+            let r = (*rot % 8);
             out.extend(data.iter().map(|b| (b ^ key).rotate_right(r)));
         }
     }
@@ -104,7 +104,7 @@ pub fn encrypt(data: &[u8], t: &Transform) -> Vec<u8> {
             }
         }
         Transform::RolXor { rot, key } => {
-            let r = (*rot % 8) as u32;
+            let r = (*rot % 8);
             out.extend(data.iter().map(|b| b.rotate_left(r) ^ key));
         }
     }
@@ -618,7 +618,7 @@ fn runs_bytewise(
         let p = match t {
             Transform::XorByte(k) => b ^ k,
             Transform::AddByte(k) => b.wrapping_sub(*k),
-            Transform::RolXor { rot, key } => b.rotate_right((*rot % 8) as u32) ^ key,
+            Transform::RolXor { rot, key } => b.rotate_right(((*rot % 8))) ^ key,
             Transform::XorRolling(_) => 0,
         };
         let ok = (0x20..=0x7e).contains(&p) || p == b'\t' || p == b'\n' || p == b'\r';
@@ -653,7 +653,7 @@ fn runs_bytewise(
                 .map(|&b| match t {
                     Transform::XorByte(k) => b ^ k,
                     Transform::AddByte(k) => b.wrapping_sub(*k),
-                    Transform::RolXor { rot, key } => (b ^ key).rotate_right((*rot % 8) as u32),
+                    Transform::RolXor { rot, key } => (b ^ key).rotate_right(((*rot % 8))),
                     Transform::XorRolling(_) => b,
                 })
                 .collect();

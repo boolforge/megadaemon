@@ -1224,8 +1224,8 @@ pub struct LlamadaRemota {
 /// * Deja el `SP` apuntando a la ranura de retorno.
 /// * En x86_64 deja la dirección de retorno en la pila (como un `call`).
 /// * En arm64 la deja en `x30` (el `LR`).
-/// Dirección donde se escribe la ruta de la biblioteca en la pila del
-/// objetivo.
+///  Dirección donde se escribe la ruta de la biblioteca en la pila del
+///  objetivo.
 ///
 /// MEASURED (2026-11-26, móvil): tiene que quedar **POR ENCIMA** del SP final.
 /// La pila de AArch64 crece hacia abajo: si la ruta queda por debajo del SP,

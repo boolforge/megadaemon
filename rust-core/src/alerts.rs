@@ -459,7 +459,7 @@ pub fn check_rules() -> Value {
             "power.thermal",
             Severity::Warn,
             "Temperatura alta",
-            &format!("The system reports a high thermal state: the load is reduced."),
+            "The system reports a high thermal state: the load is reduced.",
             "power.thermal",
         ));
     }

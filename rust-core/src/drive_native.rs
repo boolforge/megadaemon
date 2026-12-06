@@ -424,7 +424,7 @@ fn ruta_parcial(dest: &Path) -> PathBuf {
 /// * se compara con el `Content-Length` que declara el servidor: si no
 ///   cuadra, la descarga está truncada ⇒ error y el destino no se toca;
 /// * el destino anterior se conserva íntegro si algo falla.
-/// Borra un fichero de Drive por su id.
+///  Borra un fichero de Drive por su id.
 ///
 /// El tablón del bus publica UNA foto por nodo (`estado-<nodo>.json`) y
 /// borra la anterior: sin esto la carpeta crecía sin límite (MEDIDO

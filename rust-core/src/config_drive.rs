@@ -238,7 +238,7 @@ pub fn aplicar_desde_drive(state_dir: Option<&str>) -> Value {
     let mut aplicadas = Vec::new();
     let mut rechazados = Vec::new();
     for (ruta, valor) in knobs {
-        if !reales.contains(&ruta) {
+        if !reales.contains(ruta) {
             rechazados.push(json!({"knob": ruta, "motivo": "it is not a real knob"}));
             continue;
         }

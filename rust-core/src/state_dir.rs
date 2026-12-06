@@ -35,12 +35,21 @@ pub fn state_dir() -> String {
     // temporal por hilo (abajo).  Antes, `devlog::ruta()` usaba esta
     // función ⇒ escribía en la ruta del móvil (`/data/user/0/...`), que en
     // el CI no es escribible ⇒ `append()` fallaba en silencio y el test
-    /// leía 0 entradas.  En local pasaba (root) y en CI no.
+    // leía 0 entradas.  En local pasaba (root) y en CI no.
+    // MEASURED (2026-12-06, CI): with a `return` inside the `cfg(test)`
+    // block, the `state_dir_real()` below was UNREACHABLE code in the test
+    // builds (warning `unreachable expression`) and the compiler did not
+    // prove that the function returned `String` in both configurations.
+    // Now each configuration has its own block as the LAST
+    // expression: the return type is checked in both cases.
     #[cfg(test)]
     {
-        return state_dir_de_test();
+        state_dir_de_test()
     }
-    state_dir_real()
+    #[cfg(not(test))]
+    {
+        state_dir_real()
+    }
 }
 
 /// El estado REAL (producción): la env var si está puesta, si no el del host.

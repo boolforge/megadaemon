@@ -544,7 +544,7 @@ pub fn parse_amiga_hunk_executable(data: &[u8]) -> Result<AmigaHunkFields, Strin
                 read_be_u32(data, offset).map_err(|_| "truncated Hunk word".to_string())?;
             offset = next;
             let rel_off_usize = rel_off as usize;
-            if rel_off_usize % 2 != 0
+            if !rel_off_usize.is_multiple_of(2)
                 || rel_off_usize
                     .checked_add(4)
                     .map_or(true, |end| end > code_size)

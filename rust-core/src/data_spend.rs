@@ -82,7 +82,7 @@ pub const SIM_MCC_MNC: &str = "21403";
 pub fn ruta_estado(state_dir: Option<&str>) -> PathBuf {
     let base = state_dir
         .map(|s| s.to_string())
-        .unwrap_or_else(|| crate::state_dir::state_dir());
+        .unwrap_or_else(crate::state_dir::state_dir);
     Path::new(&base).join(ESTADO_OPERADOR)
 }
 

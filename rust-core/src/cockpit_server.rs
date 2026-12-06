@@ -64,7 +64,7 @@ pub fn state_dir() -> String {
     crate::state_dir::state_dir()
 }
 
-/// True while the state directory is being resolved from the configuration.
+// True while the state directory is being resolved from the configuration.
 ///
 /// The configuration file lives IN the state directory, so resolving the
 /// state directory from the configuration calls itself: this flag is what
@@ -150,7 +150,7 @@ fn copiar_config_si_falta(desde: &str, hacia: &str) {
 ///     -> `/data/local/tmp/megadaemon/{uploads,extracted,web,re_pipeline}`
 ///   * in-app (default del crate)
 ///     -> `/data/user/0/com.agy/files/megadaemon/{uploads,extracted,web,re_pipeline}`
-/// En ambos casos es exactamente donde el instalador ya deja los ficheros.
+///  En ambos casos es exactamente donde el instalador ya deja los ficheros.
 pub fn base_dir() -> String {
     base_dir_of(&state_dir())
 }
@@ -345,7 +345,7 @@ fn auth_ok(headers: &str) -> bool {
     if supplied == auth_token() {
         return true;
     }
-    tokens_previos().iter().any(|t| *t == supplied)
+    tokens_previos().contains(&supplied)
 }
 
 /// ¿Este endpoint exige autenticación?
@@ -527,8 +527,8 @@ pub fn channel_public_payload(v: &Value) -> Value {
 ///   3. <dir del binario>/web/cockpit_template.html
 ///   4. ./web/cockpit_template.html
 ///   5. el path de Android de siempre
-/// Plantilla del cockpit **V2** (la buena): nodos, tablero, RE, reparto,
-/// enjambre, logs y configuracion.
+///  Plantilla del cockpit **V2** (la buena): nodos, tablero, RE, reparto,
+///  enjambre, logs y configuracion.
 ///
 /// MEASURED (2026-11-23, queja del usuario): el movil servia la V1
 /// (`cockpit_template.html`), que tiene 7 vistas y **no tiene ni nodos ni
@@ -1348,7 +1348,7 @@ fn cors_allowed(origin: &str, host: &str) -> bool {
     false
 }
 
-/// La ruta v2 CANONICA de la peticion en curso (si la v1 esta superada).
+// La ruta v2 CANONICA de la peticion en curso (si la v1 esta superada).
 ///
 /// MEDIDO (2026-12-03): el registro unico de rutas (api_registry) ya
 /// sabia que rutas v1 estan superadas, pero eso no se decia en la
@@ -4077,7 +4077,7 @@ fn handle_client(mut stream: TcpStream) {
             let response = if let Some(batch) = body_json.as_array() {
                 let out: Vec<Value> = batch
                     .iter()
-                    .filter_map(|r| mcp_server::handle_rpc(r))
+                    .filter_map(mcp_server::handle_rpc)
                     .collect();
                 json!(out)
             } else {
@@ -4747,7 +4747,7 @@ fn spawn_channel_publisher(state_dir: String) {
             let ts_previo = estado
                 .get("ts")
                 .and_then(|v| v.as_str())
-                .and_then(|s| crate::mesh::iso_to_epoch(s))
+                .and_then(crate::mesh::iso_to_epoch)
                 .unwrap_or(0);
             let ahora = SystemTime::now()
                 .duration_since(UNIX_EPOCH)

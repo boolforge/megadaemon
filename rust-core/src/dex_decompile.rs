@@ -351,7 +351,6 @@ fn sha1(bytes: &[u8]) -> [u8; 20] {
 }
 
 /// Convierte bytes en hexadecimal minúsculas.
-
 /// Decodifica MUTF-8 (el "UTF-8 modificado" que usan los strings del DEX).
 ///
 /// Diferencias con UTF-8: el NUL se codifica como `C0 80` y los pares de
@@ -396,7 +395,7 @@ fn decode_mutf8(bytes: &[u8]) -> String {
         if (0xD800..=0xDBFF).contains(&c) {
             if j + 1 < cps.len() && (0xDC00..=0xDFFF).contains(&cps[j + 1]) {
                 let combined =
-                    0x1_0000 + (((c - 0xD800) as u32) << 10) + (cps[j + 1] - 0xDC00) as u32;
+                    0x1_0000 + (((c - 0xD800) as u32) << 10) + (cps[j + 1] - 0xDC00);
                 out.push(char::from_u32(combined).unwrap_or('\u{FFFD}'));
                 j += 2;
                 continue;
@@ -1382,7 +1381,7 @@ fn read_encoded_value(bytes: &[u8], pos: &mut usize) -> Result<String, String> {
             return v as i64;
         }
         let shift = 64 - 8 * n;
-        (((v << shift) as i64) >> shift) as i64
+        (((v << shift) as i64) >> shift)
     };
 
     let value = match value_type {
@@ -2023,7 +2022,7 @@ fn payload_info(insns: &[u16], offset: usize, ident: u16) -> (&'static str, usiz
                 | ((insns.get(offset + 3).copied().unwrap_or(0) as usize) << 16);
             (
                 "fill-array-data-payload",
-                4 + (count.saturating_mul(width) + 1) / 2,
+                4 + count.saturating_mul(width).div_ceil(2),
             )
         }
     }
@@ -2905,7 +2904,7 @@ pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
 
 /// ¿El texto parece base64 válido?
 fn looks_like_base64(text: &str) -> bool {
-    if text.len() < min_base64_len() || text.len() % 4 != 0 {
+    if text.len() < min_base64_len() || !text.len().is_multiple_of(4) {
         return false;
     }
     text.bytes()

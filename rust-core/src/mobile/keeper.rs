@@ -291,11 +291,11 @@ pub fn correr(cfg: &Config) -> ! {
     // Al arrancar, Magisk lanza TODOS los scripts de `service.d` a la vez:
     // dar margen para que el supervisor se instale y el sistema se asiente.
     let espera =
-        super::numero_de_entorno("KEEPER_START_WAIT").unwrap_or_else(|| keeper_espera_inicio_s());
+        super::numero_de_entorno("KEEPER_START_WAIT").unwrap_or_else(keeper_espera_inicio_s);
     let intervalo =
-        super::numero_de_entorno("KEEPER_INTERVAL").unwrap_or_else(|| keeper_intervalo_s());
+        super::numero_de_entorno("KEEPER_INTERVAL").unwrap_or_else(keeper_intervalo_s);
     let reintento = super::numero_de_entorno("KEEPER_RETRY_WAIT")
-        .unwrap_or_else(|| keeper_espera_reintento_s());
+        .unwrap_or_else(keeper_espera_reintento_s);
     std::thread::sleep(std::time::Duration::from_secs(espera));
 
     // The TUNNEL: nobody watched it (MEASURED 2026-12-05: the phone was
@@ -417,7 +417,7 @@ mod tests {
     #[test]
     fn sin_registro_el_supervisor_esta_muerto() {
         let dir = temporal("muerto");
-         let cfg = Config::in_prefix(&dir);
+        let cfg = Config::en_prefijo(&dir);
         // No hay cerrojo, no hay fichero de PID y el barrido (concluyente)
         // no encuentra ningún supervisor ⇒ muerto.
         assert_eq!(supervisor_state(&cfg), procs::EstadoPid::Muerto);
@@ -427,7 +427,7 @@ mod tests {
     #[test]
     fn el_cerrojo_tomado_dice_que_el_supervisor_vive() {
         let dir = temporal("cerrojo");
-         let cfg = Config::in_prefix(&dir);
+        let cfg = Config::en_prefijo(&dir);
         // Tomamos el puesto (como hace el supervisor al arrancar).
         assert_eq!(procs::lock_toma(&cfg.lock_supervisor), procs::Toma::Tomado);
         assert_eq!(supervisor_state(&cfg), procs::EstadoPid::Vivo);

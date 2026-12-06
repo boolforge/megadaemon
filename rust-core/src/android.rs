@@ -1566,10 +1566,10 @@ pub fn dispatch(name: &str, args: &Value) -> Value {
         }
         // v13.4 — respaldo seguro del kernel (volcado + SHA-256 + Drive +
         // plan de rollback). Módulo propio: `kernel_and_blocks.rs`.
-        "kernel_backup" => crate::kernel_and_blocks::tool_dispatch(&args),
+        "kernel_backup" => crate::kernel_and_blocks::tool_dispatch(args),
         // v16 — instrumentación real (ptrace) del proceso de una app.
         // Módulo propio: `hooks_bridge.rs`.
-        "inject_hooks" => crate::hooks_bridge::dispatch(&args),
+        "inject_hooks" => crate::hooks_bridge::dispatch(args),
         "app_control" => app_control(
             &s("action"),
             &s("scope"),

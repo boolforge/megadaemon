@@ -610,7 +610,7 @@ impl DAADBytecodeParser {
         }
         if !allow_trailing && expected_size != available_size {
             let padding = available_size - expected_size;
-            let padded_end = ((expected_size + 127) / 128) * 128;
+            let padded_end = expected_size.div_ceil(128) * 128;
             let padding_bytes = &data[offset + expected_size..offset + available_size];
             if !(legacy
                 && padding > 0
@@ -2316,7 +2316,7 @@ impl MediaInspector {
 
     /// Inspect Amiga ADF floppy disk images (AmigaDOS OFS/FFS).
     pub fn inspect_amiga_adf(data: &[u8]) -> MediaInspection {
-        if data.len() < 2048 || data.len() % 512 != 0 || !data.starts_with(b"DOS") {
+        if data.len() < 2048 || !data.len().is_multiple_of(512) || !data.starts_with(b"DOS") {
             return MediaInspection {
                 parser: "amiga-adf".into(),
                 status: "rejected".into(),

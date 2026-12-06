@@ -180,7 +180,7 @@ fn siguiente_insn(insns: &[u16], i: usize) -> usize {
                 let ew = *insns.get(i + 1).unwrap_or(&0) as usize;
                 let size = *insns.get(i + 2).unwrap_or(&0) as usize
                     | ((*insns.get(i + 3).unwrap_or(&0) as usize) << 16);
-                return i + 4 + (size * ew + 1) / 2;
+                return i + 4 + (size * ew).div_ceil(2);
             }
             // `nop` de verdad: una unidad.
             _ => return i + 1,
@@ -1910,7 +1910,7 @@ pub fn decode_code(insns: &[u16]) -> Vec<DecodedInsn> {
         let op = (u0 & 0xff) as u8;
         // --- payloads (nop con ident 0x0100/0x0200/0x0300) --------------- //
         if op == 0x00 && (u0 >> 8) != 0 {
-            let ident = (u0 >> 8) as u16;
+            let ident = (u0 >> 8);
             let w = match ident {
                 0x01 => 4 + 2 * insns.get(i + 1).copied().unwrap_or(0) as usize,
                 0x02 => 2 + 4 * insns.get(i + 1).copied().unwrap_or(0) as usize,
@@ -1918,7 +1918,7 @@ pub fn decode_code(insns: &[u16]) -> Vec<DecodedInsn> {
                     let ew = insns.get(i + 1).copied().unwrap_or(1) as usize;
                     let count = insns.get(i + 2).copied().unwrap_or(0) as usize
                         | ((insns.get(i + 3).copied().unwrap_or(0) as usize) << 16);
-                    4 + (count.saturating_mul(ew) + 1) / 2
+                    4 + count.saturating_mul(ew).div_ceil(2)
                 }
                 _ => 1,
             };

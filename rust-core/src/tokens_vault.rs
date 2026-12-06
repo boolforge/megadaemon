@@ -149,7 +149,7 @@ pub fn hex(bytes: &[u8]) -> String {
 
 /// Bytes from lowercase hexadecimal.
 pub fn unhex(s: &str) -> Result<Vec<u8>, String> {
-    if s.len() % 2 != 0 {
+    if !s.len().is_multiple_of(2) {
         return Err("hexadecimal of odd length".to_string());
     }
     let mut out = Vec::with_capacity(s.len() / 2);

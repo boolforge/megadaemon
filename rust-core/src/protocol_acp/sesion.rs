@@ -22,7 +22,7 @@ use std::sync::{Mutex, OnceLock};
 
 use super::super::acp_schema::{ContentBlock, SessionId, StopReason};
 
-/// El almacén de sesiones SQLite **por hilo**.
+// El almacén de sesiones SQLite **por hilo**.
 ///
 /// MEASURED (2026-11-28): en los TESTS `state_dir()` es un temporal **por
 /// hilo** ⇒ el almacén tiene que ser por hilo también: si fuese global, el

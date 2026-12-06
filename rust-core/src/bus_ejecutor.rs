@@ -116,7 +116,7 @@ pub fn nodo_actual() -> String {
 fn ruta_ejecutadas(state_dir: Option<&str>) -> PathBuf {
     let base = state_dir
         .map(|s| s.to_string())
-        .unwrap_or_else(|| crate::state_dir::state_dir());
+        .unwrap_or_else(crate::state_dir::state_dir);
     Path::new(&base).join(EJECUTADAS)
 }
 
@@ -379,7 +379,7 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
     // 2) Abrir el tablón local (ya fusionado con lo recién traído).
     let state = state_dir
         .map(|s| s.to_string())
-        .unwrap_or_else(|| crate::state_dir::state_dir());
+        .unwrap_or_else(crate::state_dir::state_dir);
     let mut tablon = match crate::resonance::Tablon::abrir(&state) {
         Ok(t) => t,
         Err(e) => {

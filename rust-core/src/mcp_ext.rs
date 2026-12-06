@@ -1746,7 +1746,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                         crate::effective_config::u64_de("protocolos.mcp_prioridad_claim", 5),
                     ) as u8;
                     let id = crate::task_scheduler::submit(
-                        &kind,
+                        kind,
                         payload,
                         prio,
                         vec![],
@@ -4033,7 +4033,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 let audits = crate::root_hide::audit_all(&pkgs, &env);
                 let remeds: Vec<crate::root_hide::Remediation> = audits
                     .iter()
-                    .flat_map(|a| crate::root_hide::plan_remediation(a))
+                    .flat_map(crate::root_hide::plan_remediation)
                     .collect();
                 json!({ "ok": true, "remediations": remeds })
             }

@@ -461,7 +461,7 @@ fn magisk_denylist() -> Vec<String> {
     // 2) Kitsune: base de datos de la app Magisk.
     if out.is_empty() {
         let db = "/data/data/com.topjohnwu.magisk/databases/db.db";
-        let sql = format!("SELECT package FROM policies WHERE policy IN (1,2) 2>/dev/null");
+        let sql = "SELECT package FROM policies WHERE policy IN (1,2) 2>/dev/null".to_string();
         let _ = sql;
         if let Ok(pairs) =
             crate::sqlite_probe::query_column(db, "SELECT package FROM policies WHERE policy != 0")

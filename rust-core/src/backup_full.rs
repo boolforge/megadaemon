@@ -316,7 +316,6 @@ pub fn sha256_file(path: &Path) -> Option<String> {
 }
 
 /// Recorre un directorio recogiendo ficheros regulares (sin seguir symlinks).
-
 /// Construye el inventario completo de backup del `state_dir`.
 ///
 /// Recorre el state dir y su subdirectorio `backup/` (sin duplicar los

@@ -844,7 +844,6 @@ pub fn hex(bytes: &[u8]) -> String {
 }
 
 /// Recorre un directorio collecting ficheros regulares (sin seguir symlinks).
-
 /// Inventario de grabaciones de un directorio: tamaño + SHA-256 de cada una.
 pub fn list_recordings(dir: &str) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();

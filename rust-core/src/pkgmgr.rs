@@ -2322,7 +2322,7 @@ impl IndicePaquetes {
             &anchos,
         );
         for f in &filas {
-            linea(&mut out, &f, &anchos);
+            linea(&mut out, f, &anchos);
         }
         out
     }

@@ -361,7 +361,7 @@ pub fn probe_energy_text() -> String {
             .unwrap_or_default();
         out.push_str(&format!("xbs_version={}\n", ver));
         let daemon = sh(
-            &format!("pidof XtremeBSd 2>/dev/null || pgrep -f XtremeBSd 2>/dev/null"),
+            "pidof XtremeBSd 2>/dev/null || pgrep -f XtremeBSd 2>/dev/null",
             10_000,
         );
         out.push_str(&format!(
@@ -943,7 +943,7 @@ pub fn cron_add(job_json: &Value) -> Result<Value, String> {
         let max_bytes =
             crate::effective_config::u64_de("cola.automation_fecha_max_bytes", 128) as usize;
         st.tz_offset_min = crate::cron::parse_tz_offset(
-            &android::root_exec("date +%z", timeout_ms, max_bytes).stdout.trim(),
+            android::root_exec("date +%z", timeout_ms, max_bytes).stdout.trim(),
         )
         .unwrap_or(0);
     }

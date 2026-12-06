@@ -536,7 +536,7 @@ impl TaskStore {
             )
             .map_err(|e| format!("prepare the task list: {}", e))?;
         let rows = st
-            .query_map(params![filter, limit], |r| Self::row_to_record(r))
+            .query_map(params![filter, limit], Self::row_to_record)
             .map_err(|e| format!("read the task list: {}", e))?;
         let out = rows
             .collect::<Result<Vec<TaskRecord>, rusqlite::Error>>()
@@ -761,7 +761,7 @@ impl TaskStore {
                     usage_json, error, question, provider, attempts, created_at, updated_at
              FROM assigned_tasks WHERE id = ?1",
             params![id],
-            |r| Self::row_to_record(r),
+            Self::row_to_record,
         )
         .optional()
         .map_err(|e| format!("read the task: {}", e))
@@ -774,7 +774,7 @@ impl TaskStore {
                     usage_json, error, question, provider, attempts, created_at, updated_at
              FROM assigned_tasks WHERE idempotency_key = ?1",
             params![key],
-            |r| Self::row_to_record(r),
+            Self::row_to_record,
         )
         .optional()
         .map_err(|e| format!("read the task: {}", e))
@@ -1198,7 +1198,7 @@ pub fn execution_prompt(spec: &TaskSpec, plan: &TaskPlan) -> String {
     if !spec.files.is_empty() {
         g.push_str(&format!("FILES\n{}\n\n", spec.files.join("\n")));
     }
-    g.push_str(&format!("PLAN (written before the work)\n"));
+    g.push_str("PLAN (written before the work)\n");
     for (i, s) in plan.steps.iter().enumerate() {
         g.push_str(&format!(
             "{}. {}{}\n",
@@ -1886,7 +1886,7 @@ mod tests {
         let planner = FakePlanBackend::with_answer(
             r#"{"steps":[{"title":"Do it","detail":"","acceptance":["it is done"]}],"risks":[],"dependencies":[],"next_action":"Do it","proof_step":1}"#,
         );
-        let mut executor = FakeExecutor::with_result("the build is green");
+        let executor = FakeExecutor::with_result("the build is green");
         let used = executor.used.clone();
         let mut runner = TaskRunner {
             store: &store,

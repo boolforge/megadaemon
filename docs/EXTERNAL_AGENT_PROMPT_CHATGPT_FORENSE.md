@@ -139,7 +139,7 @@ megadaemon/state`).
   derived/<id>.html             HTML derivado (legible)
   manifest.json                el índice forense: una fila por elemento
   manifest.sha256              SHA-256 de manifest.json
-  state.sqlite                 cola, cursores y reanudación
+  state.ndjson                 diario de reanudación (una línea por conversación)
 
 REGLAS DE INTEGRIDAD (el corazón del encargo):
   1. VERBATIM PRIMERO: los bytes crudos de la respuesta se escriben a disco
@@ -218,7 +218,7 @@ VÍA SECUNDARIA (OAuth): el repo YA tiene un OAuth con PKCE y device-flow
   · Pool de hilos con `std::thread` + un canal acotado (NO tokio aquí). Límite
     por defecto pequeño y configurable por knob (lee el knob, §2).
   · Reanudación EXACTA: el estado (qué está hecho, qué está pendiente, el
-    cursor del listado) va a `state.sqlite` (`rusqlite`, ya dependencia), con
+    cursor del listado) va a `state.ndjson` (el diario de reanudación, sin dependencias), con
     escritura atómica. Si el proceso se corta, relanzar continúa donde estaba
     y NO vuelve a descargar lo ya descargado (se comprueba por sha256).
   · Incremental: el listado trae `update_time`; si una conversación no cambió,
@@ -387,7 +387,7 @@ la búsqueda de siempre.
    los dos.
 2. **Un solo transporte.** El `curl` del dispositivo, el de `sync_web.rs`.
    Cloudflare decide; no se prueba suerte con otro cliente.
-3. **Un solo almacén.** `state.sqlite` (rusqlite) para la cola y los cursores;
+3. **Un solo almacén.** `state.ndjson` (el diario de reanudación) para la cola y los cursores;
    el contenido en el árbol de ficheros, porque un archivo grande en SQLite es
    una decisión que se paga mal.
 4. **SHA-256 (`sha2`) para la integridad**, `blake3` si hace falta deduplicar
@@ -429,7 +429,7 @@ Esto ya lo decidió el análisis previo y hay que mantenerlo:
 ├── derived/<id>.html                HTML legible
 ├── manifest.json                    el índice forense (una fila por cosa)
 ├── manifest.sha256                  sha256 de manifest.json
-└── state.sqlite                     cola, cursores y reanudación
+└── state.ndjson                     diario de reanudación (una línea por conversación)
 ```
 
 `manifest.json` (extracto del modelo, no cerrado):
@@ -496,5 +496,5 @@ están fijados arriba y son los que hacen que el trabajo encaje:
 
 Lo que SÍ queda abierto, y que el agente debe decidir y reportar: el número de
 hilos por defecto, el nombre del binario final de cada formato derivado, el
-formato exacto del Markdown y del HTML, y si el `state.sqlite` merece la pena
+formato exacto del Markdown y del HTML, y si el `state.ndjson` merece la pena
 o basta un NDJSON de cola.

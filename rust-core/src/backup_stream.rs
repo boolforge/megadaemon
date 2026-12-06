@@ -418,7 +418,7 @@ impl Pipeline {
         done: BTreeMap<u64, String>,
         granularidad: u64,
     ) -> Result<Pipeline, String> {
-        if chunk_bytes == 0 || chunk_bytes % granularidad != 0 {
+        if chunk_bytes == 0 || !chunk_bytes.is_multiple_of(granularidad) {
             return Err(format!(
                 "el tamaño de trozo ({chunk_bytes}) debe ser múltiplo de {granularidad} (lo exige Drive)"
             ));
@@ -427,7 +427,7 @@ impl Pipeline {
         let n_chunks = if total_bytes == 0 {
             0
         } else {
-            (total_bytes + chunk_bytes - 1) / chunk_bytes
+            total_bytes.div_ceil(chunk_bytes)
         };
         if n_chunks == 0 {
             return Err("el flujo está vacío: no hay nada que subir".to_string());

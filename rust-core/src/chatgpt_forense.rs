@@ -393,11 +393,23 @@ fn escribir_atomico(destino: &Path, datos: &[u8]) -> Result<(), String> {
 /// with the same name never collide).
 pub fn nombre_seguro(nombre: &str) -> String {
     let mut out = String::new();
+    let mut puntos = 0usize;
     for c in nombre.chars() {
-        if c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_' {
+        if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
             out.push(c);
+            puntos = 0;
+        } else if c == '.' {
+            // MEASURED (2026-12-06, CI): los puntos de followed se
+            // quedaban DOS seguidos ('.._.._etc_passwd') => el nombre podia
+            // contener '..' y un ruta con '..' todavia podia subir.  Ahora
+            // solo se acepta UN punto seguido.
+            puntos += 1;
+            if puntos == 1 {
+                out.push('.');
+            }
         } else {
             out.push('_');
+            puntos = 0;
         }
     }
     let out = out.trim_matches('.').to_string();
@@ -407,6 +419,19 @@ pub fn nombre_seguro(nombre: &str) -> String {
     } else {
         out
     }
+}
+
+/// A suffix that makes the temporary file of a download UNIQUE.
+///
+/// MEASURED (2026-12-06, CI): two conversations can carry the SAME
+/// attachment, and the pool of threads downloads them at the same time: with
+/// a temporary name that only depended on the URL, one thread renamed the
+/// file and the other found it gone (empty hash => panic).  The suffix is the
+/// process id and a counter: no dependency and no clock.
+fn sufijo_unico() -> String {
+    static CONTADOR: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = CONTADOR.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    format!("{}-{}", std::process::id(), n)
 }
 
 // -------------------------------------------------------------------------- //
@@ -1292,7 +1317,16 @@ fn descargar_adjunto(
     let nombre = nombre_seguro(adjunto.get("name").and_then(|v| v.as_str()).unwrap_or("file"));
     let mut intentos: Vec<Value> = Vec::new();
     for url in urls_de_adjunto(&puntero) {
-        let temporal = dir.join(format!(".tmp-{}", &sha256_hex(url.as_bytes())[..16]));
+        // MEASURED (2026-12-06, CI): el temporal llevaba SOLO el hash de la
+        // URL => dos conversaciones con el MISMO adjunto (o dos hilos con la
+        // misma URL) compartian el temporal: uno lo renombraba y el otro
+        // encontraba el fichero vanished => hash vacio y `&hash[..16]` fuera
+        // de rango (panic).  El temporal lleva ahora un sufijo UNICO.
+        let temporal = dir.join(format!(
+            ".tmp-{}-{}",
+            &sha256_hex(url.as_bytes())[..16],
+            sufijo_unico()
+        ));
         match transporte.descargar(&url, &sesion.cookie, &sesion.bearer, &temporal) {
             Ok(200) => {
                 let bytes = fs::metadata(&temporal).map(|m| m.len()).unwrap_or(0);
@@ -1306,6 +1340,18 @@ fn descargar_adjunto(
                     continue;
                 }
                 let hash = sha256_archivo(&temporal).unwrap_or_default();
+                if hash.len() < 16 {
+                    // MEASURED (2026-12-06, CI): un fichero que no se puede leer
+                    // es un ERROR con su motivo, nunca un panic por un corte de
+                    // cadena.
+                    let _ = fs::remove_file(&temporal);
+                    intentos.push(json!({
+                        "url": url,
+                        "http_status": 200,
+                        "error": "the attachment could not be read",
+                    }));
+                    continue;
+                }
                 let destino = dir.join(format!("{}__{}", &hash[..16], nombre));
                 if fs::rename(&temporal, &destino).is_err() {
                     let _ = fs::remove_file(&temporal);

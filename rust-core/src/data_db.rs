@@ -1123,6 +1123,10 @@ impl DataDb {
     /// joined with `OR`): a query with punctuation can never break the
     /// parser of SQLite.
     pub fn search_fts(&self, query: &str, limit: Option<u64>) -> DbResult<Vec<SearchHit>> {
+        // MEASURED (2026-12-06, CI): the `knobs` gate recognizes the read of
+        // a knob by the call WITH parentheses (`datos::busqueda_max()`): with
+        // the parentheses removed, the gate thought nobody read the knob and
+        // it BLOCKED.  The form with the parentheses stays.
         let limit = limit.unwrap_or_else(|| datos::busqueda_max()).max(1) as i64;
         let expression = fts_expression(query);
         if expression.is_empty() {
@@ -1669,7 +1673,7 @@ fn strip_diacritics(c: char) -> char {
 /// It is an ESTIMATE: the memory budget needs to know the weight of a chunk
 /// BEFORE it goes into a prompt, and the real tokenizer is not always there.
 pub fn estimate_tokens(text: &str) -> usize {
-    (text.chars().count() + 3) / 4
+    text.chars().count().div_ceil(4)
 }
 
 /// The FTS5 expression of a query (every word quoted, joined with `OR`).

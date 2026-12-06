@@ -1024,13 +1024,13 @@ impl<W: Write> Write for ChunkSink<W> {
             self.buf.extend_from_slice(&data[off..off + take]);
             off += take;
             if self.buf.len() >= self.chunk_size {
-                self.emit().map_err(|e| std::io::Error::other(e))?;
+                self.emit().map_err(std::io::Error::other)?;
             }
         }
         Ok(data.len())
     }
     fn flush(&mut self) -> std::io::Result<()> {
-        self.flush_all().map_err(|e| std::io::Error::other(e))
+        self.flush_all().map_err(std::io::Error::other)
     }
 }
 
@@ -1797,7 +1797,7 @@ fn chrono_hour() -> u32 {
             .map(|d| d.as_secs() as libc::time_t)
             .unwrap_or(0);
         // La hora local la calcula la frontera común del crate (`crate::sys`).
-        crate::sys::hora_local(now as i64)
+        crate::sys::hora_local(now)
             .map(|h| h.hora)
             .unwrap_or(0)
     }

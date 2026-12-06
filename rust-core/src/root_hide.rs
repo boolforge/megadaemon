@@ -43,7 +43,6 @@
 use serde::{Deserialize, Serialize};
 // MEASURED (2026-11-30): el modulo de test usaba `json!` sin importarlo (el
 // hijo no hereda los `use` del padre) => el target de test no compilaba.
-use serde_json::json;
 use std::process::Command;
 
 // ========================================================================= //
@@ -1150,7 +1149,7 @@ pub fn apply_remediation(r: &Remediation, env: &mut DeviceEnv) -> Result<(), Str
             } else {
                 r.target.clone()
             };
-            if !pkg.is_empty() && !env.denylist_apps.iter().any(|p| *p == pkg) {
+            if !pkg.is_empty() && !env.denylist_apps.contains(&pkg) {
                 env.denylist_apps.push(pkg);
             }
         }
@@ -1470,6 +1469,11 @@ log "--- fin de la verificacion ---"
 #[cfg(test)]
 mod tests {
     use super::*;
+    // MEASURED (2026-12-06, CI): el macro `json!` se usa en los tests de
+    // este modulo y el hijo NO hereda el `use` del padre => el import va
+    // aqui (en el padre solo salia como 'import sin usar' en la build de la
+    // libreria, pero el target de test se quedaba sin el macro).
+    use serde_json::json;
 
     fn banco_pkg() -> String {
         "com.bbva.bbvacontigo".to_string()

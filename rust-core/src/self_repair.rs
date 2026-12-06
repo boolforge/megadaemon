@@ -2783,7 +2783,7 @@ mod tests {
 
     #[test]
     fn el_stack_desfasado_se_detecta() {
-        let mut f = entorno_sano();
+        let f = entorno_sano();
         f.stack_desfasados.replace(3);
         let cfg = cfg_de_prueba();
         let d = diagnosticar(&f, &cfg);
@@ -2792,7 +2792,7 @@ mod tests {
 
     #[test]
     fn el_8765_con_listener_es_un_sintoma() {
-        let mut f = entorno_sano();
+        let f = entorno_sano();
         f.puertos.borrow_mut().push(8765);
         let cfg = cfg_de_prueba();
         let d = diagnosticar(&f, &cfg);
@@ -2801,7 +2801,7 @@ mod tests {
 
     #[test]
     fn la_url_de_la_api_se_detecta_como_sintoma() {
-        let mut f = entorno_sano();
+        let f = entorno_sano();
         f.ficheros.borrow_mut().insert(
             "/data/adb/megadaemon/tunnel.url".to_string(),
             "https://api.trycloudflare.com".to_string(),
@@ -2813,7 +2813,7 @@ mod tests {
 
     #[test]
     fn el_build_desfasado_se_detecta() {
-        let mut f = entorno_sano();
+        let f = entorno_sano();
         // El binario EN SERVICIO es el del arranque; el de DISCO es otro
         // => el proceso lleva un build viejo (MEASURED 2026-11-25: 7 h de
         // desfase entre /health y el codigo real).
@@ -2908,7 +2908,7 @@ mod tests {
 
     #[test]
     fn el_tunel_se_arranca_solo_si_no_hay_ninguno() {
-        let mut f = entorno_sano();
+        let f = entorno_sano();
         let cfg = cfg_de_prueba();
         // No hay cloudflared: se arranca.
         let acciones = arrancar_tunel(&f, &cfg);

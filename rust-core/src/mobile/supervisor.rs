@@ -2097,7 +2097,7 @@ pub fn reiniciar_daemon(cfg: &Config) {
         }
     }
     if !muertos.is_empty() {
-        super::log_linea(&cfg, &format!("daemon reiniciado (muertos: {muertos:?})"));
+        super::log_linea(cfg, &format!("daemon reiniciado (muertos: {muertos:?})"));
     }
     // Espera real a que el puerto quede libre.
     for _ in 0..espera_puerto_intentos() {

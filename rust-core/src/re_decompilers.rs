@@ -716,7 +716,7 @@ fn mediana(v: &[f64]) -> f64 {
     let mut o = v.to_vec();
     o.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     let m = o.len() / 2;
-    let v = if o.len() % 2 == 0 {
+    let v = if o.len().is_multiple_of(2) {
         (o[m - 1] + o[m]) / 2.0
     } else {
         o[m]

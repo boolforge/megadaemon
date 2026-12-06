@@ -140,7 +140,7 @@ pub fn ruta_indice(state_dir: Option<&str>) -> PathBuf {
 fn dir_local(state_dir: Option<&str>) -> PathBuf {
     let base = state_dir
         .map(|s| s.to_string())
-        .unwrap_or_else(|| crate::state_dir::state_dir());
+        .unwrap_or_else(crate::state_dir::state_dir);
     Path::new(&base).join("telemetria")
 }
 
@@ -255,7 +255,7 @@ fn desglose_por_transporte(net: &Value) -> Value {
 fn estado_actualizacion(state_dir: Option<&str>) -> Value {
     let base = state_dir
         .map(|s| s.to_string())
-        .unwrap_or_else(|| crate::state_dir::state_dir());
+        .unwrap_or_else(crate::state_dir::state_dir);
     let texto = std::fs::read_to_string(Path::new(&base).join("auto_update.log")).ok();
     let lineas: Vec<String> = texto
         .map(|t| {
@@ -402,7 +402,7 @@ pub fn recoger(state_dir: Option<&str>) -> Value {
 fn resumen_instrumentacion(state_dir: Option<&str>) -> Value {
     let dir = state_dir
         .map(|s| s.to_string())
-        .unwrap_or_else(|| crate::state_dir::state_dir());
+        .unwrap_or_else(crate::state_dir::state_dir);
     // El NDJSON de los hooks vive en la caché de la app instrumentada; se
     // buscan las candidatas conocidas (el UID va en el nombre).
     let mut candidatas: Vec<PathBuf> = Vec::new();
@@ -446,7 +446,7 @@ fn resumen_instrumentacion(state_dir: Option<&str>) -> Value {
 /// Sólo URLs, puertos y hashes: **nunca** claves ni tokens.
 pub fn datos_conexion(state_dir: Option<&str>) -> Value {
     let sd = state_dir.map(|s| s.to_string());
-    let base = sd.clone().unwrap_or_else(|| crate::state_dir::state_dir());
+    let base = sd.clone().unwrap_or_else(crate::state_dir::state_dir);
     let canal = crate::channel::read_channel_json(sd.as_deref()).unwrap_or(Value::Null);
 
     let quick = canal
@@ -504,7 +504,7 @@ pub fn datos_conexion(state_dir: Option<&str>) -> Value {
 /// (`sonda_tunel`), porque requiere red y no debe fallar el diagnóstico local.
 pub fn estado_listo(state_dir: Option<&str>) -> Value {
     let sd = state_dir.map(|s| s.to_string());
-    let base = sd.clone().unwrap_or_else(|| crate::state_dir::state_dir());
+    let base = sd.clone().unwrap_or_else(crate::state_dir::state_dir);
 
     let binarios = [
         "/data/adb/megadaemon/megadaemon-core",
@@ -639,7 +639,7 @@ pub fn publicar(state_dir: Option<&str>) -> Result<Value, String> {
     let v = recoger(sd.as_deref());
     let (json_p, md_p) = escribir_local(&v, sd.as_deref())?;
 
-    let base = sd.clone().unwrap_or_else(|| crate::state_dir::state_dir());
+    let base = sd.clone().unwrap_or_else(crate::state_dir::state_dir);
     let vfs = format!("{}/{}", carpeta_vfs(), nodo());
     let stamp = v["ts"].as_u64().unwrap_or(0);
 

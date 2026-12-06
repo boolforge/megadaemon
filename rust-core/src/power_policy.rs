@@ -11,7 +11,7 @@
 //!   * `max_turns`      cuántos turnos puede gastar el agente local
 //!   * `prefer_local`   si debe preferir el LLM local frente a la nube
 //!   * `allow_heavy`    si puede lanzar trabajos pesados (NPU/CV, análisis
-//!                       de binarios grandes, compilaciones)
+//!     de binarios grandes, compilaciones)
 //!   * `max_tokens`     techo de tokens por llamada
 //!
 //! Todo es lectura de sysfs: sin dependencias, sin root, coste ~0.

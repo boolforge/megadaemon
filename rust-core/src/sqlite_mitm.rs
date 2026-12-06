@@ -410,7 +410,7 @@ pub fn copiar_filas(
             .position(|c| c == "conversation_id" || c == "id")
             .and_then(|i| vals.get(i))
             .and_then(|v| match v {
-                rusqlite::types::Value::Text(t) => Some((&**t).to_string()),
+                rusqlite::types::Value::Text(t) => Some((**t).to_string()),
                 _ => None,
             })
             .unwrap_or_default();

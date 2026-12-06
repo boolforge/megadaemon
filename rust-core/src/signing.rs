@@ -208,7 +208,7 @@ const B64_ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrst
 
 /// Codifica en Base64 estándar (con relleno `=`).
 pub fn base64_encode(data: &[u8]) -> String {
-    let mut out = String::with_capacity((data.len() + 2) / 3 * 4);
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
     for chunk in data.chunks(3) {
         let b0 = chunk[0] as u32;
         let b1 = *chunk.get(1).unwrap_or(&0) as u32;
@@ -296,7 +296,7 @@ pub fn hex_decode(text: &str) -> Result<Vec<u8>, String> {
         .chars()
         .filter(|c| !c.is_whitespace() && *c != ':')
         .collect();
-    if clean.len() % 2 != 0 {
+    if !clean.len().is_multiple_of(2) {
         return Err("longitud hexadecimal impar".to_string());
     }
     let mut out = Vec::with_capacity(clean.len() / 2);
@@ -322,7 +322,6 @@ pub fn unix_now() -> u64 {
 }
 
 /// Convierte días julianos a fecha civil (algoritmo de Hinnant).
-
 /// Marca de tiempo DER `UTCTime` (`YYMMDDHHMMSSZ`).
 pub fn format_utctime(secs: u64) -> String {
     let days = (secs / 86_400) as i64;
@@ -340,7 +339,6 @@ pub fn format_utctime(secs: u64) -> String {
 }
 
 /// Marca de tiempo ISO-8601 en UTC (`2026-11-19T19:30:00Z`).
-
 /// Bytes aleatorios criptográficos (`/dev/urandom`).
 pub fn random_bytes(n: usize) -> Result<Vec<u8>, String> {
     let mut f = std::fs::File::open("/dev/urandom")
@@ -874,7 +872,7 @@ impl BigUint {
         }
         let bits = self.bit_len();
         let mut q = BigUint {
-            limbs: vec![0u64; (bits + 63) / 64],
+            limbs: vec![0u64; bits.div_ceil(64)],
         };
         let mut r = BigUint::zero();
         for i in (0..bits).rev() {
@@ -1057,7 +1055,7 @@ impl RsaPrivateKey {
         let dp = num(&items[6])?;
         let dq = num(&items[7])?;
         let qinv = num(&items[8])?;
-        let size = (n.bit_len() + 7) / 8;
+        let size = n.bit_len().div_ceil(8);
         Ok(RsaPrivateKey {
             n,
             e,
@@ -1117,7 +1115,7 @@ fn pkcs1_v15_encode(digest: &[u8], k: usize) -> Result<Vec<u8>, String> {
 
 /// Verifica una firma PKCS#1 v1.5 con una clave pública RSA (`n`, `e`).
 fn rsa_pkcs1_v15_verify(n: &BigUint, e: &BigUint, digest: &[u8], sig: &[u8]) -> bool {
-    let size = (n.bit_len() + 7) / 8;
+    let size = n.bit_len().div_ceil(8);
     if sig.len() != size {
         return false;
     }
@@ -2554,7 +2552,7 @@ impl<'a> PdfDocument<'a> {
         let start = pdf_read_int(&mut p)? as usize;
         let (mut xref, mut trailer, classic) = parse_xref_at(bytes, start)?;
         let mut prev = trailer
-            .get(&b"Prev".to_vec())
+            .get(b"Prev".as_slice())
             .and_then(|o| o.as_int())
             .map(|v| v as usize);
         let mut guard = 0;
@@ -2572,7 +2570,7 @@ impl<'a> PdfDocument<'a> {
                         trailer.entry(k.clone()).or_insert(v.clone());
                     }
                     prev = t
-                        .get(&b"Prev".to_vec())
+                        .get(b"Prev".as_slice())
                         .and_then(|o| o.as_int())
                         .map(|v| v as usize);
                 }
@@ -2581,14 +2579,14 @@ impl<'a> PdfDocument<'a> {
         }
         // Respaldo: si la xref no ofrece la raíz, se busca por el patrón "N G obj".
         let root = match trailer
-            .get(&b"Root".to_vec())
+            .get(b"Root".as_slice())
             .and_then(|o| o.object_number())
         {
             Some(r) => r,
             None => scan_for_root(bytes),
         };
         let size = trailer
-            .get(&b"Size".to_vec())
+            .get(b"Size".as_slice())
             .and_then(|o| o.as_int())
             .map(|v| v as u32)
             .unwrap_or_else(|| xref.keys().copied().max().unwrap_or(0) + 1);
@@ -2644,7 +2642,7 @@ impl<'a> PdfDocument<'a> {
     /// Número de objeto del `/Info` del trailer.
     pub fn trailer_info(&self) -> Option<u32> {
         self.trailer
-            .get(&b"Info".to_vec())
+            .get(b"Info".as_slice())
             .and_then(|o| o.object_number())
     }
 
@@ -2712,7 +2710,7 @@ impl<'a> PdfDocument<'a> {
             }
             let data_offset = p.pos;
             let dict = obj.dict().cloned().unwrap_or_default();
-            let len = match dict.get(&b"Length".to_vec()) {
+            let len = match dict.get(b"Length".as_slice()) {
                 Some(PdfObject::Number(n)) => *n as usize,
                 Some(PdfObject::Ref(num, _)) => match self.load_object(*num)? {
                     PdfObject::Number(n) => n as usize,
@@ -2745,11 +2743,11 @@ impl<'a> PdfDocument<'a> {
             _ => return Err("PDF: el object stream no es un stream".to_string()),
         };
         let n = dict
-            .get(&b"N".to_vec())
+            .get(b"N".as_slice())
             .and_then(|o| o.as_int())
             .unwrap_or(0) as usize;
         let first = dict
-            .get(&b"First".to_vec())
+            .get(b"First".as_slice())
             .and_then(|o| o.as_int())
             .unwrap_or(0) as usize;
         let header = &data[..first.min(data.len())];
@@ -2872,14 +2870,14 @@ fn parse_xref_at(
     }
     let data_offset = p.pos;
     let len = dict
-        .get(&b"Length".to_vec())
+        .get(b"Length".as_slice())
         .and_then(|o| o.as_int())
         .unwrap_or(0)
         .max(0) as usize;
     let len = len.min(bytes.len().saturating_sub(data_offset));
     let data = decode_stream(&dict, &bytes[data_offset..data_offset + len])?;
     let w: Vec<usize> = dict
-        .get(&b"W".to_vec())
+        .get(b"W".as_slice())
         .and_then(|o| match o {
             PdfObject::Array(items) => Some(
                 items
@@ -2891,10 +2889,10 @@ fn parse_xref_at(
         })
         .ok_or_else(|| "PDF: xref stream sin /W".to_string())?;
     let size = dict
-        .get(&b"Size".to_vec())
+        .get(b"Size".as_slice())
         .and_then(|o| o.as_int())
         .unwrap_or(0);
-    let index: Vec<usize> = match dict.get(&b"Index".to_vec()) {
+    let index: Vec<usize> = match dict.get(b"Index".as_slice()) {
         Some(PdfObject::Array(items)) => items
             .iter()
             .map(|i| i.as_int().unwrap_or(0).max(0) as usize)
@@ -3341,17 +3339,17 @@ fn inspect_field(
         Some(d) => d.clone(),
         None => return Ok(None),
     };
-    let ft = dict.get(&b"FT".to_vec()).and_then(|v| v.name());
+    let ft = dict.get(b"FT".as_slice()).and_then(|v| v.name());
     if ft == Some(b"Sig".as_slice()) {
         let name = dict
-            .get(&b"T".to_vec())
+            .get(b"T".as_slice())
             .map(|v| match v {
                 PdfObject::Literal(b) => String::from_utf8_lossy(b).to_string(),
                 PdfObject::Name(n) => String::from_utf8_lossy(n).to_string(),
                 _ => String::new(),
             })
             .unwrap_or_default();
-        let signature_number = match dict.get(&b"V".to_vec()) {
+        let signature_number = match dict.get(b"V".as_slice()) {
             Some(PdfObject::Ref(n, _)) => Some(*n),
             _ => None,
         };
@@ -3361,7 +3359,7 @@ fn inspect_field(
             name,
         }));
     }
-    if let Some(PdfObject::Array(kids)) = dict.get(&b"Kids".to_vec()) {
+    if let Some(PdfObject::Array(kids)) = dict.get(b"Kids".as_slice()) {
         for kid in kids.clone() {
             if let Some(info) = inspect_field(doc, &kid, depth + 1)? {
                 return Ok(Some(info));
@@ -3392,14 +3390,14 @@ fn find_first_page(doc: &PdfDocument) -> Result<Option<u32>, String> {
             None => return Ok(None),
         };
         let is_page =
-            dict.get(&b"Type".to_vec()).and_then(|t| t.name()) == Some(b"Page".as_slice());
+            dict.get(b"Type".as_slice()).and_then(|t| t.name()) == Some(b"Page".as_slice());
         if is_page {
             return Ok(match first {
                 PdfObject::Ref(n, _) => Some(n),
                 _ => None,
             });
         }
-        match dict.get(&b"Kids".to_vec()) {
+        match dict.get(b"Kids".as_slice()) {
             Some(PdfObject::Array(items)) => kids = items.clone(),
             _ => return Ok(None),
         }

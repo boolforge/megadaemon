@@ -744,7 +744,7 @@ fn scan_embedded_binwalk_and_comtype(data: &[u8]) -> (Vec<EmbeddedSignature>, Ve
         let flg = slice[i + 1];
         if cmf == 0x78
             && matches!(flg, 0x01 | 0x5E | 0x9C | 0xDA)
-            && (((cmf as u16) * 256 + flg as u16) % 31 == 0)
+            && ((cmf as u16) * 256 + flg as u16).is_multiple_of(31)
         {
             comtype.push(ComtypeHit {
                 offset_hex: format!("0x{:08X}", i),

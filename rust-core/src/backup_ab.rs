@@ -234,7 +234,7 @@ pub fn aes256_cbc_decrypt(key: &[u8; 32], data: &[u8]) -> Result<Vec<u8>, String
     let mut iv = [0u8; 16];
     iv.copy_from_slice(&data[..16]);
     let body = &data[16..];
-    if body.len() % 16 != 0 {
+    if !body.len().is_multiple_of(16) {
         return Err(format!("longitud no múltiplo de 16: {}", body.len()));
     }
     let mut out = Vec::with_capacity(body.len());
@@ -461,7 +461,7 @@ pub fn tar_entries(tar: &[u8]) -> Result<Vec<TarEntry>, AbError> {
             data_offset,
         });
         // Los datos van alineados a 512.
-        off = data_offset + ((size as usize + 511) / 512) * 512;
+        off = data_offset + (size as usize).div_ceil(512) * 512;
     }
     Ok(out)
 }

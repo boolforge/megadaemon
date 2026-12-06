@@ -31,7 +31,7 @@
 
 #![warn(missing_docs)]
 
-use crate::pc::{Canal, Entorno, Movil, Salida};
+use crate::pc::{Canal, Entorno, Salida};
 use std::path::{Path, PathBuf};
 
 /// Puerto por defecto del cockpit.

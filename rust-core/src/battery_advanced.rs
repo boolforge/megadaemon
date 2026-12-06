@@ -1919,7 +1919,7 @@ impl PolicyClass {
 /// 3. `Conserve` si la batería baja del 35 % sin cargador, o si la RAM
 ///    disponible cae por debajo del suelo.
 /// 4. `Normal` en caso contrario.
-/// ¿Está el móvil en modo de AHORRO (batería baja o temperatura alta)?
+///  ¿Está el móvil en modo de AHORRO (batería baja o temperatura alta)?
 ///
 /// MEASURED (2026-11-25, móvil): la batería bajó al 14 % con el móvil
 /// descargando mientras el daemon hacía un ciclo de instrumentación cada

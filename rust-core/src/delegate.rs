@@ -345,7 +345,6 @@ struct AccountLearning {
 /// * MiniMax — https://platform.minimax.io/docs/pricing/overview
 /// * DeepSeek — https://api-docs.deepseek.com/quick_start/pricing
 ///
-
 /// Fecha de la última captura de la tabla canónica de precios.
 ///
 /// La tabla vive en [`crate::price_table::FLEET_PRICES`]: es la **única**
@@ -2908,7 +2907,6 @@ pub struct AccountStatus {
 }
 
 /// Fuente citable de un proveedor (`https://...` + fecha de verificación).
-
 /// Fecha ISO-8601 (UTC) de un epoch en segundos.
 ///
 /// La usa el bloque de delegación para los intentos y para la salud; el bus
@@ -4407,7 +4405,7 @@ mod tests {
     fn el_estado_para_el_bus_no_lleva_credenciales() {
         let mut a = cuenta_con_credencial("kimi-1", "kimi-k3", "free");
         a.notes = "la clave es sk-secreto-123".into();
-        let mut e = DelegateEngine::new(vec![a]);
+        let e = DelegateEngine::new(vec![a]);
         let st = e.account_statuses();
         assert_eq!(st.len(), 1);
         assert_eq!(st[0].auth_kind, "api_key_file");

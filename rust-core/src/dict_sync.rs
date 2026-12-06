@@ -551,7 +551,7 @@ pub fn sugerir(texto: &str, diccionario: &[String]) -> Vec<Sugerencia> {
         if n.is_empty() || n.chars().count() < 3 {
             continue;
         }
-        if dict_norm.iter().any(|d| *d == n) {
+        if dict_norm.contains(&n) {
             continue; // ya está en el diccionario: no se toca
         }
         let mut mejor: Option<Sugerencia> = None;

@@ -90,7 +90,7 @@ pub fn scan_entropy(data: &[u8], block_size: usize) -> EntropyResult {
         }
     }
 
-    let total_blocks = (data.len() + bsize - 1) / bsize;
+    let total_blocks = data.len().div_ceil(bsize);
     EntropyResult {
         file_size: data.len(),
         global_entropy: (global_ent * 1000.0).round() / 1000.0,

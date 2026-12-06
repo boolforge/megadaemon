@@ -50,7 +50,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fs::File;
-use std::io::{Read, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -1135,7 +1135,7 @@ pub fn scan(dev: &dyn Device, opts: &ScanOptions, obs: &mut dyn ScanObserver) ->
             for path in rule.paths {
                 collect_path(dev, &rule, path, opts, &mut entries);
                 batches += 1;
-                if batches % opts.batch_size.max(1) == 0 {
+                if batches.is_multiple_of(opts.batch_size.max(1)) {
                     obs.on_batch(batches, batches, entries.len(), level.id());
                     pause(opts.pause_ms);
                     pause_total += opts.pause_ms;

@@ -1812,7 +1812,7 @@ pub fn call_provider_messages(
 ///   * no reintentaba los 429/5xx;
 ///   * su parseo de `<think>` tenía el mismo defecto que el de
 ///     `providers.rs` (buscaba el primer `</think>` en todo el texto).
-/// Ahora comparte el parseo, el retr y la redacción de `providers.rs`.
+///  Ahora comparte el parseo, el retr y la redacción de `providers.rs`.
 pub fn call_provider_messages_with(
     _transport: &dyn providers::LlmTransport,
     _policy: &providers::ChatPolicy,

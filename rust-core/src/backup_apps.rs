@@ -1657,7 +1657,7 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
             mode,
         });
         batch += 1;
-        if batch % opts.gov.batch_size.max(1) == 0 {
+        if batch.is_multiple_of(opts.gov.batch_size.max(1)) {
             let tick = opts.gov.tick(&read_loadavg(&opts.root));
             paused_ms += tick.pause_ms;
             slept_ms += tick.sleep_ms;
@@ -1818,12 +1818,12 @@ fn build_master_key(opts: &CreateOptions) -> Result<(Vec<u8>, KdfParams, String,
     match &opts.passphrase {
         Some(pass) => {
             let key = kdf.derive_key(pass)?;
-            let kc = backup_crypto::key_check(&key, &LABEL_SEGMENT_NONCE, 1);
+            let kc = backup_crypto::key_check(&key, LABEL_SEGMENT_NONCE, 1);
             Ok((key, kdf, backup_crypto::hex(&kc), "passphrase".to_string()))
         }
         None => {
             let key = backup_inventory_random(AEGIS_KEY_LEN)?;
-            let kc = backup_crypto::key_check(&key, &LABEL_SEGMENT_NONCE, 1);
+            let kc = backup_crypto::key_check(&key, LABEL_SEGMENT_NONCE, 1);
             Ok((key, kdf, backup_crypto::hex(&kc), "random".to_string()))
         }
     }

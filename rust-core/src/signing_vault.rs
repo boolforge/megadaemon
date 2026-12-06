@@ -129,7 +129,6 @@ pub struct ImportReport {
 }
 
 /// Bytes a hexadecimal en minúsculas.
-
 /// SHA-256 en hexadecimal.
 pub fn sha256_hex(data: &[u8]) -> String {
     let mut hasher = Sha256::new();
