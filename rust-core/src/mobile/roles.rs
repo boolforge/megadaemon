@@ -39,8 +39,8 @@
 //! `megadaemon-movil supervise`.  Este módulo reconoce **las dos** formas,
 //! para que el diagnóstico y el guardián sirvan durante la transición.
 
-use crate::self_repair::{Proceso, Rol};
 use crate::procs;
+use crate::self_repair::{Proceso, Rol};
 
 /// El rol de un proceso del stack del móvil.
 ///

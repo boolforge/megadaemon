@@ -1503,8 +1503,13 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     if q.trim().is_empty() {
                         return Ok(json!({ "ok": false, "error": "missing query" }));
                     }
-                    let limite_knob = crate::effective_config::u64_de("protocolos.mcp_busqueda_limite", 20);
-                    let limit = if n("limit") > 0 { n("limit") } else { limite_knob };
+                    let limite_knob =
+                        crate::effective_config::u64_de("protocolos.mcp_busqueda_limite", 20);
+                    let limit = if n("limit") > 0 {
+                        n("limit")
+                    } else {
+                        limite_knob
+                    };
                     br.search(&q, limit as u32).map_err(|e| e.to_string())
                 }
                 "conversation" => {
@@ -2025,9 +2030,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 .unwrap_or_default();
             let v = if !urls.is_empty() {
                 // Paralelo.
-                let workers = args.get("workers").and_then(|x| x.as_u64()).unwrap_or(
-                    crate::effective_config::u64_de("protocolos.mcp_workers", 4),
-                ) as usize;
+                let workers = args
+                    .get("workers")
+                    .and_then(|x| x.as_u64())
+                    .unwrap_or(crate::effective_config::u64_de("protocolos.mcp_workers", 4))
+                    as usize;
                 let dir = o.destino.clone().unwrap_or_else(|| {
                     std::path::PathBuf::from("/data/local/tmp/megadaemon/downloads")
                 });

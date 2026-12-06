@@ -290,7 +290,6 @@ fn la_politica_de_energia_prohibe_el_trabajo_pesado_cuando_toca() {
     assert!(completa.allow_heavy);
 }
 
-
 // ═══════════════════════════════════════════════════════════════════════════
 // CONTRATO NNAPI: identifyInputsAndOutputs + cuantizacion + telemetria honesta
 // ═══════════════════════════════════════════════════════════════════════════
@@ -310,7 +309,8 @@ mod contrato_identify {
 
     type FnCreate = unsafe extern "C" fn(*mut *mut c_void) -> c_int;
     type FnAddOperand = unsafe extern "C" fn(*mut c_void, *const npu_nnapi::OperandType) -> c_int;
-    type FnIdentify = unsafe extern "C" fn(*mut c_void, c_uint, *const c_uint, c_uint, *const c_uint) -> c_int;
+    type FnIdentify =
+        unsafe extern "C" fn(*mut c_void, c_uint, *const c_uint, c_uint, *const c_uint) -> c_int;
     type FnFinish = unsafe extern "C" fn(*mut c_void) -> c_int;
     type FnFree = unsafe extern "C" fn(*mut c_void);
 
@@ -328,7 +328,8 @@ mod contrato_identify {
     fn fake() -> Option<(*mut c_void, PathBuf)> {
         let lib = build_fake_lib()?;
         let path = lib.to_str()?.to_string();
-        let h = unsafe { libc::dlopen(CString::new(path.clone()).unwrap().as_ptr(), libc::RTLD_NOW) };
+        let h =
+            unsafe { libc::dlopen(CString::new(path.clone()).unwrap().as_ptr(), libc::RTLD_NOW) };
         if h.is_null() {
             return None;
         }
@@ -425,11 +426,18 @@ fn los_pesos_sobel_se_codifican_en_offset_binary() {
     let signed = npu_nnapi::sobel_filters_i8();
     assert_eq!(bytes.len(), signed.len());
     for (b, s) in bytes.iter().zip(signed.iter()) {
-        assert_eq!((*b as i32) - 128, *s as i32, "el byte debe codificar el signo");
+        assert_eq!(
+            (*b as i32) - 128,
+            *s as i32,
+            "el byte debe codificar el signo"
+        );
     }
     // El primer peso real es -1 (x32 = -32): codificado = 96.
     assert_eq!(bytes[0], 96);
-    assert!(signed.iter().any(|v| *v < 0), "Sobel tiene coeficientes negativos");
+    assert!(
+        signed.iter().any(|v| *v < 0),
+        "Sobel tiene coeficientes negativos"
+    );
 }
 
 #[test]
@@ -450,7 +458,9 @@ fn las_salidas_firmadas_usan_zero_point_128() {
 fn el_nombre_del_accelerator_es_solo_una_sugerencia_no_verificada() {
     assert!(npu_nnapi::name_suggests_exynos_npu("Exynos NPU (EDEN)"));
     assert!(npu_nnapi::name_suggests_exynos_npu("Samsung Vertex NPU"));
-    assert!(npu_nnapi::name_suggests_exynos_npu("Fake Exynos NPU (EDEN)"));
+    assert!(npu_nnapi::name_suggests_exynos_npu(
+        "Fake Exynos NPU (EDEN)"
+    ));
     assert!(!npu_nnapi::name_suggests_exynos_npu("Mali-G78"));
     assert!(!npu_nnapi::name_suggests_exynos_npu("Generic Accelerator"));
     let device = npu_nnapi::NnapiDevice {
@@ -475,5 +485,8 @@ fn la_telemetria_distingue_anclado_de_generico() {
     assert_eq!(info.execution_status, "cpu-reference");
     assert_eq!(info.compiled_device, "none");
     assert!(!info.npu_verified);
-    assert!(!info.fallback_reason.is_empty(), "el motivo del fallback se dice");
+    assert!(
+        !info.fallback_reason.is_empty(),
+        "el motivo del fallback se dice"
+    );
 }

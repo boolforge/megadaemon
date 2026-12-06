@@ -82,7 +82,8 @@ pub fn candidatos_knobs() -> Value {
 pub fn self_test() -> Value {
     let repo = raiz_repo();
     let todos = megadaemon_gates::autotest::todos(
-        repo.as_deref().unwrap_or(&std::env::current_dir().unwrap_or_default()),
+        repo.as_deref()
+            .unwrap_or(&std::env::current_dir().unwrap_or_default()),
     );
     let gates: Vec<Value> = todos
         .iter()

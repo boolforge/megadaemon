@@ -54,12 +54,16 @@ const MAX_EXPORT_BYTES: usize = 64 * 1024 * 1024;
 
 /// The messages that are kept per conversation (the knob decides it).
 fn max_messages() -> usize {
-    crate::effective_config::u64_de("conversations.max_messages", MAX_MESSAGES_PER_CONVERSATION as u64) as usize
+    crate::effective_config::u64_de(
+        "conversations.max_messages",
+        MAX_MESSAGES_PER_CONVERSATION as u64,
+    ) as usize
 }
 
 /// The size of the exports that are read from disk (the knob decides it).
 fn max_export_bytes() -> usize {
-    crate::effective_config::u64_de("conversations.max_export_bytes", MAX_EXPORT_BYTES as u64) as usize
+    crate::effective_config::u64_de("conversations.max_export_bytes", MAX_EXPORT_BYTES as u64)
+        as usize
 }
 
 /// One source of conversations the hub can import from.
@@ -296,12 +300,7 @@ fn state_path() -> PathBuf {
 /// origin gave: two engines that read the same message with a different id
 /// must NOT produce two copies of it.
 fn message_content_key(author: &str, ts: i64, text: &str) -> String {
-    format!(
-        "{}|{}|{}",
-        author,
-        ts,
-        crate::sync_chats::short_hash(text)
-    )
+    format!("{}|{}|{}", author, ts, crate::sync_chats::short_hash(text))
 }
 
 /// The id given to a message that has none.
@@ -518,8 +517,8 @@ fn collect_antigravity(max: usize) -> SourceResult {
         } else {
             s.titulo.trim().to_string()
         };
-        let updated_at =
-            crate::antigravity_sessions::parse_iso_utc_secs(&s.ultima_modificacion).unwrap_or(0) as i64;
+        let updated_at = crate::antigravity_sessions::parse_iso_utc_secs(&s.ultima_modificacion)
+            .unwrap_or(0) as i64;
         let path = crate::antigravity_sessions::session_transcript_path(&app_dir, &id);
         let messages = read_transcript(&path);
         if messages.is_empty() {
@@ -695,7 +694,10 @@ fn collect_exports(max: usize) -> SourceResult {
             };
             let head: String = text
                 .chars()
-                .take(crate::effective_config::u64_de("conversations.export_head_chars", 4000) as usize)
+                .take(
+                    crate::effective_config::u64_de("conversations.export_head_chars", 4000)
+                        as usize,
+                )
                 .collect();
             match crate::sync_web::detect_export_format(&name, &head) {
                 Some(format) => {
@@ -726,7 +728,10 @@ fn collect_drive(max: usize) -> SourceResult {
     // conversations looked like an orphan knob.  The read is now on ONE line
     // (and the folder is really configurable: the exports of that folder
     // are the ones the hub imports).
-    let folder = crate::effective_config::string_de("conversations.drive_folder", "drive:/MegaDaemon/conversations");
+    let folder = crate::effective_config::string_de(
+        "conversations.drive_folder",
+        "drive:/MegaDaemon/conversations",
+    );
     let entries = match crate::drive_vfs::ls(&folder, None, max) {
         Ok(e) => e,
         Err(e) => return SourceResult::failed(e),
@@ -977,10 +982,7 @@ fn from_search_doc(doc: &Value, source_id: &str) -> Option<HubConversation> {
                     .and_then(|v| v.as_str())
                     .unwrap_or("text")
                     .to_string(),
-                verified: m
-                    .get("verified")
-                    .and_then(|v| v.as_bool())
-                    .unwrap_or(true),
+                verified: m.get("verified").and_then(|v| v.as_bool()).unwrap_or(true),
                 attachments: m
                     .get("attachments")
                     .and_then(|v| v.as_array())
@@ -1020,7 +1022,10 @@ fn from_search_doc(doc: &Value, source_id: &str) -> Option<HubConversation> {
             .and_then(|v| v.as_str())
             .unwrap_or("")
             .to_string(),
-        updated_at: doc.get("updated_at").and_then(|v| v.as_f64()).unwrap_or(0.0) as i64,
+        updated_at: doc
+            .get("updated_at")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0) as i64,
         model: doc
             .get("model")
             .and_then(|v| v.as_str())
@@ -1045,10 +1050,7 @@ fn from_search_doc(doc: &Value, source_id: &str) -> Option<HubConversation> {
 }
 
 /// Converts a conversation of the chat store into the neutral shape.
-fn from_chat_conversation(
-    c: &crate::sync_chats::Conversation,
-    source_id: &str,
-) -> HubConversation {
+fn from_chat_conversation(c: &crate::sync_chats::Conversation, source_id: &str) -> HubConversation {
     HubConversation {
         service: c.service.clone(),
         id: c.conversation_id.clone(),
@@ -1163,7 +1165,11 @@ fn union_messages(prev: &[Value], new: &[Value]) -> Vec<Value> {
         index.entry(doc_content_key(m)).or_insert_with(|| m.clone());
     }
     let mut out: Vec<Value> = index.into_values().collect();
-    out.sort_by(|a, b| doc_ts(a).cmp(&doc_ts(b)).then_with(|| doc_id(a).cmp(&doc_id(b))));
+    out.sort_by(|a, b| {
+        doc_ts(a)
+            .cmp(&doc_ts(b))
+            .then_with(|| doc_id(a).cmp(&doc_id(b)))
+    });
     out
 }
 
@@ -1195,8 +1201,14 @@ fn merge_search_doc(stored: Option<&Value>, incoming: &Value) -> Value {
             out["title"] = t.clone();
         }
     }
-    let a = prev.get("updated_at").and_then(|v| v.as_f64()).unwrap_or(0.0);
-    let b = out.get("updated_at").and_then(|v| v.as_f64()).unwrap_or(0.0);
+    let a = prev
+        .get("updated_at")
+        .and_then(|v| v.as_f64())
+        .unwrap_or(0.0);
+    let b = out
+        .get("updated_at")
+        .and_then(|v| v.as_f64())
+        .unwrap_or(0.0);
     out["updated_at"] = json!(a.max(b));
     for key in ["model", "source", "note"] {
         if out
@@ -1320,7 +1332,10 @@ fn persist(convs: &[HubConversation]) -> (usize, DigestStats) {
             continue;
         }
         let cuenta = crate::accounts::Ref::from_json(doc.get("account").unwrap_or(&Value::Null));
-        stored.insert(crate::sync_chats::conversation_key_of(svc, &cuenta.id, id), doc);
+        stored.insert(
+            crate::sync_chats::conversation_key_of(svc, &cuenta.id, id),
+            doc,
+        );
     }
     let mut docs: Vec<Value> = Vec::new();
     for (key, c) in &grouped {
@@ -1459,7 +1474,8 @@ pub fn import_source(source_id: &str) -> Value {
 pub fn default_options() -> Options {
     Options {
         sources: None,
-        max_per_source: crate::effective_config::u64_de("conversations.max_per_source", 200) as usize,
+        max_per_source: crate::effective_config::u64_de("conversations.max_per_source", 200)
+            as usize,
         include_network: false,
     }
 }
@@ -1477,7 +1493,8 @@ pub fn tick() -> Value {
         return json!({ "ran": false, "reason": "an import is already running" });
     };
     let mut options = default_options();
-    options.include_network = crate::effective_config::bool_de("conversations.drive_enabled", false);
+    options.include_network =
+        crate::effective_config::bool_de("conversations.drive_enabled", false);
     let result = import_all(&options);
     drop(_guard);
     result
@@ -1623,7 +1640,11 @@ mod tests {
             service: service.to_string(),
             id: id.to_string(),
             account: crate::accounts::Ref {
-                id: crate::accounts::id_of(service, crate::accounts::Kind::Email, "0123456789abcdef"),
+                id: crate::accounts::id_of(
+                    service,
+                    crate::accounts::Kind::Email,
+                    "0123456789abcdef",
+                ),
                 kind: "email".to_string(),
                 label: "ow***@***.com".to_string(),
             },
@@ -1726,7 +1747,11 @@ mod tests {
         assert_eq!(with_network, vec!["web_versions", "drive"]);
         // The automatic cycle never needs the network.
         for s in SOURCES.iter().filter(|s| s.automatic) {
-            assert!(!s.needs_network, "{} is automatic and needs the network", s.id);
+            assert!(
+                !s.needs_network,
+                "{} is automatic and needs the network",
+                s.id
+            );
         }
     }
 
@@ -1782,14 +1807,23 @@ mod tests {
         // MEASURED (2026-12-04, the boss): the key of a conversation carries
         // its account.
         let key = crate::sync_chats::conversation_key_of("chatgpt", &c.account.id, "same-id");
-        let conv = store.get(&key).expect("the conversation is in the digest store");
-        assert_eq!(conv.messages.len(), 2, "the digest store duplicated the messages");
+        let conv = store
+            .get(&key)
+            .expect("the conversation is in the digest store");
+        assert_eq!(
+            conv.messages.len(),
+            2,
+            "the digest store duplicated the messages"
+        );
     }
 
     #[test]
     fn the_document_carries_its_account() {
         let doc = to_search_doc(&sample("claude", "c-cuenta"));
-        assert_eq!(doc["account"]["id"].as_str(), Some("claude::email::0123456789abcdef"));
+        assert_eq!(
+            doc["account"]["id"].as_str(),
+            Some("claude::email::0123456789abcdef")
+        );
         assert_eq!(doc["account"]["kind"].as_str(), Some("email"));
         assert_eq!(doc["account"]["label"].as_str(), Some("ow***@***.com"));
     }
@@ -1846,7 +1880,10 @@ mod tests {
     #[test]
     fn the_owner_of_a_conversation_survives_the_note() {
         let note = note_for("antigravity_sessions", "a note");
-        assert_eq!(hub_source_of(&note).as_deref(), Some("antigravity_sessions"));
+        assert_eq!(
+            hub_source_of(&note).as_deref(),
+            Some("antigravity_sessions")
+        );
         assert_eq!(strip_hub_marker(&note), "a note");
         // The marker is never duplicated.
         let twice = note_for("exports", &note);
@@ -1899,8 +1936,18 @@ mod tests {
         // MEASURED (2026-12-04): the store is shared by the tests of the
         // module (and by the daemon): the exact count is not deterministic.
         assert!(exports["conversations"].as_u64().unwrap_or(0) >= 1);
-        assert!(inv["store"]["search"]["conversations"].as_u64().unwrap_or(0) >= 1);
-        assert!(inv["store"]["digest"]["conversations"].as_u64().unwrap_or(0) >= 1);
+        assert!(
+            inv["store"]["search"]["conversations"]
+                .as_u64()
+                .unwrap_or(0)
+                >= 1
+        );
+        assert!(
+            inv["store"]["digest"]["conversations"]
+                .as_u64()
+                .unwrap_or(0)
+                >= 1
+        );
     }
 
     #[test]

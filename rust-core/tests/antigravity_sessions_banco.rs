@@ -105,7 +105,10 @@ fn seed_index(app_dir: &Path) {
 #[test]
 fn an_iso_timestamp_is_parsed_into_seconds() {
     assert_eq!(ses::parse_iso_utc_secs("1970-01-01T00:00:00"), Some(0));
-    assert_eq!(ses::parse_iso_utc_secs("2020-01-01T00:00:00"), Some(1577836800));
+    assert_eq!(
+        ses::parse_iso_utc_secs("2020-01-01T00:00:00"),
+        Some(1577836800)
+    );
     assert_eq!(
         ses::parse_iso_utc_secs("2026-11-22T10:00:00"),
         Some(1795341600)
@@ -136,13 +139,13 @@ fn a_timestamp_that_is_not_one_is_refused() {
         "",
         "not a timestamp",
         "2026-11-22",
-        "2026-13-01T00:00:00",   // month 13
-        "2026-11-32T00:00:00",   // day 32
-        "2026-11-22T24:00:00",   // hour 24
-        "2026-11-22T00:60:00",   // minute 60
-        "2026-11-22T00:00:60",   // second 60
-        "2026-11-22X10:00:00",   // wrong separator
-        "aaaa-11-22T10:00:00",   // not numbers
+        "2026-13-01T00:00:00", // month 13
+        "2026-11-32T00:00:00", // day 32
+        "2026-11-22T24:00:00", // hour 24
+        "2026-11-22T00:60:00", // minute 60
+        "2026-11-22T00:00:60", // second 60
+        "2026-11-22X10:00:00", // wrong separator
+        "aaaa-11-22T10:00:00", // not numbers
     ] {
         assert_eq!(
             ses::parse_iso_utc_secs(ts),
@@ -165,35 +168,56 @@ fn a_timestamp_before_the_epoch_is_refused() {
 
 #[test]
 fn a_killed_sub_agent_is_dead() {
-    assert_eq!(ses::estado_normalizado("CASCADE_RUN_STATUS_RUNNING", 1, 0, false), "MUERTA");
+    assert_eq!(
+        ses::estado_normalizado("CASCADE_RUN_STATUS_RUNNING", 1, 0, false),
+        "MUERTA"
+    );
     // Even if it says that it is idle: the kill wins.
-    assert_eq!(ses::estado_normalizado("CASCADE_RUN_STATUS_IDLE", 1, 0, false), "MUERTA");
+    assert_eq!(
+        ses::estado_normalizado("CASCADE_RUN_STATUS_IDLE", 1, 0, false),
+        "MUERTA"
+    );
 }
 
 #[test]
 fn an_idle_with_work_pending_is_stuck() {
     // MEASURED (2026-11-23): "idle" with not_fully_idle=1 means it has work
     // pending: the agent is stuck, not idle.
-    assert_eq!(ses::estado_normalizado("CASCADE_RUN_STATUS_IDLE", 0, 1, false), "COLGADA");
+    assert_eq!(
+        ses::estado_normalizado("CASCADE_RUN_STATUS_IDLE", 0, 1, false),
+        "COLGADA"
+    );
 }
 
 #[test]
 fn a_real_idle_is_idle() {
-    assert_eq!(ses::estado_normalizado("CASCADE_RUN_STATUS_IDLE", 0, 0, false), "IDLE");
+    assert_eq!(
+        ses::estado_normalizado("CASCADE_RUN_STATUS_IDLE", 0, 0, false),
+        "IDLE"
+    );
 }
 
 #[test]
 fn an_old_running_session_is_stuck() {
     // A zombie: active and untouched for more than 24 h.
-    assert_eq!(ses::estado_normalizado("CASCADE_RUN_STATUS_RUNNING", 0, 0, true), "COLGADA");
+    assert_eq!(
+        ses::estado_normalizado("CASCADE_RUN_STATUS_RUNNING", 0, 0, true),
+        "COLGADA"
+    );
 }
 
 #[test]
 fn the_rest_is_in_course() {
-    assert_eq!(ses::estado_normalizado("CASCADE_RUN_STATUS_RUNNING", 0, 0, false), "EN_CURSO");
+    assert_eq!(
+        ses::estado_normalizado("CASCADE_RUN_STATUS_RUNNING", 0, 0, false),
+        "EN_CURSO"
+    );
     assert_eq!(ses::estado_normalizado("", 0, 0, false), "EN_CURSO");
     // The state is matched as a SUBSTRING: the raw state has the prefix.
-    assert_eq!(ses::estado_normalizado("CASCADE_RUN_STATUS_IDLE_X", 0, 0, false), "IDLE");
+    assert_eq!(
+        ses::estado_normalizado("CASCADE_RUN_STATUS_IDLE_X", 0, 0, false),
+        "IDLE"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -215,21 +239,30 @@ fn the_sessions_are_read_with_their_normalized_state() {
     let lista = ses::sesiones_en(&dir).expect("the index must be read");
     assert_eq!(lista.len(), 3);
 
-    let running = lista.iter().find(|s| s.conversation_id == "root-1").unwrap();
+    let running = lista
+        .iter()
+        .find(|s| s.conversation_id == "root-1")
+        .unwrap();
     assert_eq!(running.titulo, "Principal");
     assert_eq!(running.pasos, 42);
     assert_eq!(running.estado_norm, "EN_CURSO");
     assert_eq!(running.padre, None, "a root has no parent");
     assert_eq!(running.profundidad, 0);
 
-    let dead = lista.iter().find(|s| s.conversation_id == "child-dead").unwrap();
+    let dead = lista
+        .iter()
+        .find(|s| s.conversation_id == "child-dead")
+        .unwrap();
     assert_eq!(dead.estado_norm, "MUERTA");
     assert_eq!(dead.killed, 1);
     assert_eq!(dead.padre.as_deref(), Some("root-1"));
     assert_eq!(dead.profundidad, 1);
     assert_eq!(dead.agente, "self");
 
-    let stuck = lista.iter().find(|s| s.conversation_id == "root-stuck").unwrap();
+    let stuck = lista
+        .iter()
+        .find(|s| s.conversation_id == "root-stuck")
+        .unwrap();
     assert_eq!(stuck.estado_norm, "COLGADA");
     assert_eq!(stuck.no_idle, 1);
 
@@ -261,7 +294,10 @@ fn the_dead_and_the_stuck_are_listed() {
     let colgadas = ses::colgadas_en(&dir).unwrap();
     // The killed one and the idle-with-work one.
     assert_eq!(colgadas.len(), 2);
-    let ids: Vec<&str> = colgadas.iter().map(|s| s.conversation_id.as_str()).collect();
+    let ids: Vec<&str> = colgadas
+        .iter()
+        .map(|s| s.conversation_id.as_str())
+        .collect();
     assert!(ids.contains(&"child-dead"), "{ids:?}");
     assert!(ids.contains(&"root-stuck"), "{ids:?}");
     let _ = std::fs::remove_dir_all(&dir);
@@ -290,7 +326,10 @@ fn the_tree_of_a_conversation_that_does_not_exist_is_an_error() {
     let dir = tmp_app("arbol-fallido");
     seed_index(&dir);
     let e = ses::arbol_en(&dir, Some("no-existe")).unwrap_err();
-    assert!(e.contains("no-existe"), "the reason must say which one: {e}");
+    assert!(
+        e.contains("no-existe"),
+        "the reason must say which one: {e}"
+    );
     // An empty id is the whole tree, not an error.
     assert!(ses::arbol_en(&dir, Some("")).is_ok());
     let _ = std::fs::remove_dir_all(&dir);
@@ -316,7 +355,11 @@ fn the_orphans_of_the_index_are_seen_and_the_repair_asks_for_confirmation() {
     let r = ses::reparar_proyectos_en(&dir, false);
     assert_eq!(r["ok"], false);
     assert_eq!(r["error"], "confirmation_required");
-    assert_eq!(ses::proyectos_en(&dir)["sin_project_id"], 1, "nothing was deleted");
+    assert_eq!(
+        ses::proyectos_en(&dir)["sin_project_id"],
+        1,
+        "nothing was deleted"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -329,7 +372,10 @@ fn the_repair_of_the_orphans_deletes_them_and_leaves_a_backup() {
     assert_eq!(r["borradas"], 1);
     // The backup exists and the orphan is gone.
     let backup = r["backup"].as_str().expect("the backup");
-    assert!(Path::new(backup).exists(), "the backup must be there: {backup}");
+    assert!(
+        Path::new(backup).exists(),
+        "the backup must be there: {backup}"
+    );
     assert_eq!(ses::proyectos_en(&dir)["sin_project_id"], 0);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -351,7 +397,10 @@ fn the_tasks_of_the_daemon_are_read_and_broken_ones_are_refused() {
 
     std::fs::write(dir.join("daemon").join("tasks.json"), "{not json").unwrap();
     let e = ses::tareas_daemon_en(&dir).unwrap_err();
-    assert!(e.contains("tasks.json"), "the reason must name the file: {e}");
+    assert!(
+        e.contains("tasks.json"),
+        "the reason must name the file: {e}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -379,7 +428,10 @@ four
 fn a_log_that_does_not_exist_is_an_error_with_its_name() {
     let dir = tmp_app("log-vacio");
     let e = ses::daemon_log_en(&dir, 10).unwrap_err();
-    assert!(e.contains("daemon.log"), "the reason must name the file: {e}");
+    assert!(
+        e.contains("daemon.log"),
+        "the reason must name the file: {e}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -388,10 +440,16 @@ fn the_detail_of_a_session_that_does_not_exist_is_an_error() {
     let dir = tmp_app("detalle");
     seed_index(&dir);
     let e = ses::detalle_sesion_en(&dir, "no-existe", 10).unwrap_err();
-    assert!(e.contains("no-existe"), "the reason must say which one: {e}");
+    assert!(
+        e.contains("no-existe"),
+        "the reason must say which one: {e}"
+    );
     // An empty id is refused BEFORE touching the index.
     let e2 = ses::detalle_sesion_en(&dir, "", 10).unwrap_err();
-    assert!(e2.contains("conversation_id"), "the reason must be clear: {e2}");
+    assert!(
+        e2.contains("conversation_id"),
+        "the reason must be clear: {e2}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -400,7 +458,11 @@ fn the_detail_of_a_session_brings_its_children_and_its_transcript() {
     let dir = tmp_app("detalle-ok");
     seed_index(&dir);
     // A transcript of the session.
-    let brain = dir.join("brain").join("root-1").join(".system_generated").join("logs");
+    let brain = dir
+        .join("brain")
+        .join("root-1")
+        .join(".system_generated")
+        .join("logs");
     std::fs::create_dir_all(&brain).unwrap();
     std::fs::write(
         brain.join("transcript.jsonl"),
@@ -427,7 +489,10 @@ fn the_tokens_and_the_model_of_a_session_that_has_no_db_are_reported() {
     // An empty id is refused with a reason.
     let v2 = ses::tokens_y_modelo_en(&dir, "");
     assert_eq!(v2["ok"], false);
-    assert!(v2["motivo"].as_str().unwrap_or("").contains("conversation_id"));
+    assert!(v2["motivo"]
+        .as_str()
+        .unwrap_or("")
+        .contains("conversation_id"));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -461,7 +526,7 @@ fn the_entries_of_the_shim_are_correlated_with_the_session_that_made_them() {
     // (2099-01-01T10:00:00 = 4070944800) minus one hour when the session has
     // no input registered.
     let dentro = 4070944740u64;
-    let fuera = 1000u64;       // long before any session
+    let fuera = 1000u64; // long before any session
     std::fs::write(
         &ndjson,
         format!(
@@ -517,7 +582,10 @@ fn the_store_is_cleaned_of_the_orphans() {
     let nuevo = std::fs::read(dir.join("agyhub_summaries_proto.pb")).unwrap();
     let texto = String::from_utf8_lossy(&nuevo);
     assert!(!texto.contains("huerfana"), "the orphan is still there");
-    assert!(texto.contains("c1") && texto.contains("c2"), "the healthy ones were lost");
+    assert!(
+        texto.contains("c1") && texto.contains("c2"),
+        "the healthy ones were lost"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -540,9 +608,15 @@ fn the_conversation_databases_of_the_orphans_are_aparted() {
     let ids: HashSet<String> = ["huerfana".to_string()].into_iter().collect();
     let apartadas = ses::apartar_conversaciones_en(&dir, &ids, 42);
     assert_eq!(apartadas.len(), 1);
-    assert!(apartadas[0].ends_with("huerfana.db.bak-megadaemon-42"), "{apartadas:?}");
+    assert!(
+        apartadas[0].ends_with("huerfana.db.bak-megadaemon-42"),
+        "{apartadas:?}"
+    );
     // The healthy one is NOT touched.
     assert!(convs.join("c1.db").exists(), "the healthy one was moved");
-    assert!(!convs.join("huerfana.db").exists(), "the orphan was not moved");
+    assert!(
+        !convs.join("huerfana.db").exists(),
+        "the orphan was not moved"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -276,8 +276,7 @@ fn columnas_reales(con: &Connection, tabla: &str) -> Vec<String> {
 /// que la usan: MEASURED, leerla en tres sitios era una forma de que se
 /// desincronizaran).
 pub fn tabla_antigravity() -> String {
-    std::env::var("MEGADAEMON_AGY_TABLE")
-        .unwrap_or_else(|_| "conversation_summaries".to_string())
+    std::env::var("MEGADAEMON_AGY_TABLE").unwrap_or_else(|_| "conversation_summaries".to_string())
 }
 
 /// Huella (hash) de una fila: FNV-1a de su JSON.
@@ -311,13 +310,13 @@ pub fn esquemas_todas(con: &Connection) -> Vec<(String, String)> {
     // MEASURED (2026-11-30): el iterador de `query_map` PRESTA de `st`; si el
     // `match` devuelve el iterador vivo, `st` muere antes => "does not live
     // long enough".  El resultado se liga en su propia sentencia.
-    let salida: Vec<(String, String)> = match st
-        .query_map([], |r| -> rusqlite::Result<(String, String)> {
+    let salida: Vec<(String, String)> =
+        match st.query_map([], |r| -> rusqlite::Result<(String, String)> {
             Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
         }) {
-        Ok(it) => it.flatten().collect(),
-        Err(_) => Vec::new(),
-    };
+            Ok(it) => it.flatten().collect(),
+            Err(_) => Vec::new(),
+        };
     salida
 }
 
@@ -588,13 +587,13 @@ pub fn replicar(limite: usize) -> Result<Value, String> {
         let mut st = dst
             .prepare("SELECT id, hash FROM huella")
             .map_err(|e| format!("prepare huella: {e}"))?;
-        let hashes: Vec<(String, String)> = match st
-            .query_map([], |r| -> rusqlite::Result<(String, String)> {
+        let hashes: Vec<(String, String)> =
+            match st.query_map([], |r| -> rusqlite::Result<(String, String)> {
                 Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
             }) {
-            Ok(it) => it.flatten().collect(),
-            Err(e) => return Err(format!("query huella: {e}")),
-        };
+                Ok(it) => it.flatten().collect(),
+                Err(e) => return Err(format!("query huella: {e}")),
+            };
         hashes.into_iter().collect()
     };
 

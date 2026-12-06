@@ -18,10 +18,19 @@ use serde_json::json;
 
 #[test]
 fn the_model_is_read_from_the_json_body() {
-    assert_eq!(shim::modelo_de(r#"{"model":"gemini-2.5-pro"}"#).as_deref(), Some("gemini-2.5-pro"));
+    assert_eq!(
+        shim::modelo_de(r#"{"model":"gemini-2.5-pro"}"#).as_deref(),
+        Some("gemini-2.5-pro")
+    );
     assert_eq!(shim::modelo_de(r#"{"modelId":"x"}"#).as_deref(), Some("x"));
-    assert_eq!(shim::modelo_de(r#"{"chat_model_name":"y"}"#).as_deref(), Some("y"));
-    assert_eq!(shim::modelo_de(r#"{"modelVersion":"z"}"#).as_deref(), Some("z"));
+    assert_eq!(
+        shim::modelo_de(r#"{"chat_model_name":"y"}"#).as_deref(),
+        Some("y")
+    );
+    assert_eq!(
+        shim::modelo_de(r#"{"modelVersion":"z"}"#).as_deref(),
+        Some("z")
+    );
 }
 
 #[test]
@@ -94,12 +103,7 @@ fn the_condition_that_is_always_true_always_matches() {
 
 #[test]
 fn the_action_that_passes_everything_returns_the_answer_as_it_is() {
-    let (status, cuerpo) = shim::aplicar(
-        &shim::Accion::Pasar,
-        "/x",
-        "",
-        r#"{"answer":42}"#,
-    );
+    let (status, cuerpo) = shim::aplicar(&shim::Accion::Pasar, "/x", "", r#"{"answer":42}"#);
     assert_eq!(status, 200);
     assert_eq!(cuerpo, r#"{"answer":42}"#);
 }
@@ -151,7 +155,10 @@ fn the_action_that_injects_writes_the_value_in_the_path() {
     assert_eq!(status, 200);
     let v: serde_json::Value = serde_json::from_str(&cuerpo).expect("the body must be JSON");
     // The numeric segments of the path are OBJECT KEYS, not array indexes.
-    assert_eq!(v["candidates"]["0"]["content"]["parts"]["0"]["text"], "hola");
+    assert_eq!(
+        v["candidates"]["0"]["content"]["parts"]["0"]["text"],
+        "hola"
+    );
 }
 
 #[test]
@@ -323,7 +330,10 @@ fn the_dialect_depends_on_the_method_for_the_catalog_of_the_account() {
     // MEASURED (2026-11-26): ":fetchAvailableModels" arrives by POST and
     // its answer is a protojson of Google (a MAP). The shim served the
     // local list (an ARRAY) and the LS failed to parse it EVERY 60 s.
-    assert_eq!(shim::dialecto_de("/v1internal:fetchAvailableModels"), Some(shim::Dialecto::Catalogo));
+    assert_eq!(
+        shim::dialecto_de("/v1internal:fetchAvailableModels"),
+        Some(shim::Dialecto::Catalogo)
+    );
     // By POST it is NOT served: it goes to Google as it is.
     assert_eq!(
         shim::dialecto_de_segun_metodo("POST", "/v1internal:fetchAvailableModels"),
@@ -366,16 +376,24 @@ fn the_bare_internal_route_is_not_resolved_locally() {
     // backend is the behavior of reference.
     assert!(!shim::es_ruta_resoluble_local("/v1internal/"));
     assert!(!shim::es_ruta_resoluble_local("/v1internal"));
-    assert!(!shim::es_ruta_resoluble_local("/v1internal:generateContent"));
+    assert!(!shim::es_ruta_resoluble_local(
+        "/v1internal:generateContent"
+    ));
 }
 
 #[test]
 fn the_prefix_of_the_proxy_is_removed() {
-    assert_eq!(shim::normalizar_ruta_proxy("/proxy/v1internal:generateContent"), "/v1internal:generateContent");
+    assert_eq!(
+        shim::normalizar_ruta_proxy("/proxy/v1internal:generateContent"),
+        "/v1internal:generateContent"
+    );
     assert_eq!(shim::normalizar_ruta_proxy("/proxy"), "/");
     // A path that only starts like the prefix is NOT touched.
     assert_eq!(shim::normalizar_ruta_proxy("/proxyfoo"), "/proxyfoo");
-    assert_eq!(shim::normalizar_ruta_proxy("/v1internal:x"), "/v1internal:x");
+    assert_eq!(
+        shim::normalizar_ruta_proxy("/v1internal:x"),
+        "/v1internal:x"
+    );
 }
 
 #[test]
@@ -383,8 +401,14 @@ fn the_variants_of_a_route_are_the_ones_that_may_exist() {
     // MEASURED (2026-11-25): the backend uses TWO POINTS and the LS uses a
     // slash: the shim tries the variants instead of guessing.
     let v = shim::variantes_de_ruta("/v1internal/loadCodeAssist");
-    assert!(v.contains(&"/v1internal:loadCodeAssist".to_string()), "{v:?}");
-    assert!(v.contains(&"/v1internal/loadCodeAssist".to_string()), "{v:?}");
+    assert!(
+        v.contains(&"/v1internal:loadCodeAssist".to_string()),
+        "{v:?}"
+    );
+    assert!(
+        v.contains(&"/v1internal/loadCodeAssist".to_string()),
+        "{v:?}"
+    );
     // And there are no duplicates.
     let mut copia = v.clone();
     copia.sort();
@@ -414,7 +438,10 @@ fn the_upstream_is_the_one_that_is_configured() {
 #[test]
 fn the_constants_of_the_shim_are_the_measured_ones() {
     assert_eq!(shim::MODELO_CANONICO, "megadaemon");
-    assert_eq!(shim::BACKEND_REAL, "https://daily-cloudcode-pa.googleapis.com");
+    assert_eq!(
+        shim::BACKEND_REAL,
+        "https://daily-cloudcode-pa.googleapis.com"
+    );
     assert_eq!(shim::PREFIJOS_PROXY, &["/v1internal", "/v1beta", "/proxy"]);
 }
 
@@ -443,9 +470,10 @@ fn the_rules_and_the_answers_are_serializable() {
 #[test]
 fn a_rule_that_is_not_active_is_the_default_of_the_reader() {
     // MEASURED: a rule written without the field must not be applied.
-    let regla: shim::Regla =
-        serde_json::from_str(r#"{"id":"r","cuando":{"tipo":"siempre"},"hacer":{"accion":"pasar"}}"#)
-            .expect("the rule must be read");
+    let regla: shim::Regla = serde_json::from_str(
+        r#"{"id":"r","cuando":{"tipo":"siempre"},"hacer":{"accion":"pasar"}}"#,
+    )
+    .expect("the rule must be read");
     // Without the field the rule is ACTIVE (the default of the reader) and
     // it has never been applied.
     assert!(regla.activa, "without the field the rule is active");

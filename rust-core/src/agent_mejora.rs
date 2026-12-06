@@ -109,7 +109,8 @@ pub fn analizar() -> Aprendizaje {
         .filter(|(_, (_, f))| *f > 0)
         .map(|(k, (_, f))| (k.clone(), *f))
         .collect();
-    a.kinds_con_fallo.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+    a.kinds_con_fallo
+        .sort_by_key(|(_, n)| std::cmp::Reverse(*n));
     a
 }
 

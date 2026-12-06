@@ -961,7 +961,10 @@ fn chunk_size() -> usize {
 
 /// From this size the upload of the vault to Drive is resumable (the knob).
 fn resumable_threshold() -> u64 {
-    crate::effective_config::u64_de("backups.vault_resumable_threshold", DRIVE_RESUMABLE_THRESHOLD)
+    crate::effective_config::u64_de(
+        "backups.vault_resumable_threshold",
+        DRIVE_RESUMABLE_THRESHOLD,
+    )
 }
 
 /// Igual que [`seal`] pero con un número de iteraciones de PBKDF2 explícito

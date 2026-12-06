@@ -196,8 +196,7 @@ pub fn http_request(
 ) -> Result<String, String> {
     // MEASURED (2026-12-04): the connect timeout of the transport
     // was a constant; now the knob decides.
-    let conexion =
-        crate::effective_config::u64_de("cola.automation_http_conexion_s", 6).max(1);
+    let conexion = crate::effective_config::u64_de("cola.automation_http_conexion_s", 6).max(1);
     let cfg = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_millis(timeout_ms.max(1_000))))
         .timeout_connect(Some(Duration::from_secs(conexion)))
@@ -631,7 +630,11 @@ pub fn apply_energy_action(a: &EnergyAction) -> Result<String, String> {
                         as usize;
                 Err(format!(
                     "cmd notification: {}",
-                    r.stderr.trim().chars().take(max_caracteres).collect::<String>()
+                    r.stderr
+                        .trim()
+                        .chars()
+                        .take(max_caracteres)
+                        .collect::<String>()
                 ))
             }
         }
@@ -750,8 +753,16 @@ pub fn send_sms(to: &str, body: &str) -> Result<String, String> {
     Err(format!(
         "no se pudo enviar el SMS a {}: isms={} / SENDTO={}",
         to,
-        r.stderr.trim().chars().take(max_caracteres).collect::<String>(),
-        r2.stderr.trim().chars().take(max_caracteres).collect::<String>()
+        r.stderr
+            .trim()
+            .chars()
+            .take(max_caracteres)
+            .collect::<String>(),
+        r2.stderr
+            .trim()
+            .chars()
+            .take(max_caracteres)
+            .collect::<String>()
     ))
 }
 
@@ -943,7 +954,9 @@ pub fn cron_add(job_json: &Value) -> Result<Value, String> {
         let max_bytes =
             crate::effective_config::u64_de("cola.automation_fecha_max_bytes", 128) as usize;
         st.tz_offset_min = crate::cron::parse_tz_offset(
-            android::root_exec("date +%z", timeout_ms, max_bytes).stdout.trim(),
+            android::root_exec("date +%z", timeout_ms, max_bytes)
+                .stdout
+                .trim(),
         )
         .unwrap_or(0);
     }

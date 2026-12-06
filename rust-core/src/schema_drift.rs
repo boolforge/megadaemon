@@ -115,11 +115,7 @@ pub fn drift(expected: &[SchemaObject], actual: &[SchemaObject]) -> Vec<String> 
 fn compare_table(expected: &SchemaObject, real: &SchemaObject) -> Vec<String> {
     let mut problems: Vec<String> = Vec::new();
     for column in &expected.columns {
-        if !real
-            .columns
-            .iter()
-            .any(|c| c.eq_ignore_ascii_case(column))
-        {
+        if !real.columns.iter().any(|c| c.eq_ignore_ascii_case(column)) {
             problems.push(format!(
                 "the table {} is missing the column {column}",
                 expected.name
@@ -260,10 +256,7 @@ impl std::error::Error for PinnedError {}
 /// The history is a list of `(version, fingerprint)` in order. It is also
 /// checked that the versions go up one by one: a history with a jump means
 /// that somebody skipped a migration.
-pub fn check_pinned(
-    current_fingerprint: &str,
-    history: &[(i64, &str)],
-) -> Result<(), PinnedError> {
+pub fn check_pinned(current_fingerprint: &str, history: &[(i64, &str)]) -> Result<(), PinnedError> {
     let Some(&(version, pinned)) = history.last() else {
         return Err(PinnedError::EmptyHistory);
     };
@@ -397,11 +390,7 @@ mod tests {
         }
     }
 
-    fn table(
-        name: &str,
-        columns: &[&str],
-        definitions: Vec<ColumnDefinition>,
-    ) -> SchemaObject {
+    fn table(name: &str, columns: &[&str], definitions: Vec<ColumnDefinition>) -> SchemaObject {
         SchemaObject {
             class: "table".to_owned(),
             name: name.to_owned(),
@@ -570,7 +559,10 @@ mod tests {
             PinnedError::FingerprintChanged { version: 1, .. }
         ));
         let text = error.to_string();
-        assert!(text.contains("Append a line at the end of the history"), "{text}");
+        assert!(
+            text.contains("Append a line at the end of the history"),
+            "{text}"
+        );
     }
 
     #[test]

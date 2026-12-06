@@ -83,7 +83,10 @@ fn token_candidates(explicit: Option<&str>) -> Vec<PathBuf> {
     let mut v = vec![token_path(explicit)];
     // MEASURED (2026-12-04): the legacy file of the token was a constant;
     // now the configuration decides where the legacy copy is looked for.
-    let leg = PathBuf::from(crate::effective_config::string_de("tunel.duckdns_token_file", DEFAULT_TOKEN_FILE,));
+    let leg = PathBuf::from(crate::effective_config::string_de(
+        "tunel.duckdns_token_file",
+        DEFAULT_TOKEN_FILE,
+    ));
     if !v.contains(&leg) {
         v.push(leg);
     }
@@ -112,7 +115,8 @@ pub fn read_token(path: &Path) -> Option<String> {
         // MEASURED (2026-12-04): the ceiling of the bits of the group and
         // of the others was the constant 0; now the configuration decides
         // how wide a credential file may be.
-        let maximo = (crate::effective_config::u64_de("seguridad.permisos_grupo_otros_max", 0) & 0o077) as u32;
+        let maximo = (crate::effective_config::u64_de("seguridad.permisos_grupo_otros_max", 0)
+            & 0o077) as u32;
         if mode & 0o077 > maximo {
             return None;
         }
@@ -178,18 +182,21 @@ pub fn update_url(domain: &str, token: &str, ip: &str) -> String {
 /// Descubre la IP pública. Usa un servicio de eco; si falla, devuelve `None`.
 pub fn public_ip() -> Option<String> {
     let agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(
-            crate::effective_config::u64_de("tunel.duckdns_timeout_s", HTTP_TIMEOUT),
-        )))
-        .timeout_connect(Some(Duration::from_secs(
-            crate::effective_config::u64_de("tunel.duckdns_connect_s", 4),
-        )))
+        .timeout_global(Some(Duration::from_secs(crate::effective_config::u64_de(
+            "tunel.duckdns_timeout_s",
+            HTTP_TIMEOUT,
+        ))))
+        .timeout_connect(Some(Duration::from_secs(crate::effective_config::u64_de(
+            "tunel.duckdns_connect_s",
+            4,
+        ))))
         .http_status_as_error(false)
         .build();
     let agent = ureq::Agent::new_with_config(agent);
     // MEASURED (2026-12-04): the service that tells the public IP was a
     // constant; now the configuration decides which one is asked.
-    let servicio = crate::effective_config::string_de("tunel.duckdns_ip_service", "https://api.ipify.org",);
+    let servicio =
+        crate::effective_config::string_de("tunel.duckdns_ip_service", "https://api.ipify.org");
     let r = agent
         .get(&servicio)
         .header("User-Agent", "MegaDaemon-duckdns")
@@ -231,12 +238,14 @@ pub fn update_once(domain: &str, token: &str, ip: &str, state_file: Option<&str>
 
     let url = update_url(domain, token, ip);
     let agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(
-            crate::effective_config::u64_de("tunel.duckdns_timeout_s", HTTP_TIMEOUT),
-        )))
-        .timeout_connect(Some(Duration::from_secs(
-            crate::effective_config::u64_de("tunel.duckdns_connect_s", 4),
-        )))
+        .timeout_global(Some(Duration::from_secs(crate::effective_config::u64_de(
+            "tunel.duckdns_timeout_s",
+            HTTP_TIMEOUT,
+        ))))
+        .timeout_connect(Some(Duration::from_secs(crate::effective_config::u64_de(
+            "tunel.duckdns_connect_s",
+            4,
+        ))))
         .http_status_as_error(false)
         .build();
     let agent = ureq::Agent::new_with_config(agent);

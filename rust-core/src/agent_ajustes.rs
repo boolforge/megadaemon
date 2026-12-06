@@ -121,7 +121,9 @@ fn worse_margin() -> f64 {
 /// The window of failures that the engine looks at, in seconds
 /// (`tuning.window_min`).
 fn window_s() -> u64 {
-    crate::effective_config::u64_de("tuning.window_min", 60).max(1).saturating_mul(60)
+    crate::effective_config::u64_de("tuning.window_min", 60)
+        .max(1)
+        .saturating_mul(60)
 }
 
 /// The minimum number of finished tasks to evaluate a batch
@@ -462,7 +464,8 @@ fn propose(p: &mut Plan, inp: &Inputs, c: Change) {
         return;
     }
     if vetoed(&inp.state, key) {
-        p.skipped.push(json!({"key": key, "reason": "the key is vetoed"}));
+        p.skipped
+            .push(json!({"key": key, "reason": "the key is vetoed"}));
         return;
     }
     if in_cooldown(&inp.state, key) {
@@ -508,7 +511,9 @@ pub fn build_plan(inp: &Inputs, lim: &Limits) -> Plan {
     }
 
     // 1) The timeout of the provider.
-    let timeout_floor = inp.factory["proveedores"]["timeout_s"].as_u64().unwrap_or(45);
+    let timeout_floor = inp.factory["proveedores"]["timeout_s"]
+        .as_u64()
+        .unwrap_or(45);
     if timeouts >= lim.min_failures {
         match step_up(inp.timeout_now, lim.timeout_max, lim.step_pct) {
             Some(next) => propose(
@@ -556,7 +561,9 @@ pub fn build_plan(inp: &Inputs, lim: &Limits) -> Plan {
 
     // 2) The retries of the provider (only what is retried: transport, 5xx
     //    and timeouts).
-    let retries_floor = inp.factory["proveedores"]["reintentos"].as_u64().unwrap_or(2);
+    let retries_floor = inp.factory["proveedores"]["reintentos"]
+        .as_u64()
+        .unwrap_or(2);
     let timeout_at_top = timeouts >= lim.min_failures && inp.timeout_now >= lim.timeout_max;
     if networks >= lim.min_failures || timeout_at_top {
         let why = if networks >= lim.min_failures {
@@ -771,7 +778,9 @@ pub fn restore_plan(
         if key.is_empty() {
             continue;
         }
-        target.entry(key.clone()).or_insert_with(|| e["from"].clone());
+        target
+            .entry(key.clone())
+            .or_insert_with(|| e["from"].clone());
         last_to.insert(key, e["to"].clone());
     }
     let mut out: BTreeMap<String, Value> = BTreeMap::new();
@@ -824,12 +833,7 @@ fn restore(state: &mut Value, entries: &[Value], ts: u64, by: &str, reason: &str
                     for (k, v) in &target {
                         let from = current.get(k).cloned().unwrap_or(Value::Null);
                         restored.push(json!({"key": k, "from": from, "to": v}));
-                        crate::webui::anotar_cambio(
-                            k,
-                            &format!("{} -> {}", from, v),
-                            reason,
-                            by,
-                        );
+                        crate::webui::anotar_cambio(k, &format!("{} -> {}", from, v), reason, by);
                         veto(state, k, ts, reason);
                     }
                     mark_reverted(state, entries, ts, by);
@@ -1279,7 +1283,10 @@ mod tests {
         inp.timeout_now = 180;
         let p = build_plan(&inp, &limits());
         assert!(p.proposals.iter().all(|x| x.key != "proveedores.timeout_s"));
-        assert!(p.proposals.iter().any(|x| x.key == "proveedores.reintentos"));
+        assert!(p
+            .proposals
+            .iter()
+            .any(|x| x.key == "proveedores.reintentos"));
         assert_eq!(p.patterns.len(), p.proposals.len());
     }
 
@@ -1302,7 +1309,10 @@ mod tests {
         inp.max_attempts_now = 1;
         let p = build_plan(&inp, &limits());
         assert!(p.proposals.iter().all(|x| x.key != "cola.max_attempts"));
-        assert!(p.skipped.iter().any(|s| s["key"] == json!("cola.max_attempts")));
+        assert!(p
+            .skipped
+            .iter()
+            .any(|s| s["key"] == json!("cola.max_attempts")));
     }
 
     #[test]

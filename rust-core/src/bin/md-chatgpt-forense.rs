@@ -114,7 +114,10 @@ fn main() -> ExitCode {
     };
 
     if json_out {
-        println!("{}", serde_json::to_string_pretty(&valor).unwrap_or_default());
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&valor).unwrap_or_default()
+        );
     } else {
         print_texto(&valor, &cmd);
     }
@@ -149,10 +152,7 @@ fn print_texto(valor: &Value, cmd: &str) {
             );
             println!(
                 "  nuevos={} reutilizados={} bytes={} elapsed={} ms",
-                valor["archived"],
-                valor["reused"],
-                valor["raw_bytes"],
-                valor["elapsed_ms"]
+                valor["archived"], valor["reused"], valor["raw_bytes"], valor["elapsed_ms"]
             );
             if let Some(errs) = valor["errors"].as_array() {
                 for e in errs {
@@ -174,7 +174,7 @@ fn print_texto(valor: &Value, cmd: &str) {
                         b["id"], b["file"], b["expected"], b["got"]
                     );
                 }
-                }
+            }
         }
         "index" => {
             println!(
@@ -187,10 +187,7 @@ fn print_texto(valor: &Value, cmd: &str) {
             if texto.is_empty() {
                 println!(
                     "archivo: {} conversacion/es, {} nodo/s, {} rama/s, {} adjunto/s",
-                    valor["conversations"],
-                    valor["nodes"],
-                    valor["branches"],
-                    valor["attachments"]
+                    valor["conversations"], valor["nodes"], valor["branches"], valor["attachments"]
                 );
             } else {
                 print!("{}", texto);
@@ -204,7 +201,10 @@ fn print_texto(valor: &Value, cmd: &str) {
             println!("  diario: {}", valor["journal"]);
         }
         _ => {
-            println!("{}", serde_json::to_string_pretty(valor).unwrap_or_default());
+            println!(
+                "{}",
+                serde_json::to_string_pretty(valor).unwrap_or_default()
+            );
         }
     }
 }

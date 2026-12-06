@@ -1550,7 +1550,8 @@ pub struct ExportOptions {
 
 /// The size of the chunk of the inventory (the knob decides it).
 fn inventory_chunk_size() -> usize {
-    crate::effective_config::u64_de("backups.inventory_chunk_bytes", INVENTORY_CHUNK_SIZE as u64) as usize
+    crate::effective_config::u64_de("backups.inventory_chunk_bytes", INVENTORY_CHUNK_SIZE as u64)
+        as usize
 }
 
 impl Default for ExportOptions {

@@ -763,13 +763,15 @@ fn resolve(profile: &PowerProfile, snap: &BatterySnapshot) -> Resolved {
         r.reasons.push(format!(
             "térmica: {:.1} °C >= {:.0} °C -> política restrictiva (Doze + \
              segundo plano restringido + wakelock <= 60 s)",
-            snap.temp_c, thermal_warn_c()
+            snap.temp_c,
+            thermal_warn_c()
         ));
         if snap.temp_c >= thermal_crit_c() {
             r.reasons.push(format!(
                 "temperatura crítica ({:.1} °C >= {:.0} °C): desconecta el cargador \
                  si puedes; el límite de carga se mantiene",
-                snap.temp_c, thermal_crit_c()
+                snap.temp_c,
+                thermal_crit_c()
             ));
         }
     }

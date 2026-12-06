@@ -171,7 +171,10 @@ pub fn source_cascade() -> String {
 
 /// The trajectory type of a conversation of the user.
 pub fn trajectory_mainline() -> String {
-    crate::effective_config::string_de("protocolos.agy_trajectory_mainline", TRAJECTORY_USER_MAINLINE)
+    crate::effective_config::string_de(
+        "protocolos.agy_trajectory_mainline",
+        TRAJECTORY_USER_MAINLINE,
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -835,8 +838,12 @@ impl AntigravityBridge {
             .read_to_string()
             .map_err(|e| BridgeError::Transport(format!("lectura del cuerpo: {e}")))?;
         if status != 200 {
-            let (code, message) = parse_connect_error(&text)
-                .unwrap_or_else(|| ("http_error".to_string(), text.chars().take(cuerpo_chars()).collect()));
+            let (code, message) = parse_connect_error(&text).unwrap_or_else(|| {
+                (
+                    "http_error".to_string(),
+                    text.chars().take(cuerpo_chars()).collect(),
+                )
+            });
             return Err(BridgeError::Http {
                 status,
                 code,
@@ -963,7 +970,11 @@ impl AntigravityBridge {
             .ok_or_else(|| {
                 BridgeError::Unexpected(format!(
                     "StartCascade sin cascadeId: {}",
-                    started.to_string().chars().take(error_chars()).collect::<String>()
+                    started
+                        .to_string()
+                        .chars()
+                        .take(error_chars())
+                        .collect::<String>()
                 ))
             })?
             .to_string();

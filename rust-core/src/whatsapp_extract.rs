@@ -44,7 +44,6 @@ const APPS: &[(&str, &str)] = &[
 /// with its messages of 2024 is useless.  The cap is now per chat.
 pub const NEWEST_PER_CHAT: usize = 200;
 
-
 // ─────────────────────────────────────────────────────────────────────────────
 // AES-256 (FIPS-197): only the encryption of one block, which is what the
 // keystream of CTR needs.  No new dependency: `ring` does not expose the raw
@@ -75,30 +74,30 @@ fn gmul(a: u8, b: u8) -> u8 {
 fn sbox() -> &'static [u8; 256] {
     static S: OnceLock<[u8; 256]> = OnceLock::new();
     S.get_or_init(|| {
-    let mut s = [0u8; 256];
-    for (i, slot) in s.iter_mut().enumerate() {
-        let mut inv = 0u8;
-        if i != 0 {
-            // a^254 is the inverse of a in GF(2^8) (Fermat).
-            inv = 1;
-            let mut base = i as u8;
-            let mut exp = 254u32;
-            while exp > 0 {
-                if exp & 1 == 1 {
-                    inv = gmul(inv, base);
+        let mut s = [0u8; 256];
+        for (i, slot) in s.iter_mut().enumerate() {
+            let mut inv = 0u8;
+            if i != 0 {
+                // a^254 is the inverse of a in GF(2^8) (Fermat).
+                inv = 1;
+                let mut base = i as u8;
+                let mut exp = 254u32;
+                while exp > 0 {
+                    if exp & 1 == 1 {
+                        inv = gmul(inv, base);
+                    }
+                    base = gmul(base, base);
+                    exp >>= 1;
                 }
-                base = gmul(base, base);
-                exp >>= 1;
             }
+            *slot = inv
+                ^ inv.rotate_left(1)
+                ^ inv.rotate_left(2)
+                ^ inv.rotate_left(3)
+                ^ inv.rotate_left(4)
+                ^ 0x63;
         }
-        *slot = inv
-            ^ inv.rotate_left(1)
-            ^ inv.rotate_left(2)
-            ^ inv.rotate_left(3)
-            ^ inv.rotate_left(4)
-            ^ 0x63;
-    }
-    s
+        s
     })
 }
 
@@ -154,18 +153,36 @@ impl Aes256 {
 
     /// The encryption of ONE block.
     pub fn bloque(&self, bloque: &[u8; 16]) -> [u8; 16] {
-    let s = sbox();
-    let w = &self.w;
-    let mut st = *bloque;
-    let add = |st: &mut [u8; 16], ronda: usize| {
-        for c in 0..4 {
-            for r in 0..4 {
-                st[c * 4 + r] ^= w[ronda * 4 + c][r];
+        let s = sbox();
+        let w = &self.w;
+        let mut st = *bloque;
+        let add = |st: &mut [u8; 16], ronda: usize| {
+            for c in 0..4 {
+                for r in 0..4 {
+                    st[c * 4 + r] ^= w[ronda * 4 + c][r];
+                }
             }
+        };
+        add(&mut st, 0);
+        for ronda in 1..14 {
+            for b in st.iter_mut() {
+                *b = s[*b as usize];
+            }
+            let prev = st;
+            for c in 0..4 {
+                for r in 0..4 {
+                    st[c * 4 + r] = prev[((c + r) % 4) * 4 + r];
+                }
+            }
+            for c in 0..4 {
+                let a = [st[c * 4], st[c * 4 + 1], st[c * 4 + 2], st[c * 4 + 3]];
+                st[c * 4] = gmul(a[0], 2) ^ gmul(a[1], 3) ^ a[2] ^ a[3];
+                st[c * 4 + 1] = a[0] ^ gmul(a[1], 2) ^ gmul(a[2], 3) ^ a[3];
+                st[c * 4 + 2] = a[0] ^ a[1] ^ gmul(a[2], 2) ^ gmul(a[3], 3);
+                st[c * 4 + 3] = gmul(a[0], 3) ^ a[1] ^ a[2] ^ gmul(a[3], 2);
+            }
+            add(&mut st, ronda);
         }
-    };
-    add(&mut st, 0);
-    for ronda in 1..14 {
         for b in st.iter_mut() {
             *b = s[*b as usize];
         }
@@ -175,26 +192,8 @@ impl Aes256 {
                 st[c * 4 + r] = prev[((c + r) % 4) * 4 + r];
             }
         }
-        for c in 0..4 {
-            let a = [st[c * 4], st[c * 4 + 1], st[c * 4 + 2], st[c * 4 + 3]];
-            st[c * 4] = gmul(a[0], 2) ^ gmul(a[1], 3) ^ a[2] ^ a[3];
-            st[c * 4 + 1] = a[0] ^ gmul(a[1], 2) ^ gmul(a[2], 3) ^ a[3];
-            st[c * 4 + 2] = a[0] ^ a[1] ^ gmul(a[2], 2) ^ gmul(a[3], 3);
-            st[c * 4 + 3] = gmul(a[0], 3) ^ a[1] ^ a[2] ^ gmul(a[3], 2);
-        }
-        add(&mut st, ronda);
-    }
-    for b in st.iter_mut() {
-        *b = s[*b as usize];
-    }
-    let prev = st;
-    for c in 0..4 {
-        for r in 0..4 {
-            st[c * 4 + r] = prev[((c + r) % 4) * 4 + r];
-        }
-    }
-    add(&mut st, 14);
-    st
+        add(&mut st, 14);
+        st
     }
 }
 
@@ -446,7 +445,10 @@ fn app_estado(servicio: &str, paquete: &str) -> Value {
         }
     }
     // The encrypted copies (the local backups of the media directory).
-    let dir_media = format!("/storage/emulated/0/Android/media/{}/WhatsApp/Databases", paquete);
+    let dir_media = format!(
+        "/storage/emulated/0/Android/media/{}/WhatsApp/Databases",
+        paquete
+    );
     let mut crypt: Vec<Value> = Vec::new();
     if let Ok(entradas) = std::fs::read_dir(&dir_media) {
         for e in entradas.flatten() {
@@ -465,10 +467,7 @@ fn app_estado(servicio: &str, paquete: &str) -> Value {
 
 /// What the device has: the state of the extraction (no secrets).
 pub fn estado() -> Value {
-    let apps: Vec<Value> = APPS
-        .iter()
-        .map(|(s, p)| app_estado(s, p))
-        .collect();
+    let apps: Vec<Value> = APPS.iter().map(|(s, p)| app_estado(s, p)).collect();
     let cursor = leer_cursor();
     json!({
         "ok": true,
@@ -498,8 +497,10 @@ pub fn descifrar_fichero(
     destino: &Path,
     layout: &Layout,
 ) -> Result<u64, String> {
-    let mut entrada = std::fs::File::open(origen).map_err(|e| format!("{}: {}", origen.display(), e))?;
-    let mut salida = std::fs::File::create(destino).map_err(|e| format!("{}: {}", destino.display(), e))?;
+    let mut entrada =
+        std::fs::File::open(origen).map_err(|e| format!("{}: {}", origen.display(), e))?;
+    let mut salida =
+        std::fs::File::create(destino).map_err(|e| format!("{}: {}", destino.display(), e))?;
     let mut head = vec![0u8; layout.cabecera + 4096];
     let leido = entrada
         .read(&mut head)
@@ -615,10 +616,13 @@ pub fn descubrir_esquema(conn: &rusqlite::Connection) -> Result<Esquema, String>
         .ok_or("the table of messages has no identifier column")?;
     let chat = primera(&cols, &["chat_row_id", "key_remote_jid", "chat_id"])
         .ok_or("the table of messages has no chat column")?;
-    let from_me = primera(&cols, &["from_me", "key_from_me"])
-        .unwrap_or_else(|| "from_me".to_string());
-    let ts = primera(&cols, &["timestamp", "message_timestamp", "received_timestamp"])
-        .ok_or("the table of messages has no timestamp column")?;
+    let from_me =
+        primera(&cols, &["from_me", "key_from_me"]).unwrap_or_else(|| "from_me".to_string());
+    let ts = primera(
+        &cols,
+        &["timestamp", "message_timestamp", "received_timestamp"],
+    )
+    .ok_or("the table of messages has no timestamp column")?;
     let texto = primera(&cols, &["text_data", "text", "body"])
         .ok_or("the table of messages has no text column")?;
     let tabla_chat = ["chat", "chats"]
@@ -732,7 +736,10 @@ pub fn leer_conversaciones(
                 ))
             }) {
                 for f in filas.flatten() {
-                    chats.insert(f.0.to_string(), (f.1, f.2.map(|x| x.to_string()).unwrap_or_default()));
+                    chats.insert(
+                        f.0.to_string(),
+                        (f.1, f.2.map(|x| x.to_string()).unwrap_or_default()),
+                    );
                 }
             }
         }
@@ -760,9 +767,9 @@ pub fn leer_conversaciones(
     let mut lid_nombres: BTreeMap<String, String> = BTreeMap::new();
     if !esquema.tabla_jid.is_empty() {
         if let Ok(mut stmt) = conn.prepare("SELECT lid_row_id, jid_row_id FROM jid_map") {
-            if let Ok(filas) = stmt.query_map([], |row| {
-                Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?))
-            }) {
+            if let Ok(filas) =
+                stmt.query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)))
+            {
                 for (lid_id, jid_id) in filas.flatten() {
                     let lid = jids.get(&lid_id.to_string()).cloned().unwrap_or_default();
                     let tel = jids.get(&jid_id.to_string()).cloned().unwrap_or_default();
@@ -772,7 +779,8 @@ pub fn leer_conversaciones(
                 }
             }
         }
-        if let Ok(mut stmt) = conn.prepare("SELECT lid_row_id, display_name FROM lid_display_name") {
+        if let Ok(mut stmt) = conn.prepare("SELECT lid_row_id, display_name FROM lid_display_name")
+        {
             if let Ok(filas) = stmt.query_map([], |row| {
                 Ok((row.get::<_, i64>(0)?, row.get::<_, Option<String>>(1)?))
             }) {
@@ -1001,11 +1009,7 @@ fn fusionar(nuevas: Vec<Value>) -> usize {
 /// chat is 1.6 GB and the phone has 31 GB free): the attachments that do
 /// not fit are still attached to their message and the route serves them
 /// from the device.
-fn adjunta_media(
-    conn: &rusqlite::Connection,
-    paquete: &str,
-    convs: &mut [Value],
-) -> Value {
+fn adjunta_media(conn: &rusqlite::Connection, paquete: &str, convs: &mut [Value]) -> Value {
     let Some(esquema_media) = crate::whatsapp_media::descubrir_esquema_media(conn) else {
         return json!({
             "ok": false,
@@ -1066,8 +1070,7 @@ fn adjunta_media(
                     &mid,
                 ) {
                     Ok(v) => {
-                        presupuesto =
-                            presupuesto.saturating_sub(v["bytes"].as_u64().unwrap_or(0));
+                        presupuesto = presupuesto.saturating_sub(v["bytes"].as_u64().unwrap_or(0));
                         copias += 1;
                         adjuntos.push(v);
                     }
@@ -1157,8 +1160,10 @@ pub fn extraer(max_mensajes: usize) -> Value {
         }
         if ruta.as_os_str().is_empty() {
             // The encrypted copy: the newest one of the media directory.
-            let dir_media =
-                format!("/storage/emulated/0/Android/media/{}/WhatsApp/Databases", paquete);
+            let dir_media = format!(
+                "/storage/emulated/0/Android/media/{}/WhatsApp/Databases",
+                paquete
+            );
             let mut candidatas: Vec<(u64, PathBuf)> = Vec::new();
             if let Ok(entradas) = std::fs::read_dir(&dir_media) {
                 for e in entradas.flatten() {
@@ -1181,7 +1186,9 @@ pub fn extraer(max_mensajes: usize) -> Value {
             let clave = match std::fs::read(format!("{}/files/key", base)) {
                 Ok(k) => k,
                 Err(e) => {
-                    informe.push(json!({"service": servicio, "ok": false, "error": format!("key: {}", e)}));
+                    informe.push(
+                        json!({"service": servicio, "ok": false, "error": format!("key: {}", e)}),
+                    );
                     continue;
                 }
             };
@@ -1228,7 +1235,9 @@ pub fn extraer(max_mensajes: usize) -> Value {
         ) {
             Ok(c) => c,
             Err(e) => {
-                informe.push(json!({"service": servicio, "ok": false, "error": format!("open: {}", e)}));
+                informe.push(
+                    json!({"service": servicio, "ok": false, "error": format!("open: {}", e)}),
+                );
                 continue;
             }
         };
@@ -1318,7 +1327,10 @@ mod tests {
             0x8e, 0xa2, 0xb7, 0xca, 0x51, 0x67, 0x45, 0xbf, 0xea, 0xfc, 0x49, 0x90, 0x4b, 0x49,
             0x60, 0x89,
         ];
-        assert_eq!(cipher, esperado, "AES-256 does not match the vector of FIPS-197");
+        assert_eq!(
+            cipher, esperado,
+            "AES-256 does not match the vector of FIPS-197"
+        );
     }
 
     #[test]
@@ -1383,9 +1395,11 @@ mod tests {
             )
             .unwrap();
         }
-        let conn =
-            rusqlite::Connection::open_with_flags(&ruta, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
-                .unwrap();
+        let conn = rusqlite::Connection::open_with_flags(
+            &ruta,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )
+        .unwrap();
         let esquema = descubrir_esquema(&conn).unwrap();
         let (convs, _) = leer_conversaciones(&conn, &esquema, 0, 100).unwrap();
         assert_eq!(convs.len(), 2);
@@ -1427,9 +1441,11 @@ mod tests {
             )
             .unwrap();
         }
-        let conn =
-            rusqlite::Connection::open_with_flags(&ruta, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
-                .unwrap();
+        let conn = rusqlite::Connection::open_with_flags(
+            &ruta,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )
+        .unwrap();
         let esquema = descubrir_esquema(&conn).unwrap();
         assert_eq!(esquema.tabla, "messages");
         assert_eq!(esquema.chat, "chat_row_id");

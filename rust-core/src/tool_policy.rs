@@ -106,12 +106,20 @@ pub fn classify_tool(tool_name: &str, args: &Value) -> CapabilityClass {
 pub fn classify_mcp_tool(tool_name: &str, args: &Value) -> CapabilityClass {
     match tool_name {
         "capabilities" | "system_overview" | "repo_updates" => CapabilityClass::ReadOnly,
-        "git_ops" => match args.get("action").and_then(Value::as_str).unwrap_or("status") {
+        "git_ops" => match args
+            .get("action")
+            .and_then(Value::as_str)
+            .unwrap_or("status")
+        {
             "status" | "identity" | "diff" | "log" => CapabilityClass::ReadOnly,
             "commit_push" => CapabilityClass::ProcessExec,
             _ => CapabilityClass::ProcessExec,
         },
-        "github" => match args.get("action").and_then(Value::as_str).unwrap_or("repos") {
+        "github" => match args
+            .get("action")
+            .and_then(Value::as_str)
+            .unwrap_or("repos")
+        {
             "repos" | "issues" | "prs" | "bridge" => CapabilityClass::ReadOnly,
             "publish" => CapabilityClass::Network,
             _ => CapabilityClass::ProcessExec,
@@ -400,10 +408,22 @@ mod tests {
 
     #[test]
     fn git_and_github_actions_have_action_specific_capabilities() {
-        assert_eq!(classify_mcp_tool("git_ops", &json!({"action":"status"})), CapabilityClass::ReadOnly);
-        assert_eq!(classify_mcp_tool("git_ops", &json!({"action":"commit_push"})), CapabilityClass::ProcessExec);
-        assert_eq!(classify_mcp_tool("github", &json!({"action":"prs"})), CapabilityClass::ReadOnly);
-        assert_eq!(classify_mcp_tool("github", &json!({"action":"publish"})), CapabilityClass::Network);
+        assert_eq!(
+            classify_mcp_tool("git_ops", &json!({"action":"status"})),
+            CapabilityClass::ReadOnly
+        );
+        assert_eq!(
+            classify_mcp_tool("git_ops", &json!({"action":"commit_push"})),
+            CapabilityClass::ProcessExec
+        );
+        assert_eq!(
+            classify_mcp_tool("github", &json!({"action":"prs"})),
+            CapabilityClass::ReadOnly
+        );
+        assert_eq!(
+            classify_mcp_tool("github", &json!({"action":"publish"})),
+            CapabilityClass::Network
+        );
     }
 
     #[test]

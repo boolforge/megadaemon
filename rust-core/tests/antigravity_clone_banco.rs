@@ -133,7 +133,10 @@ fn the_global_state_joins_the_three_parts() {
     let e = cl::estado();
     // The clone and the runtime are read as they are.
     assert_eq!(e.clon.existe, cl::estado_clon().existe);
-    assert_eq!(e.runtime.tiene_megadaemon, cl::estado_runtime().tiene_megadaemon);
+    assert_eq!(
+        e.runtime.tiene_megadaemon,
+        cl::estado_runtime().tiene_megadaemon
+    );
     // Without an expected commit there is nothing to compare with.
     assert_eq!(e.commit_esperado, None);
     assert!(!e.desfasado, "without an expected commit there is no drift");

@@ -2089,8 +2089,6 @@ pub struct DecodeAudit {
     pub veredicto: String,
 }
 
-
-
 /// Audita la decodificación de uno o varios DEX.
 ///
 /// Es el **autotest** del motor: si alguien toca las tablas de opcodes (o si

@@ -198,9 +198,7 @@ pub fn perfil() -> Value {
 /// What the agent learned about how a command was installed here.
 pub fn recordar(comando: &str) -> Option<Value> {
     let v = leer_fichero();
-    v.get("instalados")
-        .and_then(|m| m.get(comando))
-        .cloned()
+    v.get("instalados").and_then(|m| m.get(comando)).cloned()
 }
 
 /// Learns an install that WORKED: the next time it goes straight to it.
@@ -232,7 +230,6 @@ pub fn resumen() -> Value {
         "ruta": ruta().to_string_lossy(),
     })
 }
-
 
 // ========================================================================= //
 // Installing: the learned mapping first, then the managers of this device
@@ -294,8 +291,7 @@ fn comando_buscar(gestor: &str, paquete: &str) -> Option<String> {
     let paquetes = crate::effective_config::u64_de("agente.entorno_busqueda_paquetes", 20);
     let versiones = crate::effective_config::u64_de("agente.entorno_busqueda_versiones", 5);
     let npm = crate::effective_config::u64_de("agente.entorno_busqueda_npm", 3);
-    let cargo_limite =
-        crate::effective_config::u64_de("agente.entorno_busqueda_cargo_limite", 5);
+    let cargo_limite = crate::effective_config::u64_de("agente.entorno_busqueda_cargo_limite", 5);
     let cargo_cabecera =
         crate::effective_config::u64_de("agente.entorno_busqueda_cargo_cabecera", 10);
     Some(match gestor {
@@ -543,7 +539,11 @@ pub fn instalar(comando: &str) -> Value {
         }
     }
     // 3) Arch without an AUR helper: the AUR by hand.
-    if !instalado && (distribucion() == "arch" || existe("pacman")) && existe("git") && existe("makepkg") {
+    if !instalado
+        && (distribucion() == "arch" || existe("pacman"))
+        && existe("git")
+        && existe("makepkg")
+    {
         let paquete = paquete_para(limpio, "arch");
         let cmd = aur_a_mano(&paquete);
         // MEASURED (2026-12-04): the timeout of the AUR build was a
@@ -611,4 +611,3 @@ pub fn instalar_varios(nombres: &[String]) -> Value {
         "perfil": resumen(),
     })
 }
-

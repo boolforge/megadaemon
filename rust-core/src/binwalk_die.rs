@@ -448,7 +448,10 @@ fn parse_elf(data: &[u8], rep: &mut DieBinwalkReport) {
 
             let name = if strtab_off > 0 && strtab_off + sh_name < data.len() {
                 let s = &data[strtab_off + sh_name..];
-                let nul = s.iter().position(|&b| b == 0).unwrap_or(s.len().min(max_section_name()));
+                let nul = s
+                    .iter()
+                    .position(|&b| b == 0)
+                    .unwrap_or(s.len().min(max_section_name()));
                 String::from_utf8_lossy(&s[..nul]).to_string()
             } else {
                 format!("sec_{}", i)
@@ -891,8 +894,10 @@ pub fn analyze_binary_full(file_path: &str) -> DieBinwalkReport {
         rep.bitness = 32;
         rep.packer_or_compiler = "d8 / dx / R8".into();
     } else if data.starts_with(b"PK\x03\x04") {
-        let is_apk = contains_bytes(&data[..data.len().min(probe_bytes())], b"AndroidManifest.xml")
-            || contains_bytes(&data[..data.len().min(probe_bytes())], b"classes.dex");
+        let is_apk = contains_bytes(
+            &data[..data.len().min(probe_bytes())],
+            b"AndroidManifest.xml",
+        ) || contains_bytes(&data[..data.len().min(probe_bytes())], b"classes.dex");
         rep.format_family = if is_apk {
             "Android Package (APK)".into()
         } else {
@@ -914,15 +919,22 @@ pub fn analyze_binary_full(file_path: &str) -> DieBinwalkReport {
         rep.architecture = "MIPS R3000A".into();
         rep.endianness = "Little-Endian".into();
         rep.bitness = 32;
-    } else if contains_bytes(&data[..data.len().min(magic_probe_bytes())], b"SEGADISCSYSTEM")
-        || contains_bytes(&data[..data.len().min(magic_probe_bytes())], b"SEGA MEGA DRIVE")
-    {
+    } else if contains_bytes(
+        &data[..data.len().min(magic_probe_bytes())],
+        b"SEGADISCSYSTEM",
+    ) || contains_bytes(
+        &data[..data.len().min(magic_probe_bytes())],
+        b"SEGA MEGA DRIVE",
+    ) {
         rep.format_family = "Sega Mega Drive / Mega-CD Binary".into();
         rep.target_os = "Sega 68K".into();
         rep.architecture = "Motorola 68000".into();
         rep.endianness = "Big-Endian".into();
         rep.bitness = 32;
-    } else if contains_bytes(&data[..data.len().min(magic_probe_bytes())], b"SEGA SEGASATURN") {
+    } else if contains_bytes(
+        &data[..data.len().min(magic_probe_bytes())],
+        b"SEGA SEGASATURN",
+    ) {
         rep.format_family = "Sega Saturn Binary".into();
         rep.target_os = "Sega Saturn".into();
         rep.architecture = "Hitachi SuperH SH-2".into();

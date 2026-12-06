@@ -82,7 +82,8 @@ pub fn rate_max_requests() -> u32 {
     // constant.  Now the configuration decides, and the environment still
     // wins over it (the configuration engine applies `MEGADAEMON_RATE_MAX`
     // on top of it).
-    crate::effective_config::u64_de("seguridad.rate_max_peticiones", RATE_MAX_REQUESTS as u64) as u32
+    crate::effective_config::u64_de("seguridad.rate_max_peticiones", RATE_MAX_REQUESTS as u64)
+        as u32
 }
 
 /// ¿Hay que exigir la clave aunque no haya ninguna configurada?

@@ -78,14 +78,20 @@ pub fn gate_condicion() -> String {
 
 /// The port of the gateway of the daemon on the phone.
 pub fn puerto_gateway() -> u16 {
-    crate::effective_config::u64_de("instrumentacion_agy.endpoint_puerto", PUERTO_GATEWAY as u64).min(65535) as u16
+    crate::effective_config::u64_de("instrumentacion_agy.endpoint_puerto", PUERTO_GATEWAY as u64)
+        .min(65535) as u16
 }
 
 /// The ports that the daemon really serves (the main one and its aliases).
 pub fn puertos_servidos() -> Vec<u16> {
-    let v: Vec<u16> = crate::effective_config::vector_de("instrumentacion_agy.endpoint_puertos_servidos")
-        .map(|l| l.iter().filter_map(|s| s.trim().parse::<u16>().ok()).collect())
-        .unwrap_or_default();
+    let v: Vec<u16> =
+        crate::effective_config::vector_de("instrumentacion_agy.endpoint_puertos_servidos")
+            .map(|l| {
+                l.iter()
+                    .filter_map(|s| s.trim().parse::<u16>().ok())
+                    .collect()
+            })
+            .unwrap_or_default();
     if v.is_empty() {
         vec![8080, 9090]
     } else {
@@ -100,7 +106,8 @@ pub fn raiz_app() -> String {
 
 /// The candidates of the binary of the language server.
 pub fn candidatas_ls() -> Vec<String> {
-    let v = crate::effective_config::vector_de("instrumentacion_agy.endpoint_candidatas_ls").unwrap_or_default();
+    let v = crate::effective_config::vector_de("instrumentacion_agy.endpoint_candidatas_ls")
+        .unwrap_or_default();
     if v.is_empty() {
         CANDIDATAS_LS.iter().map(|s| s.to_string()).collect()
     } else {
@@ -171,7 +178,8 @@ fn error_puerto_muerto(p: u16) -> String {
         "puerto_muerto: MegaDaemon does not listen on {} (it serves {:?}). \
          If the agent points at a port without a listener, the app gives \
          ERR_LLM_UNREACHABLE and the model never arrives.",
-        p, puertos_servidos()
+        p,
+        puertos_servidos()
     )
 }
 

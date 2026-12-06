@@ -3,16 +3,16 @@
 //!
 //! POR QUÉ EXISTE
 //! ---------------
- //! MEASURED (2026-11-23, user's Samsung mobile): the supervisor is the only thing
- //! which relaunches the daemon if it dies.  If the supervisor **also** dies,
- //! the mobile is left without a daemon AND without a supervisor: the Cloudflare tunnel
- //! still alive (held by another `service.d` script) but responds 502
- //! forever, and there is no one to reinstall anything.  MEASURED: **1644 resets**
- //! from the daemon due to a false positive from the watchdog, and then the supervisor
- //! died without leaving ANYONE to resurrect him ⇒ mobile phone unreachable up to a
+//! MEASURED (2026-11-23, user's Samsung mobile): the supervisor is the only thing
+//! which relaunches the daemon if it dies.  If the supervisor **also** dies,
+//! the mobile is left without a daemon AND without a supervisor: the Cloudflare tunnel
+//! still alive (held by another `service.d` script) but responds 502
+//! forever, and there is no one to reinstall anything.  MEASURED: **1644 resets**
+//! from the daemon due to a false positive from the watchdog, and then the supervisor
+//! died without leaving ANYONE to resurrect him ⇒ mobile phone unreachable up to a
 //! reinicio manual.
 //!
- //! This module is the guardian of the guardian: every 60 s it checks that the
+//! This module is the guardian of the guardian: every 60 s it checks that the
 //! supervisor siga vivo y, si no, lo relanza.  Es un **hermano** del
 //! supervisor (lo lanza Magisk, no el supervisor), así que no hereda su
 //! entorno ni muere con él.
@@ -20,18 +20,18 @@
 //! LAS REGLAS (medidas, no supuestas)
 //! ----------------------------------
 //! * **NO** reinicia el daemon directamente: de eso se encarga el supervisor.
- //! * Wait for the system to settle before acting.
- //! * It is **idempotent**: if there is already a supervisor, it does nothing.
- //! * If the check is **INCONCLUSIVE**, DO NOT repeat ANYTHING (rule of
+//! * Wait for the system to settle before acting.
+//! * It is **idempotent**: if there is already a supervisor, it does nothing.
+//! * If the check is **INCONCLUSIVE**, DO NOT repeat ANYTHING (rule of
 //!   oro: es preferible quedarse sin supervisor a tener seis).
- //! * If the sweep is **CONCLUSIVE** and there is more than one supervisor, it remains
- //!   the canonical and the leftovers are killed.
+//! * If the sweep is **CONCLUSIVE** and there is more than one supervisor, it remains
+//!   the canonical and the leftovers are killed.
 //!
 //! CONTRATO DE SALIDA (lo que el root enchufa en el CLI)
 //! -----------------------------------------------------
- //! * [`run`] — the keeper loop (`megadaemon-movil keeper`).
+//! * [`run`] — the keeper loop (`megadaemon-movil keeper`).
 //!   **No returns**.
- //! * [`supervisor_status`] — the status of the supervisor (3 states).
+//! * [`supervisor_status`] — the status of the supervisor (3 states).
 //! * [`matar_duplicados`] — deja UN solo supervisor vivo.
 
 use super::{roles, Config};
@@ -42,20 +42,20 @@ use crate::self_repair::Sistema;
 pub type EstadoActor = procs::EstadoPid;
 
 /// ¿Está vivo el supervisor?
- ///
+///
 /// La respuesta tiene **tres** estados (como los del shell):
 ///
 /// * [`procs::EstadoPid::Vivo`] — demostrado (cerrojo o fichero de PID).
- /// * [`procs::EstadoPid::Muerto`] — demonstrated (there is no one).
+/// * [`procs::EstadoPid::Muerto`] — demonstrated (there is no one).
 /// * [`procs::EstadoPid::Inconcluyente`] — **no se puede saber** ⇒ el
 ///   guardián NO relanza nada.
- ///
- /// MEASURED (2026-11-28): the guardian decided if the supervisor lived
- /// **reading the `cmdline`**; with SELinux it cannot be read ⇒ false negative
+///
+/// MEASURED (2026-11-28): the guardian decided if the supervisor lived
+/// **reading the `cmdline`**; with SELinux it cannot be read ⇒ false negative
 /// ⇒ relanzaba el supervisor DETRÁS del vivo ⇒ 4 supervisores, 5
 /// `cloudflared`, 4 watchdogs, 6 daemons y `load1=58`.
- pub fn supervisor_state(cfg: &Config) -> EstadoActor {
-     // The signals WITHOUT cmdline command: the bolt (who has the position) and
+pub fn supervisor_state(cfg: &Config) -> EstadoActor {
+    // The signals WITHOUT cmdline command: the bolt (who has the position) and
     // el fichero de PID (pid + starttime).
     let cerrojo = procs::lock_estado(&cfg.lock_supervisor);
     let pid = procs::pid_estado(&cfg.pid_supervisor);
@@ -64,8 +64,8 @@ pub type EstadoActor = procs::EstadoPid;
     }
     if pid == procs::EstadoPid::Vivo {
         return procs::EstadoPid::Vivo;
-     }
-     // The free latch AND the registered PID no longer exist => dead (test
+    }
+    // The free latch AND the registered PID no longer exist => dead (test
     // sin cmdline: todo supervisor toma el cerrojo al arrancar).
     if cerrojo == procs::EstadoCerrojo::Libre && pid == procs::EstadoPid::Muerto {
         return procs::EstadoPid::Muerto;
@@ -84,12 +84,12 @@ pub type EstadoActor = procs::EstadoPid;
 }
 
 /// Deja **UN SOLO** supervisor vivo y mata los sobrantes.
- ///
- /// MEASURED (2026-11-28): with 4 supervisors alive, each one relaunched the
+///
+/// MEASURED (2026-11-28): with 4 supervisors alive, each one relaunched the
 /// daemon mientras otro lo mataba ⇒ bucle de reinicios ("el daemon no
 /// responde /health (fallo 3/3)" cada ~5 min).
- ///
- /// Before each `kill` the `cmdline` is **reread**: if it can no longer be read,
+///
+/// Before each `kill` the `cmdline` is **reread**: if it can no longer be read,
 /// NO se mata (el PID podría ser ya otro proceso).
 ///
 /// Devuelve los PIDs matados.
@@ -97,8 +97,8 @@ pub fn matar_duplicados(cfg: &Config) -> Vec<i32> {
     let (candidatos, completo) = roles::barrido(roles::RolMovil::Supervisor);
     if !completo || candidatos.len() < 2 {
         return Vec::new();
-     }
-     // Who stays: the one who has the POSITION (the lock), if not the one in charge
+    }
+    // Who stays: the one who has the POSITION (the lock), if not the one in charge
     // fichero de PID, si no el más antiguo.  NUNCA se matan todos.
     let se_queda = {
         let del_cerrojo = procs::pid_lee(&cfg.lock_supervisor).map(|(p, _)| p);
@@ -114,7 +114,7 @@ pub fn matar_duplicados(cfg: &Config) -> Vec<i32> {
     for p in &candidatos {
         if p.pid == se_queda {
             continue;
-         }
+        }
         // El cmdline se relee JUSTO antes del kill.
         let Some(argv) = procs::cmdline(p.pid) else {
             continue;
@@ -137,7 +137,7 @@ pub fn matar_duplicados(cfg: &Config) -> Vec<i32> {
 }
 
 /// El bucle del guardián.
- ///
+///
 /// **No returns**: termina el proceso (como el `while true` del shell).
 // ---------------------------------------------------------------------------
 // THE KNOBS OF THE KEEPER
@@ -270,7 +270,7 @@ fn vigila_tunel(cfg: &Config, fallos: &mut u32) {
 }
 
 pub fn correr(cfg: &Config) -> ! {
-     let cfg = cfg.clone();
+    let cfg = cfg.clone();
     // El puesto del keeper (UNO solo).
     match procs::lock_toma(&cfg.lock_keeper) {
         procs::Toma::Ocupado => {
@@ -292,10 +292,9 @@ pub fn correr(cfg: &Config) -> ! {
     // dar margen para que el supervisor se instale y el sistema se asiente.
     let espera =
         super::numero_de_entorno("KEEPER_START_WAIT").unwrap_or_else(keeper_espera_inicio_s);
-    let intervalo =
-        super::numero_de_entorno("KEEPER_INTERVAL").unwrap_or_else(keeper_intervalo_s);
-    let reintento = super::numero_de_entorno("KEEPER_RETRY_WAIT")
-        .unwrap_or_else(keeper_espera_reintento_s);
+    let intervalo = super::numero_de_entorno("KEEPER_INTERVAL").unwrap_or_else(keeper_intervalo_s);
+    let reintento =
+        super::numero_de_entorno("KEEPER_RETRY_WAIT").unwrap_or_else(keeper_espera_reintento_s);
     std::thread::sleep(std::time::Duration::from_secs(espera));
 
     // The TUNNEL: nobody watched it (MEASURED 2026-12-05: the phone was
@@ -310,7 +309,7 @@ pub fn correr(cfg: &Config) -> ! {
         std::thread::sleep(std::time::Duration::from_secs(intervalo));
         match supervisor_state(&cfg) {
             procs::EstadoPid::Vivo => {
-                 // Supervisor lives: NOTHING is relaunched.  If the sweep is
+                // Supervisor lives: NOTHING is relaunched.  If the sweep is
                 // concluyente y hay más de uno, se matan los sobrantes.
                 matar_duplicados(&cfg);
             }
@@ -343,7 +342,7 @@ pub fn correr(cfg: &Config) -> ! {
                 );
             }
             procs::EstadoPid::SinRegistro => {
-                 // Without PID file: the scan decides (within
+                // Without PID file: the scan decides (within
                 // `estado_supervisor`); aquí no hay nada que hacer.
             }
         }
@@ -354,16 +353,16 @@ pub fn correr(cfg: &Config) -> ! {
     }
 }
 
- /// Relaunch the supervisor (the native binary, or the Magisk script if the
+/// Relaunch the supervisor (the native binary, or the Magisk script if the
 /// runtime nativo todavía no está instalado).
 ///
- /// MEASURED (2026-11-28): Magisk runs EVERY executable of
+/// MEASURED (2026-11-28): Magisk runs EVERY executable of
 /// `/data/adb/service.d/`, así que la "copia de seguridad" del supervisor
- /// (`99-megadaemon.sh.bak-50k`) was a **SECOND supervisor**: the two
+/// (`99-megadaemon.sh.bak-50k`) was a **SECOND supervisor**: the two
 /// peleaban por el daemon ("el daemon no responde /health (fallo 3/3)" cada
 /// ~5 min) y el viejo relanzaba el túnel `mcp-legacy` en bucle (MEASURED: 12
 /// reinicios/15 min) contra un puerto (8765) que nadie escuchaba.
- pub fn relaunch_supervisor(cfg: &Config) -> bool {
+pub fn relaunch_supervisor(cfg: &Config) -> bool {
     // 1) El runtime nativo (si ya está instalado): `megadaemon-movil
     //    supervise`.
     let nativo = cfg.prefix.join("megadaemon-movil");
@@ -447,10 +446,7 @@ mod tests {
     fn el_guardian_no_lanza_procesos_al_sondear() {
         let src = include_str!("keeper.rs");
         let codigo = src.split("#[cfg(test)]").next().unwrap_or(src);
-        let sondeo = codigo
-            .split("pub fn supervisor_state")
-            .nth(1)
-            .unwrap_or("");
+        let sondeo = codigo.split("pub fn supervisor_state").nth(1).unwrap_or("");
         let sondeo = sondeo.split("pub fn ").nth(1).unwrap_or("");
         assert!(
             !sondeo.contains("process::Command"),

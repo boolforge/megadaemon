@@ -1056,8 +1056,12 @@ mod tests {
         // base (`board.sqlite`): SQLite no puede abrirlo.
         let dir = crate::state_dir::state_dir();
         std::fs::create_dir_all(&dir).expect("crea el estado");
-        std::fs::create_dir_all(format!("{}/{}", dir, crate::acp_session_store::ACPS_DB_FILE))
-            .expect("rompe la base");
+        std::fs::create_dir_all(format!(
+            "{}/{}",
+            dir,
+            crate::acp_session_store::ACPS_DB_FILE
+        ))
+        .expect("rompe la base");
         assert!(
             crate::acp_session_store::AcpSesionStore::abrir_en_state_dir().is_err(),
             "el almacen tiene que estar caido para que este test signifique algo"

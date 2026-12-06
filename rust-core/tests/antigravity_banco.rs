@@ -36,7 +36,10 @@ fn la_config_mcp_se_parsea_con_su_transporte_y_sin_secretos() {
         .iter()
         .chain(remoto.header_names.iter())
         .all(|n| !n.contains("secreto")));
-    let local = servers.iter().find(|s| s.name == "local").expect("the local one");
+    let local = servers
+        .iter()
+        .find(|s| s.name == "local")
+        .expect("the local one");
     assert_eq!(local.transport, "stdio");
     assert!(local.command.contains("megadaemon-core"));
 }
@@ -61,13 +64,22 @@ fn las_credenciales_se_inventarian_sin_su_valor() {
     }"#;
     let creds = intel::parse_provider_credentials(raw);
     assert_eq!(creds.len(), 2);
-    let or = creds.iter().find(|c| c.provider == "openrouter").expect("openrouter");
+    let or = creds
+        .iter()
+        .find(|c| c.provider == "openrouter")
+        .expect("openrouter");
     assert!(or.has_credential, "it has a key");
     assert!(or.value_len > 0);
     // The value NEVER travels: only its length and its sha16.
     let todo = format!("{:?}", or);
-    assert!(!todo.contains("sk-or-v1"), "the key must not appear: {todo}");
-    let sin = creds.iter().find(|c| c.provider == "sin-clave").expect("the one without a key");
+    assert!(
+        !todo.contains("sk-or-v1"),
+        "the key must not appear: {todo}"
+    );
+    let sin = creds
+        .iter()
+        .find(|c| c.provider == "sin-clave")
+        .expect("the one without a key");
     assert!(!sin.has_credential);
 }
 
@@ -81,8 +93,12 @@ fn los_modelos_personalizados_se_listan_con_su_proveedor() {
     }"#;
     let modelos = intel::parse_custom_models(raw);
     assert_eq!(modelos.len(), 2);
-    assert!(modelos.iter().any(|m| m.model_id == "gpt-4o-mini" && m.has_api_key));
-    assert!(modelos.iter().any(|m| m.model_id == "claude-3" && !m.has_api_key));
+    assert!(modelos
+        .iter()
+        .any(|m| m.model_id == "gpt-4o-mini" && m.has_api_key));
+    assert!(modelos
+        .iter()
+        .any(|m| m.model_id == "claude-3" && !m.has_api_key));
 }
 
 #[test]

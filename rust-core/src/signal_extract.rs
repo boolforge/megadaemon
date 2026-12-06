@@ -220,21 +220,35 @@ pub fn descubrir_esquema(conn: &rusqlite::Connection) -> Result<Esquema, String>
     let tabla = ["message", "messages", "sms", "mms"]
         .iter()
         .find(|t| tablas.iter().any(|x| x == *t))
-        .ok_or_else(|| "there is no table of messages (message, sms, mms) in this database".to_string())?
+        .ok_or_else(|| {
+            "there is no table of messages (message, sms, mms) in this database".to_string()
+        })?
         .to_string();
     let cols = columnas(conn, &tabla);
     let col_id = primera(&cols, &["_id", "id", "rowid"])
         .ok_or_else(|| "the table of messages has no identifier column".to_string())?;
     let col_hilo = primera(&cols, &["thread_id", "thread", "dialog_id"])
         .ok_or_else(|| "the table of messages has no thread column".to_string())?;
-    let col_fecha = primera(&cols, &["date_received", "date_sent", "date", "timestamp", "time"])
-        .ok_or_else(|| "the table of messages has no date column".to_string())?;
+    let col_fecha = primera(
+        &cols,
+        &["date_received", "date_sent", "date", "timestamp", "time"],
+    )
+    .ok_or_else(|| "the table of messages has no date column".to_string())?;
     let col_texto = primera(&cols, &["body", "text", "message", "content"])
         .ok_or_else(|| "the table of messages has no text column".to_string())?;
-    let col_salida = primera(&cols, &["type", "msg_box", "is_outgoing", "out", "outgoing"]);
+    let col_salida = primera(
+        &cols,
+        &["type", "msg_box", "is_outgoing", "out", "outgoing"],
+    );
     let col_remitente = primera(
         &cols,
-        &["from_recipient_id", "recipient_id", "from_id", "address", "from"],
+        &[
+            "from_recipient_id",
+            "recipient_id",
+            "from_id",
+            "address",
+            "from",
+        ],
     );
     let tabla_hilos = ["thread", "threads"]
         .iter()
@@ -290,7 +304,11 @@ fn receptores(conn: &rusqlite::Connection, esquema: &Esquema) -> BTreeMap<i64, R
     let family_col = primera(&cols, &["profile_family_name", "family_name", "last_name"]);
     let nick_col = primera(&cols, &["nickname", "nick_name"]);
     let email_col = primera(&cols, &["email"]);
-    let expr = |c: &Option<String>| c.as_ref().map(|x| ident(x)).unwrap_or_else(|| "NULL".to_string());
+    let expr = |c: &Option<String>| {
+        c.as_ref()
+            .map(|x| ident(x))
+            .unwrap_or_else(|| "NULL".to_string())
+    };
     let sql = format!(
         "SELECT {id}, {phone}, {display}, {joined}, {given}, {family}, {nick}, {email} FROM {t}",
         id = ident(&id_col),
@@ -706,7 +724,8 @@ fn paquetes() -> Vec<String> {
 /// of the account CANNOT be read and the cipher is not attacked.  The
 /// account is recorded as "not read" and the source says so.
 fn cuenta_propia(conn: &rusqlite::Connection, paquete: &str) -> crate::accounts::Ref {
-    if let Some(valor) = crate::device_accounts::valor_de(conn, "SELECT e164 FROM recipients LIMIT 1")
+    if let Some(valor) =
+        crate::device_accounts::valor_de(conn, "SELECT e164 FROM recipients LIMIT 1")
     {
         return crate::accounts::register(
             "signal",
@@ -727,11 +746,7 @@ fn cuenta_propia(conn: &rusqlite::Connection, paquete: &str) -> crate::accounts:
 
 /// What the device has of one package (no secrets).
 fn estado_paquete(paquete: &str) -> Value {
-    let db = PathBuf::from(format!(
-        "{}/{}/databases/signal.db",
-        raiz_datos(),
-        paquete
-    ));
+    let db = PathBuf::from(format!("{}/{}/databases/signal.db", raiz_datos(), paquete));
     json!({
         "package": paquete,
         "service": "signal",
@@ -778,11 +793,7 @@ pub fn extraer(max_mensajes: usize) -> Value {
         if !info["installed"].as_bool().unwrap_or(false) {
             continue;
         }
-        let db = PathBuf::from(format!(
-            "{}/{}/databases/signal.db",
-            raiz_datos(),
-            paquete
-        ));
+        let db = PathBuf::from(format!("{}/{}/databases/signal.db", raiz_datos(), paquete));
         if !db.is_file() {
             info["ok"] = json!(false);
             info["error"] = json!("no_database");
@@ -951,10 +962,13 @@ mod tests {
         let path = dir.join("signal.db");
         let conn = sample_db(&path);
         let esquema = descubrir_esquema(&conn).expect("the schema");
-        let lectura =
-            leer_conversaciones(&conn, &esquema, "im.molly.app", &BTreeMap::new(), 200)
-                .expect("the conversations are read");
-        assert_eq!(lectura.conversaciones.len(), 3, "one conversation per thread");
+        let lectura = leer_conversaciones(&conn, &esquema, "im.molly.app", &BTreeMap::new(), 200)
+            .expect("the conversations are read");
+        assert_eq!(
+            lectura.conversaciones.len(),
+            3,
+            "one conversation per thread"
+        );
         assert_eq!(lectura.leidos, 4, "the message without text is not read");
         assert_eq!(lectura.sin_texto, 1);
         let ada = lectura
@@ -1038,8 +1052,13 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("md-signal-enc-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("signal.db");
-        std::fs::write(&path, [0x60u8, 0xbf, 0xce, 0xc6, 0x09, 0x0d, 0xc6, 0xbe, 0, 0, 0, 0, 0, 0, 0, 0])
-            .expect("the file");
+        std::fs::write(
+            &path,
+            [
+                0x60u8, 0xbf, 0xce, 0xc6, 0x09, 0x0d, 0xc6, 0xbe, 0, 0, 0, 0, 0, 0, 0, 0,
+            ],
+        )
+        .expect("the file");
         assert!(cifrada(&path), "the header of SQLCipher is not SQLite");
         let plain = dir.join("plain.db");
         let _conn = rusqlite::Connection::open(&plain).expect("the database");

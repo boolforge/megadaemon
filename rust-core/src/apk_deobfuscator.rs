@@ -1806,7 +1806,9 @@ fn profile_class(dex: &DexFile, class: &DexClassDef) -> ClassProfile {
         }
 
         for s in &mp.const_strings {
-            if !prof.string_literals.contains(s) && prof.string_literals.len() < max_string_literals() {
+            if !prof.string_literals.contains(s)
+                && prof.string_literals.len() < max_string_literals()
+            {
                 prof.string_literals.push(s.clone());
             }
         }
@@ -3091,7 +3093,9 @@ pub fn analyze_native(path: &str, bytes: &[u8]) -> NativeLibInfo {
         for marker in FRAMEWORK_MARKERS {
             if low.contains(marker) {
                 let hit = format!("{}: {}", marker, truncate(s, 90));
-                if !info.framework_hits.contains(&hit) && info.framework_hits.len() < max_framework_hits() {
+                if !info.framework_hits.contains(&hit)
+                    && info.framework_hits.len() < max_framework_hits()
+                {
                     info.framework_hits.push(hit);
                 }
             }

@@ -222,8 +222,7 @@ impl PersistentShell {
 
     /// Ejecuta un comando **por el socket** (como haría cualquier cliente).
     pub fn run_via_socket(&self, req: &ShellRequest) -> Result<ShellResponse, ShellError> {
-        let stream =
-            UnixStream::connect(&self.path).map_err(|e| ShellError::Io(e.to_string()))?;
+        let stream = UnixStream::connect(&self.path).map_err(|e| ShellError::Io(e.to_string()))?;
         stream
             .set_read_timeout(Some(Duration::from_millis(req.timeout_ms + 2_000)))
             .map_err(|e| ShellError::Io(e.to_string()))?;

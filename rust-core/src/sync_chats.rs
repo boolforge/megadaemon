@@ -1332,7 +1332,10 @@ fn telegram_from_conn(
         ident(&messages_table),
         where_clause,
         order_expr,
-        limit.clamp(1, crate::effective_config::u64_de("conversations.telegram_limit_max", 20_000) as usize)
+        limit.clamp(
+            1,
+            crate::effective_config::u64_de("conversations.telegram_limit_max", 20_000) as usize
+        )
     );
 
     let mut rows_raw: Vec<(
@@ -1647,7 +1650,10 @@ fn rows_as_json(conn: &Connection, table: &str, limit: usize) -> Vec<Value> {
     let sql = format!(
         "SELECT * FROM {} LIMIT {}",
         ident(table),
-        limit.clamp(1, crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize)
+        limit.clamp(
+            1,
+            crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize
+        )
     );
     let Ok(mut st) = conn.prepare(&sql) else {
         return vec![];
@@ -1866,10 +1872,10 @@ pub fn parse_discord_export(text: &str, cursor: &Cursor, limit: usize) -> Adapte
         .unwrap_or_default();
     let mut conversations: Vec<Conversation> = vec![];
     let mut total = 0usize;
-    for ch in channels
-        .iter()
-        .take(limit.clamp(1, crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize))
-    {
+    for ch in channels.iter().take(limit.clamp(
+        1,
+        crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize,
+    )) {
         let id = ch.get("id").and_then(|v| v.as_str()).unwrap_or("");
         if id.is_empty() {
             continue;
@@ -2079,10 +2085,10 @@ pub fn parse_grok_export(text: &str, cursor: &Cursor, limit: usize) -> AdapterRe
         .unwrap_or_default();
     let mut out: Vec<Conversation> = vec![];
     let mut total = 0usize;
-    for c in convs
-        .iter()
-        .take(limit.clamp(1, crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize))
-    {
+    for c in convs.iter().take(limit.clamp(
+        1,
+        crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize,
+    )) {
         let id = c
             .get("id")
             .or_else(|| c.get("conversation_id"))
@@ -2326,8 +2332,9 @@ fn device_read_bytes(path: &str, max_bytes: usize) -> Result<Vec<u8>, String> {
             path
         ));
     }
-    let chunk = crate::effective_config::u64_de("conversations.device_read_chunk_bytes", 4 * 1024 * 1024)
-        as usize;
+    let chunk =
+        crate::effective_config::u64_de("conversations.device_read_chunk_bytes", 4 * 1024 * 1024)
+            as usize;
     let total = size.min(max_bytes);
     let mut out: Vec<u8> = Vec::with_capacity(total.min(8 * 1024 * 1024));
     let mut offset = 0usize;
@@ -2744,9 +2751,9 @@ pub fn pull_discord(cursor: &Cursor, limit: usize) -> AdapterReport {
         let (st, body2) = device_curl(
             &discord_messages_url(id, &cursor.last_id),
             &[
-            ("Authorization", token.as_str()),
-            ("User-Agent", user_agent().as_str()),
-        ],
+                ("Authorization", token.as_str()),
+                ("User-Agent", user_agent().as_str()),
+            ],
         );
         if st != 200 {
             merged

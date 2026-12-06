@@ -22,10 +22,10 @@
 //! servicio responde 401/403, se reporta el error exacto y se sigue; nunca
 //! se fabrican conversaciones vacías para "rellenar".
 
+use megadaemon_login::account::{AccountKind, AccountRef};
 use megadaemon_webhttp::{
     describe_headers, redact, ChunkReader, Head, HttpError, Limits, Request, SseEvent, SseReader,
 };
-use megadaemon_login::account::{AccountKind, AccountRef};
 use serde_json::{json, Value};
 use std::fs;
 use std::io::Read;
@@ -407,9 +407,17 @@ fn cuenta_de_json(v: &Value) -> Option<AccountRef> {
     };
     Some(AccountRef {
         service,
-        id: v.get("id").and_then(|i| i.as_str()).unwrap_or("").to_string(),
+        id: v
+            .get("id")
+            .and_then(|i| i.as_str())
+            .unwrap_or("")
+            .to_string(),
         kind,
-        label: v.get("label").and_then(|l| l.as_str()).unwrap_or("").to_string(),
+        label: v
+            .get("label")
+            .and_then(|l| l.as_str())
+            .unwrap_or("")
+            .to_string(),
     })
 }
 
@@ -523,9 +531,9 @@ pub(crate) fn load_vault() -> Vec<Session> {
             a.iter()
                 .map(|s| Session {
                     service: s["service"].as_str().unwrap_or("").to_string(),
-                    account: s["account"].as_object().and_then(|o| {
-                        cuenta_de_json(&Value::Object(o.clone()))
-                    }),
+                    account: s["account"]
+                        .as_object()
+                        .and_then(|o| cuenta_de_json(&Value::Object(o.clone()))),
                     cookie: s["cookie"].as_str().unwrap_or("").to_string(),
                     bearer: s["bearer"].as_str().unwrap_or("").to_string(),
                     source: s["source"].as_str().unwrap_or("").to_string(),
@@ -1448,7 +1456,11 @@ pub fn parse_signal_export(text: &str) -> Vec<Value> {
             continue;
         };
         if let Some(r) = v.get("recipient") {
-            let id = r.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let id = r
+                .get("id")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
             if id.is_empty() {
                 continue;
             }
@@ -1473,7 +1485,11 @@ pub fn parse_signal_export(text: &str) -> Vec<Value> {
                 .unwrap_or_default();
             contactos.insert(id, (nombre, e164));
         } else if let Some(c) = v.get("chat") {
-            let id = c.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let id = c
+                .get("id")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
             let rid = c
                 .get("recipientId")
                 .and_then(|x| x.as_str())
@@ -1568,8 +1584,10 @@ pub fn ingest_export(path: &str) -> Value {
     let r = crate::android::root_exec(
         &cmd,
         crate::effective_config::u64_de("conversations.web_export_timeout_ms", 120_000),
-        crate::effective_config::u64_de("conversations.web_export_max_output_bytes", 4 * 1024 * 1024)
-            as usize,
+        crate::effective_config::u64_de(
+            "conversations.web_export_max_output_bytes",
+            4 * 1024 * 1024,
+        ) as usize,
     );
     if r.stdout.trim().is_empty() {
         return json!({ "ok": false, "error": "empty", "hint": r.stderr });

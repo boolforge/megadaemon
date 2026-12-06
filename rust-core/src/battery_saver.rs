@@ -58,7 +58,10 @@ fn never_kill() -> Vec<String> {
     let v = crate::effective_config::vector_de("energia.never_matar");
     match v {
         Some(l) if !l.is_empty() => l,
-        _ => NEVER_KILL.iter().map(|s| s.to_string()).collect::<Vec<String>>(),
+        _ => NEVER_KILL
+            .iter()
+            .map(|s| s.to_string())
+            .collect::<Vec<String>>(),
     }
 }
 

@@ -501,7 +501,8 @@ fn sh_plano(cmd: &str, timeout_ms: u64) -> Salida {
         b
     });
 
-    let deadline = Instant::now() + Duration::from_millis(timeout_ms.max(brillo_sh_timeout_min_ms()));
+    let deadline =
+        Instant::now() + Duration::from_millis(timeout_ms.max(brillo_sh_timeout_min_ms()));
     let mut timeout = false;
     let estado = loop {
         match hijo.try_wait() {
@@ -643,7 +644,11 @@ pub fn hay_root() -> bool {
     if let Some(v) = cache_get(&CACHE, ttl_s) {
         return v;
     }
-    let r = sh("id -u 2>/dev/null || echo 0", true, brillo_timeout_root_ms());
+    let r = sh(
+        "id -u 2>/dev/null || echo 0",
+        true,
+        brillo_timeout_root_ms(),
+    );
     let uid = r.texto();
     let ok = r.ok() && (uid == "0" || uid.ends_with("uid=0"));
     cache_put(&CACHE, ok);
@@ -1848,7 +1853,11 @@ pub fn leer_todo(con_power: bool, con_als: bool) -> LecturaCompleta {
         .unwrap_or_else(leer_ajustes);
 
     // 2) Everything else in ONE call.
-    let r = sh(&cmd_agrupado(con_power, con_als), true, brillo_timeout_dumpsys_ms());
+    let r = sh(
+        &cmd_agrupado(con_power, con_als),
+        true,
+        brillo_timeout_dumpsys_ms(),
+    );
     let crudo = r.stdout;
 
     let aplicado = match seccion(&crudo, "==POWER==") {

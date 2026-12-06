@@ -66,7 +66,8 @@ pub const MAX_HISTORIAL_BYTES: usize = 2 * 1024 * 1024;
 
 /// The maximum size of an item (the knob decides it).
 fn max_item_bytes() -> usize {
-    crate::effective_config::u64_de("datos.clipboard_max_item_bytes", MAX_ITEM_BYTES as u64) as usize
+    crate::effective_config::u64_de("datos.clipboard_max_item_bytes", MAX_ITEM_BYTES as u64)
+        as usize
 }
 
 /// The entries of the history (the knob decides it).
@@ -76,7 +77,10 @@ fn max_entradas() -> usize {
 
 /// The bytes of the whole history (the knob decides it).
 fn max_historial_bytes() -> usize {
-    crate::effective_config::u64_de("datos.clipboard_max_history_bytes", MAX_HISTORIAL_BYTES as u64) as usize
+    crate::effective_config::u64_de(
+        "datos.clipboard_max_history_bytes",
+        MAX_HISTORIAL_BYTES as u64,
+    ) as usize
 }
 
 /// Clasificación de un item del portapapeles.

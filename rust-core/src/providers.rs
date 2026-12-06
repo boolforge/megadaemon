@@ -210,7 +210,10 @@ pub fn retries_efectivo() -> u32 {
 /// MEASURED (2026-12-04): the connect timeout was a constant (10 s), so
 /// nobody could adjust it.  Now the engine reads it on every call.
 pub fn timeout_conexion_efectivo() -> Duration {
-    Duration::from_secs(crate::effective_config::u64_de("proveedores.timeout_conexion_s", 10))
+    Duration::from_secs(crate::effective_config::u64_de(
+        "proveedores.timeout_conexion_s",
+        10,
+    ))
 }
 
 /// The EFFECTIVE write timeout of the provider transport (seconds).
@@ -218,7 +221,10 @@ pub fn timeout_conexion_efectivo() -> Duration {
 /// MEASURED (2026-12-04): the write timeout was a constant (10 s).  Now the
 /// engine reads it on every call.
 pub fn timeout_escritura_efectivo() -> Duration {
-    Duration::from_secs(crate::effective_config::u64_de("proveedores.timeout_escritura_s", 10))
+    Duration::from_secs(crate::effective_config::u64_de(
+        "proveedores.timeout_escritura_s",
+        10,
+    ))
 }
 
 /// The EFFECTIVE base wait between the retries of a provider (ms).
@@ -242,7 +248,8 @@ pub fn max_tokens_cap_efectivo() -> u32 {
 /// MEASURED (2026-12-04): the default was a constant (4.096).  Now the
 /// engine reads it on every call.
 pub fn default_max_tokens_efectivo() -> u32 {
-    crate::effective_config::u64_de("proveedores.default_max_tokens", DEFAULT_MAX_TOKENS as u64) as u32
+    crate::effective_config::u64_de("proveedores.default_max_tokens", DEFAULT_MAX_TOKENS as u64)
+        as u32
 }
 
 /// Error TIPADO de una llamada a proveedor.
@@ -594,7 +601,10 @@ pub fn parse_provider_reply(provider: &str, body: &str) -> Result<ParsedReply, P
     if clean.trim().is_empty() && reasoning.trim().is_empty() && tool_calls.is_empty() {
         return Err(ProviderError::Parse {
             provider: provider.to_string(),
-            detail: format!("respuesta sin contenido: {}", truncar(trimmed, error_detalle_chars())),
+            detail: format!(
+                "respuesta sin contenido: {}",
+                truncar(trimmed, error_detalle_chars())
+            ),
         });
     }
     // Si el proveedor sólo devuelve razonamiento, el razonamiento ES la
@@ -2172,7 +2182,10 @@ pub fn info_de_claves() -> Value {
             })
         })
         .collect();
-    let con_key = claves.iter().filter(|k| k["present"] == json!(true)).count();
+    let con_key = claves
+        .iter()
+        .filter(|k| k["present"] == json!(true))
+        .count();
     let sin_key = claves
         .iter()
         .filter(|k| k["state"] == json!("missing"))
@@ -2337,12 +2350,17 @@ pub fn update_provider_con_modo(
             }
             if let Some(m) = modo {
                 let m = m.trim().to_lowercase();
-                if !m.is_empty() && !matches!(m.as_str(), "remoto" | "hibrido" | "hybrid" | "local") {
+                if !m.is_empty() && !matches!(m.as_str(), "remoto" | "hibrido" | "hybrid" | "local")
+                {
                     return Err(format!(
                         "modo desconocido: {m} (usa remoto, hibrido o local)"
                     ));
                 }
-                p.modo = if m == "hybrid" { "hibrido".to_string() } else { m };
+                p.modo = if m == "hybrid" {
+                    "hibrido".to_string()
+                } else {
+                    m
+                };
             }
             found = true;
             break;
@@ -2684,7 +2702,9 @@ pub fn recortar_mensajes(
         return (msgs, 0);
     }
     // Las tools también las cuenta el proveedor: salen del presupuesto.
-    let presupuesto_msgs = max_chars.saturating_sub(tools_chars).max(prompt_min_chars());
+    let presupuesto_msgs = max_chars
+        .saturating_sub(tools_chars)
+        .max(prompt_min_chars());
     let chars_de = |m: &Value| -> usize {
         m.get("content")
             .and_then(|c| c.as_str())
@@ -2700,7 +2720,9 @@ pub fn recortar_mensajes(
     // Lo que ocupan los mensajes que NO son el último.
     let otros: usize = out[..n - 1].iter().map(chars_de).sum();
     // El último (el del usuario) se recorta con el presupuesto que queda.
-    let para_ultimo = presupuesto_msgs.saturating_sub(otros).max(prompt_ultimo_min_chars());
+    let para_ultimo = presupuesto_msgs
+        .saturating_sub(otros)
+        .max(prompt_ultimo_min_chars());
     let mut quitados = 0usize;
     if let Some(texto) = out[n - 1]
         .get("content")
@@ -2731,7 +2753,9 @@ pub fn recortar_mensajes(
                 .and_then(|c| c.as_str())
                 .map(|s| s.to_string())
             {
-                let nuevo_max = largo.saturating_sub(por_recortar).max(prompt_mensaje_min_chars());
+                let nuevo_max = largo
+                    .saturating_sub(por_recortar)
+                    .max(prompt_mensaje_min_chars());
                 let (recortado, quitados_msg) = recortar_prompt(&texto, nuevo_max);
                 por_recortar = por_recortar.saturating_sub(quitados_msg);
                 quitados += quitados_msg;
@@ -3526,7 +3550,10 @@ pub fn parse_anthropic_reply(provider: &str, body: &str) -> Result<ParsedReply, 
     if limpio.trim().is_empty() && razonamiento.trim().is_empty() && tool_calls.is_empty() {
         return Err(ProviderError::Parse {
             provider: provider.to_string(),
-            detail: format!("respuesta sin contenido: {}", truncar(trimmed, error_detalle_chars())),
+            detail: format!(
+                "respuesta sin contenido: {}",
+                truncar(trimmed, error_detalle_chars())
+            ),
         });
     }
     Ok(ParsedReply {
@@ -4070,8 +4097,10 @@ fn execute_chat_core(
     // WHY that provider answered (and not another one).
     let mut router_note: Option<String> = None;
     if explicit_model.is_none() && !estricto {
-        let task =
-            crate::smart_router::TaskRequirements::estimate(context_chars_of(&req), !tools.is_empty());
+        let task = crate::smart_router::TaskRequirements::estimate(
+            context_chars_of(&req),
+            !tools.is_empty(),
+        );
         let ctx = crate::smart_router::RoutingContext::current(vault);
         let plan = crate::smart_router::choose_for_task(vault, &task, &ctx);
         target_routed = plan.target(vault);
@@ -4135,43 +4164,43 @@ fn execute_chat_core(
     let decision_motor = crate::llm_scheduler::decidir(&crate::llm_scheduler::medir());
     let mut nota_del_motor: Option<String> = None;
 
-/// The mode of the hybrid (the knob `proveedores.modo_hibrido` decides).
-///
-/// The four modes work with ANY provider: solo-local, local-first,
-/// remote-first and split (the local model extracts and the remote reasons).
-/// The bank (`modo_hibrido::mejor_modo`) measures them and says which one is
-/// the best, so the daemon picks the mode instead of guessing.
-fn modo_hibrido() -> crate::modo_hibrido::Modo {
-    // MEASURED (2026-12-04, the gate of the knobs): the default of the read
-    // has to be the default of the factory (`remoto_primero`): the free remote
-    // providers go first until the local model is installed.
-    let v = crate::effective_config::string_de("proveedores.modo_hibrido", "remoto_primero");
-    match v.trim() {
-        "local_primero" | "local-first" => crate::modo_hibrido::Modo::LocalPrimero,
-        "remoto_primero" | "remote-first" => crate::modo_hibrido::Modo::RemotoPrimero,
-        "dividido" | "split" => crate::modo_hibrido::Modo::Dividido,
-        _ => crate::modo_hibrido::Modo::SoloLocal,
+    /// The mode of the hybrid (the knob `proveedores.modo_hibrido` decides).
+    ///
+    /// The four modes work with ANY provider: solo-local, local-first,
+    /// remote-first and split (the local model extracts and the remote reasons).
+    /// The bank (`modo_hibrido::mejor_modo`) measures them and says which one is
+    /// the best, so the daemon picks the mode instead of guessing.
+    fn modo_hibrido() -> crate::modo_hibrido::Modo {
+        // MEASURED (2026-12-04, the gate of the knobs): the default of the read
+        // has to be the default of the factory (`remoto_primero`): the free remote
+        // providers go first until the local model is installed.
+        let v = crate::effective_config::string_de("proveedores.modo_hibrido", "remoto_primero");
+        match v.trim() {
+            "local_primero" | "local-first" => crate::modo_hibrido::Modo::LocalPrimero,
+            "remoto_primero" | "remote-first" => crate::modo_hibrido::Modo::RemotoPrimero,
+            "dividido" | "split" => crate::modo_hibrido::Modo::Dividido,
+            _ => crate::modo_hibrido::Modo::SoloLocal,
+        }
     }
-}
 
-/// The model that the local engine serves (the knob decides).
-///
-/// MEASURED (2026-12-04, the phone SM-G998B): the engine served
-/// Qwen2.5-Coder-0.5B-Q4_K_M.gguf (491400064 bytes, sha16
-/// 1d9614638d18024d).  The knob `movil.motor_local_modelo` chooses another
-/// one, and the catalog knows which model fits in the RAM that is free.
-fn modelo_del_motor() -> Option<crate::modelo_local::Eleccion> {
-    let presentes =
-        crate::modelo_local::listar_modelos(crate::modelo_local::CARPETAS_DE_MODELOS);
-    if presentes.is_empty() {
-        return None;
+    /// The model that the local engine serves (the knob decides).
+    ///
+    /// MEASURED (2026-12-04, the phone SM-G998B): the engine served
+    /// Qwen2.5-Coder-0.5B-Q4_K_M.gguf (491400064 bytes, sha16
+    /// 1d9614638d18024d).  The knob `movil.motor_local_modelo` chooses another
+    /// one, and the catalog knows which model fits in the RAM that is free.
+    fn modelo_del_motor() -> Option<crate::modelo_local::Eleccion> {
+        let presentes =
+            crate::modelo_local::listar_modelos(crate::modelo_local::CARPETAS_DE_MODELOS);
+        if presentes.is_empty() {
+            return None;
+        }
+        let pedido = crate::effective_config::string_de(crate::modelo_local::KNOB_DEL_MODELO, "");
+        let ram = crate::llm_scheduler::medir()
+            .ram_disponible_kb
+            .unwrap_or(i64::MAX / 2);
+        crate::modelo_local::resolver(&presentes, Some(pedido.as_str()), ram)
     }
-    let pedido = crate::effective_config::string_de(crate::modelo_local::KNOB_DEL_MODELO, "");
-    let ram = crate::llm_scheduler::medir()
-        .ram_disponible_kb
-        .unwrap_or(i64::MAX / 2);
-    crate::modelo_local::resolver(&presentes, Some(pedido.as_str()), ram)
-}
 
     // The mode of the hybrid (the knob `proveedores.modo_hibrido` decides):
     // solo-local, local-first, remote-first or split.
@@ -4309,7 +4338,10 @@ fn modelo_del_motor() -> Option<crate::modelo_local::Eleccion> {
     } else if target_id == "local-seere" || target_id == "local" {
         // The phone can not afford the local engine right now: it is NOT a
         // failure of the provider, it is a decision of the scheduler.
-        nota_del_motor = Some(format!("local-seere => SALTADO ({})", decision_motor.motivo));
+        nota_del_motor = Some(format!(
+            "local-seere => SALTADO ({})",
+            decision_motor.motivo
+        ));
     }
 
     // Hybrid path: run SEERE local shell/root tool discovery if shell/root intent + synthesize with MiniMax
@@ -4807,15 +4839,12 @@ fn modelo_del_motor() -> Option<crate::modelo_local::Eleccion> {
             // v16 (DEFECTO-02): el error ya viene REDACTADO (la clave del
             // proveedor no puede acabar en el `reply` que ve el cliente).
             // El motor de delegacion tambien aprende de los FALLOS.
-            crate::delegate::registrar_intento(
-                &p.id,
-                &p.model,
-                0,
-                0,
-                false,
-                Some(&e.to_string()),
-            );
-            errors.push(format!("{}: {}", p.id, truncar(&e.to_string(), error_detalle_chars())));
+            crate::delegate::registrar_intento(&p.id, &p.model, 0, 0, false, Some(&e.to_string()));
+            errors.push(format!(
+                "{}: {}",
+                p.id,
+                truncar(&e.to_string(), error_detalle_chars())
+            ));
             // Patrón 5: la traza dice **cuánto pidió esperar** el proveedor
             // (para que el diagnóstico no parezca un 429 sin explicación).
             let espera = match e.retry_after() {
@@ -5331,6 +5360,9 @@ mod presupuesto_tests {
             "proveedores.prompt_max_chars",
             PROMPT_MAX_CHARS as u64,
         ) as usize;
-        assert!(p == 0 || p == cfg, "el presupuesto sale del entorno o del knob");
+        assert!(
+            p == 0 || p == cfg,
+            "el presupuesto sale del entorno o del knob"
+        );
     }
 }

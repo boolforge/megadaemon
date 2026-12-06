@@ -61,7 +61,8 @@ pub fn timeout_probe_ms() -> u64 {
 
 /// The output tokens assumed when the cost of a decision call is estimated.
 pub fn tokens_estimados() -> u32 {
-    crate::effective_config::u64_de("red.service_bus_output_tokens", 256).min(u32::MAX as u64) as u32
+    crate::effective_config::u64_de("red.service_bus_output_tokens", 256).min(u32::MAX as u64)
+        as u32
 }
 
 /// The name of the Antigravity server inside the MCP config.

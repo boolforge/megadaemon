@@ -394,8 +394,7 @@ fn decode_mutf8(bytes: &[u8]) -> String {
         let c = cps[j];
         if (0xD800..=0xDBFF).contains(&c) {
             if j + 1 < cps.len() && (0xDC00..=0xDFFF).contains(&cps[j + 1]) {
-                let combined =
-                    0x1_0000 + (((c - 0xD800) as u32) << 10) + (cps[j + 1] - 0xDC00);
+                let combined = 0x1_0000 + (((c - 0xD800) as u32) << 10) + (cps[j + 1] - 0xDC00);
                 out.push(char::from_u32(combined).unwrap_or('\u{FFFD}'));
                 j += 2;
                 continue;
@@ -861,7 +860,8 @@ impl DexFile {
         // ---------------------------------------------------------------- //
         // Tabla de métodos
         // ---------------------------------------------------------------- //
-        let mut methods: Vec<DexMethod> = Vec::with_capacity(method_ids_size.min(max_ids_capacity()));
+        let mut methods: Vec<DexMethod> =
+            Vec::with_capacity(method_ids_size.min(max_ids_capacity()));
         for i in 0..method_ids_size {
             let base = method_ids_off + i * 8;
             let class_idx = read_u16(bytes, base)?;
@@ -890,7 +890,8 @@ impl DexFile {
         // ---------------------------------------------------------------- //
         // Clases
         // ---------------------------------------------------------------- //
-        let mut classes: Vec<DexClassDef> = Vec::with_capacity(class_defs_size.min(max_ids_capacity()));
+        let mut classes: Vec<DexClassDef> =
+            Vec::with_capacity(class_defs_size.min(max_ids_capacity()));
         for i in 0..class_defs_size {
             let base = class_defs_off + i * 32;
             let class_idx = read_u32(bytes, base)?;
@@ -1097,32 +1098,31 @@ fn parse_class_data(
     class_def.static_fields = read_fields(&mut pos, static_fields_size)?;
     class_def.instance_fields = read_fields(&mut pos, instance_fields_size)?;
 
-    let read_methods =
-        |pos: &mut usize, count: usize| -> Result<Vec<DexEncodedMethod>, String> {
-            let mut out = Vec::with_capacity(count);
-            let mut last_idx: u32 = 0;
-            for _ in 0..count {
-                let diff = read_uleb128(bytes, pos)?;
-                let access_flags = read_uleb128(bytes, pos)?;
-                let code_off = read_uleb128(bytes, pos)?;
-                last_idx = last_idx.wrapping_add(diff);
-                let code = if code_off != 0 {
-                    match parse_code_item(bytes, code_off as usize, strings, types) {
-                        Ok(c) => Some(c),
-                        Err(_) => None,
-                    }
-                } else {
-                    None
-                };
-                out.push(DexEncodedMethod {
-                    method_idx: last_idx,
-                    access_flags,
-                    code_off,
-                    code,
-                });
-            }
-            Ok(out)
-        };
+    let read_methods = |pos: &mut usize, count: usize| -> Result<Vec<DexEncodedMethod>, String> {
+        let mut out = Vec::with_capacity(count);
+        let mut last_idx: u32 = 0;
+        for _ in 0..count {
+            let diff = read_uleb128(bytes, pos)?;
+            let access_flags = read_uleb128(bytes, pos)?;
+            let code_off = read_uleb128(bytes, pos)?;
+            last_idx = last_idx.wrapping_add(diff);
+            let code = if code_off != 0 {
+                match parse_code_item(bytes, code_off as usize, strings, types) {
+                    Ok(c) => Some(c),
+                    Err(_) => None,
+                }
+            } else {
+                None
+            };
+            out.push(DexEncodedMethod {
+                method_idx: last_idx,
+                access_flags,
+                code_off,
+                code,
+            });
+        }
+        Ok(out)
+    };
 
     class_def.direct_methods = read_methods(&mut pos, direct_methods_size)?;
     class_def.virtual_methods = read_methods(&mut pos, virtual_methods_size)?;
@@ -3000,7 +3000,9 @@ fn find_encrypted_strings(dex: &DexFile) -> Vec<EncryptedString> {
         // (a) Base64.
         if looks_like_base64(text) {
             if let Some(decoded) = base64_decode(text) {
-                if decoded.len() >= min_decoded_bytes() && printable_ratio(&decoded) >= printable_ratio_min() {
+                if decoded.len() >= min_decoded_bytes()
+                    && printable_ratio(&decoded) >= printable_ratio_min()
+                {
                     let plain = String::from_utf8_lossy(&decoded).to_string();
                     out.push(EncryptedString {
                         original: text.clone(),

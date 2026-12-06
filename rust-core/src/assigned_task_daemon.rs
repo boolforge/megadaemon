@@ -207,7 +207,12 @@ impl crate::agent_coding::CodingBackend for SingleProvider {
         if is_local(&entry) {
             let mut backend =
                 crate::agent_coding::LiveVaultBackend::new(Some(self.provider.clone()));
-            return crate::agent_coding::CodingBackend::next_turn(&mut backend, messages, tools, max_tokens);
+            return crate::agent_coding::CodingBackend::next_turn(
+                &mut backend,
+                messages,
+                tools,
+                max_tokens,
+            );
         }
         let transport = crate::providers::UreqTransport::default();
         crate::agent_coding::call_provider_messages_with(
@@ -351,8 +356,7 @@ pub fn spawn_worker() {
 /// The loop of the worker.
 fn worker_loop() {
     loop {
-        let interval = crate::effective_config::u64_de("agente.task_worker_interval_s", 60)
-            .max(10);
+        let interval = crate::effective_config::u64_de("agente.task_worker_interval_s", 60).max(10);
         std::thread::sleep(Duration::from_secs(interval));
         // One task at a time: the free accounts are slow and the phone is
         // small.
@@ -418,10 +422,18 @@ pub fn submit_task(body: &Value) -> Value {
         }
     };
     // The knobs are the default when the owner does not say.
-    if body.get("budget").and_then(|b| b.get("max_calls")).is_none() {
+    if body
+        .get("budget")
+        .and_then(|b| b.get("max_calls"))
+        .is_none()
+    {
         spec.budget.max_calls = default_budget_calls();
     }
-    if body.get("budget").and_then(|b| b.get("max_tokens")).is_none() {
+    if body
+        .get("budget")
+        .and_then(|b| b.get("max_tokens"))
+        .is_none()
+    {
         spec.budget.max_tokens = default_budget_tokens();
     }
     if body

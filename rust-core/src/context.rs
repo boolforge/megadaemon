@@ -522,9 +522,13 @@ fn recortar(
             // MEASURED (2026-12-04): the number of units that a block
             // keeps before it starts losing them was a constant (3).  Now
             // the knob `modelos.contexto_unidades_minimas` decides it.
-            let minimo =
-                crate::effective_config::u64_de("modelos.contexto_unidades_minimas", 3).max(1) as usize;
-            let idx = if bloques[i].unidades.len() >= minimo { 1 } else { 0 };
+            let minimo = crate::effective_config::u64_de("modelos.contexto_unidades_minimas", 3)
+                .max(1) as usize;
+            let idx = if bloques[i].unidades.len() >= minimo {
+                1
+            } else {
+                0
+            };
             bloques[i].unidades.remove(idx);
             unidades_eliminadas += 1;
             if bloques[i].unidades.is_empty() {

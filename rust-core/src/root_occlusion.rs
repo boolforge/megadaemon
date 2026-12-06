@@ -338,8 +338,6 @@ pub struct DeviceReader {
     cache: Option<(u64, Vec<u8>)>,
 }
 
-
-
 impl DeviceReader {
     /// Abre un fichero del dispositivo.
     pub fn open(path: &str) -> Option<DeviceReader> {

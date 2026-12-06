@@ -45,8 +45,10 @@ pub const VERSIONES_POR_DEFECTO: usize = 3;
 
 /// How many versions are kept in the `versions/` directory.
 fn conservar_versiones() -> usize {
-    crate::effective_config::u64_de("auto_update.versions_a_conservar", VERSIONES_POR_DEFECTO as u64)
-        as usize
+    crate::effective_config::u64_de(
+        "auto_update.versions_a_conservar",
+        VERSIONES_POR_DEFECTO as u64,
+    ) as usize
 }
 
 /// Whether the update is applied (false = only check).
@@ -144,11 +146,10 @@ pub fn estado(cfg: &super::Config) -> Veredicto {
         if desfasado { Estado::Aviso } else { Estado::Ok },
         &format!(
             "disco {} | en servicio {}",
-            &crate::self_update::sha_en_disco()
-                [..crate::self_update::sha_prefijo_chars().min(crate::self_update::sha_en_disco().len())],
-            &crate::self_update::sha_de_arranque()
-                [..crate::self_update::sha_prefijo_chars()
-                    .min(crate::self_update::sha_de_arranque().len())]
+            &crate::self_update::sha_en_disco()[..crate::self_update::sha_prefijo_chars()
+                .min(crate::self_update::sha_en_disco().len())],
+            &crate::self_update::sha_de_arranque()[..crate::self_update::sha_prefijo_chars()
+                .min(crate::self_update::sha_de_arranque().len())]
         ),
         "reiniciar el daemon",
         false,

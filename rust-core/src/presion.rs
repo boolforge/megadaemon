@@ -853,7 +853,9 @@ mod tests {
     #[test]
     fn el_guardia_solo_mira_los_comandos_pesados() {
         assert!(es_pesado("llama-bench -m modelo.gguf -t 8"));
-        assert!(es_pesado("nohup python3 /data/adb/megadaemon/state/dl_models.py &"));
+        assert!(es_pesado(
+            "nohup python3 /data/adb/megadaemon/state/dl_models.py &"
+        ));
         assert!(!es_pesado("cat /proc/meminfo"));
         assert!(!es_pesado("ps -A -o pid,args"));
     }

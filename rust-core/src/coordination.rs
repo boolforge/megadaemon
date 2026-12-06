@@ -735,7 +735,11 @@ fn ciclo(state_dir: &Option<String>) -> Result<(), String> {
     let board = TaskBoard::open(&path.to_string_lossy())?;
     // The leases that expired go back to the queue.
     let _ = board.reclaim_expired();
-    let Some(t) = board.list_tasks(Some(TaskStatus::Queued))?.into_iter().next() else {
+    let Some(t) = board
+        .list_tasks(Some(TaskStatus::Queued))?
+        .into_iter()
+        .next()
+    else {
         return Ok(());
     };
     // Only if this instance can work (the battery is the limit).

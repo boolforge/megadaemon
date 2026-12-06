@@ -71,7 +71,10 @@ fn acciones() -> Vec<String> {
     let v = crate::effective_config::vector_de("sistema.mantenimiento_acciones");
     match v {
         Some(l) if !l.is_empty() => l,
-        _ => ACCIONES.iter().map(|x| x.to_string()).collect::<Vec<String>>(),
+        _ => ACCIONES
+            .iter()
+            .map(|x| x.to_string())
+            .collect::<Vec<String>>(),
     }
 }
 

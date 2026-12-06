@@ -93,8 +93,7 @@ pub fn firma_thinking_valida(firma: &str) -> bool {
     if firma.len() == hex_chars && firma.chars().all(|c| c.is_ascii_hexdigit()) {
         return false;
     }
-    let minimo =
-        crate::effective_config::u64_de("modelos.firma_thinking_min_chars", 20) as usize;
+    let minimo = crate::effective_config::u64_de("modelos.firma_thinking_min_chars", 20) as usize;
     firma.len() >= minimo
 }
 

@@ -340,11 +340,7 @@ pub fn default_brain() -> Box<dyn Brain> {
 ///
 /// La voz es un agente: puede actuar sobre el dispositivo y el repo; lo que
 /// se reserva para el último recurso (y para el humano) es reiniciar.
-const VETOED: &[&str] = &[
-    "restart",
-    "restart_daemon",
-    "reboot",
-];
+const VETOED: &[&str] = &["restart", "restart_daemon", "reboot"];
 
 /// Tools que la voz **sí** puede ejecutar.
 ///
@@ -713,10 +709,7 @@ impl Executor for DaemonExecutor {
                             other
                         )
                     } else {
-                        format!(
-                            "the tool {} is not in the voice allow-list",
-                            other
-                        )
+                        format!("the tool {} is not in the voice allow-list", other)
                     };
                     return Err(porque);
                 }
@@ -743,7 +736,7 @@ impl Executor for DaemonExecutor {
 /// acotado a la llamada al sistema.
 fn append_locked(path: &str, line: &str) -> Result<(), String> {
     use std::io::Write;
-    
+
     let f = fs::OpenOptions::new()
         .create(true)
         .append(true)

@@ -368,8 +368,8 @@ pub fn digest(modelo: &str, max_conversaciones: usize) -> Value {
     let pendientes: Vec<Resumen> = resumenes.iter().filter(|r| r.esperando).cloned().collect();
     // MEASURED (2026-12-04): the ceiling of the conversations of the
     // digest was a constant; now the knob decides.
-    let techo = crate::effective_config::u64_de("agente.digest_max_conversaciones", 200).max(1)
-        as usize;
+    let techo =
+        crate::effective_config::u64_de("agente.digest_max_conversaciones", 200).max(1) as usize;
     let max = max_conversaciones.clamp(1, techo);
     let detalle: Vec<Resumen> = resumenes.iter().take(max).cloned().collect();
 

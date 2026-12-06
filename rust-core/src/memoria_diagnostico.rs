@@ -34,7 +34,8 @@ fn meminfo() -> Value {
         let clave = c.next().unwrap_or("").trim_end_matches(':');
         let valor: i64 = c.next().and_then(|x| x.parse().ok()).unwrap_or(-1);
         match clave {
-            "MemTotal" | "MemFree" | "MemAvailable" | "Cached" | "SwapTotal" | "SwapFree" | "Slab" => {
+            "MemTotal" | "MemFree" | "MemAvailable" | "Cached" | "SwapTotal" | "SwapFree"
+            | "Slab" => {
                 v[clave] = json!(valor);
             }
             _ => {}
@@ -46,7 +47,12 @@ fn meminfo() -> Value {
 fn carga() -> Vec<f64> {
     fs::read_to_string("/proc/loadavg")
         .ok()
-        .map(|t| t.split_whitespace().take(3).filter_map(|x| x.parse().ok()).collect())
+        .map(|t| {
+            t.split_whitespace()
+                .take(3)
+                .filter_map(|x| x.parse().ok())
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -80,7 +86,11 @@ fn procesos() -> Vec<Proc> {
         let ticks: f64 = c[11].parse::<f64>().unwrap_or(0.0) + c[12].parse::<f64>().unwrap_or(0.0);
         let inicio: f64 = c[19].parse::<f64>().unwrap_or(0.0) / 100.0;
         let vivo = (ahora - inicio).max(0.001);
-        let cpu_pct = if estado == "Z" { 0.0 } else { (ticks / 100.0) / vivo * 100.0 };
+        let cpu_pct = if estado == "Z" {
+            0.0
+        } else {
+            (ticks / 100.0) / vivo * 100.0
+        };
         let hilos: i64 = c[17].parse().unwrap_or(0);
         let rss_kb = fs::read_to_string(e.path().join("status"))
             .ok()
@@ -90,7 +100,15 @@ fn procesos() -> Vec<Proc> {
                     .and_then(|l| l.split_whitespace().nth(1)?.parse::<i64>().ok())
             })
             .unwrap_or(0);
-        out.push(Proc { pid, nombre, estado, ppid, rss_kb, cpu_pct, hilos });
+        out.push(Proc {
+            pid,
+            nombre,
+            estado,
+            ppid,
+            rss_kb,
+            cpu_pct,
+            hilos,
+        });
     }
     out
 }

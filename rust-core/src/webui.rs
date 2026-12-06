@@ -370,7 +370,6 @@ pub fn secretos_desde_drive() -> Value {
     }
 }
 
-
 /// LA COLA DE TRABAJOS DEL JEFE (MEDIDO 2026-12-03).
 ///
 /// "El agente acepta trabajos por API": el jefe (o cualquier cliente con
@@ -443,7 +442,10 @@ pub fn trabajo_nuevo(body: &Value) -> Value {
     if run_now {
         match crate::task_scheduler::run_task(&id) {
             Some(resultado) => {
-                let ok = resultado.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+                let ok = resultado
+                    .get("ok")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
                 out["ok"] = json!(ok);
                 out["result"] = resultado;
                 out["state"] = json!(crate::task_scheduler::task_json(&id)
@@ -1328,7 +1330,11 @@ fn instancias_anunciadas() -> Vec<Value> {
             continue;
         }
         let inst = c.cuerpo["inst"].as_str().unwrap_or("").trim().to_string();
-        let clave = if inst.is_empty() { c.nodo.clone() } else { inst };
+        let clave = if inst.is_empty() {
+            c.nodo.clone()
+        } else {
+            inst
+        };
         let alias = c.nodo.clone();
         match mejor.get_mut(&clave) {
             Some(a) => {
@@ -1397,7 +1403,11 @@ fn registrar_instancias(me: Option<&Value>) -> usize {
 
     // 1) La instancia local (la identidad de la malla).
     if let Some(me) = me {
-        let id = me.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let id = me
+            .get("id")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
         if !id.is_empty() {
             let inst = crate::coordination::Instance {
                 id: id.clone(),
@@ -1446,7 +1456,11 @@ fn registrar_instancias(me: Option<&Value>) -> usize {
 
     // 2) Los peers anunciados (el tablón compartido es la verdad).
     for a in instancias_anunciadas() {
-        let id = a.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let id = a
+            .get("id")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
         if id.is_empty() {
             continue;
         }
@@ -1482,7 +1496,10 @@ fn registrar_instancias(me: Option<&Value>) -> usize {
                 })
                 .unwrap_or_default(),
             state_dir: String::new(),
-            last_seen: a.get("last_seen_epoch").and_then(|v| v.as_i64()).unwrap_or(0),
+            last_seen: a
+                .get("last_seen_epoch")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0),
         };
         if board.register_instance(&inst).is_ok() {
             n += 1;
@@ -1540,8 +1557,7 @@ fn tareas_del_tablon() -> Vec<Value> {
     };
     let _ = t.cargar_local();
     // (ok, resumen, nodo que RESPONDE = el que ejecutó la tarea)
-    let mut estados: std::collections::HashMap<String, (bool, String, String)> =
-        Default::default();
+    let mut estados: std::collections::HashMap<String, (bool, String, String)> = Default::default();
     for c in &t.cartas {
         if c.tipo != crate::bus_ejecutor::TIPO_RESPUESTA {
             continue;
@@ -1578,7 +1594,11 @@ fn tareas_del_tablon() -> Vec<Value> {
             .as_str()
             .unwrap_or(c.id.as_str())
             .to_string();
-        let key = c.cuerpo["idem_key"].as_str().unwrap_or(&id).trim().to_string();
+        let key = c.cuerpo["idem_key"]
+            .as_str()
+            .unwrap_or(&id)
+            .trim()
+            .to_string();
         let (estado, owner) = match estados.get(&key) {
             Some((true, _, quien)) => ("done", quien.clone()),
             Some((false, err, quien)) => (
@@ -1653,10 +1673,7 @@ pub fn nodes() -> Value {
             // para que no se confundan con las del tablon COMPARTIDO.
             for t in tasks.iter_mut() {
                 if let Some(o) = t.as_object_mut() {
-                    o.insert(
-                        "source".to_string(),
-                        json!("local board (not shared)"),
-                    );
+                    o.insert("source".to_string(), json!("local board (not shared)"));
                 }
             }
         }
@@ -2450,7 +2467,6 @@ pub fn delegation() -> Value {
     })
 }
 
-
 /// The JOURNAL of the automatic changes: what the system changed by itself,
 /// when and why.
 ///
@@ -2604,7 +2620,12 @@ pub fn config_delegacion(cuerpo: &Value) -> Value {
         .get("reason")
         .and_then(|v| v.as_str())
         .unwrap_or("changed by the boss from the UI");
-    anotar_cambio(id, &format!("config: {}", cambios.join(", ")), motivo, "manual");
+    anotar_cambio(
+        id,
+        &format!("config: {}", cambios.join(", ")),
+        motivo,
+        "manual",
+    );
     json!({
         "ok": guardado.is_ok(),
         "account": id,
@@ -2876,7 +2897,10 @@ fn measure_agent_journal(entries: &[Value]) -> (usize, usize, Value, Option<f64>
         } else {
             failed += 1;
         }
-        let kind = entry.get("kind").and_then(Value::as_str).unwrap_or("unknown");
+        let kind = entry
+            .get("kind")
+            .and_then(Value::as_str)
+            .unwrap_or("unknown");
         let counts = by_kind
             .entry(kind.to_string())
             .or_insert_with(|| json!({"done": 0, "failed": 0}));
@@ -4081,7 +4105,11 @@ fn contribution_ledger(nodes: &[Value]) -> Vec<Value> {
     // place where the work of a PEER is visible: the local board only
     // knows about this instance, so the peers showed "no work".
     for t in tareas_del_tablon() {
-        let owner = t.get("owner").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let owner = t
+            .get("owner")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
         if owner.is_empty() {
             continue;
         }
@@ -4920,8 +4948,8 @@ fn tunnel_url(kind: &str) -> String {
 /// (`<prefix>/megadaemon-core`), the previous one (`.prev`) and the versions
 /// of the supervisor (`<prefix>/versions/*`), plus the trace of the updater.
 pub fn historial_de_versiones() -> Value {
-    let prefijo = std::env::var("MEGADAEMON_PREFIX")
-        .unwrap_or_else(|_| "/data/adb/megadaemon".to_string());
+    let prefijo =
+        std::env::var("MEGADAEMON_PREFIX").unwrap_or_else(|_| "/data/adb/megadaemon".to_string());
     let info = crate::self_update::build_info();
     let en_servicio = info["sha256"].as_str().unwrap_or("").to_string();
     let mut versiones: Vec<Value> = Vec::new();
@@ -7472,9 +7500,11 @@ mod tests {
     fn cada_ruta_de_la_api_v2_tiene_quien_la_sirva() {
         let webui = std::fs::read_to_string(format!("{}/src/webui.rs", env!("CARGO_MANIFEST_DIR")))
             .expect("webui.rs has to be readable");
-        let servidor =
-            std::fs::read_to_string(format!("{}/src/cockpit_server.rs", env!("CARGO_MANIFEST_DIR")))
-                .expect("cockpit_server.rs has to be readable");
+        let servidor = std::fs::read_to_string(format!(
+            "{}/src/cockpit_server.rs",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .expect("cockpit_server.rs has to be readable");
         let d0 = webui
             .find("pub fn dispatch(method: &str, path: &str, body: &Value)")
             .expect("the dispatcher is in webui.rs");

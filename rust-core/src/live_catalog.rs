@@ -48,7 +48,10 @@ pub fn fetch() -> Result<Value, String> {
     if code >= 400 {
         return Err(format!("the catalog answered HTTP {}", code));
     }
-    let texto = resp.into_body().read_to_string().map_err(|e| e.to_string())?;
+    let texto = resp
+        .into_body()
+        .read_to_string()
+        .map_err(|e| e.to_string())?;
     let body: Value = serde_json::from_str(&texto).map_err(|e| e.to_string())?;
     Ok(normaliza(&body))
 }
@@ -144,7 +147,12 @@ pub fn refrescar() -> Result<Value, String> {
 pub fn libres(cat: &Value) -> Vec<Value> {
     cat.get("models")
         .and_then(|v| v.as_array())
-        .map(|a| a.iter().filter(|m| m["free"] == json!(true)).cloned().collect())
+        .map(|a| {
+            a.iter()
+                .filter(|m| m["free"] == json!(true))
+                .cloned()
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -157,7 +165,11 @@ pub fn buscar(cat: &Value, q: &str, limite: usize) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     for m in arr {
         if !q.is_empty() {
-            let id = m.get("id").and_then(|v| v.as_str()).unwrap_or("").to_ascii_lowercase();
+            let id = m
+                .get("id")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
             let nombre = m
                 .get("name")
                 .and_then(|v| v.as_str())

@@ -87,7 +87,8 @@ pub mod error_code {
 
     /// The code of the invalid request error (the configuration decides).
     pub fn invalid_request() -> i64 {
-        crate::effective_config::f64_de("protocolos.err_invalid_request", INVALID_REQUEST as f64) as i64
+        crate::effective_config::f64_de("protocolos.err_invalid_request", INVALID_REQUEST as f64)
+            as i64
     }
 }
 

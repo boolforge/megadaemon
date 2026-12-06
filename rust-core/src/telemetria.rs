@@ -597,7 +597,11 @@ pub fn a_markdown(v: &Value) -> String {
         } else {
             "DESACTIVADO".to_string()
         },
-        if sha_corto.is_empty() { "?".to_string() } else { sha_corto }
+        if sha_corto.is_empty() {
+            "?".to_string()
+        } else {
+            sha_corto
+        }
     ));
     if let Some(c) = v["bateria"]["capacidad_pct"].as_u64() {
         s.push_str(&format!(

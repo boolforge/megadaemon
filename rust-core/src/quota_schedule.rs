@@ -146,7 +146,9 @@ impl Quota {
     /// over acting on data that does not exist.
     #[must_use]
     pub fn exceeds_threshold(&self, threshold: f64) -> bool {
-        self.usage_fraction().map(|r| r >= threshold).unwrap_or(false)
+        self.usage_fraction()
+            .map(|r| r >= threshold)
+            .unwrap_or(false)
     }
 }
 
@@ -362,8 +364,7 @@ pub fn next_due_with_floor(
         None => now_ms,
         Some(observed) => {
             let interval = config.interval_for(class);
-            observed
-                + interval_with_jitter(provider, account, interval, config.jitter_pct)
+            observed + interval_with_jitter(provider, account, interval, config.jitter_pct)
         }
     };
     match not_before_ms {
@@ -632,10 +633,7 @@ mod tests {
     #[test]
     fn without_accounts_there_is_no_expiry() {
         let config = ScheduleConfig::default();
-        assert_eq!(
-            next_due(&[], PoolSemantics::Stacked, &config, 1_000),
-            None
-        );
+        assert_eq!(next_due(&[], PoolSemantics::Stacked, &config, 1_000), None);
     }
 
     #[test]

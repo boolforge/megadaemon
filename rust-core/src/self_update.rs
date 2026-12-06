@@ -145,13 +145,21 @@ fn url_api_release(tag: &str) -> String {
     if tag.is_empty() {
         format!("https://api.github.com/repos/{}/releases/latest", repo())
     } else {
-        format!("https://api.github.com/repos/{}/releases/tags/{}", repo(), tag)
+        format!(
+            "https://api.github.com/repos/{}/releases/tags/{}",
+            repo(),
+            tag
+        )
     }
 }
 
 /// The URL of an asset through the API (it works with a private repository).
 fn url_api_asset(id: u64) -> String {
-    format!("https://api.github.com/repos/{}/releases/assets/{}", repo(), id)
+    format!(
+        "https://api.github.com/repos/{}/releases/assets/{}",
+        repo(),
+        id
+    )
 }
 
 /// The tag of a release: the CI publishes `v<sha>`.
@@ -223,9 +231,8 @@ fn json_de_release(tag: &str, token: &str) -> Result<Value, String> {
 /// The id of an asset of a release, asked to the API.
 fn id_de_asset_de_api(tag: &str, nombre: &str, token: &str) -> Result<u64, String> {
     let v = json_de_release(tag, token)?;
-    id_de_asset(&v, nombre).ok_or_else(|| {
-        format!("la release {} no publica el asset '{nombre}'", tag_de(tag))
-    })
+    id_de_asset(&v, nombre)
+        .ok_or_else(|| format!("la release {} no publica el asset '{nombre}'", tag_de(tag)))
 }
 
 /// The tag to show in a message (empty = the latest one).
@@ -1557,7 +1564,10 @@ mod tests {
         // With the factory configuration the interval is the one that the command
         // says (30 min, the same as before the command existed).
         let knob = crate::effective_config::u64_de("auto_update.intervalo_min", 30);
-        assert_eq!(super::intervalo_de_auto_update(30), super::intervalo_con(knob, 30));
+        assert_eq!(
+            super::intervalo_de_auto_update(30),
+            super::intervalo_con(knob, 30)
+        );
     }
 
     use super::*;
@@ -1603,15 +1613,22 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("md-gh-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let ruta = dir.join(".gh_token");
-        std::fs::write(&ruta, b"ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789
-").unwrap();
+        std::fs::write(
+            &ruta,
+            b"ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789
+",
+        )
+        .unwrap();
         assert_eq!(
             token_de_fichero(&ruta).as_deref(),
             Some("ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"),
             "the token is trimmed"
         );
-        std::fs::write(&ruta, b"   
-").unwrap();
+        std::fs::write(
+            &ruta, b"   
+",
+        )
+        .unwrap();
         assert_eq!(token_de_fichero(&ruta), None, "an empty file is no token");
         let _ = std::fs::remove_dir_all(&dir);
     }

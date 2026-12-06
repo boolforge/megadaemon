@@ -160,9 +160,10 @@ pub fn host_port(url: &str) -> Option<(String, u16)> {
         return None;
     }
     match rest.rsplit_once(':') {
-        Some((h, p)) if p.chars().all(|c| c.is_ascii_digit()) && !p.is_empty() => {
-            Some((h.to_string(), p.parse::<u16>().unwrap_or_else(|_| puerto_defecto())))
-        }
+        Some((h, p)) if p.chars().all(|c| c.is_ascii_digit()) && !p.is_empty() => Some((
+            h.to_string(),
+            p.parse::<u16>().unwrap_or_else(|_| puerto_defecto()),
+        )),
         _ => Some((rest.to_string(), puerto_defecto())),
     }
 }

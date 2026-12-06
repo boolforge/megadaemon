@@ -186,8 +186,7 @@ pub fn submit(
 ) -> String {
     // MEASURED (2026-12-04): the ceiling of the priority and the
     // attempts of a queued task were constants; now the knobs decide.
-    let prioridad_max =
-        crate::effective_config::u64_de("cola.prioridad_max", 255).min(255) as u8;
+    let prioridad_max = crate::effective_config::u64_de("cola.prioridad_max", 255).min(255) as u8;
     let max_attempts = intentos(crate::effective_config::u64_de("cola.max_attempts", 2));
     let t = Task {
         id: new_id(kind),
@@ -1892,7 +1891,11 @@ mod tests_migracion {
         let _ = ejecutar_tarea(&id);
         let t = get(&id).unwrap();
         assert_eq!(t.attempts, 2);
-        assert_eq!(t.state, State::Failed, "with no attempts left the task fails");
+        assert_eq!(
+            t.state,
+            State::Failed,
+            "with no attempts left the task fails"
+        );
     }
 
     #[test]

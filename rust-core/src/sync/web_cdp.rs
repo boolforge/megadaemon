@@ -172,7 +172,9 @@ pub fn browser() -> Result<Browser, String> {
     let mut last = String::new();
     for attempt in 1..=3u32 {
         let connected = match &endpoint {
-            Endpoint::Abstract(name) => CdpClient::connect_abstract(name).map_err(|e| e.to_string()),
+            Endpoint::Abstract(name) => {
+                CdpClient::connect_abstract(name).map_err(|e| e.to_string())
+            }
             Endpoint::Tcp(address) => CdpClient::connect_tcp(address).map_err(|e| e.to_string()),
         };
         match connected {
@@ -236,7 +238,9 @@ pub fn page_for(browser: &Browser, service: &str) -> Result<Session, String> {
             }
         }
     }
-    let session = browser.new_page(recipe.web_url).map_err(|e| e.to_string())?;
+    let session = browser
+        .new_page(recipe.web_url)
+        .map_err(|e| e.to_string())?;
     enable(&session);
     Ok(session)
 }
@@ -448,11 +452,7 @@ fn attachments_dir(service: &str, account: &AccountRef) -> PathBuf {
 ///
 /// The entries carry the shape that the route of the attachments reads
 /// (`attachments.rs`): `path` and `mime`.
-pub fn save_attachments(
-    session: &Session,
-    service: &str,
-    account: &AccountRef,
-) -> Vec<Value> {
+pub fn save_attachments(session: &Session, service: &str, account: &AccountRef) -> Vec<Value> {
     let max = crate::effective_config::u64_de("conversations.web_cdp_attachments_max", 20) as usize;
     let dir = attachments_dir(service, account);
     let _ = std::fs::create_dir_all(&dir);
@@ -988,7 +988,11 @@ pub fn status() -> Value {
                 .client()
                 .call("Browser.getVersion", json!({}))
                 .ok()
-                .and_then(|v| v.get("product").and_then(|p| p.as_str()).map(|s| s.to_string()))
+                .and_then(|v| {
+                    v.get("product")
+                        .and_then(|p| p.as_str())
+                        .map(|s| s.to_string())
+                })
                 .unwrap_or_default();
             (targets, version)
         }
@@ -1126,4 +1130,3 @@ pub fn route(path: &str, body: &Value) -> Option<Value> {
         _ => None,
     }
 }
-

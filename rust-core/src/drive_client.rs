@@ -153,7 +153,8 @@ pub fn chunk_plan(file_size: u64, chunk_size: u64) -> Vec<DriveChunkRange> {
     }
     // MEASURED (2026-12-04): the granularity of Drive was a constant of
     // the module: the owner could not change the size of the chunks.
-    let gran = crate::effective_config::u64_de("drive.chunk_granularity", DRIVE_CHUNK_GRANULARITY).max(1);
+    let gran =
+        crate::effective_config::u64_de("drive.chunk_granularity", DRIVE_CHUNK_GRANULARITY).max(1);
     let mut size = chunk_size.max(gran);
     // Ajustar a múltiplo de la granularidad (Google lo exige).
     size = (size / gran) * gran;

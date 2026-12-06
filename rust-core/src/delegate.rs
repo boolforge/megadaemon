@@ -354,7 +354,6 @@ struct AccountLearning {
 /// gasto podían precio el mismo modelo de forma distinta.
 pub const PRICING_VERIFIED_ON: &str = crate::price_table::CAPTURED_AT;
 
-
 /// Procedencia de un precio: cuánto cuesta, de dónde se copió y cuándo.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PriceProvenance {
@@ -551,12 +550,7 @@ fn lookup_price(m: &str) -> Option<(f64, f64)> {
 /// (`openai/gpt-5` → `gpt-5`).
 fn lookup_price_entry(m: &str) -> Option<(&'static str, f64, f64, &'static str)> {
     let p = crate::price_table::lookup(m)?;
-    Some((
-        p.model,
-        p.usd_per_1m_input,
-        p.usd_per_1m_output,
-        p.provider,
-    ))
+    Some((p.model, p.usd_per_1m_input, p.usd_per_1m_output, p.provider))
 }
 /// Coste estimado en USD de una llamada con `input_tokens` de entrada y
 /// `output_tokens` de salida.
@@ -1019,7 +1013,8 @@ impl DelegateEngine {
         // MEASURED (2026-12-04): the penalty of the failures was a
         // constant; now the knobs decide.
         let fallo_puntos = crate::effective_config::f64_de("delegacion.fallo_puntos", 30.0);
-        let tasa_fallo_puntos = crate::effective_config::f64_de("delegacion.tasa_fallo_puntos", 15.0);
+        let tasa_fallo_puntos =
+            crate::effective_config::f64_de("delegacion.tasa_fallo_puntos", 15.0);
         s -= consec as f64 * fallo_puntos;
         s -= rate * tasa_fallo_puntos;
 
@@ -1395,7 +1390,12 @@ impl DelegateEngine {
             std::collections::BTreeMap::new();
         if let Some(arr) = gasto.get("por_proveedor").and_then(|v| v.as_array()) {
             for p in arr {
-                let id = p.get("id").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                let id = p
+                    .get("id")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .trim()
+                    .to_string();
                 if id.is_empty() {
                     continue;
                 }
@@ -1412,11 +1412,19 @@ impl DelegateEngine {
         // El modo MEDIDO: quien respondio de verdad.
         let mut servidos: std::collections::BTreeMap<String, std::collections::BTreeSet<String>> =
             std::collections::BTreeMap::new();
-        let mut lat: std::collections::BTreeMap<String, (u64, u64)> = std::collections::BTreeMap::new();
+        let mut lat: std::collections::BTreeMap<String, (u64, u64)> =
+            std::collections::BTreeMap::new();
         for m in &self.measured {
             let servido = m.served_by.trim().to_lowercase();
-            let modo = if servido.contains("local") { "local" } else { "remoto" };
-            servidos.entry(m.account_id.clone()).or_default().insert(modo.to_string());
+            let modo = if servido.contains("local") {
+                "local"
+            } else {
+                "remoto"
+            };
+            servidos
+                .entry(m.account_id.clone())
+                .or_default()
+                .insert(modo.to_string());
             let e = lat.entry(m.account_id.clone()).or_insert((0, 0));
             e.0 = e.0.saturating_add(m.latency_ms);
             e.1 = e.1.saturating_add(1);
@@ -1435,7 +1443,11 @@ impl DelegateEngine {
             let modo = if observados.len() > 1 {
                 "hibrido".to_string()
             } else if observados.len() == 1 {
-                observados.iter().next().cloned().unwrap_or_else(|| "remoto".to_string())
+                observados
+                    .iter()
+                    .next()
+                    .cloned()
+                    .unwrap_or_else(|| "remoto".to_string())
             } else {
                 declarado.to_string()
             };
@@ -1528,9 +1540,7 @@ impl DelegateEngine {
             out.push(Adjustment {
                 account: a.account.clone(),
                 action: AdjustmentAction::Enable,
-                reason:
-                    "unused free account: enable it to spread the load and save tokens"
-                        .into(),
+                reason: "unused free account: enable it to spread the load and save tokens".into(),
             });
         }
 
@@ -1644,7 +1654,12 @@ impl DelegateEngine {
                 std::collections::BTreeMap::new();
             if let Some(arr) = gasto.get("por_proveedor").and_then(|v| v.as_array()) {
                 for p in arr {
-                    let id = p.get("id").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                    let id = p
+                        .get("id")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .trim()
+                        .to_string();
                     let usd = p.get("usd").and_then(|v| v.as_f64()).unwrap_or(0.0);
                     if !id.is_empty() && usd > 0.0 {
                         usd_por_cuenta.insert(id, usd);
@@ -1652,7 +1667,10 @@ impl DelegateEngine {
                 }
             }
             let cuentas = self.accounts();
-            for a in st.iter().filter(|a| a.attempts >= 3 && a.success_rate < 0.8) {
+            for a in st
+                .iter()
+                .filter(|a| a.attempts >= 3 && a.success_rate < 0.8)
+            {
                 let Some(cuenta) = cuentas.iter().find(|c| c.id == a.account) else {
                     continue;
                 };
@@ -1868,8 +1886,7 @@ pub fn estado_desde_motor(engine: &DelegateEngine) -> Value {
 /// Las capacidades que pide un tipo de trabajo (para el plan).
 pub fn capacidades_del_trabajo(kind: &str) -> Vec<String> {
     let k = kind.trim().to_lowercase();
-    if k.contains("code") || k.contains("improve") || k.contains("review") || k.contains("fix")
-    {
+    if k.contains("code") || k.contains("improve") || k.contains("review") || k.contains("fix") {
         vec!["code".to_string(), "writing".to_string()]
     } else if k.contains("digest") || k.contains("summary") {
         vec!["summary".to_string()]
@@ -2058,8 +2075,8 @@ pub fn cuentas_del_vault(vault: &Value, gasto: &Value) -> Vec<ProviderAccount> {
             let t = p.tier.trim().to_lowercase();
             cuenta.tier = match t.as_str() {
                 "offline" => "local".to_string(),
-                "free" | "trial" | "family" | "subscription" | "paid" | "prepaid"
-                | "local" | "keyless" => t,
+                "free" | "trial" | "family" | "subscription" | "paid" | "prepaid" | "local"
+                | "keyless" => t,
                 _ => cuenta.tier.clone(),
             };
         }
@@ -2072,8 +2089,7 @@ pub fn cuentas_del_vault(vault: &Value, gasto: &Value) -> Vec<ProviderAccount> {
     // used the global provider budget), so the knob was decoration.  Now it
     // caps the delegation (never above the global one); 0 means "no cap of
     // its own", which is what the code REALLY did.
-    let tope_delegacion =
-        crate::effective_config::f64_de("delegacion.presupuesto_diario_usd", 0.0);
+    let tope_delegacion = crate::effective_config::f64_de("delegacion.presupuesto_diario_usd", 0.0);
     let limite = if tope_delegacion > 0.0 {
         limite_global.min(tope_delegacion)
     } else {
@@ -2102,9 +2118,8 @@ pub fn cuentas_del_vault(vault: &Value, gasto: &Value) -> Vec<ProviderAccount> {
         if en_pausa && !de_pago {
             // MEASURED (2026-12-04): the step and the ceiling of the
             // priority were constants; now the knobs decide.
-            let baja_pausa =
-                crate::effective_config::u64_de("delegacion.prioridad_baja_pagada", 20)
-                    .min(i32::MAX as u64) as i32;
+            let baja_pausa = crate::effective_config::u64_de("delegacion.prioridad_baja_pagada", 20)
+                .min(i32::MAX as u64) as i32;
             let techo = crate::delegate::max_priority();
             cuenta.priority = cuenta.priority.saturating_sub(baja_pausa).max(-techo);
             cuenta.notes = if cuenta.notes.is_empty() {
@@ -2143,8 +2158,22 @@ pub fn modelo_programa(modelo: &str) -> bool {
         return false;
     }
     const CLAVES: &[&str] = &[
-        "gpt-5", "gpt-4.1", "gpt-4o", "o3", "o4", "codex", "claude-", "deepseek", "qwen",
-        "minimax-m3", "kimi-k", "codestral", "devstral", "sonnet", "opus", "haiku",
+        "gpt-5",
+        "gpt-4.1",
+        "gpt-4o",
+        "o3",
+        "o4",
+        "codex",
+        "claude-",
+        "deepseek",
+        "qwen",
+        "minimax-m3",
+        "kimi-k",
+        "codestral",
+        "devstral",
+        "sonnet",
+        "opus",
+        "haiku",
     ];
     CLAVES.iter().any(|k| m.contains(k))
 }
@@ -2321,7 +2350,10 @@ pub fn load_accounts(json_str: &str) -> Result<Vec<ProviderAccount>, String> {
                 if p < -(techo as i64) || p > techo as i64 {
                     return Err(format!(
                         "cuenta {}: prioridad {} fuera de rango ({}..={})",
-                        i, p, -(techo as i64), techo
+                        i,
+                        p,
+                        -(techo as i64),
+                        techo
                     ));
                 }
                 p as i32
@@ -4508,13 +4540,19 @@ mod tests {
         assert_eq!(cuentas.len(), 2, "las dos cuentas del vault: {cuentas:?}");
         let pagada = cuentas.iter().find(|c| c.id == "openrouter").unwrap();
         assert_eq!(pagada.tier, "paid");
-        assert!(pagada.notes.contains("gasto"), "las notas llevan el gasto real");
+        assert!(
+            pagada.notes.contains("gasto"),
+            "las notas llevan el gasto real"
+        );
         assert!(
             pagada.capabilities.iter().any(|c| c == "code"),
             "un modelo de codigo tiene la capacidad code: {:?}",
             pagada.capabilities
         );
-        let gratis = cuentas.iter().find(|c| c.id == "pollinations-free").unwrap();
+        let gratis = cuentas
+            .iter()
+            .find(|c| c.id == "pollinations-free")
+            .unwrap();
         assert!(tier_is_free(&gratis.tier));
         assert_eq!(gratis.daily_budget_usd, 0.0, "una cuenta gratuita no gasta");
 
@@ -4543,7 +4581,10 @@ mod tests {
             ]
         });
         let cuentas2 = cuentas_del_vault(&vault2, &json!({}));
-        let google = cuentas2.iter().find(|c| c.id == "google-ai-studio").unwrap();
+        let google = cuentas2
+            .iter()
+            .find(|c| c.id == "google-ai-studio")
+            .unwrap();
         assert_eq!(google.tier, "free", "google-ai-studio es gratuito");
         let minimax = cuentas2.iter().find(|c| c.id == "minimax-m3").unwrap();
         assert_eq!(minimax.tier, "paid", "minimax es de pago");
@@ -4592,7 +4633,6 @@ mod tests {
             "una cuenta con la cuota a 0 no recibe tareas: {paso:?}"
         );
     }
-
 
     /// El plan de distribución se crea con los trabajos REALES (los que
     /// entran por la API de trabajos).
@@ -4655,5 +4695,4 @@ mod tests {
         );
         let _ = std::fs::remove_file(&ruta);
     }
-
 }

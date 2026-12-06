@@ -119,11 +119,7 @@ pub struct RouteGroup {
 
 impl RouteGroup {
     /// An empty group.
-    pub fn new(
-        published_model: &str,
-        policy: SelectionPolicy,
-        targets: Vec<Target>,
-    ) -> Self {
+    pub fn new(published_model: &str, policy: SelectionPolicy, targets: Vec<Target>) -> Self {
         Self {
             published_model: published_model.to_string(),
             policy,
@@ -183,9 +179,7 @@ impl RouteGroup {
     /// Chooses a destination following the policy, without recording anything.
     fn choose_target(&mut self) -> Option<Target> {
         match self.policy {
-            SelectionPolicy::FailoverOrdered => {
-                self.targets.iter().find(|t| t.available).cloned()
-            }
+            SelectionPolicy::FailoverOrdered => self.targets.iter().find(|t| t.available).cloned(),
             SelectionPolicy::Rotation => {
                 let total = self.targets.len();
                 if total == 0 {
@@ -284,7 +278,10 @@ mod tests {
         let mut g = RouteGroup::new(
             "stable-model",
             SelectionPolicy::Weighted,
-            vec![Target::new("fat", "up-a", 3), Target::new("thin", "up-b", 1)],
+            vec![
+                Target::new("fat", "up-a", 3),
+                Target::new("thin", "up-b", 1),
+            ],
         );
         let mut fat = 0;
         let mut thin = 0;

@@ -199,12 +199,14 @@ fn urlencode(s: &str) -> String {
 /// Agente HTTP de ureq con tiempos acotados (nada de esperas infinitas).
 fn agent() -> ureq::Agent {
     let cfg = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(
-            crate::effective_config::u64_de("datos.token_http_timeout_s", 60),
-        )))
-        .timeout_connect(Some(Duration::from_secs(
-            crate::effective_config::u64_de("datos.token_connect_timeout_s", 15),
-        )))
+        .timeout_global(Some(Duration::from_secs(crate::effective_config::u64_de(
+            "datos.token_http_timeout_s",
+            60,
+        ))))
+        .timeout_connect(Some(Duration::from_secs(crate::effective_config::u64_de(
+            "datos.token_connect_timeout_s",
+            15,
+        ))))
         .http_status_as_error(false)
         .build();
     ureq::Agent::new_with_config(cfg)
@@ -484,7 +486,9 @@ pub fn status(state_dir: Option<&str>) -> Value {
 /// MEASURED (2026-12-01): pasa a ser `pub` porque el canje del código de
 /// autorización (el flujo de la Web UI, `crate::credenciales`) lo necesita:
 /// el `oauth2` exige su propia función de transporte.
-pub fn ureq_oauth_http(request: oauth2::HttpRequest) -> Result<oauth2::HttpResponse, std::io::Error> {
+pub fn ureq_oauth_http(
+    request: oauth2::HttpRequest,
+) -> Result<oauth2::HttpResponse, std::io::Error> {
     let ag = agent();
     let uri = request.uri().to_string();
     let method = request.method().as_str();
@@ -590,8 +594,7 @@ pub fn refresh_with_oauth2(
     let secs = tok.expires_in().map(|d| d.as_secs()).unwrap_or(3600);
     Ok(GoogleToken {
         access_token: tok.access_token().secret().to_string(),
-        expires_at: Instant::now()
-            + Duration::from_secs(secs.saturating_sub(renew_margin_secs())),
+        expires_at: Instant::now() + Duration::from_secs(secs.saturating_sub(renew_margin_secs())),
     })
 }
 

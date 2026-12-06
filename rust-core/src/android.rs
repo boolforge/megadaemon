@@ -42,8 +42,10 @@ fn max_chars_por_defecto() -> usize {
 
 /// The absolute ceiling of the output of a command (characters).
 fn max_chars_techo() -> usize {
-    crate::effective_config::u64_de("sistema.android_max_chars_ceiling", MAX_CHARS_CEILING as u64)
-        as usize
+    crate::effective_config::u64_de(
+        "sistema.android_max_chars_ceiling",
+        MAX_CHARS_CEILING as u64,
+    ) as usize
 }
 
 /// The floor of the timeout of a command (milliseconds).
@@ -1236,7 +1238,10 @@ pub fn root_exec_tool(
     // daemon).  Reading the state of the phone is always allowed, and
     // forzar=true passes.
     if let Some(aviso) = crate::presion::guardia_root_exec(command, forzar) {
-        audit("root_exec.presion", &json!({"cmd": command, "nivel": aviso["nivel"]}));
+        audit(
+            "root_exec.presion",
+            &json!({"cmd": command, "nivel": aviso["nivel"]}),
+        );
         return aviso;
     }
     if is_destructive(command) && !confirm {
@@ -1501,12 +1506,7 @@ pub fn dispatch(name: &str, args: &Value) -> Value {
                     a
                 }
             };
-            crate::login::login_app(
-                &s("app"),
-                &cuenta,
-                &s("package"),
-                b("dry_run"),
-            )
+            crate::login::login_app(&s("app"), &cuenta, &s("package"), b("dry_run"))
         }
         "login_estado" => crate::login::estado(),
         "login_recetas" => crate::login::recetas(),

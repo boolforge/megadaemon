@@ -609,7 +609,8 @@ impl Umbrales {
             hyst_ram_kb: d.hyst_ram_kb,
             hyst_c: d.hyst_c,
             hyst_pct: d.hyst_pct,
-            disk_floor_kb: crate::effective_config::u64_de("energia.suelo_disco_kb", 1048576) as i64,
+            disk_floor_kb: crate::effective_config::u64_de("energia.suelo_disco_kb", 1048576)
+                as i64,
         }
     }
 }
@@ -1388,7 +1389,10 @@ pub fn log_once(estado: &mut EstadoMotor, notice: &str) -> bool {
 /// Devuelve la decision: "YaVivo" no hace nada; "SinBinario"/"SinModelo"
 /// NO son fallos (se avisa una vez y se sigue); "Arrancado" significa que
 /// se ha lanzado el motor.
-pub fn asegurar_motor_local(cfg: &Config, estado: &mut EstadoMotor) -> super::motor_local::Decision {
+pub fn asegurar_motor_local(
+    cfg: &Config,
+    estado: &mut EstadoMotor,
+) -> super::motor_local::Decision {
     let ocupado = super::motor_local::puerto_ocupado(super::motor_local::PUERTO_LLM_LOCAL);
     // MEASURED (2026-12-05, the phone): an engine that dies at once was
     // relaunched in EVERY turn of the loop (5 s): 159 zombies in 15 minutes.
@@ -1470,12 +1474,16 @@ pub fn asegurar_motor_local(cfg: &Config, estado: &mut EstadoMotor) -> super::mo
             }
         }
         super::motor_local::Decision::YaVivo => {}
-        super::motor_local::Decision::SinBinario(m) | super::motor_local::Decision::SinModelo(m) => {
+        super::motor_local::Decision::SinBinario(m)
+        | super::motor_local::Decision::SinModelo(m) => {
             // El aviso se dice UNA vez (el bucle gira cada 5 s).
             if !estado.avisado {
                 estado.avisado = true;
                 super::log_linea(cfg, &format!("AVISO: {m}"));
-                write_state(cfg, "MOTOR LOCAL: no disponible (el agente usa la heuristica)");
+                write_state(
+                    cfg,
+                    "MOTOR LOCAL: no disponible (el agente usa la heuristica)",
+                );
             }
         }
         super::motor_local::Decision::Fallo(m) => {
@@ -1498,9 +1506,7 @@ pub fn arrancar_motor_local(cfg: &Config, bin: &Path, modelo: &Path) -> Result<i
     // would go to 0 MB (that is how the tunnel died).
     let nivel = crate::presion::medir().nivel;
     if nivel == crate::presion::Nivel::Critico {
-        return Err(
-            "the memory pressure is critical: the local engine is not started".to_string(),
-        );
+        return Err("the memory pressure is critical: the local engine is not started".to_string());
     }
     // MEASURED (2026-12-05): with the pressure at the warning level (the swap
     // at 79 %) the engine took 1.6 GB and the phone stopped answering.
@@ -1748,9 +1754,8 @@ pub fn asegurar_plantilla_web(cfg: &Config) {
 /// escribe root y la app tiene que poder leerlo).
 pub fn sincronizar_puente_antigravity(cfg: &Config) {
     use serde_json::{json, Value};
-    let ruta_cfg = std::path::Path::new(
-        "/data/user/0/com.agy/files/.gemini/config/mcp_config.json",
-    );
+    let ruta_cfg =
+        std::path::Path::new("/data/user/0/com.agy/files/.gemini/config/mcp_config.json");
     let Ok(tok) = std::fs::read_to_string(cfg.prefix.join("state").join("cockpit_token")) else {
         return;
     };
@@ -1809,7 +1814,9 @@ pub fn sincronizar_puente_antigravity(cfg: &Config) {
     let Ok(serializado) = serde_json::to_string_pretty(&data) else {
         return;
     };
-    if std::fs::write(&tmp, format!("{serializado}\n")).is_ok() && std::fs::rename(&tmp, ruta_cfg).is_ok() {
+    if std::fs::write(&tmp, format!("{serializado}\n")).is_ok()
+        && std::fs::rename(&tmp, ruta_cfg).is_ok()
+    {
         dejar_legible_para_la_app(ruta_cfg);
         let _ = std::fs::write(&f_huella, &huella);
         let _ = std::fs::write(&f_mtime, mtime.to_string());
@@ -2329,16 +2336,25 @@ mod tests {
     #[test]
     fn the_notice_is_written_once_per_episode() {
         let mut estado = EstadoMotor::default();
-        assert!(log_once(&mut estado, "the pressure of the memory is critical"));
+        assert!(log_once(
+            &mut estado,
+            "the pressure of the memory is critical"
+        ));
         // The same notice: it does NOT come back (the loop turns every 5 s).
-        assert!(!log_once(&mut estado, "the pressure of the memory is critical"));
+        assert!(!log_once(
+            &mut estado,
+            "the pressure of the memory is critical"
+        ));
         // Another notice: it IS written (the situation changed).
         assert!(log_once(
             &mut estado,
             "the pressure of the memory is at the warning level"
         ));
         // And the first one comes back after the change (it is news again).
-        assert!(log_once(&mut estado, "the pressure of the memory is critical"));
+        assert!(log_once(
+            &mut estado,
+            "the pressure of the memory is critical"
+        ));
     }
 
     #[test]

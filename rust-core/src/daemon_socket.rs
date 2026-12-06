@@ -191,12 +191,12 @@ pub fn fichero_socket() -> String {
 
 /// The name of the file of the credential of the cockpit.
 pub fn fichero_token_cockpit() -> String {
-    crate::effective_config::string_de("seguridad.daemon_fichero_token_cockpit", COCKPIT_TOKEN_FILE,)
+    crate::effective_config::string_de("seguridad.daemon_fichero_token_cockpit", COCKPIT_TOKEN_FILE)
 }
 
 /// The name of the file of the own credential of the daemon.
 pub fn fichero_token_daemon() -> String {
-    crate::effective_config::string_de("seguridad.daemon_fichero_token_daemon", DAEMON_TOKEN_FILE,)
+    crate::effective_config::string_de("seguridad.daemon_fichero_token_daemon", DAEMON_TOKEN_FILE)
 }
 
 /// The label of the protocol of the daemon socket (the handshake).
@@ -211,7 +211,10 @@ pub fn max_linea() -> usize {
 
 /// The read timeout of a connection of the daemon socket.
 pub fn timeout_lectura() -> Duration {
-    Duration::from_secs(crate::effective_config::u64_de("red.daemon_timeout_lectura_s", 25,))
+    Duration::from_secs(crate::effective_config::u64_de(
+        "red.daemon_timeout_lectura_s",
+        25,
+    ))
 }
 
 /// The synthetic node of the work that runs in this machine.

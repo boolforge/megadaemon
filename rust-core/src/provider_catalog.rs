@@ -398,6 +398,9 @@ mod tests {
     fn el_endpoint_del_motor_local_es_el_del_motor() {
         let e = endpoint_del_motor_local();
         let motor = crate::seere_v11::llm_endpoint();
-        assert_eq!(e, format!("http://{}:{}{}", motor.host, motor.port, motor.path));
+        assert_eq!(
+            e,
+            format!("http://{}:{}{}", motor.host, motor.port, motor.path)
+        );
     }
 }

@@ -74,25 +74,50 @@ pub struct Plan {
 /// JSON with some text in front.  A plan without steps is NOT a plan.
 pub fn extraer_plan(texto: &str) -> Option<Plan> {
     let v = valor_json(texto)?;
-    let summary = v.get("summary").and_then(|s| s.as_str()).unwrap_or("").trim().to_string();
+    let summary = v
+        .get("summary")
+        .and_then(|s| s.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
     let pasos = v.get("steps").and_then(|s| s.as_array())?;
     let mut steps = Vec::new();
     for p in pasos {
-        let title = p.get("title").and_then(|s| s.as_str()).unwrap_or("").trim().to_string();
+        let title = p
+            .get("title")
+            .and_then(|s| s.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string();
         if title.is_empty() {
             continue;
         }
         steps.push(PlanStep {
             title,
-            why: p.get("why").and_then(|s| s.as_str()).unwrap_or("").trim().to_string(),
+            why: p
+                .get("why")
+                .and_then(|s| s.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string(),
             acceptance: p
                 .get("acceptance")
                 .and_then(|s| s.as_str())
                 .unwrap_or("")
                 .trim()
                 .to_string(),
-            risk: p.get("risk").and_then(|s| s.as_str()).unwrap_or("").trim().to_string(),
-            kind: p.get("kind").and_then(|s| s.as_str()).unwrap_or("").trim().to_string(),
+            risk: p
+                .get("risk")
+                .and_then(|s| s.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string(),
+            kind: p
+                .get("kind")
+                .and_then(|s| s.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string(),
         });
     }
     if steps.is_empty() {
@@ -165,7 +190,6 @@ impl Motor for MotorFalso {
     }
 }
 
-
 /// The plan in EVERY mode (the planner always answers with a plan).
 ///
 /// The local model extracts and grounds, the remote reasons (or the local
@@ -199,7 +223,6 @@ pub fn plan_en_cualquier_modo(
     }
 }
 
-
 /// The JSON schema of the TASKS (the format of the planner of the daemon:
 /// `kind|payload_json` lines become a JSON with the same information).
 pub fn schema_de_tareas() -> String {
@@ -232,7 +255,12 @@ pub fn extraer_tareas(texto: &str) -> Option<Vec<(String, Value)>> {
     let tareas = v.get("tasks").and_then(|t| t.as_array())?;
     let mut out = Vec::new();
     for t in tareas {
-        let kind = t.get("kind").and_then(|s| s.as_str()).unwrap_or("").trim().to_string();
+        let kind = t
+            .get("kind")
+            .and_then(|s| s.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string();
         if kind.is_empty() {
             continue;
         }
@@ -275,7 +303,10 @@ mod tests {
         // MEASURED (2026-12-04, the phone): the answer of the engine was
         // "ERR_RC127:/system/bin/sh: git: inaccessible or not found
         // [SRC:1]" and "init is 22 [SRC:1]": neither is a plan.
-        assert!(extraer_plan("ERR_RC127:/system/bin/sh: git: inaccessible or not found [SRC:1]").is_none());
+        assert!(
+            extraer_plan("ERR_RC127:/system/bin/sh: git: inaccessible or not found [SRC:1]")
+                .is_none()
+        );
         assert!(extraer_plan("init is 22 [SRC:1]").is_none());
         assert!(extraer_plan("R: the answer is 42").is_none());
         assert!(extraer_plan("").is_none());

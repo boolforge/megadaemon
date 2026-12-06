@@ -84,7 +84,10 @@ pub fn runtime_manifest() -> String {
 
 /// The cap of the entries of the catalog.
 pub fn catalogo_limite() -> usize {
-    crate::effective_config::u64_de("instrumentacion_agy.env_catalogo_limite", CATALOG_LIMIT as u64) as usize
+    crate::effective_config::u64_de(
+        "instrumentacion_agy.env_catalogo_limite",
+        CATALOG_LIMIT as u64,
+    ) as usize
 }
 
 /// The ceiling of the entries of the catalog.
@@ -94,7 +97,8 @@ pub fn catalogo_max() -> usize {
 
 /// The tools of the environment that are worth knowing.
 pub fn herramientas_clave() -> Vec<String> {
-    let v = crate::effective_config::vector_de("instrumentacion_agy.env_herramientas_clave").unwrap_or_default();
+    let v = crate::effective_config::vector_de("instrumentacion_agy.env_herramientas_clave")
+        .unwrap_or_default();
     if v.is_empty() {
         KEY_TOOLS.iter().map(|s| s.to_string()).collect()
     } else {

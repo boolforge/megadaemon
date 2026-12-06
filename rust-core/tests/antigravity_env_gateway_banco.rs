@@ -59,7 +59,10 @@ fn a_tool_that_is_only_a_launcher_is_not_complete() {
         real_bytes: 0,
         ejecutable: false,
     };
-    assert!(!t.completa(), "without the real binary the tool is not complete");
+    assert!(
+        !t.completa(),
+        "without the real binary the tool is not complete"
+    );
     let json = t.to_json();
     assert_eq!(json["name"], "git");
     assert_eq!(json["stub_bytes"], 12);
@@ -116,20 +119,23 @@ fn the_dispatch_asks_for_the_name_of_the_tool() {
 
 #[test]
 fn the_dispatch_answers_with_a_catalog_even_without_a_device() {
-    let v = ae::dispatch("antigravity_env", &json!({ "action": "catalog", "limit": 5 }))
-        .expect("the tool always answers");
+    let v = ae::dispatch(
+        "antigravity_env",
+        &json!({ "action": "catalog", "limit": 5 }),
+    )
+    .expect("the tool always answers");
     assert_eq!(v["ok"], true);
-    assert!(v["n"].as_u64().is_some(), "the number of tools must be there");
+    assert!(
+        v["n"].as_u64().is_some(),
+        "the number of tools must be there"
+    );
     assert_eq!(v["runtime_bin"], ae::RUNTIME_BIN);
     assert_eq!(v["prefix_bin"], ae::PREFIX_BIN);
 }
 
 #[test]
 fn the_paths_of_the_environment_are_the_ones_of_the_app() {
-    assert_eq!(
-        ae::RUNTIME_BIN,
-        "/data/user/0/com.agy/files/runtime/bin"
-    );
+    assert_eq!(ae::RUNTIME_BIN, "/data/user/0/com.agy/files/runtime/bin");
     assert_eq!(ae::PREFIX_BIN, "/data/user/0/com.agy/files/usr/bin");
     assert_eq!(ae::CATALOG_LIMIT, 400);
     assert!(ae::KEY_TOOLS.contains(&"git"));
@@ -147,7 +153,10 @@ fn the_catalog_of_the_openai_dialect_has_the_shape_of_the_api() {
     let data = v["data"].as_array().expect("the list of the models");
     for m in data {
         assert_eq!(m["object"], "model");
-        assert!(!m["id"].as_str().unwrap_or("").is_empty(), "the id must be there");
+        assert!(
+            !m["id"].as_str().unwrap_or("").is_empty(),
+            "the id must be there"
+        );
         assert!(m["owned_by"].is_string());
         assert!(m["display_name"].is_string());
         assert!(m["provider_id"].is_string());
@@ -183,7 +192,10 @@ fn the_two_catalogs_agree_on_the_models() {
 fn the_providers_of_the_gateway_are_the_ones_that_are_ready() {
     for p in ag::proveedores_gateway() {
         assert!(p["id"].is_string());
-        assert!(!p["model"].as_str().unwrap_or("").is_empty(), "a provider without a model is not published");
+        assert!(
+            !p["model"].as_str().unwrap_or("").is_empty(),
+            "a provider without a model is not published"
+        );
         assert!(p["vendor"].is_string());
         assert!(p["endpoint"].is_string());
     }
@@ -194,5 +206,7 @@ fn the_paths_of_the_gateway_are_the_measured_ones() {
     assert_eq!(ag::MODELS_OPENAI_PATH, "/v1/models");
     assert_eq!(ag::MODELS_GEMINI_PATH, "/v1internal:listModels");
     let traza = ag::traza_path();
-    assert!(traza.to_string_lossy().ends_with("antigravity_gateway.ndjson"));
+    assert!(traza
+        .to_string_lossy()
+        .ends_with("antigravity_gateway.ndjson"));
 }

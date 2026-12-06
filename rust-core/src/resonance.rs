@@ -418,8 +418,8 @@ pub fn sincronizar() -> Result<Value, String> {
     .to_lowercase();
     let solo_lectura = match modo.as_str() {
         "" | "enabled" | "activado" | "activo" | "on" => false,
-        "read_only" | "read-only" | "readonly" | "solo_lectura" | "solo-lectura" | "sololectura"
-        | "lectura" => true,
+        "read_only" | "read-only" | "readonly" | "solo_lectura" | "solo-lectura"
+        | "sololectura" | "lectura" => true,
         "disabled" | "desactivado" | "desactivada" | "off" | "no" => {
             return Ok(json!({
                 "ok": true,
@@ -583,10 +583,9 @@ pub fn sincronizar() -> Result<Value, String> {
                                 // La clave publica del nodo (para verificar
                                 // sus cartas: sin esto sus ordenes se
                                 // rechazan por sin_clave_publica).
-                                if let (Some(nodo), Some(pub_hex)) = (
-                                    v["nodo"].as_str(),
-                                    v["pub"].as_str(),
-                                ) {
+                                if let (Some(nodo), Some(pub_hex)) =
+                                    (v["nodo"].as_str(), v["pub"].as_str())
+                                {
                                     guardar_pub_de_nodo(&state, nodo, pub_hex);
                                 }
                                 for c in v["cartas"].as_array().cloned().unwrap_or_default() {
@@ -753,10 +752,7 @@ fn guardar_subida(state: &str, nodo: &str, file_id: &str) {
     if let Some(dir) = p.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    let _ = std::fs::write(
-        p,
-        json!({"file_id": file_id, "ts": ahora()}).to_string(),
-    );
+    let _ = std::fs::write(p, json!({"file_id": file_id, "ts": ahora()}).to_string());
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -862,7 +858,7 @@ fn cargar_o_crear_clave(dir: &Path, nodo: &str) -> std::io::Result<(String, Stri
 fn firmar(priv_hex: &str, datos: &[u8]) -> Option<String> {
     let bytes = hex_bytes(priv_hex).ok()?;
     let kp = ring::signature::Ed25519KeyPair::from_pkcs8_maybe_unchecked(&bytes).ok()?;
-    
+
     // MEASURED (2026-11-23): en ring 0.17 `sign` devuelve `Signature` (no un
     // Result) => `.ok()` no existe (E0599).
     let sig = kp.sign(datos);

@@ -171,13 +171,7 @@ pub trait Transporte: Send + Sync {
     ///
     /// The bytes of the body must be written VERBATIM: the archive is a
     /// proof, and a body that went through a `String` of Rust is not a proof.
-    fn descargar(
-        &self,
-        url: &str,
-        cookie: &str,
-        bearer: &str,
-        dest: &Path,
-    ) -> Result<u16, String>;
+    fn descargar(&self, url: &str, cookie: &str, bearer: &str, dest: &Path) -> Result<u16, String>;
 }
 
 /// The real transport: the `curl` of the device.
@@ -196,13 +190,7 @@ impl Default for TransporteCurl {
 }
 
 impl Transporte for TransporteCurl {
-    fn descargar(
-        &self,
-        url: &str,
-        cookie: &str,
-        bearer: &str,
-        dest: &Path,
-    ) -> Result<u16, String> {
+    fn descargar(&self, url: &str, cookie: &str, bearer: &str, dest: &Path) -> Result<u16, String> {
         let curl = binario_curl().ok_or_else(|| "there is no curl in the device".to_string())?;
         let segundos = (self.timeout_ms / 1000).max(1).to_string();
         let mut args: Vec<String> = vec![
@@ -374,14 +362,13 @@ fn escribir_atomico(destino: &Path, datos: &[u8]) -> Result<(), String> {
     }
     let temporal = destino.with_extension("tmp");
     {
-        let mut f = fs::File::create(&temporal)
-            .map_err(|e| format!("{}: {}", temporal.display(), e))?;
+        let mut f =
+            fs::File::create(&temporal).map_err(|e| format!("{}: {}", temporal.display(), e))?;
         f.write_all(datos)
             .map_err(|e| format!("{}: {}", temporal.display(), e))?;
         f.sync_all().ok();
     }
-    fs::rename(&temporal, destino)
-        .map_err(|e| format!("{}: {}", destino.display(), e))?;
+    fs::rename(&temporal, destino).map_err(|e| format!("{}: {}", destino.display(), e))?;
     Ok(())
 }
 
@@ -705,7 +692,10 @@ pub fn a_markdown(arbol: &Value) -> String {
     let mut out = String::new();
     let titulo = arbol.get("title").and_then(|t| t.as_str()).unwrap_or("");
     out.push_str(&format!("# {}\n\n", titulo));
-    out.push_str(&format!("- conversation: `{}`\n", arbol.get("id").and_then(|v| v.as_str()).unwrap_or("")));
+    out.push_str(&format!(
+        "- conversation: `{}`\n",
+        arbol.get("id").and_then(|v| v.as_str()).unwrap_or("")
+    ));
     let stats = arbol.get("stats").cloned().unwrap_or(Value::Null);
     out.push_str(&format!(
         "- nodes: {} (with message: {}, without message: {})\n",
@@ -723,7 +713,10 @@ pub fn a_markdown(arbol: &Value) -> String {
         .unwrap_or_default();
 
     out.push_str("## Main path\n\n");
-    for nodo in nodos.iter().filter(|n| n["is_main_path"] == Value::Bool(true)) {
+    for nodo in nodos
+        .iter()
+        .filter(|n| n["is_main_path"] == Value::Bool(true))
+    {
         out.push_str(&encabezado(nodo));
         for parte in nodo["parts"].as_array().cloned().unwrap_or_default() {
             if let Some(t) = parte.as_str() {
@@ -784,16 +777,23 @@ fn encabezado(nodo: &Value) -> String {
 pub fn a_html(arbol: &Value) -> String {
     let mut out = String::new();
     out.push_str("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>");
-    out.push_str(&escapar(arbol.get("title").and_then(|t| t.as_str()).unwrap_or("")));
+    out.push_str(&escapar(
+        arbol.get("title").and_then(|t| t.as_str()).unwrap_or(""),
+    ));
     out.push_str("</title></head><body>\n<h1>");
-    out.push_str(&escapar(arbol.get("title").and_then(|t| t.as_str()).unwrap_or("")));
+    out.push_str(&escapar(
+        arbol.get("title").and_then(|t| t.as_str()).unwrap_or(""),
+    ));
     out.push_str("</h1>\n");
     let nodos = arbol
         .get("nodes")
         .and_then(|n| n.as_array())
         .cloned()
         .unwrap_or_default();
-    for nodo in nodos.iter().filter(|n| n["is_main_path"] == Value::Bool(true)) {
+    for nodo in nodos
+        .iter()
+        .filter(|n| n["is_main_path"] == Value::Bool(true))
+    {
         out.push_str(&format!(
             "<h2>{} <small>{}</small></h2>\n",
             escapar(nodo["role"].as_str().unwrap_or("unknown")),
@@ -879,7 +879,11 @@ pub fn archivar(opts: &Opciones, transporte: &dyn Transporte, sesion: Option<&Se
     let cola = Mutex::new(
         items
             .into_iter()
-            .take(if opts.limite == 0 { usize::MAX } else { opts.limite })
+            .take(if opts.limite == 0 {
+                usize::MAX
+            } else {
+                opts.limite
+            })
             .collect::<Vec<Value>>(),
     );
     let filas = Mutex::new(Vec::<Value>::new());
@@ -924,14 +928,8 @@ pub fn archivar(opts: &Opciones, transporte: &dyn Transporte, sesion: Option<&Se
         }
     };
 
-    let nuevas = filas
-        .iter()
-        .filter(|f| f["status"] == json!("ok"))
-        .count();
-    let reutilizadas = filas
-        .iter()
-        .filter(|f| f["reused"] == json!(true))
-        .count();
+    let nuevas = filas.iter().filter(|f| f["status"] == json!("ok")).count();
+    let reutilizadas = filas.iter().filter(|f| f["reused"] == json!(true)).count();
     let errores: Vec<Value> = filas
         .iter()
         .filter(|f| f["status"] != json!("ok"))
@@ -987,7 +985,11 @@ pub fn archivar_real(opts: &Opciones) -> Value {
 }
 
 /// The list of the conversations of the account.
-fn listar(dir: &Path, transporte: &dyn Transporte, sesion: &Sesion) -> (Vec<Value>, Option<String>) {
+fn listar(
+    dir: &Path,
+    transporte: &dyn Transporte,
+    sesion: &Sesion,
+) -> (Vec<Value>, Option<String>) {
     let mut items: Vec<Value> = Vec::new();
     let mut offset = 0usize;
     let mut paginas = 0usize;
@@ -1050,13 +1052,20 @@ fn archivar_una(
     sesion: &Sesion,
     diario: &BTreeMap<String, Value>,
 ) -> Value {
-    let id = item.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let id = item
+        .get("id")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
     let titulo = item
         .get("title")
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string();
-    let update_time = item.get("update_time").and_then(|v| v.as_f64()).unwrap_or(0.0);
+    let update_time = item
+        .get("update_time")
+        .and_then(|v| v.as_f64())
+        .unwrap_or(0.0);
     if id.is_empty() {
         return json!({
             "id": "",
@@ -1072,7 +1081,10 @@ fn archivar_una(
             let ok_previo = prev.get("status").and_then(|s| s.as_str()) == Some("ok");
             if mismo && ok_previo {
                 let ruta_previa = prev.get("raw_path").and_then(|v| v.as_str()).unwrap_or("");
-                let guardado = prev.get("stored_sha256").and_then(|v| v.as_str()).unwrap_or("");
+                let guardado = prev
+                    .get("stored_sha256")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("");
                 let previa = opts.out.join(ruta_previa);
                 if let Some(actual) = sha256_archivo(&previa) {
                     if actual == guardado {
@@ -1099,7 +1111,7 @@ fn archivar_una(
                 "update_time": update_time,
                 "status": "error",
                 "errors": [{"error": e, "url": url}],
-            })
+            });
         }
     };
     if status != 200 {
@@ -1168,7 +1180,10 @@ fn archivar_una(
     // The tree: the raw answer is the truth, the tree is its index.
     let arbol = construir_arbol(&valor);
     let texto_arbol = serde_json::to_string_pretty(&arbol).unwrap_or_default();
-    let _ = escribir_atomico(&dir_arbol(&opts.out).join(format!("{}.json", id)), texto_arbol.as_bytes());
+    let _ = escribir_atomico(
+        &dir_arbol(&opts.out).join(format!("{}.json", id)),
+        texto_arbol.as_bytes(),
+    );
     let _ = escribir_atomico(
         &dir_derivados(&opts.out).join(format!("{}.md", id)),
         a_markdown(&arbol).as_bytes(),
@@ -1292,8 +1307,7 @@ fn guardar_crud(
 /// Reads the ORIGINAL bytes of a stored raw file (decompressing it if it was
 /// stored compressed).
 fn leer_crud(dir: &Path, ruta_rel: &str) -> Result<Vec<u8>, String> {
-    let bytes = fs::read(dir.join(ruta_rel))
-        .map_err(|e| format!("{}: {}", ruta_rel, e))?;
+    let bytes = fs::read(dir.join(ruta_rel)).map_err(|e| format!("{}: {}", ruta_rel, e))?;
     if ruta_rel.ends_with(".zst") {
         crate::zstd::descomprimir(&bytes, TOPE_DESCOMPRESION)
     } else {
@@ -1314,7 +1328,12 @@ fn descargar_adjunto(
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string();
-    let nombre = nombre_seguro(adjunto.get("name").and_then(|v| v.as_str()).unwrap_or("file"));
+    let nombre = nombre_seguro(
+        adjunto
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("file"),
+    );
     let mut intentos: Vec<Value> = Vec::new();
     for url in urls_de_adjunto(&puntero) {
         // MEASURED (2026-12-06, CI): el temporal llevaba SOLO el hash de la
@@ -1479,7 +1498,10 @@ pub fn verificar(dir: &Path) -> Value {
     for fila in &filas {
         let id = fila.get("id").and_then(|v| v.as_str()).unwrap_or("");
         let ruta_rel = fila.get("raw_path").and_then(|v| v.as_str()).unwrap_or("");
-        let esperado = fila.get("raw_sha256").and_then(|v| v.as_str()).unwrap_or("");
+        let esperado = fila
+            .get("raw_sha256")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
         // The stored file is checked against its own hash, and the ORIGINAL
         // bytes are checked against the hash of the manifest: a compressed
         // file is decompressed and hashed too.
@@ -1630,7 +1652,10 @@ pub fn indexar(dir: &Path) -> Value {
         };
         let arbol = construir_arbol(&valor);
         let texto = serde_json::to_string_pretty(&arbol).unwrap_or_default();
-        let _ = escribir_atomico(&dir_arbol(dir).join(format!("{}.json", id)), texto.as_bytes());
+        let _ = escribir_atomico(
+            &dir_arbol(dir).join(format!("{}.json", id)),
+            texto.as_bytes(),
+        );
         let stats = arbol.get("stats").cloned().unwrap_or(Value::Null);
         let adjuntos: Vec<Value> = arbol
             .get("nodes")
@@ -1710,10 +1735,7 @@ pub fn informe(dir: &Path, formato: &str) -> Value {
         .and_then(|c| c.as_array())
         .cloned()
         .unwrap_or_default();
-    let nodos: u64 = filas
-        .iter()
-        .map(|f| f["nodes"].as_u64().unwrap_or(0))
-        .sum();
+    let nodos: u64 = filas.iter().map(|f| f["nodes"].as_u64().unwrap_or(0)).sum();
     let ramas: u64 = filas
         .iter()
         .map(|f| f["branches"].as_u64().unwrap_or(0))
@@ -1950,7 +1972,10 @@ mod tests {
         assert_eq!(adjunto["name"], json!("photo.png"));
         assert_eq!(adjunto["mime"], json!("image/png"));
         assert_eq!(adjunto["size"], json!(1234));
-        assert_eq!(adjunto["part"]["asset_pointer"], json!("file-service://file-ABC"));
+        assert_eq!(
+            adjunto["part"]["asset_pointer"],
+            json!("file-service://file-ABC")
+        );
     }
 
     #[test]

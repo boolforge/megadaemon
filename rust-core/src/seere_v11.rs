@@ -2386,7 +2386,11 @@ fn recortar_para_contexto(messages: &[Value], presupuesto: usize) -> Vec<Value> 
         .saturating_sub(para_cola)
         .max(recorte_min_chars());
     if let Some(obj) = out[n - 1].as_object_mut() {
-        if let Some(txt) = obj.get("content").and_then(|c| c.as_str()).map(|s| s.to_string()) {
+        if let Some(txt) = obj
+            .get("content")
+            .and_then(|c| c.as_str())
+            .map(|s| s.to_string())
+        {
             let (rec, _) = crate::providers::recortar_prompt(&txt, para_cola);
             obj.insert("content".to_string(), Value::String(rec));
         }
@@ -2409,7 +2413,10 @@ fn recortar_para_contexto(messages: &[Value], presupuesto: usize) -> Vec<Value> 
             }
             let nuevo_max = largo.saturating_sub(sobra).max(mensaje_min_chars());
             if let Some(obj) = m.as_object_mut() {
-                if let Some(txt) = obj.get("content").and_then(|c| c.as_str()).map(|s| s.to_string())
+                if let Some(txt) = obj
+                    .get("content")
+                    .and_then(|c| c.as_str())
+                    .map(|s| s.to_string())
                 {
                     let (rec, quitados) = crate::providers::recortar_prompt(&txt, nuevo_max);
                     sobra = sobra.saturating_sub(quitados);
@@ -3029,8 +3036,7 @@ pub fn run_seere(prompt: &str, cfg: &SeereConfig) -> Value {
                 compact(&answer, 160)
             ));
         } else if respuesta_es_copia_de_observacion(&answer, &obs) {
-            degradado =
-                Some("the model repeated a tool output instead of answering".to_string());
+            degradado = Some("the model repeated a tool output instead of answering".to_string());
         }
     }
     if let Some(motivo) = degradado.as_ref() {

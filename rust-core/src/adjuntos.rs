@@ -102,11 +102,19 @@ pub fn extract(path: &str, service: &str) -> Value {
         // The hash and the size are measured ON THE DEVICE: the bytes do
         // not travel through the MCP.
         let hash = crate::android::root_exec(
-            &format!("sha256sum {} 2>/dev/null", crate::android::sh_quote(&origin)),
+            &format!(
+                "sha256sum {} 2>/dev/null",
+                crate::android::sh_quote(&origin)
+            ),
             30_000,
             512,
         );
-        let sha = hash.stdout.split_whitespace().next().unwrap_or("").to_string();
+        let sha = hash
+            .stdout
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .to_string();
         let size = crate::android::root_exec(
             &format!("wc -c < {} 2>/dev/null", crate::android::sh_quote(&origin)),
             30_000,
@@ -124,14 +132,21 @@ pub fn extract(path: &str, service: &str) -> Value {
         // to read them.
         if megadaemon_login::adjuntos::is_text(&attachment.mime) {
             let text = crate::android::root_exec(
-                &format!("head -c 4000 {} 2>/dev/null", crate::android::sh_quote(&origin)),
+                &format!(
+                    "head -c 4000 {} 2>/dev/null",
+                    crate::android::sh_quote(&origin)
+                ),
                 30_000,
                 8192,
             );
             attachment.text = text.stdout.chars().take(4000).collect();
         }
         // The copy: the attachment is saved in the directory of the account.
-        let folder = format!("{}/{}", destination, attachment.conversation.replace('/', "_"));
+        let folder = format!(
+            "{}/{}",
+            destination,
+            attachment.conversation.replace('/', "_")
+        );
         let copy = crate::android::root_exec(
             &format!(
                 "mkdir -p {} && cp -f {} {}",

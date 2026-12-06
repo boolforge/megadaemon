@@ -84,9 +84,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
 fn run(args: &Value) -> Value {
     let action = args["action"].as_str().unwrap_or("status");
     let host = args["host"].as_str().unwrap_or("127.0.0.1");
-    let port = args["port"]
-        .as_u64()
-        .unwrap_or(default_puerto() as u64) as u16;
+    let port = args["port"].as_u64().unwrap_or(default_puerto() as u64) as u16;
     let timeout = Duration::from_secs(
         args["timeout_secs"]
             .as_u64()

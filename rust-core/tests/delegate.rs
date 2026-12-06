@@ -124,7 +124,8 @@ fn una_cuenta_quemada_no_recibe_tareas() {
 #[test]
 fn cada_precio_documenta_su_fuente_y_su_fecha() {
     for row in price_table::FLEET_PRICES {
-        let p = price_provenance(row.model).unwrap_or_else(|| panic!("{} sin procedencia", row.model));
+        let p =
+            price_provenance(row.model).unwrap_or_else(|| panic!("{} sin procedencia", row.model));
         assert!(
             p.source.starts_with("https://"),
             "{}: la fuente debe ser la URL oficial: {}",

@@ -179,15 +179,17 @@ fn estadisticas_mapa() -> &'static Mutex<Estadisticas> {
 }
 
 fn ruta_reglas() -> PathBuf {
-    PathBuf::from(crate::cockpit_server::state_dir()).join(
-        crate::effective_config::string_de("instrumentacion_agy.shim_fichero_reglas", "agyshim_rules.json"),
-    )
+    PathBuf::from(crate::cockpit_server::state_dir()).join(crate::effective_config::string_de(
+        "instrumentacion_agy.shim_fichero_reglas",
+        "agyshim_rules.json",
+    ))
 }
 
 fn ruta_log() -> PathBuf {
-    PathBuf::from(crate::cockpit_server::state_dir()).join(
-        crate::effective_config::string_de("instrumentacion_agy.shim_fichero_log", "agyshim.ndjson"),
-    )
+    PathBuf::from(crate::cockpit_server::state_dir()).join(crate::effective_config::string_de(
+        "instrumentacion_agy.shim_fichero_log",
+        "agyshim.ndjson",
+    ))
 }
 
 /// Loads the rules from disk.
@@ -558,7 +560,8 @@ pub fn backend_real() -> String {
 
 /// The route prefixes that the shim serves as a real proxy.
 pub fn prefijos_proxy() -> Vec<String> {
-    let v = crate::effective_config::vector_de("instrumentacion_agy.shim_prefijos_proxy").unwrap_or_default();
+    let v = crate::effective_config::vector_de("instrumentacion_agy.shim_prefijos_proxy")
+        .unwrap_or_default();
     if v.is_empty() {
         PREFIJOS_PROXY.iter().map(|s| s.to_string()).collect()
     } else {
@@ -944,7 +947,12 @@ pub fn passthrough(req: &Peticion) -> Result<Respuesta, String> {
     let (status, content_type, cuerpo, _cabs) = match ganador.or(primera).or(ultima) {
         Some(v) => v,
         // No variant could be tried (it should not happen).
-        None => return Err(format!("passthrough to {}: without variants", backend_real())),
+        None => {
+            return Err(format!(
+                "passthrough to {}: without variants",
+                backend_real()
+            ))
+        }
     };
     let ruta_real = variantes
         .get(probadas as usize - 1)

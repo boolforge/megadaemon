@@ -622,18 +622,9 @@ pub const UNPRICED_WITH_REASON: &[(&str, &str)] = &[
         "mistral-free",
         "no official pricing page consulted in this capture",
     ),
-    (
-        "grok",
-        "no official pricing page consulted in this capture",
-    ),
-    (
-        "gpt-oss-120b",
-        "open weights: served locally, no API price",
-    ),
-    (
-        "claude-code",
-        "client alias, not a billable model",
-    ),
+    ("grok", "no official pricing page consulted in this capture"),
+    ("gpt-oss-120b", "open weights: served locally, no API price"),
+    ("claude-code", "client alias, not a billable model"),
 ];
 
 /// A SUBSCRIPTION plan: what the user pays per month for a flat price.
@@ -766,7 +757,10 @@ pub fn canonical_key(model: &str) -> String {
     let mut out = String::with_capacity(chars.len());
     for (i, ch) in chars.iter().enumerate() {
         if *ch == '-' && i > 0 && chars[i - 1].is_ascii_digit() {
-            let next_is_digit = chars.get(i + 1).map(|c| c.is_ascii_digit()).unwrap_or(false);
+            let next_is_digit = chars
+                .get(i + 1)
+                .map(|c| c.is_ascii_digit())
+                .unwrap_or(false);
             if next_is_digit {
                 out.push('.');
                 continue;
@@ -784,7 +778,10 @@ pub fn dashed_alias(model: &str) -> String {
     let mut out = String::with_capacity(chars.len());
     for (i, ch) in chars.iter().enumerate() {
         if *ch == '.' && i > 0 && chars[i - 1].is_ascii_digit() {
-            let next_is_digit = chars.get(i + 1).map(|c| c.is_ascii_digit()).unwrap_or(false);
+            let next_is_digit = chars
+                .get(i + 1)
+                .map(|c| c.is_ascii_digit())
+                .unwrap_or(false);
             if next_is_digit {
                 out.push('-');
                 continue;
@@ -970,7 +967,9 @@ mod tests {
         // The merged table keeps the capture date of each row: the newest one
         // and the previous one (the rows that came from the delegation table).
         assert!(FLEET_PRICES.iter().any(|p| p.verified_on == CAPTURED_AT));
-        assert!(FLEET_PRICES.iter().any(|p| p.verified_on == CAPTURED_AT_PREV));
+        assert!(FLEET_PRICES
+            .iter()
+            .any(|p| p.verified_on == CAPTURED_AT_PREV));
         assert!(FLEET_PRICES
             .iter()
             .all(|p| p.verified_on == CAPTURED_AT || p.verified_on == CAPTURED_AT_PREV));
@@ -1037,7 +1036,10 @@ mod tests {
     #[test]
     fn el_lookup_acepta_prefijo_de_vendedor_y_fecha() {
         assert_eq!(lookup("openai/gpt-5.6-sol").unwrap().model, "gpt-5.6-sol");
-        assert_eq!(lookup("gpt-4o-mini-2025-01-01").unwrap().model, "gpt-4o-mini");
+        assert_eq!(
+            lookup("gpt-4o-mini-2025-01-01").unwrap().model,
+            "gpt-4o-mini"
+        );
         assert!(lookup("modelo-inventado").is_none());
     }
 

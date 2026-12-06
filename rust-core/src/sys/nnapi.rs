@@ -1350,7 +1350,10 @@ pub fn analyze_edges(luma: &[u8], w: u32, h: u32) -> (EdgeResult, ExecInfo) {
         device_type: 0,
         device_type_label: "CPU".into(),
         nnapi_version: String::new(),
-        fallback_reason: format!("libneuralnetworks.so no disponible en ninguna de {:?}", NNAPI_LIB_PATHS),
+        fallback_reason: format!(
+            "libneuralnetworks.so no disponible en ninguna de {:?}",
+            NNAPI_LIB_PATHS
+        ),
         latency_ms: 0.0,
         executed_on_hardware: false,
         nnapi_present: false,
@@ -1450,7 +1453,10 @@ pub fn probe() -> ExecInfo {
             device_type: 0,
             device_type_label: "CPU".into(),
             nnapi_version: String::new(),
-            fallback_reason: format!("libneuralnetworks.so no disponible en ninguna de {:?}", NNAPI_LIB_PATHS),
+            fallback_reason: format!(
+                "libneuralnetworks.so no disponible en ninguna de {:?}",
+                NNAPI_LIB_PATHS
+            ),
             latency_ms: 0.0,
             executed_on_hardware: false,
             nnapi_present: false,
@@ -1591,7 +1597,10 @@ pub fn bench(luma: &[u8], w: u32, h: u32, iterations: u32) -> BenchResult {
             Err(e) => fallback = format!("NNAPI no utilizable: {}", e),
         }
     } else {
-        fallback = format!("libneuralnetworks.so no disponible en ninguna de {:?}", NNAPI_LIB_PATHS);
+        fallback = format!(
+            "libneuralnetworks.so no disponible en ninguna de {:?}",
+            NNAPI_LIB_PATHS
+        );
     }
 
     let cpu_timings = summarize(&cpu_ms);

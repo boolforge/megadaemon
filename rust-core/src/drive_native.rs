@@ -59,12 +59,14 @@ pub(crate) fn agent() -> &'static ureq::Agent {
     static AGENT: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
     AGENT.get_or_init(|| {
         let cfg = ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(
-                crate::effective_config::u64_de("drive.timeout_global_s", 900),
-            )))
-            .timeout_connect(Some(Duration::from_secs(
-                crate::effective_config::u64_de("drive.timeout_connect_s", 20),
-            )))
+            .timeout_global(Some(Duration::from_secs(crate::effective_config::u64_de(
+                "drive.timeout_global_s",
+                900,
+            ))))
+            .timeout_connect(Some(Duration::from_secs(crate::effective_config::u64_de(
+                "drive.timeout_connect_s",
+                20,
+            ))))
             .http_status_as_error(false)
             .build();
         ureq::Agent::new_with_config(cfg)
@@ -86,12 +88,14 @@ pub(crate) fn upload_agent() -> &'static ureq::Agent {
     static AGENT: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
     AGENT.get_or_init(|| {
         let cfg = ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(
-                crate::effective_config::u64_de("drive.timeout_global_s", 900),
-            )))
-            .timeout_connect(Some(Duration::from_secs(
-                crate::effective_config::u64_de("drive.timeout_connect_s", 20),
-            )))
+            .timeout_global(Some(Duration::from_secs(crate::effective_config::u64_de(
+                "drive.timeout_global_s",
+                900,
+            ))))
+            .timeout_connect(Some(Duration::from_secs(crate::effective_config::u64_de(
+                "drive.timeout_connect_s",
+                20,
+            ))))
             .http_status_as_error(false)
             // Sin seguir redirecciones: el 308 de "Resume Incomplete" es una
             // respuesta legítima, no una redirección.
@@ -107,8 +111,14 @@ pub(crate) fn is_transient_status(st: u16) -> bool {
 
 pub(crate) fn backoff_with_jitter(attempt: u32) {
     let base_ms = crate::effective_config::u64_de("drive.backoff_base_ms", 500)
-        .saturating_mul(1u64 << attempt.min(crate::effective_config::u64_de("drive.backoff_shift_max", 5) as u32))
-        .min(crate::effective_config::u64_de("drive.backoff_max_ms", 16_000));
+        .saturating_mul(
+            1u64 << attempt
+                .min(crate::effective_config::u64_de("drive.backoff_shift_max", 5) as u32),
+        )
+        .min(crate::effective_config::u64_de(
+            "drive.backoff_max_ms",
+            16_000,
+        ));
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.subsec_nanos() as u64)
@@ -189,9 +199,9 @@ pub fn upload_file(
 
     // 2) Trozos de 16 MiB (64 × 256 KiB, múltiplo exacto de la granularidad de Google Drive)
     // con retry/backoff por trozo para no perder progreso en 503/429/timeouts.
-    let upload_chunk = crate::effective_config::u64_de("drive.chunk_granularity", DRIVE_CHUNK_GRANULARITY)
-        .max(1)
-        * crate::effective_config::u64_de("drive.upload_chunk_multiplier", 64).max(1);
+    let upload_chunk =
+        crate::effective_config::u64_de("drive.chunk_granularity", DRIVE_CHUNK_GRANULARITY).max(1)
+            * crate::effective_config::u64_de("drive.upload_chunk_multiplier", 64).max(1);
     let plan = chunk_plan(size, upload_chunk);
     let mut file = File::open(path).map_err(|e| format!("abrir {}: {}", path.display(), e))?;
     let mut buf = vec![0u8; upload_chunk as usize];
@@ -639,8 +649,9 @@ pub fn upload_file_retry(
             Err(e) if attempt < max_retries => {
                 attempt += 1;
                 let backoff_ms = (crate::effective_config::u64_de("drive.retry_base_ms", 250)
-                    << attempt.min(crate::effective_config::u64_de("drive.retry_shift_max", 5) as usize))
-                    .min(crate::effective_config::u64_de("drive.retry_max_ms", 8000));
+                    << attempt
+                        .min(crate::effective_config::u64_de("drive.retry_shift_max", 5) as usize))
+                .min(crate::effective_config::u64_de("drive.retry_max_ms", 8000));
                 std::thread::sleep(std::time::Duration::from_millis(backoff_ms));
                 let _ = e;
             }

@@ -136,14 +136,18 @@ fn opciones(out: &PathBuf) -> Opciones {
 /// The path of the raw file of a conversation, according to the manifest
 /// (it may be stored compressed with zstd).
 fn ruta_crudo(dir: &PathBuf, id: &str) -> String {
-    let manifiesto = fs::read_to_string(dir.join("manifest.json")).expect("debe leer el manifiesto");
+    let manifiesto =
+        fs::read_to_string(dir.join("manifest.json")).expect("debe leer el manifiesto");
     let valor: Value = serde_json::from_str(&manifiesto).expect("manifiesto valido");
     let filas = valor["conversations"].as_array().expect("filas");
     let fila = filas
         .iter()
         .find(|f| f["id"].as_str() == Some(id))
         .expect("la fila de la conversacion");
-    fila["raw_path"].as_str().expect("la ruta del crudo").to_string()
+    fila["raw_path"]
+        .as_str()
+        .expect("la ruta del crudo")
+        .to_string()
 }
 
 fn sesion() -> Sesion {
@@ -160,9 +164,15 @@ fn el_arbol_conserva_los_nodos_sin_mensaje_y_las_ramas() {
     let arbol = construir_arbol(&conversacion);
     let nodos = arbol["nodes"].as_array().expect("nodos");
     assert_eq!(nodos.len(), 5, "los cinco nodos del mapping");
-    assert_eq!(arbol["stats"]["null_message"], 1, "el nodo sin mensaje se conserva");
+    assert_eq!(
+        arbol["stats"]["null_message"], 1,
+        "el nodo sin mensaje se conserva"
+    );
     assert_eq!(arbol["stats"]["branch_points"], 1, "n1 tiene dos hijos");
-    assert_eq!(arbol["stats"]["alternatives"], 1, "n3 es la rama alternativa");
+    assert_eq!(
+        arbol["stats"]["alternatives"], 1,
+        "n3 es la rama alternativa"
+    );
     assert_eq!(arbol["main_path"], json!(["n1", "n2", "n4"]));
 }
 
@@ -190,7 +200,10 @@ fn el_arbol_conserva_el_objeto_de_la_parte_y_el_metadata() {
     // MEASURED (2026-12-06, CI): the `request_id` of the fixture is in the
     // node n2 (the n4 only carries `model_slug`): the harness asked for it
     // in the wrong node and the module kept the metadata right.
-    let n2 = nodos.iter().find(|n| n["id"] == json!("n2")).expect("el nodo n2");
+    let n2 = nodos
+        .iter()
+        .find(|n| n["id"] == json!("n2"))
+        .expect("el nodo n2");
     assert_eq!(
         n2["metadata"]["request_id"],
         json!("req-1"),
@@ -218,13 +231,19 @@ fn el_archivo_manifiesta_y_su_sha256_cuadran() {
     assert_eq!(informe["ok"], json!(true), "el archivo termina sin errores");
     assert_eq!(informe["conversations"], json!(2));
     assert!(dir.join("manifest.json").exists(), "el manifiesto existe");
-    assert!(dir.join("manifest.sha256").exists(), "el hash del manifiesto existe");
+    assert!(
+        dir.join("manifest.sha256").exists(),
+        "el hash del manifiesto existe"
+    );
     assert!(
         dir.join(ruta_crudo(&dir, "c1")).exists(),
         "el crudo existe (comprimido o no)"
     );
     assert!(dir.join("tree/c1.json").exists(), "el arbol existe");
-    assert!(dir.join("derived/c1.md").exists(), "el markdown derivado existe");
+    assert!(
+        dir.join("derived/c1.md").exists(),
+        "el markdown derivado existe"
+    );
 
     let v = verificar(&dir);
     assert_eq!(v["ok"], json!(true), "el archivo verifica: {:?}", v["bad"]);
@@ -260,7 +279,11 @@ fn la_reanudacion_no_vuelve_a_descargar_lo_que_ya_esta() {
     let segundo = Falso::nuevo(200);
     let b = archivar(&opciones(&dir), &segundo, Some(&sesion()));
     assert_eq!(b["ok"], json!(true));
-    assert_eq!(b["reused"], json!(2), "las dos conversaciones se reutilizan");
+    assert_eq!(
+        b["reused"],
+        json!(2),
+        "las dos conversaciones se reutilizan"
+    );
     // MEASURED (2026-12-06, CI): the resumption reads the LISTING (one call:
     // without it it cannot know whether there are new conversations) and it
     // does NOT download the conversations again: the harness asked for ZERO
@@ -277,7 +300,11 @@ fn un_403_se_reporta_como_error_y_no_produce_datos_falsos() {
     let dir = directorio("prohibido");
     let falso = Falso::nuevo(403);
     let informe = archivar(&opciones(&dir), &falso, Some(&sesion()));
-    assert_eq!(informe["ok"], json!(false), "un 403 no es un archivo correcto");
+    assert_eq!(
+        informe["ok"],
+        json!(false),
+        "un 403 no es un archivo correcto"
+    );
     let errores = informe["errors"].as_array().expect("errores");
     assert_eq!(errores.len(), 2, "las dos conversaciones fallan");
     assert!(errores[0]["errors"][0]["error"]
@@ -297,14 +324,20 @@ fn los_adjuntos_se_descargan_y_se_verifican() {
     let falso = Falso::nuevo(200);
     let informe = archivar(&opciones(&dir), &falso, Some(&sesion()));
     assert_eq!(informe["ok"], json!(true));
-    assert!(informe["attachments"].as_u64().unwrap_or(0) >= 1, "hay adjuntos");
+    assert!(
+        informe["attachments"].as_u64().unwrap_or(0) >= 1,
+        "hay adjuntos"
+    );
     let dir_adjuntos = dir.join("attachments");
     let entradas = fs::read_dir(&dir_adjuntos).expect("directorio de adjuntos");
     let mut ficheros = 0;
     for e in entradas.flatten() {
         ficheros += 1;
         let nombre = e.file_name().to_string_lossy().to_string();
-        assert!(nombre.ends_with("photo.png"), "el nombre es seguro: {nombre}");
+        assert!(
+            nombre.ends_with("photo.png"),
+            "el nombre es seguro: {nombre}"
+        );
         assert!(!nombre.contains('/'), "el nombre no puede tener barras");
     }
     assert_eq!(ficheros, 1);

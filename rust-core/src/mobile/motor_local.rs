@@ -356,8 +356,16 @@ pub fn puerto_ocupado(puerto: u16) -> bool {
 pub fn argumentos(puerto: u16, contexto: u32, hilos: u32) -> Vec<String> {
     // The configuration decides the shape of the engine; 0 means "keep the
     // value of the caller".
-    let contexto = if contexto_config() > 0 { contexto_config() } else { contexto };
-    let hilos = if hilos_config() > 0 { hilos_config() } else { hilos };
+    let contexto = if contexto_config() > 0 {
+        contexto_config()
+    } else {
+        contexto
+    };
+    let hilos = if hilos_config() > 0 {
+        hilos_config()
+    } else {
+        hilos
+    };
     let plan = crate::accelerator_policy::Plan {
         backend: "cpu".to_string(),
         capas_gpu: capas_gpu_config(),
@@ -378,10 +386,7 @@ pub fn argumentos(puerto: u16, contexto: u32, hilos: u32) -> Vec<String> {
 /// and the sampling ALWAYS stay on the CPU (llama.cpp keeps the output
 /// layer in the CPU for the sampling), so this list is the whole shape of
 /// the engine.
-pub fn argumentos_del_plan(
-    puerto: u16,
-    plan: &crate::accelerator_policy::Plan,
-) -> Vec<String> {
+pub fn argumentos_del_plan(puerto: u16, plan: &crate::accelerator_policy::Plan) -> Vec<String> {
     let mut v = vec![
         "-m".to_string(),
         "MODELO".to_string(),

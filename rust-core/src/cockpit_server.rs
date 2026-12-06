@@ -89,9 +89,7 @@ pub fn estado_dir_configurado() -> Option<String> {
         // the default directory is the answer (no recursion).
         return None;
     }
-    ESTADO_DIR_RESUELTO
-        .get_or_init(resolver_estado_dir)
-        .clone()
+    ESTADO_DIR_RESUELTO.get_or_init(resolver_estado_dir).clone()
 }
 
 /// Reads the knob and moves the configuration with the instance.
@@ -299,7 +297,8 @@ fn script_token(local_browser: bool) -> String {
 const SCRIPT_TOKEN_DESDE_COOKIE: &str = "<script>window.MEGADAEMON_TOKEN=(document.cookie.match(/mda_token=([^;]*)/)||[])[1]||\"\";window.MEGADAEMON_TOKEN_ISSUED=!!window.MEGADAEMON_TOKEN;</script>";
 
 /// The script that says there is no token.
-const SCRIPT_SIN_TOKEN: &str = "<script>window.MEGADAEMON_TOKEN=\"\";window.MEGADAEMON_TOKEN_ISSUED=false;</script>";
+const SCRIPT_SIN_TOKEN: &str =
+    "<script>window.MEGADAEMON_TOKEN=\"\";window.MEGADAEMON_TOKEN_ISSUED=false;</script>";
 
 /// The `Set-Cookie` that hands the session token to the LOCAL browser.
 ///
@@ -2618,7 +2617,9 @@ fn handle_client(mut stream: TcpStream) {
                             body.get("app").and_then(|v| v.as_str()).unwrap_or(""),
                             &cuenta,
                             body.get("package").and_then(|v| v.as_str()).unwrap_or(""),
-                            body.get("dry_run").and_then(|v| v.as_bool()).unwrap_or(false),
+                            body.get("dry_run")
+                                .and_then(|v| v.as_bool())
+                                .unwrap_or(false),
                         )
                     }
                 } else {
@@ -4082,17 +4083,15 @@ fn handle_client(mut stream: TcpStream) {
         // POST /api/web/send     -> sends a message (it ALWAYS asks first)
         // POST /api/web/login    -> runs the login until it needs a human
         // POST /api/web/flow     -> runs a flow of the recipe
-        _ if path.starts_with("/api/web/") => {
-            match crate::web_cdp::route(path, &body_json) {
-                Some(r) => send_json(&mut stream, &r),
-                None => send_http_response(
-                    &mut stream,
-                    404,
-                    "application/json",
-                    b"{\"error\":\"unknown_route\"}",
-                ),
-            }
-        }
+        _ if path.starts_with("/api/web/") => match crate::web_cdp::route(path, &body_json) {
+            Some(r) => send_json(&mut stream, &r),
+            None => send_http_response(
+                &mut stream,
+                404,
+                "application/json",
+                b"{\"error\":\"unknown_route\"}",
+            ),
+        },
         "/api/conversations/search" => {
             let q: String = body_json
                 .get("query")
@@ -4163,10 +4162,7 @@ fn handle_client(mut stream: TcpStream) {
         "/mcp" | "/mcp/" => {
             // Permite lote (batch) estilo JSON-RPC 2.0.
             let response = if let Some(batch) = body_json.as_array() {
-                let out: Vec<Value> = batch
-                    .iter()
-                    .filter_map(mcp_server::handle_rpc)
-                    .collect();
+                let out: Vec<Value> = batch.iter().filter_map(mcp_server::handle_rpc).collect();
                 json!(out)
             } else {
                 match mcp_server::handle_rpc(&body_json) {
@@ -5471,7 +5467,6 @@ mod rutas_derivadas_tests {
         assert!(!format!("{}/uploads", b).contains("com.agy"));
     }
 }
-
 
 #[cfg(test)]
 mod tests {

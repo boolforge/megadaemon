@@ -221,7 +221,10 @@ mod tests {
         };
 
         assert!(slot.record(good.clone()));
-        assert!(!slot.record(late.clone()), "una entrega ya registrada no se pisa");
+        assert!(
+            !slot.record(late.clone()),
+            "una entrega ya registrada no se pisa"
+        );
         assert_eq!(slot.peek(), Some(good.clone()));
 
         assert_eq!(slot.take(), Some(good));

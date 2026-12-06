@@ -277,7 +277,10 @@ fn the_conversations_are_read_from_every_shape() {
         assert_eq!(c[0].trajectory_id, "t1");
         assert_eq!(c[0].status, "CASCADE_STATUS_FINISHED");
         assert_eq!(c[0].step_count, 12);
-        assert_eq!(c[0].workspaces, vec!["/data/user/0/com.agy/files".to_string()]);
+        assert_eq!(
+            c[0].workspaces,
+            vec!["/data/user/0/com.agy/files".to_string()]
+        );
     }
 }
 
@@ -342,7 +345,10 @@ fn the_catalog_of_models_is_read_and_sorted() {
     });
     let m = ab::model_catalog_from(&v);
     assert_eq!(m.len(), 2);
-    assert_eq!(m[0].display_name, "Alpha", "sorted by the name that is shown");
+    assert_eq!(
+        m[0].display_name, "Alpha",
+        "sorted by the name that is shown"
+    );
     assert_eq!(m[1].id, "zeta-model");
     assert_eq!(m[1].placeholder, "MODEL_PLACEHOLDER_M1");
     assert_eq!(m[1].provider, "MODEL_PROVIDER_GOOGLE");
@@ -380,7 +386,10 @@ fn the_default_model_is_read_from_the_catalog() {
         Some("m2")
     );
     assert_eq!(ab::default_model_from(&json!({})), None);
-    assert_eq!(ab::default_model_from(&json!({"defaultAgentModelId": 7})), None);
+    assert_eq!(
+        ab::default_model_from(&json!({"defaultAgentModelId": 7})),
+        None
+    );
 }
 
 #[test]
@@ -398,7 +407,10 @@ fn the_obfuscated_id_and_the_real_one_are_translated() {
         ab::placeholder_for_real_id(&cat, "otro").as_deref(),
         Some("MODEL_PLACEHOLDER_M527")
     );
-    assert_eq!(ab::real_id_for_placeholder(&cat, "MODEL_PLACEHOLDER_NOPE"), None);
+    assert_eq!(
+        ab::real_id_for_placeholder(&cat, "MODEL_PLACEHOLDER_NOPE"),
+        None
+    );
     assert_eq!(ab::placeholder_for_real_id(&cat, "nope"), None);
 }
 

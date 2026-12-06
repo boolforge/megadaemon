@@ -175,14 +175,24 @@ fn the_key_of_the_provider_is_read_from_the_config() {
 
 #[test]
 fn a_broken_config_has_no_key() {
-    for raw in ["", "{", "null", "{}", r#"{"providers":7}"#, r#"{"providers":{}}"#] {
+    for raw in [
+        "",
+        "{",
+        "null",
+        "{}",
+        r#"{"providers":7}"#,
+        r#"{"providers":{}}"#,
+    ] {
         assert!(
             am::provider_key(raw, "minimax").is_none(),
             "the config {raw:?} has no key"
         );
     }
     // An EMPTY key is no key.
-    assert_eq!(am::provider_key(r#"{"providers":{"a":{"api_key":""}}}"#, "a"), None);
+    assert_eq!(
+        am::provider_key(r#"{"providers":{"a":{"api_key":""}}}"#, "a"),
+        None
+    );
 }
 
 #[test]
@@ -195,17 +205,26 @@ fn the_key_is_written_without_breaking_the_rest_of_the_config() {
     .to_string();
 
     let nuevo = am::patch_provider_key(&original, "minimax", "NUEVA").expect("the patch must work");
-    assert_eq!(am::provider_key(&nuevo, "minimax").as_deref(), Some("NUEVA"));
+    assert_eq!(
+        am::provider_key(&nuevo, "minimax").as_deref(),
+        Some("NUEVA")
+    );
 
     let v: serde_json::Value = serde_json::from_str(&nuevo).unwrap();
-    assert!(v["mcpServers"]["megadaemon"].is_object(), "the servers survive");
+    assert!(
+        v["mcpServers"]["megadaemon"].is_object(),
+        "the servers survive"
+    );
     assert_eq!(v["theme"], "dark", "the rest of the config survives");
 }
 
 #[test]
 fn the_key_is_written_even_when_there_was_no_provider_before() {
     let nuevo = am::patch_provider_key("{}", "minimax", "NUEVA").expect("the patch must work");
-    assert_eq!(am::provider_key(&nuevo, "minimax").as_deref(), Some("NUEVA"));
+    assert_eq!(
+        am::provider_key(&nuevo, "minimax").as_deref(),
+        Some("NUEVA")
+    );
 }
 
 #[test]
@@ -255,7 +274,10 @@ fn the_writing_actions_ask_for_the_confirmation() {
     for accion in ["register", "remove", "provider_key", "integrar"] {
         let v = am::dispatch("antigravity_model", &json!({ "action": accion }))
             .expect("the tool always answers");
-        assert_eq!(v["ok"], false, "the action {accion} must ask for confirmation");
+        assert_eq!(
+            v["ok"], false,
+            "the action {accion} must ask for confirmation"
+        );
         assert_eq!(v["error"], "confirm_required");
     }
 }
@@ -264,8 +286,11 @@ fn the_writing_actions_ask_for_the_confirmation() {
 fn the_audit_of_the_integration_answers_even_without_the_ide() {
     // Without the language server the audit says that it could not open
     // the bridge, but it still answers with the four points.
-    let v = am::dispatch("antigravity_model", &json!({ "action": "integracion_estado" }))
-        .expect("the tool always answers");
+    let v = am::dispatch(
+        "antigravity_model",
+        &json!({ "action": "integracion_estado" }),
+    )
+    .expect("the tool always answers");
     assert!(v.get("ok").is_some(), "the audit must answer");
     assert!(v["resumen"].is_object(), "with its summary");
     assert!(v["endpoint_ls"].is_object(), "with the endpoint");

@@ -236,10 +236,15 @@ fn tool_definitions_core() -> Value {
     // were constants in the schema; now the configuration decides what the
     // catalog announces (and what the engine really uses).
     let max_tokens = crate::effective_config::u64_de("protocolos.mcp_max_tokens", 1024);
-    let max_tokens_gateway = crate::effective_config::u64_de("protocolos.mcp_max_tokens_gateway", 2048);
+    let max_tokens_gateway =
+        crate::effective_config::u64_de("protocolos.mcp_max_tokens_gateway", 2048);
     if let Some(arr) = catalogo.as_array_mut() {
         for tool in arr.iter_mut() {
-            let nombre = tool.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let nombre = tool
+                .get("name")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
             let defecto = match nombre.as_str() {
                 "minimax_chat" | "swarm_chat" => Some(max_tokens),
                 "megadaemon_chat" => Some(max_tokens_gateway),
@@ -361,8 +366,10 @@ pub fn dispatch_tool(name: &str, args: &Value) -> Value {
             let att = args["attachment_path"].as_str();
             let max_tok = args["max_tokens"]
                 .as_u64()
-                .unwrap_or(crate::effective_config::u64_de("protocolos.mcp_max_tokens", 1024))
-                as u32;
+                .unwrap_or(crate::effective_config::u64_de(
+                    "protocolos.mcp_max_tokens",
+                    1024,
+                )) as u32;
             // v16 (DEFECTO-10): el razonamiento interno (CoT) ya NO se
             // inyecta en el contexto del agente por defecto: antes
             // `minimax_chat` devolvía el CoT crudo en <reasoning>…</reasoning>

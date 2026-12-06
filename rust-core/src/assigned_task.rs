@@ -107,7 +107,10 @@ impl TaskState {
 
     /// Whether no more work can happen in this state.
     pub fn is_terminal(&self) -> bool {
-        matches!(self, TaskState::Done | TaskState::Failed | TaskState::Canceled)
+        matches!(
+            self,
+            TaskState::Done | TaskState::Failed | TaskState::Canceled
+        )
     }
 }
 
@@ -613,9 +616,11 @@ impl TaskStore {
             return Err(format!("task {} not found", id));
         };
         if !spec.context.is_empty() {
-            spec.context.push_str("
+            spec.context.push_str(
+                "
 
-");
+",
+            );
         }
         spec.context.push_str(text);
         let spec_json =
@@ -643,8 +648,7 @@ impl TaskStore {
             params![state.as_str(), error, now, id],
         )
         .map_err(|e| format!("update the state of the task: {}", e))?;
-        Self::read_by_id(&conn, id)?
-            .ok_or_else(|| format!("task {} not found", id))
+        Self::read_by_id(&conn, id)?.ok_or_else(|| format!("task {} not found", id))
     }
 
     /// Saves the plan of a task.
@@ -871,7 +875,12 @@ impl ProviderRotation {
     /// The order of the rotation: the best score first and the LOCAL engine
     /// ALWAYS the last one.
     pub fn order(&self, policy: &ProviderPolicy) -> Vec<ProviderCandidate> {
-        let mut out: Vec<ProviderCandidate> = self.candidates.iter().filter(|c| !(c.local && !policy.allow_local)).cloned().collect();
+        let mut out: Vec<ProviderCandidate> = self
+            .candidates
+            .iter()
+            .filter(|c| !(c.local && !policy.allow_local))
+            .cloned()
+            .collect();
         out.sort_by(|a, b| {
             let ea = policy.preferred.iter().any(|p| p == &a.id);
             let eb = policy.preferred.iter().any(|p| p == &b.id);
@@ -1081,7 +1090,9 @@ pub fn heuristic_plan(spec: &TaskSpec, reason: &str) -> TaskPlan {
     let mut steps = Vec::new();
     steps.push(PlanStep {
         title: "Read the goal and the context".to_string(),
-        detail: "What the owner asked for, in what state the code is and what the constraints forbid.".to_string(),
+        detail:
+            "What the owner asked for, in what state the code is and what the constraints forbid."
+                .to_string(),
         acceptance: vec![
             "the goal, the constraints and the acceptance criteria are written down".to_string(),
         ],
@@ -1125,7 +1136,8 @@ pub fn heuristic_plan(spec: &TaskSpec, reason: &str) -> TaskPlan {
         proof_step,
         source: "heuristic".to_string(),
         notes: if reason.trim().is_empty() {
-            "This plan is HEURISTIC: no model wrote it, the daemon built it from the task.".to_string()
+            "This plan is HEURISTIC: no model wrote it, the daemon built it from the task."
+                .to_string()
         } else {
             format!(
                 "This plan is HEURISTIC: no model wrote it ({}). The daemon built it from the task.",
@@ -1292,10 +1304,7 @@ where
         let mut errors: Vec<String> = Vec::new();
         let mut usage = record.usage.clone();
         let mut log: Vec<String> = Vec::new();
-        log.push(format!(
-            "task {}: goal: {}",
-            record.id, spec.goal
-        ));
+        log.push(format!("task {}: goal: {}", record.id, spec.goal));
 
         let mut attempts = 0usize;
         let max_providers = policy.max_providers.max(1);
@@ -1305,7 +1314,9 @@ where
             if let Some(reason) = budget_reason(&usage, &spec.budget) {
                 log.push(reason.clone());
                 let _ = self.write_log(&record.id, &log);
-                return self.store.set_state(&record.id, TaskState::Failed, Some(&reason));
+                return self
+                    .store
+                    .set_state(&record.id, TaskState::Failed, Some(&reason));
             }
             // The owner may have canceled the task while it was running.
             if let Some(current) = self.store.get(&record.id)? {
@@ -1340,7 +1351,9 @@ where
             if let Some(reason) = budget_reason(&usage, &spec.budget) {
                 log.push(reason.clone());
                 let _ = self.write_log(&record.id, &log);
-                return self.store.set_state(&record.id, TaskState::Failed, Some(&reason));
+                return self
+                    .store
+                    .set_state(&record.id, TaskState::Failed, Some(&reason));
             }
 
             // 2) THE WORK.
@@ -1354,13 +1367,17 @@ where
                     ));
                     if let Some(q) = &outcome.needs_input {
                         log.push(format!("the task needs the owner: {}", q));
-                        self.store.save_outcome(&record.id, &outcome, &candidate.id, &usage)?;
+                        self.store
+                            .save_outcome(&record.id, &outcome, &candidate.id, &usage)?;
                         self.store.save_question(&record.id, q)?;
                         let _ = self.write_log(&record.id, &log);
-                        return self.store.set_state(&record.id, TaskState::NeedsInput, None);
+                        return self
+                            .store
+                            .set_state(&record.id, TaskState::NeedsInput, None);
                     }
                     log.push(format!("result: {}", outcome.result));
-                    self.store.save_outcome(&record.id, &outcome, &candidate.id, &usage)?;
+                    self.store
+                        .save_outcome(&record.id, &outcome, &candidate.id, &usage)?;
                     let _ = self.write_log(&record.id, &log);
                     return self.store.set_state(&record.id, TaskState::Done, None);
                 }
@@ -1380,7 +1397,8 @@ where
         };
         log.push(reason.clone());
         let _ = self.write_log(&record.id, &log);
-        self.store.set_state(&record.id, TaskState::Failed, Some(&reason))
+        self.store
+            .set_state(&record.id, TaskState::Failed, Some(&reason))
     }
 
     /// Writes the trace of a task and gives the path back.
@@ -1451,10 +1469,7 @@ pub fn parse_spec(body: &Value) -> Result<TaskSpec, String> {
     let policy_v = body.get("provider_policy");
     let def_policy = ProviderPolicy::default();
     let provider_policy = ProviderPolicy {
-        preferred: string_list(
-            policy_v.unwrap_or(&Value::Null),
-            &["preferred", "prefer"],
-        ),
+        preferred: string_list(policy_v.unwrap_or(&Value::Null), &["preferred", "prefer"]),
         allow_local: policy_v
             .and_then(|p| p.get("allow_local"))
             .and_then(|v| v.as_bool())
@@ -1572,9 +1587,7 @@ mod tests {
             _plan: &TaskPlan,
             provider: &str,
         ) -> Result<ExecutionOutcome, String> {
-            self.used
-                .borrow_mut()
-                .push(provider.to_string());
+            self.used.borrow_mut().push(provider.to_string());
             if self.fail_providers.iter().any(|p| p == provider) {
                 return Err(format!("{} answered with an error", provider));
             }
@@ -1636,7 +1649,10 @@ mod tests {
         let saved = store.submit(s.clone(), None).expect("the task is saved");
         assert_eq!(saved.id, "task-1");
         assert_eq!(saved.state, TaskState::Queued);
-        let read = store.get("task-1").expect("the store reads").expect("it is there");
+        let read = store
+            .get("task-1")
+            .expect("the store reads")
+            .expect("it is there");
         assert_eq!(read.spec.goal, "make the build green");
         assert_eq!(read.spec.acceptance_criteria, vec!["the build is green"]);
         let _ = std::fs::remove_dir_all(&dir);
@@ -1668,11 +1684,16 @@ mod tests {
             TaskState::Done
         );
         assert_eq!(
-            transition(TaskState::Running, &TaskEvent::Question("which one?".into())).expect("it moves"),
+            transition(
+                TaskState::Running,
+                &TaskEvent::Question("which one?".into())
+            )
+            .expect("it moves"),
             TaskState::NeedsInput
         );
         assert_eq!(
-            transition(TaskState::NeedsInput, &TaskEvent::Answer("this one".into())).expect("it moves"),
+            transition(TaskState::NeedsInput, &TaskEvent::Answer("this one".into()))
+                .expect("it moves"),
             TaskState::Queued
         );
         assert_eq!(
@@ -1694,11 +1715,17 @@ mod tests {
         b.id = "task-b".to_string();
         store.submit(a, None).expect("saved");
         store.submit(b, None).expect("saved");
-        let claimed = store.claim_next(60).expect("claimed").expect("there is one");
+        let claimed = store
+            .claim_next(60)
+            .expect("claimed")
+            .expect("there is one");
         assert_eq!(claimed.id, "task-a");
         assert_eq!(claimed.state, TaskState::Running);
         assert_eq!(claimed.attempts, 1);
-        let again = store.claim_next(60).expect("claimed").expect("there is one");
+        let again = store
+            .claim_next(60)
+            .expect("claimed")
+            .expect("there is one");
         assert_eq!(again.id, "task-b");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1783,7 +1810,10 @@ mod tests {
             executor,
             log_dir: dir.join("logs"),
         };
-        let record = runner.run_next(60).expect("it runs").expect("there was a task");
+        let record = runner
+            .run_next(60)
+            .expect("it runs")
+            .expect("there was a task");
         assert_eq!(record.state, TaskState::Done);
         assert_eq!(record.result.as_deref(), Some("the build is green"));
         assert_eq!(record.provider.as_deref(), Some("groq-free"));
@@ -1791,7 +1821,10 @@ mod tests {
         assert_eq!(record.usage.calls, 3);
         assert_eq!(record.usage.providers, vec!["groq-free"]);
         assert!(record.plan.is_some());
-        assert_eq!(record.plan.as_ref().map(|p| p.source.clone()), Some("llm:groq-free".to_string()));
+        assert_eq!(
+            record.plan.as_ref().map(|p| p.source.clone()),
+            Some("llm:groq-free".to_string())
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1816,13 +1849,13 @@ mod tests {
             executor,
             log_dir: dir.join("logs"),
         };
-        let record = runner.run_next(60).expect("it runs").expect("there was a task");
+        let record = runner
+            .run_next(60)
+            .expect("it runs")
+            .expect("there was a task");
         assert_eq!(record.state, TaskState::Done);
         assert_eq!(record.provider.as_deref(), Some("groq-free"));
-        assert_eq!(
-            *used.borrow(),
-            vec!["google-ai-studio", "groq-free"]
-        );
+        assert_eq!(*used.borrow(), vec!["google-ai-studio", "groq-free"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1844,7 +1877,10 @@ mod tests {
             executor,
             log_dir: dir.join("logs"),
         };
-        let record = runner.run_next(60).expect("it runs").expect("there was a task");
+        let record = runner
+            .run_next(60)
+            .expect("it runs")
+            .expect("there was a task");
         assert_eq!(record.state, TaskState::Failed);
         let error = record.error.unwrap_or_default();
         assert!(error.contains("google-ai-studio"), "the error: {}", error);
@@ -1870,7 +1906,10 @@ mod tests {
             executor,
             log_dir: dir.join("logs"),
         };
-        let record = runner.run_next(60).expect("it runs").expect("there was a task");
+        let record = runner
+            .run_next(60)
+            .expect("it runs")
+            .expect("there was a task");
         assert_eq!(record.state, TaskState::NeedsInput);
         assert_eq!(record.question.as_deref(), Some("which of the two APIs?"));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1895,7 +1934,10 @@ mod tests {
             executor,
             log_dir: dir.join("logs"),
         };
-        let record = runner.run_next(60).expect("it runs").expect("there was a task");
+        let record = runner
+            .run_next(60)
+            .expect("it runs")
+            .expect("there was a task");
         assert_eq!(record.state, TaskState::Failed);
         let error = record.error.unwrap_or_default();
         assert!(error.contains("budget_exceeded"), "the error: {}", error);

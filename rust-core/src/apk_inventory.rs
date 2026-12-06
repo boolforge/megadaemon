@@ -1035,12 +1035,18 @@ fn pair_packages(names: &[String], paths: &[String]) -> Vec<(String, String)> {
 
 /// Lista los paquetes instalados y la ruta de su APK.
 fn list_packages() -> Vec<(String, String)> {
-    let with_paths =
-        crate::android::root_exec("pm list packages -f 2>/dev/null", pm_timeout_ms(), exec_max_chars());
+    let with_paths = crate::android::root_exec(
+        "pm list packages -f 2>/dev/null",
+        pm_timeout_ms(),
+        exec_max_chars(),
+    );
     let paths = parse_apk_paths(&with_paths.stdout);
     let names = if paths.len() > 1 {
-        let plain =
-            crate::android::root_exec("pm list packages 2>/dev/null", pm_timeout_ms(), exec_max_chars());
+        let plain = crate::android::root_exec(
+            "pm list packages 2>/dev/null",
+            pm_timeout_ms(),
+            exec_max_chars(),
+        );
         parse_package_names(&plain.stdout)
     } else {
         Vec::new()
@@ -2602,8 +2608,8 @@ fn signature_report(path: &str, entries: &[ZipEntry]) -> Value {
     // v2 (0x7109871a) y v3 (0xf05368c0) viven en el APK Signing Block.
     let size = file_size(path);
     if size > sig_tail_bytes() as u64 {
-        let tail =
-            read_file_range(path, size - sig_tail_bytes() as u64, sig_tail_bytes()).unwrap_or_default();
+        let tail = read_file_range(path, size - sig_tail_bytes() as u64, sig_tail_bytes())
+            .unwrap_or_default();
         // El EOCD está al final: se busca hacia atrás.
         let mut eocd: Option<usize> = None;
         let mut i = tail.len().saturating_sub(22);
@@ -3539,8 +3545,11 @@ pub fn scan_installed(limit: usize) -> Value {
     let pairs = parse_package_paths(&listed.stdout);
 
     // 2) Ficha de cada paquete (versión, instalador, estado, permisos).
-    let dumped =
-        crate::android::root_exec("dumpsys package 2>/dev/null", scan_timeout_ms(), dumpsys_full_max_chars());
+    let dumped = crate::android::root_exec(
+        "dumpsys package 2>/dev/null",
+        scan_timeout_ms(),
+        dumpsys_full_max_chars(),
+    );
     let dumps = parse_dumpsys_packages(&dumped.stdout);
     let dump_idx: Vec<(String, Value)> = dumps
         .into_iter()

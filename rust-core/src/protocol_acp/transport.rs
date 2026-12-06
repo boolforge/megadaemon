@@ -49,8 +49,10 @@ pub mod codigo {
 
     /// The code of the invalid request error (the configuration decides).
     pub fn invalid_request() -> i64 {
-        crate::effective_config::f64_de("protocolos.acp_err_invalid_request", INVALID_REQUEST as f64)
-            as i64
+        crate::effective_config::f64_de(
+            "protocolos.acp_err_invalid_request",
+            INVALID_REQUEST as f64,
+        ) as i64
     }
 }
 
@@ -191,7 +193,10 @@ pub fn parsear_valor(v: &Value) -> Result<Entrada, ErrorRpc> {
         ));
     }
     let m: Mensaje = serde_json::from_value(v.clone()).map_err(|e| {
-        ErrorRpc::nuevo(codigo::invalid_request(), format!("mensaje inválido: {}", e))
+        ErrorRpc::nuevo(
+            codigo::invalid_request(),
+            format!("mensaje inválido: {}", e),
+        )
     })?;
     if let Some(e) = &m.error {
         return Ok(Entrada::Respuesta(Mensaje {

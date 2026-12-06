@@ -46,7 +46,6 @@ use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-
 // ---------------------------------------------------------------------------
 // Constantes
 // ---------------------------------------------------------------------------
@@ -67,7 +66,8 @@ pub const JOURNAL_FILE: &str = "mesh_journal.ndjson";
 /// configuration decides which schema the board uses (the migration
 /// refuses a newer one).
 pub fn schema_board() -> u32 {
-    crate::effective_config::u64_de("red.mesh_schema", BOARD_SCHEMA as u64).min(u32::MAX as u64) as u32
+    crate::effective_config::u64_de("red.mesh_schema", BOARD_SCHEMA as u64).min(u32::MAX as u64)
+        as u32
 }
 
 /// The name of the file of the identity of this instance.
@@ -1205,9 +1205,7 @@ impl Mesh {
         let agents = self.agents();
         let mut notes: Vec<String> = Vec::new();
         if agents.is_empty() {
-            notes.push(
-                "No agent data yet: record activity with record_agent()".to_string(),
-            );
+            notes.push("No agent data yet: record activity with record_agent()".to_string());
             return notes;
         }
 
@@ -1435,7 +1433,9 @@ pub fn check_migration(me: &mut Mesh, remote: &ReleaseInfo) -> Result<MigrationP
     } else if remote.schema < schema_board() {
         steps.push(format!(
             "el peer {} usa el esquema {}: hay que migrar su copia a {}",
-            remote.version, remote.schema, schema_board()
+            remote.version,
+            remote.schema,
+            schema_board()
         ));
         steps.push(
             "migrate_board: instances->peers, expires_at->lease_until, tasks/agents por defecto"
@@ -1499,7 +1499,8 @@ pub fn migrate_board(raw: &str) -> Result<String, String> {
     if schema > schema_board() {
         return Err(format!(
             "board schema {} is newer than supported schema {}",
-            schema, schema_board()
+            schema,
+            schema_board()
         ));
     }
 

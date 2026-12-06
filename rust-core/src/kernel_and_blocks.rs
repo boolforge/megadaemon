@@ -1302,11 +1302,7 @@ pub fn tool_dispatch(args: &Value) -> Value {
                 parts
             };
             let dir = s("dir");
-            let dir = if dir.is_empty() {
-                backup_dir()
-            } else {
-                dir
-            };
+            let dir = if dir.is_empty() { backup_dir() } else { dir };
             backup_set(&parts, &dir, b("overwrite"))
         }
         "verify" => verify_manifest(&s("manifest"), b("check_live")),

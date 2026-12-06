@@ -560,6 +560,7 @@ pub mod swift_sba1_header;
 pub mod swift_v1;
 // MEASURED (2026-12-04): the single database (SQLite WAL + FTS5) that will
 // hold EVERYTHING.  Phase 1: the engine alone, nothing calls it yet.
+pub mod chatgpt_forense;
 pub mod close_telemetry;
 pub mod data_db;
 pub mod output_ceiling;
@@ -567,7 +568,6 @@ pub mod output_ceiling;
 pub mod sync;
 #[allow(missing_docs)]
 pub mod sync_chats;
-pub mod chatgpt_forense;
 #[allow(missing_docs)]
 pub mod sync_web;
 #[allow(missing_docs)]

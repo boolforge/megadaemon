@@ -33,8 +33,9 @@
 //! (el layout byte a byte de su info page no está confirmado).
 
 use crate::backup_crypto::{
-    hex, key_check, sha256_file, unhex, ChunkCipher, ContainerHeader, KdfParams, Manifest, ManifestEntry, CONTAINER_HEADER_SIZE,
-    CONTAINER_VERSION, DEFAULT_CHUNK_SIZE, FLAG_ENCRYPTED, LABEL_KEY_CHECK,
+    hex, key_check, sha256_file, unhex, ChunkCipher, ContainerHeader, KdfParams, Manifest,
+    ManifestEntry, CONTAINER_HEADER_SIZE, CONTAINER_VERSION, DEFAULT_CHUNK_SIZE, FLAG_ENCRYPTED,
+    LABEL_KEY_CHECK,
 };
 use crate::backup_formats::{safe_relative_path, TarStream};
 use crate::drive_client::{
@@ -157,7 +158,8 @@ impl Default for BackupPolicy {
             include_media: false,
             max_total_bytes: crate::effective_config::u64_de("backups.policy_max_total_bytes", 0),
             max_entry_bytes: crate::effective_config::u64_de("backups.policy_max_entry_bytes", 0),
-            max_packages: crate::effective_config::u64_de("backups.policy_max_packages", 0) as usize,
+            max_packages: crate::effective_config::u64_de("backups.policy_max_packages", 0)
+                as usize,
         }
     }
 }
@@ -684,7 +686,8 @@ pub struct CaptureOptions {
 
 /// The size of the chunk of the encrypted container (the knob decides it).
 fn crypto_chunk_size() -> usize {
-    crate::effective_config::u64_de("backups.crypto_chunk_bytes", DEFAULT_CHUNK_SIZE as u64) as usize
+    crate::effective_config::u64_de("backups.crypto_chunk_bytes", DEFAULT_CHUNK_SIZE as u64)
+        as usize
 }
 
 impl Default for CaptureOptions {
@@ -1797,9 +1800,7 @@ fn chrono_hour() -> u32 {
             .map(|d| d.as_secs() as libc::time_t)
             .unwrap_or(0);
         // La hora local la calcula la frontera común del crate (`crate::sys`).
-        crate::sys::hora_local(now)
-            .map(|h| h.hora)
-            .unwrap_or(0)
+        crate::sys::hora_local(now).map(|h| h.hora).unwrap_or(0)
     }
     #[cfg(not(unix))]
     {

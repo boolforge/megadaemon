@@ -17,7 +17,9 @@ fn main() {
     println!("cargo:rerun-if-env-changed=MEGADAEMON_PAYLOAD_PATH");
     let out = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
     let destino = out.join("hooks_payload.so");
-    let fuente = std::env::var("MEGADAEMON_PAYLOAD_PATH").ok().map(PathBuf::from);
+    let fuente = std::env::var("MEGADAEMON_PAYLOAD_PATH")
+        .ok()
+        .map(PathBuf::from);
     match fuente {
         Some(p) if p.is_file() => {
             // MEASURED (2026-11-25): el payload crudo son 3,12 MiB (7,6 % del
@@ -43,5 +45,8 @@ fn main() {
     }
     // El nombre lo dice: lo que se incrusta esta COMPRIMIDO (el daemon lo
     // descomprime al instalar).
-    println!("cargo:rustc-env=MEGADAEMON_PAYLOAD_BIN={}", destino.display());
+    println!(
+        "cargo:rustc-env=MEGADAEMON_PAYLOAD_BIN={}",
+        destino.display()
+    );
 }

@@ -51,7 +51,10 @@ pub const MODELS_GEMINI_PATH: &str = "/v1internal:listModels";
 /// Dónde se anota el tráfico del gateway (NDJSON, un evento por línea).
 pub fn traza_path() -> PathBuf {
     let dir = crate::mesh::default_state_dir();
-    PathBuf::from(dir).join(crate::effective_config::string_de("protocolos.gateway_fichero_traza", "antigravity_gateway.ndjson"))
+    PathBuf::from(dir).join(crate::effective_config::string_de(
+        "protocolos.gateway_fichero_traza",
+        "antigravity_gateway.ndjson",
+    ))
 }
 
 /// The characters of the prompt kept in the trace of the gateway.
@@ -104,10 +107,7 @@ pub fn models_openai() -> Value {
         .map(|p| {
             let id = p.get("model").and_then(|m| m.as_str()).unwrap_or("");
             let owner = propietario();
-            let owned = p
-                .get("vendor")
-                .and_then(|v| v.as_str())
-                .unwrap_or(&owner);
+            let owned = p.get("vendor").and_then(|v| v.as_str()).unwrap_or(&owner);
             json!({
                 "id": id,
                 "object": "model",

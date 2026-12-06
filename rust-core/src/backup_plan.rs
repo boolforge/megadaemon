@@ -64,12 +64,14 @@ pub const MAX_PLANNED_PATTERNS: usize = 64;
 
 /// The cap of the packages of a plan (the knob decides it).
 fn max_planned_packages() -> usize {
-    crate::effective_config::u64_de("backups.max_planned_packages", MAX_PLANNED_PACKAGES as u64) as usize
+    crate::effective_config::u64_de("backups.max_planned_packages", MAX_PLANNED_PACKAGES as u64)
+        as usize
 }
 
 /// The cap of the patterns of a plan (the knob decides it).
 fn max_planned_patterns() -> usize {
-    crate::effective_config::u64_de("backups.max_planned_patterns", MAX_PLANNED_PATTERNS as u64) as usize
+    crate::effective_config::u64_de("backups.max_planned_patterns", MAX_PLANNED_PATTERNS as u64)
+        as usize
 }
 
 // ========================================================================= //

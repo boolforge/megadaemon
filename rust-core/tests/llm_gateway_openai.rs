@@ -181,7 +181,9 @@ fn continua_historial_y_tools_openai_tras_una_llamada() {
     });
     chat_completions_with(&body, &d).expect("el historial de herramientas debe aceptarse");
 
-    let sent = t.cuerpo_enviado("https://p1.test/v1").expect("no se envió petición");
+    let sent = t
+        .cuerpo_enviado("https://p1.test/v1")
+        .expect("no se envió petición");
     let messages = sent["messages"].as_array().unwrap();
     assert_eq!(messages[2]["role"], "assistant");
     assert!(messages[2]["content"].is_null());

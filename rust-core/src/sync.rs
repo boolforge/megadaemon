@@ -178,7 +178,10 @@ pub fn shell_quote(s: &str) -> String {
 /// MEASURED (2026-12-04): the path of the interpreter was a constant: the
 /// owner of the instance could not change the interpreter of the extractor.
 fn termux_python() -> String {
-    crate::effective_config::string_de("datos.termux_python", "/data/data/com.termux/files/usr/bin/python3")
+    crate::effective_config::string_de(
+        "datos.termux_python",
+        "/data/data/com.termux/files/usr/bin/python3",
+    )
 }
 
 /// Candidatos a intérprete Python en el dispositivo (Termux primero).
@@ -612,18 +615,15 @@ fn tokenize(s: &str) -> Vec<String> {
         .map(|c| if c.is_alphanumeric() { c } else { ' ' })
         .collect();
     norm.split_whitespace()
-        .filter(|t| t.len() > crate::effective_config::u64_de("datos.sync_min_token_len", 2) as usize)
+        .filter(|t| {
+            t.len() > crate::effective_config::u64_de("datos.sync_min_token_len", 2) as usize
+        })
         .map(|t| t.to_string())
         .collect()
 }
 
 /// Búsqueda full-text sobre el almacén.
-pub fn search(
-    query: &str,
-    service: Option<&str>,
-    account: Option<&str>,
-    limit: usize,
-) -> Value {
+pub fn search(query: &str, service: Option<&str>, account: Option<&str>, limit: usize) -> Value {
     let terms = tokenize(query);
     if terms.is_empty() {
         return json!({ "ok": true, "query": query, "hits": [], "note": "consulta vacía" });
@@ -660,7 +660,8 @@ pub fn search(
                 while let Some(p) = hay[idx..].find(t.as_str()) {
                     count += 1;
                     idx += p + t.len();
-                    if count > crate::effective_config::u64_de("datos.sync_term_max_hits", 50) as usize
+                    if count
+                        > crate::effective_config::u64_de("datos.sync_term_max_hits", 50) as usize
                     {
                         break;
                     }
@@ -692,7 +693,9 @@ pub fn search(
                 .min()
                 .unwrap_or(0);
             let start = pos
-                .saturating_sub(crate::effective_config::u64_de("datos.sync_context_chars", 140) as usize);
+                .saturating_sub(
+                    crate::effective_config::u64_de("datos.sync_context_chars", 140) as usize,
+                );
             let snippet: String = content
                 .chars()
                 .skip(start)
@@ -716,7 +719,10 @@ pub fn search(
         }
     }
     hits.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-    let limit = limit.clamp(1, crate::effective_config::u64_de("datos.sync_search_limit_max", 200) as usize);
+    let limit = limit.clamp(
+        1,
+        crate::effective_config::u64_de("datos.sync_search_limit_max", 200) as usize,
+    );
     let total = hits.len();
     hits.truncate(limit);
     json!({
@@ -788,7 +794,10 @@ pub fn list_conversations(service: Option<&str>, account: Option<&str>, limit: u
         tb.partial_cmp(&ta).unwrap_or(std::cmp::Ordering::Equal)
     });
     let total = items.len();
-    items.truncate(limit.clamp(1, crate::effective_config::u64_de("datos.sync_list_limit_max", 1000) as usize));
+    items.truncate(limit.clamp(
+        1,
+        crate::effective_config::u64_de("datos.sync_list_limit_max", 1000) as usize,
+    ));
     json!({ "ok": true, "total": total, "returned": items.len(), "conversations": items })
 }
 
@@ -1338,7 +1347,9 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             let (bytes, hay) = crate::sys::memoria::estado();
             if s("accion") == "liberar" {
                 let liberados = crate::sys::memoria::liberar();
-                Some(serde_json::json!({ "ok": true, "accion": "liberar", "bytes_liberados": liberados }))
+                Some(
+                    serde_json::json!({ "ok": true, "accion": "liberar", "bytes_liberados": liberados }),
+                )
             } else {
                 Some(serde_json::json!({
                     "ok": true,
@@ -1359,27 +1370,39 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             }))
         }
         "attachments_list" => {
-            let id = if s("id").is_empty() { s("conversation") } else { s("id") };
+            let id = if s("id").is_empty() {
+                s("conversation")
+            } else {
+                s("id")
+            };
             Some(crate::attachments::lista(&s("service"), &id, &s("message")))
         }
         "attachments_vault" => {
-            let id = if s("id").is_empty() { s("conversation") } else { s("id") };
+            let id = if s("id").is_empty() {
+                s("conversation")
+            } else {
+                s("id")
+            };
             Some(crate::attachments::boveda(&s("service"), &id))
         }
         "attachments_sync" => Some(crate::attachments_sync::tool(args)),
         "attachments_deleted" => Some(crate::attachments_sync::tool_borrados(args)),
         "whatsapp_estado" => Some(crate::whatsapp_extract::estado()),
-        "whatsapp_sync" => Some(crate::whatsapp_extract::extraer(if n("max_messages") == 0 {
-            crate::whatsapp_extract::NEWEST_PER_CHAT
-        } else {
-            n("max_messages")
-        })),
+        "whatsapp_sync" => Some(crate::whatsapp_extract::extraer(
+            if n("max_messages") == 0 {
+                crate::whatsapp_extract::NEWEST_PER_CHAT
+            } else {
+                n("max_messages")
+            },
+        )),
         "telegram_estado" => Some(crate::telegram_extract::estado()),
-        "telegram_sync" => Some(crate::telegram_extract::extraer(if n("max_messages") == 0 {
-            crate::telegram_extract::NEWEST_PER_CHAT
-        } else {
-            n("max_messages")
-        })),
+        "telegram_sync" => Some(crate::telegram_extract::extraer(
+            if n("max_messages") == 0 {
+                crate::telegram_extract::NEWEST_PER_CHAT
+            } else {
+                n("max_messages")
+            },
+        )),
         "signal_estado" => Some(crate::signal_extract::estado()),
         "signal_sync" => Some(crate::signal_extract::extraer(if n("max_messages") == 0 {
             crate::signal_extract::NEWEST_PER_CHAT
@@ -1554,8 +1577,7 @@ mod tests {
                         for e in en {
                             let name = e.as_str().unwrap();
                             assert!(
-                                SERVICES.contains(&name)
-                                    || SERVICIOS_DE_MENSAJERIA.contains(&name),
+                                SERVICES.contains(&name) || SERVICIOS_DE_MENSAJERIA.contains(&name),
                                 "servicio desconocido: {}",
                                 name
                             );

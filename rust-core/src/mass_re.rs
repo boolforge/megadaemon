@@ -457,9 +457,21 @@ pub fn puntuar(ev: &Evidencia) -> Puntaje {
 
     // 1) Veredicto del detector de root.
     match ev.veredicto.as_str() {
-        "detector_fuerte" => suma("detector de root FUERTE", peso_detector_fuerte(), &mut motivos),
-        "detector_medio" => suma("detector de root MEDIO", peso_detector_medio(), &mut motivos),
-        "detector_debil" => suma("detector de root DEBIL", peso_detector_debil(), &mut motivos),
+        "detector_fuerte" => suma(
+            "detector de root FUERTE",
+            peso_detector_fuerte(),
+            &mut motivos,
+        ),
+        "detector_medio" => suma(
+            "detector de root MEDIO",
+            peso_detector_medio(),
+            &mut motivos,
+        ),
+        "detector_debil" => suma(
+            "detector de root DEBIL",
+            peso_detector_debil(),
+            &mut motivos,
+        ),
         _ => {}
     }
 
@@ -483,11 +495,23 @@ pub fn puntuar(ev: &Evidencia) -> Puntaje {
 
     // 4) Ofuscación: proporción de clases con nombre de 1-2 caracteres.
     if ev.ofuscacion as f64 > umbral_ofuscacion_alta() {
-        suma("ofuscacion fuerte (>80% de clases)", peso_ofuscacion_alta(), &mut motivos);
+        suma(
+            "ofuscacion fuerte (>80% de clases)",
+            peso_ofuscacion_alta(),
+            &mut motivos,
+        );
     } else if ev.ofuscacion as f64 > umbral_ofuscacion_media() {
-        suma("ofuscacion media (>50% de clases)", peso_ofuscacion_media(), &mut motivos);
+        suma(
+            "ofuscacion media (>50% de clases)",
+            peso_ofuscacion_media(),
+            &mut motivos,
+        );
     } else if ev.ofuscacion as f64 > umbral_ofuscacion_parcial() {
-        suma("ofuscacion parcial (>25% de clases)", peso_ofuscacion_parcial(), &mut motivos);
+        suma(
+            "ofuscacion parcial (>25% de clases)",
+            peso_ofuscacion_parcial(),
+            &mut motivos,
+        );
     }
 
     // 5) Permisos peligrosos (superficie de datos).
@@ -499,7 +523,11 @@ pub fn puntuar(ev: &Evidencia) -> Puntaje {
 
     // 6) App sensible por nombre.
     if paquete_sensible(&ev.paquete) {
-        suma("app sensible (banca/pagos/seguridad)", peso_app_sensible(), &mut motivos);
+        suma(
+            "app sensible (banca/pagos/seguridad)",
+            peso_app_sensible(),
+            &mut motivos,
+        );
     }
 
     // 7) Código nativo (la RE cuesta más y suele esconder el detector).

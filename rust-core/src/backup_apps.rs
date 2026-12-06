@@ -2714,9 +2714,10 @@ pub fn upload_file_chunked_hashed(
     let mut file = File::open(path).map_err(|e| format!("abrir {}: {e}", path.display()))?;
     let mut buf = vec![
         0u8;
-        chunk_bytes
-            .max(crate::effective_config::u64_de("backups.min_segment_bytes", DRIVE_CHUNK_MIN))
-            as usize
+        chunk_bytes.max(crate::effective_config::u64_de(
+            "backups.min_segment_bytes",
+            DRIVE_CHUNK_MIN
+        )) as usize
     ];
     let mut offset: u64 = 0;
     let mut file_id = String::new();
@@ -3195,12 +3196,19 @@ impl DriveUploader {
             container_dir: None,
             workers: workers.clamp(1, 16),
             queue_capacity: (workers.clamp(1, 16) * 2).clamp(
-                crate::effective_config::u64_de("backups.min_inflight_segments", MIN_INFLIGHT_SEGMENTS as u64)
-                    as usize,
-                crate::effective_config::u64_de("backups.max_inflight_segments", MAX_INFLIGHT_SEGMENTS as u64)
-                    as usize,
+                crate::effective_config::u64_de(
+                    "backups.min_inflight_segments",
+                    MIN_INFLIGHT_SEGMENTS as u64,
+                ) as usize,
+                crate::effective_config::u64_de(
+                    "backups.max_inflight_segments",
+                    MAX_INFLIGHT_SEGMENTS as u64,
+                ) as usize,
             ),
-            chunk_bytes: crate::effective_config::u64_de("backups.min_segment_bytes", DRIVE_CHUNK_MIN),
+            chunk_bytes: crate::effective_config::u64_de(
+                "backups.min_segment_bytes",
+                DRIVE_CHUNK_MIN,
+            ),
             state_dir: None,
             delete_after_upload: false,
             max_retries: crate::effective_config::u64_de("backups.max_retries", 4) as usize,

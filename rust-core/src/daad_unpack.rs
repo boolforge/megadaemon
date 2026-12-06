@@ -355,7 +355,9 @@ pub fn extract_single_layer(
     }
 
     // 9. Amiga ADF (OFS / FFS)
-    if (data.starts_with(b"DOS") && data.len() >= 2048 && data.len().is_multiple_of(512)) || ext == "adf" {
+    if (data.starts_with(b"DOS") && data.len() >= 2048 && data.len().is_multiple_of(512))
+        || ext == "adf"
+    {
         let members = extract_adf(data);
         if !members.is_empty() {
             return Some(("amiga-adf", members));

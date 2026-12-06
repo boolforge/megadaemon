@@ -149,7 +149,8 @@ pub fn decidir(estado: &Estado) -> Decision {
             return Decision {
                 permitido: false,
                 perfil: Perfil::Detenido,
-                motivo: "the battery cannot be read: the local engine does not run without knowing".to_string(),
+                motivo: "the battery cannot be read: the local engine does not run without knowing"
+                    .to_string(),
             };
         }
         _ => {}
@@ -207,7 +208,6 @@ pub fn decidir(estado: &Estado) -> Decision {
     }
 }
 
-
 // ---------------------------------------------------------------------------
 // THE MEASUREMENT (sysfs and procfs, no forks)
 // ---------------------------------------------------------------------------
@@ -228,7 +228,11 @@ pub fn medir_en(base: &Path) -> Estado {
         e.cargando = s.eq_ignore_ascii_case("charging") || s.eq_ignore_ascii_case("full");
     }
     if let Some(v) = leer_i64(&base.join("sys/class/power_supply/battery/temp")) {
-        e.temp_bat_c = Some(if v > 1000 { v as f32 / 1000.0 } else { v as f32 });
+        e.temp_bat_c = Some(if v > 1000 {
+            v as f32 / 1000.0
+        } else {
+            v as f32
+        });
     }
     if let Ok(zonas) = std::fs::read_dir(base.join("sys/class/thermal")) {
         let mut max = f32::MIN;
@@ -416,10 +420,18 @@ mod tests {
         std::fs::create_dir_all(d.join("sys/class/thermal/thermal_zone0")).unwrap();
         std::fs::create_dir_all(d.join("proc")).unwrap();
         std::fs::write(d.join("sys/class/power_supply/battery/capacity"), "28\n").unwrap();
-        std::fs::write(d.join("sys/class/power_supply/battery/status"), "Discharging\n").unwrap();
+        std::fs::write(
+            d.join("sys/class/power_supply/battery/status"),
+            "Discharging\n",
+        )
+        .unwrap();
         std::fs::write(d.join("sys/class/power_supply/battery/temp"), "38900\n").unwrap();
         std::fs::write(d.join("sys/class/thermal/thermal_zone0/temp"), "53000\n").unwrap();
-        std::fs::write(d.join("proc/meminfo"), "MemTotal: 10829476 kB\nMemAvailable: 1923436 kB\n").unwrap();
+        std::fs::write(
+            d.join("proc/meminfo"),
+            "MemTotal: 10829476 kB\nMemAvailable: 1923436 kB\n",
+        )
+        .unwrap();
         std::fs::write(d.join("proc/loadavg"), "0.52 0.40 0.30 1/100 1234\n").unwrap();
         let e = medir_en(&d);
         assert_eq!(e.bateria_pct, Some(28));
@@ -461,18 +473,20 @@ pub fn plan(
         return None;
     }
     let ram_libre_mb = estado.ram_disponible_kb.map(|kb| (kb / 1024) as u32);
-    Some(crate::accelerator_policy::plan_llm(&crate::accelerator_policy::EstadoPlan {
-        aceleradores: aceleradores.clone(),
-        capas_totales,
-        modelo_bytes,
-        prompt_tokens,
-        output_tokens,
-        temp_cpu_c: estado.temp_cpu_c,
-        temp_bat_c: estado.temp_bat_c,
-        bateria_pct: estado.bateria_pct,
-        cargando: estado.cargando,
-        ram_libre_mb,
-    }))
+    Some(crate::accelerator_policy::plan_llm(
+        &crate::accelerator_policy::EstadoPlan {
+            aceleradores: aceleradores.clone(),
+            capas_totales,
+            modelo_bytes,
+            prompt_tokens,
+            output_tokens,
+            temp_cpu_c: estado.temp_cpu_c,
+            temp_bat_c: estado.temp_bat_c,
+            bateria_pct: estado.bateria_pct,
+            cargando: estado.cargando,
+            ram_libre_mb,
+        },
+    ))
 }
 
 #[cfg(test)]

@@ -156,8 +156,10 @@ pub fn tool_formatter(modelo: &str, endpoint: &str) -> ToolFormatter {
 /// MEASURED (2026-12-04): the default was a constant (12.000).  Now the
 /// knob `modelos.umbral_compactacion_chars` decides it.
 pub fn umbral_por_defecto() -> usize {
-    crate::effective_config::u64_de("modelos.umbral_compactacion_chars", UMBRAL_POR_DEFECTO as u64)
-        as usize
+    crate::effective_config::u64_de(
+        "modelos.umbral_compactacion_chars",
+        UMBRAL_POR_DEFECTO as u64,
+    ) as usize
 }
 
 /// The EFFECTIVE threshold of compaction of a family of models.

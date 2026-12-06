@@ -348,18 +348,17 @@ pub fn parsear_error_cuota(cuerpo: &str) -> Option<ErrorCuota> {
     // => the only free provider that worked stayed paused for 693 h
     // (28 days) and the engine was left with no cloud.  A PER-MINUTE
     // limit is not an exhausted quota: it is a cooldown.
-    let es_tasa = (t.contains("rate limit")
-        || t.contains("rate_limit")
-        || t.contains("too many requests"))
-        && !(t.contains("quota")
-            || t.contains("insufficient credit")
-            || t.contains("insufficient balance")
-            || t.contains("exceeded your")
-            || t.contains("billing")
-            || t.contains("resource_exhausted")
-            || t.contains("usage limit")
-            || t.contains("daily limit")
-            || t.contains("monthly limit"));
+    let es_tasa =
+        (t.contains("rate limit") || t.contains("rate_limit") || t.contains("too many requests"))
+            && !(t.contains("quota")
+                || t.contains("insufficient credit")
+                || t.contains("insufficient balance")
+                || t.contains("exceeded your")
+                || t.contains("billing")
+                || t.contains("resource_exhausted")
+                || t.contains("usage limit")
+                || t.contains("daily limit")
+                || t.contains("monthly limit"));
     Some(ErrorCuota {
         motivo,
         reset_at,
@@ -753,7 +752,8 @@ pub fn marcar_operativo(provider: &str) {
     // agotada: la del error 429 ("cupo") y las que ya están al 100 %.
     // El consumo medido ("uso" y "tokens") se CONSERVA: es un dato, no
     // una señal de parada.
-    e.ventanas.retain(|v| v.nombre != "cupo" && v.nombre != "tasa" && v.pct_usado < 100.0);
+    e.ventanas
+        .retain(|v| v.nombre != "cupo" && v.nombre != "tasa" && v.pct_usado < 100.0);
     e.nivel = Nivel::Normal;
     e.detalle = None;
     e.actualizado_at = ahora();
@@ -908,14 +908,13 @@ pub fn snapshot_compacto_de(provider: Option<&str>) -> Value {
             if let Some(d) = &e.detalle {
                 out.insert(
                     "m".into(),
-                    json!(
-                        d.chars()
-                            .take(
-                                crate::effective_config::u64_de("cuota.snapshot_detalle_chars", 120)
-                                    as usize,
-                            )
-                            .collect::<String>()
-                    ),
+                    json!(d
+                        .chars()
+                        .take(
+                            crate::effective_config::u64_de("cuota.snapshot_detalle_chars", 120)
+                                as usize,
+                        )
+                        .collect::<String>()),
                 );
             }
         }
@@ -1150,7 +1149,11 @@ mod tests {
     #[test]
     fn el_rate_limit_no_espera_al_reset_mensual() {
         // El bug medido: 693 h de pausa hasta 2027-01-01.
-        registrar_error_cuota("qg-tasa-mensual", 429, "API rate limit exceeded; resets at 1798761600");
+        registrar_error_cuota(
+            "qg-tasa-mensual",
+            429,
+            "API rate limit exceeded; resets at 1798761600",
+        );
         let estado = estado(Some("qg-tasa-mensual"));
         let e = estado.first().expect("hay estado");
         let tasa = e

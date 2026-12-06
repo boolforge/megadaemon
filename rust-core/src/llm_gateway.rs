@@ -47,7 +47,6 @@
 
 use serde_json::{json, Value};
 
-
 /// Alias que significan "el modelo es MegaDaemon" (routing completo).
 pub const MEGADAEMON_ALIASES: &[&str] = &["megadaemon", "auto", "default", "megadaemon/router"];
 
@@ -1908,7 +1907,8 @@ mod tests {
 
         // 4) The namespace some models add is NOT part of the name.
         let con_prefijo = "{\"tool\": \"functions.alerts\", \"arguments\": {}}";
-        let (n, _) = super::tool_call_de_texto(con_prefijo, &permitidos).expect("the prefixed call");
+        let (n, _) =
+            super::tool_call_de_texto(con_prefijo, &permitidos).expect("the prefixed call");
         assert_eq!(n, "alerts");
 
         // 5) A nested object before the call does not break the scanner.

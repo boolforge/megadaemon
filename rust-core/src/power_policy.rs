@@ -376,7 +376,10 @@ fn power_cache_ttl() -> Duration {
             return *d;
         }
     }
-    let d = Duration::from_millis(crate::effective_config::u64_de("energia.cache_ttl_ms", 1500));
+    let d = Duration::from_millis(crate::effective_config::u64_de(
+        "energia.cache_ttl_ms",
+        1500,
+    ));
     *guard = Some((Instant::now(), d));
     d
 }

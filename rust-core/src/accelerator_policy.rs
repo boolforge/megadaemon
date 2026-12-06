@@ -332,8 +332,8 @@ fn hay_icd(p: &Path) -> bool {
 pub fn detectar_en(base: &Path) -> Aceleradores {
     let vulkan =
         hay_icd(&base.join("etc/vulkan/icd.d")) || hay_icd(&base.join("vendor/etc/vulkan/icd.d"));
-    let opencl =
-        hay_icd(&base.join("etc/OpenCL/vendors")) || hay_icd(&base.join("vendor/etc/OpenCL/vendors"));
+    let opencl = hay_icd(&base.join("etc/OpenCL/vendors"))
+        || hay_icd(&base.join("vendor/etc/OpenCL/vendors"));
     let nnapi = base.join(NNAPI_LIB).is_file();
     let eden = base.join(EDEN_NPU_LIB).is_file();
 
@@ -747,7 +747,10 @@ pub fn leer_gguf(p: &Path) -> Option<GgufInfo> {
     if arquitectura.is_empty() {
         return None;
     }
-    Some(GgufInfo { arquitectura, capas })
+    Some(GgufInfo {
+        arquitectura,
+        capas,
+    })
 }
 
 /// The size of a file in bytes (0 when it cannot be read).
@@ -768,7 +771,11 @@ mod plan_tests {
         }
         if opencl {
             std::fs::create_dir_all(base.join("etc/OpenCL/vendors")).unwrap();
-            std::fs::write(base.join("etc/OpenCL/vendors/samsung.icd"), "libOpenCL.so.1").unwrap();
+            std::fs::write(
+                base.join("etc/OpenCL/vendors/samsung.icd"),
+                "libOpenCL.so.1",
+            )
+            .unwrap();
         }
         if nnapi {
             std::fs::create_dir_all(base.join("system/lib64")).unwrap();
@@ -978,7 +985,7 @@ mod plan_tests {
         b.extend_from_slice(&3u32.to_le_bytes()); // the version
         b.extend_from_slice(&0u64.to_le_bytes()); // the tensors
         b.extend_from_slice(&2u64.to_le_bytes()); // the keys
-        // "general.architecture" = "qwen3"
+                                                  // "general.architecture" = "qwen3"
         let k = b"general.architecture";
         b.extend_from_slice(&(k.len() as u64).to_le_bytes());
         b.extend_from_slice(k);

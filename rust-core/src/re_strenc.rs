@@ -618,7 +618,7 @@ fn runs_bytewise(
         let p = match t {
             Transform::XorByte(k) => b ^ k,
             Transform::AddByte(k) => b.wrapping_sub(*k),
-            Transform::RolXor { rot, key } => b.rotate_right(((*rot % 8))) ^ key,
+            Transform::RolXor { rot, key } => b.rotate_right((*rot % 8)) ^ key,
             Transform::XorRolling(_) => 0,
         };
         let ok = (0x20..=0x7e).contains(&p) || p == b'\t' || p == b'\n' || p == b'\r';
@@ -653,7 +653,7 @@ fn runs_bytewise(
                 .map(|&b| match t {
                     Transform::XorByte(k) => b ^ k,
                     Transform::AddByte(k) => b.wrapping_sub(*k),
-                    Transform::RolXor { rot, key } => (b ^ key).rotate_right(((*rot % 8))),
+                    Transform::RolXor { rot, key } => (b ^ key).rotate_right((*rot % 8)),
                     Transform::XorRolling(_) => b,
                 })
                 .collect();

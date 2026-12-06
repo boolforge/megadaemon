@@ -27,7 +27,10 @@ fn the_ports_that_the_daemon_serves_are_known() {
     assert!(ep::puerto_servido(8080), "the alias of the cockpit");
     // MEASURED (2026-11-28): the 8080 is served by the web bridge of the
     // phone OR by the alias of the daemon: in both cases it answers.
-    assert!(!ep::puerto_servido(50999), "with five digits the URL does not fit");
+    assert!(
+        !ep::puerto_servido(50999),
+        "with five digits the URL does not fit"
+    );
     assert!(!ep::puerto_servido(3000), "3000 is not used by the agent");
     assert_eq!(ep::PUERTO_GATEWAY, 9090);
     assert_eq!(ep::PUERTOS_SERVIDOS, &[8080, 9090]);
@@ -39,7 +42,10 @@ fn the_ports_with_a_listener_are_a_subset_of_the_served_ones() {
     // the answer is empty, but it is ALWAYS a subset of the served ports.
     let con = ep::puertos_con_listener();
     for p in &con {
-        assert!(ep::PUERTOS_SERVIDOS.contains(p), "the port {p} is not served");
+        assert!(
+            ep::PUERTOS_SERVIDOS.contains(p),
+            "the port {p} is not served"
+        );
     }
     // And they come sorted and without duplicates.
     let mut copia = con.clone();
@@ -79,7 +85,10 @@ fn the_url_of_the_destination_is_exactly_as_long_as_the_original() {
 fn the_url_of_the_destination_points_to_the_gateway_with_the_secret() {
     let u = ep::url_destino(9090);
     assert!(u.starts_with("http://127.0.0.1:9090/mda/"), "{u}");
-    assert!(u.contains(&ep::secreto_agente()), "the URL must carry the secret");
+    assert!(
+        u.contains(&ep::secreto_agente()),
+        "the URL must carry the secret"
+    );
     assert!(ep::url_destino_valido(9090));
 }
 
@@ -168,24 +177,39 @@ fn the_plan_of_a_dead_port_says_that_it_is_dead() {
     // daemon was not listening there => the app answered
     // ERR_LLM_UNREACHABLE and the model never arrived.
     let p = ep::plan_endpoint(50999);
-    assert_eq!(p.get("puerto_servido").and_then(|v| v.as_bool()), Some(false));
-    assert_eq!(p.get("puerto_usable").and_then(|v| v.as_bool()), Some(false));
+    assert_eq!(
+        p.get("puerto_servido").and_then(|v| v.as_bool()),
+        Some(false)
+    );
+    assert_eq!(
+        p.get("puerto_usable").and_then(|v| v.as_bool()),
+        Some(false)
+    );
     let aviso = p
         .get("aviso")
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string();
-    assert!(aviso.contains("puerto_muerto"), "the warning must be there: {p}");
+    assert!(
+        aviso.contains("puerto_muerto"),
+        "the warning must be there: {p}"
+    );
 }
 
 #[test]
 fn the_plan_of_a_served_port_has_no_warning() {
     let p = ep::plan_endpoint(9090);
-    assert_eq!(p.get("puerto_servido").and_then(|v| v.as_bool()), Some(true));
+    assert_eq!(
+        p.get("puerto_servido").and_then(|v| v.as_bool()),
+        Some(true)
+    );
     assert_eq!(p.get("puerto_usable").and_then(|v| v.as_bool()), Some(true));
     assert_eq!(p.get("puerto").and_then(|v| v.as_u64()), Some(9090));
     // No warning when the port is one of ours.
-    assert_eq!(p.get("aviso").unwrap_or(&serde_json::Value::Null), &serde_json::Value::Null);
+    assert_eq!(
+        p.get("aviso").unwrap_or(&serde_json::Value::Null),
+        &serde_json::Value::Null
+    );
     // The URL that would be written is the one of the gateway.
     let destino = ep::url_destino(9090);
     assert!(
@@ -199,7 +223,10 @@ fn the_patch_to_a_dead_port_fails_before_touching_the_binary() {
     // Without a phone there is no binary: if the guard of the port is
     // BEFORE the read of the file, the error is the one of the port.
     let e = ep::aplicar_endpoint(50999, true).unwrap_err();
-    assert!(e.contains("puerto_muerto"), "it must point at the dead port: {e}");
+    assert!(
+        e.contains("puerto_muerto"),
+        "it must point at the dead port: {e}"
+    );
     // And without confirmation nothing is touched at all.
     let e2 = ep::aplicar_endpoint(8080, false).unwrap_err();
     assert_eq!(e2, "confirm_required");
@@ -265,7 +292,9 @@ fn the_state_of_the_endpoint_is_read_without_a_device() {
         Some(2)
     );
     assert_eq!(
-        endpoint.get("longitud_conservada").and_then(|v| v.as_bool()),
+        endpoint
+            .get("longitud_conservada")
+            .and_then(|v| v.as_bool()),
         Some(true),
         "the URL of the destination keeps the length of the original"
     );
@@ -282,7 +311,10 @@ fn the_gate_of_the_gui_is_reported_when_there_is_no_bundle() {
     assert!(g.get("ok").is_some(), "the gate must answer");
     if g.get("ok").and_then(|v| v.as_bool()) == Some(true) {
         assert!(g.get("ruta").is_some(), "with its path");
-        assert_eq!(g.get("de").and_then(|v| v.as_str()), Some(ep::GATE_CONDICION));
+        assert_eq!(
+            g.get("de").and_then(|v| v.as_str()),
+            Some(ep::GATE_CONDICION)
+        );
     } else {
         assert!(g.get("error").is_some(), "the reason must be there");
     }

@@ -940,7 +940,10 @@ pub fn sms_conversations(
     limit: usize,
     names: &HashMap<String, String>,
 ) -> Vec<Value> {
-    let limit = limit.clamp(1, crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize);
+    let limit = limit.clamp(
+        1,
+        crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize,
+    );
     let mut order: Vec<String> = Vec::new();
     let mut groups: HashMap<String, Vec<SmsRecord>> = HashMap::new();
     for r in records {
@@ -1462,7 +1465,10 @@ struct RawMessage {
 ///
 /// Devuelve el mismo esquema de conversación que usa `sync.rs`.
 pub fn extract_telegram_db(path: &Path, limit: usize) -> Value {
-    let limit = limit.clamp(1, crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize);
+    let limit = limit.clamp(
+        1,
+        crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize,
+    );
     let (conn, mode) = match open_snapshot(path) {
         Ok(v) => v,
         Err(e) => {
@@ -1564,7 +1570,8 @@ pub fn extract_telegram_db(path: &Path, limit: usize) -> Value {
         ident(&messages_table),
         order_expr
     );
-    let fetch = (limit * crate::effective_config::u64_de("conversations.telegram_fetch_multiplier", 20) as usize)
+    let fetch = (limit
+        * crate::effective_config::u64_de("conversations.telegram_fetch_multiplier", 20) as usize)
         .clamp(
             crate::effective_config::u64_de("conversations.telegram_fetch_min", 50) as usize,
             crate::effective_config::u64_de("conversations.telegram_fetch_max", 20_000) as usize,
@@ -1699,7 +1706,10 @@ pub fn extract_telegram_db(path: &Path, limit: usize) -> Value {
 /// El esquema de `wa.db` cambia entre versiones de WhatsApp, así que se
 /// detectan las tablas por nombre de columna y se informa del esquema real.
 pub fn extract_whatsapp_db(path: &Path, limit: usize) -> Value {
-    let limit = limit.clamp(1, crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize);
+    let limit = limit.clamp(
+        1,
+        crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize,
+    );
     let (conn, mode) = match open_snapshot(path) {
         Ok(v) => v,
         Err(e) => {
@@ -1930,8 +1940,10 @@ fn exec(command: &str, timeout_ms: u64) -> crate::android::ExecResult {
     crate::android::root_exec(
         command,
         timeout_ms,
-        crate::effective_config::u64_de("conversations.messaging_shell_max_output_bytes", 256 * 1024)
-            as usize,
+        crate::effective_config::u64_de(
+            "conversations.messaging_shell_max_output_bytes",
+            256 * 1024,
+        ) as usize,
     )
 }
 
@@ -2238,7 +2250,10 @@ pub fn inventory() -> Value {
 
 /// Extrae los mensajes de Telegram.
 pub fn telegram(limit: usize) -> Value {
-    let limit = limit.clamp(1, crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize);
+    let limit = limit.clamp(
+        1,
+        crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize,
+    );
     let pkg_list = exec("pm list packages 2>/dev/null", 60_000);
     if let Some(e) = device_error(&pkg_list) {
         return e;
@@ -2397,7 +2412,10 @@ fn contact_names() -> HashMap<String, String> {
 
 /// Extrae los SMS/MMS y los normaliza al esquema de `sync.rs`.
 pub fn sms(limit: usize) -> Value {
-    let limit = limit.clamp(1, crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize);
+    let limit = limit.clamp(
+        1,
+        crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize,
+    );
     let (records, meta) = collect_sms_records();
     let stderr = meta["stderr"].as_str().unwrap_or("").to_string();
     if stderr.contains("no se pudo ejecutar") {
@@ -2425,7 +2443,10 @@ pub fn sms(limit: usize) -> Value {
 /// Extrae lo legible de WhatsApp: `wa.db`, notificaciones y el estado del
 /// almacén cifrado.
 pub fn whatsapp(limit: usize) -> Value {
-    let limit = limit.clamp(1, crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize);
+    let limit = limit.clamp(
+        1,
+        crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize,
+    );
     let mut packages: Vec<&str> = Vec::new();
     let pm = exec("pm list packages 2>/dev/null", 60_000);
     if let Some(e) = device_error(&pm) {
@@ -2556,7 +2577,10 @@ pub fn whatsapp(limit: usize) -> Value {
 /// Si el esquema no encaja, se informa del esquema real detectado en lugar
 /// de inventar datos.
 pub fn extract_appointments_db(path: &Path, limit: usize) -> Value {
-    let limit = limit.clamp(1, crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize);
+    let limit = limit.clamp(
+        1,
+        crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize,
+    );
     let (conn, mode) = match open_snapshot(path) {
         Ok(v) => v,
         Err(e) => {
@@ -2785,7 +2809,10 @@ pub fn extract_appointments_db(path: &Path, limit: usize) -> Value {
 
 /// Extrae las citas médicas: del SMS y de la app de Salud Responde.
 pub fn medical(limit: usize) -> Value {
-    let limit = limit.clamp(1, crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize);
+    let limit = limit.clamp(
+        1,
+        crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize,
+    );
     let now = now_epoch();
 
     // (a) Citas detectadas en los SMS.
@@ -3096,7 +3123,10 @@ pub fn is_encrypted_media(path: &str) -> bool {
 /// Filtra y ordena los adjuntos: primero los que aportan, y como mucho
 /// `limit` (los ficheros diminutos son iconos y caché, no adjuntos).
 pub fn rank_media(items: Vec<MediaCandidate>, limit: usize) -> Vec<MediaCandidate> {
-    let limit = limit.clamp(1, crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize);
+    let limit = limit.clamp(
+        1,
+        crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize,
+    );
     let mut out: Vec<MediaCandidate> = items
         .into_iter()
         .filter(|m| m.size > 1024 && m.kind != "other")
@@ -3135,7 +3165,10 @@ fn media_dirs() -> Vec<(&'static str, &'static str)> {
 /// No se inventa nada: se listan rutas reales con su tamaño real.  Los
 /// ficheros cifrados se marcan como tales (no se abren).
 pub fn attachments(limit: usize) -> Value {
-    let limit = limit.clamp(1, crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize);
+    let limit = limit.clamp(
+        1,
+        crate::effective_config::u64_de("conversations.rows_limit_max", 5000) as usize,
+    );
     let mut found: Vec<MediaCandidate> = Vec::new();
     for (service, dir) in media_dirs() {
         for (path, size) in device_list_tree(dir, 2) {

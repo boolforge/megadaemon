@@ -158,7 +158,10 @@ pub fn ruta_log() -> String {
 
 /// The script of the boot supervisor (Magisk `service.d`).
 pub fn script_servicio() -> String {
-    crate::effective_config::string_de("red.doctor_service_script", "/data/adb/service.d/99-megadaemon.sh",)
+    crate::effective_config::string_de(
+        "red.doctor_service_script",
+        "/data/adb/service.d/99-megadaemon.sh",
+    )
 }
 
 /// The pattern of `pgrep` that finds the cockpit process.

@@ -239,7 +239,8 @@ pub fn evaluar(
                 ms: local.latencia_ms,
                 coste_usd: 0.0,
                 calidad: local.calidad,
-                explica: "remote-first: the remote is down and the local engine answers".to_string(),
+                explica: "remote-first: the remote is down and the local engine answers"
+                    .to_string(),
             }
         }
         Modo::Dividido => {
@@ -284,11 +285,7 @@ fn imposible(modo: Modo, motivo: &str) -> Resultado {
 /// It measures the four modes and picks the one that gives the best result
 /// per token and per second: first the quality, then the cost, then the
 /// quality per token and then the quality per second.
-pub fn mejor_modo(
-    local: &PerfilModelo,
-    remoto: &PerfilModelo,
-    calidad_minima: u8,
-) -> Resultado {
+pub fn mejor_modo(local: &PerfilModelo, remoto: &PerfilModelo, calidad_minima: u8) -> Resultado {
     let mut mejor: Option<Resultado> = None;
     for modo in Modo::todos() {
         let r = evaluar(modo, local, remoto, calidad_minima);
@@ -297,7 +294,13 @@ pub fn mejor_modo(
         }
         mejor = Some(match mejor {
             None => r,
-            Some(m) => if gana(&r, &m) { r } else { m },
+            Some(m) => {
+                if gana(&r, &m) {
+                    r
+                } else {
+                    m
+                }
+            }
         });
     }
     match mejor {

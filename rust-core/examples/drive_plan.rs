@@ -28,7 +28,10 @@ use drive_client::*;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let path = args.get(1).cloned().unwrap_or_else(|| "/data/media/0/ejemplo.mp4".into());
+    let path = args
+        .get(1)
+        .cloned()
+        .unwrap_or_else(|| "/data/media/0/ejemplo.mp4".into());
     let folder = args.get(2).cloned().unwrap_or_default();
     let chunk: u64 = args
         .get(3)
@@ -47,11 +50,17 @@ fn main() {
     let target = DriveTarget::folder(&folder);
 
     println!("fichero : {path} ({size} bytes)");
-    println!("trozo   : {chunk} bytes (múltiplo de 256 KiB: {})", chunk % DRIVE_CHUNK_GRANULARITY == 0);
+    println!(
+        "trozo   : {chunk} bytes (múltiplo de 256 KiB: {})",
+        chunk % DRIVE_CHUNK_GRANULARITY == 0
+    );
     let plan = chunk_plan(size, chunk);
     println!("trozos  : {}", plan.len());
     println!("\n-- abrir sesion --");
-    println!("{}", open_upload_session(&creds, &name, size, &target).curl_command(None));
+    println!(
+        "{}",
+        open_upload_session(&creds, &name, size, &target).curl_command(None)
+    );
     let first = plan.first();
     if let Some(r) = first {
         println!("\n-- primer trozo --");

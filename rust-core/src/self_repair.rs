@@ -1049,13 +1049,11 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
             .and_then(|c| serde_json::from_str::<Value>(&c).ok())
             .and_then(|v| v.get("ts").and_then(|x| x.as_i64()));
         match ultima {
-            Some(ts) if sis.ahora() - ts <= telemetria_max_vieja_s() => {
-                Diagnostico::nuevo(
-                    Sintoma::TelemetriaNoPublicada,
-                    false,
-                    format!("telemetria publicada hace {} s", sis.ahora() - ts),
-                )
-            }
+            Some(ts) if sis.ahora() - ts <= telemetria_max_vieja_s() => Diagnostico::nuevo(
+                Sintoma::TelemetriaNoPublicada,
+                false,
+                format!("telemetria publicada hace {} s", sis.ahora() - ts),
+            ),
             Some(ts) => Diagnostico::nuevo(
                 Sintoma::TelemetriaNoPublicada,
                 true,
@@ -2045,7 +2043,8 @@ impl Sistema for SistemaReal {
 
     fn informe_entorno(&self) -> Vec<String> {
         let cfg = crate::repair_environment::Config::del_entorno();
-        let eslabones = crate::repair_environment::verificar(&crate::repair_environment::FsEntorno, &cfg);
+        let eslabones =
+            crate::repair_environment::verificar(&crate::repair_environment::FsEntorno, &cfg);
         crate::repair_environment::Veredicto {
             eslabones,
             reparado: false,

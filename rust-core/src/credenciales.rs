@@ -295,7 +295,8 @@ pub fn verificar_si_hace_falta() {
     // MEASURED (2026-12-04): the cooldown between two verifications of the
     // credentials was a constant of the function: the owner could not tune
     // how often the daemon talks to Google and GitHub.
-    let cooldown = crate::effective_config::u64_de("datos.credential_cooldown_s", COOLDOWN_S as u64) as i64;
+    let cooldown =
+        crate::effective_config::u64_de("datos.credential_cooldown_s", COOLDOWN_S as u64) as i64;
     let ahora = crate::webui::now_epoch();
     {
         let mut u = ULTIMO.lock().unwrap_or_else(|p| p.into_inner());

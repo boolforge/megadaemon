@@ -278,7 +278,9 @@ pub fn ejecutar_tarea(cuerpo: &Value, state: &str) -> Value {
                     "entregado": archivo.to_string_lossy(),
                     "bytes": linea.len(),
                 }),
-                Err(e) => json!({"ok": false, "error": "inbox_write_failed", "detail": e.to_string()}),
+                Err(e) => {
+                    json!({"ok": false, "error": "inbox_write_failed", "detail": e.to_string()})
+                }
             }
         }
         "sync.local" => crate::sync::run_sync(None, false),
@@ -540,9 +542,8 @@ pub fn bucle(minutos: u64, state_dir: Option<&str>) -> std::thread::JoinHandle<(
                 // MEASURED (2026-12-04): the period of the saving mode
                 // was a constant (twice the normal one); now the knob
                 // decides.
-                let factor =
-                    crate::effective_config::u64_de("cola.bus_intervalo_ahorro_factor", 2).max(1)
-                        as u32;
+                let factor = crate::effective_config::u64_de("cola.bus_intervalo_ahorro_factor", 2)
+                    .max(1) as u32;
                 std::thread::sleep(if ahorro { base * factor } else { base });
             }
         })
@@ -735,5 +736,4 @@ mod tests {
         assert_eq!(respuesta.cuerpo["idem_key"], "tarea-1");
         let _ = std::fs::remove_dir_all(&dir);
     }
-
 }

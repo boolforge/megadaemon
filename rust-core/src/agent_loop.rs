@@ -550,8 +550,10 @@ impl CircuitBreaker {
                 as u32,
             base_backoff_secs: crate::effective_config::u64_de("agente.breaker_backoff_base_s", 30),
             max_backoff_secs: crate::effective_config::u64_de("agente.breaker_backoff_max_s", 900),
-            half_open_successes_to_close: crate::effective_config::u64_de("agente.breaker_exitos_para_cerrar", 1)
-                as u32,
+            half_open_successes_to_close: crate::effective_config::u64_de(
+                "agente.breaker_exitos_para_cerrar",
+                1,
+            ) as u32,
             state: BreakerState::Closed,
             failures: 0,
             opened_at: 0,
@@ -598,9 +600,8 @@ impl CircuitBreaker {
                     self.recoveries.push(secs);
                     // MEASURED (2026-12-04): the window of the measured
                     // recoveries was a constant; now the knob decides.
-                    let historial =
-                        crate::effective_config::u64_de("agente.breaker_historial", 20).max(1)
-                            as usize;
+                    let historial = crate::effective_config::u64_de("agente.breaker_historial", 20)
+                        .max(1) as usize;
                     if self.recoveries.len() > historial {
                         self.recoveries.remove(0);
                     }
@@ -863,13 +864,18 @@ impl Default for AgentLoopConfig {
         AgentLoopConfig {
             max_calls_per_tick: crate::effective_config::u64_de("agente.max_llm_por_tick", 3)
                 as u32,
-            max_shell_spawns_per_tick: crate::effective_config::u64_de("agente.max_shell_por_tick", 4)
-                as u32,
+            max_shell_spawns_per_tick: crate::effective_config::u64_de(
+                "agente.max_shell_por_tick",
+                4,
+            ) as u32,
             failure_window_ticks: crate::effective_config::u64_de("agente.ventana_fallo_ticks", 5)
                 as u32,
             budget: HourBudget::new(
                 crate::effective_config::u64_de("agente.presupuesto_hora_tokens", 120000),
-                Some(crate::effective_config::f64_de("agente.presupuesto_hora_usd", 1.0)),
+                Some(crate::effective_config::f64_de(
+                    "agente.presupuesto_hora_usd",
+                    1.0,
+                )),
                 crate::effective_config::u64_de("agente.presupuesto_hora_llamadas", 120) as u32,
             ),
         }

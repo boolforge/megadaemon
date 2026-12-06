@@ -49,7 +49,10 @@ fn the_redaction_keeps_only_the_head_and_the_tail() {
     // The first six and the last four characters travel; the middle NEVER.
     assert!(s.starts_with("sk-or-"), "the head travels: {s}");
     assert!(s.ends_with("(len=25)"), "the length travels: {s}");
-    assert!(!s.contains("0123456789"), "the middle must not survive: {s}");
+    assert!(
+        !s.contains("0123456789"),
+        "the middle must not survive: {s}"
+    );
 }
 
 #[test]
@@ -107,7 +110,10 @@ fn the_mcp_config_is_parsed_with_both_transports() {
 
     let stdio = s.iter().find(|x| x.name == "stdio").expect("the stdio one");
     assert_eq!(stdio.transport, intel::TRANSPORT_STDIO);
-    assert_eq!(stdio.args, vec!["mcp-server".to_string(), "--v".to_string()]);
+    assert_eq!(
+        stdio.args,
+        vec!["mcp-server".to_string(), "--v".to_string()]
+    );
     assert!(stdio.env_names.contains(&"MEGADAEMON_MCP".to_string()));
     assert_eq!(stdio.url, None, "a stdio server has no url");
     // The scanner fills this one (it needs the disk); the parser cannot.
@@ -116,12 +122,22 @@ fn the_mcp_config_is_parsed_with_both_transports() {
     let http = s.iter().find(|x| x.name == "http").expect("the http one");
     assert_eq!(http.transport, intel::TRANSPORT_HTTP);
     assert_eq!(http.url.as_deref(), Some("http://127.0.0.1:9090/mcp"));
-    assert!(http.header_names.contains(&"X-Seere-Auth-Token".to_string()));
+    assert!(http
+        .header_names
+        .contains(&"X-Seere-Auth-Token".to_string()));
 }
 
 #[test]
 fn a_broken_or_empty_mcp_config_is_not_an_error() {
-    for raw in ["", "{", "[]", "null", "{}", r#"{"mcpServers":7}"#, r#"{"mcpServers":[]}"#] {
+    for raw in [
+        "",
+        "{",
+        "[]",
+        "null",
+        "{}",
+        r#"{"mcpServers":7}"#,
+        r#"{"mcpServers":[]}"#,
+    ] {
         assert!(
             intel::parse_mcp_config(raw).is_empty(),
             "the body {raw:?} must give an empty list"
@@ -161,8 +177,14 @@ fn the_wrong_types_of_the_arguments_are_ignored() {
     assert_eq!(s.len(), 1);
     assert_eq!(s[0].command, "", "a number is not a command");
     assert!(s[0].args.is_empty(), "a string is not a list of arguments");
-    assert!(s[0].env_names.is_empty(), "a list is not a map of variables");
-    assert!(s[0].header_names.is_empty(), "a string is not a map of headers");
+    assert!(
+        s[0].env_names.is_empty(),
+        "a list is not a map of variables"
+    );
+    assert!(
+        s[0].header_names.is_empty(),
+        "a string is not a map of headers"
+    );
     assert_eq!(s[0].transport, "desconocido");
 }
 
@@ -203,7 +225,14 @@ fn the_credentials_keep_the_structure_and_not_the_value() {
 
 #[test]
 fn a_broken_body_of_credentials_is_an_empty_list() {
-    for raw in ["", "{", "[]", "{}", r#"{"providers":7}"#, r#"{"providers":[]}"#] {
+    for raw in [
+        "",
+        "{",
+        "[]",
+        "{}",
+        r#"{"providers":7}"#,
+        r#"{"providers":[]}"#,
+    ] {
         assert!(
             intel::parse_provider_credentials(raw).is_empty(),
             "the body {raw:?} must give an empty list"
@@ -224,7 +253,11 @@ fn the_length_of_the_credential_is_the_longest_one() {
         r#"{"providers":{"a":{"api_key":"1234567890","token":"12345678901234567890"}}}"#,
     );
     assert_eq!(c[0].value_len, 20, "the longest, not the sum");
-    assert_eq!(c[0].value_sha16.len(), 2, "one fingerprint per sensitive field");
+    assert_eq!(
+        c[0].value_sha16.len(),
+        2,
+        "one fingerprint per sensitive field"
+    );
 }
 
 #[test]
@@ -247,10 +280,20 @@ fn only_the_names_of_the_sensitive_fields_are_fingerprinted() {
     );
     let names: Vec<&str> = c[0].value_sha16.iter().map(|(n, _)| n.as_str()).collect();
     for esperado in [
-        "api_key", "API_KEY", "apiKey", "password", "passwd", "credential", "token", "secret",
+        "api_key",
+        "API_KEY",
+        "apiKey",
+        "password",
+        "passwd",
+        "credential",
+        "token",
+        "secret",
         "key",
     ] {
-        assert!(names.contains(&esperado), "{esperado} is not a secret field: {names:?}");
+        assert!(
+            names.contains(&esperado),
+            "{esperado} is not a secret field: {names:?}"
+        );
     }
     // "model" and "base_url" are not credentials.
     assert!(!names.contains(&"model"));
@@ -288,7 +331,15 @@ fn the_tasks_are_read_from_the_array_and_from_the_object() {
 
 #[test]
 fn a_broken_body_of_tasks_is_an_empty_list() {
-    for raw in ["", "{", "[]", "null", "{}", r#"{"tasks":7}"#, r#"{"tasks":{}}"#] {
+    for raw in [
+        "",
+        "{",
+        "[]",
+        "null",
+        "{}",
+        r#"{"tasks":7}"#,
+        r#"{"tasks":{}}"#,
+    ] {
         assert!(
             intel::parse_daemon_tasks(raw).is_empty(),
             "the body {raw:?} must give an empty list"
@@ -314,11 +365,12 @@ fn an_enabled_of_the_wrong_type_is_not_enabled() {
 #[test]
 fn the_command_preview_is_truncated_but_the_length_is_not() {
     let largo = "a".repeat(500);
-    let t = intel::parse_daemon_tasks(&format!(
-        r#"[{{"id":"t","command":"{}"}}]"#,
-        largo
-    ));
-    assert_eq!(t[0].command_preview.chars().count(), 120, "the preview is cut");
+    let t = intel::parse_daemon_tasks(&format!(r#"[{{"id":"t","command":"{}"}}]"#, largo));
+    assert_eq!(
+        t[0].command_preview.chars().count(),
+        120,
+        "the preview is cut"
+    );
     assert_eq!(t[0].command_len, 500, "the length is the real one");
 }
 
@@ -344,7 +396,10 @@ fn the_interval_accepts_a_fraction_and_the_status_is_optional() {
     assert_eq!(t[0].last_run_duration, Some(42));
 
     let sin = intel::parse_daemon_tasks(r#"[{"id":"t"}]"#);
-    assert_eq!(sin[0].last_run_status, None, "absent is not an empty string");
+    assert_eq!(
+        sin[0].last_run_status, None,
+        "absent is not an empty string"
+    );
     let raro = intel::parse_daemon_tasks(r#"[{"id":"t","last_run_status":7}]"#);
     assert_eq!(
         raro[0].last_run_status.as_deref(),
@@ -457,16 +512,28 @@ fn the_map_of_the_providers_does_not_invent_one() {
 
 #[test]
 fn the_map_of_the_providers_ignores_the_case() {
-    assert_eq!(intel::map_provider("MINIMAX", "M3.1-FLASH"), Some("minimax-m3.1-flash"));
-    assert_eq!(intel::map_provider("OpenRouter", "X"), Some("openrouter-free"));
+    assert_eq!(
+        intel::map_provider("MINIMAX", "M3.1-FLASH"),
+        Some("minimax-m3.1-flash")
+    );
+    assert_eq!(
+        intel::map_provider("OpenRouter", "X"),
+        Some("openrouter-free")
+    );
 }
 
 #[test]
 fn an_unknown_model_of_minimax_falls_back_to_the_flash() {
     // MEASURED: the client sends the models it knows; a MiniMax that is not
     // recognized goes to the flash, the safest of the two.
-    assert_eq!(intel::map_provider("minimax", "MiniMax-M2"), Some("minimax-m3.1-flash"));
-    assert_eq!(intel::map_provider("minimax", ""), Some("minimax-m3.1-flash"));
+    assert_eq!(
+        intel::map_provider("minimax", "MiniMax-M2"),
+        Some("minimax-m3.1-flash")
+    );
+    assert_eq!(
+        intel::map_provider("minimax", ""),
+        Some("minimax-m3.1-flash")
+    );
     assert_eq!(
         intel::map_provider("minimax", "MiniMax-M31Flash"),
         Some("minimax-m3.1-flash")
@@ -524,8 +591,14 @@ fn the_table_and_the_default_models_are_the_same_set() {
 #[test]
 fn the_http_entry_carries_the_session_header() {
     let e = intel::build_http_mcp_entry("megadaemon", "http://127.0.0.1:9090/mcp", "TOKEN");
-    assert_eq!(e["mcpServers"]["megadaemon"]["url"], "http://127.0.0.1:9090/mcp");
-    assert_eq!(e["mcpServers"]["megadaemon"]["headers"][intel::AUTH_HEADER], "TOKEN");
+    assert_eq!(
+        e["mcpServers"]["megadaemon"]["url"],
+        "http://127.0.0.1:9090/mcp"
+    );
+    assert_eq!(
+        e["mcpServers"]["megadaemon"]["headers"][intel::AUTH_HEADER],
+        "TOKEN"
+    );
     // The module knows no secret: the value is injected by the caller.
     assert_eq!(intel::AUTH_HEADER, "X-Seere-Auth-Token");
 }
@@ -537,9 +610,18 @@ fn merging_an_entry_keeps_the_rest_of_the_config() {
     let entry = intel::build_http_mcp_entry("megadaemon", "http://127.0.0.1:9090/mcp", "T");
     let out = intel::merge_server_entry(raw, &entry).expect("the merge must work");
     let v: serde_json::Value = serde_json::from_str(&out).unwrap();
-    assert!(v["mcpServers"]["viejo"].is_object(), "the old server survives");
-    assert!(v["mcpServers"]["megadaemon"].is_object(), "the new one arrives");
-    assert!(v["providers"]["minimax"].is_object(), "the providers survive");
+    assert!(
+        v["mcpServers"]["viejo"].is_object(),
+        "the old server survives"
+    );
+    assert!(
+        v["mcpServers"]["megadaemon"].is_object(),
+        "the new one arrives"
+    );
+    assert!(
+        v["providers"]["minimax"].is_object(),
+        "the providers survive"
+    );
 }
 
 #[test]
@@ -548,9 +630,15 @@ fn merging_into_a_broken_config_fails_with_a_reason() {
     let e = intel::merge_server_entry("{not json", &entry).unwrap_err();
     assert!(e.contains("JSON"), "the reason must say what failed: {e}");
     let e2 = intel::merge_server_entry("[1,2]", &entry).unwrap_err();
-    assert!(e2.contains("objeto"), "the reason must say what failed: {e2}");
+    assert!(
+        e2.contains("objeto"),
+        "the reason must say what failed: {e2}"
+    );
     let e3 = intel::merge_server_entry(r#"{"mcpServers":7}"#, &entry).unwrap_err();
-    assert!(e3.contains("mcpServers"), "the reason must say what failed: {e3}");
+    assert!(
+        e3.contains("mcpServers"),
+        "the reason must say what failed: {e3}"
+    );
 }
 
 #[test]
@@ -587,7 +675,13 @@ fn the_projection_of_nothing_is_nothing() {
 
 #[test]
 fn the_service_bus_entry_carries_the_measured_health() {
-    let e = intel::service_bus_entry("http://127.0.0.1:9090/mcp", intel::TRANSPORT_HTTP, 45, "ok", true);
+    let e = intel::service_bus_entry(
+        "http://127.0.0.1:9090/mcp",
+        intel::TRANSPORT_HTTP,
+        45,
+        "ok",
+        true,
+    );
     assert_eq!(e["id"], "antigravity");
     assert_eq!(e["kind"], "agent_client");
     assert_eq!(e["vendor"], "Google");
@@ -676,7 +770,11 @@ fn the_inventory_reads_the_whole_installation() {
     assert!(!inv.stdio_binary_present);
 
     // The credentials are the STRUCTURE, never the value.
-    let p = inv.providers.iter().find(|p| p.provider == "minimax").unwrap();
+    let p = inv
+        .providers
+        .iter()
+        .find(|p| p.provider == "minimax")
+        .unwrap();
     assert!(p.has_credential);
     assert_eq!(p.value_len, "mdaemon_sk_live_VALOR".len());
     assert!(!format!("{:?}", inv).contains("VALOR"), "the value leaked");
@@ -696,7 +794,10 @@ fn the_inventory_reads_the_whole_installation() {
         .credential_paths
         .iter()
         .any(|p| p.ends_with("jetski-standalone-oauth-token")));
-    assert!(!format!("{:?}", inv).contains("oauth-opaque"), "the value leaked");
+    assert!(
+        !format!("{:?}", inv).contains("oauth-opaque"),
+        "the value leaked"
+    );
 
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -709,7 +810,10 @@ fn the_plugins_fall_back_to_the_config_when_there_is_no_directory() {
         r#"{"plugins":{"gemini-api":{},"otro":{}}}"#,
     );
     let inv = intel::scan_gemini_root(&root).unwrap();
-    assert_eq!(inv.plugins, vec!["gemini-api".to_string(), "otro".to_string()]);
+    assert_eq!(
+        inv.plugins,
+        vec!["gemini-api".to_string(), "otro".to_string()]
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -743,9 +847,15 @@ fn the_recipe_of_the_bridge_lists_the_broken_servers_and_no_secret() {
     let inv = intel::scan_gemini_root(&root).unwrap();
     let receta = intel::bridge_recommendation(&inv, "http://127.0.0.1:9090/mcp");
     assert!(receta.contains("mcpServers.megadaemon.url = http://127.0.0.1:9090/mcp"));
-    assert!(receta.contains("ROTO"), "the broken server must be pointed out: {receta}");
+    assert!(
+        receta.contains("ROTO"),
+        "the broken server must be pointed out: {receta}"
+    );
     assert!(receta.contains("/no/existe/megadaemon-core"), "{receta}");
-    assert!(receta.contains("no hay NINGUN servidor stdio operativo"), "{receta}");
+    assert!(
+        receta.contains("no hay NINGUN servidor stdio operativo"),
+        "{receta}"
+    );
     // The recipe NEVER carries a value.
     assert!(!receta.contains("VALOR-SECRETO-DE-VERDAD"), "{receta}");
     // It says that the api key does not open the MCP by itself.
@@ -766,7 +876,10 @@ fn the_recipe_of_a_healthy_installation_says_so() {
 
 #[test]
 fn the_default_root_is_the_gemini_directory() {
-    assert_eq!(intel::default_gemini_root(), PathBuf::from(intel::AGY_GEMINI));
+    assert_eq!(
+        intel::default_gemini_root(),
+        PathBuf::from(intel::AGY_GEMINI)
+    );
     assert_eq!(intel::AGY_GEMINI, "/data/user/0/com.agy/files/.gemini");
     assert!(intel::AGY_MCP_CONFIG.ends_with("config/mcp_config.json"));
     assert!(intel::AGY_TASKS.ends_with("daemon/tasks.json"));

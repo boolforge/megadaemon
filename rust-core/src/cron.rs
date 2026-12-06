@@ -676,17 +676,21 @@ pub fn job_from_json(v: &Value) -> Result<Job, String> {
             .unwrap_or(CatchUp::Skip),
         // MEASURED (2026-12-04): the attempts, the backoff and the
         // timeout of a task were constants; now the knobs decide.
-        max_attempts: v.get("max_attempts").and_then(|x| x.as_u64()).unwrap_or(
-            crate::effective_config::u64_de("cola.cron_max_attempts", 3).max(1),
-        ) as u32,
+        max_attempts: v
+            .get("max_attempts")
+            .and_then(|x| x.as_u64())
+            .unwrap_or(crate::effective_config::u64_de("cola.cron_max_attempts", 3).max(1))
+            as u32,
         retry_backoff_secs: v
             .get("retry_backoff_secs")
             .and_then(|x| x.as_u64())
-            .unwrap_or(crate::effective_config::u64_de("cola.cron_retry_backoff_s", 60)),
-        timeout_ms: v
-            .get("timeout_ms")
-            .and_then(|x| x.as_u64())
-            .unwrap_or(crate::effective_config::u64_de("cola.cron_timeout_ms", 300000)),
+            .unwrap_or(crate::effective_config::u64_de(
+                "cola.cron_retry_backoff_s",
+                60,
+            )),
+        timeout_ms: v.get("timeout_ms").and_then(|x| x.as_u64()).unwrap_or(
+            crate::effective_config::u64_de("cola.cron_timeout_ms", 300000),
+        ),
         heavy: v.get("heavy").and_then(|x| x.as_bool()).unwrap_or(false),
         last_run: v.get("last_run").and_then(|x| x.as_i64()),
         next_run: v.get("next_run").and_then(|x| x.as_i64()),

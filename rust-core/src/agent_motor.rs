@@ -82,9 +82,7 @@ pub fn vivo() -> bool {
     let ep = endpoint();
     let addr = format!("{}:{}", ep.host, ep.port);
     match addr.parse::<SocketAddr>() {
-        Ok(a) => {
-            TcpStream::connect_timeout(&a, Duration::from_millis(timeout_sondeo_ms())).is_ok()
-        }
+        Ok(a) => TcpStream::connect_timeout(&a, Duration::from_millis(timeout_sondeo_ms())).is_ok(),
         Err(_) => false,
     }
 }
@@ -97,15 +95,13 @@ pub fn estado() -> (Estado, String) {
     let ep = endpoint();
     let addr = format!("{}:{}", ep.host, ep.port);
     match addr.parse::<SocketAddr>() {
-        Ok(a) => {
-            match TcpStream::connect_timeout(&a, Duration::from_millis(timeout_sondeo_ms())) {
-                Ok(_) => (Estado::Vivo, String::new()),
-                Err(e) => (
-                    Estado::Caido,
-                    format!("the local engine does not answer at {}: {}", addr, e),
-                ),
-            }
-        }
+        Ok(a) => match TcpStream::connect_timeout(&a, Duration::from_millis(timeout_sondeo_ms())) {
+            Ok(_) => (Estado::Vivo, String::new()),
+            Err(e) => (
+                Estado::Caido,
+                format!("the local engine does not answer at {}: {}", addr, e),
+            ),
+        },
         Err(e) => (
             Estado::Caido,
             format!("the local engine address is not valid ({}): {}", addr, e),
@@ -119,7 +115,10 @@ pub fn estado() -> (Estado, String) {
 /// la respuesta cuando no puede llamar al modelo.  Sin esta función, ese
 /// texto se entregaba al jefe como si el modelo lo hubiera dicho.
 pub fn degradacion(resultado: &Value) -> Option<String> {
-    let answer = resultado.get("answer").and_then(|v| v.as_str()).unwrap_or("");
+    let answer = resultado
+        .get("answer")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
     if answer.trim_start().starts_with(PREFIJO_ERR) {
         return Some(answer.trim().to_string());
     }
@@ -202,7 +201,10 @@ mod tests {
     fn el_estado_publico_siempre_dice_la_direccion() {
         let s = estado_publico();
         let d = s["direccion"].as_str().unwrap_or("");
-        assert!(!d.is_empty(), "the state must say WHERE the engine should be");
+        assert!(
+            !d.is_empty(),
+            "the state must say WHERE the engine should be"
+        );
         assert!(s["estado"].as_str().is_some());
         assert!(s["nota"].as_str().is_some());
     }

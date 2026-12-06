@@ -140,7 +140,11 @@ impl std::fmt::Display for GrantError {
             Self::InvalidRoot(reason) => write!(f, "the scope root is not valid: {reason}"),
             Self::EmptyPattern => write!(f, "the path pattern is empty"),
             Self::NotGranted { tool, capability } => {
-                write!(f, "the tool '{tool}' has no permission for '{}'", capability.as_str())
+                write!(
+                    f,
+                    "the tool '{tool}' has no permission for '{}'",
+                    capability.as_str()
+                )
             }
             Self::PathOutsideScope => write!(f, "the path is outside the scope"),
             Self::PatternMismatch => write!(f, "the path does not match the permission pattern"),
@@ -153,7 +157,10 @@ impl std::fmt::Display for GrantError {
                 write!(f, "the confirmation is not for this operation")
             }
             Self::NotAWriteCapability => {
-                write!(f, "this capability changes nothing, it does not ask for confirmation")
+                write!(
+                    f,
+                    "this capability changes nothing, it does not ask for confirmation"
+                )
             }
         }
     }
@@ -469,9 +476,7 @@ impl GrantRegistry {
         if !capability.is_write() {
             return Err(GrantError::NotAWriteCapability);
         }
-        let token = ConfirmationToken {
-            id: random_bytes(),
-        };
+        let token = ConfirmationToken { id: random_bytes() };
         self.confirmations.push(Confirmation {
             token: token.clone(),
             tool: tool.to_string(),
@@ -584,11 +589,7 @@ mod tests {
         let (base, root) = scenario();
         let mut registry = GrantRegistry::new();
         registry
-            .grant(
-                "reader",
-                Capability::Conversation,
-                scope(&root, "**/*.txt"),
-            )
+            .grant("reader", Capability::Conversation, scope(&root, "**/*.txt"))
             .expect("grants");
         let allowed = registry
             .allows("reader", Capability::Conversation, Path::new("note.txt"))
@@ -602,11 +603,7 @@ mod tests {
         let (base, root) = scenario();
         let mut registry = GrantRegistry::new();
         registry
-            .grant(
-                "reader",
-                Capability::Conversation,
-                scope(&root, "**/*.txt"),
-            )
+            .grant("reader", Capability::Conversation, scope(&root, "**/*.txt"))
             .expect("grants");
         assert_eq!(
             registry.allows(
@@ -702,12 +699,7 @@ mod tests {
             .request_confirmation("writer", Capability::Cleanup, Path::new("note.txt"))
             .expect("confirmation");
         assert!(registry
-            .consume_confirmation(
-                &token,
-                "writer",
-                Capability::Cleanup,
-                Path::new("note.txt")
-            )
+            .consume_confirmation(&token, "writer", Capability::Cleanup, Path::new("note.txt"))
             .is_ok());
         assert_eq!(
             registry.consume_confirmation(
@@ -791,9 +783,7 @@ mod tests {
 
     #[test]
     fn the_token_round_trips_in_hex() {
-        let token = ConfirmationToken {
-            id: random_bytes(),
-        };
+        let token = ConfirmationToken { id: random_bytes() };
         let hex = token.to_hex();
         assert_eq!(hex.len(), 32);
         let read = ConfirmationToken::from_hex(&hex).expect("reads");

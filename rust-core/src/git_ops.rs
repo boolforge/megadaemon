@@ -190,7 +190,9 @@ pub fn commit_push(message: &str, paths: Option<Vec<String>>, confirm: bool, pus
 }
 
 fn validate_paths(paths: Option<&[String]>) -> Result<Vec<String>, String> {
-    let paths = paths.ok_or_else(|| "explicit paths are required; staging the whole repository is disabled".to_string())?;
+    let paths = paths.ok_or_else(|| {
+        "explicit paths are required; staging the whole repository is disabled".to_string()
+    })?;
     if paths.is_empty() {
         return Err("at least one explicit path is required".to_string());
     }
@@ -199,11 +201,19 @@ fn validate_paths(paths: Option<&[String]>) -> Result<Vec<String>, String> {
             return Err("paths must be non-empty and have no surrounding whitespace".to_string());
         }
         if path.chars().any(char::is_control) || path.contains('\\') {
-            return Err("paths must be repository-relative Git paths without control characters".to_string());
+            return Err(
+                "paths must be repository-relative Git paths without control characters"
+                    .to_string(),
+            );
         }
         let parsed = Path::new(path);
         if parsed.is_absolute()
-            || parsed.components().any(|c| matches!(c, Component::ParentDir | Component::RootDir | Component::Prefix(_)))
+            || parsed.components().any(|c| {
+                matches!(
+                    c,
+                    Component::ParentDir | Component::RootDir | Component::Prefix(_)
+                )
+            })
             || parsed.components().all(|c| c == Component::CurDir)
         {
             return Err(format!("path must stay inside the repository: {}", path));
@@ -253,8 +263,18 @@ mod tests {
 
     #[test]
     fn paths_de_commit_son_explicitos_y_confinados_al_repo() {
-        for paths in [None, Some(vec![]), Some(vec!["../outside".to_string()]), Some(vec!["/tmp/file".to_string()]), Some(vec![".".to_string()])] {
-            assert!(validate_paths(paths.as_deref()).is_err(), "accepted: {:?}", paths);
+        for paths in [
+            None,
+            Some(vec![]),
+            Some(vec!["../outside".to_string()]),
+            Some(vec!["/tmp/file".to_string()]),
+            Some(vec![".".to_string()]),
+        ] {
+            assert!(
+                validate_paths(paths.as_deref()).is_err(),
+                "accepted: {:?}",
+                paths
+            );
         }
         assert_eq!(
             validate_paths(Some(&["rust-core/src/lib.rs".to_string()])).unwrap(),

@@ -335,7 +335,9 @@ impl SessionStore {
         for msg in self.messages.iter_mut().take(protect_tail) {
             if msg.role == Role::Tool
                 && msg.content.len()
-                    > truncate_head.saturating_add(truncate_tail).saturating_add(64)
+                    > truncate_head
+                        .saturating_add(truncate_tail)
+                        .saturating_add(64)
             {
                 let orig_len = msg.content.len();
                 let head = truncate_utf8_prefix(&msg.content, truncate_head);
@@ -945,7 +947,10 @@ pub fn tool_view_file(
         crate::effective_config::u64_de("agente.ver_archivo_max_lineas", 400).max(1) as usize;
     let max_bytes =
         crate::effective_config::u64_de("agente.ver_archivo_max_bytes", 32768).max(1) as usize;
-    let max_end = start_line.saturating_add(max_lineas).saturating_sub(1).min(total_lines);
+    let max_end = start_line
+        .saturating_add(max_lineas)
+        .saturating_sub(1)
+        .min(total_lines);
     let effective_end = requested_end.min(max_end);
 
     let mut body = String::new();
@@ -1114,10 +1119,11 @@ pub fn tool_search_code(
     let scope_path = resolve_safe_path(workspace, raw_scope, allow_outside)?;
     // MEASURED (2026-12-04): the cap and the default of the results
     // were constants; now the knobs decide.
-    let max_resultados = crate::effective_config::u64_de("agente.busqueda_resultados_tope", 200)
-        .max(1) as usize;
+    let max_resultados =
+        crate::effective_config::u64_de("agente.busqueda_resultados_tope", 200).max(1) as usize;
     let default_resultados =
-        crate::effective_config::u64_de("agente.busqueda_resultados_por_defecto", 50).max(1) as usize;
+        crate::effective_config::u64_de("agente.busqueda_resultados_por_defecto", 50).max(1)
+            as usize;
     let max_results = args
         .get("max_results")
         .and_then(Value::as_u64)
@@ -1724,10 +1730,9 @@ pub fn dispatch_tool(
                     .ok_or_else(|| "missing required string argument 'script'".to_string())?;
                 // MEASURED (2026-12-04): the ceiling of the operations
                 // of the sandbox was a constant; now the knob decides.
-                let max_ops = args
-                    .get("max_ops")
-                    .and_then(Value::as_u64)
-                    .unwrap_or(crate::effective_config::u64_de("agente.rhai_max_ops", 50000));
+                let max_ops = args.get("max_ops").and_then(Value::as_u64).unwrap_or(
+                    crate::effective_config::u64_de("agente.rhai_max_ops", 50000),
+                );
                 let rep = crate::script_sandbox::eval_sandboxed(script, max_ops);
                 Ok(serde_json::to_string_pretty(&rep).unwrap_or_default())
             }
@@ -1844,12 +1849,14 @@ pub fn call_provider_messages_with(
     // MEASURED (2026-12-04): the timeouts of the transport were
     // constants; now the knobs decide.
     let config = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(
-            crate::effective_config::u64_de("agente.http_timeout_s", 60),
-        )))
-        .timeout_connect(Some(Duration::from_secs(
-            crate::effective_config::u64_de("agente.http_conexion_timeout_s", 10),
-        )))
+        .timeout_global(Some(Duration::from_secs(crate::effective_config::u64_de(
+            "agente.http_timeout_s",
+            60,
+        ))))
+        .timeout_connect(Some(Duration::from_secs(crate::effective_config::u64_de(
+            "agente.http_conexion_timeout_s",
+            10,
+        ))))
         .http_status_as_error(false)
         .build();
     let agent = ureq::Agent::new_with_config(config);
@@ -2306,8 +2313,10 @@ impl Default for CodingAgentConfig {
             // and the factory defaults are the measured ones.
             max_turns: crate::effective_config::u64_de("agente.codigo_max_turnos", 20).max(1)
                 as usize,
-            max_context_chars: crate::effective_config::u64_de("agente.codigo_contexto_caracteres", 64000)
-                as usize,
+            max_context_chars: crate::effective_config::u64_de(
+                "agente.codigo_contexto_caracteres",
+                64000,
+            ) as usize,
             model: None,
             session_id: None,
             allow_outside_workspace: false,
@@ -2440,8 +2449,8 @@ pub fn run_coding_session_with_store(
 
         // MEASURED (2026-12-04): the ceiling of the tokens of a turn
         // was a constant; now the knob decides.
-        let max_tokens = crate::effective_config::u64_de("agente.max_tokens_codigo", 2048).max(1)
-            as u32;
+        let max_tokens =
+            crate::effective_config::u64_de("agente.max_tokens_codigo", 2048).max(1) as u32;
         let turn = match backend.next_turn(store.messages(), &tools, max_tokens) {
             Ok(t) => t,
             Err(e) => {

@@ -666,7 +666,11 @@ fn cmd_list(args: &[String]) -> String {
             }));
         }
     }
-    pretty(&crate::sync::list_conversations(service.as_deref(), None, 50))
+    pretty(&crate::sync::list_conversations(
+        service.as_deref(),
+        None,
+        50,
+    ))
 }
 
 /// `overview` — resumen del dispositivo.
@@ -692,7 +696,8 @@ fn cmd_exec(args: &[String]) -> String {
             "hint": "uso: exec [--confirm] <comando>",
         }));
     }
-    let res = crate::android::root_exec_tool(&command, EXEC_TIMEOUT_MS, EXEC_MAX_CHARS, confirm, false);
+    let res =
+        crate::android::root_exec_tool(&command, EXEC_TIMEOUT_MS, EXEC_MAX_CHARS, confirm, false);
     let exit = res
         .pointer("/result/exit_code")
         .cloned()

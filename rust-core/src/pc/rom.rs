@@ -409,7 +409,9 @@ pub fn leer_binario(
             break;
         }
         let Some(bloque_bytes) = base64_decode(&texto) else {
-            return Err(ErrorPc::Io(format!("invalid base64 while reading {fuente}")));
+            return Err(ErrorPc::Io(format!(
+                "invalid base64 while reading {fuente}"
+            )));
         };
         if bloque_bytes.is_empty() {
             break;

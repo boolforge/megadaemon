@@ -121,7 +121,12 @@ fn the_plan_of_a_hook_without_a_dot_still_has_an_id() {
 
 #[test]
 fn the_text_plan_is_tab_separated_and_ends_with_a_new_line() {
-    let objs = vec![objetivo("pkg.getURL", intercept::SUSTITUIR_URL, 0x66a2f78, 32)];
+    let objs = vec![objetivo(
+        "pkg.getURL",
+        intercept::SUSTITUIR_URL,
+        0x66a2f78,
+        32,
+    )];
     let t = intercept::plan_txt(&objs, "liblanguage_server.so");
     assert_eq!(
         t,
@@ -166,11 +171,8 @@ fn the_text_plan_with_values_adds_the_fifth_column() {
 #[test]
 fn a_value_of_another_hook_is_ignored() {
     let objs = vec![objetivo("pkg.getURL", intercept::SUSTITUIR_URL, 0x10, 0)];
-    let t = intercept::plan_txt_con_valores(
-        &objs,
-        "mod.so",
-        &[("otro".to_string(), "00".to_string())],
-    );
+    let t =
+        intercept::plan_txt_con_valores(&objs, "mod.so", &[("otro".to_string(), "00".to_string())]);
     assert_eq!(t, "mod.so\t0x10\tgetURL\tsustituir_url\n");
 }
 
@@ -178,7 +180,10 @@ fn a_value_of_another_hook_is_ignored() {
 fn the_address_of_the_plan_is_always_in_lowercase_hexadecimal() {
     let objs = vec![objetivo("pkg.Foo", intercept::OBSERVAR, 0xDEADBEEF, 0)];
     let t = intercept::plan_txt(&objs, "mod.so");
-    assert!(t.contains("0xdeadbeef"), "the hexadecimal is lower case: {t}");
+    assert!(
+        t.contains("0xdeadbeef"),
+        "the hexadecimal is lower case: {t}"
+    );
     assert!(!t.contains("0xDEADBEEF"), "{t}");
 }
 
@@ -189,7 +194,10 @@ fn the_address_of_the_plan_is_always_in_lowercase_hexadecimal() {
 #[test]
 fn every_objective_is_a_function_of_the_language_server() {
     for (simbolo, tarea) in intercept::OBJETIVOS {
-        assert!(simbolo.contains("jetski"), "the objective is not of the LS: {simbolo}");
+        assert!(
+            simbolo.contains("jetski"),
+            "the objective is not of the LS: {simbolo}"
+        );
         assert!(
             *tarea == intercept::OBSERVAR || *tarea == intercept::SUSTITUIR_URL,
             "the task is not one of the two: {tarea}"
@@ -209,15 +217,20 @@ fn exactly_one_objective_substitutes_the_return() {
         1,
         "only the URL is substituted: {que_sustituyen:?}"
     );
-    assert!(que_sustituyen[0].ends_with("getAICodeURL"), "{que_sustituyen:?}");
+    assert!(
+        que_sustituyen[0].ends_with("getAICodeURL"),
+        "{que_sustituyen:?}"
+    );
 }
 
 #[test]
 fn the_generation_of_the_content_is_observed() {
-    assert!(intercept::OBJETIVOS.iter().any(|(s, _)| s
-        .ends_with("(*CodeAssistClient).GenerateContentFromAICode")));
-    assert!(intercept::OBJETIVOS.iter().any(|(s, _)| s
-        .ends_with("(*CodeAssistClient).StreamGenerateContentFromAICode")));
+    assert!(intercept::OBJETIVOS
+        .iter()
+        .any(|(s, _)| s.ends_with("(*CodeAssistClient).GenerateContentFromAICode")));
+    assert!(intercept::OBJETIVOS
+        .iter()
+        .any(|(s, _)| s.ends_with("(*CodeAssistClient).StreamGenerateContentFromAICode")));
 }
 
 // ---------------------------------------------------------------------------
@@ -230,14 +243,20 @@ fn a_binary_without_a_pclntab_fails_with_a_reason() {
     // functions as the offset and the plan was never written. Now it asks
     // for the offset and says what it could not find.
     let e = intercept::resolver(&[], 0).unwrap_err();
-    assert!(e.contains("pclntab"), "the reason must say what failed: {e}");
+    assert!(
+        e.contains("pclntab"),
+        "the reason must say what failed: {e}"
+    );
 }
 
 #[test]
 fn a_binary_of_zeros_is_not_a_go_binary() {
     let datos = vec![0u8; 4096];
     let e = intercept::resolver(&datos, 0x1000).unwrap_err();
-    assert!(e.contains("pclntab"), "the reason must say what failed: {e}");
+    assert!(
+        e.contains("pclntab"),
+        "the reason must say what failed: {e}"
+    );
 }
 
 // ---------------------------------------------------------------------------

@@ -40,11 +40,11 @@
 //! PAT en el móvil y sin caché de CDN. El repo (Contents API) y el paste
 //! (TTL de 6 h impuesto por el lector) son **respaldos**.
 
+use megadaemon_canal_guard as canal_guard;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use megadaemon_canal_guard as canal_guard;
 
 /// Servicio de paste público (el móvil no tiene curl: publica este código).
 pub const PASTE_URL: &str = "https://paste.rs";
@@ -114,12 +114,14 @@ pub fn publish_to_repo(
     let url = format!("https://api.github.com/repos/{owner}/{repo}/contents/{path}");
 
     let cfg = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(
-            crate::effective_config::u64_de("tunel.repo_timeout_s", 20),
-        )))
-        .timeout_connect(Some(Duration::from_secs(
-            crate::effective_config::u64_de("tunel.repo_connect_s", 6),
-        )))
+        .timeout_global(Some(Duration::from_secs(crate::effective_config::u64_de(
+            "tunel.repo_timeout_s",
+            20,
+        ))))
+        .timeout_connect(Some(Duration::from_secs(crate::effective_config::u64_de(
+            "tunel.repo_connect_s",
+            6,
+        ))))
         .http_status_as_error(false)
         .build();
     let agent = ureq::Agent::new_with_config(cfg);
@@ -149,7 +151,11 @@ pub fn publish_to_repo(
         .as_ref()
         .and_then(|v| v.get("content"))
         .and_then(|c| c.as_str())
-        .map(|c| c.chars().filter(|ch| !ch.is_whitespace()).collect::<String>())
+        .map(|c| {
+            c.chars()
+                .filter(|ch| !ch.is_whitespace())
+                .collect::<String>()
+        })
         .and_then(|b64| base64ct::Base64::decode_vec(&b64).ok())
         .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
         .map(|v| canal_guard::firma(&v));
@@ -298,12 +304,14 @@ pub fn leer_repo(owner: &str, repo: &str, path: &str, token: Option<&str>) -> Op
     use base64ct::Encoding;
     let url = format!("https://api.github.com/repos/{owner}/{repo}/contents/{path}");
     let cfg = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(
-            crate::effective_config::u64_de("tunel.repo_timeout_s", 20),
-        )))
-        .timeout_connect(Some(Duration::from_secs(
-            crate::effective_config::u64_de("tunel.repo_connect_s", 6),
-        )))
+        .timeout_global(Some(Duration::from_secs(crate::effective_config::u64_de(
+            "tunel.repo_timeout_s",
+            20,
+        ))))
+        .timeout_connect(Some(Duration::from_secs(crate::effective_config::u64_de(
+            "tunel.repo_connect_s",
+            6,
+        ))))
         .http_status_as_error(false)
         .build();
     let agent = ureq::Agent::new_with_config(cfg);
@@ -551,12 +559,14 @@ pub fn publish_paste(text: &str) -> Option<String> {
 /// publicación y hacía creer que el paste estaba caído.
 fn paste_en(url: &str, text: &str) -> Option<String> {
     let cfg = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(
-            crate::effective_config::u64_de("tunel.paste_timeout_s", PASTE_TIMEOUT),
-        )))
-        .timeout_connect(Some(Duration::from_secs(
-            crate::effective_config::u64_de("tunel.paste_connect_s", 5),
-        )))
+        .timeout_global(Some(Duration::from_secs(crate::effective_config::u64_de(
+            "tunel.paste_timeout_s",
+            PASTE_TIMEOUT,
+        ))))
+        .timeout_connect(Some(Duration::from_secs(crate::effective_config::u64_de(
+            "tunel.paste_connect_s",
+            5,
+        ))))
         .http_status_as_error(false)
         .build();
     let agent = ureq::Agent::new_with_config(cfg);
@@ -599,12 +609,14 @@ pub fn probe_url(url: &str) -> (u16, bool) {
 /// credencial no coincide" **sin abrir el móvil** y **sin parsear el hint**.
 pub fn probe_url_detalle(url: &str) -> (u16, bool, Value) {
     let cfg = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(
-            crate::effective_config::u64_de("tunel.sonda_timeout_s", 12),
-        )))
-        .timeout_connect(Some(Duration::from_secs(
-            crate::effective_config::u64_de("tunel.sonda_connect_s", 5),
-        )))
+        .timeout_global(Some(Duration::from_secs(crate::effective_config::u64_de(
+            "tunel.sonda_timeout_s",
+            12,
+        ))))
+        .timeout_connect(Some(Duration::from_secs(crate::effective_config::u64_de(
+            "tunel.sonda_connect_s",
+            5,
+        ))))
         .http_status_as_error(false)
         .build();
     let agent = ureq::Agent::new_with_config(cfg);
@@ -972,7 +984,10 @@ mod tests {
         let s = d.to_string_lossy().to_string();
         let v = publicar_y_verificar(Some(&s), Some(""));
         assert_eq!(v.get("ok").and_then(|x| x.as_bool()), Some(false));
-        assert_eq!(v.get("error").and_then(|x| x.as_str()), Some("sin_url_viva"));
+        assert_eq!(
+            v.get("error").and_then(|x| x.as_str()),
+            Some("sin_url_viva")
+        );
         let _ = fs::remove_dir_all(&d);
     }
 }

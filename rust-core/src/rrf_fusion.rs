@@ -549,7 +549,10 @@ mod tests {
             },
         );
         let sum = active.dense + active.lexical + active.entity + active.recency;
-        assert_eq!(sum, 0.0, "with no live channel there is no weight to spread");
+        assert_eq!(
+            sum, 0.0,
+            "with no live channel there is no weight to spread"
+        );
     }
 
     #[test]

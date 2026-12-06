@@ -232,10 +232,8 @@ fn guardar_cursores(cursores: &Cursores, marcas: &BTreeMap<String, String>, chat
         .iter()
         .map(|(id, ts)| (id.to_string(), json!(ts)))
         .collect();
-    let marcas_json: serde_json::Map<String, Value> = marcas
-        .iter()
-        .map(|(k, v)| (k.clone(), json!(v)))
-        .collect();
+    let marcas_json: serde_json::Map<String, Value> =
+        marcas.iter().map(|(k, v)| (k.clone(), json!(v))).collect();
     let v = json!({
         "modo": "recientes",
         "chats": chats,
@@ -702,7 +700,10 @@ pub fn detectar_motor(conn: &rusqlite::Connection) -> Option<Motor> {
         }
     }
     // The text in a clear column: the Room of AyuGram.
-    if let Some(c) = primera(&cols, &["text", "message", "message_text", "text_message", "body"]) {
+    if let Some(c) = primera(
+        &cols,
+        &["text", "message", "message_text", "text_message", "body"],
+    ) {
         let tipo = tipo_de(&cols, &c);
         if tipo.contains("text") || tipo.is_empty() {
             return Some(Motor::AyuGram);
@@ -739,9 +740,11 @@ pub fn descubrir_esquema(conn: &rusqlite::Connection, motor: Motor) -> Result<Es
                 .ok_or_else(|| "the table of messages has no identifier column".to_string())?;
             esquema.col_chat = primera(&cols, &["uid", "peer_id", "chat_id", "dialog_id"])
                 .ok_or_else(|| "the table of messages has no chat column".to_string())?;
-            esquema.col_fecha =
-                primera(&cols, &["date", "msg_date", "timestamp", "time", "message_date"])
-                    .ok_or_else(|| "the table of messages has no date column".to_string())?;
+            esquema.col_fecha = primera(
+                &cols,
+                &["date", "msg_date", "timestamp", "time", "message_date"],
+            )
+            .ok_or_else(|| "the table of messages has no date column".to_string())?;
             esquema.col_datos = primera(&cols, &["data", "message_data", "blob"])
                 .ok_or_else(|| "the table of messages has no data column".to_string())?;
             esquema.col_media = primera(&cols, &["media"]);
@@ -759,19 +762,24 @@ pub fn descubrir_esquema(conn: &rusqlite::Connection, motor: Motor) -> Result<Es
             .iter()
             .find(|t| tablas.iter().any(|x| x == *t))
             .ok_or_else(|| "there is no table of messages in this database".to_string())?
-                .to_string();
+            .to_string();
             let cols = columnas(conn, &esquema.tabla_mensajes);
-            esquema.col_datos = primera(&cols, &["text", "message", "message_text", "text_message", "body"])
-                .or_else(|| primera_por_patron(&cols, &["text", "message"]))
-                .ok_or_else(|| "the table of messages has no text column".to_string())?;
+            esquema.col_datos = primera(
+                &cols,
+                &["text", "message", "message_text", "text_message", "body"],
+            )
+            .or_else(|| primera_por_patron(&cols, &["text", "message"]))
+            .ok_or_else(|| "the table of messages has no text column".to_string())?;
             esquema.col_leyenda = primera(&cols, &["caption", "media_caption", "caption_text"]);
             esquema.col_id = primera(&cols, &["message_id", "mid", "id", "msg_id"])
                 .ok_or_else(|| "the table of messages has no identifier column".to_string())?;
             esquema.col_chat = primera(&cols, &["chat_id", "peer_id", "dialog_id", "chat"])
                 .ok_or_else(|| "the table of messages has no chat column".to_string())?;
-            esquema.col_fecha =
-                primera(&cols, &["date", "message_date", "timestamp", "date_created", "time"])
-                    .ok_or_else(|| "the table of messages has no date column".to_string())?;
+            esquema.col_fecha = primera(
+                &cols,
+                &["date", "message_date", "timestamp", "date_created", "time"],
+            )
+            .ok_or_else(|| "the table of messages has no date column".to_string())?;
             esquema.col_media = primera(&cols, &["media", "media_path", "file_path"]);
             esquema.col_salida = primera(&cols, &["is_outgoing", "out", "outgoing", "is_out"]);
             esquema.texto_en_claro = true;
@@ -1282,7 +1290,10 @@ pub fn leer_conversaciones_con_media(
         if mensajes.is_empty() {
             continue;
         }
-        let titulo = titulos.get(&chat).cloned().unwrap_or_else(|| chat.to_string());
+        let titulo = titulos
+            .get(&chat)
+            .cloned()
+            .unwrap_or_else(|| chat.to_string());
         let telefono = telefonos.get(&chat).cloned().unwrap_or_default();
         lectura.conversaciones.push(json!({
             "service": "telegram",
@@ -1394,7 +1405,11 @@ pub fn estado() -> Value {
             continue;
         }
         let mut v = estado_paquete(&paquete, false);
-        if v["databases"].as_array().map(|d| d.is_empty()).unwrap_or(true) {
+        if v["databases"]
+            .as_array()
+            .map(|d| d.is_empty())
+            .unwrap_or(true)
+        {
             continue;
         }
         v["service"] = json!("telegram");
@@ -1573,9 +1588,9 @@ pub fn extraer(max_mensajes: usize) -> Value {
             }
         }
         if !leido {
-            let hubo_error = informe
-                .iter()
-                .any(|i| i["package"].as_str() == Some(paquete.as_str()) && i["ok"] == json!(false));
+            let hubo_error = informe.iter().any(|i| {
+                i["package"].as_str() == Some(paquete.as_str()) && i["ok"] == json!(false)
+            });
             if hubo_error {
                 continue;
             }

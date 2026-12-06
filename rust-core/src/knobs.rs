@@ -119,35 +119,63 @@ impl Knob {
 /// The type of a declared knob.
 #[macro_export]
 macro_rules! knob_tipo {
-    (u64) => { $crate::knobs::Tipo::U64 };
-    (f64) => { $crate::knobs::Tipo::F64 };
-    (bool) => { $crate::knobs::Tipo::Bool };
-    (str) => { $crate::knobs::Tipo::Str };
-    (lista) => { $crate::knobs::Tipo::Lista };
-    (mapa) => { $crate::knobs::Tipo::Mapa };
+    (u64) => {
+        $crate::knobs::Tipo::U64
+    };
+    (f64) => {
+        $crate::knobs::Tipo::F64
+    };
+    (bool) => {
+        $crate::knobs::Tipo::Bool
+    };
+    (str) => {
+        $crate::knobs::Tipo::Str
+    };
+    (lista) => {
+        $crate::knobs::Tipo::Lista
+    };
+    (mapa) => {
+        $crate::knobs::Tipo::Mapa
+    };
 }
 
 /// Who can write a declared knob (the owner by default).
 #[macro_export]
 macro_rules! knob_autor {
-    () => { $crate::knobs::Autor::Usuario };
-    (usuario) => { $crate::knobs::Autor::Usuario };
-    (motor) => { $crate::knobs::Autor::Motor };
-    (ambos) => { $crate::knobs::Autor::Ambos };
+    () => {
+        $crate::knobs::Autor::Usuario
+    };
+    (usuario) => {
+        $crate::knobs::Autor::Usuario
+    };
+    (motor) => {
+        $crate::knobs::Autor::Motor
+    };
+    (ambos) => {
+        $crate::knobs::Autor::Ambos
+    };
 }
 
 /// The lowest value of a declared knob (none when it has no range).
 #[macro_export]
 macro_rules! knob_minimo {
-    () => { None };
-    ($v:expr) => { Some($v as f64) };
+    () => {
+        None
+    };
+    ($v:expr) => {
+        Some($v as f64)
+    };
 }
 
 /// The highest value of a declared knob (none when it has no range).
 #[macro_export]
 macro_rules! knob_maximo {
-    () => { None };
-    ($v:expr) => { Some($v as f64) };
+    () => {
+        None
+    };
+    ($v:expr) => {
+        Some($v as f64)
+    };
 }
 
 /// The type an accessor returns.
@@ -164,10 +192,18 @@ macro_rules! knob_retorno {
 /// The read of a declared knob with the getter of its type.
 #[macro_export]
 macro_rules! knob_leer {
-    (u64, $ruta:expr, $v:expr) => { $crate::effective_config::u64_de($ruta, $v) };
-    (f64, $ruta:expr, $v:expr) => { $crate::effective_config::f64_de($ruta, $v) };
-    (bool, $ruta:expr, $v:expr) => { $crate::effective_config::bool_de($ruta, $v) };
-    (str, $ruta:expr, $v:expr) => { $crate::effective_config::string_de($ruta, $v) };
+    (u64, $ruta:expr, $v:expr) => {
+        $crate::effective_config::u64_de($ruta, $v)
+    };
+    (f64, $ruta:expr, $v:expr) => {
+        $crate::effective_config::f64_de($ruta, $v)
+    };
+    (bool, $ruta:expr, $v:expr) => {
+        $crate::effective_config::bool_de($ruta, $v)
+    };
+    (str, $ruta:expr, $v:expr) => {
+        $crate::effective_config::string_de($ruta, $v)
+    };
     (lista, $ruta:expr, $v:expr) => {{
         $crate::effective_config::vector_de($ruta)
     }};

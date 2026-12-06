@@ -283,7 +283,6 @@ pub fn mapa() -> Value {
     })
 }
 
-
 // ═══════════════════════════════════════════════════════════════════════════
 // THE PROTOCOLS THE SYSTEM SPEAKS
 // ═══════════════════════════════════════════════════════════════════════════
@@ -306,7 +305,6 @@ pub fn mapa() -> Value {
 // It is not a second implementation: every entry points at the module and
 // the tool that really speaks it.  The uniform way to CALL anything stays
 // the tool registry (`POST /api/v2/tools/<name>`).
-
 
 /// What can be done with a protocol, and at what risk.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -623,7 +621,11 @@ mod tests {
     fn todo_protocolo_dice_como_se_habla_y_donde_vive() {
         for p in PROTOCOLOS {
             assert!(!p.que_es.is_empty(), "{} does not say what it is", p.id);
-            assert!(!p.como_se_habla.is_empty(), "{} does not say how it is spoken", p.id);
+            assert!(
+                !p.como_se_habla.is_empty(),
+                "{} does not say how it is spoken",
+                p.id
+            );
             assert!(!p.donde.is_empty(), "{} does not say where it lives", p.id);
             assert!(!p.operaciones.is_empty(), "{} has no operation", p.id);
         }

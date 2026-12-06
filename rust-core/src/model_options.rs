@@ -389,7 +389,8 @@ pub fn peso_formatter_texto() -> u8 {
 
 /// The weight of a model that speaks structured tool calling.
 pub fn peso_formatter_estructurado() -> u8 {
-    crate::effective_config::u64_de("modelos.peso_formatter_estructurado", 1).min(u8::MAX as u64) as u8
+    crate::effective_config::u64_de("modelos.peso_formatter_estructurado", 1).min(u8::MAX as u64)
+        as u8
 }
 
 /// La puntuación de la opción por defecto (mayor = mejor).
