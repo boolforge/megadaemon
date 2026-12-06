@@ -20,10 +20,12 @@
 //!
 //! USO
 //! ---
-//!     md-diagconn4agent scan
-//!     md-diagconn4agent restaurar --aplicar
-//!     md-diagconn4agent informe
-//!     md-diagconn4agent todo --aplicar
+//! ```text
+//! md-diagconn4agent scan
+//! md-diagconn4agent restaurar --aplicar
+//! md-diagconn4agent informe
+//! md-diagconn4agent todo --aplicar
+//! ```
 //!
 //! CODIGOS DE SALIDA
 //! -----------------

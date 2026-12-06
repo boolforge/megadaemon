@@ -12,7 +12,9 @@
 //!
 //! La respuesta es UN fichero, UNA vez, con la FECHA en el nombre:
 //!
-//!     diagconn4agent-20261206-205148-formateado.txt
+//! ```text
+//! diagconn4agent-20261206-205148-formateado.txt
+//! ```
 //!
 //!   * lo escribe el "coronel" (`md-diagconn4agent`) al final de la
 //!     restauracion, en el state dir y en el sdcard (para bajarlo sin root);
