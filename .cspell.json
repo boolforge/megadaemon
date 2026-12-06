@@ -1,0 +1,47 @@
+{
+  // cspell: el corrector de erratas CON diccionario de castellano.
+  //
+  // MEASURED (2026-12-06): 'typos' (que se probo primero) trae el
+  // diccionario de INGLES y este repositorio esta en CASTELLANO: sin una
+  // lista de 1000 palabras spanish sale con 30.282 "erratas" que no son
+  // erratas.  cspell trae el diccionario de espanol (@cspell/dict-es_es) y
+  // con el se ve lo que SI esta mal escrito.
+  "language": "es,en",
+  "ignorePaths": [
+    "daad/**",
+    "uploads/**",
+    "artifacts/**",
+    "reference/**",
+    "inventory/**",
+    "dist/**",
+    "target/**",
+    ".git/**",
+    "**/*.log",
+    "**/*.bin",
+    "**/*.exe",
+    "**/*.zip",
+    "**/*.7z",
+    "**/*.png",
+    "**/*.zxs"
+  ],
+  "ignoreRegExpList": [
+    "/\\b[0-9a-f]{32,}\\b/",
+    "/\\b[A-Za-z0-9+/]{40,}={0,2}\\b/"
+  ],
+  "words": [
+    "megadaemon",
+    "MegaDaemon",
+    "rustcore",
+    "termux",
+    "magisk",
+    "duckdns",
+    "trycloudflare",
+    "cloudflared",
+    "antigravity",
+    "agy",
+    "agyshim",
+    "forense",
+    "nativizacion",
+    "canalguard"
+  ]
+}

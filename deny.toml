@@ -1,0 +1,45 @@
+# cargo-deny: las licencias, los avisos y las dependencias prohibidas.
+#
+# MEASURED (2026-12-06): el repositorio tiene ~300 dependencias y el gate
+# de la propiedad intelectual (`md-gates propietario`) mira el codigo
+# PROPIO, no el arbol de las dependencias: cargo-deny es el que mira el
+# arbol (las licencias que se traigan y los avisos de seguridad).
+#
+# Las licencias que se permiten son las que el gate de la propiedad ya
+# considera de codigo abierto (`crates/gates/src/propietario.rs`).
+[graph]
+all-features = false
+
+[advisories]
+version = 2
+ignore = []
+
+[licenses]
+version = 2
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "0BSD",
+  "ISC",
+  "MPL-2.0",
+  "LGPL-2.1",
+  "LGPL-3.0",
+  "Unicode-3.0",
+  "Zlib",
+  "BSL-1.0",
+]
+confidence-threshold = 0.8
+
+[bans]
+multiple-versions = "warn"
+wildcards = "allow"
+deny = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

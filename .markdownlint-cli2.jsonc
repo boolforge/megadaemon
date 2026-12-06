@@ -1,0 +1,32 @@
+{
+  // El estilo del markdown del repositorio.
+  //
+  // MEASURED (2026-12-06): el repositorio tiene 948 ficheros .md y la
+  // mayoria son planes, auditorias y contratos: las lineas largas (las
+  // tablas de MEDIDAS) y el HTML en linea son la norma, no el error.
+  "config": {
+    "default": true,
+    "MD013": false,
+    "MD024": { "siblings_only": true },
+    "MD033": false,
+    "MD041": false,
+    "MD046": false,
+    "MD051": false
+  },
+  "globs": [
+    "**/*.md",
+    "!daad/**",
+    "!uploads/**",
+    "!artifacts/**",
+    "!reference/**",
+    "!inventory/**",
+    "!.git/**"
+  ],
+  "ignores": [
+    "daad/**",
+    "uploads/**",
+    "artifacts/**",
+    "reference/**",
+    "inventory/**"
+  ]
+}

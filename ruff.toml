@@ -1,0 +1,36 @@
+# Ruff: el linter de Python del repositorio.
+#
+# MEASURED (2026-12-06): el repositorio tiene 469 ficheros .py y el
+# "corpus" (`daad/`) es material de TERCEROS: revisarlo es ruido y, peor,
+# da la impresion de que el codigo del proyecto es ese.
+#
+# Las reglas que se activan son las de PYTHONICALLY CORRECT (errores reales)
+# y las de IMPORTS (el orden), no las de estilo: el estilo lo fija el
+# `cargo fmt` del Rust y el gate de la nativizacion (que pide que el
+# Python NO crezca).
+target-version = "py311"
+line-length = 100
+
+exclude = [
+  "daad",
+  "uploads",
+  "artifacts",
+  "reference",
+  "inventory",
+  "dist",
+  ".git",
+  "target",
+]
+
+[lint]
+select = ["E4", "E7", "E9", "F", "I"]
+ignore = [
+  # El repositorio tiene scripts que se ejecutan con python3 del movil:
+  # la importacion de un modulo que no esta en el movil es un problema del
+  # script, no del linter.
+  "E402",
+  "E501",
+]
+
+[format]
+quote-style = "double"

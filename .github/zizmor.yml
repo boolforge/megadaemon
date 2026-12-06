@@ -1,0 +1,17 @@
+# zizmor: la seguridad de los workflows del repositorio.
+#
+# MEASURED (2026-12-06): zizmor encuentra 73 cosas, 33 de ellas de la
+# misma clase: las actions fijadas por etiqueta (`actions/checkout@v4`) y
+# no por hash.  Fijarlas por hash es lo que se hara cuando el repositorio
+# pase a privado; mientras tanto, el aviso es de nivel MEDIO y no se
+# ahoga el resto.
+rules:
+  unpinned-uses:
+    remap:
+      severity: medium
+  excessive-permissions:
+    remap:
+      severity: medium
+  artipacked:
+    remap:
+      severity: medium

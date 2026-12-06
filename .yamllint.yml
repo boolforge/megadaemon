@@ -1,0 +1,32 @@
+# El estilo del YAML del repositorio.
+#
+# MEASURED (2026-12-06): los workflows del repositorio tienen comentarios
+# largos (el "por que" de cada paso) y lineas largas: sin esto el revisor
+# de YAML enseña 400 cosas que nadie va a arreglar.  Con esto el revisor
+# se queda con lo que SI se rompe.
+extends: default
+
+rules:
+  line-length:
+    max: 160
+    allow-non-breakable-words: true
+    allow-non-breakable-inline-mappings: true
+  document-start: disable
+  truthy:
+    allowed-values: ["true", "false"]
+  comments:
+    min-spaces-from-content: 1
+  empty-lines:
+    max: 2
+  indentation:
+    spaces: 2
+    indent-sequences: consistent
+
+ignore: |
+  daad/
+  uploads/
+  artifacts/
+  reference/
+  inventory/
+  dist/
+  .git/

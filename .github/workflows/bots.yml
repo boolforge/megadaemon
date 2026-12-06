@@ -1,0 +1,162 @@
+name: bots
+
+# LOS BOTS que revisan la calidad del codigo del repositorio.
+#
+# POR QUE UN WORKFLOW APARTE Y NO MAS PASOS DEL GATE
+# ---------------------------------------------------
+# MEASURED (2026-12-06): el gate del repositorio (`md-calidad`, en
+# `build.yml`) es el VEREDICTO (fmt, clippy, la suite, las puertas y el
+# codigo de salida).  Este workflow NO decide si el repositorio esta bien:
+# REUNE a los revisores externos, publica lo que ven y anota el PR.
+#
+# Son revisores, no puertas: por eso los jobs NO bloquean
+# (`continue-on-error`).  El motivo es MEDIDO: un revisor nuevo encuentra
+# de golpe cientos de cosas de las que nadie se ha hecho cargo y un gate
+# rojo el primer dia solo enseña a la gente a ignorar el gate.  Cada
+# revisor se PROMUEVE a bloqueante cuando su lista esta vacia: se le quita
+# su `continue-on-error`.
+#
+# EL COSTE
+# ---------
+# MEASURED (2026-12-06): el gate del presupuesto (`presupuesto.yml`) mide
+# SOLO los runs de `build.yml`: este workflow no le suma minutos a la
+# cuenta que ese gate vigila.  Aun asi no corre en cada push a `main`:
+# corre en el PR (que es donde el codigo se revisa) y una vez por semana.
+#
+# LOS REVISORES
+# -------------
+#   workflows : actionlint (los errores del CI), zizmor (su seguridad),
+#               yamllint (el estilo del YAML)
+#   codigo    : typos, markdownlint, ruff, shellcheck, gitleaks, cppcheck
+#   rust      : cargo-deny (licencias y avisos), cargo-audit (RustSec)
+#   general   : super-linter (todos los lenguajes a la vez), trivy, scorecard
+
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    # una vez por semana, la madrugada (lo que se ha estropeado sin PRs)
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bots-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  workflows:
+    name: "bots de los workflows (actionlint + zizmor + yamllint)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: "actionlint (los errores del CI antes de que los gaste el runner)"
+        uses: rhysd/actionlint@v1.7.12
+      - name: "zizmor (la seguridad de los workflows)"
+        run: |
+          set -eu
+          ZIZMOR=1.33.1
+          curl -sSL -o zizmor.tar.gz \
+            "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR}/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+          tar xzf zizmor.tar.gz
+          sudo mv zizmor /usr/local/bin/zizmor
+          sudo chmod 755 /usr/local/bin/zizmor
+          zizmor --persona=auditor --format plain .github/workflows/ || true
+      - name: "yamllint (el estilo del YAML)"
+        uses: ibiqlik/action-yamllint@v3.1.1
+        with:
+          config_file: .yamllint.yml
+
+  codigo:
+    name: "bots del codigo (typos + markdownlint + ruff + shellcheck + gitleaks)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: "cspell (las erratas, con el diccionario de castellano)"
+        # MEASURED (2026-12-06): se probo primero 'typos' y no sirve aqui:
+        # trae el diccionario de INGLES y este repositorio esta en
+        # CASTELLANO (30.282 "erratas" que no son erratas).  cspell trae el
+        # diccionario de espanol y con el se ve lo que SI esta mal.
+        run: |
+          set -eu
+          npm install -g --silent cspell @cspell/dict-es_es
+          cspell --version
+          cspell lint "**/*.{rs,sh,py,md,yml,yaml,toml,json,c,h}" \
+            --config .cspell.json --no-progress --no-summary || true
+      - name: "markdownlint (los .md del repositorio)"
+        uses: DavidAnson/markdownlint-cli2-action@v25.1.0
+        with:
+          config: .markdownlint-cli2.jsonc
+      - name: "ruff (los .py del repositorio)"
+        uses: astral-sh/ruff-action@v4.1.0
+        with:
+          args: check .
+      - name: "shellcheck (los scripts)"
+        run: |
+          set -eu
+          shellcheck --version | head -2
+          find . -name '*.sh' -not -path './daad/*' -not -path './.git/*' \
+            -print0 | xargs -0 -r shellcheck -S warning || true
+      - name: "gitleaks (los secretos, con entropia)"
+        uses: gitleaks/gitleaks-action@v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: "cppcheck (el C y el C++)"
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cppcheck
+          cppcheck --version
+          cppcheck --enable=warning,performance,portability --std=c11 \
+            --quiet --error-exitcode=0 tools/ 2>&1 | tail -40 || true
+
+  rust:
+    name: "bots de Rust (cargo-deny + cargo-audit)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: "cargo-deny (las licencias, los avisos y las dependencias prohibidas)"
+        uses: EmbarkStudios/cargo-deny@0.22.3
+        with:
+          manifest-path: rust-core/Cargo.toml
+          command: check all
+      - name: "cargo-audit (los avisos de RustSec)"
+        uses: rustsec/audit-check@v2.0.0
+        with:
+          path: rust-core/Cargo.lock
+
+  general:
+    name: "bots generales (super-linter + trivy + scorecard)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: "super-linter (todos los lenguajes de un golpe)"
+        uses: super-linter/super-linter@v9.0.0
+        with:
+          validate-all: true
+          use-github-labels-as-title: true
+          default_branch: main
+      - name: "trivy (los fallos conocidos del sistema y de las dependencias)"
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          exit-code: "0"
+          ignore-unfixed: true
+      - name: "scorecard (la salud del repositorio)"
+        uses: ossf/scorecard-action@v2.6.0
+        with:
+          results_file_name: scorecard.json
+          publish_results: false

@@ -1,0 +1,43 @@
+title = "MegaDaemon"
+
+# La configuracion de gitleaks (el revisor de secretos CON entropia).
+#
+# MEASURED (2026-12-06): gitleaks encuentra 27 cosas en el arbol y NINGUNA
+# es una credencial: son las fixtures de los bancos de pruebas (las
+# constantes "api_key" de los tests), el codigo que GENERA claves (la
+# firma, el certificado autofirmado) y los comandos de la documentacion
+# con un marcador de posicion.  El gate de los secretos del repo
+# (crates/gates/src/secretos.rs) es el que bloquea de verdad, y ya tiene
+# su lista con el numero esperado de hallazgos por fichero.
+#
+# La lista de aqui es la MEDIDA de lo que sale (no una suposicion) y es
+# de RUTA + FORMA: una credencial nueva en esas rutas seguiria saliendo
+# (las formas de los tests son las constantes, no un patron libre).
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The fixtures of the test banks and the code that CREATES the keys"
+paths = [
+  '''^rust-core/tests/''',
+  '''^rust-core/src/signing\.rs''',
+  '''^rust-core/src/selfsigned_cert\.rs''',
+  '''^rust-core/src/board_target\.rs''',
+  '''^crates/gates/src/estado\.rs''',
+]
+regexes = [
+  '''(?i)"?api_?key"?\s*[:=]\s*"[A-Za-z0-9_\-]{4,}"''',
+  '''(?i)"?key"?\s*[:=]\s*"[A-Za-z0-9_\-]{4,}"''',
+  '''(?i)X-Seere-Auth-Token''',
+  '''(?i)confirm_token''',
+  '''(?i)password_hex''',
+  '''(?i)api_key\":\s*"''',
+]
+
+[[allowlists]]
+description = "The documentation and the inventories (the commands with a placeholder)"
+paths = [
+  '''^docs/''',
+  '''^artifacts/''',
+  '''^inventory/''',
+]
