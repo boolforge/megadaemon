@@ -449,6 +449,18 @@ pub fn en_gracia_arranque(
 /// it, and so on every 5 s (the loop of the supervisor).  That is the loop
 /// the boss saw on the phone.  Now the threshold is 12 (60 s of sustained
 /// unresponsiveness, with the grace below, before a restart).
+///
+/// THE PRICE (measured).  It applies ONLY to the daemon that is ALIVE but
+/// does not answer /health: a daemon that is really DEAD is relaunched at
+/// once, in the same turn of the loop (the branch EstadoPid::Muerto), and
+/// that path does NOT use this counter.
+///   * the probe fails at once (the port is not listening): 60 s of grace +
+///     12 x 5 s = **2 minutes** before the restart;
+///   * the probe hangs the read timeout of the probe (25 s): 60 s + 12 x 30 s
+///     = **7 minutes**;
+///   * between two restarts the backoff waits 10 s, 20 s, 40 s ... up to
+///     300 s.
+/// The knob makes it configurable without touching the code.
 pub fn fallos_sin_respuesta() -> u32 {
     crate::effective_config::u64_de("red.supervisor_fallos_sin_respuesta", 12) as u32
 }
@@ -461,6 +473,19 @@ pub fn fallos_sin_respuesta() -> u32 {
 /// counted.  60 s covers the start with a wide margin.
 pub fn gracia_arranque_s() -> u64 {
     crate::effective_config::u64_de("red.supervisor_gracia_arranque_s", 60)
+}
+
+/// The read timeout of the probe of the daemon (seconds).
+///
+/// MEASURED (2026-12-06, the phone): with load1 = 22 a /health of the
+/// cockpit can take 10 s: it is NOT a failure.  This timeout is the
+/// multiplier of the expensive case of the restart: 12 failures x (5 s of
+/// the loop + this timeout) = 6 minutes before the supervisor restarts a
+/// daemon that is alive but hung (with it at 25 s the case is 7 minutes; at
+/// 10 s it would be 3 minutes, but a /health that takes more than 10 s
+/// would count as a failure).
+pub fn sonda_read_timeout_s() -> u64 {
+    crate::effective_config::u64_de("red.supervisor_sonda_read_timeout_s", 25)
 }
 
 /// The wait between the SIGTERM and the SIGKILL of the daemon (seconds).
