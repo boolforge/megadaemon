@@ -1180,7 +1180,7 @@ jobs:
         # created exactly the way the reader expects them, and the release is
         # downloadable with the token of the vault.
         if: steps.visibility.outputs.private != 'true'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: dist/**
           fail_on_unmatched_files: true
