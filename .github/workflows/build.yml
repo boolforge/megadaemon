@@ -1,5 +1,12 @@
 name: megadaemon-build
 
+# MEASURED (2026-12-06): el toolchain esta FIJADO (ver rust-toolchain.toml).  Con el
+# 'stable' flotante el gate se caia cada vez que Rust publicaba una version nueva
+# (139 ficheros de rustfmt y 610 quejas de clippy sin que ningun commit las hubiera
+# causado).  La version vive en la variable de aqui y en el fichero.
+env:
+  RUST_TOOLCHAIN: 1.100.0
+
 # Objetivo: cada commit a `main` produce (1) un binario ARM64 para Android
 # (el móvil S21 Ultra = instancia MAESTRA), (2) binarios Linux x86_64/ARM64
 # para el PC del usuario (instancia WORKER), y (3) un artefacto de release
@@ -240,7 +247,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
       - name: Cache de cargo
         uses: actions/cache@v6
         with:
@@ -275,9 +284,10 @@ jobs:
       CARGO_TERM_COLOR: "never"
     steps:
       - uses: actions/checkout@v4
-      - name: Instalar Rust estable
-        uses: dtolnay/rust-toolchain@stable
+      - name: Instalar el toolchain FIJADO
+        uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
           components: rustfmt, clippy
       - name: Cache de cargo
         uses: actions/cache@v6
@@ -325,8 +335,9 @@ jobs:
     # artefacto ARM64 que usa la instancia maestra. La calidad se informa aparte.
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
           targets: aarch64-linux-android, aarch64-unknown-linux-gnu
       - uses: nttld/setup-ndk@v1
         id: ndk
@@ -561,8 +572,9 @@ jobs:
             asset: megadaemon-core-linux-arm64
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
           targets: ${{ matrix.target }}
       - name: Cache de cargo
         uses: actions/cache@v6
@@ -868,7 +880,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
       - name: "Dependencias de gum (bindgen necesita libclang)"
         run: |
           sudo apt-get update
@@ -896,8 +910,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
           targets: aarch64-unknown-linux-gnu
       - name: Dependencias (cross-gcc para glibc; libclang para bindgen)
         run: |

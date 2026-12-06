@@ -1,0 +1,15 @@
+# THE TOOLCHAIN OF THE PROJECT, PINNED.
+#
+# MEASURED (2026-12-06): the CI used 'dtolnay/rust-toolchain@stable', which
+# FLOATS.  When the Rust project published a new stable, the gate went red
+# with 139 files of rustfmt diffs and 610 clippy complaints that no commit had
+# introduced (the run of 17:40 was green with the old stable; the run of 21:15
+# was red with the new one).  A gate that breaks because the toolchain moved is
+# not a gate: it is a coin toss.
+#
+# The channel is the version the code is written and measured with.  Bumping
+# it is a DELIBERATE step (one commit, one measurement, one green run), not
+# something that happens on a Tuesday.
+[toolchain]
+channel = "1.100.0"
+components = ["rustfmt", "clippy"]
