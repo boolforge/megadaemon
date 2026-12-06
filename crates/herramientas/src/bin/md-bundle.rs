@@ -60,7 +60,7 @@ fn main() {
 fn real_main() -> i32 {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.len() < 2 {
-        eprintln!("uso: md-bundle <binario> <salida.tar.gz> [prefijo] [mddoctor]");
+        eprintln!("uso: md-bundle <binario> <salida.tar.gz> [prefijo] [mddoctor] [coronel]");
         return 1;
     }
     let binario = PathBuf::from(&args[0]);
@@ -71,6 +71,11 @@ fn real_main() -> i32 {
         _ => "/data/adb/megadaemon".to_string(),
     };
     let mddoctor = args.get(3).cloned().unwrap_or_default();
+    // The COLONEL (the commander): it restores the system and writes the
+    // report for the other agent.  It travels in the bundle so that the
+    // one-liner does NOT grow a single line (the nativization ratchet has
+    // ZERO slack: MEASURED 2026-12-06).
+    let coronel = args.get(4).cloned().unwrap_or_default();
 
     let Some(raiz) = raiz_repo() else {
         eprintln!("no se encuentra la raiz del repositorio");
@@ -125,6 +130,16 @@ fn real_main() -> i32 {
             let _ = copiar(&host, &destino_mddoctor);
         }
     }
+    // The colonel (if the CI built it for this architecture).
+    let destino_coronel = stage.join("bin").join("md-diagconn4agent");
+    if !coronel.is_empty() && Path::new(&coronel).is_file() {
+        if let Err(e) = copiar(Path::new(&coronel), &destino_coronel) {
+            eprintln!("no se pudo copiar el coronel: {}", e);
+            return 1;
+        }
+        chmod(&destino_coronel, 0o755);
+    }
+
     if destino_mddoctor.exists() {
         let a_bin = arquitectura(&binario);
         let a_doc = arquitectura(&destino_mddoctor);
@@ -167,6 +182,10 @@ fn real_main() -> i32 {
         // works even when the daemon is broken.  It goes to the prefix so
         // that the phone always has it.
         ("bin/mddoctor", "prefijo/mddoctor", 0o755),
+        // The colonel: the commander that restores the system and writes the
+        // report for the other agent.  If it is not there, the bundle does
+        // not carry it (the loop warns) and the phone keeps working.
+        ("bin/md-diagconn4agent", "prefijo/md-diagconn4agent", 0o755),
         ("deploy/99-megadaemon.sh", "servicio/99-megadaemon.sh", 0o755),
         (
             "deploy/97-megadaemon-keeper.sh",

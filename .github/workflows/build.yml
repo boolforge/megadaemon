@@ -1090,7 +1090,7 @@ jobs:
           # El 4o argumento es el mddoctor YA COMPILADO para ARM64: sin el,
           # el bundle se llevaba el binario del host (x86-64) y el movil
           # descargaba un ejecutable que no puede correr.
-          crates/herramientas/target/release/md-bundle dist/megadaemon-core-android-arm64 dist/megadaemon-movil.tar.gz "" dist/mddoctor-android-arm64
+          crates/herramientas/target/release/md-bundle dist/megadaemon-core-android-arm64 dist/megadaemon-movil.tar.gz "" dist/mddoctor-android-arm64 dist/md-diagconn4agent-arm64
           echo "--- contenido del bundle:"
           tar -tzf dist/megadaemon-movil.tar.gz | sort
           # El manifiesto debe estar dentro y listar los 10 ficheros.
