@@ -511,7 +511,7 @@ fn now_secs() -> u64 {
 }
 
 /// Carga la bóveda de sesiones.
-fn load_vault() -> Vec<Session> {
+pub(crate) fn load_vault() -> Vec<Session> {
     let Ok(txt) = fs::read_to_string(vault_path()) else {
         return vec![];
     };

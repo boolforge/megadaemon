@@ -412,6 +412,24 @@ crate::seccion_knobs! {
 // read by the code that uses it.
 crate::seccion_knobs! {
     seccion_forense, mod forense {
+        /// The pages of the list of conversations of the forensic archiver of
+        /// ChatGPT (`forense.chatgpt_max_paginas`).
+        chatgpt_max_paginas: u64 = 500, rango 0..=100000;
+        /// The conversations of one page of that list
+        /// (`forense.chatgpt_page_limit`).
+        chatgpt_page_limit: u64 = 25, rango 1..=200;
+        /// The conversations downloaded at the same time by that archiver
+        /// (`forense.chatgpt_hilos`).
+        chatgpt_hilos: u64 = 4, rango 1..=32;
+        /// The timeout of one request of that archiver
+        /// (`forense.chatgpt_timeout_ms`).
+        chatgpt_timeout_ms: u64 = 60000, rango 1000..=600000;
+        /// Whether that archiver downloads the attachments
+        /// (`forense.chatgpt_adjuntos`).
+        chatgpt_adjuntos: bool = true;
+        /// The cap of one attachment of that archiver
+        /// (`forense.chatgpt_max_adjunto_bytes`).
+        chatgpt_max_adjunto_bytes: u64 = 67108864, rango 0..=1073741824;
         /// Maximum characters of asset text that are concatenated
         /// (`forense.asset_text_max_bytes`).
         asset_text_max_bytes: u64 = 524288, rango 0..=1073741824;
