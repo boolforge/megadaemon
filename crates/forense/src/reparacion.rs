@@ -13,7 +13,7 @@ use crate::salud;
 use crate::sys;
 use crate::util;
 use alloc::format;
-use alloc::string::String;
+use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 /// ¿Es esta ruta segura para meterla en un `system()`?

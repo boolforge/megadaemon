@@ -9,6 +9,21 @@
 #[path = "../src/drive_client.rs"]
 mod drive_client;
 
+// MEASURED (2026-12-06): el ejemplo se compila FUERA del crate (con
+// `#[path]`), asi que `crate::` es la raiz del EJEMPLO y no la libreria:
+// `drive_client.rs` pedia `crate::effective_config` y el ejemplo no la
+// tenia => `cargo check --all-targets` (y `cargo test`, que compila los
+// ejemplos) fallaban con E0433.  El ejemplo no tiene capa de configuracion,
+// asi que aqui va el stub con el MISMO firma y el MISMO valor por defecto:
+// una sola politica (la de `effective_config.rs`) y el ejemplo la replica.
+mod effective_config {
+    /// The knob of the chunk granularity: the example has no configuration
+    /// layer, so the default of the daemon is used.
+    pub fn u64_de(_clave: &str, defecto: u64) -> u64 {
+        defecto
+    }
+}
+
 use drive_client::*;
 
 fn main() {
