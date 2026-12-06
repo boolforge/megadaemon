@@ -428,8 +428,11 @@ crate::seccion_knobs! {
         /// (`forense.chatgpt_adjuntos`).
         chatgpt_adjuntos: bool = true;
         /// The cap of one attachment of that archiver
-        /// (`forense.chatgpt_max_adjunto_bytes`).
-        chatgpt_max_adjunto_bytes: u64 = 67108864, rango 0..=1073741824;
+        /// (`forense.chatgpt_max_attachment_bytes`).  Zero means NO cap.
+        chatgpt_max_attachment_bytes: u64 = 0, rango 0..=1073741824;
+        /// The level of zstd of the stored files of that archiver
+        /// (`forense.chatgpt_compresion_nivel`).  22 is the maximum.
+        chatgpt_compresion_nivel: u64 = 22, rango 1..=22;
         /// Maximum characters of asset text that are concatenated
         /// (`forense.asset_text_max_bytes`).
         asset_text_max_bytes: u64 = 524288, rango 0..=1073741824;

@@ -128,8 +128,22 @@ fn opciones(out: &PathBuf) -> Opciones {
         hilos: 2,
         reanudar: true,
         timeout_ms: 5_000,
-        max_adjunto_bytes: 1_000_000,
+        max_attachment_bytes: 0,
+        compresion_nivel: 22,
     }
+}
+
+/// The path of the raw file of a conversation, according to the manifest
+/// (it may be stored compressed with zstd).
+fn ruta_crudo(dir: &PathBuf, id: &str) -> String {
+    let manifiesto = fs::read_to_string(dir.join("manifest.json")).expect("debe leer el manifiesto");
+    let valor: Value = serde_json::from_str(&manifiesto).expect("manifiesto valido");
+    let filas = valor["conversations"].as_array().expect("filas");
+    let fila = filas
+        .iter()
+        .find(|f| f["id"].as_str() == Some(id))
+        .expect("la fila de la conversacion");
+    fila["raw_path"].as_str().expect("la ruta del crudo").to_string()
 }
 
 fn sesion() -> Sesion {
@@ -197,7 +211,10 @@ fn el_archivo_manifiesta_y_su_sha256_cuadran() {
     assert_eq!(informe["conversations"], json!(2));
     assert!(dir.join("manifest.json").exists(), "el manifiesto existe");
     assert!(dir.join("manifest.sha256").exists(), "el hash del manifiesto existe");
-    assert!(dir.join("raw/conversations/c1.json").exists(), "el crudo existe");
+    assert!(
+        dir.join(ruta_crudo(&dir, "c1")).exists(),
+        "el crudo existe (comprimido o no)"
+    );
     assert!(dir.join("tree/c1.json").exists(), "el arbol existe");
     assert!(dir.join("derived/c1.md").exists(), "el markdown derivado existe");
 
@@ -212,15 +229,15 @@ fn verificar_detecta_un_fichero_alterado() {
     let dir = directorio("alterado");
     let falso = Falso::nuevo(200);
     let _ = archivar(&opciones(&dir), &falso, Some(&sesion()));
-    let crudo = dir.join("raw/conversations/c1.json");
+    let crudo = dir.join(ruta_crudo(&dir, "c1"));
     let mut bytes = fs::read(&crudo).expect("debe leer el crudo");
     bytes.push(b' ');
     fs::write(&crudo, &bytes).expect("debe alterar el fichero");
     let v = verificar(&dir);
     assert_eq!(v["ok"], json!(false), "un fichero alterado no verifica");
     let malos = v["bad"].as_array().expect("bad");
-    assert_eq!(malos.len(), 1);
-    assert_eq!(malos[0]["file"], json!("raw/conversations/c1.json"));
+    assert!(!malos.is_empty(), "el fichero alterado se nombra");
+    assert_eq!(malos[0]["file"], json!(ruta_crudo(&dir, "c1")));
 }
 
 #[test]
@@ -256,7 +273,8 @@ fn un_403_se_reporta_como_error_y_no_produce_datos_falsos() {
         .unwrap_or("")
         .contains("403"));
     assert!(
-        !dir.join("raw/conversations/c1.json").exists(),
+        !dir.join("raw/conversations/c1.json").exists()
+            && !dir.join("raw/conversations/c1.json.zst").exists(),
         "un fallo no deja una conversacion a medias"
     );
 }

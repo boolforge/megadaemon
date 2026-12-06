@@ -46,7 +46,7 @@ pub type EstadoActor = procs::EstadoPid;
 /// La respuesta tiene **tres** estados (como los del shell):
 ///
 /// * [`procs::EstadoPid::Vivo`] — demostrado (cerrojo o fichero de PID).
- /// * [`procs::PidStatus::Dead`] — demonstrated (there is no one).
+ /// * [`procs::EstadoPid::Muerto`] — demonstrated (there is no one).
 /// * [`procs::EstadoPid::Inconcluyente`] — **no se puede saber** ⇒ el
 ///   guardián NO relanza nada.
  ///
@@ -54,7 +54,7 @@ pub type EstadoActor = procs::EstadoPid;
  /// **reading the `cmdline`**; with SELinux it cannot be read ⇒ false negative
 /// ⇒ relanzaba el supervisor DETRÁS del vivo ⇒ 4 supervisores, 5
 /// `cloudflared`, 4 watchdogs, 6 daemons y `load1=58`.
- pub fn supervisor_state(cfg: &Config) -> ActorState {
+ pub fn supervisor_state(cfg: &Config) -> EstadoActor {
      // The signals WITHOUT cmdline command: the bolt (who has the position) and
     // el fichero de PID (pid + starttime).
     let cerrojo = procs::lock_estado(&cfg.lock_supervisor);
@@ -308,17 +308,17 @@ pub fn correr(cfg: &Config) -> ! {
 
     loop {
         std::thread::sleep(std::time::Duration::from_secs(intervalo));
-        match estado_supervisor(&cfg) {
-             procs::PidState::Live => {
+        match supervisor_state(&cfg) {
+            procs::EstadoPid::Vivo => {
                  // Supervisor lives: NOTHING is relaunched.  If the sweep is
                 // concluyente y hay más de uno, se matan los sobrantes.
                 matar_duplicados(&cfg);
             }
             procs::EstadoPid::Muerto => {
                 super::log_linea(&cfg, "keeper: el supervisor no esta vivo: lo relanzo");
-                if relanzar_supervisor(&cfg) {
+                if relaunch_supervisor(&cfg) {
                     std::thread::sleep(std::time::Duration::from_secs(reintento));
-                    match estado_supervisor(&cfg) {
+                    match supervisor_state(&cfg) {
                         procs::EstadoPid::Vivo => {
                             super::log_linea(&cfg, "keeper: supervisor relanzado");
                         }
@@ -342,7 +342,7 @@ pub fn correr(cfg: &Config) -> ! {
                     "keeper: no se puede comprobar si el supervisor vive (cmdline ilegible): NO relanzo",
                 );
             }
-             procs::PidStatus::NoRegistration => {
+            procs::EstadoPid::SinRegistro => {
                  // Without PID file: the scan decides (within
                 // `estado_supervisor`); aquí no hay nada que hacer.
             }
@@ -420,7 +420,7 @@ mod tests {
          let cfg = Config::in_prefix(&dir);
         // No hay cerrojo, no hay fichero de PID y el barrido (concluyente)
         // no encuentra ningún supervisor ⇒ muerto.
-        assert_eq!(estado_supervisor(&cfg), procs::EstadoPid::Muerto);
+        assert_eq!(supervisor_state(&cfg), procs::EstadoPid::Muerto);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -430,7 +430,7 @@ mod tests {
          let cfg = Config::in_prefix(&dir);
         // Tomamos el puesto (como hace el supervisor al arrancar).
         assert_eq!(procs::lock_toma(&cfg.lock_supervisor), procs::Toma::Tomado);
-        assert_eq!(estado_supervisor(&cfg), procs::EstadoPid::Vivo);
+        assert_eq!(supervisor_state(&cfg), procs::EstadoPid::Vivo);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -448,7 +448,7 @@ mod tests {
         let src = include_str!("keeper.rs");
         let codigo = src.split("#[cfg(test)]").next().unwrap_or(src);
         let sondeo = codigo
-            .split("pub fn estado_supervisor")
+            .split("pub fn supervisor_state")
             .nth(1)
             .unwrap_or("");
         let sondeo = sondeo.split("pub fn ").nth(1).unwrap_or("");

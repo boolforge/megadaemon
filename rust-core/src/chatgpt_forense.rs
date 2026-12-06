@@ -93,8 +93,10 @@ pub struct Opciones {
     pub reanudar: bool,
     /// The timeout of one request, in milliseconds.
     pub timeout_ms: u64,
-    /// The cap of one attachment, in bytes.
-    pub max_adjunto_bytes: u64,
+    /// The cap of one attachment, in bytes (0 means NO cap at all).
+    pub max_attachment_bytes: u64,
+    /// The level of zstd of the stored files (22 is the maximum).
+    pub compresion_nivel: i32,
 }
 
 impl Default for Opciones {
@@ -106,7 +108,8 @@ impl Default for Opciones {
             hilos: crate::effective_config::forense::chatgpt_hilos() as usize,
             reanudar: true,
             timeout_ms: crate::effective_config::forense::chatgpt_timeout_ms(),
-            max_adjunto_bytes: crate::effective_config::forense::chatgpt_max_adjunto_bytes(),
+            max_attachment_bytes: crate::effective_config::forense::chatgpt_max_attachment_bytes(),
+            compresion_nivel: crate::effective_config::forense::chatgpt_compresion_nivel() as i32,
         }
     }
 }
@@ -1036,8 +1039,6 @@ fn archivar_una(
             "errors": [{"error": "the conversation has no id"}],
         });
     }
-    let destino = dir_conversaciones(&opts.out).join(format!("{}.json", id));
-
     // The exact resume: the conversation is already in the archive with the
     // same update_time AND the same bytes on disk.
     if opts.reanudar {
@@ -1045,8 +1046,10 @@ fn archivar_una(
             let mismo = prev.get("update_time").and_then(|v| v.as_f64()) == Some(update_time);
             let ok_previo = prev.get("status").and_then(|s| s.as_str()) == Some("ok");
             if mismo && ok_previo {
-                let guardado = prev.get("raw_sha256").and_then(|v| v.as_str()).unwrap_or("");
-                if let Some(actual) = sha256_archivo(&destino) {
+                let ruta_previa = prev.get("raw_path").and_then(|v| v.as_str()).unwrap_or("");
+                let guardado = prev.get("stored_sha256").and_then(|v| v.as_str()).unwrap_or("");
+                let previa = opts.out.join(ruta_previa);
+                if let Some(actual) = sha256_archivo(&previa) {
                     if actual == guardado {
                         let mut fila = prev.clone();
                         fila["reused"] = json!(true);
@@ -1058,9 +1061,13 @@ fn archivar_una(
     }
 
     let url = format!("{}/{}", CONVERSACION, id);
-    let status = match transporte.descargar(&url, &sesion.cookie, &sesion.bearer, &destino) {
+    // The body lands in a TEMPORARY file: the transport writes the bytes
+    // verbatim, and only then they are stored (compressed) with their hash.
+    let bruto = dir_conversaciones(&opts.out).join(format!(".{}.body", id));
+    let status = match transporte.descargar(&url, &sesion.cookie, &sesion.bearer, &bruto) {
         Ok(s) => s,
         Err(e) => {
+            let _ = fs::remove_file(&bruto);
             return json!({
                 "id": id,
                 "title": titulo,
@@ -1071,6 +1078,7 @@ fn archivar_una(
         }
     };
     if status != 200 {
+        let _ = fs::remove_file(&bruto);
         return json!({
             "id": id,
             "title": titulo,
@@ -1084,8 +1092,35 @@ fn archivar_una(
         });
     }
 
-    let bytes = fs::read(&destino).unwrap_or_default();
-    let sha = sha256_hex(&bytes);
+    let bytes = match fs::read(&bruto) {
+        Ok(b) => b,
+        Err(e) => {
+            let _ = fs::remove_file(&bruto);
+            return json!({
+                "id": id,
+                "title": titulo,
+                "update_time": update_time,
+                "status": "error",
+                "errors": [{"error": e.to_string(), "url": url}],
+            });
+        }
+    };
+    let _ = fs::remove_file(&bruto);
+    // The raw bytes are stored (compressed when it helps) and their hash is
+    // computed BEFORE anything is derived from them.
+    let (ruta_rel, sha, bytes_original, sha_stored, bytes_stored, compresion) =
+        match guardar_crud(&opts.out, &bytes, &id, opts.compresion_nivel) {
+            Ok(v) => v,
+            Err(e) => {
+                return json!({
+                    "id": id,
+                    "title": titulo,
+                    "update_time": update_time,
+                    "status": "error",
+                    "errors": [{"error": e, "url": url}],
+                });
+            }
+        };
     let valor: Value = match serde_json::from_slice(&bytes) {
         Ok(v) => v,
         Err(e) => {
@@ -1133,7 +1168,7 @@ fn archivar_una(
                     transporte,
                     sesion,
                     &dir_adjuntos(&opts.out),
-                    opts.max_adjunto_bytes,
+                    opts.max_attachment_bytes,
                 );
                 adjuntos.push(fila);
             }
@@ -1145,9 +1180,12 @@ fn archivar_una(
         "id": id,
         "title": titulo,
         "update_time": update_time,
-        "raw_path": format!("raw/conversations/{}.json", id),
+        "raw_path": ruta_rel,
         "raw_sha256": sha,
-        "raw_bytes": bytes.len(),
+        "raw_bytes": bytes_original,
+        "stored_sha256": sha_stored,
+        "stored_bytes": bytes_stored,
+        "compression": compresion,
         "tree_path": format!("tree/{}.json", id),
         "derived": [format!("derived/{}.md", id), format!("derived/{}.html", id)],
         "nodes": stats["nodes"].clone(),
@@ -1174,6 +1212,68 @@ fn urls_de_adjunto(puntero: &str) -> Vec<String> {
         format!("https://chatgpt.com/backend-api/files/{}/download", id),
         format!("https://files.oaiusercontent.com/{}", id),
     ]
+}
+
+/// The cap of the decompressed bytes of one stored file.
+const TOPE_DESCOMPRESION: usize = 256 * 1024 * 1024;
+
+/// Stores the raw body of a conversation and returns its proof.
+///
+/// The bytes are stored COMPRESSED (zstd, the level of the knob) when that
+/// helps, and plain when it does not.  The hash of the ORIGINAL bytes is what
+/// goes to the manifest: the archive can always give back the exact bytes
+/// that the server sent, and the hash proves it.
+///
+/// Returns (relative path, sha256 of the original bytes, original size,
+/// sha256 of the stored file, stored size, compression).
+fn guardar_crud(
+    dir: &Path,
+    bytes: &[u8],
+    id: &str,
+    nivel: i32,
+) -> Result<(String, String, u64, String, u64, String), String> {
+    let sha = sha256_hex(bytes);
+    let total = bytes.len() as u64;
+    let sha_stored = sha.clone();
+    let comprimido = crate::zstd::comprimir(bytes, nivel).ok();
+    match comprimido {
+        Some(c) if c.len() < bytes.len() => {
+            let ruta = dir_conversaciones(dir).join(format!("{}.json.zst", id));
+            escribir_atomico(&ruta, &c)?;
+            Ok((
+                format!("raw/conversations/{}.json.zst", id),
+                sha,
+                total,
+                sha256_hex(&c),
+                c.len() as u64,
+                format!("zstd-{}", nivel),
+            ))
+        }
+        _ => {
+            let ruta = dir_conversaciones(dir).join(format!("{}.json", id));
+            escribir_atomico(&ruta, bytes)?;
+            Ok((
+                format!("raw/conversations/{}.json", id),
+                sha,
+                total,
+                sha_stored,
+                total,
+                "none".to_string(),
+            ))
+        }
+    }
+}
+
+/// Reads the ORIGINAL bytes of a stored raw file (decompressing it if it was
+/// stored compressed).
+fn leer_crud(dir: &Path, ruta_rel: &str) -> Result<Vec<u8>, String> {
+    let bytes = fs::read(dir.join(ruta_rel))
+        .map_err(|e| format!("{}: {}", ruta_rel, e))?;
+    if ruta_rel.ends_with(".zst") {
+        crate::zstd::descomprimir(&bytes, TOPE_DESCOMPRESION)
+    } else {
+        Ok(bytes)
+    }
 }
 
 /// Downloads ONE attachment and records where it came from.
@@ -1334,20 +1434,55 @@ pub fn verificar(dir: &Path) -> Value {
         let id = fila.get("id").and_then(|v| v.as_str()).unwrap_or("");
         let ruta_rel = fila.get("raw_path").and_then(|v| v.as_str()).unwrap_or("");
         let esperado = fila.get("raw_sha256").and_then(|v| v.as_str()).unwrap_or("");
+        // The stored file is checked against its own hash, and the ORIGINAL
+        // bytes are checked against the hash of the manifest: a compressed
+        // file is decompressed and hashed too.
+        let almacenado = fila
+            .get("stored_sha256")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        let almacenado = if almacenado.is_empty() {
+            esperado
+        } else {
+            almacenado
+        };
         match sha256_archivo(&dir.join(ruta_rel)) {
-            Some(sha) if sha == esperado => buenos += 1,
+            Some(sha) if sha == almacenado => {}
             Some(sha) => malos.push(json!({
                 "id": id,
                 "file": ruta_rel,
-                "expected": esperado,
+                "expected": almacenado,
                 "got": sha,
             })),
             None => malos.push(json!({
                 "id": id,
                 "file": ruta_rel,
-                "expected": esperado,
+                "expected": almacenado,
                 "got": Value::Null,
                 "error": "the file is missing",
+            })),
+        }
+        match leer_crud(dir, ruta_rel) {
+            Ok(original) => {
+                let sha_original = sha256_hex(&original);
+                if sha_original == esperado {
+                    buenos += 1;
+                } else {
+                    malos.push(json!({
+                        "id": id,
+                        "file": ruta_rel,
+                        "expected": esperado,
+                        "got": sha_original,
+                        "error": "the stored bytes are not the archived ones",
+                    }));
+                }
+            }
+            Err(e) => malos.push(json!({
+                "id": id,
+                "file": ruta_rel,
+                "expected": esperado,
+                "got": Value::Null,
+                "error": e,
             })),
         }
         for adjunto in fila["attachments"].as_array().cloned().unwrap_or_default() {
@@ -1418,22 +1553,25 @@ pub fn indexar(dir: &Path) -> Value {
     };
     for entrada in entradas.flatten() {
         let ruta = entrada.path();
-        if ruta.extension().and_then(|e| e.to_str()) != Some("json") {
+        let nombre = entrada.file_name().to_string_lossy().to_string();
+        if !(nombre.ends_with(".json") || nombre.ends_with(".json.zst")) {
             continue;
         }
-        let id = ruta
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("")
+        let id = nombre
+            .trim_end_matches(".zst")
+            .trim_end_matches(".json")
             .to_string();
-        let bytes = match fs::read(&ruta) {
+        let ruta_rel = format!("raw/conversations/{}", nombre);
+        let bytes = match leer_crud(dir, &ruta_rel) {
             Ok(b) => b,
             Err(e) => {
-                errores.push(json!({"id": id, "error": e.to_string()}));
+                errores.push(json!({"id": id, "error": e}));
                 continue;
             }
         };
         let sha = sha256_hex(&bytes);
+        let sha_stored = sha256_archivo(&ruta).unwrap_or_default();
+        let bytes_stored = fs::metadata(&ruta).map(|m| m.len()).unwrap_or(0);
         let valor: Value = match serde_json::from_slice(&bytes) {
             Ok(v) => v,
             Err(e) => {
@@ -1469,9 +1607,12 @@ pub fn indexar(dir: &Path) -> Value {
             "id": id,
             "title": arbol["title"].clone(),
             "update_time": arbol["update_time"].clone(),
-            "raw_path": format!("raw/conversations/{}.json", id),
+            "raw_path": ruta_rel,
             "raw_sha256": sha,
             "raw_bytes": bytes.len(),
+            "stored_sha256": sha_stored,
+            "stored_bytes": bytes_stored,
+            "compression": if ruta_rel.ends_with(".zst") { "zstd" } else { "none" },
             "tree_path": format!("tree/{}.json", id),
             "nodes": stats["nodes"].clone(),
             "branches": stats["alternatives"].clone(),
