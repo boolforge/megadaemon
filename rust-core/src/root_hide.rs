@@ -1469,6 +1469,11 @@ log "--- fin de la verificacion ---"
 #[cfg(test)]
 mod tests {
     use super::*;
+    // MEASURED (2026-12-06, CI): el macro `json!` se usa en los tests de
+    // este modulo y el hijo NO hereda el `use` del padre => el import va
+    // aqui (en el padre solo salia como 'import sin usar' en la build de la
+    // libreria, pero el target de test se quedaba sin el macro).
+    use serde_json::json;
 
     fn banco_pkg() -> String {
         "com.bbva.bbvacontigo".to_string()
