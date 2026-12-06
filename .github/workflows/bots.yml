@@ -1,9 +1,5 @@
 name: bots
 
-# MEASURED (2026-12-06): el toolchain esta FIJADO (ver rust-toolchain.toml).
-env:
-  RUST_TOOLCHAIN: 1.100.0
-
 # LOS BOTS que revisan la calidad del codigo del repositorio.
 #
 # POR QUE UN WORKFLOW APARTE Y NO MAS PASOS DEL GATE
@@ -127,9 +123,7 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: dtolnay/rust-toolchain@stable
       - name: "cargo-deny (las licencias, los avisos y las dependencias prohibidas)"
         uses: EmbarkStudios/cargo-deny@0.22.3
         with:
