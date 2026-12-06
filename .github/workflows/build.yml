@@ -507,7 +507,7 @@ jobs:
             { echo "| $(basename "$f") | $b | $m |"; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}" 2>/dev/null || true
           done
       - name: Subir artefacto
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: megadaemon-android-arm64
           path: rust-core/dist/
@@ -600,7 +600,7 @@ jobs:
             { echo "| $(basename "$f") | $b | $m |"; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}" 2>/dev/null || true
           done
       - name: Subir artefacto
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: megadaemon-${{ matrix.asset }}
           path: rust-core/dist/
@@ -718,7 +718,7 @@ jobs:
           exit "$rc"
       - name: "Subir las capturas de la UI"
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ui-shots
           path: /tmp/ui-shots/
@@ -947,7 +947,7 @@ jobs:
             echo "::error::el payload glibc no tiene RUNPATH (\$ORIGIN)"; exit 1; }
           echo "payload de glibc compilado y verificado"
       - name: Subir artefacto
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hooks-payload-glibc
           path: ${{ github.workspace }}/dist-glibc/
@@ -1220,7 +1220,7 @@ jobs:
           }
           EOF
       - name: Subir el manifiesto de actualización
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: megadaemon-latest-manifest
           path: dist/state/latest.json
