@@ -209,3 +209,5 @@ python3 /workspace/check_exact_main.py     # -> /workspace/secrets_exact_main.js
 python3 /workspace/check_live_in_history.py # -> /workspace/secrets_live_in_history.json
 ```
 
+
+> **Estado 2026-12-06:** los 4 literales se han QUITADO de tools/drive_ls.py (ahora salen del entorno: MEGADAEMON_GOOGLE_API_KEYS).  SIGOEN EN EL HISTORIAL (commit 235c399, repo publico desde el 2025-11-21) => hay que REVOCARLAS en la consola de Google: quitar el literal NO basta.

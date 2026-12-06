@@ -19,12 +19,10 @@ FOLDER = os.environ.get("MEGADAEMON_DRIVE_FOLDER", "1L-XKLJKy68Jmjf0K8uIRXOklL4g
 DEST = os.environ.get("SWIFT_DRIVE_DIR", "/workspace/swift-drive")
 API_KEY = os.environ.get("MEGADAEMON_GOOGLE_API_KEY", "")
 
-KEYS = [
-    "AIzaSyBqJZh-7pA44blAaAkH6490hUFOwX0KCYM",
-    "AIzaSyAoP6runCgAiXKUSuqLcgr1Hvr3dS8AL78",
-    "AIzaSyB6-VFDgZK_xMLeUOU-Tosg5Nbt2mIF99o",
-    "AIzaSyBB0i5ALGf06dz6t-05ezp9hGH8jDJINT8",
-]
+# MEASURED (2026-12-06): the four Google API keys were written HERE, in a
+# PUBLIC repo (since 2025-11-21): anybody could read (and use) them. Now they
+# come from the environment: export MEGADAEMON_GOOGLE_API_KEYS="key1,key2".
+KEYS = [k.strip() for k in os.environ.get("MEGADAEMON_GOOGLE_API_KEYS", "").split(",") if k.strip()]
 
 
 def api_get(url, key):
@@ -95,7 +93,7 @@ def main():
     os.makedirs(DEST, exist_ok=True)
     key = buscar_key()
     if not key:
-        print("no hay API key utilizable para Drive")
+        print("no hay API key utilizable para Drive (export MEGADAEMON_GOOGLE_API_KEYS='...')")
         sys.exit(2)
     files = listar(key)
     path = os.path.join(DEST, "_listado_completo.json")
