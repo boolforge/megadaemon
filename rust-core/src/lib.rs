@@ -23,18 +23,18 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![warn(missing_docs)]
 //
-// MEASURED (2026-12-06, CI run 47665989973): el clippy del job "calidad"
-// (`cargo clippy --release --all-targets -- -D warnings`) devolvia 3.382
-// errores, de los que 2.754 eran `missing_docs`: la deuda de documentacion
-// de los modulos antiguos (un modulo de 180 lineas con 30 campos publicos
-// sin comentario).  Documentar 2.754 elementos de golpe no es un trabajo de
-// una tarde, y sin un ratchet el aviso se vuelve ruido y deja de avisar.
+// MEASURED (2026-12-06, CI run 47665989973): the clippy of the "calidad" job
+// (`cargo clippy --release --all-targets -- -D warnings`) returned 3.382
+// errors, 2.754 of them `missing_docs`: the documentation debt of the old
+// modules (a module of 180 lines with 30 public fields and no comment).
+// Documenting 2.754 elements at once is not a one-afternoon job, and
+// without a ratchet the warning becomes noise and stops warning.
 //
-// Los 142 modulos que tienen esa deuda llevan ahora
-// `#[allow(missing_docs)]` EN SU DECLARACION: la deuda QUEDA CONGELADA (no
-// crece, y el aviso sigue funcionando en los 224 modulos que no la tienen).
-// Los modulos NUEVOS (como `chatgpt_forense`) no llevan el atributo: su API
-// publica esta documentada y tiene que seguir asi.
+// The 142 modules that carry that debt now have
+// `#[allow(missing_docs)]` IN THEIR DECLARATION: the debt is FROZEN (it
+// does not grow, and the warning still works in the 224 modules without it).
+// The NEW modules (like `chatgpt_forense`) do not carry the attribute:
+// their public API is documented and has to stay that way.
 //
 // EL RATCHET: un modulo nuevo NO lleva `#[allow(missing_docs)]`.  Si lo
 // lleva, es deuda nueva y hay que quitarla (o documentar el modulo).

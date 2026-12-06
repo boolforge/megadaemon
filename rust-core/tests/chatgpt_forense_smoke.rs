@@ -187,9 +187,9 @@ fn el_arbol_conserva_el_objeto_de_la_parte_y_el_metadata() {
         json!("photo.png"),
         "el metadata del contenido no se pierde"
     );
-    // MEASURED (2026-12-06, CI): el `request_id` del fixture esta en el nodo
-    // n2 (el n4 solo lleva `model_slug`): el arnes lo pedia en el nodo
-    // equivocado y el modulo conservaba bien el metadata.
+    // MEASURED (2026-12-06, CI): the `request_id` of the fixture is in the
+    // node n2 (the n4 only carries `model_slug`): the harness asked for it
+    // in the wrong node and the module kept the metadata right.
     let n2 = nodos.iter().find(|n| n["id"] == json!("n2")).expect("el nodo n2");
     assert_eq!(
         n2["metadata"]["request_id"],
@@ -261,9 +261,10 @@ fn la_reanudacion_no_vuelve_a_descargar_lo_que_ya_esta() {
     let b = archivar(&opciones(&dir), &segundo, Some(&sesion()));
     assert_eq!(b["ok"], json!(true));
     assert_eq!(b["reused"], json!(2), "las dos conversaciones se reutilizan");
-    // MEASURED (2026-12-06, CI): la reanudacion lee el LISTADO (una llamada:
-    // sin el no puede saber si hay conversaciones nuevas) y NO vuelve a
-    // descargar las conversaciones: el arnes pedia CERO llamadas.
+    // MEASURED (2026-12-06, CI): the resumption reads the LISTING (one call:
+    // without it it cannot know whether there are new conversations) and it
+    // does NOT download the conversations again: the harness asked for ZERO
+    // calls.
     assert_eq!(
         segundo.llamadas().len(),
         1,

@@ -36,12 +36,12 @@ pub fn state_dir() -> String {
     // función ⇒ escribía en la ruta del móvil (`/data/user/0/...`), que en
     // el CI no es escribible ⇒ `append()` fallaba en silencio y el test
     // leía 0 entradas.  En local pasaba (root) y en CI no.
-    // MEASURED (2026-12-06, CI): con `return` dentro del bloque `cfg(test)`
-    // el `state_dir_real()` de debajo quedaba como código INALCANZABLE en las
-    // builds de prueba (aviso `unreachable expression`) y el compilador no
-    // prowava que la función devolvía `String` en las dos configuraciones.
-    // Ahora cada configuración tiene su propio bloque como ÚLTIMA
-    // expresión: el tipo de retorno se comprueba en los dos casos.
+    // MEASURED (2026-12-06, CI): with a `return` inside the `cfg(test)`
+    // block, the `state_dir_real()` below was UNREACHABLE code in the test
+    // builds (warning `unreachable expression`) and the compiler did not
+    // prove that the function returned `String` in both configurations.
+    // Now each configuration has its own block as the LAST
+    // expression: the return type is checked in both cases.
     #[cfg(test)]
     {
         state_dir_de_test()
