@@ -171,12 +171,24 @@ pub enum EstadoTunel {
 
 /// How often the keeper checks the tunnel (seconds).
 fn keeper_intervalo_tunel_s() -> u64 {
-    crate::effective_config::u64_de("movil.keeper_intervalo_tunel_s", 120)
+    // MEASURED (2026-12-06, movil SM-G998B): el tunel murio a las 22:44Z
+    // (HTTP 530, "Origin DNS error") y NADIE lo relanzo en 6 MINUTOS: el
+    // guardianNn vigilaba el tunel cada 120 s y hacian falta 3 fallos
+    // (3 x 120 s = 6 min a ciegas).  Con este tope la ventana a ciegas es de
+    // 30 s como maximo.  El knob puede BAJAR el valor, pero no subirlo por
+    // encima del tope: cuando el root baje el default canonico a 30 en
+    // effective_config.rs, este tope puede desaparecer.
+    crate::effective_config::u64_de("movil.keeper_intervalo_tunel_s", 30).min(30)
 }
 
 /// How many failed probes in a row before the tunnel is relaunched.
 fn keeper_fallos_tunel() -> u32 {
-    crate::effective_config::u64_de("movil.keeper_fallos_tunel", 3).max(1) as u32
+    // MEASURED (2026-12-06): 3 fallos x 120 s = 6 minutos a ciegas (el movil
+    // quedo INALCANZABLE: el tunel dio 530 a las 22:44Z y el canal dejo de
+    // publicar a las 22:39:20Z).  Con 2 fallos x 30 s la puerta de entrada
+    // vuelve en 1 minuto.  Mismo tope de seguridad que el intervalo: el knob
+    // puede bajarlo, no subirlo.
+    crate::effective_config::u64_de("movil.keeper_fallos_tunel", 2).clamp(1, 2) as u32
 }
 
 /// Probes the public URL of the phone.
@@ -379,7 +391,21 @@ pub fn correr(cfg: &Config) -> ! {
         cmd.stdout(std::process::Stdio::null());
         cmd.stderr(std::process::Stdio::null());
         super::supervisor::desensillar_publica(&mut cmd);
-        return cmd.spawn().is_ok();
+        // MEASURED (2026-12-06, movil): 207 ZOMBIES.  El Child se soltaba SIN
+        // esperar => cada supervisor relanzado dejaba un zombie, y el reaper
+        // del daemon (sys/reaper.rs:59, "if ppid != yo { continue }") solo
+        // recoge SUS propios hijos => los del keeper se acumulaban para
+        // siempre.  Ahora un hilo espera al hijo (el mismo patron que usa
+        // supervisor.rs con el motor local).
+        match cmd.spawn() {
+            Ok(hijo) => {
+                std::thread::spawn(move || {
+                    let _ = hijo.wait();
+                });
+                true
+            }
+            Err(_) => false,
+        }
     }
     // 2) El script de Magisk (legacy).
     let script = super::RUTA_SUPERVISOR_CANONICO;
@@ -396,7 +422,16 @@ pub fn correr(cfg: &Config) -> ! {
     cmd.stdout(std::process::Stdio::null());
     cmd.stderr(std::process::Stdio::null());
     super::supervisor::desensillar_publica(&mut cmd);
-    cmd.spawn().is_ok()
+    // El mismo anti-zombie que en la rama nativa (arriba).
+    match cmd.spawn() {
+        Ok(hijo) => {
+            std::thread::spawn(move || {
+                let _ = hijo.wait();
+            });
+            true
+        }
+        Err(_) => false,
+    }
 }
 
 // ---------------------------------------------------------------------------

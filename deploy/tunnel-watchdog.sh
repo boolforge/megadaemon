@@ -18,10 +18,15 @@
 # `--quick <url> --pids "<pids>"` publica el estado (channel.json + paste
 # público) ⇒ **así el sandbox redescubre la URL aunque el túnel esté caído**.
 #
-# Variables: INTERVAL (60s), MAX_LOAD (8), LOG_DIR, CF, CFT_TARGET
+# Variables: INTERVAL (60s), MAX_LOAD (32), LOG_DIR, CF, CFT_TARGET
 # ---------------------------------------------------------------------------
 INTERVAL="${INTERVAL:-60}"
-MAX_LOAD="${MAX_LOAD:-8}"
+# MEASURED (2026-12-06, movil SM-G998B): con MAX_LOAD=8 y load1=22 los dos
+# scripts del tunel SE NIEGAN a relanzarlo ("movil SATURADO (load1=22 >= 8):
+# no relanzo") JUSTO cuando mas falta hacia (el tunel llevaba horas dando
+# 530 y el movil estaba INALCANZABLE).  El movil tiene 8 nucleos: 32 es 4 x 8,
+# un techo con el que el stack no se ahoga pero un proceso si puede arrancar.
+MAX_LOAD="${MAX_LOAD:-32}"
 # MEASURED (2026-11-27, movil SM-G998B): el watchdog leia `tunnel.url`/
 # `tunnel.log` de `/data/local/tmp/megadaemon` (VOLATIL) mientras el
 # one-liner los escribe en `/data/adb/megadaemon/state` (PERSISTENTE) =>
@@ -62,7 +67,18 @@ fi
 unset MEGADAEMON_API_KEY MEGADAEMON_COCKPIT_TOKEN 2>/dev/null
 # El estado del daemon (tunnel.url, channel.json, key) vive AQUÍ.
 STATE_DIR="${MEGADAEMON_STATE_DIR:-$LOG_DIR/state}"
-CF="${CF:-/data/data/com.termux/files/usr/bin/cloudflared}"
+# MEASURED (2026-12-06, movil SM-G998B): el binario REAL esta en el PREFIJO
+# (/data/adb/megadaemon/cloudflared, 29.138.256 B), NO en el Termux.  Este
+# script solo miraba la ruta del Termux => relanzaba contra una ruta que no
+# existe y el tunel NO VOLVIA (medido: seguia dando 530 a las 23:0x-23:2x).
+# Se prueban las MISMAS rutas que el lanzador (98-cloudflared.sh:46-60).
+CF="${CF:-}"
+if [ -z "$CF" ]; then
+    for _wd_cand in /data/adb/megadaemon/cloudflared /data/local/tmp/megadaemon/cloudflared /data/data/com.termux/files/usr/bin/cloudflared /data/data/com.agy/files/usr/bin/cloudflared; do
+        [ -x "$_wd_cand" ] && { CF="$_wd_cand"; break; }
+    done
+fi
+[ -n "$CF" ] || CF=/data/adb/megadaemon/cloudflared
 TARGET="${CFT_TARGET:-http://127.0.0.1:9090}"
 
 # --- ficheros de PID y cerrojos -------------------------------------------
@@ -345,17 +361,37 @@ extraer_url() {
 # MEASURED (2026-12-01): el regex cogia TAMBIEN "https://api.trycloudflare.com" (la API, NO un tunel) => el watchdog escribia una URL que no era el tunel (el 99 ya lo filtra).
 # El cerrojo y el fichero de PID son la fuente de verdad: el 98, el watchdog y
 # el supervisor COMPARTEN el puesto del tunel (no se relanzan entre ellos).
+# MEASURED (2026-12-06 22:44Z, movil SM-G998B): el cloudflared estaba VIVO
+# con el hostname QUEMADO (el tunel daba 530 "Origin DNS error") y esta
+# funcion se NEGABA a relanzar (el PID registrado seguia vivo) => el movil se
+# quedaba INALCANZABLE y el canal publicaba una URL que no respondia.  Por eso
+# "relanzar_tunel 1" (FUERZA) para cuando el llamante YA ha probado que el
+# tunel esta muerto: en ese caso el proceso se PARA POR PID (nunca "pkill -f":
+# mata su propio shell) y se relanza.
 relanzar_tunel() {
+    _wd_f="${1:-0}"
     lock_toma "$LOCK_CLOUDFLARED"
     case $? in
         1) log "otro actor esta relanzando el tunel: no lo hago"; return 1 ;;
         2) log "no se puede saber si otro actor esta relanzando el tunel: no lo hago"; return 1 ;;
     esac
     pid_estado "$PID_CLOUDFLARED"; _wd_e=$?
-    if [ "$_wd_e" = "0" ]; then
+    if [ "$_wd_e" = "0" ] && [ "$_wd_f" != "1" ]; then
         lock_suelta "$LOCK_CLOUDFLARED"
         log "el cloudflared registrado sigue vivo: no lo relanzo"
         return 0
+    fi
+    # MEASURED (2026-12-06): con el tunel MUERTO (530) hay que parar el
+    # cloudflared VIVO (por PID y verificando su starttime: si el PID se
+    # reciclo, NO se mata) y relanzar.
+    if [ "$_wd_e" = "0" ]; then
+        log "  el tunel esta MUERTO pero el cloudflared sigue vivo: lo PARO por PID"
+        matar_pid_fichero "$PID_CLOUDFLARED" || log "  AVISO: no se pudo parar el cloudflared registrado"
+    fi
+    if [ ! -x "$CF" ]; then
+        log "  ERROR: no hay cloudflared ejecutable en $CF: no puedo relanzar"
+        lock_suelta "$LOCK_CLOUDFLARED"
+        return 1
     fi
     for p in $(cf_pids); do kill -9 "$p" 2>/dev/null; done
     sleep 1
@@ -506,7 +542,10 @@ while : ; do
             sleep "$INTERVAL"
             continue
         fi
-        relanzar_tunel
+        # MEASURED (2026-12-06 22:44Z): aqui se prueba que el tunel esta
+        # MUERTO (530/502/503) => se relanza CON FUERZA: el cloudflared puede
+        # estar vivo con el hostname quemado ("ya hay uno vivo" no basta).
+        relanzar_tunel 1
         i=0
         while [ "$i" -lt 24 ]; do
             sleep 5

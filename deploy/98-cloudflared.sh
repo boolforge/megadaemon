@@ -20,7 +20,9 @@
 #
 # Instalación:  /data/adb/service.d/98-cloudflared.sh   (Magisk lo ejecuta)
 # Variables:    CFT_TARGET (por defecto http://127.0.0.1:9090)
-#               MAX_LOAD  (por defecto 8: con el móvil saturado NO relanza)
+#               MAX_LOAD  (por defecto 32: con el móvil saturado NO relanza;
+#                             MEDIDO 2026-12-06: con 8 y load1=22 se negaba
+#                             justo cuando el túnel estaba muerto)
 # ---------------------------------------------------------------------------
 # MEASURED (2026-11-27, movil SM-G998B): el tunel escribia su `tunnel.log` y su
 # `tunnel.url` en `/data/local/tmp/megadaemon` (VOLATIL: se borra al
@@ -86,7 +88,11 @@ STATE_URL_FILE="$STATE_DIR/tunnel.url"
 PUBLISH="${MEGADAEMON_PUBLISH:-$PREFIX/channel-publish}"
 TUNNEL_LOG="$LOG_DIR/tunnel.log"
 WATCHDOG="$LOG_DIR/tunnel-watchdog.sh"
-MAX_LOAD="${MAX_LOAD:-8}"
+# MEASURED (2026-12-06, movil SM-G998B): con MAX_LOAD=8 y load1=22 este
+# script se negaba a relanzar el cloudflared ("movil SATURADO (load1=22 >= 8):
+# no relanzo cloudflared") JUSTO cuando el tunel estaba muerto (530 a las
+# 22:44Z) y el movil INALCANZABLE.  El movil tiene 8 nucleos: 32 = 4 x 8.
+MAX_LOAD="${MAX_LOAD:-32}"
 
 # --- ficheros de PID y cerrojos -------------------------------------------
 # MEASURED (2026-11-28, movil): el 98, el watchdog y el supervisor se relanzaban
@@ -365,6 +371,10 @@ load1() {
 # --- deja EXACTAMENTE UN cloudflared ---------------------------------------
 reiniciar_cloudflared() {
     L=$(load1)
+    # MEASURED (2026-12-06): el techo es 32 (4 x 8 nucleos).  Con 8 el movil
+    # saturado (load1=22) se negaba a relanzar el tunel mientras estaba
+    # INALCANZABLE: el techo alto no ahoga el stack (el supervisor baja a
+    # load1=5-9 en reposo) y deja que un proceso nuevo arranque.
     if [ "$L" -ge "$MAX_LOAD" ] 2>/dev/null; then
         log "movil SATURADO (load1=$L >= $MAX_LOAD): no relanzo cloudflared"
         return 1
