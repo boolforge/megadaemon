@@ -41,13 +41,24 @@ jobs:
           SINCE=$(date -u -d '15 days ago' +%Y-%m-%dT%H:%M:%SZ)
           VIS=$(gh api "repos/$GH_REPO" --jq .visibility)
           # The runs of the last 15 days.
-          RUNS=$(gh api "repos/$GH_REPO/actions/workflows/megadaemon-build/runs?per_page=100" --paginate --slurp \
-            --jq "[.[].workflow_runs[] | select(.created_at >= \"$SINCE\")] | length")
+          # MEASURED (2026-12-06): `gh api --paginate --slurp --jq` does NOT
+          # exist ("the `--slurp` option is not supported with `--jq`"): the
+          # gate DIED in the very first command and measured NOTHING (0.7 s,
+          # exit 1) => a gate that never looks at anything.  Without
+          # `--slurp`, `--paginate` prints one number PER PAGE: they are
+          # added up with `awk`.
+          # MEASURED (2026-12-06): the API of the runs does NOT answer to the
+          # NAME of the workflow ("megadaemon-build"): it answers to the FILE
+          # ("build.yml") or to its numeric id.  With the name the call was a
+          # 404 and the gate died there too.
+          RUNS=$(gh api "repos/$GH_REPO/actions/workflows/build.yml/runs?per_page=100" --paginate \
+            --jq "[.workflow_runs[] | select(.created_at >= \"$SINCE\")] | length" \
+            | awk '{s+=$1} END {print s+0}')
           # The BILLABLE minutes of the last complete runs: GitHub rounds the
           # time of every job UP to the next whole minute.
           TOTAL=0
           N=0
-          for RID in $(gh api "repos/$GH_REPO/actions/workflows/megadaemon-build/runs?per_page=12" \
+          for RID in $(gh api "repos/$GH_REPO/actions/workflows/build.yml/runs?per_page=12" \
                         --jq '.workflow_runs[] | select(.status=="completed") | .id'); do
             M=$(gh api "repos/$GH_REPO/actions/runs/$RID/jobs?per_page=100" --jq \
               '[.jobs[] | select(.started_at != null and .completed_at != null)
@@ -61,8 +72,10 @@ jobs:
           # 30 days = two windows of 15.
           PROYECTO=$((MEDIA * RUNS * 2))
           ALLOWANCE=2000
-          STORAGE=$(gh api "repos/$GH_REPO/actions/artifacts?per_page=100" --paginate --slurp \
-            --jq '[.[].artifacts[] | .size_in_bytes] | add // 0')
+          # The same fix as the runs: one number per page, added up with awk.
+          STORAGE=$(gh api "repos/$GH_REPO/actions/artifacts?per_page=100" --paginate \
+            --jq '[.artifacts[] | .size_in_bytes] | add // 0' \
+            | awk '{s+=$1} END {print s+0}')
           STORAGE_MIB=$((STORAGE / 1048576))
           {
             echo "### The budget of the CI (measured on $(date -u +%Y-%m-%d))";
@@ -74,7 +87,7 @@ jobs:
             echo "| billable minutes per run (mean of the last $N) | $MEDIA |";
             echo "| projection of 30 days | $PROYECTO min/month |";
             echo "| allowance of the free plan (a private repository) | $ALLOWANCE min/month |";
-            echo "| artifact storage | $STORAGE_MIB MiB (allowance: 500 MiB) |";
+            echo "| artifact storage | $STORAGE_MIB MiB (the allowance of a private repository: 500 MiB) |";
             echo;
           } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
           echo "visibility=$VIS runs15=$RUNS media=$MEDIA proyeccion=$PROYECTO storage_mib=$STORAGE_MIB"
@@ -85,9 +98,17 @@ jobs:
             echo "::error::the levers: MEGADAEMON_CANCELAR_PUSHES=true (71.8 % of the runs are superseded), MEGADAEMON_BUILDER=[self-hosted,linux,x64] (the heavy jobs cost 0 minutes) and MEGADAEMON_ARTEFACTOS_DIAS (the storage)"
             RC=1
           fi
-          if [ "$STORAGE_MIB" -gt 500 ]; then
+          # MEASURED (2026-12-06): the 500 MiB are the allowance of the free
+          # plan of a PRIVATE repository: in a PUBLIC one the storage is
+          # free, exactly like the minutes.  The gate failed every day
+          # because the repository is PUBLIC and it does not charge for the
+          # artifacts.  The storage is measured and published all the same.
+          if [ "$VIS" = "private" ] && [ "$STORAGE_MIB" -gt 500 ]; then
             echo "::error::the artifacts are $STORAGE_MIB MiB and the free plan gives 500 MiB: the old ones have to be deleted"
             echo "::error::the lever: MEGADAEMON_ARTEFACTOS_DIAS=1 (they are only needed inside the run)"
             RC=1
+          fi
+          if [ "$VIS" = "public" ]; then
+            echo "::notice::the repository is PUBLIC: it does not pay for the minutes nor for the artifact storage ($STORAGE_MIB MiB kept)"
           fi
           exit $RC
