@@ -330,14 +330,40 @@ pub fn es_ejecutable(p: &Path) -> bool {
 ///
 /// Si la respuesta es si, **no se toca nada**: puede ser otro proceso
 /// legitimo (o el propio motor, ya arrancado).
+///
+/// MEASURED (2026-12-05, el movil): el motor tarda en abrir el puerto (carga
+/// el modelo) y el supervisor lo tomaba por MUERTO: lo relanzaba en cada
+/// vuelta del bucle => dos motores, mas RAM, y el guardian los mataba.  El
+/// motor NACE Y MUERE, NACE Y MUERE (159 zombis en 15 min).
+///
+/// Ahora, si el puerto todavia no esta abierto, se mira tambien el PROCESO:
+/// si el motor esta arrancando, esta VIVO y no se relanza (el backoff del
+/// supervisor, `supervisor.rs:1346`, es lo que decide cuando se reintenta).
 pub fn puerto_ocupado(puerto: u16) -> bool {
     use std::net::{SocketAddr, TcpStream};
     use std::time::Duration;
     let addr = format!("127.0.0.1:{}", puerto);
-    match addr.parse::<SocketAddr>() {
-        Ok(a) => TcpStream::connect_timeout(&a, Duration::from_millis(timeout_probe_ms())).is_ok(),
-        Err(_) => false,
+    if let Ok(a) = addr.parse::<SocketAddr>() {
+        if TcpStream::connect_timeout(&a, Duration::from_millis(timeout_probe_ms())).is_ok() {
+            return true;
+        }
     }
+    motor_arrancando()
+}
+
+/// El motor local esta ARRANCANDO (el proceso existe aunque el puerto aun no
+/// este abierto)?
+///
+/// Se mira el EJECUTABLE del proceso (argv[0]), no cualquier argumento: si no,
+/// una descarga de modelos o un banco con el nombre del motor en la linea de
+/// comandos se haria pasar por el motor.
+fn motor_arrancando() -> bool {
+    crate::procs::procesos().iter().any(|p| {
+        p.argv
+            .first()
+            .map(|a| a.ends_with("llama-server") || a.ends_with("llama-server.exe"))
+            .unwrap_or(false)
+    })
 }
 
 /// Los argumentos del motor local.

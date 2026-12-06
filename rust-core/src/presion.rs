@@ -28,10 +28,12 @@
 //!
 //! Every threshold is a knob (`movil.presion_*`): the owner decides.
 
+use crate::self_repair::Proceso;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::Path;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 /// The level of the pressure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -281,9 +283,51 @@ pub fn medir() -> Estado {
         swap_libre_kb,
         swap_total_kb,
         carga_1m: carga_1m(),
-        nivel,
+        nivel: nivel_con_histeresis(nivel),
         motivo,
     }
+}
+
+/// Cuanto tiempo se mantiene el nivel `aviso` tras llegar a el (histeresis).
+///
+/// MEASURED (2026-12-06, el movil): el motor local NACIA Y MUERA cada 30 s:
+/// el guardian lo mataba (presion en `aviso`), la carga caia un momento, el
+/// supervisor lo relanzaba (su backoff es de 30 s) y la presion volvia a
+/// subir => 159 zombis en 15 min (medido el 2026-12-05).  Con la histeresis el
+/// nivel se mantiene `aviso` un rato: la presion baja DE VERDAD y el motor
+/// arranca una vez, no cada 30 s.
+///
+/// El valor final lo decide el jefe (el `config.json` del movil); aqui solo
+/// esta el mecanismo y el valor por defecto (120 s = dos ciclos del daemon).
+fn histeresis_s() -> u64 {
+    crate::effective_config::u64_de("movil.presion_histeresis_s", 120)
+}
+
+/// El nivel apuntado (con su marca de tiempo).
+static NIVEL_LATCH: Mutex<Option<(Instant, Nivel)>> = Mutex::new(None);
+
+/// El nivel con histeresis: `aviso` (o peor) aguanta un rato.
+fn nivel_con_histeresis(nivel: Nivel) -> Nivel {
+    let ahora = Instant::now();
+    let Ok(mut latch) = NIVEL_LATCH.lock() else {
+        return nivel;
+    };
+    if nivel != Nivel::Normal {
+        // Un nivel malo se apunta (y manda).
+        *latch = Some((ahora, nivel));
+        return nivel;
+    }
+    let guardado = latch.as_ref().map(|(_, n)| *n);
+    let vigente = latch
+        .as_ref()
+        .map(|(momento, _)| momento.elapsed() < Duration::from_secs(histeresis_s()))
+        .unwrap_or(false);
+    if vigente {
+        return guardado.unwrap_or(nivel);
+    }
+    // La histeresis ha expirado: se suelta el latch.
+    *latch = None;
+    nivel
 }
 
 /// The processes that must NEVER die with the OOM killer: the daemon (the
@@ -299,28 +343,50 @@ pub const INMUNES: &[&str] = &[
 /// the benchmarks (they are started again when there is room).
 pub const PRESINDIBLES: &[&str] = &["llama-server", "llama-bench", "whisper-cli"];
 
-/// The PIDs whose command line or name contains `patron`.
-pub fn pids_de(patron: &str) -> Vec<i32> {
-    let mut out: Vec<i32> = Vec::new();
-    let Ok(entradas) = fs::read_dir("/proc") else {
-        return out;
-    };
-    for e in entradas.flatten() {
-        let nombre = e.file_name().to_string_lossy().to_string();
-        let Ok(pid) = nombre.parse::<i32>() else {
-            continue;
-        };
-        let comm = fs::read_to_string(format!("/proc/{pid}/comm")).unwrap_or_default();
-        if comm.trim() == patron {
-            out.push(pid);
-            continue;
-        }
-        let cmdline = fs::read_to_string(format!("/proc/{pid}/cmdline")).unwrap_or_default();
-        if cmdline.replace('\0', " ").contains(patron) {
-            out.push(pid);
+/// How long the sweep of `/proc` is reused (seconds).
+///
+/// MEASURED (2026-12-06, el movil): el ciclo del daemon es de 1 min, asi que
+/// 3 s no ocultan nada (un proceso nuevo se ve en el siguiente ciclo).
+const CACHE_PROC_S: u64 = 3;
+
+/// El barrido de `/proc` (con su marca de tiempo).
+static CACHE_PROC: Mutex<Option<(Instant, Vec<Proceso>)>> = Mutex::new(None);
+
+/// Los procesos del sistema, en **UN** barrido de `/proc` (con cache).
+///
+/// MEASURED (2026-12-06, el movil): `pids_de` leia el `cmdline` de TODAS las
+/// tareas, y se llamaba 9 veces por ciclo (4 de los INMUNES + 3 de los
+/// PRESINDIBLES + 2 del tunel) => con 8.834 tareas son ~80.000 lecturas de
+/// fichero por ciclo, y el coste CRECE con el numero de tareas
+/// (realimentacion positiva: mas carga -> mas tareas -> mas coste).
+///
+/// Ahora: UN barrido (el de `crate::procs::procesos()`, que lee `/proc` SIN
+/// forks) y su resultado se cachea unos segundos.
+fn procesos_cacheados() -> Vec<Proceso> {
+    if let Ok(g) = CACHE_PROC.lock() {
+        if let Some((momento, lista)) = g.as_ref() {
+            if momento.elapsed() < Duration::from_secs(CACHE_PROC_S) {
+                return lista.clone();
+            }
         }
     }
-    out
+    let lista = crate::procs::procesos();
+    if let Ok(mut g) = CACHE_PROC.lock() {
+        *g = Some((Instant::now(), lista.clone()));
+    }
+    lista
+}
+
+/// The PIDs whose command line contains `patron`.
+///
+/// MEASURED (2026-12-06): antes leia `/proc` entero POR CADA patron (9
+/// barridos por ciclo del daemon).  Ahora el barrido es UNO (con cache).
+pub fn pids_de(patron: &str) -> Vec<i32> {
+    procesos_cacheados()
+        .iter()
+        .filter(|p| p.argv.iter().any(|a| a.contains(patron)))
+        .map(|p| p.pid)
+        .collect()
 }
 
 /// Writes `oom_score_adj` of a process (`-1000` = never killed by the OOM
@@ -394,13 +460,43 @@ fn ciclos_sin_tunel(sumar: bool) -> u32 {
     *g
 }
 
+/// Los candidatos del binario del tunel, EN EL ORDEN que los tiene el movil.
+///
+/// MEASURED (2026-12-06, el movil): el binario REAL esta en el PREFIJO
+/// (`/data/adb/megadaemon/cloudflared`, 29.138.256 B medidos: es el que copia
+/// el instalador), pero el valor por defecto apuntaba a la ruta de Termux =>
+/// el guardian respondia `{"ok":false,"error":"no_binario"}` y NUNCA podia
+/// arrancar el tunel: el movil se quedo CIEGO (530 medido a las 22:44Z).
+///
+/// Ahora: el PREFIJO primero y, si no esta, la ruta de Termux.  El lado SHELL
+/// (que lo cambio el frente P1) ya lanza el del prefijo: los dos coinciden.
+pub const CANDIDATOS_TUNEL: [&str; 2] = [
+    "/data/adb/megadaemon/cloudflared",
+    "/data/data/com.termux/files/usr/bin/cloudflared",
+];
+
+/// El binario del tunel: el configurado si existe, si no el primer candidato
+/// que exista (prefijo primero).
+///
+/// Si NO hay ninguno, se devuelve el del prefijo (que es donde lo deja el
+/// instalador) y el error lo dice con claridad: nada de fallar en silencio.
+fn binario_del_tunel() -> String {
+    let configurado = crate::effective_config::string_de("movil.tunel_binario", "");
+    if !configurado.is_empty() && Path::new(&configurado).exists() {
+        return configurado;
+    }
+    for cand in CANDIDATOS_TUNEL {
+        if Path::new(cand).exists() {
+            return cand.to_string();
+        }
+    }
+    CANDIDATOS_TUNEL[0].to_string()
+}
+
 /// The binary of the tunnel, the local URL it points at and its log (knobs).
 fn datos_del_tunel() -> (String, String, String) {
     (
-        crate::effective_config::string_de(
-            "movil.tunel_binario",
-            "/data/data/com.termux/files/usr/bin/cloudflared",
-        ),
+        binario_del_tunel(),
         crate::effective_config::string_de("movil.tunel_url_local", "http://127.0.0.1:9090"),
         crate::effective_config::string_de("movil.tunel_log", "/data/adb/megadaemon/tunnel.log"),
     )
@@ -440,7 +536,17 @@ fn url_del_log(texto: &str) -> Option<String> {
 fn arrancar_tunel_directo() -> Value {
     let (bin, destino, log) = datos_del_tunel();
     if !Path::new(&bin).exists() {
-        return json!({ "ok": false, "error": "no_binario", "detalle": bin });
+        // MEASURED (2026-12-06): esto NO es un fallo silencioso: se dice que
+        // no hay binario, EN QUE RUTAS se ha mirado y por que.
+        return json!({
+            "ok": false,
+            "error": "no_binario",
+            "detalle": bin,
+            "motivo": format!(
+                "el binario del tunel no esta en ninguno de los candidatos: {:?}",
+                CANDIDATOS_TUNEL
+            ),
+        });
     }
     let orden =
         format!("setsid nohup {bin} tunnel --no-autoupdate --url {destino} >> {log} 2>&1 &");
@@ -691,9 +797,26 @@ pub fn tick() -> Value {
     // `critico` and the phone spent hours in `aviso` (79 % of swap, load 27)
     // with the engine at 1.6 GB.  In `aviso` the engine is stopped too.
     let parar_en_aviso = crate::effective_config::bool_de("movil.presion_parar_motor_aviso", true);
+    let parar_motor = crate::effective_config::bool_de("movil.presion_parar_motor", true);
+    // COHERENCIA (MEASURED 2026-12-06): el supervisor
+    // (`mobile/supervisor.rs:1495`, `arrancar_motor_local`) NO arranca el motor
+    // en `critico` ni en `aviso` con `presion_parar_motor_aviso`.  El guardian
+    // tiene que PARARLO en esos MISMOS casos: si lo para y el supervisor no lo
+    // arranca, el motor queda parado (bien); si no lo para pero el supervisor
+    // no lo arranca, el motor se queda muerto sin motivo (mal).
+    //
+    // Con `presion_parar_motor=false` NO se mata (lo decide el jefe) y se dice
+    // en el informe: la presion se alivia por otra via (el guardian no puede
+    // inventar una).
     if estado.nivel == Nivel::Critico || (estado.nivel == Nivel::Aviso && parar_en_aviso) {
-        if crate::effective_config::bool_de("movil.presion_parar_motor", true) {
+        if parar_motor {
             out["alivio"] = aliviar();
+        } else {
+            out["alivio"] = json!({
+                "ok": true,
+                "skipped": true,
+                "reason": "movil.presion_parar_motor is off: the engine is not stopped",
+            });
         }
     }
     if crate::effective_config::bool_de("movil.presion_tunel_vigilar", true) {
