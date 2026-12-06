@@ -481,7 +481,15 @@ pub const CANDIDATOS_TUNEL: [&str; 2] = [
 /// Si NO hay ninguno, se devuelve el del prefijo (que es donde lo deja el
 /// instalador) y el error lo dice con claridad: nada de fallar en silencio.
 fn binario_del_tunel() -> String {
-    let configurado = crate::effective_config::string_de("movil.tunel_binario", "");
+    // MEASURED (2026-12-07, el gate de los knobs): el default del CODIGO
+    // tiene que ser el MISMO que el de la fabrica (el del esquema): si no,
+    // el config.json que escribe la UI y lo que lee el codigo no son lo
+    // mismo.  La fabrica lo deja en el prefijo (donde lo copia el
+    // instalador): 29.138.256 B medidos en el movil.
+    let configurado = crate::effective_config::string_de(
+        "movil.tunel_binario",
+        "/data/adb/megadaemon/cloudflared",
+    );
     if !configurado.is_empty() && Path::new(&configurado).exists() {
         return configurado;
     }
