@@ -714,9 +714,20 @@ pub fn borrados() -> BTreeMap<String, Borrado> {
             }
         }
     }
-    // The index is not there: the reading path does NOT rebuild it (that
-    // sweep reads every sidecar into memory and it was happening on every
-    // read of the state).  The rebuild is an explicit job.
+    // The index is not there: the reading path does NOT sweep the sidecars
+    // (that sweep reads every sidecar into memory and it was happening on
+    // every read of the state).  But the index has to EXIST for the marks to
+    // be seen, so it is rebuilt ONCE here (the first time) and written: from
+    // then on every read is a single file.
+    //
+    // MEASURED (2026-12-06): the consumer of the marks is `sync.rs:1000`
+    // (the attachments whose origin disappeared have to be shown as deleted).
+    // With the index missing those marks were lost.  The rebuild is done by
+    // the name of the FILE (not by a global flag) so it happens exactly once:
+    // the first read that finds no index builds and writes it.
+    if !ruta_indice_borrados().exists() {
+        return reconstruir_indice_borrados();
+    }
     out
 }
 
