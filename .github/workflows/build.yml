@@ -578,6 +578,21 @@ jobs:
             echo "::notice::$(basename "$f") = $b bytes ($m MiB)"
             { echo "| $(basename "$f") | $b | $m |"; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}" 2>/dev/null || true
           done
+      - name: El vigilante nativo del tunel (binario PROPIO para el movil)
+        # MEASURED (2026-12-06): el daemon solo no compila los tests de sus
+        # dependencias por path, y el binario de este crate es suyo (no un
+        # target de rust-core): hay que construirlo aqui y publicarlo como
+        # asset, o el movil no lo tendria (el instalador lo deja en el
+        # prefijo PERSISTENTE /data/adb/megadaemon).
+        working-directory: crates/tunnel-watchdog
+        run: |
+          cargo build --release --target aarch64-linux-android
+          cp target/aarch64-linux-android/release/md-watchdog-tunel "$DIST/md-watchdog-tunel-arm64"
+          # El .sha256 con el NOMBRE (no con la ruta absoluta): el job del
+          # release hace "sha256sum -c" y con la ruta absoluta no lo
+          # encontraria (fallo medido el 2026-11-26).
+          cd "$DIST"
+          sha256sum md-watchdog-tunel-arm64 > md-watchdog-tunel-arm64.sha256
       - name: Subir artefacto
         uses: actions/upload-artifact@v7
         with:

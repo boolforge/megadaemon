@@ -1004,6 +1004,13 @@ crate::seccion_knobs! {
         presion_swap_usado_aviso_pct: u64 = 60, rango 0..=100;
         /// The percentage of the swap in use that is critical.
         presion_swap_usado_critico_pct: u64 = 85, rango 0..=100;
+        /// The time the level of the pressure is kept after it changes
+        /// (the hysteresis: without it the engine was born and died every
+        /// 30 s, 159 zombies in 15 minutes).
+        ///
+        /// MEASURED (2026-12-05, the phone): the local engine started and
+        /// died in a loop because the level changed with every cycle.
+        presion_histeresis_s: u64 = 120, rango 0..=86400;
         /// Whether the guardian starts `cloudflared` itself when the watchdog
         /// of the tunnel is not there.
         ///
