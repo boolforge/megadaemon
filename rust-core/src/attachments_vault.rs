@@ -98,6 +98,23 @@ pub fn maximo_por_poda() -> usize {
     crate::effective_config::u64_de("boveda.poda_maximo", 500) as usize
 }
 
+/// How long a prune may last (seconds).
+///
+/// MEASURED (2026-12-06): the prune is called from the extractors, which are
+/// the ones that copy.  A big prune must NOT lengthen the extraction of the
+/// phone, so the prune also has a **budget of time**: when it is spent, the
+/// prune stops and says how much is left (the next call continues).
+///
+/// The knob is `boveda.poda_segundos` (0 = the prune does nothing: it is
+/// the way to disable the time budget without touching the days).
+/// The environment variable `MEGADAEMON_BOVEDA_PODA_SEGUNDOS` wins over it.
+pub fn segundos_de_poda() -> u64 {
+    if let Some(n) = crate::mobile::numero_de_entorno("MEGADAEMON_BOVEDA_PODA_SEGUNDOS") {
+        return n;
+    }
+    crate::effective_config::u64_de("boveda.poda_segundos", 30)
+}
+
 /// The directory of the vault (inside the state directory of the daemon).
 ///
 /// The environment variable exists so the tests can point the vault at a
@@ -1019,6 +1036,11 @@ pub struct Poda {
     pub respetados: Vec<(String, String)>,
     /// The prune was NOT run and this is why.
     pub omitida: Option<String>,
+    /// The candidates that were left for the next call (the prune stopped:
+    /// it ran out of time or of items).
+    pub pendientes: usize,
+    /// Why the prune stopped early ("tiempo", "maximo" or empty).
+    pub corte: String,
 }
 
 /// Prunes the OLD contents of the vault: the ones nobody owns any more.
@@ -1064,8 +1086,19 @@ pub fn podar_antiguos() -> Poda {
         .unwrap_or(0);
     let limite = ahora.saturating_sub(dias * 86_400);
     let fichas = fichas();
+    // The budget of TIME: the prune is called from the extractors (the ones
+    // that copy) and it must NOT lengthen the extraction of the phone.  When
+    // the budget is spent the prune stops and says how much is left: the
+    // next call continues with the rest.
+    let presupuesto = segundos_de_poda();
+    let inicio = std::time::Instant::now();
     for f in fichas {
         if out.borrados >= maximo {
+            out.corte = "maximo".to_string();
+            break;
+        }
+        if presupuesto == 0 || inicio.elapsed().as_secs() >= presupuesto {
+            out.corte = "tiempo".to_string();
             break;
         }
         // Rule 3: the mark of a deletion of the owner is respected.
@@ -1104,6 +1137,23 @@ pub fn podar_antiguos() -> Poda {
             out.bytes = out.bytes.saturating_add(bytes);
         }
     }
+    // What is left for the next call (the prune stopped early).
+    if out.corte.is_empty() {
+        // It did not stop early: everything was seen.
+        out.pendientes = 0;
+    } else {
+        let candidatos = fichas
+            .iter()
+            .filter(|f| {
+                f.dueños.is_empty()
+                    && !borrados_marcados.contains_key(&f.sha256)
+                    && crate::mesh::iso_to_epoch(&f.copiado)
+                        .map(|t| t >= 0 && (t as u64) <= limite)
+                        .unwrap_or(false)
+            })
+            .count();
+        out.pendientes = candidatos.saturating_sub(out.borrados);
+    }
     out
 }
 
@@ -1115,9 +1165,12 @@ pub fn podar_y_contar() -> Value {
         "removed": r.borrados,
         "bytes_freed": r.bytes,
         "kept_deleted": r.respetados.len(),
+        "pending": r.pendientes,
+        "stopped_because": r.corte,
         "skipped": r.omitida,
         "max_days": dias_de_poda(),
         "max_items": maximo_por_poda(),
+        "max_seconds": segundos_de_poda(),
         "ceiling_bytes": max_bytes_global(),
         "bytes_in_vault": bytes_en_disco(),
     })
@@ -1170,6 +1223,18 @@ pub fn limpia_temporales() -> usize {
 /// MEASURED (2026-12-06): the prune must not touch a content that is being
 /// copied.  The lock of the vault decides that (and it never blocks: if
 /// the lock is there, the prune is skipped and it says so).
+///
+/// **WHERE IT LIVES:** it is called from `limpia_temporales()` (the only
+/// place that runs without touching a file of another lane: `telegram_extract.rs`
+/// and `whatsapp_extract.rs` already called it).  It is ALSO a public
+/// function (`podar_si_puede`, `podar_antiguos`, `podar_y_contar`) so it can
+/// be called later from a periodic loop of the daemon **without touching
+/// another file today**: the decision of where it lives is left open.
+///
+/// **THE LOCK OF THE VAULT** (`.podando` in the vault directory): it is what
+/// keeps the prune from deleting the file that an import is copying right
+/// now.  It is a FILE and not a flag in memory because the daemon and a CLI
+/// can run at the same time.
 pub fn podar_si_puede() -> Value {
     if !poda_permitida() {
         return json!({
@@ -1194,9 +1259,12 @@ pub fn podar_si_puede() -> Value {
         "removed": r.borrados,
         "bytes_freed": r.bytes,
         "kept_deleted": r.respetados.len(),
+        "pending": r.pendientes,
+        "stopped_because": r.corte,
         "skipped": r.omitida,
         "max_days": dias_de_poda(),
         "max_items": maximo_por_poda(),
+        "max_seconds": segundos_de_poda(),
         "ceiling_bytes": max_bytes_global(),
         "bytes_in_vault": bytes_en_disco(),
     })
@@ -1555,6 +1623,41 @@ mod tests {
         std::env::remove_var("MEGADAEMON_BOVEDA_PODA_DIAS");
         assert!(primero.borrados >= 1);
         assert_eq!(segundo.borrados, 0, "the second prune removes nothing");
+    }
+
+    /// The prune has a BUDGET OF TIME: it must not lengthen the
+    /// extraction of the phone.  With a budget of 0 seconds it stops at
+    /// once and says how much is left for the next call.
+    #[test]
+    fn la_poda_tiene_presupuesto_de_tiempo() {
+        let _g = candado();
+        let _dir = dir_de_prueba();
+        for i in 0..3 {
+            let a = ingesta_bytes(
+                format!("huerfano {}", i).as_bytes(),
+                "whatsapp",
+                "c1",
+                "m1",
+                "h.txt",
+                "text/plain",
+                "/x/h.txt",
+            )
+            .unwrap();
+            let sha = a["sha256"].as_str().unwrap().to_string();
+            let mut f = Ficha::leer(&sha).unwrap();
+            f.copiado = "2020-01-01T00:00:00Z".to_string();
+            f.dueños.clear();
+            f.escribir().unwrap();
+        }
+        // With 0 seconds of budget the prune stops at once.
+        std::env::set_var("MEGADAEMON_BOVEDA_PODA_SEGUNDOS", "0");
+        std::env::set_var("MEGADAEMON_BOVEDA_PODA_DIAS", "1");
+        let r = podar_antiguos();
+        std::env::remove_var("MEGADAEMON_BOVEDA_PODA_SEGUNDOS");
+        std::env::remove_var("MEGADAEMON_BOVEDA_PODA_DIAS");
+        assert_eq!(r.borrados, 0, "the prune did not remove anything");
+        assert_eq!(r.corte, "tiempo", "it stopped because of the time");
+        assert_eq!(r.pendientes, 3, "it says how much is left");
     }
 
     /// The prune does NOT run while an import is working (the lock).
