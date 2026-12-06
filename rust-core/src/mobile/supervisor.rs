@@ -1324,6 +1324,9 @@ pub struct EstadoMotor {
     pub decision: Option<super::motor_local::Decision>,
     /// Si ya se aviso de que no hay motor (el aviso se dice UNA vez).
     pub avisado: bool,
+    /// The last notice written to the log (the notices are written ONCE per
+    /// episode: the loop of the supervisor turns every 5 s).
+    pub last_notice: Option<String>,
     /// El instante (epoch) del ultimo arranque del motor.
     pub ultimo_arranque: i64,
     /// Cuantos arranques seguidos NO sobrevivieron (el motor murio).
@@ -1362,6 +1365,23 @@ pub fn backoff_motor(fallos: u32) -> i64 {
 //
 // El bucle de sondeo NUNCA hace fork (regla del GUARD del repo): por eso
 // la decision va aparte del arranque, y solo el "arrancar_*" usa Command.
+
+/// Writes a notice to the log ONCE per episode (or when it changes).
+///
+/// MEASURED (2026-12-06, the phone): the loop of the supervisor turns every
+/// 5 s and the refusal of the local engine (the pressure of the memory) was
+/// written EVERY turn: 7,493 equal lines in one log (7.4 % of it).  A notice
+/// that repeats is not information: it is noise that fills the disk of the
+/// phone and buries the real failures.
+///
+/// Returns `true` when the notice has to be written.
+pub fn log_once(estado: &mut EstadoMotor, notice: &str) -> bool {
+    if estado.last_notice.as_deref() == Some(notice) {
+        return false;
+    }
+    estado.last_notice = Some(notice.to_string());
+    true
+}
 
 /// Se asegura de que el motor local este vivo (o decide por que no).
 ///
@@ -1423,6 +1443,7 @@ pub fn asegurar_motor_local(cfg: &Config, estado: &mut EstadoMotor) -> super::mo
                         estado.ultimo_arranque = ahora;
                         estado.muerte_contada = false;
                         estado.avisado_backoff = false;
+                        estado.last_notice = None;
                         super::log_linea(
                             cfg,
                             &format!(
@@ -1435,7 +1456,14 @@ pub fn asegurar_motor_local(cfg: &Config, estado: &mut EstadoMotor) -> super::mo
                         write_state(cfg, "MOTOR LOCAL: arrancado (el agente tiene voz)");
                     }
                     Err(e) => {
-                        super::log_linea(cfg, &format!("ERROR: el motor local no arranco: {e}"));
+                        // MEASURED (2026-12-06): the notice is written ONCE
+                        // (the loop turns every 5 s: 7,493 equal lines in one
+                        // log): a notice that repeats buries the real failures.
+                        let notice = format!("the local engine did not start: {e}");
+                        if log_once(estado, &notice) {
+                            super::log_linea(cfg, &format!("ERROR: {notice}"));
+                            write_state(cfg, "MOTOR LOCAL: not started (the memory pressure)");
+                        }
                         return super::motor_local::Decision::Fallo(e);
                     }
                 }
@@ -1451,7 +1479,11 @@ pub fn asegurar_motor_local(cfg: &Config, estado: &mut EstadoMotor) -> super::mo
             }
         }
         super::motor_local::Decision::Fallo(m) => {
-            super::log_linea(cfg, &format!("ERROR: el motor local fallo: {m}"));
+            // MEASURED (2026-12-06): also ONCE per episode (the same reason:
+            // the loop of the supervisor turns every 5 s).
+            if log_once(estado, m) {
+                super::log_linea(cfg, &format!("ERROR: the local engine failed: {m}"));
+            }
         }
     }
     estado.decision = Some(decision.clone());
@@ -2292,6 +2324,21 @@ mod tests {
         ));
         let _ = std::fs::create_dir_all(&dir);
         dir
+    }
+
+    #[test]
+    fn the_notice_is_written_once_per_episode() {
+        let mut estado = EstadoMotor::default();
+        assert!(log_once(&mut estado, "the pressure of the memory is critical"));
+        // The same notice: it does NOT come back (the loop turns every 5 s).
+        assert!(!log_once(&mut estado, "the pressure of the memory is critical"));
+        // Another notice: it IS written (the situation changed).
+        assert!(log_once(
+            &mut estado,
+            "the pressure of the memory is at the warning level"
+        ));
+        // And the first one comes back after the change (it is news again).
+        assert!(log_once(&mut estado, "the pressure of the memory is critical"));
     }
 
     #[test]
