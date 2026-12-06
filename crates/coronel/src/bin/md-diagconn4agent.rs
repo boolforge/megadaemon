@@ -86,10 +86,16 @@ fn main() {
     }
     opciones.salida = salida.clone();
 
-    let cfg = match (&prefijo, &servicio, &estado) {
-        (Some(p), Some(s), Some(e)) => Config::nueva(p, s, e),
-        _ => Config::del_entorno(),
-    };
+    // MEASURED (2026-12-06): dar SOLO una de las tres rutas (por ejemplo
+    // --estado) no debe ignorarse: se toma la del entorno para las que no
+    // se han dado.  Antes, con una sola ruta, se usaba el entorno ENTERO y
+    // el informe salia vacio (0 ficheros) sin decir nada.
+    let base = Config::del_entorno();
+    let cfg = Config::nueva(
+        prefijo.as_deref().unwrap_or(&base.prefijo),
+        servicio.as_deref().unwrap_or(&base.service_d),
+        estado.as_deref().unwrap_or(&base.state_dir),
+    );
     let raiz = PathBuf::from(&cfg.state_dir);
 
     let mut extras: Vec<(String, String)> = Vec::new();
