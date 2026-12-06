@@ -646,7 +646,7 @@ jobs:
         # starts with "megadaemon-": the real name is
         # "megadaemon-megadaemon-core-linux-x86_64".  With the wrong name the
         # job was GREEN but had validated NOTHING.
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: megadaemon-megadaemon-core-linux-x86_64
           path: dist
@@ -746,7 +746,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: "Descargar el binario (x86_64)"
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: megadaemon-megadaemon-core-linux-x86_64
           path: dist
@@ -974,7 +974,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
