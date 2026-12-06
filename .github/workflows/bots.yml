@@ -134,6 +134,128 @@ jobs:
         with:
           path: rust-core/Cargo.lock
 
+  profunda:
+    name: "bots de la revision PROFUNDA (la estructura, el orden y la calidad)"
+    # MEASURED (2026-12-06): the gate says whether the repository COMPILES.
+    # These reviewers say whether it is WELL BUILT: the structure, the dead
+    # code, the unused dependencies, the size of the binary, the coverage of
+    # the tests, the order of the manifests and the security patterns.
+    #
+    # They do NOT block (they are reviewers, not gates: the same rule as the
+    # rest of this file), but they publish what they find as an artifact, so
+    # nobody has to hunt for it in the log of a job that scrolled by.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: "clippy pedantic + nursery (the lint that sees what the gate does not)"
+        run: |
+          set -eu
+          cd rust-core
+          cargo clippy --all-targets -- \
+            -W clippy::pedantic -W clippy::nursery \
+            -W clippy::perf -W clippy::complexity \
+            --message-format=short 2>&1 | tee ../clippy-profundo.txt | tail -60 || true
+
+      - name: "cargo-llvm-cov (how much of the daemon is really tested)"
+        uses: taiki-e/install-action@cargo-llvm-cov@v2
+      - name: "la cobertura de rust-core"
+        run: |
+          set -eu
+          cd rust-core
+          cargo llvm-cov --all-targets --summary-only 2>&1 | tee ../cobertura.txt | tail -30 || true
+
+      - name: "cargo-machete (las dependencias que NADIE usa)"
+        uses: taiki-e/install-action@cargo-machete@v2
+      - name: "las dependencias huerfanas"
+        run: |
+          set -eu
+          cargo machete --manifest-path rust-core/Cargo.toml 2>&1 | tee dependencias-huerfanas.txt || true
+
+      - name: "cargo-bloat (el tamano del binario, simbolo a simbolo)"
+        uses: taiki-e/install-action@cargo-bloat@v2
+      - name: "el peso del binario"
+        run: |
+          set -eu
+          cargo bloat --release --crates --split-by=size \
+            --manifest-path rust-core/Cargo.toml 2>&1 | tee tamano-binario.txt | tail -40 || true
+
+      - name: "cargo-sort (el ORDEN de las dependencias en el manifiesto)"
+        uses: taiki-e/install-action@cargo-sort@v2
+      - name: "el orden del manifiesto"
+        run: |
+          set -eu
+          cargo sort --manifest-path rust-core/Cargo.toml --check --workspace 2>&1 | tee orden-manifiesto.txt || true
+
+      - name: "tokei (el mapa del codigo: donde vive cada lenguaje)"
+        uses: taiki-e/install-action@tokei@v2
+      - name: "el mapa del codigo"
+        run: |
+          set -eu
+          tokei --exclude daad --exclude artifacts --exclude .raw --output json . 2>&1 | tee mapa-codigo.json || true
+
+      - name: "semgrep (los patrones de seguridad, sin falsos positivos del gestor)"
+        run: |
+          set -eu
+          python3 -m pip install --quiet --disable-pip-version-check semgrep
+          semgrep --config auto --error --metrics=off --exclude daad --exclude artifacts \
+            --severity ERROR --severity WARNING . 2>&1 | tee semgrep.txt | tail -60 || true
+
+      - name: "shfmt (el formato y el orden de los scripts)"
+        run: |
+          set -eu
+          SHFMT=3.8.0
+          curl -sSL -o shfmt             "https://github.com/mvdan/sh/releases/download/v${SHFMT}/shfmt_v${SHFMT}_linux_amd64"
+          chmod 755 shfmt
+          ./shfmt -d -s -i 0 deploy tools 2>&1 | tee shfmt.txt | head -80 || true
+
+      - name: "check-jsonschema (los esquemas que el repo declara)"
+        run: |
+          set -eu
+          python3 -m pip install --quiet --disable-pip-version-check check-jsonschema
+          check-jsonschema --schemafile https://json.schemastore.org/github-workflow.json \
+            .github/workflows/*.yml 2>&1 | tee esquemas.txt || true
+
+      - name: "action-validator (cada accion con sus entradas correctas)"
+        uses: mpalmer/action-validator@v3.3.5
+
+      - name: "osv-scanner (las vulnerabilidades de las dependencias)"
+        uses: google/osv-scanner-action@v2.0.2
+        with:
+          scan-args: '-r rust-core/Cargo.lock'
+
+      - name: "lizard (la complejidad por funcion)"
+        run: |
+          set -eu
+          python3 -m pip install --quiet --disable-pip-version-check lizard
+          lizard --languages rust -C 15 -L 90 rust-core/src 2>&1 | tee complejidad.txt | tail -40 || true
+
+      - name: "publicar los informes"
+        uses: actions/upload-artifact@v4
+        with:
+          name: revision-profunda
+          path: |
+            clippy-profundo.txt
+            cobertura.txt
+            dependencias-huerfanas.txt
+            tamano-binario.txt
+            orden-manifiesto.txt
+            mapa-codigo.json
+            semgrep.txt
+            shfmt.txt
+            esquemas.txt
+            complejidad.txt
+          if-no-files-found: ignore
+          retention-days: 30
+
   general:
     name: "bots generales (super-linter + trivy + scorecard)"
     runs-on: ubuntu-latest
