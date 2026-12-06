@@ -421,6 +421,16 @@ pub fn puerto_de_entorno(nombre: &str) -> Option<u16> {
 pub trait Sonda {
     /// El código HTTP de `url` (`0` si no hubo respuesta).
     fn codigo(&self, url: &str) -> u16;
+    /// El código HTTP de `url` con un read timeout concreto.
+    ///
+    /// MEASURED (2026-12-06, el movil): el knob del read timeout
+    /// (red.supervisor_sonda_read_timeout_s) lo usa SOLO la sonda de /health
+    /// del supervisor, para que el multiplicador del caso caro del reinicio
+    /// se pueda cambiar sin tocar codigo.  Las demas sondas se quedan con el
+    /// timeout por defecto (esta implementacion por defecto las deja igual).
+    fn codigo_con_timeout(&self, url: &str, _read_timeout_s: u64) -> u16 {
+        self.codigo(url)
+    }
 }
 
 /// La sonda real: HTTP en crudo sobre `TcpStream` (localhost) y el cliente
@@ -430,12 +440,19 @@ pub struct SondaReal;
 
 impl Sonda for SondaReal {
     fn codigo(&self, url: &str) -> u16 {
+        self.codigo_con_timeout(url, TIMEOUT_LECTURA_S)
+    }
+
+    fn codigo_con_timeout(&self, url: &str, read_timeout_s: u64) -> u16 {
         let u = url.trim();
         if u.is_empty() {
             return 0;
         }
         if u.starts_with("http://") {
-            return sondear_http(u);
+            return match http_get_con_timeout(u, 4096, read_timeout_s) {
+                Some((codigo, _)) => codigo,
+                None => 0,
+            };
         }
         // HTTPS (el túnel de Cloudflare): lo sabe hacer el cliente del crate
         // (`channel::probe_url`), que ya distingue "el daemon respondió" de
@@ -457,6 +474,22 @@ pub fn sondear_http(url: &str) -> u16 {
 
 /// Una petición HTTP GET en crudo: devuelve `(código, cuerpo)`.
 pub fn http_get(url: &str, tope: usize) -> Option<(u16, String)> {
+    http_get_con_timeout(url, tope, TIMEOUT_LECTURA_S)
+}
+
+/// El read timeout por defecto de las sondas locales del movil.
+///
+/// MEASURED (2026-12-06, el movil): con load1=22 y 8.834 tareas un /health
+/// de 5 s de connect y 8 s de read es NORMAL (no es un fallo): el supervisor
+/// lo contaba como fallo y mataba a un daemon sano.  Connect 10 s y read 25 s.
+pub const TIMEOUT_LECTURA_S: u64 = 25;
+
+/// Una peticion HTTP GET con el read timeout que se le pase.
+///
+/// El knob del read timeout (red.supervisor_sonda_read_timeout_s) lo usa SOLO
+/// la sonda de /health del supervisor (ver Sonda::codigo_con_timeout): las
+/// demas sondas locales se quedan con el timeout por defecto.
+pub fn http_get_con_timeout(url: &str, tope: usize, read_timeout_s: u64) -> Option<(u16, String)> {
     let (host, puerto, ruta) = desglosar_url(url);
     if host.is_empty() {
         return None;
@@ -472,17 +505,11 @@ pub fn http_get(url: &str, tope: usize) -> Option<(u16, String)> {
     // MEASURED (2026-12-06, el movil): con load1=22 y 8.834 tareas un
     // /health de 5 s de connect y 8 s de read es NORMAL (no es un fallo): el
     // supervisor lo contaba como fallo y mataba a un daemon sano.  Connect
-    // 10 s y read 25 s: con la carga medida, un /health lento NO es un
-    // fallo.
+    // 10 s.
     let Ok(stream) = std::net::TcpStream::connect_timeout(&Ip, Duration::from_secs(10)) else {
         return None;
     };
-    // El read timeout es un knob (red.supervisor_sonda_read_timeout_s): es el
-    // multiplicador del caso caro del reinicio (12 fallos x (5 s + 25 s) =
-    // 6 min con un daemon vivo-pero-colgado).
-    let _ = stream.set_read_timeout(Some(
-        Duration::from_secs(supervisor::sonda_read_timeout_s()),
-    ));
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(read_timeout_s)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
     let peticion = format!(
         "GET {} HTTP/1.1\r\nHost: {}\r\nUser-Agent: megadaemon-movil\r\nAccept: */*\r\nConnection: close\r\n\r\n",
