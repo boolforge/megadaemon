@@ -454,6 +454,27 @@ pub fn quitar_prefijo_agente(path: &str) -> Option<String> {
     None
 }
 
+/// Is this route one of the ones that the language server really uses?
+///
+/// MEASURED (2026-12-06, the forensic audit): the prefix of the agent was a
+/// UNIVERSAL password: it skipped the authentication of EVERY route of the
+/// cockpit (not only the Gemini ones), so anybody with the secret could call
+/// `/api/reparar`, `/api/autorreparar`, `/api/credenciales` or
+/// `/api/chat` (which executes root commands) without any token.
+///
+/// The language server is the ONLY client of the prefix and it only speaks
+/// the routes of the proxy (`/v1internal`, `/v1beta`, `/proxy`): that is
+/// the whole of the shortcut now.
+pub fn es_ruta_del_agente(ruta: &str) -> bool {
+    let p = ruta.trim();
+    // The route can arrive with a colon instead of a slash (`:v1internal:…`).
+    let p = match p.strip_prefix(':') {
+        Some(r) => format!("/{r}"),
+        None => p.to_string(),
+    };
+    crate::agyshim::es_ruta_proxy(&p)
+}
+
 /// ¿La URL destino conserva la longitud exacta de la original?
 pub fn url_destino_valido(puerto: u16) -> bool {
     let u = url_destino(puerto);
@@ -902,6 +923,22 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_agent_prefix_only_skips_the_auth_of_the_proxy_routes() {
+        // The routes of the language server: the shortcut works.
+        assert!(es_ruta_del_agente("/v1internal:generateContent"));
+        assert!(es_ruta_del_agente("/v1internal/loadCodeAssist"));
+        assert!(es_ruta_del_agente("/v1beta/models/gemini:generateContent"));
+        assert!(es_ruta_del_agente("/proxy/v1internal:generateContent"));
+        assert!(es_ruta_del_agente(":v1internal:generateContent"));
+        // The cockpit of the phone: the token is required as always.
+        assert!(!es_ruta_del_agente("/api/reparar"));
+        assert!(!es_ruta_del_agente("/api/autorreparar"));
+        assert!(!es_ruta_del_agente("/api/credenciales"));
+        assert!(!es_ruta_del_agente("/api/chat"));
+        assert!(!es_ruta_del_agente("/"));
+    }
 
     #[test]
     fn url_destino_conserva_longitud() {

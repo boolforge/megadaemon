@@ -2131,8 +2131,15 @@ fn handle_client(mut stream: TcpStream) {
     // v13.2 (S08): los endpoints que ejecutan o modifican estado exigen el
     // token.  Sin esto, cualquiera (página web con CORS abierto, o alguien en
     // la LAN) podía hacer POST /api/chat con "$ comando" y obtener RCE root.
-    // El prefijo del agente ya ES la credencial (secreto local).
-    if requires_auth(path, method, local_browser) && !auth_ok(&header_str) && !es_agente {
+    //
+    // MEASURED (2026-12-06, the forensic audit): the prefix of the agent was
+    // a UNIVERSAL password: it skipped the auth of EVERY route (not only the
+    // Gemini ones), so anybody with the secret could call /api/reparar,
+    // /api/autorreparar, /api/credenciales or /api/chat without any token.
+    // Now the shortcut is ONLY the one of the language server: the routes of
+    // the proxy (/v1internal, /v1beta, /proxy).
+    let es_agente_ok = es_agente && crate::antigravity_endpoint::es_ruta_del_agente(path);
+    if requires_auth(path, method, local_browser) && !auth_ok(&header_str) && !es_agente_ok {
         // v15 (A-18): el 403 nombra el `state_dir` efectivo y, si el daemon no
         // tiene ninguna key configurada, lo dice con la ruta exacta.
         let body_s = api_key::token_required_body(&state_dir());
