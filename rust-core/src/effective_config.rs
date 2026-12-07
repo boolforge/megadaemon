@@ -3822,3 +3822,24 @@ crate::seccion_knobs! {
         publicar_min: u64 = 15, rango 0..=10080;
     }
 }
+
+// The knobs of the resurrected modules.
+//
+// MEASURED (2026-12-06): the 73 modules that the daemon declared and never
+// used are now reachable (`modulos_vivos`). These knobs are what makes them
+// SAFE to reach: the engine can switch them off, cap what they return, cap
+// what they read and forbid the ones that write.
+crate::seccion_knobs! {
+    seccion_modulos_vivos, mod modulos_vivos {
+        /// Master switch of the resurrected modules.
+        habilitado: bool = true, por ambos;
+        /// Maximum number of elements that a module returns in one answer.
+        max_elementos: u64 = 200, rango 1..=10000, por ambos;
+        /// Ceiling of the bytes of the input of a module.
+        max_bytes_entrada: u64 = 1048576, rango 1024..=16777216, por ambos;
+        /// Declared timeout of one operation of a module.
+        timeout_ms: u64 = 2000, rango 100..=60000, por ambos;
+        /// Whether the modules that WRITE may run (by default: NO).
+        permitir_escrituras: bool = false, por ambos;
+    }
+}
