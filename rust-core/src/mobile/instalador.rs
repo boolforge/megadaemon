@@ -16,12 +16,12 @@
 //!
 //! GOLDEN RULES (inherited from the shell, and now with tests)
 //! -------------------------------------------------------
-//! 1. **El stack se instala desde [`crate::stack::STACK`]**, que es la fuente
+//! 1. **The stack is installed from [`crate::stack::STACK`]**, which is the source
 //! UNIQUE of what is on the mobile.  Here is **not** a copy of the list:
 //! If tomorrow the stack changes, the native installer changes with it.
-//! 2. **Nunca se forkea por PID al recorrer `/proc`**: todo el inventario de
+//! 2. **Never PID forking when traversing `/proc`**: entire inventory of
 //!    procesos pasa por [`crate::procs::procesos`], que lee `/proc` directamente
-//!    (MEASURED 2026-11-30: la versión anterior forkeaba un `tr` por PID — 849
+//! (MEASURED 2026-11-30: previous version forked a `tr` by PID — 849
 //! forks by sweep — and knocked down the mobile).
 //! 3. **Toda escritura de estado es ATÓMICA** ([`crate::util_fs::write_atomic`]):
 //! a half state leaves the mobile without a daemon.
@@ -31,10 +31,10 @@
 //!
 //! HOW TO PLUG IN (what root has to do when integrating)
 //! -----------------------------------------------------------
-//! 1. **`rust-core/src/lib.rs`**: una línea más —
+//! 1. **`rust-core/src/lib.rs`**: one more line —
 //!    `pub mod movil;` (junto a los demás `pub mod`).
 //!
-//!    Y **`rust-core/src/mobile.rs`** (el módulo padre) declara:
+//! And **`rust-core/src/mobile.rs`** (the parent module) declares:
 //!
 //!    ```rust
 //!    pub mod instalador; // → rust-core/src/movil/instalador.rs
@@ -58,16 +58,16 @@
 //!    ```
 //!
 //!    Códigos: `0` ok · `1` fallo · `2` uso incorrecto · `3` el CI de `main`
-//!    no está en verde (el `exit 3` del `bootstrap_megadaemon.sh`).
+//! is not green (the `exit 3` of `bootstrap_megadaemon.sh`).
 //! 3. **`rust-core/src/stack.rs`**: **NO hay que tocarlo**.  `STACK` ya es
 //!    la fuente única y [`instalar::instalar_stack`] la reconcilia tal cual.
 //! 4. **`rust-core/src/bundle.rs`**: **NO hay que tocarlo**.  El bundle
 //! it is still the entry way (install from scratch); this module is
 //! self-repair and update.
 //! 5. **`rust-core/src/supervisor.rs`**: **NO hay que tocarlo**.  El
-//!    supervisor y el keeper se instalan desde `STACK` (escritura atómica) y
+//! supervisor and keeper are installed from `STACK` (atomic write) and
 //!    [`instalar`] llama a `supervisor::instalar_keeper()` para que el
-//!    guardián quede **arrancado** (Magisk `service.d` sólo lo lanza al
+//! guardian is **started** (Magisk `service.d` only throws it to the
 //!    boot).
 //! 6. **Los guiones de este frente**: `deploy/instalador-megadaemon.sh`,
 //!    `deploy/bootstrap_megadaemon.sh`, `deploy/bootstrap-movil.sh`,
@@ -81,9 +81,9 @@
 //! Autor: sesión root de MegaDaemon (2026-11-30).
 
 // DIRECTIVA DEL JEFE (2026-11-30): el `unsafe` al MÍNIMO y TODO confinado.
-// Este módulo (y sus hijos) **no usa `unsafe` en absoluto**: todo el
-// inventario de procesos pasa por `crate::procs`, que ya confina el suyo.
-// El `deny` de abajo es la red de seguridad para quien edite este fichero
+// This module (and its children) **does not use `unsafe` at all**: the entire
+// process inventory goes through `crate::procs`, which already confines yours.
+// The `deny` below is the safety net for whoever edits this file
 // después.
 #![deny(unsafe_op_in_unsafe_fn)]
 #![forbid(unsafe_code)]
@@ -96,7 +96,7 @@
 // buscaría en `movil/instalador/`, así que cada hijo se declara con
 // `#[path]` apuntando al fichero hermano de `movil/`.
 // MEASURED (2026-11-30): verificado con `rustc` que un `#[path]` en un fichero
-// que no es `mod.rs` se resuelve **relativo al directorio del fichero**
+// that is not `mod.rs` is resolved **relative to the file directory**
 // (`movil/auto_update.rs`), no a `movil/instalador/auto_update.rs`.
 #[path = "auto_update.rs"]
 pub mod auto_update;
@@ -109,7 +109,7 @@ pub mod fix;
 #[path = "instalar.rs"]
 pub mod instalar;
 
-/// Utilidades de prueba compartidas (sólo se compilan con `cfg(test)`).
+/// Shared test utilities (only compiled with `cfg(test)`).
 #[cfg(test)]
 #[path = "pruebas.rs"]
 pub(crate) mod pruebas;
@@ -122,7 +122,7 @@ use crate::repair_environment::{Eslabon, Estado, Veredicto};
 /// **Persistent** installation prefix on Android.
 ///
 /// MEASURED (2026-11-23): `/data/local/tmp` es VOLÁTIL (lo limpia el sistema) ⇒
-/// el binario y el estado NO pueden vivir ahí.  `/data/adb` sobrevive a los
+/// the binary and the state CANNOT live there.  `/data/adb` survives
 /// reboots and is the directory that Magisk uses.
 pub const PREFIJO: &str = "/data/adb/megadaemon";
 
@@ -138,7 +138,7 @@ pub const NOMBRE_ENV: &str = "megadaemon.env";
 /// Common configuration of the five frontalites.
 ///
 /// It is **parametrizable** on purpose: the tests set up a fake motive in
-/// un temporal y el código real trabaja sobre `/data/adb/megadaemon`.
+/// a temporary and the real code works on `/data/adb/megadaemon`.
 #[derive(Debug, Clone)]
 pub struct Config {
     /// Persistent installation prefix.
@@ -149,7 +149,7 @@ pub struct Config {
     pub service_d: String,
     /// ¿Estamos en Android?  (en un PC no se toca `/data/adb`).
     pub android: bool,
-    /// Puerto del cockpit (el que sirve `/health`).
+    /// Cockpit port (the one served by `/health`).
     pub puerto: u16,
 }
 
@@ -188,7 +188,7 @@ impl Config {
     /// **Test** configuration: the entire mobile in a temporary.
     ///
     /// `raiz` es el equivalente de `/data/adb`: dentro van `megadaemon/`
-    /// (el prefijo) y `service.d/` (los guiones de Magisk).
+    /// (the prefix) and `service.d/` (the Magisk scripts).
     pub fn de_prueba(raiz: &Path) -> Config {
         let prefijo = raiz.join("megadaemon");
         let state_dir = prefijo.join("state");
@@ -267,7 +267,7 @@ pub fn veredicto(eslabones: Vec<Eslabon>) -> Veredicto {
 ///
 /// MEASURED (2026-11-21): `/data/adb` existe también en algunos sandboxes ⇒ NO
 /// That's enough to say "this is Android."  The shell looked
-/// `/system/build.prop`, `getprop` y `uname`; aquí se hace lo mismo (más el
+/// `/system/build.prop`, `getprop` and `uname`; the same thing is done here (plus the
 /// propio target de compilación).
 pub fn es_movil() -> bool {
     if cfg!(target_os = "android") {
@@ -290,7 +290,7 @@ pub fn es_movil() -> bool {
 
 /// 16 hex footprint of a secret (the API key is NEVER printed).
 ///
-/// MEASURED (2026-11-21): de las keys y URLs sólo se publica su `sha16` para
+/// MEASURED (2026-11-21): of the keys and URLs, only their `sha16` is published for
 /// poder compararlas sin filtrarlas.
 pub fn sha16(texto: &str) -> String {
     let h = crate::self_update::sha256_hex(texto.as_bytes());
@@ -325,7 +325,7 @@ pub fn url_del_texto(texto: &str) -> Option<String> {
     hallada
 }
 
-/// La URL del túnel, tal y como está en un fichero (log o `.url`).
+/// The URL of the tunnel, as it is in a file (log or `.url`).
 pub fn url_de_fichero(ruta: &Path) -> Option<String> {
     let texto = std::fs::read_to_string(ruta).ok()?;
     url_del_texto(&texto)
@@ -356,7 +356,7 @@ pub fn url_vigente(cfg: &Config) -> Option<String> {
 /// Escribe una URL de forma **atómica**.
 ///
 /// MEASURED: `channel::write_url_file` usa `fs::write` (trunca el destino) ⇒ si
-/// el móvil se queda sin batería en mitad, `tunnel.url` queda a medias y la
+/// The phone runs out of battery halfway, `tunnel.url` is left halfway and the
 /// fleet thinks it has a dead URL.  Here it is used
 /// [`crate::util_fs::write_atomic`].
 pub fn escribir_url(ruta: &Path, url: &str) -> Result<(), String> {
@@ -365,7 +365,7 @@ pub fn escribir_url(ruta: &Path, url: &str) -> Result<(), String> {
 
 /// **Empties** a URL file (so no one uses a dead URL).
 ///
-/// Es el `: > tunnel.url` del shell, pero atómico (nunca queda truncado a
+/// It is the `: > tunnel.url` of the shell, but atomic (it is never truncated to
 /// stockings: either empty or with its previous content).
 pub fn vaciar_url(ruta: &Path) -> Result<(), String> {
     crate::util_fs::write_atomic(ruta, b"", 0o644)
@@ -375,7 +375,7 @@ pub fn vaciar_url(ruta: &Path) -> Result<(), String> {
 ///
 /// Lee `/proc/net/tcp` y `/proc/net/tcp6` (CERO forks, CERO `ss`/`netstat`).
 ///
-/// MEASURED: el shell usaba `grep -q ':2382 ' /proc/net/tcp`; aquí se parsea el
+/// MEASURED: shell used `grep -q ':2382 ' /proc/net/tcp`; here the
 /// campo `st` (0A = LISTEN) para no contar conexiones establecerdas.
 pub fn puerto_escuchando(puerto: u16) -> bool {
     let hex = format!("{puerto:04X}");
@@ -435,7 +435,7 @@ pub fn es_nuestro(pid: i32) -> bool {
     ancestros().contains(&pid)
 }
 
-/// Los PIDs cuyo `argv` contiene la aguja (subcadena, como el `grep -F`).
+/// The PIDs whose `argv` contains the needle (substring, like `grep -F`).
 ///
 /// **Cero forks**: un barrido de `/proc` y ya.
 pub fn pids_con_aguja(aguja: &str) -> Vec<i32> {
@@ -447,7 +447,7 @@ pub fn pids_con_aguja(aguja: &str) -> Vec<i32> {
         .collect()
 }
 
-/// El PID del daemon (`megadaemon-core`), buscado por **nombre exacto**.
+/// The PID of the daemon (`megadaemon-core`), searched by **exact name**.
 ///
 /// MEASURED (2026-11-21): el shell usaba `pgrep -x megadaemon-core`; con `-f`
 /// (substring) the search command itself counts itself (MEASURED
@@ -466,7 +466,7 @@ pub fn pid_del_daemon() -> Option<i32> {
         .map(|p| p.pid)
 }
 
-/// Los PIDs del daemon (`megadaemon-core`).
+/// The PIDs of the daemon (`megadaemon-core`).
 pub fn pids_del_daemon() -> Vec<i32> {
     crate::procs::procesos()
         .into_iter()
@@ -489,14 +489,14 @@ pub fn pids_del_daemon() -> Vec<i32> {
 /// * **atómico**: se reescribe entero con [`crate::util_fs::write_atomic`];
 /// * **unduplicated**: If the key was repeated, leave **one** line.
 ///
-/// Devuelve `true` si el fichero ha cambiado.
+/// Returns `true` if the file has changed.
 pub fn escribir_env(ruta: &Path, clave: &str, valor: &str) -> Result<bool, String> {
     let actual = std::fs::read_to_string(ruta).unwrap_or_default();
     let prefijo = format!("{clave}=");
     let objetivo = format!("{clave}={valor}");
     let lineas: Vec<String> = actual.lines().map(|s| s.to_string()).collect();
 
-    // Ya está con ese valor y sólo aparece una vez => no se toca nada.
+    // It already has that value and it only appears once => nothing is touched.
     let veces = lineas.iter().filter(|l| l.starts_with(&prefijo)).count();
     if veces == 1 && lineas.iter().any(|l| l == &objetivo) {
         return Ok(false);
@@ -617,7 +617,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// Una clave repetida en el fichero (herencia de un `.env` viejo) se
+    /// A repeated key in the file (inheritance from an old `.env`) is
     /// leave in ONE line.
     #[test]
     fn una_clave_repetida_se_colapsa_en_una_linea() {
@@ -654,7 +654,7 @@ mod tests {
         let ruta = d.join("megadaemon.env");
         std::fs::write(&ruta, "VIEJO=1\n").unwrap();
 
-        // Se sabotea el temporal que usa `write_atomic` (un directorio en su
+        // The temporary one using `write_atomic` (a directory in your
         // place): the write fails and the destination is NOT touched.
         let tmp = ruta.with_extension(format!("env.tmp-{}", std::process::id()));
         std::fs::create_dir_all(&tmp).unwrap();
@@ -690,9 +690,9 @@ mod tests {
     // Los puertos: `/proc/net/tcp`, sin forkar
     // ------------------------------------------------------------------
 
-    /// MEASURED (2026-11-30): el shell comprobaba los puertos con `curl` (un
+    /// MEASURED (2026-11-30): The shell checked ports with `curl` (a
     /// fork por puerto y por comprobación) o con `grep` sobre `/proc/net/tcp`
-    /// (otro fork).  Aquí se lee `/proc/net/tcp` **directlyamente**.
+    /// (another fork).  Here it reads `/proc/net/tcp` **directly**.
     #[test]
     fn el_puerto_escuchando_ve_el_puerto_real_y_sin_forks() {
         // Open a real port and check that it is visible.

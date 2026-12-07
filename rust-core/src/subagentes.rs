@@ -6,22 +6,22 @@
 //! one with its task, its budget and its result.  The client can
 //! listarlos, obtener uno y **controlarlos**: promover a primer plano
 //! (`foreground`), mandar a segundo plano (`background`) y cancelar
-//! (`cancel`).  Sólo se anuncia si el cliente lo ha pedido (**opt-in
+//! (`cancel`).  It is only announced if the customer has requested it (**opt-in
 //! mutuo**).
 //!
 //! ## Fuentes MEDIDAS (documentadas; NO transcritas)
 //!
 //! | qué | dónde se midió |
 //! |---|---|
-//! | `cognition.ai/subagentSupport` — habilita los subagentes | `docs/RE_ACP.md:332` (fila 6 de la tabla §6.1) |
+//! | `cognition.ai/subagentSupport` — enables subagents | `docs/RE_ACP.md:332` (row 6 of table §6.1) |
 //! | `cognition.ai/subagentControl` — métodos `cognition.ai/subagent/{foreground,background,cancel}` (**opt-in mutuo**) | `docs/RE_ACP.md:333` (fila 7 de la tabla §6.1) |
 //! | convergencia `mcode/session/delegation` ≈ `cognition.ai/subagentControl` | `docs/EXTENSIONES_PROPIETARIAS.md:37` y `docs/RE_ACP_COMPARADO.md:312` |
-//! | las capacidades `cognition.ai/*` son **opt-in**: el agente sólo anuncia la que el cliente pide | `docs/RE_ACP.md:320` |
+//! | `cognition.ai/*` capabilities are **opt-in**: the agent only announces what the client requests | `docs/RE_ACP.md:320` |
 //!
 //! ## Implementación NUESTRA
 //!
 //! This is **OUR Rust**, with the AST → Rust procedure from the repo
-//! (`docs/EXTENSIONES_PROPIETARIAS.md` §4, líneas 51-78): los nombres, la
+//! (`docs/EXTENSIONES_PROPIETARIAS.md` §4, lines 51-78): the names, the
 //! structure, state machine, errors and JSON format are
 //! **our**.  Of the reference, only **behavior has been measured
 //! observable** (mismas entradas aceptadas y rechazadas, misma salida, mismos
@@ -30,7 +30,7 @@
 //!
 //! ## Qué NO se duplica
 //!
-//! * `agent_core.rs` es el planificador del lead (objetivo → tareas → cola):
+//! * `agent_core.rs` is the lead scheduler (target → tasks → queue):
 //! It does not know about subagents, and this module does not put tasks in its queue.
 //! * `meta_agent.rs` traduce una petición en lenguaje natural en un plan de
 //!   ejecución: tampoco sabe de subagentes.
@@ -738,9 +738,9 @@ impl Subagentes {
 
 /// What the client has stated it extends.
 ///
-/// MEASURED: el opt-in es **mutuo** (`docs/RE_ACP.md:333`): el cliente declara
+/// MEASURED: opt-in is **mutual** (`docs/RE_ACP.md:333`): client declares
 /// the capacity and the agent only announces the one that has been requested
-/// (`docs/RE_ACP.md:320`).  Si el cliente no declara nada, **no** se anuncia
+/// (`docs/RE_ACP.md:320`).  If the client does not declare anything, it is **not** advertised
 /// nada.
 ///
 /// This module carries **its own** set of capabilities so as not to depend on
@@ -1185,7 +1185,7 @@ mod tests {
 
     #[test]
     fn la_capacidad_de_control_depende_de_su_declaracion() {
-        // Sólo soporte => sólo consultas.
+        // Support only => inquiries only.
         let solo_soporte = cliente_soporte();
         let metodos: Vec<&str> = anuncios(&solo_soporte).iter().map(|(m, _)| *m).collect();
         assert_eq!(metodos.len(), 2);

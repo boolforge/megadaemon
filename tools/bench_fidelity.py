@@ -42,9 +42,9 @@ CASES_ES = [
     ("¿cuánto espacio de disco queda?", True),
 ]
 
-# Rutas configurables: por defecto las del entorno de desarrollo, pero se
+# Configurable routes: by default those of the development environment, but
 # pueden mover con MEGADAEMON_MODELS_DIR / MEGADAEMON_RESEARCH_DIR para que
-# el banco de pruebas sea reproducible en otra máquina.
+# the test bench is reproducible on another machine.
 MODELS_DIR = os.environ.get("MEGADAEMON_MODELS_DIR", "/workspace/models")
 RESEARCH_DIR = os.environ.get(
     "MEGADAEMON_RESEARCH_DIR",

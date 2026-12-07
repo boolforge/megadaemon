@@ -8,14 +8,14 @@
 //! crate `frida` (Rust) compila `frida-gum` (C enorme) y el móvil **no tiene
 //! `frida-server` instalado** (MEASURED 2026-11-23).  Sin embargo, el móvil es
 //! un Samsung SM-G998B con **Magisk**: `root_exec` da `uid=0(root)` y
-//! `context=u:r:magisk:s0` (MEASURED).  Con eso se puede hacer `ptrace`.
+//! `context=u:r:magisk:s0` (MEASURED).  With that you can do `ptrace`.
 //!
 //! MECANISMO (el clásico "remote dlopen")
 //! --------------------------------------
 //! 1. Se localiza el PID leyendo `/proc/*/cmdline`.
-//! 2. `PTRACE_ATTACH` + `waitpid` ⇒ el hilo queda parado.
+//! 2. `PTRACE_ATTACH` + `waitpid` ⇒ the thread is stopped.
 //! 3. Se **resuelve `dlopen` dentro del proceso objetivo**: se lee
-//!    `/proc/<pid>/maps`, se localizan las librerías del objetivo y se
+//! `/proc/<pid>/maps`, the target libraries are located and
 //!    **parsea su tabla de símbolos dinámicos** (ELF64: `PT_DYNAMIC` ⇒
 //!    `DT_SYMTAB`/`DT_STRTAB`/`DT_HASH`).  La dirección final es
 //!    `bias_de_carga + st_value`.
@@ -41,7 +41,7 @@
 //!   el permiso lo concede el propio `PTRACE_ATTACH`.
 //! * `PTRACE_POKEDATA`/`PEEKDATA` granularity: palabra de máquina (`long`).
 //!   `/proc/<pid>/mem` escribe a byte.  Para una cadena de ruta da igual.
-//! * `PTRACE_ATTACH` es **obligatorio** en los dos casos: sin él no se puede
+//! * `PTRACE_ATTACH` is **mandatory** in both cases: without it you cannot
 //! neither stop the process nor copy its records (and without records there is no
 //!   llamada remota posible).
 //!
@@ -49,9 +49,9 @@
 //! `/proc/<pid>/mem` queda implementada como **vía de escritura alternativa**
 //! (`--mem=proc`), porque en Android con `SELinux` en *Enforcing* el
 //! `open("/proc/<pid>/mem")` puede estar denegado al dominio `magisk`
-//! mientras que `ptrace` sí pasa (o al revés: `ptrace` puede exigir
+//! while `ptrace` does pass (or the other way around: `ptrace` can require
 //! `allow magisk tracer trace:process` y `mem` no).  **Las dos implementadas
-//! y conmutables** porque en este móvil el veredicto de `SELinux` **no se ha
+//! and switchable** because on this mobile the `SELinux` verdict **has not been
 //! medido todavía** (ver `docs/INYECCION-HOOKS.md`).
 //!
 //! CARE (why the design is what it is)
@@ -60,7 +60,7 @@
 //!   ruta 4 KB por debajo del `SP`.  Por debajo del `SP` no hay datos vivos
 //! (the stack grows downwards) ⇒ the state of the app is not stepped on.  HE
 //! First check that the address is within a writable area.
-//! * **La llamada se hace en el hilo parado**, no en un hilo nuevo: `dlopen`
+//! * **The call is made in the stopped thread**, not in a new thread: `dlopen`
 //! needs the magazine bolt and the stopped thread is the one that the
 //!   inyector controla.
 //! * **El `SIGSEGV` de la dirección mágica NO se entrega a la app**: se
@@ -79,7 +79,7 @@ use std::path::Path;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Proceso {
     pub pid: i32,
-    /// Primer argumento de `cmdline` (el nombre del proceso).
+    /// First argument to `cmdline` (the name of the process).
     pub nombre: String,
     /// `cmdline` completo, con los `\0` sustituidos por espacios.
     pub cmdline: String,
@@ -93,7 +93,7 @@ pub struct Mapa {
     /// Permisos en texto (`r-xp`).
     pub perms: String,
     pub offset: u64,
-    /// Ruta del fichero (`` si es anónimo).
+    /// File path (`` if anonymous).
     pub ruta: String,
 }
 
@@ -118,21 +118,21 @@ impl Mapa {
 // /proc: cmdline y maps
 // ========================================================================= //
 
-/// Lee `/proc/<pid>/cmdline` (el `cmdline` del proceso, con `\0`).
+/// Read `/proc/<pid>/cmdline` (the `cmdline` of the process, with `\0`).
 ///
-/// Devuelve `None` si el proceso ya no existe o no se puede leer (normal en
+/// Returns `None` if the process no longer exists or cannot be read (normal in
 /// a process that dies while we look at it).
 pub fn leer_cmdline(pid: i32) -> Option<String> {
     leer_cmdline_en(Path::new("/proc"), pid)
 }
 
-/// Igual que [`leer_cmdline`] pero con la raíz de `/proc` parametrizable
+/// Same as [`leer_cmdline`] but with the root of `/proc` parameterizable
 /// (so you can test with fake directories).
 pub fn leer_cmdline_en(raiz: &Path, pid: i32) -> Option<String> {
     let ruta = raiz.join(pid.to_string()).join("cmdline");
     let bytes = std::fs::read(ruta).ok()?;
     if bytes.is_empty() {
-        // Proceso zombie: `cmdline` está vacío.
+        // Zombie process: `cmdline` is empty.
         return None;
     }
     Some(
@@ -146,7 +146,7 @@ pub fn leer_cmdline_en(raiz: &Path, pid: i32) -> Option<String> {
 /// Lista los procesos cuyo nombre o `cmdline` contienen `filtro`.
 ///
 /// Con `filtro` vacío devuelve todos.  La comparación es **sin distinguir
-/// mayúsculas** y acepta tanto el nombre del proceso (`com.agy.app`) como el
+/// capital letters** and accepts both the process name (`com.agy.app`) and the
 /// `cmdline` completo.
 pub fn listar_procesos(filtro: &str) -> Vec<Proceso> {
     listar_procesos_en(Path::new("/proc"), filtro)
@@ -200,7 +200,7 @@ pub fn resolver_pid(objetivo: &str) -> Result<i32, String> {
     resolver_pid_en(Path::new("/proc"), objetivo)
 }
 
-/// Igual que [`resolver_pid`] pero con la raíz de `/proc` parametrizable.
+/// Same as [`resolver_pid`] but with the root of `/proc` parameterizable.
 pub fn resolver_pid_en(raiz: &Path, objetivo: &str) -> Result<i32, String> {
     let o = objetivo.trim();
     if o.is_empty() {
@@ -240,13 +240,13 @@ pub fn leer_maps(pid: i32) -> Vec<Mapa> {
     leer_maps_en(Path::new("/proc"), pid)
 }
 
-/// Igual que [`leer_maps`] pero con la raíz de `/proc` parametrizable.
+/// Same as [`leer_maps`] but with the root of `/proc` parameterizable.
 pub fn leer_maps_en(raiz: &Path, pid: i32) -> Vec<Mapa> {
     let ruta = raiz.join(pid.to_string()).join("maps");
-    // MEASURED (2026-11-26, móvil): `/proc/<pid>/maps` puede contener bytes
-    // **NO UTF-8**: los nombres de las regiones `[anon:…]` son arbitrarios
+    // MEASURED (2026-11-26, mobile): `/proc/<pid>/maps` may contain bytes
+    // **NOT UTF-8**: `[anon:…]` region names are arbitrary
     // (p. ej. `[anon:(??Lq]`).  `read_to_string` falla entonces con
-    // `InvalidData` ⇒ el inyector concluía "no se puede leer
+    // `InvalidData` ⇒ the injector concluded "cannot read
     // /proc/<pid>/maps (¿el proceso ha muerto?)" con el proceso VIVO y
     // responding.  Now it is read in BYTES and decoded with permission of
     // losses (names do not matter for calculating addresses).
@@ -278,7 +278,7 @@ pub fn parse_maps(texto: &str) -> Vec<Mapa> {
             Some(o) => u64::from_str_radix(o, 16).unwrap_or(0),
             None => continue,
         };
-        // `dev` e `inode` van después del offset; la ruta es lo que queda
+        // `dev` and `inode` come after the offset; the route is what remains
         // (puede ir precedida de espacios y terminar en " (deleted)").
         let resto: Vec<&str> = partes.collect();
         let ruta = if resto.len() > 2 {
@@ -366,15 +366,15 @@ fn inject_poll_ms() -> u64 {
 ///   bloom_size (u32)   <- palabras del filtro de Bloom
 ///   bloom_shift(u32)
 ///   bloom[bloom_size]
-///   buckets[nbuckets]  <- índice del primer símbolo de cada hash
+/// buckets[nbuckets] <- index of the first symbol of each hash
 ///   chain[]            <- eslabones; el bit 0 marca el último
 /// ```
 ///
-/// El símbolo `symoffset + k` está en `chain[k]`: si el bit 0 de la palabra es
+/// The symbol `symoffset + k` is in `chain[k]`: if bit 0 of the word is
 /// 1, that's the last one in the chain.  Bucket 0 is reserved ("empty"), so
 /// eso `symoffset` es siempre ≥ 1.
 ///
-/// Devuelve los índices **en la tabla de símbolos** (relativos a `symtab`).
+/// Returns the indexes **in the symbol table** (relative to `symtab`).
 pub fn indices_gnu_hash(datos: &[u8], gnu_off: usize) -> Vec<usize> {
     let rd_u32 = |off: usize| -> u64 {
         if off + 4 > datos.len() {
@@ -412,7 +412,7 @@ pub fn indices_gnu_hash(datos: &[u8], gnu_off: usize) -> Vec<usize> {
             let c = rd_u32(coff) as u32;
             vistos.insert(idx);
             if c & 1 != 0 {
-                break; // último eslabón de la cadena
+                break; // last link in the chain
             }
             idx += 1;
             k += 1;
@@ -573,8 +573,8 @@ pub fn buscar_simbolo_elf(ruta: &str, mapas: &[Mapa], nombre: &str) -> Result<u6
         .ok_or_else(|| format!("{}: DT_STRTAB fuera de los segmentos PT_LOAD", ruta))?;
 
     // Índices de los símbolos a revisar:
-    //  * con `DT_HASH` → `nchain` es el número exacto (todos los símbolos);
-    //  * sin `DT_HASH` pero con `DT_GNU_HASH` → los símbolos hasheados se
+    // * with `DT_HASH` → `nchain` is the exact number (all symbols);
+    // * without `DT_HASH` but with `DT_GNU_HASH` → hashed symbols are
     // They go through buckets+chains.  **This is the case of the bookstores of the
     //    runtime de Antigravity** (glibc con `--hash-style=gnu`).
     let indices: Vec<usize> = if let Some(h) = dt_hash {
@@ -633,20 +633,20 @@ pub fn buscar_simbolo_elf(ruta: &str, mapas: &[Mapa], nombre: &str) -> Result<u6
     Err(format!("{} no exporta '{}'", ruta, nombre))
 }
 
-/// Resuelve la dirección de `dlopen` **dentro del proceso `pid`**.
+/// Resolves the address of `dlopen` **within the `pid`** process.
 ///
 /// The libraries mapped by the objective are explored looking for one that
 /// exporte `dlopen` (en Android suele ser `libdl.so` o `libc.so`; en
 /// glibc, `libc.so.6`).
 /// Names that are tested for dynamic loading.  They all have the same
-/// firma** `void *f(const char *, int)`, que es la que usa la llamada remota.
+/// signature** `void *f(const char *, int)`, which is the one used by the remote call.
 pub const NOMBRES_CARGA: [&str; 3] = ["dlopen", "__libc_dlopen", "__libc_dlopen_mode"];
 
 pub fn resolver_dlopen(pid: i32) -> Result<u64, String> {
     resolver_dlopen_en(Path::new("/proc"), pid)
 }
 
-/// Igual que [`resolver_dlopen`] pero con la raíz de `/proc` parametrizable.
+/// Same as [`resolver_dlopen`] but with the root of `/proc` parameterizable.
 pub fn resolver_dlopen_en(raiz: &Path, pid: i32) -> Result<u64, String> {
     let mapas = leer_maps_en(raiz, pid);
     if mapas.is_empty() {
@@ -788,7 +788,7 @@ mod tests {
     /// MEASURED (2026-11-26, móvil): `/proc/<pid>/maps` del LS de Antigravity
     /// tiene bytes **NO UTF-8** en los nombres `[anon:…]`.  Con
     /// `read_to_string` la lectura falla (`InvalidData`) y el inyector
-    /// decía "no se puede leer /proc/<pid>/maps (¿el proceso ha muerto?)"
+    /// it said "cannot read /proc/<pid>/maps (process has died?)"
     /// with the LIVE process.  This test fixes that regression.
     #[test]
     fn lee_los_maps_aunque_tengan_bytes_no_utf8() {
@@ -796,7 +796,7 @@ mod tests {
         let _ = std::fs::create_dir_all(&raiz);
         let pid_dir = raiz.join("4242");
         let _ = std::fs::create_dir_all(&pid_dir);
-        // Los mismos bytes que se midieron en el móvil: `[anon:(??Lq]`.
+        // The same bytes that were measured on the mobile: `[anon:(??Lq]`.
         let contenido: &[u8] = b"70ccc00000-70d0000000 ---p 00000000 00:00 0 [anon:(\xf3\x9cLq]\n\
                                     7f000000-7f002000 r-xp 00000000 00:00 0 /system/lib64/libc.so\n";
         std::fs::write(pid_dir.join("maps"), contenido).unwrap();
@@ -820,7 +820,7 @@ mod tests {
         let strtab: &[u8] = b"\0dlopen\0dlsym\0";
         let off_str = off_datos;
         let off_sym = off_str + strtab.len();
-        let off_gnu = off_sym + 3 * 24; // 3 símbolos: el nulo + los dos reales
+        let off_gnu = off_sym + 3 * 24; // 3 symbols: the null + the two real ones
         let off_hash = off_gnu + 40;
         let off_dyn = off_hash + 8;
         let total = off_dyn + 5 * 16;
@@ -932,7 +932,7 @@ mod tests {
     /// MEASURED (2026-11-26, mobile): the Antigravity runtime libc
     /// (`/data/user/0/com.agy/files/runtime/lib/libc.so.6`) declara **sólo**
     /// `DT_GNU_HASH` (no `DT_HASH`) y exporta `dlopen` en 0x871e0.  El
-    /// parser exigía `DT_HASH`, así que no veía **ningún** símbolo y la
+    /// parser required `DT_HASH`, so it didn't see **any** symbols and the
     /// injection died with "'dlopen' not found in any library
     /// of the objective". This test fixes that regression.
     #[test]
@@ -1024,10 +1024,10 @@ const PTRACE_SETREGSET: i32 = 0x4205;
 
 const PTRACE_ATTACH: i32 = 16;
 const PTRACE_DETACH: i32 = 17;
-/// Tipo de la nota de `ptrace` que lleva los registros generales.
+/// Note type of `ptrace` that keeps general records.
 const NT_PRSTATUS: i32 = 1;
 
-/// `RTLD_NOW | RTLD_GLOBAL`: la `.so` se resuelve **completa** (si le falta un
+/// `RTLD_NOW | RTLD_GLOBAL`: The `.so` is resolved **completely** (if it is missing a
 /// symbol, fails instead of leaving a hole) and enters **global space**
 /// of names (required so that the interception by symbol definition
 /// have an effect on libraries that are loaded later).
@@ -1036,14 +1036,14 @@ const RTLD_NOW_GLOBAL: u64 = 0x2 | 0x100;
 /// "Magic" address to which the remote call returns.
 ///
 /// Address **0** is not mapped to any process (the kernel does not map
-/// nunca la página 0: `mmap_min_addr` es 4096) ⇒ al volver ahí el proceso
+/// never page 0: `mmap_min_addr` is 4096) ⇒ when the process returns there
 /// recibe un `SIGSEGV` que el inyector captura y **se traga** (no se le
 /// delivery to the app: the app is still alive).
 const RETORNO_MAGICO: u64 = 0;
 
-/// Distancia bajo el `SP` donde se escribe la ruta de la `.so`.
+/// Distance under the `SP` where the path of the `.so` is written.
 ///
-/// 4 KB: por debajo del `SP` no hay datos vivos de la app (la pila crece
+/// 4 KB: below the `SP` there is no live app data (the stack grows
 /// down) and plenty for the signal frame that the kernel pushes to the
 /// parar el proceso (`siginfo`/`ucontext`: ~1 KB en arm64, 512 B en x86_64).
 const OFFSET_AUXILIAR: u64 = 0x1000;
@@ -1055,7 +1055,7 @@ const OFFSET_RANURA: u64 = 0x100;
 ///
 /// **Notice (Important)**: Third-party app processing **cannot
 /// escribir en `/data/local/tmp`** (etiqueta `shell_data_file`, y
-/// `untrusted_app` no tiene permiso).  Por eso el payload tiene una lista
+/// `untrusted_app` does not have permission).  That's why the payload has a list
 /// of candidate routes and uses the **first one it can open**; whatever there is
 /// used is written in the first line of the NDJSON
 /// (`"fichero"`).  El daemon (root) las lee todas.
@@ -1069,7 +1069,7 @@ pub const NDJSON_HOOKS: &str = "/data/local/tmp/megadaemon/state/hooks.ndjson";
 pub enum ViaMemoria {
     /// `PTRACE_POKEDATA`/`PEEKDATA` (la principal).
     Ptrace,
-    /// `write(2)` sobre `/proc/<pid>/mem` (la alternativa).
+    /// `write(2)` over `/proc/<pid>/mem` (the alternative).
     ProcMem,
 }
 
@@ -1295,12 +1295,12 @@ impl LlamadaRemota {
 ///
 /// MEASURED (2026-11-30): la parte específica de la plataforma de `errno`
 /// (`__errno` en Android, `__errno_location` en glibc) vive en la FRONTERA
-/// ([`crate::sys`]); aquí sólo se delega, sin `unsafe`.
+/// ([`crate::sys`]); here it is only delegated, without `unsafe`.
 fn errno_actual() -> i32 {
     crate::sys::errno_actual()
 }
 
-/// Pone `errno` a 0 (para distinguir "el peek devolvió -1" de "falló").
+/// Sets `errno` to 0 (to distinguish "peek returned -1" from "failed").
 ///
 /// MEASURED (2026-11-23, CI Android): `__errno_location` es de **glibc**; en
 /// Android (bionic) la funcion es `__errno` y el crate `libc` no expone la
@@ -1316,7 +1316,7 @@ fn texto_errno(e: i32) -> String {
     format!("{} (errno {})", std::io::Error::from_raw_os_error(e), e)
 }
 
-/// `ptrace` con la semántica de este módulo.
+/// `ptrace` with the semantics of this module.
 ///
 /// MEASURED (2026-11-30): la llamada vive en la FRONTERA
 /// (`crate::sys::ptrace_con_errno`), que pone `errno` a 0 antes de la llamada
@@ -1324,11 +1324,11 @@ fn texto_errno(e: i32) -> String {
 /// devolver `-1` legítimamente** ⇒ el error se decide por `errno`, nunca por
 /// el valor de retorno.
 ///
-/// Devuelve `-1` si la llamada falló; el `errno` queda puesto en el hilo
+/// Returns `-1` if the call failed; the `errno` is put in the thread
 /// (que es lo que leen los llamantes con [`errno_actual`]).
 fn ptrace_raw(req: i32, pid: i32, addr: u64, datos: u64) -> libc::c_long {
     match crate::sys::ptrace_con_errno(req, pid, addr, datos) {
-        // `errno == 0` ⇒ la llamada fue buena (aunque el valor sea -1).
+        // `errno == 0` ⇒ the call was good (even though the value is -1).
         Ok((valor, 0)) => valor as libc::c_long,
         Ok((_, _)) => -1,
         Err(_) => -1,
@@ -1392,7 +1392,7 @@ fn continuar(pid: i32) -> Result<(), String> {
 
 /// Wait for the process to stop again (with a time limit).
 ///
-/// MEASURED (2026-11-26, móvil): `waitpid` **sin** `__WALL` NO ve el stop de
+/// MEASURED (2026-11-26, mobile): `waitpid` **without** `__WALL` DOES NOT see the stop
 /// un proceso al que se ha hecho `PTRACE_ATTACH` (no es un hijo real del
 /// injector) ⇒ it just returned 0 and the injector ended with "process N
 /// has not stopped in 15000 ms" with the process **well** stopped. With
@@ -1507,7 +1507,7 @@ impl Memoria {
         self.via
     }
 
-    /// Lee `len` bytes de la memoria del objetivo.
+    /// Reads `len` bytes from target memory.
     pub fn leer(&mut self, addr: u64, len: usize) -> Result<Vec<u8>, String> {
         if len == 0 {
             return Ok(Vec::new());
@@ -1593,7 +1593,7 @@ impl Memoria {
     }
 }
 
-/// Lee una palabra (8 bytes) de la memoria del objetivo con `PTRACE_PEEKDATA`.
+/// Reads a word (8 bytes) from the target's memory with `PTRACE_PEEKDATA`.
 fn leer_palabra(pid: i32, addr: u64) -> Result<u64, String> {
     limpiar_errno();
     let v = ptrace_raw(PTRACE_PEEKDATA, pid, addr, 0);
@@ -1610,7 +1610,7 @@ fn leer_palabra(pid: i32, addr: u64) -> Result<u64, String> {
     Ok(v as u64)
 }
 
-/// Escribe una palabra en la memoria del objetivo con `PTRACE_POKEDATA`.
+/// Write a word to the target's memory with `PTRACE_POKEDATA`.
 fn escribir_palabra(pid: i32, addr: u64, valor: u64) -> Result<(), String> {
     limpiar_errno();
     let v = ptrace_raw(PTRACE_POKEDATA, pid, addr, valor);
@@ -1643,7 +1643,7 @@ pub struct Informe {
     pub adjunto: bool,
     /// ¿`dlopen` devolvió un handle distinto de cero?
     pub handle_valido: bool,
-    /// ¿La `.so` aparece en `/proc/<pid>/maps`? (verificación real)
+    /// Does the `.so` appear in `/proc/<pid>/maps`? (actual verification)
     pub cargada: bool,
     /// Dirección de `dlopen` en el objetivo (hex).
     pub dlopen_addr: Option<String>,
@@ -1679,7 +1679,7 @@ impl Informe {
 
 /// Inyecta `biblioteca` en el proceso `pid`.
 ///
-/// Devuelve siempre un informe: el error (si lo hay) va en `error` con el
+/// Always returns a report: the error (if any) goes in `error` with the
 /// `errno` cuando lo hay.
 pub fn inyectar(pid: i32, biblioteca: &str, via: ViaMemoria) -> Informe {
     let mut inf = Informe::nuevo(pid, "", biblioteca, via);
@@ -1777,8 +1777,8 @@ fn inyectar_parado(
     //
     // MEASURED (2026-11-26, mobile): the route has to be **ABOVE** the
     // Final SP (AArch64 stack grows downwards: if the path remains
-    // debajo del SP, `dlopen` la pisa al usar la pila y devuelve NULL sin
-    // decir por qué).  Con la ruta en `scratch` (= sp-0x100) y el SP en
+    // below the SP, `dlopen` steps on it when using the stack and returns NULL without
+    // say why).  With the path in `scratch` (= sp-0x100) and the SP in
     // `ranura` (= scratch+0x100) la ruta quedaba POR DEBAJO del SP ⇒ el
     // `dlopen` leía basura y devolvía handle=0.
     let mut memoria = Memoria::abrir(pid, via)?;
@@ -1814,11 +1814,11 @@ fn inyectar_parado(
     ));
 
     // 6) RESUME the process: up to this point it was stopped from the
-    //    `PTRACE_ATTACH`, así que `dlopen` no se ejecutaba nunca y la
+    // `PTRACE_ATTACH`, so `dlopen` was never executed and the
     // wait below expired with "process N has not stopped in
     //    15000 ms" (MEASURED 2026-11-26, móvil).
     //
-    //    Se continúa con señal 0: cuando `dlopen` vuelva a la dirección
+    // Continue with signal 0: when `dlopen` returns to the address
     // magic (0) the kernel gives a SIGSEGV and that stops the process
     // (signal-delivery-stop), which is what the next wait sees.
     match continuar(pid) {
@@ -1829,7 +1829,7 @@ fn inyectar_parado(
         }
     }
 
-    // 7) Esperar la vuelta: el proceso vuelve de `dlopen` a la dirección
+    // 7) Wait for return: the process returns from `dlopen` to the address
     // magic (0) and receives a SIGSEGV that tells us about it.
     let status = match esperar(pid, 15_000) {
         Ok(s) => s,
@@ -1866,7 +1866,7 @@ fn inyectar_parado(
         handle, senal
     ));
 
-    // 7) Verificación REAL: la `.so` tiene que aparecer en los mapas.
+    // 7) REAL Verification: the `.so` has to appear on the maps.
     let mapas_post = leer_maps(pid);
     let nombre_fichero = std::path::Path::new(biblioteca)
         .file_name()
@@ -1944,7 +1944,7 @@ mod pruebas_llamada {
 
     /// MEASURED (2026-11-26, mobile): the library route has to be
     /// **ABOVE** the final SP.  AArch64 stack grows downwards: yes
-    /// la ruta queda por debajo del SP, `dlopen` la pisa al usar la pila y
+    /// the path is below the SP, `dlopen` steps on it when using the stack and
     /// returns NULL (handle=0) without saying why.  This test fixes that.
     #[test]
     fn la_ruta_de_la_biblioteca_queda_por_encima_del_sp_final() {

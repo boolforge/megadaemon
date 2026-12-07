@@ -5,7 +5,7 @@
 //!
 // ! | variable | default |
 //! |---------------------|----------------------------------------------------|
-//! | `MDDOCTOR_PREFIX`   | el prefijo que **exista** (el primero de la lista) |
+//! | `MDDOCTOR_PREFIX` | the prefix that **exists** (the first in the list) |
 //! | `MDDOCTOR_SERVICE_D`| `/data/adb/service.d`                              |
 //! | `MEGADAEMON_STATE_DIR` | el estado que **exista** (el primero)          |
 //!
@@ -20,7 +20,7 @@
 //!
 //! * el prefijo legacy `/data/local/tmp/...` **lo borra Android al
 // !   reboot** ⇒ the forensics looked where the daemon is NOT;
-//! * al estado le falta el componente `megadaemon/` (el canónico del
+//! * the state is missing the `megadaemon/` component (the canonical one of the
 //!   daemon es `/data/user/0/com.agy/files/megadaemon/state`, y en este
 //!   móvil `MEGADAEMON_STATE_DIR` apunta a `/data/adb/megadaemon/state`).
 //!
@@ -54,7 +54,7 @@ pub const ESTADOS: [&str; 3] = [
 pub struct Config {
     // / Where the daemon lives (installation prefix).
     pub prefijo: String,
-    /// Dónde están los scripts de Magisk (`service.d`).
+    /// Where are the Magisk scripts (`service.d`).
     pub service_d: String,
     // / Where is the state of the daemon.
     pub state_dir: String,
@@ -88,13 +88,13 @@ impl Config {
 
 // / Resolves the installation prefix.
 ///
-/// * `MDDOCTOR_PREFIX` si está puesta (y no vacía);
+/// * `MDDOCTOR_PREFIX` if set (and not empty);
 // /* if not, the FIRST candidate that **exists**;
 // /* if none exists, the first one in the list (the persistent one), which is
 // / where to create/install.
 ///
 // / The function is **pure** with respect to the environment (the env var enters as
-/// parámetro) y la existencia se decide con el parámetro `existe`, así que
+/// parameter) and existence is decided with the `exists` parameter, so
 // / can be tested without touching the disk or global variables.
 pub fn resolver_prefijo(env: Option<&str>, existe: &dyn Fn(&str) -> bool) -> String {
     if let Some(p) = env {
@@ -113,7 +113,7 @@ pub fn resolver_prefijo(env: Option<&str>, existe: &dyn Fn(&str) -> bool) -> Str
 
 // / Resolves the daemon state directory.
 ///
-/// * `MEGADAEMON_STATE_DIR` si está puesta (y no vacía) — **manda siempre**,
+/// * `MEGADAEMON_STATE_DIR` if set (and not empty) — **always sends**,
 // / exists or not (so the bank can point to a temporary directory that
 // / the tool itself will create);
 /// * si no, `<prefijo>/state`;
@@ -140,10 +140,10 @@ pub fn resolver_estado(env: Option<&str>, prefijo: &str, existe: &dyn Fn(&str) -
 
 // / Reads an environment variable (or the default value).
 ///
-/// MEASURED: el C usaba `getenv` + un chequeo de "no vacío"; aquí igual
+/// MEASURED: C used `getenv` + a "non-empty" check; same here
 // / (an empty variable is treated as absent).
 pub fn entorno(nombre: &str, defecto: &str) -> String {
-    // `std::env` no existe en `no_std`: se usa `getenv` de la libc (a
-    // través de la frontera segura `sys`), que es lo que usaba el C.
+    // `std::env` does not exist in `no_std`: `getenv` from the libc is used (a
+    // across the secure `sys` border), which is what C used.
     sys::env(nombre).unwrap_or_else(|| defecto.to_string())
 }

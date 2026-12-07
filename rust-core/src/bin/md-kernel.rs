@@ -16,7 +16,7 @@
 //! md-kernel rollback-plan --manifest <dir>/manifest.json
 //! ```
 //!
-//! **Nunca** escribe en `/dev/block/*`: el volcado va a un fichero y la
+//! **Never** writes to `/dev/block/*`: the dump goes to a file and the
 //! restore is generated as text for the user to execute by hand.
 
 use megadaemon_core::kernel_and_blocks as kb;

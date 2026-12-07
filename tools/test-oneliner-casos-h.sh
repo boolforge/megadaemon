@@ -8,17 +8,17 @@
 #
 # Why it matters: MEASURED (2026-11-29 and 2026-11-30, mobile) than in the
 # phone NEITHER of the two mechanisms responded:
-#   * 2026-11-29: las órdenes que pasaban por `sh -c` fallaban (`df` vacío,
+# * 2026-11-29: Commands passing through `sh -c` failed (empty `df`,
 #     `cp` que no copiaba, `tar` que no extraía);
-#   * 2026-11-30: las que pasaban por `eval` fallaban igual (la búsqueda del
-#     binario en el bundle devolvía vacío => "el bundle no trae el binario",
+# * 2026-11-30: those that passed through `eval` failed the same (the search for
+# binary in the bundle returned empty => "the bundle does not contain the binary",
 # with the CORRECT bundle in front: 13,643,622 B and sha256 OK);
 #   * pero la orden DIRECTA sí funcionaba (escribir, `tar -xzf`, `cp`).
 # => El instalador tiene que poder instalar por la vía DIRECTA y MEDIR qué
 #    mecanismo funciona, en vez de suponerlo.
 #
 # FIDELITY: every case in this series fails with the code from before the fix
-# (el que iba todo por `r`).  Eso es lo que los hace útiles.
+# (the one that went all for `r`).  That's what makes them useful.
 #
 # MEASURED/NOT MEASURED: MEASURED in the fake bank laboratory (2026-11-30).
 # ===========================================================================
@@ -124,7 +124,7 @@ caso_h_06_el_autocontenido_instala_sin_red() {
   local D="$L/h6"
   rm -rf "$D"; mkdir -p "$D"
   preparar_lab
-  # Las rutas del móvil -> las del laboratorio (el payload lleva dentro los
+  # The mobile routes -> those of the laboratory (the payload contains the
   # scripts, and in the laboratory the paths are different).
   printf 's#/data/adb/megadaemon#%s#g\ns#/data/adb/service.d#%s#g\ns#/data/data/com.termux/files/usr/bin#%s#g\n' \
     "$PRE" "$SVC" "$L/termux" > "$D/sed.txt"
@@ -188,7 +188,7 @@ caso_h_06_el_autocontenido_instala_sin_red() {
 # redirected).  If I measured another way, I would choose a mechanism that
 # then it doesn't work and the cell phone would be left without data (tunnel, report).
 # Why it matters: MEASURED (2026-11-30, mobile) the previous probe said
-#            "eval funciona" (por la forma con `&& cat`) mientras que `r`
+# "eval works" (because of the way with `&& cat`) while `r`
 # (single order form) did NOT work: the chosen mechanism was the
 #            equivocado.  Aqui se simula justo ese `sh`.
 # With the old code this case fails: the installer remains uninstalled.
@@ -215,16 +215,16 @@ caso_h_07_la_sonda_mide_la_forma_que_usa_r() {
 #            viejas del stack.
 # Why it matters: MEASURED (2026-11-30, mobile): those versions read the
 # cmdline de LOS 849 procesos con un `tr` POR CADA UNO, y lo hacian 4 scripts
-# cada 60 s => la cola de `tr` se acumulo (2 procesos con 3 h de CPU cada
+# every 60 s => the `tr` queue accumulated (2 processes with 3 h of CPU each
 # uno) => load1=26 y el daemon NO arrancaba (el verificador daba 5 FALLA).
-# Con el stack viejo, reinstalar NO lo arreglaba: los `tr` seguian ahi.
-# Con este codigo, el instalador los mata (firma del argv: tr, "\0", " ").
+# With the old stack, reinstalling did NOT fix it: the `tr` were still there.
+# With this code, the installer kills them (argv signature: tr, "\0", " ").
 caso_h_08_mata_los_tr_colgados() {
   preparar_lab
-  # Un `tr` con la firma del stack viejo (argv: tr, "\0", " ").
+  # A `tr` with the old stack signature (argv: tr, "\0", " ").
   tr '\0' ' ' < /dev/zero > /dev/null 2>&1 &
   sleep 0.5
-  # El PID real del `tr` (el shell puede haber creado un subshell antes).
+  # The actual PID of the `tr` (the shell may have created a subshell before).
   _real=""
   for _p in /proc/[0-9]*; do
     case "$(readlink "$_p/exe" 2>/dev/null)" in */tr) _real=${_p##*/}; break ;; esac
@@ -236,7 +236,7 @@ caso_h_08_mata_los_tr_colgados() {
   # El `grep` del laboratorio es de mentira: intercepta cualquier busqueda en
   # /proc/*/cmdline and returns the FICTA list that sets the scenario (the key
   # is the pattern with the non-alphanumeric characters changed to "_": the
-  # patron "\0" => "_0").  Se apunta el PID REAL del `tr`.
+  # pattern "\0" => "_0").  The REAL PID of the `tr` is noted.
   mkdir -p "$LAB_PROC"
   printf '%s\n' "$_real" > "$LAB_PROC/_0.pids"
   correr_instalador --instalar --sin-telemetria
@@ -257,12 +257,12 @@ caso_h_08_mata_los_tr_colgados() {
 # --- H09 ---------------------------------------------------------------------
 # What a test: the daemon diagnostic is NEVER passed by argv to a command
 # external: ALWAYS goes through a file.
-# Por qué importa: MEASURED (2026-11-30, móvil) que el `printf '%s' "$_djson"`
+# Why it matters: MEASURED (2026-11-30, mobile) that the `printf '%s' "$_djson"`
 # returned "Argument list too long" (E2BIG: the ARG_MAX of that mobile
 #            es ~64 KB y el diagnóstico pesa ~61 KB) => las TRES comprobaciones
 # The diagnosis came out "without data" and the verdict lied.
-#            ⚠️ En el laboratorio el `printf` es el BUILTIN de bash (los
-#            builtins no hacen execve => no hay E2BIG aquí), así que el fallo
+# ⚠️ In the lab the `printf` is the bash BUILTIN (the
+# builtins don't execve => there is no E2BIG here), so the bug
 # dynamic cannot be reproduced on the bench: that is why the case
 # checks the STRUCTURE (the blob is per file) and, furthermore, that
 # the installer continues to extract the data well with a diagnostic

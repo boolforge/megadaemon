@@ -21,7 +21,7 @@
 //! honestly when you can't (empty, out of range, too much
 //!   grande).
 //!
-//! La revision la calcula el daemon (`self_update::sha256_hex`); este
+//! The revision is calculated by the daemon (`self_update::sha256_hex`); this
 //! I only module COMPARE, which is where the decision is.
 //!
 //! ESTE MODULO NO EDITA `agent_mejora.rs`: es pieza propia; el modulo

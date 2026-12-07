@@ -7,11 +7,11 @@
 //!
 //! Module honesty rules:
 //!
-//! * Cada perfil lleva `verified`: `true` sólo si **cada** dato del perfil se
+//! * Each profile carries `verified`: `true` only if **every** profile data is
 //!   ha comprobado contra documentación o un listing de Play Store; `false` si
 //!   alguna parte es de oídas (se marca en `notes`).
 //! * Tokens that are detected are **never** displayed integers: only prefix and
-//!   sufijo (`sk-a…mn`). Un `StorageScan` no puede filtrar una credencial.
+//! suffix (`sk-a…mn`). A `StorageScan` cannot filter a credential.
 //! * Los endpoints que no he podido confirmar llevan `endpoint_source:
 //!   inferred` en `features`.
 //!
@@ -62,7 +62,7 @@ pub struct AppProfile {
     pub platform: String,
     /// Paquete Android (vacío si la app no existe en Android).
     pub package: String,
-    /// Rutas donde la app guarda sus datos (con `~` como home).
+    /// Paths where the app saves its data (with `~` as home).
     pub data_paths: Vec<String>,
     /// Formatos de almacenamiento observados (`jsonl`, `sqlite`, `leveldb`…).
     pub storage_formats: Vec<String>,
@@ -80,7 +80,7 @@ pub struct AppProfile {
 
 /// Catálogo de perfiles.
 ///
-/// Cada entrada dice de dónde sale el dato: `verified: true` significa que la
+/// Each entry says where the data comes from: `verified: true` means that the
 /// path, format and package have been checked against documentation
 /// oficial o el listing de Play Store.
 pub fn known_profiles() -> Vec<AppProfile> {
@@ -743,7 +743,7 @@ fn is_url_delimiter(c: u8) -> bool {
 
 /// Extrae URLs de un texto (bundle JS, config, log…).
 ///
-/// Sin `regex` y sin copiar el resto del texto en cada posición (lo que lo
+/// Without `regex` and without copying the rest of the text at each position (which makes it
 /// converted into O(n²) on files of several MB): working on the
 /// bytes and consumes the URL up to a delimiter. It is deduplicated while preserving
 /// el orden de aparición.
@@ -783,7 +783,7 @@ pub fn extract_endpoints(text: &str) -> Vec<String> {
 /// Write a value that looks like a credential.
 ///
 /// The full value is never returned: only 4 characters at the beginning and 2 at the end.
-/// final (`sk-ab…yz`). Si el valor es corto, se devuelve sólo la longitud.
+/// final (`sk-ab…yz`). If the value is short, only the length is returned.
 pub fn redact_secret(value: &str) -> String {
     let chars: Vec<char> = value.chars().collect();
     if chars.len() <= 8 {
@@ -838,7 +838,7 @@ pub fn extract_secrets(text: &str) -> Vec<(String, String)> {
             from = pos + key.len();
             // A separator is required before the value. The key may come
             // entrecomillada (JSON: `"api_key": "valor"`), así que se salta
-            // la comilla de cierre antes de buscar `:` o `=`.
+            // the closing quote before searching for `:` or `=`.
             let after = text[pos + key.len()..].trim_start();
             let after = after
                 .strip_prefix('"')
@@ -885,7 +885,7 @@ pub struct ScannedFile {
     pub kind: String,
     /// Fecha de modificación en ISO-8601 (`Z`).
     pub mtime: String,
-    /// SHA-256 del contenido (vacío si el fichero excede `MAX_HASH_BYTES`).
+    /// SHA-256 of the content (empty if the file exceeds `MAX_HASH_BYTES`).
     pub sha256: String,
     /// URLs found within the file.
     pub urls: Vec<String>,
@@ -989,7 +989,7 @@ fn sha256_hex(data: &[u8]) -> String {
 /// Escanea un directorio recursivamente.
 ///
 /// Límites: [`MAX_SCAN_DEPTH`], [`MAX_SCAN_FILES`], [`MAX_HASH_BYTES`] y
-/// [`MAX_TEXT_BYTES`]. Nunca sigue enlaces simbólicos (evita ciclos).
+/// [`MAX_TEXT_BYTES`]. It never follows symbolic links (avoids cycles).
 pub fn scan_local_storage(root: &str) -> StorageScan {
     let mut files: Vec<ScannedFile> = Vec::new();
     let mut warnings: Vec<String> = Vec::new();
@@ -1017,7 +1017,7 @@ pub fn scan_local_storage(root: &str) -> StorageScan {
     let mut total_bytes: u64 = 0;
 
     if root_path.is_file() {
-        // La raíz es un fichero suelto (p.ej. un `state.vscdb`).
+        // The root is a loose file (e.g. a `state.vscdb`).
         scan_one_file(
             &root_path,
             &mut files,
@@ -1241,7 +1241,7 @@ pub struct ExportPlan {
     pub canonical_format: String,
 }
 
-/// Resuelve una ruta del perfil contra una raíz (`~` = la raíz).
+/// Resolves a profile path against a root (`~` = the root).
 fn resolve_path(root: &str, p: &str) -> PathBuf {
     if let Some(rest) = p.strip_prefix("~/") {
         PathBuf::from(root).join(rest)
@@ -1795,11 +1795,11 @@ pub fn interop_notes(profile_id: &str) -> Vec<String> {
 ///
 /// Hechos medidos en el caso C2 (MarinaPatcher, `ru.drjmwdme.cgwbfzijr`, que
 /// es Lucky Patcher reempaquetado; su `classes.dex` coincide byte a byte con
-/// el de la app instalada en el movil - ver `docs/MARINA_PATCHER_ANALYSIS.md`):
+/// that of the app installed on the mobile - see `docs/MARINA_PATCHER_ANALYSIS.md`):
 ///
 /// * **package** and **name** are the hiding; within the DEX
 ///   identificadores **no** estan ofuscados (sin ProGuard/R8);
-/// * el APK lleva las **claves de firma de AOSP** (`testkey.*`, `media.*`,
+/// * the APK carries **AOSP signing keys** (`testkey.*`, `media.*`,
 ///   `platform.*`, `shared.*`, `keystore.ks`), el **apksigner** embebido y el
 ///   servicio de **licencias de Play** (`ITestServiceInterface`) => puede
 ///   re-firmar APKs y saltarse la verificacion de licencia;

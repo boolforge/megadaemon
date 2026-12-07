@@ -20,7 +20,7 @@
 //! * The **blocks** of MegaDaemon come from what is put together today in
 //!   `rust-core/src/agent_loop.rs` (`build_prompt`, líneas 827-856): sistema,
 //!   formatos admitidos, tarea, proveedores y memoria de fallos.
-//! * La **vista viva por época** sale de `rust-core/src/compaction_epoch.rs`:
+//! * **epoch live view** comes from `rust-core/src/compaction_epoch.rs`:
 //! the history that the agent sees is that of the **current** time
 //!   (`Historial::vista_viva`), no el historial entero (que no se borra nunca).
 //!
@@ -40,7 +40,7 @@
 //!   reglas, memoria, ficheros, época, historial, entrada); el prompt plano
 //! current sandwiches "Task" between the rules and the providers.
 //! * El **presupuesto** de caracteres no está medido: `presupuesto_chars` es
-//!   `None` por defecto (sin límite ⇒ no se recorta nada).  El umbral por
+//! `None` by default (no limit ⇒ nothing is cropped).  The threshold for
 //!   modelo vive en `model_catalog::umbral_compactacion` y lo pasa el
 //! caller, who is the one who knows what model is going to be used.
 //!
@@ -53,20 +53,20 @@
 //! `compaction_epoch::Mensaje::chars`), nunca en tokens inventados.
 
 // ---------------------------------------------------------------------------
-// Lints de este módulo (directiva del jefe: `unsafe` al MÍNIMO, quality al MÁXIMO)
+// Lints of this module (boss directive: `unsafe` at MINIMUM, quality at MAXIMUM)
 // ---------------------------------------------------------------------------
-// `forbid(unsafe_code)`: este módulo es **100 % seguro por construcción** —
+// `forbid(unsafe_code)`: This module is **100% safe by construction** —
 // arma texto en memoria, no toca el sistema (ni ficheros, ni sockets, ni
 // `libc`), y su única dependencia es `compaction_epoch`, que también es puro.
-// Es `forbid` y no `deny` a propósito: así ni una línea de `unsafe` puede
+// It's `forbid` and not `deny` on purpose: so not even a line of `unsafe` can
 // enter here without breaking the compilation.
-// `warn(missing_docs)`: todo lo público está documentado; si mañana se añade
+// `warn(missing_docs)`: everything public is documented; if tomorrow it is added
 // something undocumented, the compiler warns.
 // `deny(clippy::unwrap_used)` / `deny(clippy::expect_used)` /
 // `deny(clippy::panic)`: en **producción** ni un `unwrap()`, ni un `expect()`,
 // ni un `panic!` — la construcción no puede fallar: `MetaContexto` y
 // `RecorteContexto` son **datos**, y el recorte se describe, no se propaga.
-// Los tests sí los pueden usar (para afirmar), y lo dicen con un `allow`
+// Tests can use them (to affirm), and they say it with an `allow`
 // explícito.
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -178,7 +178,7 @@ pub struct EstadoContexto {
     pub historial: Historial,
     /// Available providers (rendered as another rule).
     pub proveedores: Vec<ProveedorContexto>,
-    /// El presupuesto de caracteres del prompt.  `None` = sin límite: **no
+    /// The character budget of the prompt.  `None` = no limit: **no
     /// nothing is cut** (no number is invented).
     pub presupuesto_chars: Option<usize>,
 }
@@ -1032,7 +1032,7 @@ Tarea: instalar el launcher"#;
         }
     }
 
-    /// Quita los comentarios del código fuente (`//` y `/* */`), respetando
+    /// Remove comments from the source code (`//` and `/* */`), respecting
     /// text strings and character literals.
     ///
     /// It is used to check the **code** and not its documentation.  Limitation

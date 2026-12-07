@@ -18,9 +18,9 @@ use alloc::vec::Vec;
 ///
 // /MEASURED (in C): the table was a CONTIGUOUS blob and not an array of
 // /pointers, because each pointer cost a 24B relocation in
-/// `.rela.dyn` (el binario tiene que ser pequeño: va al móvil con un
+/// `.rela.dyn` (the binary has to be small: it goes to the mobile with a
 /// `cat`).  Aquí es un `&[&str]`, que en Rust es un puntero + longitud en
-/// `.rodata` (sin relocalización en Android: el PIE las tiene, pero el
+/// `.rodata` (no relocalization on Android: the PIE has them, but the
 // /linker resolves them at load time without size cost).
 const CAP_NOMBRES: [&str; 32] = [
     "CHOWN",
@@ -91,7 +91,7 @@ pub fn status_hex(clave: &str) -> Option<u64> {
 /// MEASURED (2026-12-01): el parser estaba metido dentro de `status_hex`, que
 // / read the real file ⇒ the bank could not prove it without depending on the
 // / platform (in the CI runner, which goes in a container WITHOUT
-/// capacidades, `/proc/self/status` no tiene la línea `CapEff` y el test
+/// capabilities, `/proc/self/status` does not have the `CapEff` line and the test
 // / failed because of the ENVIRONMENT, not because of the code).
 pub fn status_hex_de_lineas(texto: &str, clave: &str) -> Option<u64> {
     for linea in texto.lines() {
@@ -124,7 +124,7 @@ pub fn status_txt(clave: &str) -> String {
     "?".to_string()
 }
 
-/// Montajes: cuántas son sólo-lectura y dónde están `/system`, `/data` y
+/// Mounts: how many are read-only and where are `/system`, `/data` and
 /// `/sdcard`.
 pub fn montajes() -> String {
     let Some(texto) = util::leer("/proc/mounts") else {
@@ -185,7 +185,7 @@ pub fn es_root_efectivo(cap: u64) -> bool {
     cap & (1u64 << 0) != 0 && cap & (1u64 << 3) != 0
 }
 
-/// La identidad del proceso (`euid`, `uid`, `egid`).
+/// The identity of the process (`euid`, `uid`, `egid`).
 pub fn identidad() -> (i32, i32, i32) {
     sys::identidad()
 }

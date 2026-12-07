@@ -6,7 +6,7 @@
 //!     megadaemon-core csc set <valor> --feature CscFeature_Otra
 //!     megadaemon-core csc set <valor> --json
 //!
-//! Escribe en el módulo Magisk `/data/adb/modules/megadaemon_csc_recording`
+//! Write in the Magisk module `/data/adb/modules/megadaemon_csc_recording`
 //! (bind-mount systemless: the original CSC file is NOT touched; revert
 //! es desactivar el módulo).  El `contents.db` se actualiza para que el
 //! `fileSize` cuadre con el fichero servido.

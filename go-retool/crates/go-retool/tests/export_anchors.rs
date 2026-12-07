@@ -10,7 +10,7 @@
 //! 3. Los anclajes (`validation/antigravity-go1.28.anchors.tsv`) se leen, se
 //! they cross with the symbols and ALL fall on a real function of the
 //!    binario: ni una direccion inventada.
-//! 4. El JSON lleva la seccion `anchors` con el numero de anclajes.
+//! 4. The JSON has the `anchors` section with the number of anchors.
 //! 5. Las familias de anclajes son las esperadas: `entry`, `mcp`, `provider`.
 //!
 //! CONTEXTO MEASURED (2026-11-22): binario real

@@ -13,7 +13,7 @@
 //!
 //! ## THE TWO LEVELS OF THE ENGINE
 //!
-//! * **Expresión** ([`crate::re_mba`]): se decide con la forma canónica BDD de
+//! * **Expression** ([`crate::re_mba`]): is decided with the BDD canonical form of
 //! the expression ⇒ the equivalence is valid for **all** inputs, not for
 //!   las probadas.  Se expone aquí como [`analizar_opaco_expresion`].
 //! * **Code block** (this module): the value of the registers is followed

@@ -860,7 +860,7 @@ pub fn analyze_binary_full(file_path: &str) -> DieBinwalkReport {
 
     // Zero-copy mmap (via the crate frontier; with fallback to Vec read if special proc/fs file)
     let owned_fallback: Vec<u8>;
-    // MEASURED (2026-11-30): el `mmap` lo hace la FRONTERA
+    // MEASURED (2026-11-30): the `mmap` is made by the FRONTERA
     // (`crate::sys::ficheros::Mapa`): el `unsafe` del `mmap` vive en la
     // border, not in this LOGIC module (which previously had it inside).
     let mmap_holder: Option<crate::sys::ficheros::Mapa> = crate::sys::ficheros::Mapa::mapear(&file);
@@ -1033,7 +1033,7 @@ pub fn extract_archive_or_carve(
 // ---------------------------------------------------------------- tests
 //
 // MEASURED (2026-11-28): this module had 759 lines and **ZERO** tests (one of
-// los 46 módulos sin cobertura que enumera `docs/VERIFICACION_AGENTES.md`).
+// the 46 modules without coverage listed by `docs/VERIFICACION_AGENTES.md`).
 // The expected values ​​come from the detector itself: they are the literals that the
 // module writes to the report.
 
@@ -1204,7 +1204,7 @@ mod tests {
 
     #[test]
     fn la_entropia_de_los_256_valores_es_ocho() {
-        // Cada byte aparece el mismo numero de veces => 8 bits de entropia.
+        // Each byte appears the same number of times => 8 bits of entropy.
         let mut v = Vec::with_capacity(4096);
         for _ in 0..16 {
             for b in 0u16..256 {

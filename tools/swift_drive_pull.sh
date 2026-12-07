@@ -11,9 +11,9 @@
 # Notas:
 # * the sandbox DOES have curl (the mobile does not): that is why the script is a shell
 #     y no del binario Rust;
-#   * descarga reanudable con `curl -C -` (un fichero de 32 GB no se vuelve a
+# * download resumable with `curl -C -` (a 32 GB file is not restarted
 # go down from the beginning);
-#   * verifica el SHA-256 si el Drive lo expone (`md5Checksum`/`sha256`).
+# * checks SHA-256 if Drive exposes it (`md5Checksum`/`sha256`).
 
 set -uo pipefail
 

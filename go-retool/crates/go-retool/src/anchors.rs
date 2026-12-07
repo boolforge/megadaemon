@@ -130,7 +130,7 @@ pub fn parse_tsv(text:&str)->Result<AnchorExport>{
   };
   // Columna 2 = nombre de simbolo (mangled); columna 3 = nombre real de Go.
   // If the 3rd is empty, the 2nd is used (case of names without characters
-  // especiales, como `runtime.main`, donde ambas coinciden).
+  // specials, like `runtime.main`, where both match).
   let symbol=p[1].to_string();
   let real=if p[2].is_empty(){symbol.clone()}else{p[2].to_string()};
   let package=crate::pclntab::go_package(&real);

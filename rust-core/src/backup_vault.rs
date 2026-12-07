@@ -2,7 +2,7 @@
 //!
 //! Implementación **en Rust puro** (sin crates nuevos): AES-256 en modo GCM,
 //! HMAC-SHA256 and PBKDF2-HMAC-SHA256 are implemented by hand in this same
-//! fichero sobre el crate `sha2` (SHA-256 nativo). El resultado es criptografía
+//! file on the `sha2` crate (SHA-256 native). The result is cryptography
 //! **standard**: AES-256-GCM according to NIST SP 800-38D and PBKDF2 according to RFC 2898, with
 //! FIPS-197 and GCM specification test vectors verified in
 //! the tests of this module.
@@ -30,7 +30,7 @@
 //! u16 len_rel | rel_path | u32 idx | u32 plain_len | u32 cipher_len | nonce[12] | ct | tag[16]
 //! ```
 //!
-//! El **AAD** de cada chunk es `rel_path || 0x00 || idx_be_u32`, de forma que
+//! The **AAD** of each chunk is `rel_path || 0x00 || idx_be_u32`, so
 //! The GCM tag cryptographically binds each chunk to its path and position:
 //! renaming or reordering chunks breaks authentication (you cannot "move" a
 //! encrypted file inside the vault without being detected).
@@ -121,14 +121,14 @@ pub struct VaultManifest {
     ///
     /// It matters because on Android file encryption (FBE/EFS) lives **by
     /// below** the file system: the plain text of a backup can
-    /// estar ya cifrado por hardware aunque `/proc/mounts` no lo diga => con
+    /// be already hardware encrypted even though `/proc/mounts` does not say so => ​​with
     /// `DESCONOCIDO` la boveda no promete una restauracion en claro.
     #[serde(default)]
     pub source_encryption: String,
     /// Cobertura del **mundo seguro** (7 particiones + rutas criticas + keystore2).
     ///
     /// Si `completo` es `false`, el manifiesto **avisa** de que el backup no
-    /// basta para restaurar en otro dispositivo (falta `keystore2`/TEE).
+    /// enough to restore to another device (`keystore2`/TEE is missing).
     #[serde(default)]
     pub secure_world: Option<SecureWorldCoverage>,
 }
@@ -156,7 +156,7 @@ pub struct SecureStorageState {
 
 /// Extrae de un `/proc/mounts` los montajes **con cifrado explicito**.
 ///
-/// Cuenta como cifrado si el tipo de fs es `*.crypto`, si las opciones
+/// Counts as encryption if fs type is `*.crypto`, if options
 /// contienen `encrypt`, o si el punto de montaje acaba en `.crypto`.
 pub fn parse_encrypted_mounts(mounts: &str) -> Vec<String> {
     let mut out = Vec::new();
@@ -190,7 +190,7 @@ const FS_SIEMPRE_EN_CLARO: &[&str] = &["tmpfs", "vfat", "sdcardfs", "fuse", "ove
 /// `DESCONOCIDO`.
 ///
 /// `DESCONOCIDO` es un valor de verdad, no un atajo: en Android el cifrado por
-/// fichero se aplica **por debajo** del fs, asi que un `f2fs` normal puede
+/// file is applied **below** the fs, so a normal `f2fs` can
 /// estar cifrado sin que `/proc/mounts` lo diga => prefiero no mentir.
 pub fn classify_source_encryption(src: &str, mounts: &str) -> String {
     let s = src.trim_end_matches('/');
@@ -219,7 +219,7 @@ pub fn classify_source_encryption(src: &str, mounts: &str) -> String {
     "DESCONOCIDO".to_string()
 }
 
-/// Igual que [`classify_source_encryption`] pero leyendo el `/proc/mounts` real.
+/// Same as [`classify_source_encryption`] but reading the actual `/proc/mounts`.
 pub fn classify_source_encryption_live(src: &str) -> String {
     match std::fs::read_to_string("/proc/mounts") {
         Ok(m) if !m.is_empty() => classify_source_encryption(src, &m),
@@ -234,7 +234,7 @@ pub fn classify_source_encryption_live(src: &str) -> String {
 /// The **7 partitions of the safe world** measured on the mobile (P2-TEE,
 /// `docs/RE_SECURE_WORLD_INVENTORY.md`).
 ///
-/// No todas hacen falta para un backup: `prism` es contenido (256 MiB), las
+/// Not all of them are needed for a backup: `prism` is content (256 MiB), the
 /// another six are key/configuration material that boot and
 /// desbloqueo **sí** necesitan.
 pub const SECURE_WORLD_PARTITIONS: &[(&str, &str)] = &[
@@ -292,7 +292,7 @@ pub struct SecureWorldPath {
 pub struct SecureWorldCoverage {
     pub particiones: Vec<SecureWorldPart>,
     pub rutas_criticas: Vec<SecureWorldPath>,
-    /// ¿Esta `keystore2` (el motor del sistema) disponible?
+    /// Is `keystore2` (the system engine) available?
     pub keystore2_disponible: bool,
     /// Is the material to restore on another device **complete**?
     pub completo: bool,
@@ -304,7 +304,7 @@ pub struct SecureWorldCoverage {
 /// * `montajes`: contenido de `/proc/mounts` (para saber qué particiones
 ///   están montadas);
 /// * `rutas_vistas`: rutas del EFS que se han visto realmente;
-/// * `keystore2`: si el motor `keystore2` está disponible.
+/// * `keystore2`: Whether the `keystore2` engine is available.
 pub fn cobertura_mundo_secreto(
     montajes: &str,
     rutas_vistas: &[&str],
@@ -373,7 +373,7 @@ pub fn cobertura_mundo_secreto(
     }
 }
 
-/// Calcula la cobertura **en el dispositivo** (lee `/proc/mounts`, mira el
+/// Calculate coverage **on the device** (read `/proc/mounts`, see the
 /// EFS y busca `keystore2`).
 pub fn cobertura_mundo_secreto_live() -> SecureWorldCoverage {
     let montajes = std::fs::read_to_string("/proc/mounts").unwrap_or_default();
@@ -830,7 +830,7 @@ fn gcm_encrypt(
         off += 16;
     }
     // T = GCTR(K, J0, S) con |S| = 16 → T = E(K, J0) ⊕ S
-    // (NIST SP 800-38D, §7.1). El GHASH `s` **sí** forma parte del tag: sin
+    // (NIST SP 800-38D, §7.1). The GHASH `s` **yes** is part of the tag: without
     // that XOR the tag would not depend on the ciphertext or the AAD and a chunk
     // altered, rearranged or renamed would pass verification.
     let s = ghash(&h, aad, &ct);
@@ -966,7 +966,7 @@ fn resumable_threshold() -> u64 {
     )
 }
 
-/// Igual que [`seal`] pero con un número de iteraciones de PBKDF2 explícito
+/// Same as [`seal`] but with explicit PBKDF2 iteration number
 /// (useful for quick tests or to tune the cost on the device).
 pub fn seal_with_iterations(
     dir: &str,
@@ -1096,7 +1096,7 @@ pub fn seal_with_iterations(
     // SITIO (`fs::write`) ⇒ un corte a mitad dejaba una bóveda CORRUPTA en
     // the final route (and the previous one, if there was one, was already destroyed): a
     // half vault cannot be opened or verified, and the good file
-    // ya no está.  Ahora se escribe en `<out>.tmp` y se publica con un
+    // is no longer there.  It is now written to `<out>.tmp` and published with a
     // rename atómico.
     let tmp = tmp_de(out);
     fs::write(&tmp, &buf).map_err(|e| format!("escritura de {}: {}", tmp.display(), e))?;
@@ -1216,7 +1216,7 @@ fn parse_chunk(raw: &[u8], pos: usize) -> Result<ChunkRecord, String> {
     })
 }
 
-/// Descifra la bóveda en `dest` y devuelve las rutas relativas escritas.
+/// Decrypts the vault at `dest` and returns the written relative paths.
 ///
 /// Verify the GCM tag of each chunk and the SHA-256 of each file.
 pub fn open(vault: &str, passphrase: &str, dest: &str) -> Result<Vec<String>, String> {
@@ -1300,7 +1300,7 @@ pub fn open(vault: &str, passphrase: &str, dest: &str) -> Result<Vec<String>, St
                 .map_err(|e| format!("creación de {}: {}", parent.display(), e))?;
         }
         // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de quality):
-        // `fs::write` TRUNCA el destino antes de escribir ⇒ al abrir una
+        // `fs::write` TRUNCATE destination before writing ⇒ when opening a
         // vault above a previous extraction, a failure in the middle
         // It left a PARTIAL file and the good one was already destroyed.
         // With tmp + rename, the destination is left complete or untouched.
@@ -1408,9 +1408,9 @@ fn shell_quote(s: &str) -> String {
 
 /// Comando `curl` para subir un chunk a una sesión reanudable de Drive.
 ///
-/// Se usa el `curl` del dispositivo y no Rust porque la huella TLS de los
+/// The device's `curl` is used and not Rust because the TLS fingerprint of the
 /// Rust clients (rustls) crashes with Google certificate validation;
-/// el binario `curl` del sistema Android usa la pila TLS de BoringSSL del
+/// The Android system `curl` binary uses the BoringSSL TLS stack from
 /// system and it is the one that Google accepts on Android.
 pub fn drive_resumable_command(file: &str, session_uri: &str) -> String {
     let f = shell_quote(file);
@@ -1516,7 +1516,7 @@ fn write_chunk_record<W: std::io::Write>(
 /// SHA-256 from the manifest and another to encrypt), but the
 /// entire file nor its encryption in memory.
 ///
-/// Mismo formato (`MDV1`) que [`seal_with_iterations`]: las dos funciones
+/// Same format (`MDV1`) as [`seal_with_iterations`]: both functions
 /// producen bóvedas intercambiables.
 pub fn seal_dir_streaming(
     dir: &str,
@@ -1692,7 +1692,7 @@ fn hash_file_streaming(path: &Path) -> Option<(u64, String)> {
 /// Abre una bóveda **en streaming**: descifra chunk a chunk directamente al
 /// destination, without ever buffering the entire file.
 ///
-/// A diferencia de [`open`], aquí la memoria queda acotada a un chunk: es lo
+/// Unlike [`open`], here the memory is limited to a chunk: this is what
 /// that allows you to restore a pack of tens of GB on a mobile phone with 5.9 GB
 /// libres.
 pub fn open_streaming(vault: &str, passphrase: &str, dest: &str) -> Result<Vec<String>, String> {
@@ -1789,7 +1789,7 @@ pub fn open_streaming(vault: &str, passphrase: &str, dest: &str) -> Result<Vec<S
 pub struct RestoreReport {
     /// Cada lectura comprobada.
     pub reads: Vec<RestoreRead>,
-    /// `true` si todas las lecturas casaron.
+    /// `true` if all reads matched.
     pub ok: bool,
 }
 
@@ -1952,10 +1952,10 @@ fn chunk_sha256_at(path: &str, offset: u64, len: u64) -> Option<String> {
     Some(hex(&h.finalize()))
 }
 
-/// Comando `curl` para subir **un trozo** de la bóveda a una sesión
+/// `curl` command to upload **a chunk** of the vault to a session
 /// reanudable de Drive.
 ///
-/// No hace copia local: `dd` recorta el rango en memoria y lo pipea a `curl`.
+/// Does not do local copy: `dd` trims the range in memory and pipes it to `curl`.
 pub fn drive_chunk_command(vault: &str, chunk: &DriveChunk, session_uri: &str) -> String {
     const MIB: u64 = 1024 * 1024;
     let skip_mib = chunk.offset / MIB;
@@ -2032,7 +2032,7 @@ mod tests {
         // NIST GCM, Test Case 15/16 (AES-256, IV de 96 bits todo cero, AAD de
         // 128 bits). These are the cases that show that the AAD enters the tag:
         // without AAD the same text with and without associated data CANNOT be shared
-        // etiqueta. En la bóveda el AAD es `rel_path || 0x00 || idx`, así que
+        // label. In the vault the AAD is `rel_path || 0x00 || idx`, so
         // renaming or reordering a chunk breaks authentication.
         let aes = Aes256::new(&[0u8; 32]);
         let nonce = [0u8; 12];
@@ -2140,7 +2140,7 @@ mod tests {
         seal_with_iterations(&src, &vault, "buena", 1000).unwrap();
         let mut raw = fs::read(&vault).unwrap();
         let n = raw.len();
-        raw[n - 20] ^= 0xFF; // altera el tag del único chunk
+        raw[n - 20] ^= 0xFF; // alters the tag of the only chunk
         fs::write(&vault, &raw).unwrap();
         let err = open(&vault, "buena", &format!("{}/out", dst)).unwrap_err();
         assert!(err.contains("autenticación") || err.contains("autenticacion"));

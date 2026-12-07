@@ -3,7 +3,7 @@
 //! WHAT IS THIS MODULE
 //! ------------------
 //! The chief's goal is to "maximize nativization as much as possible, while
-//! 100 %». Este `pc/` sustituye, por subcomandos nativos, el tooling que aún
+//! 100%. This `pc/` replaces, with native subcommands, the tooling that is still
 //! era shell (`tools/recuperar-*.sh`, `tools/levantar_instancia.sh`,
 //! `tools/estado.sh`, `tools/subir_binario_movil.sh`,
 //! `tools/completar_subida_movil.sh`, `deploy/phone_push_arm64.sh`,
@@ -22,14 +22,14 @@
 //! * [`Movil`] — ADB (`shell`, `shell_root`, `push`, `pull`).
 //! * [`Salida`] — el log en pantalla (para poder afirmar sobre él).
 //!
-//! Los dobles viven en [`dobles`] y son PÚBLICOS a propósito: el arnés de
+//! Doubles live in [`dobles`] and are PUBLIC by the way: the harness
 //! integración (`rust-core/tests/`) es otro crate y necesita poder usarlos.
 //!
 //! RULES THAT THIS MODULE RESPECTS
 //! ------------------------------
-//! * **Nunca forkear por PID al recorrer `/proc`**: se leen los ficheros de
+//! * **Never fork by PID when going through `/proc`**: the files are read
 //!   `/proc` directamente (`std::fs`), sin `Command::new("pgrep")` ni similar.
-//! * **Los secretos no van en `argv` ni en el log**: la clave se lee de un
+//! * **The secrets do not go in `argv` nor in the log**: the key is read from a
 //! file 0600 and is sent through the HTTP body.
 //! * **Nothing destructive outside the prefix**: the original scripts only
 //!   tocaban `/data/adb/megadaemon`, `/data/adb/service.d` y `/sdcard`; aquí
@@ -83,13 +83,13 @@ pub trait Canal {
 
 /// Canal al móvil (ADB).
 ///
-/// `shell` es el shell del usuario; `shell_root` el de root. En Android
+/// `shell` is the user's shell; `shell_root` the one for root. On Android
 /// MEASURED (2026-11-25): `sudo` NO es root; para root puntual, `su -mm -c`.
 pub trait Movil {
     /// Run a command on your mobile (without root).
     fn shell(&mut self, cmd: &str) -> Result<String, String>;
 
-    /// Ejecuta un comando en el móvil **con root** (`su -mm -c`).
+    /// Run a command on the mobile **with root** (`su -mm -c`).
     ///
     /// MEASURED (2026-11-25, móvil): `sudo` en Android NO es root; `su -mm -c`
     /// It is the form that does give root.
@@ -97,14 +97,14 @@ pub trait Movil {
         self.shell(&format!("su -mm -c {}", sh_quote(cmd)))
     }
 
-    /// Sube un fichero (el equivalente de `adb push`).
+    /// Upload a file (the equivalent of `adb push`).
     fn push(&mut self, datos: &[u8], destino: &str) -> Result<(), String>;
 
-    /// Baja un fichero (el equivalente de `adb pull`).
+    /// Download a file (the equivalent of `adb pull`).
     fn pull(&mut self, origen: &str) -> Result<Vec<u8>, String>;
 }
 
-/// Destino del log en pantalla (el `log()` de los scripts).
+/// Destination of the log on the screen (the `log()` of the scripts).
 pub trait Salida {
     /// Write a line (already formatted, without a final line break).
     fn linea(&mut self, texto: &str);
@@ -159,7 +159,7 @@ impl Canal for CanalHttp {
 ///   (`adb -s SERIAL shell ...`).
 /// * [`MovilAdb::nuevo_directo`] — `adbd` TCP directo (puerto 5555): es el
 /// only way that works from the mobile itself, where there is no server
-///   ADB, y además es el único que trae `push`/`pull` nativos.
+/// ADB, and it is also the only one that comes with native `push`/`pull`.
 pub struct MovilAdb {
     /// ADB Server (if built by server).
     servidor: Option<crate::adb_client::AdbServer>,
@@ -278,7 +278,7 @@ pub fn sha256_hex(datos: &[u8]) -> String {
 
 /// Base64 estándar (alfabeto `A-Za-z0-9+/`, con `=`).
 ///
-/// Se usa `base64ct` (el mismo crate que ya usa el repo) para NO añadir
+/// `base64ct` is used (the same crate that the repo already uses) to NOT add
 /// dependencias nuevas al crate real.
 pub fn b64_encode(datos: &[u8]) -> String {
     use base64ct::{Base64, Encoding};
@@ -317,7 +317,7 @@ pub struct Entorno {
     pub estado: PathBuf,
     /// Binario del daemon.
     pub binario: PathBuf,
-    /// Fichero de entorno del supervisor (`megadaemon.env`).
+    /// Supervisor environment file (`megadaemon.env`).
     pub env_file: PathBuf,
     /// Log del daemon.
     pub log: PathBuf,
@@ -374,7 +374,7 @@ impl Entorno {
         std::fs::create_dir_all(&self.estado).map_err(|e| format!("estado: {e}"))?;
         std::fs::create_dir_all(&self.service_d).map_err(|e| format!("service.d: {e}"))?;
         // El `sdcard` es un DIRECTORIO: hay que crearlo él, no su padre
-        // (si no, el log `sdcard/megadaemon.log` no tiene dónde caer).
+        // (if not, the log `sdcard/megadaemon.log` has nowhere to fall).
         let _ = std::fs::create_dir_all(&self.sdcard);
         Ok(())
     }
@@ -382,7 +382,7 @@ impl Entorno {
 
 /// Parsea `--clave valor` (o `--clave=valor`) de una lista de argumentos.
 ///
-/// Devuelve `None` si la opción no está.
+/// Returns `None` if the option is not present.
 pub fn opcion(args: &[String], nombre: &str) -> Option<String> {
     let prefijo = format!("--{nombre}");
     let mut i = 0;

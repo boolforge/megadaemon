@@ -24,13 +24,13 @@
 //! * La lectura del `cmdline` está **acotada** a [`MAX_CMDLINE`] bytes, como
 //!   el `head -c 4096` del shell (un `cmdline` gigante no se lee entero).
 //! * The lock retains **the SAME file format** as the shell
-//!   (`"<pid> <starttime>"`, creación atómica) ⇒ el runtime nativo y el
+//! (`"<pid> <starttime>"`, atomic creation) ⇒ the native runtime and the
 //! legacy are respected **mutually** during the transition.
 //! * Matar exige **firma verificada**: [`matar_con`] / [`matar_firmados`].
 //!   Nunca se toca un proceso ajeno (el patrón de `matar_tr_colgados`).
 //!
 //! Es la **fuente única**: `self_repair::SistemaReal::procesos()` delega
-//! aquí, y el runtime nativo (`megadaemon-movil`) lo usará en vez de repetir
+//! here, and the native runtime (`megadaemon-movil`) will use it instead of repeating
 //! la lógica en shell.
 
 use crate::self_repair::Proceso;
@@ -40,7 +40,7 @@ use std::path::Path;
 
 /// Tope de bytes leídos de un `cmdline`.
 ///
-/// MEASURED (2026-11-30): el shell usa `head -c 4096`; el mismo tope aquí
+/// MEASURED (2026-11-30): shell uses `head -c 4096`; the same cap here
 /// evita leer un `cmdline` desmedido.
 pub const MAX_CMDLINE: usize = 4096;
 
@@ -101,7 +101,7 @@ pub fn info_proceso(pid: i32) -> Option<(u64, char)> {
     Some((starttime, estado))
 }
 
-/// El `argv` de un proceso (NUL-separado), con la lectura acotada.
+/// The `argv` of a (NUL-separated) process, with the read bounded.
 ///
 /// `None` si no se puede leer (p. ej. por SELinux): eso **NO** significa que
 /// el proceso esté muerto.
@@ -121,12 +121,12 @@ pub fn existe(pid: i32) -> bool {
     Path::new(&format!("/proc/{pid}")).exists()
 }
 
-/// Envía una señal a un PID. `sig = 0` sólo pregunta si existe.
+/// Send a signal to a PID. `sig = 0` only asks if it exists.
 pub fn senal(pid: i32, sig: i32) -> bool {
     if pid <= 0 {
         return false;
     }
-    // La señal la manda la frontera de sistema (`sys`): es el único módulo
+    // The signal is sent by the system border (`sys`): it is the only module
     // del crate que toca `unsafe`.
     crate::sys::enviar_senal(pid, sig)
 }
@@ -143,7 +143,7 @@ pub fn vivo(pid: i32) -> bool {
 // EL BARRIDO (CERO FORKS)
 // ---------------------------------------------------------------------------
 
-/// **Un** barrido de `/proc`: todos los procesos, con su `argv`.
+/// **A** sweep of `/proc`: all processes, with their `argv`.
 ///
 /// Cero procesos hijos: se lee `/proc` directamente. Los `cmdline` que no se
 /// pueden leer se devuelven como [`Proceso::ilegible`], que **no** significa
@@ -176,7 +176,7 @@ pub fn procesos() -> Vec<Proceso> {
 /// Los procesos cuyo `argv` contiene `patron` (subcadena, en cualquier
 /// elemento).
 ///
-/// Es el equivalente nativo del `grep -lsaF` del shell, **sin** forkear un
+/// It is the native equivalent of the shell's `grep -lsaF`, **without** forking a
 /// `grep` por barrido.
 pub fn escanear(patron: &str) -> Vec<Proceso> {
     escanear_con(|p| p.argv.iter().any(|a| a.contains(patron)))
@@ -196,10 +196,10 @@ pub fn escanear_con<F: Fn(&Proceso) -> bool>(f: F) -> Vec<Proceso> {
 
 /// Status of a PID file.
 ///
-/// Los mismos cuatro casos que el shell (`pid_estado`).
+/// The same four cases as the shell (`pid_estado`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EstadoPid {
-    /// El PID existe y es **nuestro** (mismo `starttime`).
+    /// The PID exists and is **ours** (same `starttime`).
     Vivo,
     /// The PID no longer exists (or is a zombie, or has been recycled).
     Muerto,
@@ -209,7 +209,7 @@ pub enum EstadoPid {
     SinRegistro,
 }
 
-/// Escribe el fichero de PID **de forma atómica** (a `.tmp` y `rename`).
+/// Write the PID file **atomically** (to `.tmp` and `rename`).
 ///
 /// El contenido es `"<pid> <starttime>"`: el mismo formato que el shell, con
 /// el `starttime` para poder distinguir un PID reciclado de nuestro proceso.
@@ -237,7 +237,7 @@ pub fn pid_lee(ruta: &Path) -> Option<(i32, u64)> {
 /// The state of what the PID file points to.
 ///
 /// Réplica exacta de `pid_estado` del shell, incluidas sus decisiones:
-/// un zombi cuenta como muerto; un `starttime` ausente hace el veredicto
+/// a zombie counts as dead; an absent `starttime` makes the verdict
 /// **inconcluyente** (no se afirma que esté muerto lo que no se sabe).
 pub fn pid_estado(ruta: &Path) -> EstadoPid {
     if !ruta.exists() {
@@ -255,7 +255,7 @@ pub fn pid_estado(ruta: &Path) -> EstadoPid {
         .and_then(|s| s.parse::<u64>().ok())
         .unwrap_or(0);
     if !senal(pid, 0) {
-        // Si `/proc/<pid>` sigue ahí, el proceso existe pero no se puede
+        // If `/proc/<pid>` is still there, the process exists but cannot be
         // point(permissions): CANNOT be claimed to be dead.
         return if existe(pid) {
             EstadoPid::Inconcluyente
@@ -328,7 +328,7 @@ pub fn lock_estado(ruta: &Path) -> EstadoCerrojo {
         .and_then(|s| s.parse::<u64>().ok())
         .unwrap_or(0);
     if !senal(pid, 0) {
-        // Si `/proc/<pid>` sigue ahí pero no se puede señalar: inconclusive.
+        // If `/proc/<pid>` is still there but cannot be signaled: inconclusive.
         return if existe(pid) {
             EstadoCerrojo::Desconocido
         } else {
@@ -347,7 +347,7 @@ pub fn lock_estado(ruta: &Path) -> EstadoCerrojo {
 
 /// Toma el cerrojo de `ruta`.
 ///
-/// La creación es **atómica** (`O_CREAT|O_EXCL`, equivalente al `set -C` del
+/// Creation is **atomic** (`O_CREAT|O_EXCL`, equivalent to `set -C` of
 /// shell): two actors cannot take the same position.
 ///
 /// Only a lock that is **free** or contains **junk** is stolen (a
@@ -435,7 +435,7 @@ pub fn seleccionados(firma: &[&str]) -> Vec<Proceso> {
     escanear_con(|p| firma.iter().all(|f| p.argv.iter().any(|a| a == f)))
 }
 
-/// Mata (SIGKILL) los procesos cuyo `argv` contiene **todos** los elementos de
+/// SIGKILL processes whose `argv` contains **all** elements of
 /// `firma` y devuelve sus PIDs.
 ///
 /// MEASURED (2026-11-30): el shell mata con `kill -9` (`matar_pid` del
@@ -523,7 +523,7 @@ mod tests {
     #[test]
     fn el_barrido_no_lanza_procesos_hijos() {
         // GUARD: Sweep can NEVER fork. It was the bug that brought down the
-        // móvil el 2026-11-30 (un `tr` por PID, 849 forks por barrido).
+        // mobile on 2026-11-30 (one `tr` per PID, 849 forks per sweep).
         // You only look at the CODE: the testing module does launch processes to
         // purpose, and should not trigger the guard.
         let src = include_str!("procs.rs");
@@ -672,7 +672,7 @@ mod tests {
         let dir = temporal("cerrojodesconocido");
         let ruta = dir.join("lock");
         // Our own PID (exists and can be pointed) but with starttime 0
-        // => no se puede confirmar quién lo tiene => Desconocido.
+        // => cannot confirm who has it => Unknown.
         let mio = std::process::id() as i32;
         let contenido = format!("{mio} 0\n");
         std::fs::write(&ruta, &contenido).unwrap();

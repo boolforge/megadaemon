@@ -125,7 +125,7 @@ pub fn parse_chromium_bookmarks(json_text: &str, source: &str) -> Vec<Bookmark> 
             // is PART of the marker route: without it, two markers
             // with the same folder name in different roots ("Bar
             // marcadores/Carpeta" y "Otros marcadores/Carpeta") salian
-            // ambos con folder="Carpeta" => el inventario de la tool
+            // both with folder="Folder" => the tool inventory
             // (que expone `folder`) era ambiguo.  El test lo detectaba.
             let root_name = node
                 .get("name")

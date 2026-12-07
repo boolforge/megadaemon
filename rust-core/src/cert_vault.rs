@@ -13,11 +13,11 @@
 //!     sin cifrar.
 //! (b) **exportable** → the bytes of the key are encrypted with
 //!     **AEGIS-256** (`crate::aegis`) y la clave de cifrado se deriva con
-//!     **Argon2id** (`crate::argon2::derive_key`, el KDF canónico del
+//! **Argon2id** (`crate::argon2::derive_key`, the canonical KDF of the
 //! repo) with **random salt by key**.  The file goes with
 //!     permisos 0600.
 //! * **Export/import** with policy: get a private key
-//!     **exige `confirm: true` explícito** y deja **traza en el log de
+//! **requires explicit `confirm: true`** and leaves **trace in the log
 //! audit** (never the passphrase or the bytes of the key).
 //! * **Synchronization between nodes**: manifest with **SHA-256 by
 //!     elemento**, transferencia en **streaming**, **idempotente**, y por
@@ -49,13 +49,13 @@
 //!
 //! * The ** module does not check that the private key corresponds to the
 //! certificate** (does not validate the public/private pair).  would have to be derived
-//!     la clave pública del DER y compararla con el `SubjectPublicKeyInfo`.
+//! the public key of the DER and compare it with the `SubjectPublicKeyInfo`.
 //! * The module **does not talk to** any electronic headquarters: there is no mTLS, no
 //! there is PKCS#11, no CRL/OCSP download.  That lives in
 //!     `crate::signing` (OpenSC/PKCS#11) y en el despliegue descrito en
 //!     `docs/CERT_SYNC_EN_NODOS.md`.
 //!   * El estado de caducidad (`valid` / `expiring` / `expired`) se calcula
-//!     **desde el `notAfter` del DER**, con el instante actual **inyectado**
+//! **from the DER's `notAfter`**, with the current instant **injected**
 //! in pure functions ⇒ the tests are deterministic.
 
 use serde::{Deserialize, Serialize};
@@ -69,7 +69,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 // Constantes
 // ---------------------------------------------------------------------------
 
-/// Nombre del directorio de la bóveda dentro del `state_dir`.
+/// Name of the vault directory inside the `state_dir`.
 pub const VAULT_DIR: &str = "cert_vault";
 /// Inventory file (metadata, no secret).
 pub const INVENTORY_NAME: &str = "inventory.json";
@@ -103,7 +103,7 @@ pub const TAG_LEN: usize = 16;
 /// Longitud de la clave derivada.
 pub const DERIVED_KEY_LEN: usize = 32;
 
-/// Datos asociados (AAD) del blob de clave: ata el ciphertext al `id`.
+/// Key Blob Associated Data (AAD): Binds the ciphertext to the `id`.
 pub const KEY_AAD_PREFIX: &[u8] = b"megadaemon-cert-vault/KEY1";
 
 /// Longitud máxima del `id` de un certificado.
@@ -155,7 +155,7 @@ impl KdfParams {
         }
     }
 
-    /// Parámetros **de prueba**: coste mínimo (Argon2id necesita `m >= 8·p`).
+    /// **Test parameters**: minimum cost (Argon2id needs `m >= 8·p`).
     ///
     /// They serve to make the tests deterministic **and** fast: the
     /// implementación de Argon2id del repo es de referencia y en *debug*
@@ -182,7 +182,7 @@ pub enum PrivateKeyRef {
     /// (Android Keystore / TPM / PKCS#11).  The material **does not come out** of the
     /// dispositivo y **no existe** en el disco.
     NonExportable {
-        /// Almacén donde vive la clave (`android_keystore`, `tpm`, `pkcs11`…).
+        /// Store where the key lives (`android_keystore`, `tpm`, `pkcs11`…).
         backend: String,
         /// Referencia opaca dentro del almacén (alias, URI PKCS#11, slot…).
         handle: String,
@@ -197,7 +197,7 @@ pub enum PrivateKeyRef {
     },
     /// **Exportable but NOT on this node**: the public certificate is
     /// here; the key material lives on another node (or was not requested to
-    /// viajara).  `sha256`/`len` identifican el blob cifrado donde esté.
+    /// will travel).  `sha256`/`len` identify the encrypted blob wherever it is.
     Remote {
         /// Almacén/origen de la clave (informativo).
         backend: String,
@@ -267,7 +267,7 @@ impl CertificateEntry {
     }
 }
 
-/// Estado de caducidad calculado desde el `notAfter` del DER.
+/// Expiration status calculated from the DER's `notAfter`.
 ///
 /// * `expired`  → ya ha pasado `not_after`.
 /// * `expiring` → caduca dentro de `warn_days`.
@@ -1690,7 +1690,7 @@ fn algorithm_name(alg: &[u8]) -> String {
     nombre.to_string()
 }
 
-/// Algoritmo de la clave pública a partir del `SubjectPublicKeyInfo`.
+/// Public key algorithm from `SubjectPublicKeyInfo`.
 fn spki_algorithm(spki: &[u8]) -> String {
     let Ok((tag, alg, _)) = der_tlv(spki, 0) else {
         return "desconocido".to_string();
@@ -1926,7 +1926,7 @@ pub fn sanitize_label(label: &str) -> Result<String, String> {
 /// but it was **private** in this module ⇒ the other modules that save
 /// estado (cola de tareas, cuota, plan de backup) seguían usando `fs::write`
 /// (which truncates).  Now the canonical implementation lives in
-/// [`crate::util_fs::write_atomic`] y aquí sólo se delega.
+/// [`crate::util_fs::write_atomic`] and here it is only delegated.
 fn write_atomic(path: &Path, data: &[u8], mode: u32) -> Result<(), String> {
     crate::util_fs::write_atomic(path, data, mode)
 }

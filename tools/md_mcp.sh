@@ -4,7 +4,7 @@
 # Mobile publishes a Cloudflare tunnel; for it the daemon answers to the MCP.
 # MEASURED el 2026-11-21 23:52 (Samsung, instalador-megadaemon.sh):
 #   URL viva : https://graphical-subscriber-sys-oil.trycloudflare.com
-#   /api/status -> 200 y el canje de token con la key de la flota da ok:true
+# /api/status -> 200 and the token exchange with the fleet key gives ok:true
 #   POST /mcp tools/list -> 26 herramientas (root_exec, fs_read, fs_write…)
 #   root_exec -> uid=0(root) context=u:r:magisk:s0
 #
@@ -15,7 +15,7 @@
 #
 # La URL se lee de md-secrets/instance.env (MEGADAEMON_URL) y la key de
 # md-secrets/master_api.key.  If the URL expires (quick-tunnel hostnames
-# cambian en cada reinicio), se lee la nueva de <state_dir>/tunnel.url vía
+# changes on each reboot), the new one is read from <state_dir>/tunnel.url via
 # the MCP itself or the mobile.
 set -uo pipefail
 SECRETS="${MD_SECRETS_DIR:-/workspace/md-secrets}"
@@ -27,7 +27,7 @@ KEY="$(head -1 "$SECRETS/master_api.key" 2>/dev/null | tr -d '\r\n')"
 
 # --- AUTO-RECUPERACION: si la URL guardada no responde, se busca la viva
 # MEASURED on 2026-11-21: the hostname of the fast tunnel CHANGES every time
-# reinicio del movil => la URL guardada se queda vieja y la flota cree
+# restart the phone => the saved URL becomes old and the fleet creates
 # that the cell phone is down.  The source of truth is state/channel.json in
 # the repo (it is published by the mobile itself); Your URLs are tested in order.
 recuperar_url() {

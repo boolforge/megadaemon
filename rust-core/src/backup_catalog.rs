@@ -14,7 +14,7 @@
 //! * **no se inventa**: lo que no se puede leer sale con `available: false`
 //!   y el motivo exacto;
 //! * **secrets do not print**: Drive credential leaves
-//!   [`crate::google_auth`] y nunca se escribe en la salida;
+//! [`crate::google_auth`] and is never written to the output;
 //! * **no se descarga nada**: listar es `files.list`, no `files.get?alt=media`.
 
 use serde::{Deserialize, Serialize};

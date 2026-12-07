@@ -1,11 +1,11 @@
 //! `pc/rom` — PORT NATIVO de `deploy/rom_migrate.sh` (329 líneas) y
 //! `deploy/migrate_to_un1ca.sh` (190 líneas).
 //!
-//! `rom_migrate.sh` es el guion **supervisado y anti-brick** de la migración
+//! `rom_migrate.sh` is the **supervised and anti-brick** migration script
 //! of ROM.  Its rules (non-negotiable) are:
 //!
 //! 1. By default it is **DRY-RUN**: it does not write anything on the mobile.
-//! 2. Para escribir hace falta `--confirm` **y** un terminal humano.
+//! 2. To write you need `--confirm` **and** a human terminal.
 //! 3. "Erase Download" (borrado de datos) exige **además** `--wipe-confirm`
 //! and a secure world copy **verified by SHA-256**.
 //! 4. **Never** writes directly to a block of partitions: flash
@@ -21,10 +21,10 @@
 //! ---------
 //! * El guion generaba el plan con `cargo run --example rom_plan` ⇒ en el PC
 //! from the boss that **compiled the entire crate in each run** (minutes and
-//!   RAM).  Aquí el plan sale de [`crate::rom_migration::plan_json`], que es
+//! RAM).  Here the plan comes out of [`crate::rom_migration::plan_json`], which is
 //! **the same logic** but in process.
-//! * El guion medía los hechos con `getprop | tr -d '\r\n'` encadenando
-//!   `awk`; aquí se mide con el **código de salida real** de cada comando.
+//! * The script measured the facts with `getprop | tr -d '\r\n'` chaining
+//! `awk`; here it is measured with the **actual exit code** of each command.
 //! * El guion copiaba las particiones con `adb exec-out su -c "dd ..."`
 //! (binary by ADB shell).  Here the shell is **not** used for binary:
 //!   se lee por bloques con `dd | base64` (texto ⇒ seguro) y se decodifica
@@ -40,7 +40,7 @@ use super::{ErrorPc, Informe, Linea, Resultado};
 
 /// The 7 real "safe world" partitions in this firmware.
 ///
-/// (Las del volcado — `init_boot`, `vbmeta_vendor`, `sec` — **no existen** en
+/// (The ones in the dump — `init_boot`, `vbmeta_vendor`, `sec` — **do not exist** in
 /// this device: the ROM module constant says so.)
 pub use crate::rom_migration::EFS_SAFE_WORLD;
 
@@ -104,7 +104,7 @@ impl Backend {
 pub struct Opciones {
     /// Directory with ROM artifacts.
     pub rom_dir: PathBuf,
-    /// Manifiesto JSON de la ROM (mismo formato que `RomPackage`).
+    /// JSON manifest of the ROM (same format as `RomPackage`).
     pub rom_manifest: PathBuf,
     /// Where the JSON of the measured facts is left.
     pub facts_out: PathBuf,
@@ -208,7 +208,7 @@ pub fn recoger_hechos(movil: &mut dyn Movil, opts: &Opciones) -> crate::rom_migr
 
     // Batería: `dumpsys battery` (nivel y temperatura).
     //
-    // MEASURED (2026-11-30): el `dumpsys battery` REAL indenta sus líneas
+    // MEASURED (2026-11-30): the REAL `dumpsys battery` indents its lines
     // ("level: 62", "temperature: 340") and the code did
     // `strip_prefix("level:")` SIN quitar la sangría => **el porcentaje de
     // battery was ALWAYS 0** and the temperature dropped to the default value
@@ -382,7 +382,7 @@ pub fn base64_decode(texto: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// Lee bytes del móvil con `dd | base64` (el shell de ADB no es binario-safe).
+/// Read bytes from the mobile with `dd | base64` (ADB shell is not binary-safe).
 ///
 /// `fuente` es una ruta del móvil (p. ej. `/dev/block/by-name/sec_efs`).
 pub fn leer_binario(
@@ -439,7 +439,7 @@ pub fn sha256_en_movil(movil: &mut dyn Movil, fuente: &str) -> String {
 ///
 /// The script aborted if the local copy did NOT match the mobile ("the
 /// partition changed during the copy"). Same here: if it doesn't fit, it is deleted
-/// la copia y se devuelve un error (la etapa `wipe` queda bloqueada).
+/// the copy and an error is returned (the `wipe` stage is blocked).
 pub fn copiar_mundo_seguro(
     movil: &mut dyn Movil,
     efs_dir: &Path,
@@ -577,7 +577,7 @@ pub fn migrar_rom(movil: &mut dyn Movil, opts: &Opciones) -> Informe {
     } else {
         inf.push(Linea::ok("plan.json", opts.plan_out.display().to_string()));
     }
-    // `blockers` son los checks que **fallan** (no todos los de severidad
+    // `blockers` are the checks that **fail** (not all of the severity
     // blocker): A passing blocker does not block.
     let bloqueos: Vec<String> = preflight.blockers.clone();
     if !bloqueos.is_empty() {
@@ -701,7 +701,7 @@ pub fn migrar_rom(movil: &mut dyn Movil, opts: &Opciones) -> Informe {
     inf
 }
 
-/// El comando `heimdall` de cada etapa (el mismo del guion).
+/// The `heimdall` command for each stage (the same as the script).
 pub fn comando_heimdall(etapa: Etapa, rom_dir: &Path) -> String {
     let d = rom_dir.display();
     match etapa {
@@ -719,7 +719,7 @@ pub fn comando_heimdall(etapa: Etapa, rom_dir: &Path) -> String {
     }
 }
 
-/// Lee el manifiesto de la ROM como `RomPackage`.
+/// Read the ROM manifest as `RomPackage`.
 pub fn leer_rom_package(manifiesto: &Path) -> Resultado<crate::rom_migration::RomPackage> {
     let texto = std::fs::read_to_string(manifiesto)
         .map_err(|e| ErrorPc::Io(format!("no se pudo leer {}: {e}", manifiesto.display())))?;
@@ -739,7 +739,7 @@ pub fn leer_rom_package(manifiesto: &Path) -> Resultado<crate::rom_migration::Ro
 // migrate_to_un1ca.sh: inventory, backup, restore and verification
 // ========================================================================= //
 
-/// El inventario del móvil (lo que guardaba `migrate_to_un1ca.sh`).
+/// The mobile inventory (what `migrate_to_un1ca.sh` kept).
 pub fn inventario(movil: &mut dyn Movil) -> Value {
     let mut mods: Vec<Value> = Vec::new();
     for m in movil.listar("/data/adb/modules") {
@@ -967,7 +967,7 @@ mod tests {
         let b64 = "ZGF0b3MtcGFydGljaW9u";
         // MEASURED (2026-12-01): the fake mobile wins by PREFIX and wins the
         // PRIMERA regla: la del `dd` se comía también el comando del
-        // `sha256sum` ⇒ la copia se bloqueaba ("la partición cambió") sin
+        // `sha256sum` ⇒ copy would hang ("partition changed") without
         // motivo.  Ahora la regla del hash va ANTES que la del `dd`.
         let hash = crate::rom_migration::sha256_hex(b"datos-particion");
         let mut m = MovilFalso::nuevo()
@@ -991,8 +991,8 @@ mod tests {
         // The mobile returns a hash that is NOT that of the local copy.
         //
         // MEASURED (2026-12-01): la regla del `sha256sum` tiene que ir ANTES
-        // que la del `dd` (el móvil falso casa por prefijo y gana la
-        // primera): si no, el `dd` respondía al comando del hash.
+        // than that of `dd` (the fake mobile matches by prefix and wins the
+        // first): if not, the `dd` responded to the hash command.
         let mut m = MovilFalso::nuevo()
             .responde(
                 "dd if=/dev/block/by-name/sec_efs bs=1M",

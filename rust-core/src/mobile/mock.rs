@@ -1,7 +1,7 @@
 //! Sistema de mentira para los tests de `movil`.
 //!
 //! Implementa el trait [`crate::self_repair::Sistema`] **completo**:
-//! sin disco, sin `/proc`, sin red y sin reloj real.  Todo lo que el
+//! no disk, no `/proc`, no network and no real clock.  Everything that the
 //! native mobile query code goes through here, so the tests
 //! They measure **logic** and not the environment.
 //!

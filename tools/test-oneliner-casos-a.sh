@@ -8,7 +8,7 @@
 # architecture and lack of curl/wget.
 # A5-A11 interface: --help, unknown option and trimming
 #            --reintentos y --timeout (valores imposibles, 0, 999, 1).
-#   A12-A17  el root: pedir root, la escalada por `su -c` y las preguntas
+# A12-A17 root: asking for root, escalation by `su -c` and questions
 #            sobre rutas de root (existe/ejecutable/r).
 # A18-A21 the THREE layers of release resolution (stable URL, manifest
 # latest.json and releases API) and death without a network.
@@ -48,7 +48,7 @@ caso_a_01_anuncia_el_entorno() {
 }
 
 # --- A2) with simulated Termux the mobile is detected ----------------------------
-# Qué prueba: que con /data/data/com.termux y `uname -o`=Android el
+# What proof: that with /data/data/com.termux and `uname -o`=Android the
 # installer detects the mobile (and not a PC).
 # Why it matters: Detection decides the root message and prefix.
 caso_a_02_detecta_el_movil_con_termux() {
@@ -61,7 +61,7 @@ caso_a_02_detecta_el_movil_con_termux() {
 }
 
 # --- A3) arquitectura desconocida: avisa ------------------------------------
-# Qué prueba: que si `uname -m` no devuelve una arquitectura conocida, lo dice
+# What proof: that if `uname -m` doesn't return a known architecture, it says so
 #   en vez de seguir como si fuera arm64.
 # Why it matters: on a 32-bit ARM the binary doesn't boot; the notice is
 # the difference between "it doesn't work" and "I know what happens."
@@ -96,7 +96,7 @@ caso_a_04_avisa_sin_curl_ni_wget() {
 }
 
 # --- A5) --help exits with 0 and prints the usage ---------------------------------
-# Qué prueba: que `--help` enseña el uso y sale con código 0.
+# What proof: that `--help` teaches the usage and exits with code 0.
 # Why it matters: It is the first thing a doubting user hits; if it returns
 # error, it seems that the one-liner is broken.
 caso_a_05_help_sale_con_cero() {
@@ -246,9 +246,9 @@ caso_a_14_con_root_no_pide_root() {
 }
 
 # --- A15) la escalada detecta `su -c` --------------------------------------
-# Qué prueba: que como usuario normal con `su` disponible, el instalador
+# What proof: that as a normal user with `su` available, the installer
 # climb and say by what route.
-# Por qué importa: en Magisk moderno la vía es `su -c`; sin detectarla el
+# Why it matters: in modern Magisk the path is `su -c`; without detecting it
 # mobile is left uninstalled.
 caso_a_15_escalada_por_su() {
   preparar_lab
@@ -263,7 +263,7 @@ caso_a_15_escalada_por_su() {
 # --- A16) questions about the root prefix are asked with root ----------
 # What proof: that a root 0600 file inside the prefix is ​​seen (its
 # size is read), that is, the questions are at the root level.
-# Por qué importa: el bug medido en el móvil: el `wc -c <` como usuario
+# Why it matters: the bug measured on mobile: the `wc -c <` as a user
 # Normally it gave "Permission denied" and the size came out empty.
 caso_a_16_preguntas_en_ambito_de_root() {
   preparar_lab
@@ -306,7 +306,7 @@ caso_a_18_resuelve_por_la_url_estable() {
 }
 
 # --- A19) si la URL estable falla, cae al manifiesto latest.json -------------
-# Qué prueba: que la segunda capa (el asset `latest.json`) se usa cuando la
+# What proof: that the second layer (the `latest.json` asset) is used when the
 #   URL estable no está.
 # Why it matters: The release may not have the asset yet.
 caso_a_19_cae_al_manifiesto() {
@@ -374,7 +374,7 @@ caso_a_23_reintentos_acotados() {
 # --- A24) the .sha256 is checked BY VALUE ----------------------------------
 # What proof: that the bundle is verified by comparing the HASH, not the path it
 # bring the CI file.
-# Por qué importa: el `.sha256` del CI lleva la ruta del job ⇒ comparar la
+# Why it matters: the `.sha256` of the CI carries the job path ⇒ compare the
 #   ruta nunca cuadraba y no se publicaba ninguna release.
 caso_a_24_sha256_verificado_por_valor() {
   preparar_lab
@@ -383,7 +383,7 @@ caso_a_24_sha256_verificado_por_valor() {
 }
 
 # --- A25) a .sha256 with the CI path also works ---------------------
-# Qué prueba: que el `.sha256` con la ruta `dist/megadaemon-movil.tar.gz`
+# What proof: that the `.sha256` with the path `dist/megadaemon-movil.tar.gz`
 # (the one that generates the CI) verifies the same.
 # Why it matters: This is EXACTLY the format our CI publishes.
 caso_a_25_sha256_con_ruta_del_ci() {
@@ -407,7 +407,7 @@ caso_a_26_sha256_distinto_aborta() {
 }
 
 # --- A27) if the .sha256 is not in the release, warn and continue ---------------
-# Qué prueba: que un release sin `.sha256` no bloquea la instalación (con
+# What proof: that a release without `.sha256` does not block the installation (with
 #   aviso).
 # Why it matters: the CI can publish the bundle before its hash; better
 # install with notice that leaving the mobile without daemon.
@@ -420,9 +420,9 @@ caso_a_27_sha256_ausente_ava_y_sigue() {
 }
 
 # --- A28) an EMPTY .sha256 aborts (nothing can be verified) -------------
-# Qué prueba: que un `.sha256` descargado pero vacío hace abortar, en vez de
+# What proof: that a downloaded but empty `.sha256` causes an abort, instead of
 # be treated as "not available" (and over-verified).
-# Por qué importa: MEASURED (2026-11-27) por este banco: el `&& [ -s "$SHA" ]`
+# Why it matters: MEASURED (2026-11-27) by this bank: the `&& [ -s "$SHA" ]`
 # converted an empty hash to "still unverified", which is just what
 #   quiere un atacante.
 caso_a_28_sha256_vacio_aborta() {
@@ -435,7 +435,7 @@ caso_a_28_sha256_vacio_aborta() {
 }
 
 # --- A29) without sha256sum the hash is calculated by the daemon ------------------------
-# Qué prueba: que sin `sha256sum` en el PATH (el shell de Android no lo
+# What proof: that without `sha256sum` in the PATH (the Android shell does not
 # fetch) the hash is calculated by the daemon and the verification still works.
 # Why it matters: Without this path, on the real mobile the verification is
 #   saltaría siempre.
@@ -506,7 +506,7 @@ caso_a_33_binario_no_ejecutable_aborta() {
 }
 
 # --- A34) the installation is ATOMIC (.new + mv) -----------------------------
-# Qué prueba: que el binario se copia a `.new` y se renombra encima (nunca
+# What proof: that the binary is copied to `.new` and renamed over it (never
 # the one currently running is overwritten).
 # Why it matters: if the phone falls asleep mid-copy, the binary
 # It is truncated and the mobile is left without a daemon.
@@ -519,7 +519,7 @@ caso_a_34_instalacion_atomica() {
 }
 
 # --- A35) leave the backup of the previous binary -----------------------------
-# Qué prueba: que con un binario ya instalado se guarda un `.prev` (de ahí
+# What proof: that with a binary already installed a `.prev` is saved (hence
 #   sale el rollback).
 # Why it matters: Without backup, rollback has nothing to come back from.
 caso_a_35_deja_el_respaldo() {
@@ -532,7 +532,7 @@ caso_a_35_deja_el_respaldo() {
 }
 
 # --- A36) al terminar no quedan restos --------------------------------------
-# Qué prueba: que no quedan `.new` ni directorios `.stage.*` en el prefijo.
+# What proof: that there are no `.new` or `.stage.*` directories left in the prefix.
 # Why it matters: Remains take up space and confuse diagnosis.
 caso_a_36_no_quedan_restos() {
   preparar_lab

@@ -95,7 +95,7 @@ def main():
         if rx_g and not rx_g.search(go_path):
             continue
         filas.append((va, simbolo, fichero, linea, go_path))
-    # Orden estable: por fichero y línea (así se lee como el código).
+    # Stable order: by file and line (this is how it reads like the code).
     filas.sort(key=lambda f: (f[2], f[3], f[1]))
     if a.maximo and len(filas) > a.maximo:
         filas = filas[: a.maximo]

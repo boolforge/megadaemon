@@ -6,7 +6,7 @@
 //! `call` (invocar una) y `doctor` (comprobar la conexión).  Las credenciales
 //! They are **not** in the file: they are read from the environment or from agent files.
 //!
-//! `mdo.sh` es el **one-liner**: descarga el instalador completo (con tres
+//! `mdo.sh` is the **one-liner**: download the full installer (with three
 //! backup URLs), warns if what was executed is not the latest (the
 //! `raw.githubusercontent.com` cachea en CDN) y delega en él.
 //!
@@ -17,11 +17,11 @@
 //!    (`sh "$INSTALADOR" --instalar "$@"`).  El `--diagnostico` **no llegaba
 //! never** to the installer ⇒ the "diagnosis" installed.  Here the mode is
 //! it happens as is.
-//! 2. `mdo.sh` interpolaba el nombre de la tool en el JSON a mano
+//! 2. `mdo.sh` interpolated the tool name into the JSON by hand
 //!    (`"{\"name\":\"$2\"...}"`): un nombre con comillas rompía el JSON (y
 //! it was a JSON injection).  Here the JSON is constructed with
 //!    `serde_json`.
-//! 3. `mdo.sh` comparaba la **versión** por el `size` que devuelve la API de
+//! 3. `mdo.sh` compared the **version** by the `size` returned by the API
 //! Contents (which does not cache) against the local size ⇒ this is how the
 //! "old installer" of the CDN.  That trick is maintained here, but
 //! notify **with the reason**.

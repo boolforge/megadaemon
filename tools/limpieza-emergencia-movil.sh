@@ -9,7 +9,7 @@ SVC=/data/adb/service.d
 CANON="$SVC/99-megadaemon.sh"
 
 argv_de() {
-  # El argv del proceso, elemento a elemento (NUL -> saltos de linea).
+  # The argv of the process, element by element (NUL -> line breaks).
   cat "/proc/$1/cmdline" 2>/dev/null | tr '\000' '\n'
 }
 

@@ -47,7 +47,7 @@ SUBCARPETAS = ("Backups", "Projects", "Binarios", "Docs", "Notas-y-Prompts")
 #   "RE-GO-LEGIBLE"  -> Projects/   (es un proyecto, no un backup)
 #   "actualizaciones" -> Binarios/  (son builds del movil)
 # OJO: la carpeta publica "Swift Backup (fcf724b2...)" NO se mueve: el movil
-# la tiene configurada por id para su backup; moverla rompe ese flujo.
+# You have it configured by id for your backup; moving it breaks that flow.
 MOVIMIENTOS = (
     ("RE-GO-LEGIBLE", "Projects"),
     ("actualizaciones", "Binarios"),
@@ -86,14 +86,14 @@ def token() -> str:
 
 
 def api(tok: str, path: str, method: str = "GET", body: dict | None = None) -> dict:
-    # `path` puede ser una ruta relativa ("files", "files/<id>") o una URL
+    # `path` can be a relative path ("files", "files/<id>") or a URL
     # completa (la usa `listar`): no se le antepone la base dos veces.
     url = path if path.startswith("http") else f"{API}/{path}"
     data = json.dumps(body).encode() if body is not None else None
     cabeceras = {"Authorization": f"Bearer {tok}"}
     if body is not None:
         # MEASURED (2026-11-23): sin `Content-Type: application/json` urllib
-        # manda el cuerpo como `application/x-www-form-urlencoded` y Drive
+        # send the body as `application/x-www-form-urlencoded` and Drive
         # IGNORA el JSON => el PATCH devolvia 200 sin mover nada.
         cabeceras["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, method=method, headers=cabeceras)
@@ -139,7 +139,7 @@ def buscar_carpeta(tok: str, nombre: str, padre: str | None) -> str | None:
 
 def mover(tok: str, file_id: str, destino: str, origenes: list[str]) -> None:
     # MEASURED (2026-11-23): sin `supportsAllDrives` el PATCH devolvia 200
-    # pero NO movia nada (la carpeta esta en una unidad compartida) => el
+    # but it did NOT move anything (the folder is on a shared drive) => the
     # `parents` seguia igual.  Con los parametros de unidad compartida, si.
     body = {"addParents": [destino], "removeParents": origenes}
     api(tok, f"files/{file_id}?supportsAllDrives=true&includeItemsFromAllDrives=true",
@@ -158,7 +158,7 @@ def main() -> int:
     aplicar = "--apply" in sys.argv
     tok = token()
 
-    # 1) La carpeta raíz "MegaDaemon" (en la raíz de Drive).
+    # 1) The root folder "MegaDaemon" (in the root of Drive).
     raiz = buscar_carpeta(tok, RAIZ_NOMBRE, None)
     if raiz is None:
         if not aplicar:
@@ -169,7 +169,7 @@ def main() -> int:
     else:
         print(f"[=] la carpeta raiz '{RAIZ_NOMBRE}' ya existe ({raiz})")
 
-    # 2) Las subcarpetas de la estructura (las que falten, se crean).
+    # 2) The subfolders of the structure (those that are missing are created).
     subs = {}
     for s_ in SUBCARPETAS:
         sid = buscar_carpeta(tok, s_, raiz)
@@ -212,7 +212,7 @@ def main() -> int:
             print(f"[.] {nombre} -> {RAIZ_NOMBRE}/{destino}")
         movidos += 1
 
-    # 4) El indice: que hay y donde (para no perderse otra vez).
+    # 4) The index: what is there and where (so as not to get lost again).
     if aplicar:
         lineas = [
             "# MegaDaemon en Drive",
@@ -235,11 +235,11 @@ def main() -> int:
         ]
         txt = "\n".join(lineas)
         # Escritura ATOMICA via la API (subida + borrado del anterior): Drive
-        # no tiene "update" de contenido, asi que se sube el nuevo y se
-        # mueve el viejo a la papelera (NO se borra de raiz).
+        # It does not have an "update" content, so the new one is uploaded and
+        # Move the old one to the trash (it is NOT deleted from the root).
         try:
             # MEASURED: con `uploadType=media` el cuerpo ES el contenido: si se
-            # mandan los metadatos, el fichero queda con 0 bytes.  Por eso
+            # send the metadata, the file is left with 0 bytes.  That's why
             # aqui se usa `multipart` (metadatos + contenido en un cuerpo).
             bnd = "md-drive-index-7f3a"
             meta = json.dumps({"name": INDICE, "mimeType": "text/markdown",

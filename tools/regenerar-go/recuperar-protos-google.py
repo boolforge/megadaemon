@@ -162,7 +162,7 @@ def _campos(buf: bytes, off: int) -> List[Tuple[int, int, bytes]]:
         esp = ESPECIFICACION.get(num)
         if esp is None or wt != esp[0]:
             break
-        # el formato Google NO mantiene el orden ascendente (la ruta va en
+        # The Google format does NOT maintain ascending order (the path goes in
         # el campo 3 y el paquete en el 2), asi que aqui NO se corta por eso.
         if wt == 0:
             v, k = leer_varint(buf, j)
@@ -315,10 +315,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             n += 1
 
     if args.nombres:
-        # modo "por nombre": para cada .proto que falta, se busca su texto en
-        # el binario y se reconstruye el descriptor desde ahi.  Hace falta
-        # porque el detector del extractor (0x0A + longitud + nombre) NO
-        # ve los descriptores en formato Google (van en el campo 3).
+        # "by name" mode: for each missing .proto, its text is searched in
+        # the binary and the descriptor is reconstructed from there.  It is necessary
+        # because extractor listener (0x0A + length + name) NOT
+        # See the descriptors in Google format (they go in field 3).
         with open(args.nombres, encoding="utf-8") as fh:
             pedidos = [l.strip() for l in fh if l.strip()]
         for base in pedidos:
@@ -329,7 +329,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 if i < 0:
                     break
                 pos = i + 1
-                # el valor empieza tras la longitud (varint) y el tag
+                # the value starts after the length (varint) and the tag
                 ln = i - 1
                 while ln >= 0 and (datos[ln] & 0x80):
                     ln -= 1

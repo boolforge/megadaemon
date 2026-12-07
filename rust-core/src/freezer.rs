@@ -22,14 +22,14 @@ pub struct MemoryLock {
 }
 
 /// Roots allowed to write.  The daemon runs as root on the mobile:
-/// sin esta restricción, `/api/memory_freeze` (que NO tiene autenticación)
+/// without this restriction, `/api/memory_freeze` (which has NO authentication)
 /// permitía escribir en CUALQUIER ruta del sistema.
 /// Specific files allowed (the VLA SHM lives outside the roots).
 pub const SANDBOX_FILES: &[&str] = &["/data/user/0/com.agy/files/snatcher_vla_shm.bin"];
 
 pub const SANDBOX_ROOTS: &[&str] = &[
     "/data/user/0/com.agy/files/megadaemon",
-    // MEASURED (2026-11-23): el daemon ahora vive en `/data/adb/megadaemon`
+    // MEASURED (2026-11-23): daemon now lives in `/data/adb/megadaemon`
     // (persistent state).  Without this root, the memory freezer
     // It blocked the daemon's own writes to its state dir.
     "/data/adb/megadaemon",

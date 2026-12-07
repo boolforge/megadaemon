@@ -1,8 +1,8 @@
-//! `mobile::repair_environment` — los **ESLABONES** del entorno en el MÓVIL.
+//! `mobile::repair_environment` — the **LINKS** of the environment on MOBILE.
 //!
 //! POR QUÉ EXISTE
 //! ---------------
-//! El daemon del móvil vive en `/data/adb/megadaemon` (prefijo **persistente**;
+//! The mobile daemon lives in `/data/adb/megadaemon` (prefix **persistent**;
 //! `/data/local/tmp` es VOLÁTIL y desaparece al reiniciar).  Para que el
 //! stack lift requires **four things**, and each one breaks on its own
 //! cuenta:
@@ -12,7 +12,7 @@
 //! | `prefijo`  | el directorio persistente de la instalación     |
 //! | `binario`  | el `megadaemon-core` en servicio y ejecutable   |
 //! | `linker`   | el linker de Android (ARM64)                    |
-//! | `service.d`| los scripts de arranque (supervisor y keeper)   |
+//! | `service.d`| the startup scripts (supervisor and keeper) |
 //!
 //! QUÉ ES Y QUÉ NO ES
 //! ------------------

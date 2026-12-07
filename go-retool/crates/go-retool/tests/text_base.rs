@@ -10,12 +10,12 @@
 //! 1. `pcHeader.textStart` vale **0** en una biblioteca compartida: el
 //! linker cannot know the final VA of the text.
 //! 2. La base de texto REAL es **0x4d0f0b0** = `moduledata.text`, que se
-//!    lee de la seccion `.go.module` del propio binario.
+//! reads from the `.go.module` section of the binary itself.
 //! 3. The estimate by sections (smaller ".text*" address) gives
 //!    **0x4d06cb8** = `.text.hot`, una seccion de **TAMANO 0** => **error de
 //! 0x83F8 bytes** in ALL exported addresses.
 //! 4. REAL ERROR THAT OCCURRED: with 0x4d06cb8, the pseudocode of
-//!    `defaultAdminSettingsPathForOS` salia con los nombres de las
+//! `defaultAdminSettingsPathForOS` came out with the names of the
 //!    herramientas ("send_message", "manage_inbox", ...) porque el
 //! disassembly pointed 0x83F8 bytes before the correct function.
 //! With the real basis, that function references "/etc/antigravity/
@@ -28,9 +28,9 @@
 //!    `base+sentinel == moduledata.maxpc`.
 //!
 //! LO QUE NO SE AFIRMA (NO VERIFICADO):
-//! * `unstrip` (Rust) parsea el binario pero con otro layout: por eso hace
+//! * `unstrip` (Rust) parses the binary but with a different layout: that's why it does
 //! It lacks its own parser.
-//! * La herramienta de referencia `redress` **NO** soporta este binario
+//! * The `redress` reference tool **NOT** supports this binary
 //!   ("no goversion found").
 
 use go_retool::container::{scan_container, text_base_hint, SectionInfo};

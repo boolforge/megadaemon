@@ -5,7 +5,7 @@
 //! instances of the swarm exist, how to locate them, and what they can do.
 //!
 //! Fuentes, en este orden de precedencia:
-//!   1. `MEGADAEMON_PEERS`: JSON en línea (`[{...}]`) o ruta a un fichero.
+//! 1. `MEGADAEMON_PEERS`: Inline JSON (`[{...}]`) or path to a file.
 //!   2. `<MEGADAEMON_STATE_DIR>/peers.json`: fichero con `{"peers":[...]}`
 //!      o un array pelado.
 //! 3. The instance itself, always present and always the first.
@@ -14,13 +14,13 @@
 //!   { "id": "...", "url": "http://host:puerto",
 //!     "api_key_alias": "...", "capabilities": ["..."], "last_seen": "..." }
 //!
-//! `api_key_alias` es un ALIAS, nunca la clave: las claves no salen de la
+//! `api_key_alias` is an ALIAS, never the key: keys do not leave the
 //! instance that owns them. To talk to a peer you need their password,
 //! que se resuelve en la instancia local (ver `peer_key`).
 //!
-//! `last_seen` es la marca de tiempo ISO-8601 UTC del último sondeo TCP
+//! `last_seen` is the ISO-8601 UTC timestamp of the last TCP probe
 //! successfully against the pair. A pair that does not answer keeps the mark
-//! anterior y aparece como `reachable: false` en la instantánea, que es
+//! above and appears as `reachable: false` in the snapshot, which is
 //! How to distinguish "fallen" from "never seen."
 
 use serde::{Deserialize, Serialize};
@@ -31,7 +31,7 @@ use std::net::{TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-/// Un par del enjambre. Los cinco campos públicos son el contrato; `role`
+/// A couple of the swarm. The five public fields are the contract; `role`
 /// es interno y no se serializa hacia fuera.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Peer {
@@ -168,7 +168,7 @@ pub fn host_port(url: &str) -> Option<(String, u16)> {
     }
 }
 
-/// Sondeo real contra el par: `GET <url>/health` y exigir una respuesta
+/// Actual poll against peer: `GET <url>/health` and demand a response
 /// HTTP válida con `"status":"ok"`.
 ///
 /// It is NOT valid with a TCP connect: in sandboxes with exit proxy the

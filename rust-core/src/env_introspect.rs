@@ -27,21 +27,21 @@
 //! }
 //! ```
 //!
-//! Y cuando algo **no existe**, NO se inventa: `available:false` + `reason` con
+//! And when something **does not exist**, it is NOT invented: `available:false` + `reason` with
 //! the exact reason (path not found, no permission, binary not deployed...).
 //!
 //! ## Acciones
 //!
 //! | action | qué responde |
 //! |---|---|
-//! | `partitions` | qué particiones hay de verdad (`/dev/block/by-name`), con tamaño real y sha256 opcional |
+//! | `partitions` | what partitions are there really (`/dev/block/by-name`), with actual size and optional sha256 |
 //! | `dev` | qué nodos hay en `/dev` (filtro), con modo/uid/gid |
 //! | `binaries` | **qué binarios existen** con ese nombre y en qué rutas (sha256 incluido) |
 //! | `app` | de una app: ¿instalada?, apk, versión, uid, libs nativas |
 //! | `ram` | RAM/carga/uptime del dispositivo |
-//! | `path` | inspección de una ruta concreta (tipo, modo, tamaño, sha256, destino del symlink) |
+//! | `path` | inspection of a specific route (type, mode, size, sha256, symlink destination) |
 //! | `prop` | `getprop` filtrado |
-//! | `processes` | procesos del móvil que casen con un filtro |
+//! | `processes` | mobile processes that match a filter |
 //! | `help` | lista de acciones y ejemplos |
 //!
 //! Everything is **read-only**: it doesn't write anything, it doesn't reset anything.
@@ -152,7 +152,7 @@ fn wants_sha(args: &Value) -> bool {
     args.get("sha").and_then(|v| v.as_bool()).unwrap_or(false)
 }
 
-/// `ls -la` de una ruta → (existe, modo, owner, tamaño, target).
+/// `ls -la` of a route → (exists, mode, owner, size, target).
 fn stat_path(path: &str) -> Option<(String, String, u64, String)> {
     let out = ro(
         &format!("ls -ld {} 2>/dev/null", crate::android::sh_quote(path)),
@@ -194,7 +194,7 @@ fn sha_of(path: &str) -> Option<String> {
     }
 }
 
-/// Parsea la salida de `ls /dev/block/by-name` + `readlink` + tamaño.
+/// Parse the output of `ls /dev/block/by-name` + `readlink` + size.
 pub fn parse_partitions(list_out: &str, readlink_out: &str, sizes_out: &str) -> Value {
     let mut items = vec![];
     let mut real: Vec<(String, String)> = vec![];

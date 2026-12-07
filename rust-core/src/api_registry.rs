@@ -215,8 +215,8 @@ pub fn canonica_de(ruta: &str) -> Option<&'static str> {
 /// MEASURED (2026-12-04, the boss): "the api is a chaos, unify both apis
 /// at once and use only one". With the class table, 60 routes of
 /// CAPACITY (the RE, the device, the synchronization, Antigravity) is
-/// quedaban fuera de `/api/v2/` y el cliente tenia que aprenderse 60 caminos
-/// distintos.  Ahora **todo** vive bajo `/api/v2/`: una capacidad se sirve
+/// They were outside `/api/v2/` and the client had to learn 60 ways
+/// different.  Now **everything** lives under `/api/v2/`: one capability is served
 /// por `/api/v2/<su nombre>` y la ruta vieja queda como alias que dice cual
 /// It is the canonical one.  The PROTOCOL ones do not move: they are spoken by clients
 /// external (the probe, the session change, the chat compatible with OpenAI).
@@ -231,7 +231,7 @@ pub fn canonica_de_todas(ruta: &str) -> Option<String> {
 /// The v1 route that serves a CANONICAL path the v2 dispatcher does not
 /// know: a capability (the tool API), which now answers under `/api/v2/`.
 ///
-/// Devuelve `None` si la ruta ya la sirve v2 (entonces no se toca) o si no
+/// Returns `None` if the route is already served by v2 (so it is not touched) or otherwise
 /// It is a capability (a protocol stays where it is).
 pub fn v1_de_canonica(path: &str) -> Option<String> {
     if crate::webui::es_ruta_v2(path) {

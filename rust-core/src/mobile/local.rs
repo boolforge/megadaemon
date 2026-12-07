@@ -1,4 +1,4 @@
-//! `mobile::local` — el INVENTARIO local del móvil: la "foto" de un árbol.
+//! `mobile::local` — the mobile's local INVENTORY: the "photo" of a tree.
 //!
 //! POR QUÉ EXISTE
 //! ---------------
@@ -10,12 +10,12 @@
 //!
 //! LA REGLA DE ORO (la misma que en `mobile::supervisor`)
 //! ------------------------------------------------------
-//! **Cero `Command::new`**: este módulo sólo *mira*.  Escribir es cosa de
+//! **Zero `Command::new`**: This module only *looks*.  Writing is a matter of
 //! [`crate::mobile::restaurar`] y [`crate::mobile::repair_environment`].
 //!
 //! WHY THE ORDER IS PART OF THE CONTRACT
 //! --------------------------------------
-//! La foto es un [`BTreeMap`] (no un `HashMap`): dos fotos del mismo árbol
+//! The photo is a [`BTreeMap`] (not a `HashMap`): two photos of the same tree
 //! They have to be **identical byte by byte** ⇒ so they are comparable between
 //! executions and between mobiles (the inventory hash serves as a "fingerprint"
 //! installation").
@@ -51,7 +51,7 @@ pub type Foto = BTreeMap<String, Entrada>;
 /// Take a photo of a file tree.
 ///
 /// Files that cannot be read are **skipped** (they do not drop the
-/// inventario): un `EACCES` en un fichero no significa que el resto esté mal.
+/// inventory): an `EACCES` in a file does not mean that the rest is wrong.
 /// Empty files **are** listed (with their empty sha).
 pub fn foto(raiz: &Path) -> Foto {
     let mut ficheros: Vec<PathBuf> = Vec::new();
@@ -87,13 +87,13 @@ pub fn shas(foto: &Foto) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// El SHA-256 de un fichero (`None` si no se puede leer).
+/// The SHA-256 of a file (`None` if it cannot be read).
 pub fn sha256_de(ruta: &Path) -> Option<String> {
     let datos = std::fs::read(ruta).ok()?;
     Some(sha256_hex(&datos))
 }
 
-/// El modo de un fichero (`0o7777`); `0` si no se puede leer.
+/// The mode of a file (`0o7777`); `0` if it cannot be read.
 #[cfg(unix)]
 pub fn modo_de(ruta: &Path) -> u32 {
     use std::os::unix::fs::PermissionsExt;
@@ -102,7 +102,7 @@ pub fn modo_de(ruta: &Path) -> u32 {
         .unwrap_or(0)
 }
 
-/// El modo de un fichero (`0o7777`); `0` si no se puede leer.
+/// The mode of a file (`0o7777`); `0` if it cannot be read.
 #[cfg(not(unix))]
 pub fn modo_de(_ruta: &Path) -> u32 {
     0

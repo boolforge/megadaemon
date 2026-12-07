@@ -1,6 +1,6 @@
 //! PLUGIN_DATA persistente **por identidad** (patrón 9 de
 //! `docs/DISENO_PATRONES_CLI_RUST.md`, medido en el CLI de Rust de Devin
-//! Desktop: `PLUGIN_DATA` sobrevive a las actualizaciones porque la ruta
+//! Desktop: `PLUGIN_DATA` survives updates because path
 //! depends on the IDENTITY of the plugin, not its version; and the globs
 //! validan **sin** `..`, `#` ni `@` para que no se puedan convertir en un
 //! path traversal).
@@ -21,7 +21,7 @@ use serde_json::{json, Value};
 
 /// Identidad válida de un plugin.
 ///
-/// Medido en el producto de referencia: la ruta de `PLUGIN_DATA` se deriva
+/// Measured on the reference product: `PLUGIN_DATA` path is derived
 /// of the identity, so the identity CANNOT have separators or
 /// `..` (si los llevara, la "persistencia por identidad" sería un
 /// path traversal).  Aquí el alfabeto es ASCII en minúsculas, dígitos, `.`,
@@ -107,7 +107,7 @@ pub fn dir_datos(base: &Path, identidad: &str) -> Result<PathBuf, String> {
 /// Raíz de `PLUGIN_DATA` de este nodo.
 ///
 /// MEASURED (2026-11-28): `cockpit_server::state_dir()` devuelve `String` (no
-/// `PathBuf`), así que hay que convertirla explícitamente antes de encadenar
+/// `PathBuf`), so you have to convert it explicitly before chaining
 /// el `join`.
 pub fn raiz() -> PathBuf {
     PathBuf::from(crate::cockpit_server::state_dir()).join("plugins")

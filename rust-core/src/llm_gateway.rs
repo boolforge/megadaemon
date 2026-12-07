@@ -3,7 +3,7 @@
 //!
 //! IDEA (decided by user, 2026-11-22)
 //! ----------------------------------------------------
-//! * El cliente (Antigravity u otro) habla con **un** modelo: `megadaemon`.
+//! * The client (Antigravity or other) talks to **a** model: `megadaemon`.
 //! * **MegaDaemon enruta**: elige proveedor, hace fallback real y devuelve
 //! the response with traceability (which supplier served, if there was
 //!   fallback, latencia, tokens).
@@ -18,7 +18,7 @@
 //!   habilitados → SEERE local) con **fallback real** y presupuesto.
 //! * What was missing was the **HTTP wrapper** in OpenAI format, so that
 //! any client (the Antigravity GUI among others) can point to
-//!   `http://127.0.0.1:9090/v1/chat/completions` y hablar con **toda** la
+//! `http://127.0.0.1:9090/v1/chat/completions` and talk to **all** the
 //! fleet (models + tools) instead of with a loose supplier.
 //!
 //! MEASURED 2026-11-22 (móvil S21 Ultra, build v13.1):
@@ -32,7 +32,7 @@
 //!
 //! v16 —endurecimiento (AUDIT_LLM_V16)
 //! ------------------------------------
-//! * La respuesta tiene **EXACTAMENTE** la forma OpenAI (`id`, `object`,
+//! * The response has **EXACTLY** the form OpenAI (`id`, `object`,
 //!   `created`, `model`, `choices`, `usage`).  La trazabilidad de MegaDaemon
 //!   va en `"megadaemon"` **sólo si el cliente la pide**
 //!   (`"include_trace": true`), y el razonamiento **sólo** si pide
@@ -42,7 +42,7 @@
 //! * `model: "megadaemon"` ⇒ routing COMPLETO: **no** se llama a un
 //! specific provider, the default model of the vault is used and its
 //!   cascada.
-//! * Todo el enrutado es **inyectable** (`chat_completions_with`) para que
+//! * All routing is **injectable** (`chat_completions_with`) so that
 //! the suite is deterministic and **networkless**.
 
 use serde_json::{json, Value};
@@ -631,7 +631,7 @@ pub fn chat_completions_with(
     // MEASURED (2026-11-27): el proveedor reporta tokens de entrada y de salida
     // por separado (`res.prompt_tokens`/`res.completion_tokens`); `tokens_used`
     // is the exit counter of LOCAL roads (SEERE), where
-    // `completion_tokens` viene a 0 porque no hay `usage` del proveedor.
+    // `completion_tokens` is set to 0 because there is no provider `usage`.
     // That is why whichever of the two is used: 0 = "does not say" (it is not
     // invent a number), but if there is real data, the real one is used.
     let completion_tokens = if res.completion_tokens > 0 {
@@ -666,7 +666,7 @@ pub fn chat_completions_with(
     // They were returned as text and the client painted them instead of executing them.
     //
     // MEASURED (2026-11-27): If the provider CUT OFF the response (for
-    // `max_tokens` o por filtro), el motivo REAL seAnnuncia como "stop" =>
+    // `max_tokens` or by filter), the REAL reason is announced as "stop" =>
     // the client (Antigravity) saw a response finished normally
     // when the end of the sentence was missing.  Now send the reason for the
     // supplier; If you don't say it, you fall into tool calls.
@@ -708,7 +708,7 @@ pub fn chat_completions_with(
             "index": 0,
             "message": message,
             // MEASURED (2026-11-27): the REAL reason for the ending (not "stop" to
-            // pelo): si el proveedor cortó por `max_tokens`, el cliente lo
+            // hair): if the provider cut for `max_tokens`, the client
             // look at the answer instead of believing it ended well.
             "finish_reason": finish_reason,
         }],
@@ -733,7 +733,7 @@ pub fn chat_completions_with(
             "fallback_used": res.fallback_used,
             "tokens_used": res.tokens_used,
             // v16: quién respondió y a quién se saltó (retirado, cuota en
-            // pausa, sin credencial).  Sin esto el `fallback_used` no
+            // pause, no credential).  Without this the `fallback_used` will not
             // It explained NOTHING of what happened.
             "provider_trace": res.provider_trace,
             // v16: quota status travels INSIDE the response.
@@ -747,7 +747,7 @@ pub fn chat_completions_with(
     Ok(out)
 }
 
-/// La misma respuesta de [`chat_completions_with`] pero con la
+/// The same answer from [`chat_completions_with`] but with the
 /// **trazabilidad del modelo** escrita (`requested_model`/`real_model`/
 /// `substituted`).
 pub fn chat_completions_con_traza(body: &Value) -> Result<Value, GatewayError> {
@@ -771,16 +771,16 @@ pub fn chat_completions_con_traza(body: &Value) -> Result<Value, GatewayError> {
 // GEMINI / BYOM: the language spoken by the Antigravity language server
 // =========================================================================
 //
-// MEASURED 2026-11-22 (Samsung del usuario, binario `liblanguage_server.so`
+// MEASURED 2026-11-22 (Samsung from user, binary `liblanguage_server.so`
 // de 181.358.800 B, strings del binario):
 //
 //   * `google3/third_party/jetski/models/model_config/model_config.WithAllowBYOM`
-//     ⇒ el "Bring Your Own Model" es el camino de los modelos personalizados.
+// ⇒ "Bring Your Own Model" is the way of personalized models.
 //   * `google3/third_party/golang/google_golang_org/genai/v/v0/google/genai/genai.Models.generateContent`
 //     ⇒ el language server habla el **protocolo Gemini** (`genai` SDK de Google),
 //       NO el de OpenAI.
 //   * `/v1internal:generateContent` y `/v1internal:streamGenerateContent`
-//     ⇒ las rutas concretas que usa el proveedor `API_PROVIDER_GOOGLE_EVERGREEN`
+// ⇒ the specific routes used by the provider `API_PROVIDER_GOOGLE_EVERGREEN`
 // (the one that the GUI assigns to custom models).
 //   * La GUI construye el modelo así (`main.js`, 9.902.890 B):
 //     `{modelId: GOOGLE_GEMINI_INTERNAL_BYOM (=326),
@@ -819,7 +819,7 @@ pub struct GeminiRoute {
 /// Normalizes a Gemini path to canonical form (with two dots).
 ///
 /// MEASURED (2026-11-24, S21 Ultra): Antigravity language server asks
-/// las rutas Gemini **con barra** (`/v1internal/generateContent`) y nuestro
+/// the Gemini routes **with slash** (`/v1internal/generateContent`) and our
 /// shim only recognized the shape with two dots ⇒ returned
 /// `404 {"error":"the shim does not serve the path /v1internal/"}` ⇒ el LS se
 /// gave up and the core exited with **exit 135**.
@@ -887,12 +887,12 @@ pub struct GeminiPrompt {
     ///
     /// MEASURED (2026-11-26, mobile): so the agent can CONTINUE
     /// after running a tool you have to call it back
-    /// (`assistant.tool_calls`) y el resultado (`role:"tool"`), no sólo el
+    /// (`assistant.tool_calls`) and the result (`role:"tool"`), not just the
     /// texto.
     pub mensajes: Vec<Value>,
     /// ORIGINAL size of the prompt (before cropping).
     pub bytes_prompt: usize,
-    /// ¿Se recortó el prompt por [`MAX_PROMPT_CHARS`]?
+    /// Was the prompt trimmed by [`MAX_PROMPT_CHARS`]?
     pub truncado: bool,
 }
 
@@ -926,7 +926,7 @@ pub fn max_output_tokens() -> u32 {
 // ==================================================================
 //
 // MEASURED (2026-11-26, mobile): REAL capture of language server traffic
-// (`tcpdump -i lo -w` sobre el puerto 9090 del daemon):
+// (`tcpdump -i lo -w` on daemon port 9090):
 //
 // ```text
 // POST /mda/<token>/v1internal:streamGenerateContent?alt=sse HTTP/1.1
@@ -958,7 +958,7 @@ pub fn max_output_tokens() -> u32 {
 // }
 // ```
 //
-// ⇒ el LS **NO** envía el `GenerateContentRequest` pelado: lo envía
+// ⇒ LS **NOT** sends the bare `GenerateContentRequest`: sends it
 // ENVUELTO en `request`.  Antes el gateway leía `contents` en la raíz, no
 // lo encontraba y devolvía 502:
 //
@@ -969,7 +969,7 @@ pub fn max_output_tokens() -> u32 {
 
 /// ¿El cuerpo es el ENVOLTORIO v1internal (`GenerateContentRequest`)?
 ///
-/// MEASURED (2026-11-26, móvil): el LS manda `{"project":…,"request":{…}}`.
+/// MEASURED (2026-11-26, mobile): LS sends `{"project":…,"request":{…}}`.
 pub fn es_envoltorio_v1internal(body: &Value) -> bool {
     body.get("request").map(|r| r.is_object()).unwrap_or(false)
 }
@@ -987,7 +987,7 @@ pub fn cuerpo_gemini(body: &Value) -> &Value {
 
 /// The model requested by the BODY (the LS does not put it on the route).
 ///
-/// MEASURED (2026-11-26, móvil): con `/v1internal:streamGenerateContent` la
+/// MEASURED (2026-11-26, mobile): with `/v1internal:streamGenerateContent` the
 /// ruta no nombra ningún modelo; el modelo va en `model` (envoltorio) o en
 /// `request.model` (el interior).
 pub fn modelo_del_cuerpo(body: &Value) -> Option<String> {
@@ -1002,7 +1002,7 @@ pub fn modelo_del_cuerpo(body: &Value) -> Option<String> {
 /// The Gemini response with ONLY the proto fields.
 ///
 /// MEASURED (2026-11-26): Go protojson **fails** before a field
-/// desconocido ("unknown field") ⇒ nuestro bloque `megadaemon` (la
+/// unknown ("unknown field") ⇒ our `megadaemon` block (the
 /// trazabilidad propia) NO puede viajar dentro de `response`.
 pub fn gemini_solo_proto(v: &Value) -> Value {
     let mut out = json!({});
@@ -1019,10 +1019,10 @@ pub fn gemini_solo_proto(v: &Value) -> Value {
     out
 }
 
-/// Envuelve la respuesta Gemini en el `GenerateContentResponse` de v1internal.
+/// Wraps the Gemini response in v1internal's `GenerateContentResponse`.
 ///
 /// MEASURED (2026-11-26, mobile): without this envelope the LS does not find any
-/// `candidate` ⇒ el chat se queda vacío aunque el proveedor haya contestado.
+/// `candidate` ⇒ the chat remains empty even if the provider has answered.
 pub fn envolver_v1internal(gemini: &Value, trace_id: &str) -> Value {
     json!({
         "response": gemini_solo_proto(gemini),
@@ -1078,7 +1078,7 @@ pub fn gemini_prompt(body: &Value) -> Result<GeminiPrompt, GatewayError> {
         // y la respuesta se corta A MEDIA FRASE ("The model cut off early in
         // its thinking — stopped mid-sentence"). Now the defect is the
         // same as the rest of the daemon uses (4.096) and, if the client does NOT
-        // manda `maxOutputTokens`, se avisa en la traza (no se finge que el
+        // sends `maxOutputTokens`, it is warned in the trace (it is not pretended that the
         // modelo terminó bien).
         .unwrap_or(crate::providers::default_max_tokens_efectivo() as u64)
         .clamp(1, max_output_tokens().max(1) as u64) as u32;
@@ -1137,7 +1137,7 @@ pub fn gemini_prompt(body: &Value) -> Result<GeminiPrompt, GatewayError> {
 // ==================================================================
 //
 // MEASURED (2026-11-26, mobile): Antigravity's LS sends its tools
-// en `tools[].functionDeclarations[]` con el dialecto `master.Schema` del
+// in `tools[].functionDeclarations[]` with the `master.Schema` dialect of
 // proto `google/cloud/aiplatform/master/tool.proto`:
 //
 // ```json
@@ -1147,12 +1147,12 @@ pub fn gemini_prompt(body: &Value) -> Result<GeminiPrompt, GatewayError> {
 //                 "required":["AbsolutePath"]}}
 // ```
 //
-// El enum `master.Type` (extraído del propio `.so`) es
+// The enum `master.Type` (extracted from `.so` itself) is
 // `TYPE_UNSPECIFIED|STRING|NUMBER|INTEGER|BOOLEAN|ARRAY|OBJECT|NULL` ⇒ los
 // Types arrive in CAPITAL LETTERS and must be lowered for JSON Schema.
 //
-// Y el LS espera la llamada de vuelta como `functionCall` (el descriptor
-// `master.FunctionCall` del binario define `name` + `args`, con `args` como
+// And the LS expects the call back as `functionCall` (the descriptor
+// The binary's `master.FunctionCall` defines `name` + `args`, with `args` as
 // `google.protobuf.Struct` ⇒ un objeto JSON plano):
 
 /// Normaliza el tipo de `master.Type` a JSON Schema (minúsculas).
@@ -1291,7 +1291,7 @@ pub fn schema_master_a_json_schema(v: &Value) -> Value {
     Value::Object(out)
 }
 
-/// Traduce las herramientas del cliente (dialecto Gemini `master`) al
+/// Translates client tools (Gemini `master` dialect) into
 /// formato **OpenAI** (`{type:"function",function:{…}}`).
 ///
 /// MEASURED (2026-11-26, mobile): Provider ONLY returns tool calls
@@ -1324,7 +1324,7 @@ pub fn tools_gemini_a_openai(tools: Option<&Value>) -> Vec<Value> {
                 .and_then(|d| d.as_str())
                 .unwrap_or("")
                 .to_string();
-            // `parametersJsonSchema` ya es JSON Schema; `parameters` es el
+            // `parametersJsonSchema` is already JSON Schema; `parameters` is the
             // dialecto `master.Schema` y hay que bajarlo.
             let params = fd
                 .get("parametersJsonSchema")
@@ -1346,7 +1346,7 @@ pub fn tools_gemini_a_openai(tools: Option<&Value>) -> Vec<Value> {
 ///
 /// MEASURED (2026-11-26, mobile): for the agent to CONTINUE after executing
 /// una herramienta hay que devolverle su llamada (`assistant.tool_calls`) y
-/// el resultado (`role:"tool"`); si sólo se aplana el texto, el agente se
+/// the result (`role:"tool"`); If only the text is flattened, the agent
 /// It remains unknown what the tool returned.
 ///
 /// Función **PURO**.
@@ -1430,7 +1430,7 @@ pub fn gemini_a_mensajes_openai(contents: &Value) -> Vec<Value> {
                 }));
             }
         }
-        // Orden OpenAI: el mensaje del modelo con sus `tool_calls` va
+        // OpenAI order: the model message with its `tool_calls` goes
         // ANTES que los resultados (`role:"tool"`), y el texto del usuario
         // después.
         let hay_calls = !calls.is_empty();
@@ -1582,7 +1582,7 @@ fn gemini_partes(parts: Option<&Value>) -> String {
         }
     }
     // Las partes de un MISMO content se CONCATENAN (no se unen con '\n'):
-    // la API de Gemini trata `parts` como trozos consecutivos del mismo
+    // Gemini API treats `parts` as consecutive chunks of the same
     // text, and each piece carries its own punctuation ('hello' + 'world' =
     // 'hola mundo').
     // MEASURED (2026-11-23): con '\n' el prompt salia 'hola \nmundo' y el
@@ -1724,7 +1724,7 @@ fn gemini_response(res: &crate::providers::ChatResult, tools_requested: usize) -
     }
     // MEASURED (2026-11-26, mobile): without this part the Antigravity agent
     // It does NOT run the tool: it displays it as text.  The dialect is
-    // del proto `master` (`FunctionCall{name, args}` con `args` como
+    // from the `master` proto (`FunctionCall{name, args}` with `args` as
     // `google.protobuf.Struct` ⇒ objeto JSON plano), NO el `args`/`arguments`
     // de los dialectos públicos.
     for tc in &res.tool_calls {
@@ -1789,7 +1789,7 @@ fn gemini_response(res: &crate::providers::ChatResult, tools_requested: usize) -
 /// * `length` ⇒ `MAX_TOKENS` (se agotó `max_tokens`: el corte es del límite).
 /// * `content_filter` ⇒ `SAFETY` (lo cortó el filtro del proveedor).
 /// * `tool_calls` ⇒ `STOP` (terminó pidiendo herramientas, no es un corte).
-/// * vacío / desconocido ⇒ `STOP` (el proveedor no lo dijo: no se inventa).
+/// * empty / unknown ⇒ `STOP` (the provider did not say it: it is not invented).
 pub fn gemini_finish_reason(finish_reason: &str) -> &'static str {
     match finish_reason.trim().to_ascii_lowercase().as_str() {
         "length" | "max_tokens" => "MAX_TOKENS",
@@ -1977,7 +1977,7 @@ mod tests {
         });
         let g = gemini_prompt(&body).unwrap();
         // MEASURED (2026-11-23): the parts of a Gemini content come together with
-        // "\n" (antes con " "), asi que el test no puede fijar el separador.
+        // "\n" (previously with " "), so the test cannot set the separator.
         assert!(g.prompt.contains("hola"));
         assert!(g.prompt.contains("mundo"));
         assert!(g.prompt.contains("respuesta previa"));
@@ -2061,7 +2061,7 @@ mod tests {
             "hola"
         );
         // MEASURED (2026-11-26, mobile): Previously this failed with
-        // "'contents' debe ser una lista" (el `contents` de verdad está en
+        // "'contents' must be a list" (the actual `contents` is in
         // `request.contents`) ⇒ el LS veía un 502 y reintentaba 9 veces.
         let g = gemini_prompt(&body).unwrap();
         assert_eq!(g.prompt, "hola");
@@ -2117,7 +2117,7 @@ mod tests {
         );
         assert_eq!(env["response"]["usageMetadata"]["candidatesTokenCount"], 7);
         // MEASURED (2026-11-26): Go protojson fails with a field
-        // desconocido ⇒ el bloque `megadaemon` NO puede ir dentro de
+        // unknown ⇒ the `megadaemon` block CANNOT go inside
         // `response` (el LS lo rechazaría).
         assert!(env["response"].get("megadaemon").is_none());
     }
@@ -2149,8 +2149,8 @@ mod tests {
         assert!(sse.starts_with("data: {"));
         assert!(sse.contains("\"response\""));
         assert!(sse.contains("hola"));
-        // `[DONE]` no es JSON: el decodificador protojson del cliente lo
-        // rechazaría.  Google con `alt=sse` termina el flujo al cerrar.
+        // `[DONE]` is not JSON: the client's protojson decoder will
+        // would reject.  Google with `alt=sse` terminates the flow on close.
         assert!(!sse.contains("[DONE]"));
     }
 
@@ -2274,7 +2274,7 @@ mod tests {
                        "required":["CommandLine"]}}]}
     ]"#;
 
-    /// El ejemplo anterior, ya parseado (un `&str` con `json!` sería un
+    /// The previous example, already parsed (a `&str` with `json!` would be a
     /// *string*, no el array de herramientas).
     fn tools_del_ls() -> Value {
         serde_json::from_str::<Value>(TOOLS_DEL_LS).expect("el ejemplo es JSON valido")
@@ -2416,7 +2416,7 @@ mod tests {
         let parts = v["candidates"][0]["content"]["parts"].as_array().unwrap();
         // The text is still there...
         assert_eq!(parts[0]["text"], "voy a leerlo");
-        // ...y la llamada viaja como `functionCall` con `args` (el dialecto
+        // ...and the call travels as `functionCall` with `args` (the dialect
         // `master.FunctionCall` del proto del LS: `name` + `args`).
         let fc = parts
             .iter()
@@ -2425,7 +2425,7 @@ mod tests {
         assert_eq!(fc["functionCall"]["name"], "view_file");
         assert_eq!(fc["functionCall"]["args"]["AbsolutePath"], "/tmp/x");
         assert_eq!(fc["functionCall"]["id"], "call_1");
-        // Y el SSE NO se la pierde (el LS usa `alt=sse`).
+        // And the SSE does NOT miss it (the LS uses `alt=sse`).
         let sse = gemini_a_sse_v1internal(&v);
         assert!(sse.contains("functionCall"));
         assert!(sse.contains("view_file"));

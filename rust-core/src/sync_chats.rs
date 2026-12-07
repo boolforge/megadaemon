@@ -2,7 +2,7 @@
 //! Telegram, Signal, Discord) and expansion of the SaaS services catalog
 //! agénticos (Grok).
 //!
-//! Qué aporta sobre [`crate::sync`] (que ya sincroniza ChatGPT, Claude,
+//! What do you think about [`crate::sync`] (which already synchronizes ChatGPT, Claude,
 //! Gemini, DeepSeek, Kimi, Perplexity, Mistral, Copilot y Poe):
 //!
 //! 1. **Adapters per service**, each with its **actual data source**,
@@ -27,13 +27,13 @@
 //! module **consumes it** (does not duplicate it): for AI services it calls
 //!   `sync::run_sync` / `sync_web::web_pull` y convierte su salida al modelo
 //! unified.  Grok is the only **new** AI service and that is why it has
-//!   su propio conector web (mismo patrón que `sync_web.rs`: `curl` del
+//! its own web connector (same pattern as `sync_web.rs`: `curl` del
 //!   dispositivo + cookies).
-//! * `crate::messaging` → ya sabe leer Telegram y WhatsApp.  Este módulo
+//! * `crate::messaging` → you already know how to read Telegram and WhatsApp.  This module
 //!   **reutiliza** su detección de esquema, su decodificador de blobs y su
 //! notifications parser, and adds the incremental cursor and the model
 //!   unificado.
-//! * `crate::sync_web` → `curl` del dispositivo (Cloudflare rechaza la
+//! * `crate::sync_web` → device `curl` (Cloudflare rejects the
 //!   huella TLS de Rust) y decodificador base64.  También se reutiliza.
 //!
 //! Reglas del arnés:
@@ -41,7 +41,7 @@
 //! * Rust puro, identificadores en inglés, comentarios en español.
 //! * No network in tests: all fixtures are local (temporary SQLite,
 //!   JSON y volcados de `dumpsys`).
-//! * Ningún secreto en el repo: el token de Discord vive en un fichero `0600`
+//! * No secret in the repo: the Discord token lives in a file `0600`
 //!   dentro del `state_dir`.
 
 use rusqlite::{Connection, OpenFlags};
@@ -159,10 +159,10 @@ pub struct ChatMessage {
     /// so that re-synchronization does not duplicate anything.
     #[serde(default)]
     pub id: String,
-    /// Segundos desde epoch (UTC).  `0` si el origen no lo da.
+    /// Seconds since epoch (UTC).  `0` if the origin does not give it.
     #[serde(default)]
     pub ts: i64,
-    /// Quién escribió: `"user"`, `"peer"` o el nombre real si se conoce.
+    /// Who wrote: `"user"`, `"peer"` or real name if known.
     #[serde(default)]
     pub author: String,
     /// Texto literal (nunca inventado).
@@ -172,7 +172,7 @@ pub struct ChatMessage {
     /// `imagen`.
     #[serde(default)]
     pub kind: String,
-    /// `false` = **NO VERIFICADO**: el contenido no procede del esquema real
+    /// `false` = **NOT VERIFIED**: content is not from the actual schema
     /// of the service (e.g. a placeholder while the
     /// scheme).  An unverified message is NEVER counted as a message.
     #[serde(default = "verified_default")]
@@ -403,7 +403,7 @@ pub fn catalog() -> &'static [ServiceSpec] {
                      de notificaciones (pkg, android.title, android.text)",
             route: "root + dumpsys notification --noredact",
             missing: "TODO el contenido de los mensajes. NO se intenta romper \
-                      el cifrado de Signal: la clave está atada al dispositivo.",
+ Signal encryption: the key is tied to the device.",
             measure: &[
                 "su -mm -c 'ls -l /data/data/org.thoughtcrime.securesms/app_database/'",
                 "su -mm -c 'head -c 16 /data/data/org.thoughtcrime.securesms/app_database/signal.db | xxd'",
@@ -416,16 +416,16 @@ pub fn catalog() -> &'static [ServiceSpec] {
             kind: ServiceKind::WebApi,
             origin: Origin::WebApi,
             access: AccessLevel::Completo,
-            data_source: "API oficial con el token del usuario \
+ data_source: "Official API with user token \
                           (discord.com/api/v9) o exportación oficial (messages.json)",
             schema: "API: {channels:[{id,name,type,guild:{name}}]} y \
                      {messages:[{id,timestamp,content,author:{name,username}}]}. \
                      Export: {\"channels\":[{\"id\",\"name\",\"messages\":[...]}]} \
                      (mismo formato de mensaje)",
             route: "curl del dispositivo con cabecera Authorization (token en \
-                    fichero 0600) o ingesta del messages.json de la exportación",
-            missing: "el token: hay que pegaarlo una vez (nunca se guarda en \
-                      el repo). Sin token, sólo queda la exportación oficial.",
+ file 0600) or ingest messages.json from the export",
+ missing: "the token: you have to paste it once (it is never saved in \
+ the repo). Without token, only the official export remains.",
             measure: &[
                 "su -mm -c 'ls -l /data/data/com.discord/app_localstorage/leveldb'",
                 "su -mm -c 'curl -s -H \"Authorization: <TOKEN>\" https://discord.com/api/v9/users/@me/channels | head -c 400'",
@@ -438,18 +438,18 @@ pub fn catalog() -> &'static [ServiceSpec] {
             kind: ServiceKind::WebApi,
             origin: Origin::WebApi,
             access: AccessLevel::Completo,
-            data_source: "web de Grok: sesión del navegador/app (cookies) o \
+ data_source: "Grok website: browser/app session (cookies) or \
                           exportación oficial",
             schema: "NO VERIFICADO: los endpoints internos de grok.com hay \
-                     que medirlos en el móvil (ver `measure`). La API \
-                     pública de xAI es https://api.x.ai/ pero NO da el \
+ You have to measure them on your mobile (see `measure`). The API\
+ xAI's public address is https://api.x.ai/ but it does NOT give the \
                      historial de chat.",
-            route: "curl del dispositivo con las cookies de la sesión \
+ route: "curl device with session cookies\
                     (hook de Frida `assets/frida_chrome_cookies.js` o la \
                     exportación oficial)",
             missing: "el paquete Android verificado es `ai.x.grok` \
-                      (id previo: `com.x.ai`); el historial local de la app \
-                      no está mapeado todavía",
+ (previous id: `com.x.ai`); the app's local history \
+ is not mapped yet",
             measure: &[
                 "su -mm -c 'pm list packages | grep -i grok'",
                 "su -mm -c 'ls -l /data/data/ai.x.grok/app_webview/Default/'",
@@ -467,7 +467,7 @@ pub fn catalog() -> &'static [ServiceSpec] {
             data_source: "/data/data/com.openai.chatgpt/files/sessions/*/default/databases/*_conversations.db",
             schema: "DBMessageChunk.chunk.content.content (medido)",
             route: "crate::sync::run_sync (extractor Python embebido)",
-            missing: "nada (ya resuelto); Grok es el que se ha añadido",
+ missing: "nothing (already resolved); Grok is the one added",
             measure: &["su -mm -c 'ls /data/data/com.openai.chatgpt/files/sessions/*/default/databases/'"],
         },
         ServiceSpec {
@@ -1027,7 +1027,7 @@ pub fn temp_db_file(bytes: &[u8], tag: &str) -> Result<PathBuf, String> {
     ));
     // MEASURED (2026-12-04, la tanda 1, con su propio banco): `fs::write`
     // A symbolic link FOLLOWS: with a symlink planted in the temporary, the
-    // daemon escribia encima del fichero de la victima.  `create_new` falla
+    // daemon wrote on top of the victim's file.  `create_new` fails
     // if the name already exists (also as a link), so the copy does not
     // pisa nada.
     escribe_nuevo(&p, bytes)?;
@@ -1038,7 +1038,7 @@ pub fn temp_db_file(bytes: &[u8], tag: &str) -> Result<PathBuf, String> {
 ///
 /// MEASURED (2026-12-04): `fs::write` sigue un enlace simbolico: plantado un
 /// symlink in the temporary, the daemon wrote over the file of the
-/// victima.  `create_new` se niega a abrir el nombre si ya existe (tambien
+/// victim.  `create_new` refuses to open the name if it already exists (also
 /// if it's a link), so the copy can't step on anything.
 fn escribe_nuevo(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let mut opciones = fs::OpenOptions::new();
@@ -1049,7 +1049,7 @@ fn escribe_nuevo(path: &Path, bytes: &[u8]) -> Result<(), String> {
     std::io::Write::write_all(&mut fichero, bytes).map_err(|e| format!("write {:?}: {}", path, e))
 }
 
-/// El hash de los BYTES (los mismos 12 hexadecimales que `short_hash`).
+/// The hash of the BYTES (the same 12 hexadecimals as `short_hash`).
 /// What identifies the load are the BYTES and not its length: two loads
 /// different ones of the same measure cannot share a file.
 pub fn short_hash_bytes(bytes: &[u8]) -> String {
@@ -1106,7 +1106,7 @@ fn cell_i64(row: &rusqlite::Row<'_>, idx: usize) -> Option<i64> {
 /// Convierte una marca ISO-8601 a epoch (UTC).
 ///
 /// Discord usa `2024-01-02T03:04:05.123+00:00`.  No hay dependencia de
-/// fecha en el crate, así que se usa el cálculo civil de `messaging`.
+/// date in the crate, so the civil `messaging` calculation is used.
 pub fn parse_iso8601(s: &str) -> Option<i64> {
     let s = s.trim();
     if s.len() < 19 {
@@ -1142,7 +1142,7 @@ pub fn parse_iso8601(s: &str) -> Option<i64> {
 
 /// Read the conversations of a Telegram DB.
 ///
-/// El cursor se empuja **al SQL**: `WHERE date > <last_ts>`, así que la
+/// The cursor is pushed **to SQL**: `WHERE date > <last_ts>`, so the
 /// The second pass does not bring back the messages already consumed.
 pub fn telegram_from_path(path: &Path, cursor: &Cursor, limit: usize) -> AdapterReport {
     let conn = match open_ro(path) {
@@ -1361,7 +1361,7 @@ fn telegram_from_conn(
         }
     }
 
-    // Sin `self_id` se infiere por patrón: el remitente más frecuente es el
+    // Without `self_id` it is inferred by pattern: the most frequent sender is the
     // user (he is the one who sends the most messages).
     let self_id = match self_id {
         Some(v) => Some(v),
@@ -1615,10 +1615,10 @@ pub fn whatsapp_metadata_from_path(path: &Path, limit: usize) -> AdapterReport {
     }
 }
 
-/// Contactos reales de `wa.db` (jid + nombre), tal cual están en la tabla.
+/// Actual contacts of `wa.db` (jid + name), as they are in the table.
 ///
 /// `wa.db` **no** va cifrado: los contactos son metadatos legibles.  Lo que
-/// no sale de aquí es el texto de los mensajes (eso vive en `msgstore.db`,
+/// What doesn't come out of here is the text of the messages (that lives in `msgstore.db`,
 /// cifrado con SQLCipher).
 pub fn whatsapp_contacts(path: &Path, limit: usize) -> Vec<Value> {
     let Ok(conn) = open_ro(path) else {
@@ -1810,7 +1810,7 @@ pub fn signal_db_state(bytes: &[u8], source: &str) -> AdapterReport {
 // 9. Adaptador: Discord (API con token + exportación oficial)
 // ========================================================================= //
 
-/// Token de Discord desde el fichero `0600` del `state_dir`.
+/// Discord token from file `0600` in `state_dir`.
 pub fn read_discord_token() -> Option<String> {
     let txt = fs::read_to_string(discord_token_path()).ok()?;
     let t = txt.trim().to_string();
@@ -1821,7 +1821,7 @@ pub fn read_discord_token() -> Option<String> {
     }
 }
 
-/// Guarda el token de Discord en un fichero `0600` (nunca en el repo).
+/// Save the Discord token in a file `0600` (never in the repo).
 pub fn write_discord_token(token: &str) -> Result<(), String> {
     let token = token.trim();
     if token.is_empty() {
@@ -1844,7 +1844,7 @@ pub fn discord_channels_url() -> String {
     "https://discord.com/api/v9/users/@me/channels".to_string()
 }
 
-/// URL de los mensajes de un canal (con `after` para el incremental).
+/// URL of a channel's messages (with `after` for incremental).
 pub fn discord_messages_url(channel_id: &str, after: &str) -> String {
     let mut url = format!(
         "https://discord.com/api/v9/channels/{}/messages?limit=100",
@@ -2059,7 +2059,7 @@ fn discord_messages_from_array(
 /// Endpoints de Grok.
 ///
 /// **NOT VERIFIED**: These are the internal endpoints used by the Grok website; there is
-/// que medirlos en el móvil (ver `measure` en el catálogo).  Si el servicio
+/// You have to measure them on your mobile (see `measure` in the catalog).  If the service
 /// responds 401/403 the code is reported AS IS, without inventing anything.
 pub const GROK_ENDPOINTS: &[(&str, &str)] = &[
     ("channels", "https://grok.com/rest/app-chat/conversations"),
@@ -2267,7 +2267,7 @@ pub fn from_sync_conversation(v: &Value, service: &str, origin: Origin) -> Optio
 
 /// Ejecuta el extractor embebido (`assets/sync_extract.py`) en el dispositivo.
 ///
-/// Es el mismo extractor que usa `crate::sync` (NO se duplica): aquí sólo se
+/// This is the same extractor used by `crate::sync` (NOT duplicated): here only
 /// convierte su salida al modelo unificado.
 fn run_extractor(service: &str) -> Result<Vec<Value>, String> {
     let Some(cmd) = crate::sync::extractor_cmd(&[service]) else {
@@ -2313,9 +2313,9 @@ fn device_shell(cmd: &str, timeout_ms: u64) -> crate::android::ExecResult {
     )
 }
 
-/// Lee un fichero del dispositivo (binario) a través de `root_exec`.
+/// Read a file from the device (binary) via `root_exec`.
 ///
-/// Se lee **por trozos** (`tail -c +N | head -c M | base64`) porque las BDs
+/// It is read **in pieces** (`tail -c +N | head -c M | base64`) because the DBs
 /// of messaging apps can outweigh the top of a single
 /// llamada, y `base64` es lo único que hay en el PATH de `su -mm -c` (no hay
 /// python3, ni curl, ni sqlite3).
@@ -2441,7 +2441,7 @@ fn device_notifications() -> Option<String> {
     Some(r.stdout)
 }
 
-/// Petición HTTP GET con el `curl` del dispositivo (mismo patrón que
+/// HTTP GET request with the device `curl` (same pattern as
 /// `sync_web.rs`: Cloudflare rechaza la huella TLS de Rust).
 fn device_curl(url: &str, headers: &[(&str, &str)]) -> (u16, String) {
     let Some(curl) = crate::sync::curl_path() else {
@@ -2906,7 +2906,7 @@ pub fn pull_grok(cursor: &Cursor, limit: usize) -> AdapterReport {
 
 /// Cookies en claro de la WebView de la app de Grok.
 ///
-/// Es el mismo criterio que `sync_web.rs`: sólo valen las cookies **en
+/// It is the same criterion as `sync_web.rs`: only cookies are valid **in
 /// clear**; those encrypted by the AndroidKeyStore need the Frida hook.
 fn grok_session_cookie() -> Option<String> {
     let db_path = format!(
@@ -3012,7 +3012,7 @@ fn pull_ai_web(service: &str, cursor: &Cursor) -> AdapterReport {
                 .collect()
         })
         .unwrap_or_default();
-    // `web_pull` guarda en el almacén de `sync.rs`; aquí se lee de vuelta para
+    // `web_pull` saves to `sync.rs` store; here you read it back to
     // convertirlo al modelo unificado (así NO se duplica el extractor).
     let mut convs: Vec<Conversation> = vec![];
     let listing = crate::sync::list_conversations(Some(service), None, 1000);
@@ -3169,7 +3169,7 @@ pub fn pull(service: &str) -> Value {
 
 /// Ingesta una exportación oficial (Discord, Grok, ChatGPT, ...).
 ///
-/// La detección del formato es la misma que usa `sync_web.rs`; aquí se
+/// Format detection is the same as that used by `sync_web.rs`; here it is
 /// añade el modelo unificado (con `origen` y `nivel`).
 ///
 /// The file can be on the system where the binary runs **or** on the
@@ -3369,7 +3369,7 @@ pub fn get_conversation(service: &str, conversation_id: &str) -> Value {
     }
 }
 
-/// Migra las conversaciones del almacén de `sync.rs` al modelo unificado.
+/// Migrate conversations from the `sync.rs` store to the unified model.
 ///
 /// It serves what was already synchronized before this module existed (the apps
 /// of AI) without downloading it again from the device.

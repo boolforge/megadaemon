@@ -11,7 +11,7 @@
 //!    `.so` nativas en bruto. De ahí sale la lista de *señales* que la app
 //!    busca (`/system/xbin/su`, `ro.build.tags`, `getprop`, `busybox`, ...).
 //! 2. **Runtime** — what does **the app** really see: the app is launched, its
-//!    PID y se lee `/proc/<pid>/mounts` (que es el espacio de montajes **de la
+//! PID and reads `/proc/<pid>/mounts` (which is the mount space **of the
 //!    app**, no el de root) y `/proc/<pid>/root/...` (su raíz). Un `su` que se
 //! running from root does not serve as proof: you have to look from within.
 //! 3. **Execution** — the logcat is cleaned, the app is started and its content is captured
@@ -24,7 +24,7 @@
 //! * *signals that the app looks at* (static), and
 //! * *signals that are visible right now* (runtime).
 //!
-//! `PASS` = todas las señales que la app mira están ocultas.
+//! `PASS` = all signals the app looks at are hidden.
 //! `FAIL` = queda alguna a la vista. `PARCIAL` = hay señales sin medir.
 //!
 //! **None of this is assumed**: if a signal cannot be measured, it exits
@@ -36,7 +36,7 @@
 //!
 //! * `ro.debuggable=0`, `ro.build.tags=release-keys`, `ro.build.type=user`
 //! ⇒ the *props* are sanitized.
-//! * `/system/bin/su` → symlink a `./magisk` **visible** desde la app.
+//! * `/system/bin/su` → symlink to `./magisk` **visible** from the app.
 //! * `/system/bin/magisk` y `/system/bin/magiskpolicy` **visibles**.
 //! * `/proc/<pid>/mounts` de la app: **16** entradas con "magisk".
 //! * `/data/adb` y `/debug_ramdisk` presentes en la raíz de la app.
@@ -121,7 +121,7 @@ fn chunk_bytes() -> usize {
 /// Signal family (which cloaking mechanism it belongs to).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SignalFamily {
-    /// Binario `su` en el PATH del sistema.
+    /// Binary `su` in the system PATH.
     SuBinary,
     /// `su` de Magisk (`magisk`, `magiskpolicy`, `magiskd`).
     MagiskBinary,
@@ -139,7 +139,7 @@ pub enum SignalFamily {
     Attestation,
     /// frameworks de hook (Xposed/LSPosed/Frida).
     HookFramework,
-    /// Utilidades de línea de órdenes (`busybox`).
+    /// Command line utilities (`busybox`).
     BusyBox,
     /// API de detección propia de la app (`isRooted`, `checkRoot`...).
     RootApi,
@@ -325,7 +325,7 @@ pub fn signal_by_id(id: &str) -> Option<&'static SignalDef> {
 // Reading files from the device (local if possible, remote if not)
 // ========================================================================= //
 
-/// Lector con `Read + Seek` sobre un fichero del dispositivo.
+/// Reader with `Read + Seek` on a file on the device.
 ///
 /// If the binary runs **on mobile**, local (fast) I/O is used. If you run
 /// en el PC, se pide por bloques con `root_exec` + base64. En ambos casos
@@ -512,10 +512,10 @@ fn read_uleb128(buf: &[u8], pos: &mut usize) -> Option<u32> {
     }
 }
 
-/// Extrae **todas** las cadenas de la tabla `string_ids` de un DEX.
+/// Extracts **all** strings from the `string_ids` table of a DEX.
 ///
 /// It's the correct way to look at a DEX: the string constants are in a
-/// tabla propia, no dispersas por el código. Un `grep` sobre el binario da
+/// own table, not scattered by the code. A `grep` on the binary gives
 /// falsos positivos; esto no.
 pub fn dex_strings(dex: &[u8]) -> Vec<String> {
     let mut out = Vec::new();

@@ -22,15 +22,15 @@
 //! |-------------------|-------------------------------------------------|----------------------|
 //! | [`AmTelecom`]     | `am start … CALL` / `SENDTO` (intents de Android) | requiere `CALL_PHONE` |
 //! | [`IsmsTelecom`]   | `service call isms` (root)                      | **NO VERIFICADO** en Android 14 |
-//! | [`ContentTelecom`] | buzón por `content query` (root)               | la vía que sí funciona como root |
+//! | [`ContentTelecom`] | mailbox by `content query` (root) | the way that does work as root |
 //! | [`SimTelecom`]    | proveedor simulado (tests y modo simulación)   | determinista        |
 //!
 //! ## Regla de oro: NUNCA inventar "enviado"
 //!
-//! Un intent `am start` **no** dice si el SMS salió ni si la llamada se
+//! An `am start` intent **does not** tell if the SMS went out or if the call was
 //! establishingió: just says that the command was executed. That's why the
 //! resultados llevan `status` (lo que realmente se sabe) y `verified`
-//! (`false` mientras nadie lo ha medido en el móvil). El detalle textual
+//! (`false` while no one has measured it on the mobile). The textual detail
 //! Always explain where the information comes from.
 //!
 //! ## Inyección de reloj
@@ -59,7 +59,7 @@ pub struct CommandOutput {
     pub stdout: String,
     /// Salida de error.
     pub stderr: String,
-    /// Código de salida (`None` si el proceso murió por señal o no arrancó).
+    /// Exit code (`None` if the process died by signal or did not start).
     pub code: Option<i32>,
 }
 
@@ -102,7 +102,7 @@ impl CommandOutput {
 
 /// Ejecutor de líneas de comando.
 ///
-/// La implementación real usa `su -mm -c` (root de Magisk) o `sh -c` (usuario
+/// The actual implementation uses `su -mm -c` (Magisk root) or `sh -c` (Magisk user
 /// shell). Los tests usan [`ScriptedRunner`], que devuelve respuestas
 /// prepared and **saves the executed orders** to be able to affirm them.
 pub trait CommandRunner: std::fmt::Debug {
@@ -143,7 +143,7 @@ impl CommandRunner for RootShellRunner {
 
 /// Ejecutor real **sin root** (`sh -c`).
 ///
-/// Útil para `am start`: los intents de llamada los suele atender el usuario
+/// Useful for `am start`: call intents are usually handled by the user
 /// shell, not root (NOT VERIFIED on mobile: you have to measure it).
 #[derive(Debug, Clone)]
 pub struct PlainShellRunner {
@@ -206,7 +206,7 @@ impl ScriptedResponse {
 /// Simulated runner: responds with a prepared list and **records the
 /// orders**. It is the one used by the tests and the harness simulation mode.
 ///
-/// El registro es un `Rc` compartido: se puede clonar el runner antes de
+/// The registry is a shared `Rc`: the runner can be cloned before
 /// moverlo al proveedor y seguir viendo las órdenes ejecutadas.
 #[derive(Debug, Default, Clone)]
 pub struct ScriptedRunner {
@@ -277,7 +277,7 @@ fn run_process(program: &str, args: &[&str], timeout_ms: u64) -> CommandOutput {
             }
         }
     };
-    // `wait_timeout` no está en la std: se usa un hilo que espera y un canal.
+    // `wait_timeout` is not in std: a waiting thread and a channel are used.
     let (tx, rx) = std::sync::mpsc::channel::<CommandOutput>();
     let handle = std::thread::spawn(move || {
         let out = child.wait_with_output();
@@ -444,7 +444,7 @@ pub struct SmsOutcome {
     pub ok: bool,
     /// Explicación textual.
     pub detail: String,
-    /// Identificador de transacción (p. ej. el `_id` de la fila en `sent`).
+    /// Transaction identifier (e.g. the `_id` of the row in `sent`).
     pub transaction_id: Option<String>,
     /// The condition is confirmed by actual measurement.
     pub verified: bool,
@@ -489,7 +489,7 @@ pub struct SmsMessage {
     pub timestamp: i64,
     /// Has the user read it?
     pub read: bool,
-    /// Tipo de la fila del proveedor (`1` = entrante, `2` = saliente).
+    /// Provider queue type (`1` = inbound, `2` = outbound).
     pub sms_type: i64,
 }
 
@@ -530,7 +530,7 @@ pub trait TelecomProvider {
 // Utilidades de número y de shell
 // ---------------------------------------------------------------------------
 
-/// Normaliza un número: deja sólo dígitos y un `+` inicial.
+/// Normalizes a number: leaves only digits and a leading `+`.
 ///
 /// `+34 600 11 22 33` → `+34600112233`. Devuelve `None` si el resultado no
 /// It looks like a telephone (4..=15 digits).
@@ -626,7 +626,7 @@ impl TelecomProvider for AmTelecom {
         let cmd = AmTelecom::call_command(numero)?;
         let out = self.runner.run(&cmd);
         if out.success() {
-            // `am start` no devuelve el resultado de la llamada: sólo que el
+            // `am start` does not return the result of the call: only the
             // intent was launched. The permission needed is documented.
             Ok(CallOutcome::new(
                 numero,
@@ -688,7 +688,7 @@ impl TelecomProvider for AmTelecom {
 
 /// Proveedor que envía SMS con el Binder `isms` (`service call isms`).
 ///
-/// **NO VERIFICADO en Android 14**: el Binder `isms` puede no existir, puede
+/// **NOT VERIFIED on Android 14**: Binder `isms` may not exist, may
 /// have changed transaction number or you can reject the call
 /// (`SecurityException`). El resultado **nunca** se da por bueno: sin
 /// verificación en la carpeta `sent`, el estado es [`SmsStatus::Unknown`] con
@@ -702,7 +702,7 @@ pub struct IsmsTelecom {
     runner: Box<dyn CommandRunner>,
     /// Número de transacción del Binder `isms` (NO VERIFICADO: ajustar midiendo).
     pub transaction: i32,
-    /// Verificar el envío leyendo `content://sms/sent` después del `service call`.
+    /// Verify sending by reading `content://sms/sent` after the `service call`.
     pub verify_with_sent_folder: bool,
 }
 
@@ -761,7 +761,7 @@ impl TelecomProvider for IsmsTelecom {
             ));
         }
 
-        // El `service call` no dice si el mensaje salió: se busca en `sent`.
+        // The `service call` does not say if the message went out: it looks in `sent`.
         if self.verify_with_sent_folder {
             let query = sent_query_command();
             let res = self.runner.run(&query);
@@ -873,7 +873,7 @@ impl TelecomProvider for ContentTelecom {
     }
 }
 
-/// Convierte la salida de `content query` en mensajes del buzón.
+/// Converts the output of `content query` to mailbox messages.
 ///
 /// Formato real del proveedor:
 ///
@@ -881,7 +881,7 @@ impl TelecomProvider for ContentTelecom {
 /// Row: 0 _id=3, address=+34600111222, body=hola, date=1712345678000, type=1, read=1
 /// ```
 ///
-/// Devuelve los `limite` mensajes **más recientes** (ordenados por fecha
+/// Returns the **most recent** `limite` messages (sorted by date
 /// descendente).
 pub fn parse_content_sms(raw: &str, limite: usize) -> Vec<SmsMessage> {
     const KEYS: &[&str] = &["_id", "address", "body", "date", "type", "read"];
@@ -1023,7 +1023,7 @@ impl SimTelecom {
         self.sms.borrow_mut().push_back(Err(error.to_string()));
     }
 
-    /// Fija el buzón que devolverá `read_inbox`.
+    /// Sets the mailbox that `read_inbox` will return.
     pub fn set_inbox(&self, msgs: Vec<SmsMessage>) {
         *self.inbox.borrow_mut() = msgs;
     }

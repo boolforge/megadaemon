@@ -10,7 +10,7 @@
 //! DuckDNS ──► router (443) ──► PC (this relay) ──► mobile (LAN:3000)
 //! ```
 //!
-//! Así el dominio `mdtmfnc.duckdns.org` es **estable** y con TLS válido
+//! So the domain `mdtmfnc.duckdns.org` is **stable** and with valid TLS
 //! (Let's Encrypt by DNS-01, which is what DuckDNS allows), without depending on
 //! that the quick tunnel is alive.
 //!
@@ -18,7 +18,7 @@
 //! ---------------------------
 //! 1. Discover the mobile through the **LAN beacon** (UDP 9099) - the IP through DHCP
 //! changes, to have it fixed is to ask that one day it stops working.
-//! 2. Comprueba que el móvil responde (`/health`).
+//! 2. Check that the mobile responds (`/health`).
 //! 3. **Publish the DuckDNS A record** (with the token): without it the domain will not
 //!    resuelve y el canónico no existe.
 //! 4. Write the proxy configuration (Caddyfile or nginx).
@@ -32,11 +32,11 @@
 //!
 //! Fidelidad
 //! ---------
-//! * El guion usaba `getent hosts` para comprobar el DNS ⇒ aquí la
+//! * The script used `getent hosts` to check DNS ⇒ here's the
 //!   resolución **nativa** (`ToSocketAddrs`), sin depender de `getent`.
-//! * El guion usaba `curl` para todo ⇒ aquí [`super::web::Web`], con
+//! * The script used `curl` for everything ⇒ here [`super::web::Web`], with
 //!   doble de pruebas.
-//! * El guion escribía el Caddyfile con `cat >` (a medias si se corta) ⇒ aquí
+//! * The script wrote the Caddyfile with `cat >` (halfway if cut) ⇒ here
 //!   [`crate::util_fs::write_atomic`].
 
 use std::net::UdpSocket;
@@ -63,7 +63,7 @@ pub const PUERTO_LISTEN: u16 = 443;
 /// It is an I/O boundary (the beacon is a UDP socket) ⇒ it has double the
 /// tests, to be able to verify the entire relay without being on the home LAN.
 pub trait Descubridor {
-    /// La IP del móvil (o `None` si el beacon no contesta).
+    /// The IP of the mobile (or `None` if the beacon does not answer).
     fn descubrir(&mut self) -> Option<String>;
 }
 
@@ -124,7 +124,7 @@ pub fn ip_del_beacon(texto: &str) -> Option<String> {
 /// Lie finder (for tests).
 #[derive(Debug, Clone, Default)]
 pub struct DescubridorFalso {
-    /// La IP que "contesta" (`None` = el beacon no contesta).
+    /// The IP that "answers" (`None` = the beacon does not answer).
     pub ip: Option<String>,
 }
 
@@ -583,7 +583,7 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(token_duckdns(&opts).as_deref(), Some("tok"));
-        // Sin token en el entorno y sin fichero => None.
+        // No token in the environment and no file => None.
         let opts = Opciones {
             token: None,
             token_fichero: PathBuf::from("/no/existe"),

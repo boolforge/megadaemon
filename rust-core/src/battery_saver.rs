@@ -4,15 +4,15 @@
 //! in the background to extend the battery.  Megadaemon does not replace it:
 //! **it integrates**, that is:
 //!
-//! * lee su configuración real (`shared_prefs`) si está instalada, de modo que
+//! * reads your actual configuration (`shared_prefs`) if installed, so
 //! the white list and aggressive mode are those of the user, not those of another;
 //! * implements its **function** natively and finer: instead of killing
-//!   ciegas, usa `cmd activity idle-maintenance`, `am kill` (sólo procesos en
+//! blind, use `cmd activity idle-maintenance`, `am kill` (only processes in
 //!   background cacheables), y respeta **App Standby / Doze** y la política de
 //!   energía de megadaemon (`crate::power_policy`);
 //! * never kills a process that is in the foreground, with the screen on or
 //! with an active notification;
-//! * todo queda auditado en `battery_saver.ndjson`.
+//! * everything is audited in `battery_saver.ndjson`.
 
 use serde_json::{json, Value};
 
@@ -236,7 +236,7 @@ pub fn apply(confirm: bool, aggressive: bool, whitelist: Option<Vec<String>>) ->
                 skipped.push(pkg);
                 continue;
             }
-            // Sólo se mata lo que está en background; `am kill` respeta al
+            // Only what is in the background is killed; `am kill` respects the
             // active user (does not kill what is in the foreground).
             let cmd = if aggressive {
                 format!("am force-stop {} 2>&1", crate::android::sh_quote(&pkg))

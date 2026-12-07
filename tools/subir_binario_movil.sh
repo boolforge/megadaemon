@@ -2,9 +2,9 @@
 # Upload a large binary to mobile WITHOUT curl or wget on mobile.
 #
 # RESTRICCIONES REALES (medidas 2026-11-22 en el S21 Ultra):
-#  * el móvil NO tiene curl ni wget (`toybox wget` -> rc=127);
+# * mobile does NOT have curl or wget (`toybox wget` -> rc=127);
 # * Linux/Android limits each ARGUMENT to 128 KB (MAX_ARG_STRLEN) and the
-#    total a 2 MB (ARG_MAX) => ni el shell del sandbox ni el del móvil
+# total to 2 MB (ARG_MAX) => neither the sandbox nor the mobile shell
 #    aceptan un argumento de 700 KB;
 #  * `printf %s a b c` concatena sus argumentos => se pueden pasar ~1,4 MB
 # of base64 divided into 90 KB chunks, which is what is used here;

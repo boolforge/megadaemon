@@ -18,7 +18,7 @@
 //! CREATE INDEX idx_messages_session_epoch ON messages(session_id, compaction_epoch);
 //! ```
 //!
-//! En MegaDaemon el historial vive en `agent_loop.rs` / `board.rs`; este
+//! In MegaDaemon the history lives in `agent_loop.rs` / `board.rs`; this
 //! module is the **model** of epochs: the same criteria, but without SQL and
 //! testeable sin base de datos.
 //!
@@ -88,7 +88,7 @@ pub struct Historial {
     pub session_id: String,
     /// The era in which you are working NOW.
     pub current_epoch: u32,
-    /// Todos los mensajes, en orden de `seq`.  Compactar NO borra ninguno.
+    /// All messages, in `seq` order.  Compact does NOT delete any.
     pub mensajes: Vec<Mensaje>,
 }
 
@@ -119,7 +119,7 @@ impl Historial {
     /// un resumen.
     ///
     /// * Los mensajes anteriores **no se borran**: siguen en `mensajes` con
-    ///   su `epoch` de siempre ⇒ el historial sigue siendo consultable.
+    /// your usual `epoch` ⇒ the history is still searchable.
     /// * The new era begins with the summary, which is what the agent sees.
     /// * `seq` es global y no se reinicia.
     /// * If the live view DOES NOT go over budget, it is NOT compacted (create a

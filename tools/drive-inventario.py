@@ -32,7 +32,7 @@ CARPETAS = {
     "agentes-fuente-codigo": "1pd8keQ7FnKEIcpALViahZCaVSlDgDG7z",
 }
 
-# raices locales donde puede haber copia de lo subido
+# local roots where there may be a copy of what was uploaded
 RAICES = [
     "/workspace/agy-re/productos",
     "/workspace/md-re-productos/artifacts",
@@ -123,7 +123,7 @@ def hashes_locales(interes: set[str]) -> dict[str, dict]:
                             n += len(b)
                 except OSError:
                     continue
-                # descarta las paginas del page cache (cuenta contra el cgroup)
+                # discard pages from page cache (count against cgroup)
                 try:
                     fd = os.open(ruta, os.O_RDONLY)
                     os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)

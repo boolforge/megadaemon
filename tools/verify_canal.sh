@@ -85,7 +85,7 @@ elif [ "$NIVEL" != "doh" ] && command -v getent >/dev/null 2>&1; then
     A_IP="$(getent hosts "$DOMAIN" 2>/dev/null | awk '{print $1}' | head -1)"
     [ -n "$A_IP" ] && DNS_COMO="getent"
 fi
-# Sin `dig` (el sandbox NO lo tiene) ni `getent` => DoH por JSON.
+# Without `dig` (the sandbox does NOT have it) nor `getent` => DoH by JSON.
 # MEASURED 2026-11-21: ambos resolvers (Google y Cloudflare) responden.
 if [ -z "$A_IP" ] && command -v curl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
     D1="$(doh_status "https://dns.google/resolve?name=${DOMAIN}&type=A")"
@@ -204,7 +204,7 @@ print(d.get("_fuente") or "ok")
             CANON_DEF="https://${DOMAIN}/channel.json"
             if [ "$CNUM" = "200" ] && [ "$CANON" = "$CANON_DEF" ]; then
                 # The canonical answers 200 but the official reader does NOT use it
-                # => el enjambre no encontraria el movil por la via
+                # => the swarm would not find the mobile phone on the road
                 # principal => "CANAL OK" no seria verdad.  => FAIL.
                 fail "el canónico responde 200 pero el lector cayó al respaldo ($SRC)" "lector"
             else

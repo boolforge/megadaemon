@@ -3,12 +3,12 @@
 //! # Why does this module exist?
 //!
 //! In v13.0 MegaDaemon's "NPU" was TELEMETRY: a string that promised
-//! "Prefill -> Exynos NPU (EDEN/NNAPI)" mientras ningún módulo invocaba
+//! "Prefill -> Exynos NPU (EDEN/NNAPI)" while no module was invoking
 //! NNAPI, EDEN or VNNI.  This module implements the first REAL path of
 //! offload a acelerador del repo:
 //!
 //! * Se habla **NNAPI** (la API pública de Android, `/system/lib64/libneuralnetworks.so`,
-//!   ABI verificada contra el header AOSP `neural_networks.h`).
+//! ABI checked against AOSP header `neural_networks.h`).
 //! * A **INT8 convolutional graph is executed in a fixed way** (CONV_2D 3x3 with
 //! Sobel + RELU + MAX_POOL_2D 2x2 filters) on the SHM frame.
 //! * If there is no NNAPI, or the driver rejects the model, it falls to a
@@ -25,7 +25,7 @@
 //! Actual precedent (RK3588, NPU with native MUL_MAT) demonstrates that the
 //! decode of an LLM on NPU is SLOWER than on CPU due to the ping-pong of
 //!   tensores.  Ver `docs/NPU_REAL.md`.
-//! * En este sandbox no hay hardware Exynos ni `libneuralnetworks.so`: las
+//! * There is no Exynos hardware or `libneuralnetworks.so` in this sandbox: the
 //! Tests run here validate the GRAPH, ARITHMETIC,
 //! FALLBACK and TELEMETRY.  Execution on NPU is verified by
 //!   contrato de ABI, no ejecutada.
@@ -72,7 +72,7 @@ pub const FUSED_NONE: i32 = 0;
 pub const PADDING_SAME: i32 = 1;
 /// PaddingCode::VALID
 pub const PADDING_VALID: i32 = 2;
-/// PreferenceCode::LOW_POWER (el NPU sólo aparece con LOW_POWER en Exynos)
+/// PreferenceCode::LOW_POWER (NPU only appears with LOW_POWER on Exynos)
 pub const PREFER_LOW_POWER: i32 = 0;
 /// PreferenceCode::FAST_SINGLE_ANSWER
 pub const PREFER_FAST_SINGLE_ANSWER: i32 = 1;
@@ -96,10 +96,10 @@ pub const QUANT8_OFFSET_BINARY_ZP: i32 = 128;
 /// NNAPI NDK library path (public API, exists since API 27).
 pub const NNAPI_LIB_PATH: &str = "/system/lib64/libneuralnetworks.so";
 
-/// Las rutas donde puede estar `libneuralnetworks.so`, en orden de intento.
+/// The paths where `libneuralnetworks.so` may be, in order of attempt.
 ///
 /// MEASURED (2026-12-05): en Android 14 vive en el APEX de Neural Networks;
-/// la ruta clásica de `/system/lib64` ya no existe en el dispositivo.
+/// the classic path of `/system/lib64` no longer exists on the device.
 pub const NNAPI_LIB_PATHS: &[&str] = &[
     "/apex/com.android.neuralnetworks/lib64/libneuralnetworks.so",
     "/system/lib64/libneuralnetworks.so",
@@ -134,7 +134,7 @@ impl OperandType {
         }
     }
 
-    /// Tensor con forma fija.  El llamante debe mantener vivo el `Vec<u32>`
+    /// Tensioner with fixed shape.  The caller must keep the `Vec<u32>` alive
     /// of dimensions while the NNAPI call lasts (the driver copies them,
     /// but we can't leave a dangling pointer).
     pub fn tensor(type_: i32, dims: &[u32], scale: f32, zero_point: i32) -> Self {
@@ -183,14 +183,14 @@ type FnExecutionSetOutput =
 type FnExecutionCompute = extern "C" fn(*mut c_void) -> c_int;
 type FnExecutionFree = extern "C" fn(*mut c_void);
 
-/// Envoltorio sobre la librería NNAPI cargada con `dlopen`.
+/// Wrapper around the NNAPI library loaded with `dlopen`.
 ///
 /// It is loaded in RUNTIME on purpose: the crate must compile on Linux (CI,
 /// sandbox, desktop) sin `libneuralnetworks.so` y sin dependencia de
 /// link-time.  On mobile the route exists and is resolved without a problem.
 pub struct NnapiApi {
     /// The loaded library: stays alive as long as the backend exists
-    /// (su `Drop` la cierra).  El `_` evita el aviso de "campo nunca leido".
+    /// (her `Drop` closes it).  The `_` avoids the "field never read" warning.
     _lib: crate::sys::DynLib,
     get_device_count: FnGetDeviceCount,
     get_device: FnGetDevice,
@@ -224,20 +224,20 @@ pub struct NnapiApi {
 // `Simbolo` con una macro `simbolo!` que implementaba `impl Simbolo for FnX`
 // for each signature alias.  That **DID NOT COMPILE** (E0119): the
 // `type FnX = extern "C" fn(...)` son **aliases estructurales**, así que dos
-// símbolos con la misma firma (`ANeuralNetworksModel_free` y
-// `ANeuralNetworksCompilation_free`, p. ej.) son el *mismo* tipo para el
+// symbols with the same signature (`ANeuralNetworksModel_free` and
+// `ANeuralNetworksCompilation_free`, p. ex.) are the *same* type for the
 // compilador y sus `impl` chocaban.
 //
-// La frontera (`crate::sys::DynLib`, que envuelve `libloading`) resuelve el
-// símbolo y **comprueba el tamaño** del tipo (`ensure_compatible_types` de
-// `libloading`), de modo que no hace falta ningún `transmute` propio ni
+// The border (`crate::sys::DynLib`, which wraps `libloading`) resolves the
+// symbol and **checks the size** of the type (`ensure_compatible_types` of
+// `libloading`), so there is no need for any `transmute` of your own or
 // no sealed trait.  Signature aliases (which are
 // executable ABI documentation) and the function pointers that are saved
 // en [`NnapiApi`].
 
 impl NnapiApi {
     /// Carga `libneuralnetworks.so` y resuelve los símbolos requeridos.
-    /// Devuelve `None` si la librería no existe (p. ej. en Linux) o si falta
+    /// Returns `None` if the library does not exist (e.g. on Linux) or is missing
     /// some symbol (newer API than expected).
     ///
     /// MEASURED (2026-12-05, the boss's cell phone): in Android 14 the library is NOT
@@ -256,8 +256,8 @@ impl NnapiApi {
     }
 
     pub fn open_path(path: &str) -> Option<NnapiApi> {
-        // La carga la hace la frontera (`DynLib` = `libloading`): sin
-        // `dlopen`/`dlsym` a mano y sin `transmute` en este fichero.
+        // Loading is done by the border (`DynLib` = `libloading`): no
+        // `dlopen`/`dlsym` by hand and without `transmute` in this file.
         let lib = crate::sys::DynLib::open(path).ok()?;
 
         let get_device_count: FnGetDeviceCount = lib.get("ANeuralNetworks_getDeviceCount")?;
@@ -674,7 +674,7 @@ pub fn interpret_graph(graph: &GraphDesc, input: &[u8]) -> Result<Vec<i8>, Strin
     }
 
     // NOTE: the graph entry is TENSOR_QUANT8_ASYMM (u8, 0..255).  I don't know
-    // puede guardar en un buffer i8 (230 -> -26) y ése fue un bug REAL
+    // can save in an i8 buffer (230 -> -26) and that was a REAL bug
     // detected by the FFI test against the false NNAPI.
 
     for op in &graph.ops {
@@ -795,7 +795,7 @@ pub fn interpret_graph(graph: &GraphDesc, input: &[u8]) -> Result<Vec<i8>, Strin
                                         continue;
                                     }
                                     // Indexación con offset de canal (NHWC):
-                                    // el tensor de entrada del pool tiene `ch` canales.
+                                    // the input tensor of the pool has `ch` channels.
                                     let v = src[((iy as usize) * src_w + ix as usize) * ch + c];
                                     best = best.max(v);
                                 }
@@ -831,7 +831,7 @@ pub struct ExecInfo {
     /// Vacío si no hubo fallback.
     pub fallback_reason: String,
     pub latency_ms: f64,
-    /// `true` SÓLO si la ejecución fue realmente sobre hardware NNAPI.
+    /// `true` ONLY if the execution was actually on NNAPI hardware.
     pub executed_on_hardware: bool,
     pub nnapi_present: bool,
     pub nnapi_device_count: u32,

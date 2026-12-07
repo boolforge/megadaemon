@@ -10,14 +10,14 @@
 //! quota returned by the supplier (429, "quota exceeded", "resets at",
 //!    "retry after", 402 sin créditos).
 //! 2. **Warns**: when consumption exceeds the warning threshold, the status
-//!    viaja **dentro de la respuesta del chat** (campo `quota`) ⇒ el
+//! travels **within the chat response** (`quota` field) ⇒ the
 //! agent knows this **without spending a single extra token** on a call
 //! apart.  There is also a very compact snapshot for anyone who requests it.
 //! 3. **Ahorra**: en modo "ahorro" el daemon prioriza lo local (SEERE) y
 //!    deja de gastar cuota en tareas nuevas.
 //! 4. **Pause elegantly**: in "pause" mode **no** work is interrupted
 //! in progress: the current step is allowed to finish, the task is marked
-//!    `resume_after = reset_at` y se reanuda sola cuando la cuota vuelve.
+//! `resume_after = reset_at` and resumes itself when the quota returns.
 //!
 //! Umbrales (configurables por entorno):
 //!   `MD_QUOTA_AVISO=80` `MD_QUOTA_AHORRO=90` `MD_QUOTA_PAUSA=98`
@@ -254,7 +254,7 @@ pub fn persistir() {
 
 /// Extracts the HTTP code from a provider error message.
 ///
-/// El error de `call_openai_http` tiene la forma "HTTP 429: ...".
+/// The `call_openai_http` error is of the form "HTTP 429:...".
 ///
 /// v16: searches in ALL positions (previously it stayed with the first
 /// "HTTP " y, si detrás no había un número, devolvía `None` ⇒ un
@@ -375,9 +375,9 @@ pub fn registrar_error_cuota(provider: &str, status: u16, cuerpo: &str) -> Optio
 }
 
 /// Como [`registrar_error_cuota`], pero con el `retry_after` **estructurado**
-/// (el que dice el proveedor en la cabecera `Retry-After`).
+/// (the one the provider says in the `Retry-After` header).
 ///
-/// MEASURED (2026-11-28): el `retry_after` de la **cabecera** es más fiable
+/// MEASURED (2026-11-28): **header** `retry_after` is more reliable
 /// than that of the body text (the body is free text and many times not
 /// brings it) ⇒ if it comes structured, SEND.  Before it was lost: the pause
 /// I fell into cooldown blindly instead of waiting for what the supplier asked for.
@@ -623,7 +623,7 @@ pub fn evaluar_pausa(e: &Estado, now: u64, cooldown_s: u64) -> (bool, bool) {
     if e.nivel != Nivel::Pausa {
         return (false, false);
     }
-    // La ventana con `reset_at` ya pasó ⇒ la cuota volvió.
+    // The window with `reset_at` has already passed ⇒ the quota returned.
     let expirada_por_reset = e
         .ventanas
         .iter()
@@ -749,7 +749,7 @@ pub fn marcar_operativo(provider: &str) {
     // test de routing veía `ventanas: []`).
     //
     // Now ONLY the windows that CLAIM that the quota is
-    // agotada: la del error 429 ("cupo") y las que ya están al 100 %.
+    // sold out: the one with error 429 ("quota") and those that are already at 100%.
     // Measured consumption ("usage" and "tokens") is KEPT: it is data, not
     // una señal de parada.
     e.ventanas
@@ -816,7 +816,7 @@ pub fn aviso_para_agente() -> Option<String> {
 
 /// A supplier's quota text.
 ///
-/// `es_defecto` = es el modelo por defecto (el que el agente va a usar):
+/// `es_defecto` = is the default model (the one the agent is going to use):
 /// then the notice carries the directive.  If not, it's just information: the
 /// agent continues with his model.
 fn texto_cuota(e: &Estado, es_defecto: bool) -> String {
@@ -928,7 +928,7 @@ mod tests {
 
     /// MEASURED (2026-12-03, mobile): the pause of a provider that is NOT the
     /// default model cannot stop the agent (it was what
-    /// pasaba con `minimax-m3` mientras el modelo elegido, openrouter, iba
+    /// happened with `minimax-m3` while the chosen model, openrouter, was
     /// perfect) and a good answer leaves the provider in Normal.
     #[test]
     fn la_pausa_de_otro_proveedor_no_manda_parar_al_agente() {
@@ -1060,7 +1060,7 @@ mod tests {
 
     #[test]
     fn el_retry_after_estructurado_llega_a_la_pausa() {
-        // El cuerpo NO trae el `retry_after` (sólo la cabecera): sin el dato
+        // The body does NOT include the `retry_after` (only the header): without the data
         // structured the pause fell into a blind cooldown.
         registrar_error_cuota_con_retry_after(
             "qg-cabecera",
@@ -1237,7 +1237,7 @@ mod tests {
 
     #[test]
     fn la_pausa_sin_reset_expira_con_el_cooldown() {
-        // Sin `reset_at` (el proveedor no lo dice) ⇒ cooldown acotado.
+        // Without `reset_at` (the provider does not say it) ⇒ limited cooldown.
         let e = estado_de_prueba(Nivel::Pausa, None, 1_000);
         assert!(
             evaluar_pausa(&e, 1_000 + 899, 900).0,
@@ -1257,7 +1257,7 @@ mod tests {
     #[test]
     fn la_pausa_caducada_se_limpia_del_estado() {
         let p = "test-proveedor-pausa-caduca";
-        // reset_at en el pasado (2023) => la ventana caduca de verdad.
+        // reset_at in the past (2023) => the window actually expires.
         registrar_error_cuota(p, 429, "You have exceeded your quota; resets at 1700000000");
         assert!(!en_pausa(p), "no debe seguir en pausa");
         let e = estado(Some(p)).pop().unwrap();

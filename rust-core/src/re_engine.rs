@@ -3,7 +3,7 @@
 //! WHY (2026-11-22): the repo had **10 RE modules** in parallel
 //! (`apk_deobfuscator`, `apk_inventory`, `axml_parser`, `binwalk_die`,
 //! `cirx_rtl`, `deobfuscate`, `dex_decompile`, `dex_origins`, `ghidra`,
-//! `re_disasm`) y el agente no sabía cuál pedir ni qué esperar de cada uno.
+//! `re_disasm`) and the agent didn't know which one to order or what to expect from each one.
 //! This module DOES NOT rewrite any: the **orchestra**, the **documents**
 //! (capability catalog) and returns a **uniform report** with the
 //! evidencia de cada paso.
@@ -529,7 +529,7 @@ fn engine_sample_items() -> usize {
 
 /// Disassembles a code window and returns the CFG of the IR.
 ///
-/// Devuelve `None` si la arquitectura no está soportada por Capstone.
+/// Returns `None` if the architecture is not supported by Capstone.
 pub fn cfg_de_ventana(
     datos: &[u8],
     arch: &str,
@@ -551,8 +551,8 @@ pub fn cfg_de_ventana(
     Some(crate::re_ir::Cfg::desde_disasm(&instrs))
 }
 
-/// Localiza la sección de código de un ELF y devuelve `(arquitectura, offset,
-/// tamaño, dirección virtual)`.
+/// Locates the code section of an ELF and returns `(architecture, offset,
+/// size, virtual address)`.
 pub fn seccion_de_codigo(datos: &[u8]) -> Option<(String, usize, usize, u64)> {
     let elf = goblin::elf::Elf::parse(datos).ok()?;
     let arch = match elf.header.e_machine {
@@ -569,12 +569,12 @@ pub fn seccion_de_codigo(datos: &[u8]) -> Option<(String, usize, usize, u64)> {
     None
 }
 
-/// Construye el programa plano de `re_cff` a partir del CFG real, para que el
+/// Build the flat `re_cff` program from the real CFG, so that the
 /// aplanado se pueda **demostrar** por ejecución diferencial.
 ///
 /// Each CFG block is translated into a program block: the constants
 /// conocidas (`mov reg, inm`) pasan a asignaciones y el resto de instrucciones
-/// pasan a *efectos* observables.  El dispatcher se traduce a un `switch` del
+/// they pass into observable *effects*.  The dispatcher is translated to a `switch` of the
 /// registro de estado, que es exactamente lo que es.
 pub fn programa_desde_cfg(
     cfg: &crate::re_ir::Cfg,
@@ -811,14 +811,14 @@ mod tests {
     #[test]
     fn detecta_elf_y_go() {
         // MEASURED 2026-11-23 (job `quality`): la ruta estaba FIJA a la máquina
-        // que tiene el binario real (`/workspace/agy-re/...`), así que en el
+        // which has the actual binary (`/workspace/agy-re/...`), so in the
         // runner the test was skipped WITHOUT SAYING ANYTHING (a green that does not check
         // nothing).  Now:
         //   * la ruta sale de `MD_LANGUAGE_SERVER_SO` (con ese valor por
         // default, so that it continues to work locally without configuring
         //     nada), y
         // * if there is no artifact, it is SAID out loud that the test has not
-        //     podido comprobar nada (con `--nocapture` se ve en el log).
+        // could not check anything (with `--nocapture` it is seen in the log).
         let ruta = std::env::var("MD_LANGUAGE_SERVER_SO")
             .unwrap_or_else(|_| "/workspace/agy-re/liblanguage_server.so".to_string());
         let p = Path::new(&ruta);

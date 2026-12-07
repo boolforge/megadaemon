@@ -38,10 +38,10 @@
 
 #![cfg_attr(not(test), no_std)]
 // `unsafe_op_in_unsafe_fn` OBLIGADO: dentro de un `unsafe fn` hay que
-// escribir explícitamente cada bloque `unsafe {}` (así se ve exactamente
-// qué es inseguro y no queda `unsafe` "implícito" en el cuerpo).
+// explicitly write each `unsafe {}` block (this is exactly what it looks like
+// what is unsafe and `unsafe` is not "implicit" in the body).
 // `missing_docs` OBLIGADO: este crate es la CONTRATURA del binario
-// (lo enchufan el tool MCP `doctor`, la Web UI y los scripts): cada
+// (plugged in by the MCP tool `doctor`, the Web UI and the scripts): each
 // `pub fn` documentado es parte del contrato.
 #![deny(unsafe_op_in_unsafe_fn)]
 #![warn(missing_docs)]
@@ -70,10 +70,10 @@ mod tests;
 pub use config::Config;
 pub use hallazgo::{Hallazgo, Informe, Veredicto};
 
-/// La versión del contrato (la del C: `MDDOCTOR_VERSION`).
+/// The version of the contract (that of C: `MDDOCTOR_VERSION`).
 pub const VERSION: &str = "1.2.0";
 
-/// El esquema del JSON (el del C: `MDDOCTOR_SCHEMA`).
+/// The JSON schema (that of C: `MDDOCTOR_SCHEMA`).
 pub const SCHEMA: &str = "megadaemon.doctor/1";
 
 // /The name of the binary (for messages).
@@ -186,7 +186,7 @@ pub fn salud_informe(cfg: &Config, espera: i32) -> Informe {
     informe
 }
 
-/// La huella de memoria del propio binario (`VmHWM` = pico de RSS).
+/// The memory footprint of the binary itself (`VmHWM` = RSS peak).
 ///
 // / It is published in the JSON so that the consumer can see the real cost.
 pub fn memoria_kb() -> i64 {
@@ -220,7 +220,7 @@ pub struct Opciones {
     pub espera: i32,
 }
 
-/// Parsea los argumentos (el bucle de `main` del C).
+/// Parse the arguments (the C `main` loop).
 ///
 /// Devuelve `None` si el uso es incorrecto (el C devolvía 3).
 pub fn parsear(argv: &[String]) -> Option<Opciones> {
@@ -261,11 +261,11 @@ pub fn parsear(argv: &[String]) -> Option<Opciones> {
 
 // / The full CLI: returns the exit code.
 ///
-/// `argv[0]` es el nombre del programa (como en el C).
+/// `argv[0]` is the name of the program (as in C).
 pub fn main(argv: &[String]) -> i32 {
     let cfg = Config::del_entorno();
     let Some(o) = parsear(argv) else {
-        // `--version` ya salió por stdout; el resto es uso incorrecto.
+        // `--version` has already been output to stdout; the rest is incorrect use.
         if argv.iter().any(|a| a == "--version") {
             return 0;
         }
@@ -370,7 +370,7 @@ pub fn imprimir(informe: &Informe, json: bool) {
     }
 }
 
-/// Las claves de los hallazgos (para el modo `scan`).
+/// The keys to the findings (for `scan` mode).
 pub fn claves(informe: &Informe) -> Vec<String> {
     reparacion::claves(informe)
 }

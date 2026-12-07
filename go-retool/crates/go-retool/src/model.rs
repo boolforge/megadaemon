@@ -48,7 +48,7 @@ pub struct Function {
     pub funcdata_offsets:Vec<Option<u32>>,
     pub observed_name:Option<String>,
     pub name_status:String,
-    /// Fichero fuente (cutab/filetab del pcHeader). `None` si no se resuelve.
+    /// Source file (pcHeader cutab/filetab). `None` if not resolved.
     pub source_file:Option<String>,
     /// Linea en la PC de entrada (tabla pcvalue de `_func.pcln`).
     pub source_line:Option<i32>,

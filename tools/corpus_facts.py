@@ -91,7 +91,7 @@ def main() -> int:
                 score = sum(low.count(k) for k in kws)
                 if score <= 0:
                     continue
-                # el valor de una sesión se pondera: los mensajes con URL o
+                # the value of a session is weighted: messages with URL or
                 # hash son los que documentan hechos
                 score += 3 * len(URL.findall(text)) + 2 * len(SHA.findall(text))
                 hits[tema].append((score, m["session_id"], m["idx"], m.get("agent", "?"),
@@ -121,7 +121,7 @@ def main() -> int:
             continue
         out.append(f"\n## {tema}\n")
         out.append(f"_{len(v)} mensajes con señal, {len({x[1] for x in v})} sesiones._\n")
-        # top por sesión para no repetir la misma sesión 10 veces
+        # top per session to avoid repeating the same session 10 times
         best_per_sid = {}
         for score, sid, idx, agent, title, text, fn in v:
             if sid not in best_per_sid or score > best_per_sid[sid][0]:

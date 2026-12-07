@@ -1,4 +1,4 @@
-//! STUB de `libloading` para el banco de tipos (NO es la librería real).
+//! `libloading` STUB for the type bank (NOT the actual library).
 //!
 //! POR QUÉ EXISTE
 //! --------------
@@ -28,7 +28,7 @@
 use std::ffi::OsStr;
 use std::os::raw::c_void;
 
-/// Error del stub (la API real es `libloading::Error`).
+/// Stub error (actual API is `libloading::Error`).
 #[derive(Debug)]
 pub struct Error;
 

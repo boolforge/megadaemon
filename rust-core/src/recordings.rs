@@ -4,7 +4,7 @@
 //!
 //! This module **does not record anything**. The recording is done by mobile apps
 //! (the **native Samsung** recorder, Telegram, BCR, …) and its legal notices
-//! ya están resueltos: con `RecordingAllowedByMenu,disclaimer_latin` la
+//! are already resolved: with `RecordingAllowedByMenu,disclaimer_latin` the
 //! native recording **notices** the other party. Here I only know:
 //!
 //! 1. **Index**: scans the mobile audio root and lists what is there.
@@ -35,7 +35,7 @@
 //!
 //! The 4 hash/date functions in this module are **annotated copies** of
 //! `call_recorder.rs` (`sha256_hex`, `sha256_file`, `now_iso8601`,
-//! `civil_from_epoch`) y la lista de extensiones de audio es la misma que
+//! `civil_from_epoch`) and the list of audio extensions is the same as
 //! `call_recorder::RECORDING_EXTENSIONS`. Se copian y no se importan porque
 //! `call_recorder` **todavía no está registrado en `lib.rs`**: importarlo
 //! (`crate::call_recorder`) haría que este módulo no compilase hasta que
@@ -180,7 +180,7 @@ pub fn today_stamp() -> String {
 /// | Token JSON   | Español    | Significado                                        |
 /// |--------------|------------|----------------------------------------------------|
 /// | `ok`         | Ok         | Emparejada y verificada (hash en disco = declarado)  |
-/// | `missing`    | Ausente    | El fichero existe pero **no tiene audio** (vacío o ilegible) |
+/// | `missing` | Absent | The file exists but **does not have audio** (empty or illegible) |
 /// | `corrupt`    | Corrupto   | El hash en disco **no cuadra** con el declarado      |
 /// | `orphan`     | Huérfano   | Fichero en disco que **ninguna** app declara         |
 /// | `no_audio`   | SinAudio   | La app la declara pero **no hay fichero** que corresponda |
@@ -230,11 +230,11 @@ impl RecordingState {
 
 /// A recording of the unified index.
 ///
-/// Los nombres JSON son los del contrato de la API (`GET /api/recordings`);
+/// The JSON names are those of the API contract (`GET /api/recordings`);
 /// identifiers in Rust are in English.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Recording {
-    /// Identificador estable: `<app>:<sha256[..16]>` (o el hash de la ruta si no hay audio).
+    /// Stable identifier: `<app>:<sha256[..16]>` (or the path hash if there is no audio).
     #[serde(rename = "id")]
     pub id: String,
     /// Path of the file on the mobile (or the declared path if it does not exist).
@@ -258,7 +258,7 @@ pub struct Recording {
     /// App that declares the recording (Android package or short name).
     #[serde(rename = "app")]
     pub app: String,
-    /// Formato del fichero (`wav`, `m4a`, `amr`…).
+    /// File format (`wav`, `m4a`, `amr`...).
     #[serde(rename = "tipo")]
     pub kind: String,
     /// Estado de la grabación.
@@ -733,7 +733,7 @@ struct FicheroDisco {
     legible: bool,
 }
 
-/// SHA-256 de los primeros `n` bytes de un fichero (identidad débil).
+/// SHA-256 of the first `n` bytes of a file (weak identity).
 fn prefijo_sha(path: &Path, n: usize) -> Option<String> {
     let mut f = File::open(path).ok()?;
     let mut buf = vec![0u8; n];
@@ -773,7 +773,7 @@ fn recorrer(dir: &Path, out: &mut Vec<FicheroDisco>, depth: usize) {
             Err(_) => continue,
         };
         if md.file_type().is_symlink() {
-            continue; // no se siguen symlinks (evita salir del árbol)
+            continue; // no symlinks are followed (avoid leaving the tree)
         }
         if md.is_dir() {
             recorrer(&p, out, depth + 1);
@@ -1359,7 +1359,7 @@ pub struct EntradaManifest {
 pub struct OpcionesBackup {
     /// Día (`AAAA-MM-DD`) donde se coloca la carga dentro del destino.
     pub dia: String,
-    /// Si es `true`, sólo se respaldan las grabaciones en estado `Ok`/`Duplicate`.
+    /// If `true`, only recordings in `Ok`/`Duplicate` state are backed up.
     /// By default **all** are backed up (including orphans): it is a copy
     /// de seguridad, no una limpieza.
     pub solo_ok: bool,
@@ -1469,7 +1469,7 @@ pub fn leer_manifest(destino: &Path) -> Result<Vec<EntradaManifest>, String> {
     Ok(out)
 }
 
-/// Escribe el resumen `manifest.json` (total + hash del MANIFEST).
+/// Write the summary `manifest.json` (total + MANIFEST hash).
 fn escribir_resumen(base: &Path, entradas: &[EntradaManifest]) -> Result<String, String> {
     let ruta_ndjson = base.join(MANIFEST_FILE);
     let bytes = fs::read(&ruta_ndjson).unwrap_or_default();
@@ -1546,7 +1546,7 @@ fn sanea(s: &str, por_defecto: &str) -> String {
 /// * **Verify**: after copying, reread the file and compare the hash. But
 /// stable, the file **does not** enter the MANIFEST and is reported as a failure.
 /// * El MANIFEST es **NDJSON append-only** (`MANIFEST.ndjson`) y su resumen
-///   (`manifest.json`) lleva el total y el hash del propio MANIFEST.
+/// (`manifest.json`) carries the total and hash of the MANIFEST itself.
 pub fn respaldar(
     grabaciones: &[Recording],
     destino: &Path,
@@ -1831,7 +1831,7 @@ mod tests {
         p
     }
 
-    // (a) Una entrada en la lista sin fichero => SinAudio.
+    // (a) An entry in the list without file => SinAudio.
     #[test]
     fn entrada_declarada_sin_fichero_es_sin_audio() {
         let raiz = tmpdir("a");
@@ -1898,7 +1898,7 @@ mod tests {
         let _ = fs::remove_dir_all(&raiz);
     }
 
-    // (d) Dos ficheros con el mismo contenido => duplicados + wasted_bytes.
+    // (d) Two files with the same content => duplicates + wasted_bytes.
     #[test]
     fn dos_ficheros_iguales_son_duplicados() {
         let raiz = tmpdir("d");

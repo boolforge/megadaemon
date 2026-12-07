@@ -5,7 +5,7 @@
 //! MEASURED (2026-11-30, Samsung SM-G998B): the mobile stack was **shell**
 //! y el shell **for-keaba un `tr` POR CADA PID** al recorrer `/proc`
 //! (849 PIDs ⇒ ~850 forks per sweep, 4 scripts × every 60 s) ⇒ queue
-//! `tr` se acumuló (2 procesos con 3 h de CPU), el `load1` llegó a **26** y
+//! `tr` piled up (2 processes with 3h CPU), `load1` reached **26** and
 //! the daemon **died**.  This binary is the substitute: the sweep of
 //! procesos es [`megadaemon_core::procs::procesos`] (una lectura de `/proc`,
 //! **cero** procesos hijos).
@@ -13,8 +13,8 @@
 //! LA SUSTITUCIÓN
 //! --------------
 //! Boss's decision (2026-11-30): **direct replacement**.  When this
-//! binario esté en el `service.d` y el CI esté verde, el shell **sale del
-//! `service.d`** pero **queda en disco** (en `…/legacy/`) y el shim
+//! binary is in `service.d` and the CI is green, the shell **exits the
+//! `service.d`** but **remains on disk** (in `…/legacy/`) and the shim
 //! `exec nativo || exec legacy` cae a él ⇒ robustez sin depender del móvil.
 //!
 //! USO
@@ -30,7 +30,7 @@
 //! ```
 //!
 //! TODO lo que hace este binario es **nativo**: no hay ni un `sh -c` en los
-//! bucles de sondeo.  Los secretos **no se imprimen**: sólo su `sha16`.
+//! polling loops.  Secrets **are not printed**: only your `sha16`.
 
 use serde_json::json;
 
@@ -67,11 +67,11 @@ fn main() {
         }
         "antigravity" => {
             // El `Config` de Antigravity es OTRO tipo que el `Config` del
-            // móvil (éste es el de `prefix`/`port`): el suyo es el que lee
+            // mobile (this is the one from `prefix`/`port`): yours is the one that reads
             // `AGY_ROOT` y `ANTIGRAVITY_*` del entorno, con los MISMOS
             // names and the SAME default values ​​as the shell
             // (`deploy/antigravity-task-supervisor.sh`).  Antes se le pasaba
-            // `&cfg` (el del móvil) y el crate ya no compilaba (E0308).
+            // `&cfg` (the one on the mobile) and the crate no longer compiled (E0308).
             let acfg = megadaemon_core::mobile::antigravity::Config::desde_entorno();
             megadaemon_core::mobile::antigravity::correr_supervisor(&acfg)
         }

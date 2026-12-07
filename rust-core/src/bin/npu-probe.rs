@@ -1,4 +1,4 @@
-//! `npu-probe` — CLI de campo para sondear los ioctl **VS4L** del driver NPU
+//! `npu-probe` — Field CLI to probe the **VS4L** ioctls of the NPU driver
 //! del Exynos 2100 (`/dev/vertex10`).
 //!
 //! ```text
@@ -6,17 +6,17 @@
 //! ```
 //!
 //! ⚠️ **Single source of truth**: This binary **does not implement polling**;
-//! delega en `crate::npu_vs4l` (el mismo módulo que usa la tool MCP
+//! delegates to `crate::npu_vs4l` (the same module used by the MCP tool
 //! `npu_vs4l_probe`). Así la CLI de campo —que corre **sin daemon**— y la
 //! tool MCP return **exactly the same** and cannot diverge.
 //!
 //! · The **method** (issue the ioctl **without argument** ⇒ the driver returns the
 //! size you expect ⇒ that is the existence test) is documented in the
-//!   módulo: `EINVAL` **no** significa "no existe" (significa "reconocido pero
+//! module: `EINVAL` **no** means "does not exist" (means "recognized but
 //! invalid argument"); with buffer it would be_falsified.
-//! · Es **sólo lectura**: no se emiten los ioctl de tipo `SET` (alterarían el
+//! · It is **read only**: ioctls of type `SET` are not issued (they would alter the
 //!   estado del NPU), por eso **no hay modo `--deep`**.
-//! · La tabla de códigos es `crate::dex_decompile::VS4L_IOCTLS` (medida en
+//! · The code table is `crate::dex_decompile::VS4L_IOCTLS` (measured in
 //!   vivo el 2026-11-20 en el S21 Ultra).
 //!
 //! Salida: **JSON por stdout**, resumen legible por stderr. Código de salida
@@ -116,7 +116,7 @@ fn main() -> std::process::ExitCode {
             }),
         },
         None => {
-            // Informe del módulo (misma fuente que la tool MCP `npu_vs4l_probe`).
+            // Module report (same source as MCP tool `npu_vs4l_probe`).
             let rep = npu_vs4l::probe();
             let mut v = serde_json::to_value(&rep).unwrap_or_else(|_| json!({}));
             if let Some(o) = v.as_object_mut() {

@@ -150,7 +150,7 @@ fn el_sha256_del_export_es_estable() {
     assert_eq!(tsv.lines().count() as u64, NFUNC, "una linea TSV por funcion");
 }
 
-/// Variante con errores de tipos: el crate no debe compilar con `?` sobre un
+/// Bugged variant: the crate should not compile with `?` on a
 /// `Result` con error dinamico.  Este test existe para dejar constancia de
 /// that the corruption error is *message*, not panic.
 #[test]

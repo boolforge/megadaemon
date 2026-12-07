@@ -136,7 +136,7 @@ mod tests_iso {
         // la IMPLEMENTACIÓN era correcta.
         assert_eq!(format_iso8601(1_795_138_200), "2026-11-20T01:30:00Z");
         assert_eq!(format_iso8601(0), "1970-01-01T00:00:00Z");
-        // el mismo instante con el offset de -6 h => misma marca UTC
+        // the same instant with the offset of -6 h => same UTC mark
         assert_eq!(
             format_iso8601(1_795_138_200 - 6 * 3600),
             "2026-11-19T19:30:00Z"

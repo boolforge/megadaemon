@@ -1,16 +1,16 @@
-//! **Memoria y registros de otro proceso** (la parte de `ptrace`).
+//! **Memory and registers of another process** (the `ptrace` part).
 //!
 //! WHY THIS MODULE
 //! -------------------
 //! Leer y escribir la memoria de otro proceso es `unsafe` de verdad: son
 //! pointers that the kernel validates against the **ABI** of the target process
 //! (`user_pt_regs` en ARM64, `user_regs_struct` en x86_64).  Aquí vive
-//! confinado; la API de arriba es **100 % segura** y quien la usa nunca ve un
+//! confined; The API above is **100% secure** and whoever uses it never sees a
 //! puntero.
 //!
 //! THE TWO WAYS (and why they can be switched)
 //! -------------------------------------------
-//! * [`ViaMemoria::Ptrace`]: `PTRACE_PEEKDATA`/`POKEDATA`.  No abre nada: el
+//! * [`ViaMemoria::Ptrace`]: `PTRACE_PEEKDATA`/`POKEDATA`.  It doesn't open anything:
 //!   permiso lo da el propio `PTRACE_ATTACH`.
 //! * [`ViaMemoria::ProcMem`]: `read(2)`/`write(2)` sobre `/proc/<pid>/mem`.
 //!   Exige `PTRACE_MODE_ATTACH` para **abrir** el fichero (el mismo permiso
@@ -30,9 +30,9 @@ use std::io;
 use std::os::unix::fs::OpenOptionsExt;
 use std::time::{Duration, Instant};
 
-/// `PTRACE_PEEKDATA`: lee una palabra (8 bytes) de la memoria del objetivo.
+/// `PTRACE_PEEKDATA`: Reads a word (8 bytes) from the target memory.
 const PTRACE_PEEKDATA: i32 = 5;
-/// `PTRACE_POKEDATA`: escribe una palabra en la memoria del objetivo.
+/// `PTRACE_POKEDATA`: Write a word to the target's memory.
 const PTRACE_POKEDATA: i32 = 2;
 /// `PTRACE_ATTACH`: se adjunta al objetivo (y lo para).
 const PTRACE_ATTACH: i32 = 16;
@@ -54,7 +54,7 @@ const NT_PRSTATUS: i32 = 1;
 /// General registers of a process (the layout is **kernel ABI**).
 ///
 /// `arm64`: `struct user_pt_regs` (31 registros + `sp` + `pc` + `pstate`).
-/// `x86_64`: `struct user_regs_struct` (los 17 campos de 64 bits, en el
+/// `x86_64`: `struct user_regs_struct` (all 17 64-bit fields, in the
 /// orden exacto del kernel: `PTRACE_GETREGSET` copia bytes crudos).
 #[cfg(target_arch = "aarch64")]
 #[derive(Debug, Clone, Copy, Default)]
@@ -141,13 +141,13 @@ pub fn pc_actual(r: &Registros) -> u64 {
     r.rip
 }
 
-/// Valor de retorno de la función (`x0` en ARM64, `rax` en x86_64).
+/// Function return value (`x0` on ARM64, `rax` on x86_64).
 #[cfg(target_arch = "aarch64")]
 pub fn valor_devuelto(r: &Registros) -> u64 {
     r.x[0]
 }
 
-/// Valor de retorno de la función (`x0` en ARM64, `rax` en x86_64).
+/// Function return value (`x0` on ARM64, `rax` on x86_64).
 #[cfg(target_arch = "x86_64")]
 pub fn valor_devuelto(r: &Registros) -> u64 {
     r.rax
@@ -160,7 +160,7 @@ pub fn leer_registros(pid: i32) -> Result<Registros> {
         iov_base: &mut regs as *mut Registros as *mut libc::c_void,
         iov_len: std::mem::size_of::<Registros>(),
     };
-    // `iov` describe un buffer válido del tamaño exacto que espera el kernel
+    // `iov` describes a valid buffer of the exact size expected by the kernel
     // (`user_pt_regs` / `user_regs_struct`) y `pid` está parado por `ptrace`
     // (obligatorio para `PTRACE_GETREGSET`).
     let (_, errno) = super::ptrace_con_errno(
@@ -184,7 +184,7 @@ pub fn escribir_registros(pid: i32, regs: &Registros) -> Result<()> {
         iov_base: regs as *const Registros as *mut libc::c_void,
         iov_len: std::mem::size_of::<Registros>(),
     };
-    // `iov` describe un buffer válido del tamaño exacto que espera el kernel
+    // `iov` describes a valid buffer of the exact size expected by the kernel
     // y `pid` está parado por `ptrace`.
     let (_, errno) = super::ptrace_con_errno(
         PTRACE_SETREGSET,

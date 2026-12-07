@@ -165,7 +165,7 @@ fn normalize_cmd(cmd: &str) -> String {
 /// BUG v15 (ADV-A-03): was a list of substrings about the command in
 /// minúsculas ⇒ se esquivaba con un espacio de más (`rm  -rf /`), con una
 /// opción larga (`rm -rf --no-preserve-root /`) o con otra forma de borrar
-/// (`cat /dev/zero > /dev/block/sda`).  Ahora se normalizan los espacios y
+/// (`cat /dev/zero > /dev/block/sda`).  Now the spaces are normalized and
 /// The list covers the variants.
 pub fn is_destructive(cmd: &str) -> bool {
     let c = normalize_cmd(cmd);
@@ -209,7 +209,7 @@ impl ExecResult {
 /// Ejecuta un comando como root real (`su -mm -c`), con timeout y tope.
 ///
 /// `su -mm -c` (mount namespace completo) es lo que permite operar sobre
-/// `/data/adb`, `/system` y los módulos de Magisk sin restricciones.
+/// `/data/adb`, `/system` and Magisk modules without restrictions.
 pub fn root_exec(command: &str, timeout_ms: u64, max_chars: usize) -> ExecResult {
     let timeout_ms = timeout_ms.clamp(timeout_ms_minimo(), timeout_ms_techo());
     let max_chars = max_chars.clamp(max_chars_minimo(), max_chars_techo());
@@ -1245,7 +1245,7 @@ pub fn fs_read(path: &str, base64: bool, max_bytes: usize) -> Value {
 /// Hash the base64 so that **no argv** crosses the kernel boundary.
 ///
 /// MEASURED (2026-11-26, mobile): A Linux argument cannot pass
-/// 128 KiB (`MAX_ARG_STRLEN`) y el comando entero viaja como un único
+/// 128 KiB (`MAX_ARG_STRLEN`) and the entire command travels as a single
 /// argumento de `su -c` ⇒ escribir un binario de 133 KB (180 KB de base64)
 /// moría con `Argument list too long (os error 7)`.
 ///
@@ -1274,9 +1274,9 @@ pub fn fs_write(path: &str, content: &str, base64: bool, chmod: &str, confirm: b
     //
     // BUG v13.4 (H-01/H-02): la condición era
     //     path.starts_with("/dev/block") || path.starts_with("/system/") && chmod.is_empty()
-    // y en Rust `&&` liga más fuerte que `||`, o sea que se leía como
+    // and in Rust `&&` is stronger than `||`, so it was read as
     // `A || (B && C)`: escribir en `/system/...` CON `chmod` saltaba la
-    // confirmación.  Además el error pedía un `confirm_destructive` que la
+    // confirmation.  Additionally, the error requested a `confirm_destructive` that the
     // function did not have nor did the schema declare it (dead contract).
     if write_requires_confirm(path) && !confirm {
         audit("fs_write.blocked", &json!({"path": path}));
@@ -1302,11 +1302,11 @@ pub fn fs_write(path: &str, content: &str, base64: bool, chmod: &str, confirm: b
     // BUG v15 (ADV-A-01, P0 — RCE root): RAW user content
     // viajaba dentro de un heredoc `<<'__MD_EOF__'`.  Una línea `__MD_EOF__`
     // in the content I closed the heredoc BEFORE time and everything that
-    // venía detrás se ejecutaba como shell ROOT (`su -mm -c`).
+    // came after it was executed as ROOT shell (`su -mm -c`).
     //
     // Fix: content ALWAYS travels in base64 ⇒ the shell never sees the
     // user text and there is no delimiter to close.  No new crates:
-    // se reutiliza `base64ct` (la misma que usa el cliente ADB).
+    // `base64ct` is reused (the same one used by the ADB client).
     //
     // El modo `base64: true` significa "el contenido YA viene en base64"
     // (lo decodifica el dispositivo); en ese caso no se codifica dos veces.
@@ -1320,7 +1320,7 @@ pub fn fs_write(path: &str, content: &str, base64: bool, chmod: &str, confirm: b
     // the injector (133 KB → 180 KB base64) died with
     //     "no se pudo ejecutar 'su': Argument list too long (os error 7)"
     // porque el límite de UN argumento en Linux son 128 KiB (`MAX_ARG_STRLEN`)
-    // y el comando entero travels como un único argumento de `su -c`.
+    // and the entire travels command as a single argument to `su -c`.
     //
     // Fix: if the base64 does not fit, it is written CHUNKED (each piece in its own
     // own invocation) ⇒ no argv is oversized.  The result is
@@ -1402,12 +1402,12 @@ pub fn find_duplicates(path: &str, min_size_kb: u64) -> Value {
     // BUG v15 (ADV-A-02, P0 — RCE root): the file name is
     // interpolated INSIDE a shell command built from AWK
     // (`cmd="stat -c %s \"" p "\""`) ⇒ un fichero llamado
-    // `x";touch /tmp/PWNED;echo "` ejecutaba el comando como ROOT (el
-    // `find_duplicates` es alcanzable desde el MCP).
+    // `x";touch /tmp/PWNED;echo "` executed the command as ROOT (the
+    // `find_duplicates` is reachable from the MCP).
     //
     // Fix: name gets into shell WITH single quotes and their
     // comillas simples internas se escapan (`'` -> `'\''`), que es el
-    // escapado POSIX estándar: un `;` o un `$` dentro del nombre ya no
+    // standard POSIX escaped: a `;` or a `$` inside the name no longer
     // means nothing to the shell.
     let script = format!(
         r#"

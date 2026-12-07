@@ -1,13 +1,13 @@
 //! MegaDaemon v13.4 — Inventario, análisis y detección de deriva de APKs.
 //!
 //! Everything in Rust, without Python and **without rewriting ZIP support**: APKs are
-//! leen con el crate `zip` (ya en `Cargo.toml`, features `deflate`) que se
+//! read with the `zip` crate (already in `Cargo.toml`, features `deflate`) which is
 //! alimenta de un lector `Read + Seek` propio que trae los bytes del
 //! dispositivo con `crate::android::root_exec` + base64.  Así se reutiliza el
 //! Trite ZIP (who already knows about ZIP64, deflate, data descriptors...) instead of
 //! duplicarlo.
 //!
-//! El dispositivo se consulta siempre con `crate::android::root_exec`, que ya
+//! The device is always queried with `crate::android::root_exec`, which is already
 //! envuelve el `su -mm -c` (no hay que añadirlo).
 //!
 //! API pública:
@@ -186,7 +186,7 @@ impl DeviceFile {
                 }
             }
         }
-        // Remoto: el tamaño lo da `stat` a través de root.
+        // Remote: Size is given by `stat` via root.
         let r = crate::android::root_exec(
             &format!("stat -c %s {} 2>/dev/null", crate::android::sh_quote(path)),
             20_000,
@@ -319,7 +319,7 @@ pub fn file_size(path: &str) -> u64 {
 
 /// SHA-256 from a device file, read in chunks.
 ///
-/// El hash se calcula **en Rust** con `sha2`; los bytes viajan en base64 por
+/// The hash is computed **in Rust** with `sha2`; the bytes travel in base64
 /// blocks from the device.
 pub fn sha256_file(path: &str) -> Option<String> {
     let mut file = DeviceFile::open(path)?;
@@ -467,7 +467,7 @@ struct Component {
     filters: Vec<Filter>,
     /// Permiso que hay que tener para poder invocarlo (`android:permission`).
     ///
-    /// Si el componente está `exported` y esto es `None`, cualquiera de otra
+    /// If the component is `exported` and this is `None`, any other
     /// app can call it: that is the most typical security finding.
     permission: Option<String>,
     /// Permiso de **lectura** de un `ContentProvider`.
@@ -483,17 +483,17 @@ struct Component {
 /// Atributos relevantes de `<application>`.
 #[derive(Clone, Debug, Default)]
 struct ApplicationInfo {
-    /// `android:debuggable`: la app acepta depuración desde el PC.
+    /// `android:debuggable`: The app accepts debugging from the PC.
     debuggable: Option<bool>,
     /// `android:allowBackup`: se puede copiar su `/data` con `adb backup`.
     allow_backup: Option<bool>,
     /// `android:usesCleartextTraffic`: permite HTTP sin cifrar.
     uses_cleartext_traffic: Option<bool>,
-    /// `android:testOnly`: la app se instaló como paquete de test.
+    /// `android:testOnly`: The app was installed as a test package.
     test_only: Option<bool>,
     /// `android:networkSecurityConfig`: política de red propia.
     network_security_config: Option<String>,
-    /// `android:hasCode`: la app tiene DEX propio.
+    /// `android:hasCode`: the app has its own DEX.
     has_code: Option<bool>,
 }
 
@@ -599,7 +599,7 @@ fn parse_pool_string(buf: &[u8], p: usize, utf8: bool) -> String {
 fn attr_value(pool: &[String], v_type: u8, data: u32, raw: u32) -> AttrVal {
     match v_type {
         TYPE_STRING => {
-            // `data` es el índice en el pool; `raw` el del valor original.
+            // `data` is the index in the pool; `raw` that of the original value.
             let idx = if raw != u32::MAX && (raw as usize) < pool.len() {
                 raw as usize
             } else {
@@ -978,7 +978,7 @@ pub fn manifest_fingerprint(manifest: &Value) -> String {
 // Inventario de apps instaladas
 // ========================================================================= //
 
-/// Extrae las rutas de APK de la salida de `pm list packages -f`.
+/// Extract APK paths from the output of `pm list packages -f`.
 ///
 /// El formato real es `package:/ruta/app.apk` (NO hay `=`).
 fn parse_apk_paths(stdout: &str) -> Vec<String> {
@@ -990,7 +990,7 @@ fn parse_apk_paths(stdout: &str) -> Vec<String> {
         .collect()
 }
 
-/// Extrae los nombres de paquete de la salida de `pm list packages`.
+/// Extracts package names from the output of `pm list packages`.
 fn parse_package_names(stdout: &str) -> Vec<String> {
     stdout
         .lines()
@@ -1017,7 +1017,7 @@ fn package_from_path(path: &str) -> Option<String> {
 
 /// Empareja nombres de paquete con rutas de APK.
 ///
-/// `pm list packages` y `pm list packages -f` devuelven el mismo orden, así
+/// `pm list packages` and `pm list packages -f` return the same order, like so
 /// which are matched by index; when the route allows the name to be deduced
 /// (modern Android layout) that deduction is used, which is more reliable.
 fn pair_packages(names: &[String], paths: &[String]) -> Vec<(String, String)> {
@@ -1054,7 +1054,7 @@ fn list_packages() -> Vec<(String, String)> {
     pair_packages(&names, &paths)
 }
 
-/// Versión de un paquete según `dumpsys package`.
+/// Version of a package according to `dumpsys package`.
 fn dumpsys_version(pkg: &str) -> (Option<String>, Option<i64>) {
     let cmd = format!(
         "dumpsys package {} 2>/dev/null | grep -E 'versionCode=|versionName=' | head -6",
@@ -1132,7 +1132,7 @@ fn analyze_apk_internal(path: &str) -> Option<ApkAnalysis> {
         }),
     };
     let fingerprint = manifest_fingerprint(&manifest);
-    // `entries` se mueve en el literal; el tamaño se calcula antes del movimiento.
+    // `entries` moves into the literal; The size is calculated before movement.
     Some(ApkAnalysis {
         entries,
         dex_files,
@@ -1196,7 +1196,7 @@ fn package_record(pkg: &str, path: &str) -> Value {
             rec[group] = json!(names);
         }
         rec["fingerprint"] = json!(a.fingerprint);
-        // El manifiesto sirve de respaldo si `dumpsys` no dio la versión.
+        // The manifest serves as a backup if `dumpsys` did not provide the version.
         if rec["version_code"].is_null() {
             rec["version_code"] = a.manifest["version_code"].clone();
         }
@@ -1241,7 +1241,7 @@ fn package_records(items: &[(String, String)]) -> Vec<Value> {
 
 /// Apps instaladas y sus APK.
 ///
-/// `limit` es el número máximo de paquetes a procesar (0 = todos).
+/// `limit` is the maximum number of packets to process (0 = all).
 pub fn inventory(limit: usize) -> Value {
     let started = Instant::now();
     let all = list_packages();
@@ -1271,10 +1271,10 @@ pub fn inventory(limit: usize) -> Value {
 /// Since v13.5 it is a **scanner**: in addition to the listing, it returns the fingerprint
 /// de ofuscación, los empaquetadores y frameworks de parche detectados, los
 /// permissions grouped by risk, endpoints (URL/domain/IP), report
-/// de las `.so` nativas, la firma (v1/v2/v3 + firmante + SHA-256 del
+/// of the native `.so`, the signature (v1/v2/v3 + signer + SHA-256 of the
 /// certificate) and components exported without permission.
 ///
-/// La **firma de la función no cambia** (`analyze_apk(path) -> Value`): todo
+/// **function signature does not change** (`analyze_apk(path) -> Value`): all
 /// what is new are **additional** keys of the same object.
 pub fn analyze_apk(path: &str) -> Value {
     if path.is_empty() || !path.starts_with('/') {
@@ -1432,7 +1432,7 @@ pub fn drift(known: &Value) -> Value {
 // Dump of all APKs
 // ========================================================================= //
 
-/// Copia un fichero (local si se puede, `cp` de root si no).
+/// Copy a file (local if you can, `cp` from root if not).
 fn copy_file(src: &str, dest: &str) -> bool {
     if std::fs::copy(src, dest).is_ok() {
         return true;
@@ -1512,8 +1512,8 @@ pub fn dump_all(out_dir: &str) -> Value {
 // Este bloque convierte `analyze_apk` de un "listado de entradas" en un
 // real scanner.  Everything is calculated **in Rust** with what is already there
 // crate: `zip` (lectura del APK), `flate2` (descompresión), `sha2` (hashes) y
-// `serde_json` (salida).  El análisis del DEX y el framework de parcheo se
-// **consumen** desde las APIs públicas de `crate::dex_decompile` y
+// `serde_json` (output).  The analysis of the DEX and the patching framework is
+// **consume** from the public APIs of `crate::dex_decompile` and
 // `crate::app_intel` (no se reimplementan aquí).
 //
 // Lo que se mide:
@@ -1524,8 +1524,8 @@ pub fn dump_all(out_dir: &str) -> Value {
 // | `packers` | DexGuard, R8, Allatori, ZKM, Stringer, Bangcle, Jiagu, Legu, 360, Ijiami |
 // | `patch_frameworks` | LSPatch, KnoxPatch, EdXposed, MonoPatch, TrustMe, LSPosed, Frida |
 // | `permissions_risk` | permisos agrupados por clase de riesgo |
-// | `endpoints` | URLs, dominios e IPs del DEX y de los assets |
-// | `native_libraries` | ABI, tamaño, exports y si la `.so` está stripped |
+// | `endpoints` | URLs, domains and IPs of the DEX and assets |
+// | `native_libraries` | ABI, size, exports and if the `.so` is stripped |
 // | `signature` | v1/v2/v3, firmante y SHA-256 del certificado |
 // | `exported_without_permission` | componentes exportados sin permiso |
 
@@ -3144,7 +3144,7 @@ fn deep_scan(path: &str, entries: &[ZipEntry], manifest: &Value) -> Value {
 }
 
 // ========================================================================= //
-// Scanner del móvil: `pm list packages` + manifiesto + puntuación
+// Mobile scanner: `pm list packages` + manifest + punctuation
 // ========================================================================= //
 
 /// Extrae pares `(paquete, ruta de APK)` de `pm list packages -f`.
@@ -3170,7 +3170,7 @@ pub fn parse_package_paths(stdout: &str) -> Vec<(String, String)> {
     out
 }
 
-/// Extrae el instalador de cada paquete de `pm list packages -i`.
+/// Extract the installer from each package from `pm list packages -i`.
 ///
 /// El formato real es `package:com.paquete=com.android.vending`.
 pub fn parse_installers(stdout: &str) -> Vec<(String, String)> {
@@ -3192,7 +3192,7 @@ pub fn parse_installers(stdout: &str) -> Vec<(String, String)> {
     out
 }
 
-/// Parsea `dumpsys package` (todos los paquetes) en fichas por app.
+/// Parse `dumpsys package` (all packages) into tokens per app.
 ///
 /// **Pure** function: it does not touch the device, so it can be tested with a
 /// volcado real.
@@ -3234,7 +3234,7 @@ pub fn parse_dumpsys_packages(stdout: &str) -> Vec<Value> {
         }
         if trimmed.starts_with("User ") && trimmed.contains("installed=") {
             // The line "User 0:..." closes the permissions block: it is changed
-            // modo **sin** `continue` para poder leer el estado de la misma línea.
+            // **without** `continue` mode to be able to read the status of the same line.
             mode = 2;
         }
         if mode == 2 {
@@ -3723,7 +3723,7 @@ mod tests {
         // (por seguridad: `una_ruta_relativa_se_rechaza` lo afirma) y, sin
         // `CARGO_TARGET_DIR` en el entorno, `target/apk_inventory_tests/...`
         // es RELATIVA => los tres tests de la APK sintética recibian
-        // `ok: false` (error `bad_path`) y el del escaner reventaba con un
+        // `ok: false` (`bad_path` error) and the scanner burst with a
         // `unwrap` sobre `None`.  Aqui la ruta se hace ABSOLUTA.
         let dir = if dir.is_absolute() {
             dir

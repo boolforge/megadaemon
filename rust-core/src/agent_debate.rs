@@ -6,7 +6,7 @@
 //! |---|---|---|
 //! | `ugurboz/openchef` | `crates/openchef-core/src/debate.rs` | `Debate` / `DebateDepth` / `MAX_CRITICS` / `MAX_ROUNDS` |
 //!
-//! La atribucion esta en `docs/PORTES-TANDA6-LICENCIAS.md`.
+//! The attribution is in `docs/PORTES-TANDA6-LICENCIAS.md`.
 //!
 //! # THAT IS TRANSPLANT (the idea, not the file)
 //!
@@ -30,7 +30,7 @@
 //!   `council_rounds`, `review_rounds`, `audit`) porque el JSON de la
 //! daemon configuration already uses that way; COMMENTS and types
 //! public ones are in Spanish, like the rest of the daemon.
-//! * Sin `unwrap` ni `panic`: los problemas se DEVUELVEN como lista.
+//! * No `unwrap` or `panic`: issues are RETURNED as a list.
 
 /// Critics who may have at most one piece of advice.
 pub const MAX_CRITICOS: u32 = 3;

@@ -31,7 +31,7 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
-#: prefijos del pclntab -> raices donde puede estar el fuente
+# : pclntab prefixes -> roots where the source can be
 def candidatos(ruta: str, goroot: str, modcache: str) -> List[Path]:
     """Ficheros reales que pueden corresponder a la ruta del pclntab."""
     outs: List[Path] = []

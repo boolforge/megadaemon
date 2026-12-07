@@ -6,7 +6,7 @@
 //! |---|---|---|
 //! | `Joey-Kot/Codex-Pass` | `src/proxy/audit.rs` | `Audit` / `terminal_outcome` / `capture_usage` / `observe_usage` / `accumulate_usage` |
 //!
-//! La atribucion esta en `docs/PORTES-TANDA6-LICENCIAS.md`.
+//! The attribution is in `docs/PORTES-TANDA6-LICENCIAS.md`.
 //!
 //! # THAT IS TRANSPLANT (the idea, not the file)
 //!
@@ -31,7 +31,7 @@
 //!
 //! * Without axum, without sqlite, without chrono: here only the verdict, the use and the
 //!   reloj.
-//! * `serde_json::Value` se queda (el daemon ya lo tiene) para leer el cuerpo
+//! * `serde_json::Value` is left (the daemon already has it) to read the body
 //!   de la respuesta.
 //! *The names are in Spanish.
 
@@ -99,7 +99,7 @@ const TIPOS_TERMINALES: [&str; 4] = [
 
 /// The verdict of a request based on the response and the type of event.
 ///
-/// Devuelve el veredicto y el motivo (el motivo es `None` si fue un exito).
+/// Returns the verdict and the reason (the reason is `None` if it was a success).
 #[must_use]
 pub fn clasifica_fin(respuesta: &Value, tipo: &str) -> (Resultado, Option<Motivo>) {
     if !respuesta.is_object() {
@@ -126,7 +126,7 @@ pub fn clasifica_fin(respuesta: &Value, tipo: &str) -> (Resultado, Option<Motivo
 pub enum EstadoUso {
     /// The field does not come.
     Ausente,
-    /// El campo viene en `null`.
+    /// The field comes in `null`.
     Nulo,
     /// The field comes but it is not a usable number.
     Invalido,

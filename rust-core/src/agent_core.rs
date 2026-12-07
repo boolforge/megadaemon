@@ -1,11 +1,11 @@
 //! MegaDaemon v13.4 — Agentic Core.
 //!
 //! Convert a **natural language goal** into a task list
-//! ejecutables, las encola en el planificador (`crate::task_scheduler`) y
+//! executables, enqueues them in the scheduler (`crate::task_scheduler`) and
 //! does the follow-up.  It is also the point where it is decided **which LLM to use**:
 //!
 //! * **opportunistic**: first the local LLM (SEERE) —0 tokens, no network—;
-//! * si el local no está o no puede, se cae al enjambre remoto (`swarm`);
+//! * if the local one is not there or cannot, it falls to the remote swarm (`swarm`);
 //! * if no LLM is available, a **heuristic scheduler** is used
 //! deterministic that works without a model.
 //!

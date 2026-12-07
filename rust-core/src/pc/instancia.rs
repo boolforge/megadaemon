@@ -5,20 +5,20 @@
 //! * `tools/levantar_instancia.sh` (169 líneas) — `diagnostico` / `movil` /
 //!   `relay`.
 //! * `tools/reconstruir.sh` (160 líneas) — reconstrucción multi-motor.
-//! * `tools/estado.sh` (133 líneas) — el tablón del enjambre.
+//! * `tools/estado.sh` (133 lines) — the swarm board.
 //!
 //! WHAT ALREADY EXISTED IN RUST (NOT REIMPLEMENTED)
 //! -----------------------------------------------
 //! * La **fusión multi-motor** ya es nativa: `re_fusion::ejecutar` (lo invoca
-//!   el binario `md-re fusion`). Este módulo porta la ORQUESTACIÓN que era
+//! the `md-re fusion` binary). This module carries the ORCHESTRATION that was
 //! shell (Ghidra/JDK detection, anchor generation, the plan) and leave the
 //! fusion to the engine that is already Rust.
-//! * El **tablón** se porta entero: el shell lo hacía con `python3` en línea
+//! * The **board** is carried in its entirety: the shell did it with `python3` inline
 //! (two heredocs) for the CI and for the backlog.
 //!
 //! WHAT CANNOT BE CARRIED (and why)
 //! -------------------------------------
-//! * `tools/acceptance_release.sh` (109 líneas) está en la lista blanca como
+//! * `tools/acceptance_release.sh` (109 lines) is whitelisted as
 //!   «infraestructura del CI» ⇒ se queda como paso externo (el `pub fn` lo
 //!   llama, no lo reimplementa).
 //! * `deploy/relay-pc.sh` (304) es de OTRO frente ⇒ aquí sólo se expone su
@@ -42,10 +42,10 @@ pub const ASSET_ARM64: &str = "megadaemon-core-android-arm64";
 // `tools/levantar_instancia.sh`
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Saca el `tag_name` de la respuesta de la API de releases.
+/// Remove the `tag_name` from the releases API response.
 ///
 /// Réplica de `latest_tag()`: `grep -oE '"tag_name"[[:space:]]*:[[:space:]]*"[^"]+"'`
-/// y luego se queda con el `v...`.
+/// and then it is left with the `v...`.
 pub fn ultimo_tag(cuerpo: &str) -> Option<String> {
     let v: Value = serde_json::from_str(cuerpo).ok()?;
     let tag = v.get("tag_name")?.as_str()?.trim().to_string();
@@ -82,7 +82,7 @@ pub struct InformeInstancia {
     pub pasos: Vec<String>,
 }
 
-/// Diagnóstico de la instancia (el `cmd_diagnostico` del shell).
+/// Diagnosis of the instance (the `cmd_diagnostico` of the shell).
 ///
 /// The four shell checks, in the same order:
 /// 1. published release; 2. ARM64 artifact and its sha256; 3. channel from
@@ -218,7 +218,7 @@ impl Default for OpcionesReconstruir {
 
 /// Parsea las opciones de `reconstruir.sh`.
 ///
-/// Réplica exacta del `while [ $# -gt 0 ]` del shell (incluido el error de
+/// Exact replica of the shell's `while [ $# -gt 0 ]` (including the error
 /// unknown option, which comes out with code 2).
 pub fn parsear_opciones_reconstruir(args: &[String]) -> Result<OpcionesReconstruir, String> {
     let mut o = OpcionesReconstruir::default();
@@ -251,7 +251,7 @@ pub fn parsear_opciones_reconstruir(args: &[String]) -> Result<OpcionesReconstru
     Ok(o)
 }
 
-/// Detecta la instalación de Ghidra (la que tenga `support/analyzeHeadless`).
+/// Detects the Ghidra installation (the one with `support/analyzeHeadless`).
 ///
 /// Réplica del bucle del shell.
 pub fn detectar_ghidra(candidatos: &[PathBuf]) -> Option<PathBuf> {
@@ -401,7 +401,7 @@ pub fn plan_reconstruir(
 // `tools/estado.sh` — el tablón
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Estado del repo (lo que sacaba el shell con `git`).
+/// Repo status (what the shell output with `git`).
 #[derive(Debug, Default, Clone)]
 pub struct InfoGit {
     /// SHA corto.
@@ -414,7 +414,7 @@ pub struct InfoGit {
     pub sin_push: usize,
 }
 
-/// Lee el estado del repo con `git` (subproceso legítimo, no un fork por PID).
+/// Read the repo status with `git` (legitimate thread, not a fork by PID).
 pub fn info_git(repo: &Path) -> InfoGit {
     let mut info = InfoGit::default();
     let g = |args: &[&str]| -> String {
@@ -447,7 +447,7 @@ pub fn info_git(repo: &Path) -> InfoGit {
     info
 }
 
-/// Resumen del backlog (el `IDEAS_BACKLOG.md`).
+/// Summary of the backlog (the `IDEAS_BACKLOG.md`).
 #[derive(Debug, Default, Clone, PartialEq, Serialize)]
 pub struct ResumenBacklog {
     /// Nº de items.
@@ -464,7 +464,7 @@ pub struct ResumenBacklog {
 
 /// Parsea el `IDEAS_BACKLOG.md`.
 ///
-/// Réplica del Python del shell: una fila es una línea que empieza por `|` y
+/// Shell Python Replication: A row is a line that starts with `|` and
 /// cuya segunda celda es `LETRA+DIGITOS` (`| A1 | ...`).
 pub fn backlog_desde_md(texto: &str) -> ResumenBacklog {
     let mut r = ResumenBacklog::default();
@@ -680,7 +680,7 @@ pub fn tablon(
     s
 }
 
-/// El tablón en JSON (la variante `--json` del shell).
+/// The board in JSON (the `--json` shell variant).
 pub fn tablon_json(
     git: &InfoGit,
     backlog: Option<&ResumenBacklog>,
@@ -781,7 +781,7 @@ mod tests {
         assert!(o.skip_ghidra);
         assert!(o.skip_import);
         assert_eq!(o.simbolos, Some(PathBuf::from("/tmp/s.tsv")));
-        // Opción desconocida => error (el shell salía con 2).
+        // Unknown option => error (the shell exited with 2).
         let args = vec!["b".to_string(), "--inventada".to_string()];
         assert!(parsear_opciones_reconstruir(&args).is_err());
         // Sin binario => error de uso.

@@ -10,7 +10,7 @@
 //! LA IDEA QUE SE TRASPLANTA (de `alphaonedev/ai-memory-mcp`,
 //! `src/handlers/accept_provenance.rs`):
 //!
-//! 1. La procedencia se **negocia por cabecera** (`Accept-Provenance`) y el
+//! 1. Provenance is **negotiated by header** (`Accept-Provenance`) and the
 //!    valor se interpreta de forma **tolerantemente**: un valor desconocido
 //! falls on the default instead of breaking the client.
 //! 2. There are two **forms**: the minimal (who writes and from where) and the verbose
@@ -27,7 +27,7 @@
 //!   nombres y el comportamiento en espanol, y sin `axum`: aqui se
 //!   negocia con pares de cadenas.
 //! - The recall envelope or the fields derived from Gap 7 are NOT transplanted:
-//!   en el daemon los aporta `credentials.rs` y `signing_vault.rs`.
+//! in the daemon they are provided by `credentials.rs` and `signing_vault.rs`.
 //! - Sin dependencias externas: solo `std`.
 //!
 //! PUERTO: alphaonedev/ai-memory-mcp `src/handlers/accept_provenance.rs`

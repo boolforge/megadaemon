@@ -26,7 +26,7 @@
 //!   `record_override`, `last_refused_codes`, `summarize`) con los nombres
 //!   en espanol.
 //! - NO se trasplanta el almacen de eventos ni el catalogo de codigos
-//!   registrados: el daemon ya tiene `gates.rs` para eso.
+//! registered: the daemon already has `gates.rs` for that.
 //! - Sin dependencias externas: solo `std`.
 //!
 //! PUERTO: Richards-LLC/cassy `cas-cli/src/gates/facts.rs` (`record_refusal`,

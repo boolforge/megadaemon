@@ -1,4 +1,4 @@
-//! `duckdns-updater` — mantiene el dominio **DuckDNS** apuntando a la IP
+//! `duckdns-updater` — keeps the **DuckDNS** domain pointing to the IP
 //! public of the house, so that the swarm has a **stable channel** that does not
 //! It rotates every reboot of the phone (unlike *quick tunnel*).
 //!
@@ -6,7 +6,7 @@
 //! duckdns-updater --once # an update and exit
 //!
 //! OJO: el A record del dominio CANÓNICO (`mdtmfnc.duckdns.org`) lo escribe
-//! el relay del PC (`deploy/relay-pc.sh`), que corre en casa.  Este binario
+//! the PC relay (`deploy/relay-pc.sh`), which runs at home.  This binary
 //! NO lo toca salvo que se pase `--allow-canonical` (o
 //! `MEGADAEMON_ALLOW_CANONICAL_DNS=1`): `duckdns.org/update` pone el
 //! registration to the IP of the caller, so an update from the mobile with
@@ -16,7 +16,7 @@
 //! duckdns-updater --status # only reports status
 //! ```
 //!
-//! El token se lee de un **fichero 0600** (`--token-file`, por defecto
+//! The token is read from a **file 0600** (`--token-file`, by default
 //! `/data/local/tmp/megadaemon/duckdns.token`). Nunca se imprime, ni se
 //! It is saved in the state, nor does it go on the command line.
 

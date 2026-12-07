@@ -117,8 +117,8 @@ def main() -> int:
     if len(c["auth_mode"]) != 6:
         problems.append("AuthMode debe tener 6 valores")
 
-    # 7) itabs de proveedor (N1): los 7 deben estar en el código y el
-    #    índice de método debe ser 2 (offset 0x28 con cabecera de 24 B).
+    # 7) supplier itabs (N1): all 7 must be in the code and the
+    # Method index must be 2 (0x28 offset with 24B header).
     itabs = c.get("auth_provider_itabs")
     if not itabs:
         problems.append("falta la sección auth_provider_itabs")
@@ -136,8 +136,8 @@ def main() -> int:
             need(p["itab"], "itab de %s" % p["name"])
             need(p["fun2"], "GetEndpointURL de %s" % p["name"])
 
-    # 8) parche region-bypass: sus VAs deben estar en el código y el
-    #    contrato no debe seguir afirmando la inferencia del "slot 5".
+    # 8) region-bypass patch: your VAs must be in the code and the
+    # contract should no longer affirm the "slot 5" inference.
     patch = c.get("region_bypass_patch")
     if not patch:
         problems.append("falta la sección region_bypass_patch")
@@ -157,7 +157,7 @@ def main() -> int:
         if "slot 5" in nv:
             problems.append("not_verified ya no debe seguir mencionando la inferencia del slot 5")
 
-    # Coherencia del texto de las plantillas
+    # Template Text Consistency
     if b["template_method"]["text"] not in blob:
         problems.append("la plantilla de método no aparece en el código")
     if b["template_resource"]["text"] not in blob:

@@ -2,7 +2,7 @@
 # decomp-ghidra-pclntab.sh — 4th engine: Ghidra headless with BODY
 # forced function from the pclntab (see docs/RE_FUNCIONES_IRRECONSTRUIBLES.md).
 #
-# El camino de decompilacion de `ImportGoRetoolSymbols.java` usa `f.getBody()`
+# The decompile path of `ImportGoRetoolSymbols.java` uses `f.getBody()`
 # (the extension that Ghidra GUESSES); for the 103 functions that fail that
 # divination is wrong (Ghidra claimed a body 6.54x larger than the real one)
 # and the decompiler dies with "Cannot properly adjust input varnodes".
@@ -17,7 +17,7 @@ REPORT="${3:-/workspace/agy-re/tools-out/anchors_md/ghidra_pclntab_103/_decompil
 
 export JAVA_HOME=/workspace/agy-re/tools-out/jdk-21.0.13.1+2-jre
 export PATH="$JAVA_HOME/bin:$PATH"
-export MAXMEM=1600M          # MEASURED: el import anterior murio por OOM
+export MAXMEM=1600M          # MEASURED: previous import died by OOM
 GH=/workspace/agy-re/tools-out/ghidra_11.2.1_PUBLIC
 PROJ=/workspace/agy-re/tools-out/gh2/proj
 SCRIPTS=/workspace/md-re-productos/tools/regenerar-go/ghidra

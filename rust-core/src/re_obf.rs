@@ -10,9 +10,9 @@
 //! * **Capa 5 — descifrado de strings en masa**:
 ////!   5a. detección de stubs (`find_decrypt_stubs`),
 //!   5b. enumeración de *call sites* en **todos** los DEX (`find_call_sites`),
-//!   5c. extracción de la clave (ejecutando el `<clinit>` de la clase con el
+//! 5c. extracting the key (by running the `<clinit>` class with the
 //! interpreter, which is where the packagers build the table),
-//!   5d. ejecución del stub con un intérprete Dalvik acotado (`Interpreter`),
+//! 5d. executing the stub with a bounded Dalvik interpreter (`Interpreter`),
 //! 5e. block cipher *fallback* with **key at end of blob**
 //!   (AES/ECB/PKCS5, implementado sin dependencias nuevas).
 //! * **Capa 6 — huella de empaquetador / protector / anti-análisis**:
@@ -24,7 +24,7 @@
 //! ## Estado de lo verificado
 //!
 //! * Las anchuras de instrucción usan [`crate::re_deep::dalvik_width`], que es
-//!   la tabla **medida** del repo (el `goto` ocupa **una** unidad).
+//! the **measurement** table of the repo (the `goto` occupies **one** unit).
 //! * Operands are read with the **measure** convention (§E.3.3): index of
 //!   `22c`/`35c` en `unit1`, literal de `22b` en el byte alto, palabra de
 //!   registros de `35c` en `unit2` con el primer argumento en el nibble bajo.
@@ -59,11 +59,11 @@ use crate::re_deep::{decode_code, DecodedInsn};
 
 /// Value manipulated by the folding (layer 4) and by the interpreter (layer 5d).
 ///
-/// `Unknown` es un valor de primera clase: el motor nunca inventa un dato,
+/// `Unknown` is a first-class value: the engine never invents a piece of information,
 /// marca que no lo ha podido derivar.
 // `Value` NO implementa `Serialize`: los arrays usan `Rc` (copy-on-write)
-// y serde no serializa `Rc` sin la feature "rc" (y el crate del daemon no
-// la activa). Los informes usan los tipos planos (`Stub`, `CallSite`,
+// and serde does not serialize `Rc` without the "rc" feature (and the daemon crate does not
+// activates it). Reports use flat types (`Stub`, `CallSite`,
 // `StringEntry`), que sí son serializables.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
@@ -156,7 +156,7 @@ fn as_reg(x: i64) -> u16 {
 
 /// Decodificación completa de un `code_item`.
 ///
-/// Parte de [`crate::re_deep::decode_code`] (que ya usa las convenciones
+/// Part of [`crate::re_deep::decode_code`] (which already uses the
 /// medidas) y **parchea los formatos que su tabla no cubre**: `32x`
 /// (`move/16`), `3rc` (invocaciones por rango: la lista de registros no venia
 /// rellena), `45cc`/`4rcc` (invocaciones polimórficas) y sus índices de
@@ -234,7 +234,7 @@ pub struct FoldedInsn {
     pub value: Option<Value>,
     /// Expresión deducida en texto.
     pub expression: String,
-    /// `true` si la instrucción es una rama con condición constante.
+    /// `true` if the statement is a branch with constant condition.
     pub opaque: bool,
 }
 
@@ -1666,7 +1666,7 @@ impl<'a> Interpreter<'a> {
             index.insert(ins.offset, i);
         }
         // **DFS** (LIFO stack): the motor goes down the "taken" branch until
-        // llegar a un `return`. En el código ofuscado, la rama que lleva al
+        // reach a `return`. In the obfuscated code, the branch leading to
         // actual code is usually the "take" (the "drop" is the predicate
         // opaque), so DFS + stopping on the first result is how fast it is.
         // Dead code: offsets that cannot be returned from.
@@ -1834,7 +1834,7 @@ impl<'a> Interpreter<'a> {
     /// Construye el frame inicial (registros + argumentos).
     ///
     /// Convention **measurement**: input parameters occupy the **last**
-    /// registros del frame (`registers_size - n .. registers_size`), y el
+    /// frame registers (`registers_size - n .. registers_size`), and the
     /// receptor (`this`) ocupa el primero de ese bloque.
     fn build_frame(&self, info: &MethodInfo, args: &[Value]) -> Frame {
         let total = info.code.registers_size.max(1) as usize;
@@ -2123,7 +2123,7 @@ impl<'a> Interpreter<'a> {
                     let v = result?;
                     fr.pending = v.clone();
                     // A **constructor** leaves its result on the receiver:
-                    // en Dalvik no hace falta `move-result` (MEASURED en
+                    // in Dalvik you don't need `move-result` (MEASURED in
                     // Jazztel: `new-instance v8, String;` +
                     // `invoke-direct {v8, v0}, String;-><init>([C)` +
                     // `return-object v8`).
@@ -2251,8 +2251,8 @@ impl<'a> Interpreter<'a> {
                 // taste.  A path that **cannot reach any return**
                 // es código muerto del ofuscador (bloque opaco) y se
                 // discards; If only one of the two is viable, that is the
-                // bueno.  MEASURED en Jazztel: en `0x26` la caída es el
-                // bloque muerto `0x28..0xa1` y el salto hacia atrás (`0x0f`)
+                // Well.  MEASURED on Jazztel: at `0x26` the drop is the
+                // dead block `0x28..0xa1` and jump back (`0x0f`)
                 // es el bucle real.
                 let caida_viva = con_return.contains(&(next as u32));
                 let tomada_viva = con_return.contains(&(target as u32));
@@ -2537,7 +2537,7 @@ fn value_to_string(v: &Value) -> Value {
     }
 }
 
-/// `true` si el método de una API de plataforma es estático.
+/// `true` if the method of a platform API is static.
 fn api_is_static(class: &str, method: &str) -> bool {
     match class {
         "Ljava/lang/String;" => method == "valueOf",
@@ -2590,9 +2590,9 @@ fn bucle_cerrado(decoded: &[DecodedInsn], inicio: u32, fin: u32) -> bool {
     true
 }
 
-/// Offsets desde los que **sí se puede alcanzar un `return`**.
+/// Offsets from which **a `return`** can be reached.
 ///
-/// Análisis de CFG por encima del `code_item`. Sirve para podar el código
+/// CFG parsing above `code_item`. Used to prune the code
 /// dead of the obfuscator: the opaque blocks (jump rings that are
 /// auto-bifurcan) no conductive a ningún `return` ⇒ se descartan de entrada
 /// en vez de gastar el presupuesto explorándolos.
@@ -2633,7 +2633,7 @@ fn returns_alcanzables(decoded: &[DecodedInsn]) -> BTreeSet<u32> {
             }
         }
     }
-    // 3) BFS inverso: desde cada `return` hacia atrás.
+    // 3) Reverse BFS: from each `return` backwards.
     let mut alcanzables: BTreeSet<u32> = BTreeSet::new();
     while let Some(off) = pila.pop() {
         if !alcanzables.insert(off) {
@@ -2765,7 +2765,7 @@ pub fn decrypt_strings_with_index(
         if sites.is_empty() {
             continue;
         }
-        // 5c: la clave suele construirse en el `<clinit>` de la clase. Se
+        // 5c: The key is usually built into the `<clinit>` of the class. HE
         // runs **once per stub** (as in the JVM), not per site.
         let mut interp = Interpreter::new(&refs).with_limits(opts.max_steps, opts.max_depth);
         let _ = interp.call_static_init(&stub.class);
@@ -3381,9 +3381,9 @@ pub fn strings_markdown(table: &StringTable) -> String {
 
 /// Frida hooks for dynamic mode (layer 7).
 ///
-/// El truco de `android-security-handbook` §40: todo descifrador termina
+/// The `android-security-handbook` §40 trick: every decryptor ends
 /// construyendo un `String`, así que hookeando `String.<init>([B)` y
-/// `String.<init>([C)` se capturan el 100 % de los descifradores.
+/// `String.<init>([C)` 100% of decryptors are captured.
 pub fn frida_hooks() -> Vec<String> {
     vec![
         r#"// Hook de String.<init>([B) y ([C): captura TODOS los descifrados.
@@ -3656,8 +3656,8 @@ mod unit {
         //
         // MEASURED: the destination of a jump is the branch offset plus the
         // delta (as in Dalvik), and in this bank each instruction occupies a
-        // palabra.  El cuerpo del bucle es la palabra 2 (el `v0 -= v1`),
-        // así que el delta es -1; con -3 se volvería al inicio (al `v0 = 3`)
+        // word.  The body of the loop is word 2 (the `v0 -= v1`),
+        // so the delta is -1; with -3 it would return to the beginning (at `v0 = 3`)
         // and the loop would never end.
         let insns = vec![const4(0, 3), const4(1, 1), 0x10b1, 0x0039, 0xffff, 0x000f];
         let mut interp = Interpreter::new(&[]);
@@ -3667,10 +3667,10 @@ mod unit {
 
     #[test]
     fn interprete_bifurca_y_conserva_el_camino_bueno() {
-        // v0 nunca se asigna => la condición es INDETERMINADA y el
+        // v0 is never assigned => the condition is INDETERMINATE and the
         // interpreter has to decide with the CFG.  The branch (the destiny)
         // throws an exception: it is dead code (does not reach any
-        // `return`).  La caída devuelve 5.  El camino bueno es la caída.
+        // `return`).  The fall returns 5. The good path is the fall.
         //
         // 0000 if-eqz v0, +4  -> 0004 (throw: código muerto)
         // 0002 const/4 v0, #5 (caída: el camino bueno)

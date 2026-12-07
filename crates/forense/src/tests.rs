@@ -483,7 +483,7 @@ fn el_recorte_no_parte_un_utf8() {
     );
 }
 
-/// El informe no crece sin límite (el `MAXH` del C).
+/// The report does not grow without limit (the `MAXH` of C).
 # [test]
 fn el_informe_cabe_en_96_hallazgos() {
     let mut informe = Informe::nuevo();
@@ -534,7 +534,7 @@ fn el_cli_gestiona_el_uso() {
     assert!(crate::parsear(&argv(&["mddoctor", "--espera"])).is_none());
 }
 
-/// El `argv` del CLI son `String` (lo que da `/proc/self/cmdline`).
+/// The CLI's `argv` are `String` (which gives `/proc/self/cmdline`).
 fn argv(v: &[&str]) -> Vec<String> {
     v.iter().map(|s| s.to_string()).collect()
 }
@@ -544,7 +544,7 @@ fn argv(v: &[&str]) -> Vec<String> {
 // ---------------------------------------------------------------------------
 
 // / The process count does NOT fork: the bug that brought down the mobile on
-/// 2026-11-30 fue forquear un `tr` por PID en cada barrido.
+/// 2026-11-30 was forking a `tr` per PID on each sweep.
 # [test]
 fn el_recuento_de_procesos_no_forkea() {
     let antes = crate::disco::ahora_epoch();
@@ -575,7 +575,7 @@ fn rm_older_borra_solo_los_viejos() {
     let t = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(hace_40_dias as u64);
     let f = fs::File::options();
     let _ = f;
-    // `utimensat` no está en `std`: se usa el comando `touch` si existe; si
+    // `utimensat` is not in `std`: the `touch` command is used if it exists; Yeah
     // no, the opposite case is checked (that the RECENT file survives).
     let comando = std::process::Command::new("touch")
         .arg("-d")
@@ -670,7 +670,7 @@ fn las_capacidades_coinciden_con_la_tabla_del_c() {
     }
 }
 
-/// El `trim` quita el salto de línea (el fallo real del C: comparar
+/// The `trim` removes the line break (the real bug in C: compare
 /// `"up\n"` con `"up"` no casa y ninguna interfaz contaba como arriba).
 # [test]
 fn el_trim_quita_el_salto_de_linea() {
@@ -680,7 +680,7 @@ fn el_trim_quita_el_salto_de_linea() {
     assert_eq!(util::trim("up"), "up");
 }
 
-/// El primer entero de un texto (el `first_int` del C).
+/// The first integer of a text (the `first_int` of C).
 # [test]
 fn el_primer_entero_de_un_texto() {
     assert_eq!(util::primer_entero_texto("45000\n"), Some(45000));
@@ -700,10 +700,10 @@ fn el_primer_entero_de_un_texto() {
 ///
 /// MEASURED (2026-11-30): el `unsafe` bajó de 35 bloques en 8 ficheros a
 /// 15 en UN (`sys.rs`) + 2 en `main.rs` (los que Rust EXIGE: el asignador
-/// global y… el gestor de pánicos ya no lleva `unsafe`).
+/// global and... the panic manager no longer has `unsafe`).
 # [test]
 fn el_unsafe_solo_vive_en_la_frontera() {
-    // Todos los módulos que NO pueden contener `unsafe`.
+    // All modules that CANNOT contain `unsafe`.
     let modulos: [(&str, &str); 11] = [
         ("util.rs", include_str!("util.rs")),
         ("net.rs", include_str!("net.rs")),
@@ -725,7 +725,7 @@ fn el_unsafe_solo_vive_en_la_frontera() {
             .filter(|l| {
                 let t = l.trim_start();
                 // Los ATRIBUTOS no son código: `#![deny(unsafe_op_in_unsafe_fn)]`
-                // contiene la palabra pero no es un bloque `unsafe`.
+                // contains the word but is not an `unsafe` block.
                 !t.starts_with("//")
                     && !t.starts_with("/*")
                     && !t.starts_with('*')
@@ -743,12 +743,12 @@ fn el_unsafe_solo_vive_en_la_frontera() {
     }
 }
 
-/// La frontera está acotada: `sys.rs` tiene `unsafe`, pero no una barbaridad.
+/// The border is limited: `sys.rs` has `unsafe`, but not a lot.
 ///
 // / The number is a CEILING, not a goal: if the crate grows, the ceiling
 /// avisa.  MEASURED (2026-11-30): 15 bloques de `unsafe` en `sys.rs`.
 // / MEASURED (2026-12-01): 23. The GLOBAL repo ceiling
-/// (`tools/unsafe-ceiling.tsv`) ya sanciona esos 23 => el de aquí estaba
+/// (`tools/unsafe-ceiling.tsv`) already sanctions those 23 => the one here was
 // / expired and the test was permanently red.
 # [test]
 fn la_frontera_de_unsafe_esta_acotada() {
@@ -770,7 +770,7 @@ fn la_frontera_de_unsafe_esta_acotada() {
 }
 
 /// La regla de seguridad del `escribible`: el nombre lleva el PID y se abre
-/// con `O_EXCL|O_NOFOLLOW` ⇒ no pisa nada de otro proceso ni sigue un
+/// with `O_EXCL|O_NOFOLLOW` ⇒ it does not step on anything from another process nor does it follow a
 // /symbolic link.
 ///
 /// FALLA CON EL CÓDIGO VIEJO: el C usaba un nombre FIJO (`.mddoctor_probe`)
@@ -911,7 +911,7 @@ fn la_configuracion_usa_las_reglas_nuevas() {
 // THE TUNNEL BOGUS URL
 // ---------------------------------------------------------------------------
 
-/// MEASURED (2026-12-01, móvil del jefe): `state/tunnel.url` llegó a valer
+/// MEASURED (2026-12-01, boss mobile): `state/tunnel.url` became valid
 /// `https://api.trycloudflare.com` (la URL de la **API** de Cloudflare, NO
 // / a tunnel) and the doctor considered it GOOD ("OK · Tunnel URL published").
 // / With the good URL, OK; with the bogus, CRITICAL (and the recovery plan

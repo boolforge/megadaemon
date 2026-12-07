@@ -1,10 +1,10 @@
 //! MegaDaemon v13.1 — POLÍTICA DE ENERGÍA ADAPTATIVA
 //!
-//! El daemon corre en un MÓVIL.  Lo que es razonable a 85 % de batería
+//! The daemon runs on a MOBILE.  What is reasonable at 85% battery
 //! enchufado no lo es al 12 % sin cargador, y lo que es razonable con el
 //! cold mobile phone is not cold with the battery at 55 °C.
 //!
-//! Esta módulo lee el estado real del sistema (Linux/Android: `/sys/class/
+//! This module reads the real state of the system (Linux/Android: `/sys/class/
 //! power_supply`, `/sys/class/thermal`, `/sys/devices/system/cpu/cpufreq`)
 //! and returns a specific POLICY that the rest of the daemon must respect:
 //!

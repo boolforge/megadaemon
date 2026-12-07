@@ -76,7 +76,7 @@ pub fn read_shm_status() -> Result<ShmHeader, String> {
 /// render (the phone was left unpainted and the cockpit responded 500).
 /// A hostile SHM header cannot take down the daemon, so here it saturates and
 /// the image is bounded instead of overflowing.  (The release profile uses
-/// `panic = "unwind"` desde v15: un panic aqui es 1 peticion fallida, no la
+/// `panic = "unwind"` since v15: a panic here is 1 failed request, not the
 /// caida del proceso.)
 pub fn encode_bmp_24(width: u32, height: u32, rgb_data: &[u8]) -> Vec<u8> {
     // Limit the dimensions so that no intermediate product overflows.
@@ -213,7 +213,7 @@ pub fn generate_tactical_hud_bmp(width: u32, height: u32) -> Vec<u8> {
 pub struct FrameSnapshot {
     pub header: ShmHeader,
     pub rgb: Vec<u8>,
-    /// `true` si el frame cambió mientras se copiaba.
+    /// `true` if the frame changed while copying.
     pub torn: bool,
 }
 

@@ -2,14 +2,14 @@
 //!
 //! ## Por qué existe
 //!
-//! El repo ya tenía piezas sueltas: `go_retool` (símbolos Go desde el `pclntab`),
+//! The repo already had loose parts: `go_retool` (Go symbols from the `pclntab`),
 //! `apk_inventory` (inventario de APK), `ghidra` (importador y decompilador) y
 //! `re_disasm` (desensamblado).  Lo que **no** había era una capa que los unifique:
 //! the RE engine had to be able to answer "what is this file and what is in it?"
 //! without the agent having to know which module to use for each case.
 //!
 //! This module is that layer for the most basic things (strings and symbols), and delegates the
-//! resto en los módulos que ya existen (ver `re_engine`).
+//! rest on modules that already exist (see `re_engine`).
 //!
 //! ## Strings
 //!
@@ -53,7 +53,7 @@ fn default_min_len() -> usize {
 
 /// Extrae los strings ASCII imprimibles.
 ///
-/// `limit` acota el número de resultados (0 = sin límite).  Se devuelven **todos**
+/// `limit` limits the number of results (0 = no limit).  **all** are returned
 /// hits even if the limit is exceeded: the limit only cuts the output list.
 pub fn extract_ascii(data: &[u8], min_len: usize, limit: usize) -> Vec<StringHit> {
     let mut out = Vec::new();
@@ -291,8 +291,8 @@ pub fn collect_symbols(data: &[u8]) -> Vec<SymbolHit> {
 // ---------------------------------------------------------------- tests
 //
 // MEASURED (2026-11-28): this module had 284 lines and **ZERO** tests (one of
-// los 45 módulos sin cobertura que enumera `docs/VERIFICACION_AGENTES.md`).
-// Los extractores son puros (sobre un slice de bytes) => se testean OFFLINE.
+// the 45 modules without coverage listed by `docs/VERIFICACION_AGENTES.md`).
+// The extractors are pure (on a slice of bytes) => they are tested OFFLINE.
 
 #[cfg(test)]
 mod tests {

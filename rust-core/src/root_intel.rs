@@ -342,7 +342,7 @@ const PROBE_PROPS: &[&str] = &[
     "ro.magisk.version",
 ];
 
-/// Construye el `DeviceEnv` **medido** en el dispositivo.
+/// Builds the **measured** `DeviceEnv` on the device.
 pub fn probe_env(packages: &[String]) -> crate::root_hide::DeviceEnv {
     let mut env = crate::root_hide::DeviceEnv::default();
 
@@ -360,7 +360,7 @@ pub fn probe_env(packages: &[String]) -> crate::root_hide::DeviceEnv {
 
     // Props reales.
     // Each prop on its own line: getprop does not print a final line break,
-    // asi que con `echo -n` los valores se concatenarian y el parser leeria
+    // so with `echo -n` the values ​​would be concatenated and the parser would read
     // una sola prop gigante.
     let mut props_cmd = String::new();
     for p in PROBE_PROPS {
@@ -694,7 +694,7 @@ pub fn consumers() -> Value {
         }
     }
 
-    // (c) `su` observado en el logcat (con la app que lo pidio).
+    // (c) `su` observed in the logcat (with the app that requested it).
     let su_events = su_events(&pkgs);
 
     // (d) Apps that carry a "execute su" signal in their own code.
@@ -744,7 +744,7 @@ fn magisk_policies() -> Vec<Value> {
     out
 }
 
-/// Eventos de `su` observados en el logcat, con la app que lo origino.
+/// `su` events observed in the logcat, with the app that originated it.
 fn su_events(pkgs: &[String]) -> Vec<Value> {
     let log = sh("logcat -d -t 4000 -v brief 2>/dev/null");
     let ps = sh("ps -A 2>/dev/null");

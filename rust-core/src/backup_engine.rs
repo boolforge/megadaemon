@@ -19,7 +19,7 @@
 //! streaming payload ⇒ **a temporary copy is not necessary** of the backup
 //! (impossible with 5 GB free on the mobile).
 //! * The **MANIFEST** (SHA-256 + size + path + mtime per entry) travels
-//!   **dentro** del contenedor ⇒ `verify` puede rehacerlo todo y detectar
+//! **inside** the container ⇒ `verify` can redo everything and detect
 //!   corrupción.
 //! * The encryption is **AEGIS-256 piecewise**: each piece binds its nonce and its
 //!   AAD a su posición y a su entrada.
@@ -27,7 +27,7 @@
 //! ## Interoperabilidad
 //!
 //! The **own** container is not from Swift Backup (nor is it intended to be): it uses
-//! magic y etiquetas distintos (`MDBK1`) para que nunca se confundan. El
+//! magic and different labels (`MDBK1`) so that they are never confused. He
 //! camino de interoperabilidad con Swift Backup vive en
 //! [`crate::backup_crypto::read_swift_backup`] y está marcado **EXPERIMENTAL**
 //! (the byte-by-byte layout of your info page is not confirmed).
@@ -189,7 +189,7 @@ impl BackupPolicy {
     }
 }
 
-// La función de comodín vive en `crate::backup_glob` (módulo sin
+// The wildcard function lives in `crate::backup_glob` (module without
 // dependencies) ⇒ here it is re-exported so that the public API of this module
 // NO cambie. Ver `backup_glob.rs` para el porqué.
 pub use crate::backup_glob::glob_match;
@@ -292,7 +292,7 @@ pub mod reason {
 
 /// Construye el **plan** de backup.
 ///
-/// `root` es la raíz del dispositivo (`/` en el móvil; un directorio de
+/// `root` is the root of the device (`/` on mobile; a directory of
 /// tests in tests). Everything that is decided is noted down with its
 /// **reason**: A plan that does not explain its exclusions is not auditable.
 pub fn plan(root: &str, policy: &BackupPolicy) -> BackupPlan {
@@ -605,7 +605,7 @@ pub fn classify(rel: &str) -> EntryKind {
     }
 }
 
-/// Extrae el paquete del nombre de un directorio de `/data/app`
+/// Extract the package from a directory name of `/data/app`
 /// (`com.foo.bar-1a2B3c4D` ⇒ `com.foo.bar`).
 pub fn package_from_app_dir(dir_name: &str) -> String {
     match dir_name.rfind('-') {
@@ -781,7 +781,7 @@ pub fn capture(
         .write_all(&crate::backup_crypto::encode_container_header(&provisional))
         .map_err(|e| format!("error escribiendo la cabecera: {e}"))?;
     // MEASURED 2026-11-22: the payload hash is calculated ONLY on the
-    // marcos (como hace `verify`), no sobre la cabecera + payload.
+    // frames (like `verify` does), not on the header + payload.
     hasher.reset_hash();
 
     // The "logical name" of the payload ties the chunks to the manifest.
@@ -818,7 +818,7 @@ pub fn capture(
         }
         sink.flush_all()
             .map_err(|e| format!("error volcando el payload: {e}"))?;
-        // `sink` se deja caer aquí ⇒ el préstamo de `hasher` termina.
+        // `sink` is dropped here ⇒ `hasher` borrowing ends.
         drop(sink);
         let sha = hasher.finish();
         let len = hasher
@@ -1400,7 +1400,7 @@ pub fn restore(
         );
     }
 
-    // 1) Abrir y descifrar (mismo camino que `verify`).
+    // 1) Open and decrypt (same path as `verify`).
     let mut file = std::fs::File::open(container)
         .map_err(|e| format!("no se puede abrir {container}: {e}"))?;
     let mut header_bytes = vec![0u8; CONTAINER_HEADER_SIZE];
@@ -1739,7 +1739,7 @@ pub fn upload_chunk_requests(
 /// ¿Es buen momento para respaldar?
 ///
 /// At night, with enough battery and no heat: a backup of gigabytes in a
-/// móvil con la batería al 8 % es un móvil muerto.
+/// Mobile phone with 8% battery is a dead mobile phone.
 pub fn is_good_time_to_backup() -> (bool, String) {
     let hour = chrono_hour();
     let status = crate::battery_saver::status();
@@ -1791,7 +1791,7 @@ fn policy_name() -> String {
 }
 
 /// Local time (0..23). No chrono: the system time zone is used
-/// el desplazamiento de `localtime`, vía `libc` (el crate ya depende de él).
+/// the offset of `localtime`, via `libc` (the crate already depends on it).
 fn chrono_hour() -> u32 {
     #[cfg(unix)]
     {
@@ -1799,7 +1799,7 @@ fn chrono_hour() -> u32 {
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs() as libc::time_t)
             .unwrap_or(0);
-        // La hora local la calcula la frontera común del crate (`crate::sys`).
+        // The local time is calculated by the common crate border (`crate::sys`).
         crate::sys::hora_local(now).map(|h| h.hora).unwrap_or(0)
     }
     #[cfg(not(unix))]
@@ -1866,7 +1866,7 @@ mod tests {
     /// MEASURED 2026-11-22 (CAUSA RAIZ de 5 tests rojos): `fake_device()`
     /// usaba SIEMPRE el mismo directorio (`md-eng-<pid>`), asi que los tests
     /// They stepped on each other: the one who ran in parallel ERASEED the tree of
-    /// otro (`remove_dir_all`) y el test de corrupcion alteraba el
+    /// another (`remove_dir_all`) and the corruption test altered the
     /// contenedor del vecino (`data[pos] ^= 0xff`), haciendo fallar al verify
     /// with 'the label does not fit' even though the engine is fine.
     /// Now each call uses a UNIQUE directory.
@@ -2001,7 +2001,7 @@ mod tests {
         assert!(v.entries_bad.is_empty());
         assert_eq!(v.entries_checked, r.manifest.entries.len());
 
-        // contraseña equivocada => error, no verificación "verde"
+        // wrong password => error, no "green" verification
         assert!(verify(out.to_str().unwrap(), Some("mala")).is_err());
         let _ = std::fs::remove_dir_all(&root);
     }

@@ -318,12 +318,12 @@ fn error(msg: impl Into<String>) -> Value {
 
 /// Dispatches an operation of a resurrected module.
 ///
-/// Devuelve `None` si el módulo no existe (eso lo distingue de un módulo
+/// Returns `None` if the module does not exist (this distinguishes it from a module
 /// que existe pero falla: ese devuelve `Some({"ok": false, ...})`).
 /// The modules that Lot 1 DOES NOT connect.
 ///
 /// MEASURED (2026-12-07): these 19 depend on modules of the library (or the
-/// semantica de la autenticacion, que el PR de OAuth va a cambiar) => son el
+/// authentication semantics, which the OAuth PR is going to change) => are the
 /// Batch 3, and Batch 3 goes ABOVE the OAuth PR (agreed order). They are listed
 /// so the agent knows the truth: they are not connected yet.
 pub const LOTES_POSTERIORES: &[&str] = &[

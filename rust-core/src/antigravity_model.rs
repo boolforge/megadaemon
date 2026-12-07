@@ -3,23 +3,23 @@
 //!
 //! WHY THIS MODULE
 //! -------------------
-//! La GUI de Antigravity (`com.agy`) tiene un catálogo de modelos **cerrado**:
+//! The Antigravity GUI (`com.agy`) has a **closed** model catalog:
 //! sus ids son ofuscados (`MODEL_PLACEHOLDER_M526`, `MODEL_PLACEHOLDER_M402`,
 //! ...) and cannot be pointed to an external provider.  The clean way is
 //! **BYOM** ("Bring Your Own Model"), que la GUI ofrecee en el selector de
 //! modelo ("Add Custom Model").
 //!
-//! MEASURED 2026-11-22 (S21 Ultra del usuario, `liblanguage_server.so` de
+//! MEASURED 2026-11-22 (S21 Ultra user, `liblanguage_server.so`
 //! 181.358.800 B y `web/generated/main.js` de 9.902.890 B):
 //!
 //! | Qué | Evidencia |
 //! |---|---|
 //! | El estado de los modelos personalizados es `appState.customModelsConfig.customModels` | `main.js`: `this.customModelsProvider = zi(this.rootProvider, b => ({customModels: b.appState?.customModelsConfig?.customModels ?? {}}))` |
 //! | El modelo personalizado se declara con `modelId=GOOGLE_GEMINI_INTERNAL_BYOM` (=326) y `apiProvider=API_PROVIDER_GOOGLE_EVERGREEN` (=30) | `main.js`: `p(I.ModelInfoSchema,{modelId:I.Model.GOOGLE_GEMINI_INTERNAL_BYOM,apiProvider:I.APIProvider.API_PROVIDER_GOOGLE_EVERGREEN,chatModelName:k,modelName:m,maxTokens:...,modelFeatures:L})` |
-//! | `chatModelName` es la **etiqueta** y `modelName` la **URL base** del modelo | mismo sitio: `customModelUrl: L.modelName` |
-//! | El servidor escribe el estado con `JetboxWriteState` | `main.js`: `this.lsClient.jetboxWriteState(p(mi,{appState:p(Wh,{...})}))` |
+//! | `chatModelName` is the **tag** and `modelName` is the **base URL** of the model | same site: `customModelUrl: L.modelName` |
+//! | The server writes the state with `JetboxWriteState` | `main.js`: `this.lsClient.jetboxWriteState(p(mi,{appState:p(Wh,{...})}))` |
 //! | Los métodos RPC viven en el MISMO servicio Connect que los demás | `liblanguage_server.so`: `language_server_go_proto._LanguageServerService_JetboxWriteState_Handler` |
-//! | El language server habla el **protocolo Gemini** (`genai` SDK), no el de OpenAI | `liblanguage_server.so`: `genai.Models.generateContent` y las rutas `/v1internal:generateContent` / `/v1internal:streamGenerateContent` |
+//! | The language server speaks the **Gemini protocol** (`genai` SDK), not the OpenAI | `liblanguage_server.so`: `genai.Models.generateContent` and the paths `/v1internal:generateContent` / `/v1internal:streamGenerateContent` |
 //!
 //! ⇒ La cadena completa es:
 //! `GUI → JetboxWriteState(appState.customModelsConfig.customModels)` →
@@ -28,12 +28,12 @@
 //!
 //! WHAT THIS MODULE DOES
 //! --------------------
-//! * Construye **exactamente** el `ModelInfo` que la GUI construye (mismos
+//! * Builds **exactly** the `ModelInfo` that the GUI builds (same
 //! field names, same enums) ⇒ what is recorded here is what the
 //!   GUI pinta.
 //! * Lo registra en el language server (`JetboxWriteState`) y lo **lee**
 //!   (`JetboxReadAppState`) para poder verificarlo sin JSON de la GUI.
-//! * Escribe la **clave** del modelo en `mcp_config.json`
+//! * Write the **key** of the model to `mcp_config.json`
 //!   (`providers.<etiqueta>.api_key`), que es donde Antigravity guarda las
 //! provider credentials (MEASURED: that block exists on the mobile).
 //!
@@ -46,9 +46,9 @@
 use crate::antigravity_bridge::{AntigravityBridge, BridgeResult};
 use serde_json::{json, Map, Value};
 
-/// `Model.GOOGLE_GEMINI_INTERNAL_BYOM` (=326) — el id del modelo propio.
+/// `Model.GOOGLE_GEMINI_INTERNAL_BYOM` (=326) — the id of your own model.
 pub const MODEL_ID_BYOM: &str = "GOOGLE_GEMINI_INTERNAL_BYOM";
-/// `APIProvider.API_PROVIDER_GOOGLE_EVERGREEN` (=30) — el proveedor del BYOM.
+/// `APIProvider.API_PROVIDER_GOOGLE_EVERGREEN` (=30) — the BYOM provider.
 pub const API_PROVIDER_EVERGREEN: &str = "API_PROVIDER_GOOGLE_EVERGREEN";
 /// RPC method that writes the state of the IDE.
 pub const RPC_WRITE_STATE: &str = "JetboxWriteState";
@@ -75,9 +75,9 @@ pub const DEFAULT_MAX_TOKENS: u32 = 32_768;
 /// Cómo se declara un modelo personalizado en Antigravity.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ModelSpec {
-    /// Etiqueta que ve el usuario en el selector (`chatModelName`).
+    /// Label that the user sees in the selector (`chatModelName`).
     pub label: String,
-    /// URL base del modelo (`modelName`): el gateway de MegaDaemon.
+    /// Model Base URL (`modelName`): The MegaDaemon gateway.
     pub base_url: String,
     /// Tope de tokens (`maxTokens`).
     pub max_tokens: u32,
@@ -114,7 +114,7 @@ impl ModelSpec {
     }
 }
 
-/// Construye el `ModelInfo` **exactamente** como lo construye la GUI.
+/// Constructs the `ModelInfo` **exactly** as the GUI constructs it.
 ///
 /// Los nombres de campo son los de la GUI (`modelId`, `apiProvider`,
 /// `chatModelName`, `modelName`, `maxTokens`, `modelFeatures`), porque es el
@@ -221,7 +221,7 @@ pub fn remove(bridge: &AntigravityBridge, label: &str) -> BridgeResult<Value> {
     bridge.rpc(RPC_WRITE_STATE, &app_state_payload(&modelos))
 }
 
-/// ¿Está el modelo `label` registrado con la URL base `base_url`?
+/// Is the model `label` registered with the base URL `base_url`?
 pub fn is_registered(bridge: &AntigravityBridge, label: &str, base_url: &str) -> bool {
     current_models(bridge)
         .map(|ms| {
@@ -236,7 +236,7 @@ pub fn is_registered(bridge: &AntigravityBridge, label: &str, base_url: &str) ->
 // Credenciales de proveedor (mcp_config.json)
 // ---------------------------------------------------------------------------
 
-/// Devuelve la clave del proveedor `label` del `mcp_config.json` de Antigravity.
+/// Returns the `label` provider key from Antigravity's `mcp_config.json`.
 pub fn provider_key(config_raw: &str, label: &str) -> Option<String> {
     let v: Value = serde_json::from_str(config_raw).ok()?;
     v.get("providers")?
@@ -248,7 +248,7 @@ pub fn provider_key(config_raw: &str, label: &str) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
-/// Escribe la clave del proveedor `label` en el `mcp_config.json` de Antigravity.
+/// Write the provider key `label` to Antigravity's `mcp_config.json`.
 ///
 /// Devuelve el JSON nuevo (el original se conserva íntegro: el resto de
 /// servidores MCP y de proveedores no se tocan).
@@ -272,7 +272,7 @@ pub fn patch_provider_key(config_raw: &str, label: &str, api_key: &str) -> Resul
     serde_json::to_string_pretty(&v).map_err(|e| format!("it cannot be serialized: {e}"))
 }
 
-/// Pide a la GUI el "modelo actual" y lo deja como `megadaemon`.
+/// Asks the GUI for the "current model" and leaves it as `megadaemon`.
 ///
 /// **Does not reset anything**: only writes the status.  If the language server does not
 /// is alive, the error says it clearly (the process is not touched).
@@ -289,11 +289,11 @@ pub fn select_as_default(bridge: &AntigravityBridge, model: &str) -> BridgeResul
 //
 // MEASURED (2026-11-22) + lo que faltaba:
 //
-// * El modelo `megadaemon` **ya estaba registrado** en el estado de la IDE
+// * The `megadaemon` model **was already registered** in the IDE state
 //   (`JetboxWriteState` ⇒ `customModelsConfig.customModels`), MEASURED.
 // * BUT the GUI did not show it: the web bundle has the gate
 //   `osName==="linux"&&k.isGoogleInternal` (MEASURED en `main.js`) ⇒ en
-//   Android **todos** los modelos personalizados salen `disabled`.
+// Android **all** custom models come out `disabled`.
 //   El parche de ese gate ya existe (`antigravity_endpoint::aplicar_gate`).
 // * And the language server had to point to the gateway
 //   (`antigravity_endpoint::aplicar_endpoint`).
@@ -302,7 +302,7 @@ pub fn select_as_default(bridge: &AntigravityBridge, model: &str) -> BridgeResul
 // no.  Eso es `integrar` (y `integracion_estado` para auditarlo).
 //
 // NOTA DE HONESTIDAD: el gate se parchea en el bundle web
-// (`web/generated/main.js`); si la app regenera ese bundle, el parche se
+// (`web/generated/main.js`); If the app regenerates that bundle, the patch will be
 // pierde ⇒ `integracion_estado` lo comprueba y lo dice.
 
 /// The 4 points of fusion and their status.
@@ -346,7 +346,7 @@ pub fn integracion_estado() -> Value {
         "bridge_error": error_bridge,
         "resumen": {
             // MEASURED (2026-11-23): `gate.get(..)` devuelve Option<Option<&Value>>
-            // en este modulo => E0599 con `.is_string()`.  Se comprueba el
+            // in this module => E0599 with `.is_string()`.  It checks the
             // valor a traves de `as_str()`.
             "gate_parcheado": gate
                 .get("de")
@@ -368,14 +368,14 @@ pub fn integracion_estado() -> Value {
 /// It does all four things, **without aborting on the first failure** (each step
 /// It is independent and the report says what has remained and what has not):
 ///
-/// 1. Parchea el **gate de la GUI** (`main.js`) ⇒ los modelos personalizados
+/// 1. Patch **GUI gate** (`main.js`) ⇒ custom models
 ///    se habilitan en Android.
 /// 2. Patch the **language server endpoint** ⇒ the LS talks to the
 ///    gateway canónico.
-/// 3. **Registra** el modelo `megadaemon` en el estado de la IDE.
+/// 3. **Register** the `megadaemon` model in the IDE state.
 /// 4. Leave it as **model selected**.
 ///
-/// Exige `confirm=true`: modifica ficheros y el estado de la IDE.
+/// Requires `confirm=true`: modifies files and the state of the IDE.
 pub fn integrar(confirmar: bool) -> Result<Value, String> {
     if !confirmar {
         return Err("confirm_required".to_string());
@@ -483,7 +483,7 @@ fn wrap(v: Value) -> Value {
     v
 }
 
-/// Despacha la tool MCP.  `None` = el nombre no es de este módulo.
+/// Dispatch the MCP tool.  `None` = the name is not of this module.
 pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     if name != "antigravity_model" {
         return None;

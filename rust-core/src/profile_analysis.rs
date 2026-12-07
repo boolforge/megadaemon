@@ -24,9 +24,9 @@
 //!
 //! | function | what is it for |
 //! |----------------------------|---------------------------------------------------|
-//! | `analyze()`                | perfil completo del usuario                       |
+//! | `analyze()` | full user profile |
 //! | `briefing(markdown)`       | informe listo para un profesional                  |
-//! | `topic_drift(window_days)` | en qué está evolucionando el usuario              |
+//! | `topic_drift(window_days)` | what the user is evolving into |
 //! | `daily_digest(days)`       | resumen por día de la actividad                   |
 //!
 //! Dates are calculated in **UTC** (no time zone database
@@ -603,9 +603,9 @@ fn content_tokens(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// Inserta `s` en el vector sólo si no estaba (orden de primera aparición).
+/// Insert `s` into the vector only if it was not present (order of first appearance).
 ///
-/// Caso rápido: si `s` ya es el último elemento (mensajes seguidos de la
+/// Quick case: if `s` is already the last element (messages followed by the
 /// same conversation) there is nothing to look for.
 fn push_unique(v: &mut Vec<String>, s: &str) {
     if v.last().map(|x| x.as_str()) == Some(s) {
@@ -656,7 +656,7 @@ fn snippet_around(text: &str, marker: &str) -> String {
 // --------------------------------------------------------------------------- //
 
 /// Calendar date (year, month 1-12, day) from days since epoch.
-/// Algoritmo de Hinnant (`civil_from_days`), exacto para todo el rango i64.
+/// Hinnant algorithm (`civil_from_days`), exact for the entire i64 range.
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
@@ -670,7 +670,7 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
-/// Días desde el epoch para una fecha civil (inversa de `civil_from_days`).
+/// Days from the epoch for a civil date (inverse of `civil_from_days`).
 #[cfg(test)]
 fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
@@ -944,7 +944,7 @@ fn match_markers(text: &str, phrases: &[&str], words: &[&str]) -> Vec<String> {
     hits
 }
 
-/// Marcadores de pendiente (incluye el `TODO:` clásico).
+/// Slope markers (includes the classic `TODO:`).
 fn pending_markers(text: &str) -> Vec<String> {
     let mut hits = match_markers(text, PENDING_PHRASES, PENDING_WORDS);
     let lower = text.to_lowercase();
@@ -1010,10 +1010,10 @@ fn sync_dir() -> PathBuf {
     PathBuf::from(crate::cockpit_server::state_dir()).join("sync")
 }
 
-/// Lee todas las conversaciones del almacén NDJSON (`<state_dir>/sync/*.ndjson`).
+/// Reads all conversations from the NDJSON store (`<state_dir>/sync/*.ndjson`).
 ///
 /// `crate::sync::load_store()` es privada, así que el analizador lee el mismo
-/// formato directamente.  Se deduplica por `service::id` (gana la última línea)
+/// format directly.  Deduplicated by `service::id` (last line wins)
 /// just like the timing motor does.
 pub fn load_conversations() -> Vec<Value> {
     load_conversations_from(&sync_dir())
@@ -1493,10 +1493,10 @@ fn build_themes(flat: &[FlatMsg], units: &[(String, String)], topics: &Topics) -
     let mut themes: Vec<Value> = Vec::new();
     for ((a, b), (n, convs)) in cand {
         if n < 2 {
-            break; // el resto tiene menos co-ocurrencias
+            break; // the rest have fewer co-occurrences
         }
         if used.contains(&a) || used.contains(&b) {
-            continue; // no repetimos términos ya cubiertos por otro tema
+            continue; // we do not repeat terms already covered by another topic
         }
         used.insert(a.clone());
         used.insert(b.clone());
@@ -1773,7 +1773,7 @@ pub fn topic_drift(window_days: u32) -> Value {
     topic_drift_from(&convs, window_days)
 }
 
-/// Núcleo de `topic_drift` sobre un conjunto de conversaciones.
+/// `topic_drift` kernel over a set of conversations.
 pub fn topic_drift_from(convs: &[Value], window_days: u32) -> Value {
     let flat = flatten(convs);
     let win_days = if window_days == 0 {
@@ -1941,7 +1941,7 @@ pub fn daily_digest(days: u32) -> Value {
     daily_digest_from(&convs, days)
 }
 
-/// Núcleo de `daily_digest` sobre un conjunto de conversaciones.
+/// Core of `daily_digest` over a set of conversations.
 pub fn daily_digest_from(convs: &[Value], days: u32) -> Value {
     let flat = flatten(convs);
     let d = if days == 0 { 7 } else { days.min(365) } as usize;
@@ -2075,7 +2075,7 @@ struct Section {
 /// Report ready for a professional (psychologist, coach, therapist).
 ///
 /// Con `markdown = true` devuelve `{ ok, markdown }` con un documento Markdown;
-/// con `markdown = false` devuelve el mismo contenido como secciones JSON.
+/// with `markdown = false` returns the same content as JSON sections.
 pub fn briefing(markdown: bool) -> Value {
     let convs = load_conversations();
     briefing_from(&convs, markdown)

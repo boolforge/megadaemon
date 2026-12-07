@@ -10,7 +10,7 @@
 //! OpenAI endpoint - compatible with *routing* and *real fallback*).  The model
 //! receives the base plan in JSON and returns its **proposal**: the decisions
 //! per package and the **order** of migration.
-//! 3. **Validación** ([`validar_plan_ia`]): **la salida del modelo NO se
+//! 3. **Validation** ([`validar_plan_ia`]): **the model output is NOT
 //! trust**.  It checks the schema and a list of hard invariants:
 //! * every base plan package must appear exactly once;
 //! * you cannot invent packages that are not in inventory;
@@ -182,7 +182,7 @@ pub fn plan_base(entradas: &[EntradaInventario], tope_bytes_extra: u64) -> PlanM
             }
             // The DOCUMENTED policy (line 144) says: '.extra / .splits /
             // .wfi / .cls / .msg => copiar SOLO si son pequenos; si no,
-            // excluir por peso'.  La implementacion los copiaba siempre =>
+            // exclude by weight'.  The implementation always copied them =>
             // el tope de bytes extra no se respetaba (test rojo
             // the_ia_can_not_amplify, measured on 2026-11-23).
             ClaseBackup::SwiftCallsSms | ClaseBackup::SwiftWifi => {
@@ -360,7 +360,7 @@ pub fn construir_prompt_con_limite(
 /// If the gateway cannot (e.g. there is no model credential in the
 /// vault), se cae al [`crate::providers::execute_chat`] directo con la
 /// cascada del bus de servicios.  Si **ningún** modelo responde, se devuelve
-/// `Err` y el plan se queda **determinista**.
+/// `Err` and the plan remains **deterministic**.
 pub fn consultar_ia(
     prompt: &str,
     modelo_preferido: Option<&str>,
@@ -465,7 +465,7 @@ pub fn consultar_ia(
 /// Validates the model response and applies it **on top** of the base plan.
 ///
 /// AI output is **never** trusted without checking:
-/// * el JSON debe parsear y tener la forma `{"rules":[…]}` (el `"order"` es
+/// * the JSON must be parsed and have the form `{"rules":[…]}` (the `"order"` is
 /// optional but, if it comes, it is also validated);
 /// * each package must exist in the base plan (no packages are invented);
 /// * the decision must be one of the three;

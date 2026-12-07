@@ -4,13 +4,13 @@
 //!
 //! Samsung's CSC (Customer Specific Customization) saves its features
 //! en un `cscfeature.xml` comprimido con un contenedor **OMC** (rotación +
-//! XOR posicional + gzip; ver `rom_migration::omc_decode_gzip`).  Este módulo
+//! positional XOR + gzip; see `rom_migration::omc_decode_gzip`).  This module
 //! reads it, lists it, patches it, and writes it back to the container.
 //! Magisk** module (bind-mount systemless: the original file is not touched and
 //! revert is to deactivate the module).
 //!
 //! Es el equivalente Rust de `deploy/patch_csc_value.py` + `tools/omc_codec.py`,
-//! con dos ventajas medidas: no hace falta `python3` en el móvil (que no
+//! with two measured advantages: no need for `python3` on the mobile (which is not
 //! always is) and discovery does not depend on an external interpreter.
 //!
 //! # Lo que aporta frente al script Python
@@ -65,10 +65,10 @@ pub struct PatchReport {
     pub ruta_original: String,
 }
 
-/// Extrae **todas** las features `CscFeature_*` del XML con su valor.
+/// Extracts **all** features `CscFeature_*` from the XML with their value.
 ///
 /// MEASURED on 2026-11-21 on the S21 Ultra (CSC AMO): the XML brings a dozen
-/// `CscFeature_*`; sólo una (`..._ConfigRecording`) es la de grabación, pero
+/// `CscFeature_*`; only one (`..._ConfigRecording`) is the recording one, but
 /// the others are as patchable as this one (CSC is plain XML).
 pub fn list_features(xml: &str) -> Vec<CscFeature> {
     let mut out: Vec<CscFeature> = Vec::new();
@@ -137,7 +137,7 @@ pub fn set_feature(xml: &str, feature: &str, valor: &str) -> String {
     }
 }
 
-/// CSC activo del dispositivo (de `mps_code.dat`), o el primero que exista.
+/// Active CSC of the device (from `mps_code.dat`), or the first one that exists.
 pub fn active_csc() -> Option<String> {
     if let Ok(raw) = std::fs::read(MPS_CODE_PATH) {
         let s: String = raw
@@ -179,7 +179,7 @@ pub fn carriers() -> Vec<String> {
     out
 }
 
-/// Rutas candidatas del `cscfeature.xml` de un CSC (medidas en el firmware).
+/// Candidate paths from the `cscfeature.xml` of a CSC (measured in the firmware).
 pub fn xml_candidates(csc: &str) -> Vec<PathBuf> {
     vec![
         PathBuf::from(format!("{CSC_SYSTEM_ROOT}/{csc}/cscfeature.xml")),
@@ -230,7 +230,7 @@ pub fn update_contents_db(csc: &str, nuevo_tamano: u64) -> Result<usize, String>
 }
 
 /// Aplica el parche completo: lee, parchea, re-codifica a OMC, escribe el
-/// módulo y cuadra el `contents.db`.
+/// module and square the `contents.db`.
 ///
 /// `modulo` permite probar en un directorio aparte (tests).
 pub fn patch(csc: &str, feature: &str, valor: &str, modulo: &Path) -> Result<PatchReport, String> {
@@ -238,7 +238,7 @@ pub fn patch(csc: &str, feature: &str, valor: &str, modulo: &Path) -> Result<Pat
     patch_con_xml(&xml, &fuente, csc, feature, valor, modulo)
 }
 
-/// Igual que [`patch`], pero con el XML **ya leído**.
+/// Same as [`patch`], but with the XML **already read**.
 ///
 /// Separate so that tests can exercise the entire patch
 /// (OMC -> gzip -> OMC) sin el movil.
@@ -253,7 +253,7 @@ pub fn patch_con_xml(
     let fuente = fuente.to_path_buf();
     let valor_anterior = csc_feature_get(xml, feature);
     // MEASURED (2026-11-22): the module installed on the mobile was a NO-OP.
-    // El XML de fabrica ya traia `RecordingAllowedByMenu,disclaimer_latin`
+    // The factory XML already had `RecordingAllowedByMenu,disclaimer_latin`
     // (the disclaimed is the legal notice that Samsung puts when recording from
     // the menu) and the patch was applied to an XML that did NOT contain the
     // feature pedida => el fichero re-codificado salia IDENTICO al
@@ -297,7 +297,7 @@ pub fn patch_con_xml(
     })
 }
 
-/// Una fila del inventario `contents.db`: un fichero del CSC y su tamaño.
+/// An inventory row `contents.db`: a CSC file and its size.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CscInventoryRow {
     pub id: i64,

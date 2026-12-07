@@ -13,12 +13,12 @@
 //!    `NO VERIFICADO`, nunca inventado.
 //! 3. **Degradación honesta**: si el modelo devuelve basura, el bucle **no**
 //! invent an action: apply a **fixed criterion** (same as the
-//!    `RuleBrain` de la voz: reclamar > preguntar > decir > callar).
+//! `RuleBrain` of the voice: complain > ask > say > shut up).
 //! 4. **The prompt NEVER contains the API key or the session token**: the prompt is
 //! build here, with only the task, the fault memory and the list of
 //! providers (no endpoints with credentials).
 //! 5. **Meta-agent**: routes the request to the correct node/service (the
-//!    `service_bus` de W6 + el tablero) — eso es lo que el usuario llama
+//! `service_bus` from W6 + dashboard) — that's what the user calls
 //! "meta agent" and what he wants for Antigravity.
 //! 6. **Circuit breaker de 3 estados** (cerrado/abierto/semiabierto) con
 //! exponential backoff and **measured recovery window**: if the
@@ -41,7 +41,7 @@
 //! `manejar_tareas`, `bucle`).  Aquí `AgentLoop::tick` sólo construye el
 //! estado puro, se lo pasa a `efectos::bucle` y devuelve su informe: **este
 //! file does not call the model or the tools** (criterion 1 of the
-//! `docs/PATRONES_CLI_RUST_DEFINICION.md` §"Patrón 1").  El mismo bucle
+//! `docs/PATRONES_CLI_RUST_DEFINICION.md` §"Pattern 1").  the same loop
 //! It serves for the interactive agent, the programmatic agent and the subagent: it
 //! único que cambia es el `modo` (`efectos::Perfil`).
 
@@ -158,7 +158,7 @@ impl PriceBook {
     }
 }
 
-/// Entrada de la memoria de fallos (una línea de `failures.ndjson`).
+/// Fault memory entry (one line of `failures.ndjson`).
 #[derive(Clone, Debug)]
 pub struct FailureEntry {
     pub ts: u64,
@@ -315,7 +315,7 @@ impl FailureMemory {
 }
 
 /// Recent errors for a specific stock in a journal (the latest
-/// `window` ticks).  Función ** pura**: el bucle de efectos la usa sobre su
+/// `window` ticks).  **Pure** function: the effects loop uses it on its
 /// diary in memory (without touching the disk).
 pub fn recent_errors_in(
     fallos: &[FailureEntry],
@@ -648,7 +648,7 @@ impl CircuitBreaker {
 }
 
 /// Action that the loop can execute.  An action is NEVER invented: if the
-/// modelo no devuelve algo parseable, se usa el criterio fijo (`Action::Idle`
+/// model does not return something parseable, the fixed criterion is used (`Action::Idle`
 /// with the reason) ✓.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Action {
@@ -687,7 +687,7 @@ impl Action {
     }
 }
 
-/// Parsea la decisión del modelo.  Acepta JSON (`{"action":"tool",...}`) o una
+/// Parse the model's decision.  Accepts JSON (`{"action":"tool",...}`) or a
 /// forma simple (`TOOL nombre {"args":...}`).  Si no hay nada interpretable
 /// ⇒ `None` ⇒ el bucle degrada al criterio fijo ✓.
 pub fn parse_decision(reply: &str) -> Option<Action> {
@@ -832,7 +832,7 @@ pub trait ToolExecutor {
 }
 
 /// Meta-agent router: decides which node/service the request goes to
-/// (en producción: `service_bus::select` + el tablero).
+/// (in production: `service_bus::select` + the dashboard).
 pub trait Router {
     fn route(&self, provider: &str, task_type: &str) -> Option<String>;
     /// Tarea libre que encaja con el criterio fijo (reclamar > preguntar >
@@ -849,7 +849,7 @@ pub struct AgentLoopConfig {
     /// Tope duro de llamadas al LLM por tick.
     pub max_calls_per_tick: u32,
     /// Hard cap on *shell processes* per tick (2 per call if a
-    /// `su` nuevo ⇒ el tope impide la tormenta).
+    /// `su` new ⇒ the stop prevents the storm).
     pub max_shell_spawns_per_tick: u32,
     /// Window (in ticks) in which an error is considered "repeated".
     pub failure_window_ticks: u32,
@@ -1151,7 +1151,7 @@ mod tests {
             fallback: None,
         };
 
-        // Tick 1: el modelo elige "shell" y la tool falla => se registra.
+        // Tick ​​1: the model chooses "shell" and the tool fails => logs.
         let r1 = ag.tick(1000, "tarea", &mut backend, &mut ex, &mut router);
         assert!(!r1.actions.is_empty());
         assert!(ag
@@ -1284,7 +1284,7 @@ mod tests {
     #[test]
     fn el_prompt_lleva_los_bloques_canonicos_del_contexto() {
         // MEASURED (2026-11-28, patrón 6): `build_prompt` (el ancla estable)
-        // ya NO arma el prompt a mano: lo arma `crate::context`
+        // NO longer sets the prompt by hand: it is set by `crate::context`
         // (`construir_contexto`).  Los bloques canónicos son la prueba.
         let path = tmp_path("prompt-bloques");
         let _ = fs::remove_file(&path);
@@ -1320,7 +1320,7 @@ mod tests {
         let path = tmp_path("cadena");
         let _ = fs::remove_file(&path);
         let mut ag = loop_with(path);
-        // "p1" falla => el bucle debe pasar a "seere" (el local).
+        // "p1" fails => the loop must go to "seere" (the local one).
         let mut backend = FakeBackend::new(vec![Err("sin credenciales".into())]);
         let mut ex = FakeExecutor::new(None);
         let mut router = FakeRouter {

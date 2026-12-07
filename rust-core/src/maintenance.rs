@@ -12,13 +12,13 @@
 //!   nativa que corresponde;
 //! * returns **always JSON** (cockpit and MCP speak JSON);
 //! * **does not let the daemon die**: each action goes within a
-//!   `catch_unwind`, así que un pánico en un reparo no tumba el cockpit
+//! `catch_unwind`, so a panic over a problem does not knock down the cockpit
 //! (which is the process on which the tunnel depends).
 //!
 //! REGLA DE ORO
 //! ------------
-//! * **Cero `Command::new`** en este módulo: todo es [`crate::mobile`].
-//! * Los secretos **no se imprimen**: sólo su `sha16`.
+//! * **Zero `Command::new`** in this module: everything is [`crate::mobile`].
+//! * Secrets **are not printed**: only their `sha16`.
 //! * Nada destructivo sin `accion` explícita: `"estado"` no toca el disco.
 //!
 //! LAS ACCIONES
@@ -112,7 +112,7 @@ pub fn dispatch(args: &Value) -> Value {
     }
 }
 
-/// La ejecución real (fuera del `catch_unwind`).
+/// The actual execution (outside of `catch_unwind`).
 fn ejecutar(accion: &str, args: &Value, cfg: &crate::mobile::instalador::Config) -> Value {
     match accion {
         "estado" | "state" => estado(cfg),
@@ -254,7 +254,7 @@ fn verificar(cfg: &crate::mobile::instalador::Config) -> Value {
 /// Restore **a file** from a backup.
 ///
 /// Parámetros: `origen`, `destino`, `sha` (opcional) y `modo` (opcional,
-/// 0644 por defecto).  Si se pasa `sha`, el origen **sólo** se restaura si
+/// 0644 by default).  If `sha` is passed, the origin is **only** restored if
 /// its SHA-256 matches ⇒ a corrupt backup does not propagate.
 fn restaurar(args: &Value) -> Value {
     let Some(origen) = args.get("origen").and_then(|v| v.as_str()) else {

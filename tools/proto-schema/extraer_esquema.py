@@ -304,8 +304,8 @@ def main():
         if idx < 0:
             print(f"=== {nombre} ===\nNO ENCONTRADO")
             continue
-        # El descriptor empieza en el tag del campo `name`; se parsea hasta
-        # que el formato de cable se rompa (fin del blob).
+        # The descriptor starts in the `name` field tag; is parsed until
+        # the wire format to break (end of blob).
         fich = parse_fichero(data[idx:idx + 400000])
         if salida:
             salida_texto.append(fich)

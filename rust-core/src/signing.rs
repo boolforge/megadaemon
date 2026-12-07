@@ -4,11 +4,11 @@
 //! MEASURED (2026-11-30, "Rust Signature" track CLOSED): This module NO longer has
 //! ni un bloque `{ }` ni un `transmute`.  La FFI de PKCS#11 se carga
 //! con `crate::sys::DynLib` (`libloading`), que encapsula el
-//! `dlopen`/`dlsym`/`dlclose` y COMPRUEBA el tamaño del tipo de cada
-//! símbolo; y las firmas del driver son alias **seguros** (`extern "C" fn`),
+//! `dlopen`/`dlsym`/`dlclose` and CHECK the type size of each
+//! symbol; and the driver signatures are **safe** aliases (`extern "C" fn`),
 //! así que llamar al símbolo es Rust normal.  El `allow` de la primera
-//! línea se puede quitar ya (queda por si alguien reintroduce un `unsafe
-//! fn`; el ratchet sólo puede bajarlo).
+//! line can be removed now (it remains in case someone reintroduces an `unsafe
+//! fn`; the ratchet can only lower it).
 //!
 //! This module implements, without Java and without external binaries at run time
 //! execution, the three pieces that are needed to sign electronically
@@ -19,7 +19,7 @@
 //!    soporte de
 //!    `C_Initialize`, `C_OpenSession`, `C_Login`, `C_FindObjects`,
 //!    `C_Sign` (CKM_RSA_PKCS y CKM_ECDSA) y `C_CloseSession`.  La capa de
-//!    hardware se abstrae tras el trait [`Pkcs11Token`]; para tests (y para
+//! hardware is abstracted after the trait [`Pkcs11Token`]; for tests (and for
 //! (discovered software keystores) there is a software implementation that uses the
 //! native primitives of this same file.
 //!
@@ -48,9 +48,9 @@
 //!
 //! Dependency note: this file **does not** add new crates.  The
 //! cryptographic primitives (DER, RSA, ECDSA, X.509) are implemented
-//! aquí porque `Cargo.toml` es intocable en esta tarea y ni `cms`, ni `der`,
+//! here because `Cargo.toml` is untouchable in this task and neither `cms`, nor `der`,
 //! ni `x509-cert`, ni `rsa`/`ecdsa` son dependencias directas del crate.
-//! El hash usa `sha2`, que ya era dependencia del crate.
+//! The hash uses `sha2`, which was already a dependency of the crate.
 
 pub use crate::util_text::{civil_from_days, format_iso8601};
 use serde::{Deserialize, Serialize};
@@ -106,13 +106,13 @@ pub struct SignedAssertion {
     pub assertion: Value,
     /// Firma CMS/CAdES en Base64.
     pub signature: String,
-    /// Certificado del firmante en Base64 (clave `cert` en el cable).
+    /// Base64 signer certificate (`cert` key on the wire).
     #[serde(rename = "cert")]
     pub certificate: String,
-    /// Parámetros de la petición original (clave `parameters`).
+    /// Parameters of the original request (`parameters` key).
     #[serde(default)]
     pub parameters: Value,
-    /// Firma cruda sobre el digest (clave `signatureValue`).
+    /// Raw signature on the digest (key `signatureValue`).
     #[serde(rename = "signatureValue", default)]
     pub signature_value: String,
 }
@@ -1852,7 +1852,7 @@ fn cms_signing_certificate_v2(cert: &X509Certificate) -> Vec<u8> {
     cms_attribute(OID_SIGNING_CERT_V2, &[signing_certificate])
 }
 
-/// Construye el `SignedData` a partir del digest del contenido.
+/// Constructs the `SignedData` from the digest of the content.
 ///
 /// `econtent` es `Some` para firmas adjuntas y `None` para firmas
 /// released (PAdES), where the digest is calculated out of the
@@ -2078,7 +2078,7 @@ pub fn parse_cms_signed_data(der: &[u8]) -> Result<CmsSignatureInfo, String> {
         return Err("CMS: no se encontró el atributo messageDigest".to_string());
     }
 
-    // `sig_alg` es el AlgorithmIdentifier: sus hijos son el OID y los
+    // `sig_alg` is the AlgorithmIdentifier: its children are the OID and the
     // parámetros (NULL en RSA, ausentes en ECDSA).
     let alg_items = outer
         .read_children(sig_alg)
@@ -2114,10 +2114,10 @@ pub fn parse_cms_signed_data(der: &[u8]) -> Result<CmsSignatureInfo, String> {
 /// Verifica un `SignedData` CMS/CAdES.
 ///
 /// * `der`: CMS en DER.
-/// * `data`: contenido firmado (el mismo que se resume en `messageDigest`).
+/// * `data`: signed content (the same as what is summarized in `messageDigest`).
 /// * `cert_der`: certificado del firmante en DER.
 ///
-/// Devuelve `Ok(true)` si la firma y el digest son correctos.
+/// Returns `Ok(true)` if the signature and digest are correct.
 pub fn verify_cms(der: &[u8], data: &[u8], cert_der: &[u8]) -> Result<bool, String> {
     let info = parse_cms_signed_data(der)?;
     let cert = parse_x509_certificate(cert_der)?;
@@ -2160,7 +2160,7 @@ pub enum PdfObject {
     Number(f64),
     /// Literal string `(...)`.
     Literal(Vec<u8>),
-    /// Hex string `<...>` con la posición de los dígitos en el fichero.
+    /// Hex string `<...>` with the position of the digits in the file.
     Hex(Vec<u8>, usize, usize),
     /// Nombre `/Name`.
     Name(Vec<u8>),
@@ -5537,7 +5537,7 @@ dIaSVrZJaTg2u9ztqbZVQ3Rg
 mod tests {
     use super::*;
 
-    /// Firmante software estático (para el servidor, que exige `'static`).
+    /// Static software signer (for the server, which requires `'static`).
     struct StaticSigner {
         token: SoftwareToken,
     }
@@ -5695,7 +5695,7 @@ mod tests {
         let cert = ec_cert_der();
         assert!(verify_cms(&cms, data, &cert).unwrap());
         assert!(!verify_cms(&cms, b"otro", &cert).unwrap());
-        // La firma cruda del token es r||s (64 bytes) y el CMS lleva DER.
+        // The raw signature of the token is r||s (64 bytes) and the CMS carries DER.
         let raw = token.sign_digest_raw(&sha256(data)).unwrap();
         assert_eq!(raw.len(), 64);
         let info = parse_cms_signed_data(&cms).unwrap();

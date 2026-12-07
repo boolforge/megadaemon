@@ -3,10 +3,10 @@
 //! ## Why this module
 //!
 //! MegaDaemon ya expone endpoints HTTP ad-hoc (`/v1/chat/completions`,
-//! `/api/chat`, `/api/providers`, el dialecto Gemini `/v1internal:*`).  Pero
+//! `/api/chat`, `/api/providers`, Gemini dialect `/v1internal:*`).  But
 //! a client (the cockpit web GUI, the Antigravity client, an IDE, a
 //! mobile) does not have a stable CONTRACT: each endpoint is a different JSON and
-//! ninguno declara su versión.  En `openai/codex` ese problema está resuelto
+//! no one declares their version.  In `openai/codex` that problem is solved
 //! con un `app-server` y su protocolo tipado
 //! (`app-server-protocol`, `app-server-transport`, `app-server-client`,
 //! `app-server-daemon`, `app-server-remote-client`).
@@ -23,7 +23,7 @@
 //!   cualquiera en las peticiones.
 //! * El error va en `error` (objeto con `code`, `message` y `data`
 //!   opcional) y NUNCA junto a `result`.
-//! * `protocol_version` se fija en el handshake (`initialize`) y las dos
+//! * `protocol_version` is set to the handshake (`initialize`) and both
 //! parties must say the same; if not, the server responds with an error
 //! and log out.
 //!
@@ -31,14 +31,14 @@
 //!
 //! | method | for what |
 //! |---|---|
-//! | `initialize` | handshake: versión del protocolo, capacidades y lista de métodos |
+//! | `initialize` | handshake: protocol version, capabilities and method list |
 //! | `session/create` | abre una sesión de chat (modelo, system prompt) |
 //! | `session/list` | lista las sesiones abiertas |
-//! | `session/message` | manda mensajes a una sesión y recibe la respuesta |
+//! | `session/message` | send messages to a session and receive the response |
 //! | `session/abort` | corta una sesión en curso |
 //! | `tool/list` | herramientas MCP que el daemon expone |
 //! | `tool/call` | ejecuta una herramienta MCP |
-//! | `shutdown` | cierra la sesión de protocolo |
+//! | `shutdown` | log out protocol |
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -98,7 +98,7 @@ pub struct Request {
     /// `jsonrpc` siempre vale "2.0".
     #[serde(default = "jsonrpc_version")]
     pub jsonrpc: String,
-    /// Identificador de la petición; `null` = notificación (sin respuesta).
+    /// Request identifier; `null` = notification (no response).
     ///
     /// OJO: si se serializa como `null` el cliente lo lee como "hay id".
     /// En las notificaciones el campo se OMITE (`skip_serializing_if`), que
@@ -143,7 +143,7 @@ impl Request {
     }
 }
 
-/// Una respuesta (JSON-RPC 2.0): `result` o `error`, nunca los dos.
+/// A response (JSON-RPC 2.0): `result` or `error`, never both.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Response {
     #[serde(default = "jsonrpc_version")]
@@ -205,7 +205,7 @@ impl Response {
     }
 }
 
-/// Parámetros del handshake `initialize`.
+/// `initialize` handshake parameters.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct InitializeParams {
     /// Version that the client speaks.
@@ -214,7 +214,7 @@ pub struct InitializeParams {
     /// Customer name (for registration).
     #[serde(default)]
     pub client: String,
-    /// Capacidades del cliente (libre: `Value`).
+    /// Client capabilities (free: `Value`).
     #[serde(default)]
     pub capabilities: Value,
 }
@@ -238,7 +238,7 @@ pub struct ServerInfo {
 /// Parámetros de `session/create`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SessionCreateParams {
-    /// Modelo pedido (`None` = el que por defecto en la bóveda).
+    /// Requested model (`None` = the default one in the vault).
     #[serde(default)]
     pub model: Option<String>,
     /// System prompt for the session.

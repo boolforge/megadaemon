@@ -1,4 +1,4 @@
-//! MegaDaemon v13.4 — Empaquetado como MÓDULO MAGISK (`magisk_module`).
+//! MegaDaemon v13.4 — Packaged as MAGISK MODULE (`magisk_module`).
 //!
 //! This module generates, byte by byte, the files of a Magisk module
 //! installable** that leaves the daemon running on the mobile without Termux or
@@ -8,11 +8,11 @@
 //! * `post-fs-data.sh` — **antes de zygote**: fija las propiedades que
 //!   delatan root/build de desarrollo y hace el `mount --bind` del tmpfs de
 //!   Magisk;
-//! * `service.sh`      — al final del arranque: cockpit + túnel + sync, con
+//! * `service.sh` — at the end of boot: cockpit + tunnel + sync, with
 //!   fichero de PID y rotación de log;
 //! * `customize.sh`    — instalador de Magisk (`ask_for_assets`, pasos de
 //!   instalación, permisos SELinux con `magisk --sqlite`);
-//! * `uninstall.sh`    — reversión: borra las props fijadas y para el daemon.
+//! * `uninstall.sh` — rollback: deletes the fixed props and for the daemon.
 //!
 //! Dispositivo de referencia: Galaxy S21 Ultra SM-G998B, Exynos 2100,
 //! Android 14, **Magisk Kitsune**, root `su -mm -c`.
@@ -26,12 +26,12 @@
 //! root whatever) lives in ring 3 and calls the kernel using syscalls.  No
 //! There are "in-kernel daemon" in Linux/Android outside of three real ways:
 //!
-//! 1. **Módulo Magisk con `post-fs-data.sh`** — se ejecuta en el arranque
+//! 1. **Magisk module with `post-fs-data.sh`** — runs at boot
 //! **before zygote**, which is just what matters for concealment
 //! root (props read by the apps) and to leave the environment prepared before
 //! for any app to start.  Cost: low.  Risk: Magisk
 //!    desactualice o se desinstale.
-//! 2. **Servicio `init.rc` del ROM (system)** — lo más temprano y limpio de
+//! 2. **ROM (system) service `init.rc`** — earliest and cleanest of
 //! everything, but it requires **modifying the /system** (or recompiling the ROM), which
 //! on a Samsung with a locked bootloader means losing the warranty and
 //!    el flash original.  Coste: medio/alto.  Riesgo: alto (brick, warranty).
@@ -50,20 +50,20 @@
 //! base, although it is the correct way if one day it is confirmed.
 //!
 //! **Recommendation**: **(a) + (b)** — i.e. the Magisk module with
-//! `post-fs-data.sh` (que es lo que se genera aquí) **más** un `init.rc`
+//! `post-fs-data.sh` (which is what is generated here) **plus** an `init.rc`
 //! from the ROM **only if** the user has the modifiable /system and accepts the
 //! risk.  The LKM is ruled out: the benefit (deep concealment of
 //! root) is marginal compared to an LKM like Shamiko/DenyListMagisk, and the cost
 //! (recompiling and flashing the Samsung kernel) is disproportionate.
 //!
 //! All of the above is also available as structured JSON in
-//! [`kernel_integration_report`], que es la fuente de verdad de este módulo.
+//! [`kernel_integration_report`], which is the source of truth for this module.
 
 use serde_json::{json, Value};
 use std::fs;
 use std::path::Path;
 
-/// Identificador del módulo Magisk (carpeta en `/data/adb/modules`).
+/// Magisk module identifier (folder in `/data/adb/modules`).
 pub const MODULE_ID: &str = "megadaemon_energy";
 
 /// Visible name of the module.
@@ -75,7 +75,7 @@ pub const MODULE_AUTHOR: &str = "MegaDaemon Engineering Team";
 /// Version of the module that is packaged by default.
 pub const MODULE_VERSION: &str = "13.4.0";
 
-/// Descripción de una línea (el formato de `module.prop` no admite saltos).
+/// Description of one line (the format of `module.prop` does not support jumps).
 pub const MODULE_DESCRIPTION: &str = "Gestor de energia avanzado para Android con root: Doze + GMS Doze, limites de carga por salud real de la celda, politica termica por evento y auditoria de wakelocks/alarmas. Requiere Magisk (Kitsune).";
 
 /// Default state directory of the daemon on mobile.
@@ -84,7 +84,7 @@ pub const DEFAULT_STATE_DIR: &str = "/data/local/tmp/megadaemon/state";
 /// Convierte una versión `13.4.0` (o `v13.4.0`) en `versionCode` numérico.
 ///
 /// Regla: `major * 1000 + minor * 100 + patch` (13.4.0 -> 13400, 1.9.11 -> 1911).
-/// Es monótona: una versión posterior siempre da un `versionCode` mayor.
+/// It is monotonous: a later version always gives a larger `versionCode`.
 pub fn version_code(version: &str) -> i64 {
     let v = version.trim().trim_start_matches('v');
     let mut parts = v.split('.');
@@ -103,7 +103,7 @@ pub fn version_code(version: &str) -> i64 {
     major * 1000 + minor * 100 + patch
 }
 
-/// Genera el `module.prop` real del módulo.
+/// Generates the actual `module.prop` of the module.
 pub fn module_manifest(version: &str) -> String {
     let v = version.trim();
     let v = if v.starts_with('v') {
@@ -129,7 +129,7 @@ pub fn module_manifest(version: &str) -> String {
 
 /// `post-fs-data.sh`: se ejecuta **antes de zygote**.
 ///
-/// Hace el `mount --bind` del tmpfs de Magisk y fija (con `resetprop`) las
+/// Do the `mount --bind` of the Magisk tmpfs and set (with `resetprop`) the
 /// properties that give away root or a development build, and delete the
 /// `ro.magisk.*`.
 pub fn post_fs_data_script() -> String {
@@ -227,9 +227,9 @@ log "post-fs-data completado"
     .to_string()
 }
 
-/// `service.sh`: arranca cockpit + túnel + sincronización al final del arranque.
+/// `service.sh`: starts cockpit + tunnel + sync at the end of boot.
 ///
-/// `state_dir` es el directorio donde se guardan el PID, los logs y el estado.
+/// `state_dir` is the directory where the PID, logs and state are saved.
 pub fn service_script(state_dir: &str) -> String {
     format!(
         r#"#!/system/bin/sh
@@ -316,7 +316,7 @@ start_tunnel() {{
     n=0
     while [ "$n" -lt 30 ]; do
         # MEASURED (2026-11-28, movil SM-G998B): este regex TAMBIEN casa
-        # "https://api.trycloudflare.com" (la URL de la API que el propio
+        # "https:// api.trycloudflare.com" (the URL of the API that the user
         # cloudflared escribe en su log) => "tunnel.url" guardaba una URL
         # que NO es el tunel => la sonda de salud decia "el tunel NO
         # responde" con el tunel VIVO (el watchdog veia HTTP 403 en el host
@@ -893,11 +893,11 @@ mod tests {
 // 3. "the supervisor must be able to relaunch the daemon even if the module
 //     falle": el lanzador real es `/data/adb/service.d/99-megadaemon.sh`, que
 // Magisk runs on every boot even if there are NO modules installed.
-//     El `service.sh` del módulo sólo comprueba que el supervisor existe y
+// The `service.sh` module only checks that the supervisor exists and
 // is healthy; If the module fails, service.d continues to relaunch the daemon.
 //
 //  4. "el `mv` de un binario deja el fichero SIN bit +x => chmod 755 DESPUÉS
-//     del `mv`": todas las instalaciones pasan por `install_exec()`, que hace
+// del `mv`": all installations go through `install_exec()`, which does
 //     `mv` y LUEGO `chmod 755`.  El lint comprueba el ORDEN en el texto
 // generated, not just that a chmod appears.
 
@@ -907,7 +907,7 @@ pub const MODULE_VERSION_CODE: i64 = 15_00;
 /// Manifest of what was installed: without this you cannot uninstall clean.
 pub const INSTALL_MANIFEST: &str = "/data/adb/modules/megadaemon_energy/installed.manifest";
 
-/// Ruta del supervisor (el lanzador real, de Magisk `service.d`).
+/// Supervisor path (the actual launcher, from Magisk `service.d`).
 pub const SUPERVISOR_PATH: &str = "/data/adb/service.d/99-megadaemon.sh";
 
 /// Prefijo de trabajo del daemon.
@@ -1068,9 +1068,9 @@ log "desinstalación terminada. Magisk y el root NO se han tocado."
     .to_string()
 }
 
-/// Genera el `service.sh` del módulo.
+/// Generate the `service.sh` of the module.
 ///
-/// NO es el lanzador del daemon: el lanzador es `service.d` (que corre
+/// It is NOT the daemon launcher: the launcher is `service.d` (which runs
 /// even if there are no modules).  This script only checks that the supervisor
 /// It is there and it is healthy, and it relaunches it if it is missing.
 pub fn module_service_script() -> String {
@@ -1111,7 +1111,7 @@ exit 0
     .to_string()
 }
 
-/// Genera el `post-fs-data.sh` del módulo.
+/// Generate the `post-fs-data.sh` of the module.
 ///
 /// Run before /data is completely decrypted: here ONLY
 /// directories are prepared and the version is recorded.  No action that
@@ -1135,7 +1135,7 @@ exit 0
     .to_string()
 }
 
-/// Genera el `module.prop` (manifiesto) del módulo.
+/// Generates the `module.prop` (manifest) of the module.
 pub fn module_prop() -> String {
     format!(
         "id={id}\nname={name}\nversion={version}\nversionCode={code}\nauthor={author}\ndescription={desc}\n",
@@ -1343,7 +1343,7 @@ mod v15_tests {
 // 1. **Nothing activates blindly.** Installing a Magisk module requires a reboot.
 //    Por eso `install` tiene un modo `dry_run` (por defecto) que devuelve
 // exactly what it would do, and an actual way that **leaves the module
-//    deshabilitado** (fichero `disable`) para que el reinicio sea una decisión
+// disabled** (`disable` file) so that restart is a decision
 // of the person, not the agent.
 // 2. **A ZIP is not a module.** Before installing it is validated: it has
 //    `module.prop` con `id=`, y se anota si trae `zygisk/`, `service.sh`,
@@ -1351,7 +1351,7 @@ mod v15_tests {
 // 3. **Nothing is deleted.** Like the rest of the manager, the modules are set aside, not
 //    se borran.
 // 4. **Everything is measured.** The result includes the SHA-256 of the ZIP, the SHA-256 of the
-//    `module.prop` instalado y la salida real del comando.
+// `module.prop` installed and the actual output of the command.
 
 /// Shamiko official repo (Zygisk module hiding root).
 pub const SHAMIKO_REPO: &str = "https://github.com/LSPosed/Shamiko";

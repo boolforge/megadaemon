@@ -192,7 +192,7 @@ class TestDriveApi(unittest.TestCase):
              "tubo", carpeta, "--parent", "RAIZ", "--borrar_local"],
             capture_output=True, text=True, timeout=120)
         self.assertEqual(r.returncode, 0, r.stderr)
-        # el servidor falso devuelve un sha256 que NO es el del tar local
+        # the fake server returns a sha256 that is NOT the one in the local tar
         # => la CLI avisa y NO borra la copia local.
         self.assertIn("AVISO", r.stdout + r.stderr)
         self.assertTrue(os.path.isdir(carpeta),
@@ -203,7 +203,7 @@ class TestDriveApi(unittest.TestCase):
         # MEASURED: vector SINTETICO (no es ninguna clave real).  La huella
         # esperada se calculó con una implementacion FNV-1a 64 independiente
         # en C (offset basis 0xCBF29CE484222325, prime 0x100000001B3) y
-        # coincide byte a byte con la de esta funcion de Python:
+        # It matches byte by byte with that of this Python function:
         #   echo -n "mdaemon_sk_test_0123456789abcdef0123456789abcdef" | fnv1a64
         #   -> ea37d383e9cbf9b9
         self.assertEqual(

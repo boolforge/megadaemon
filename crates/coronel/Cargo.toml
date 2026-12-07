@@ -8,13 +8,13 @@ license = "MIT"
 # WHY A CRATE OF YOUR OWN
 # ----------------------
 # El coronel REUTILIZA el nucleo forense (`megadaemon-forense`, el Rust
-# que sustituyo al `mddoctor` en C), las formas de credencial del gate
+# which replaces `mddoctor` in C), the gate credential forms
 # (`megadaemon-gates`) y las utilidades (`megadaemon-herramientas`): no
 # reimplements ANYTHING that already exists.
 #
 # NO vive en `crates/herramientas` porque ese crate tiene CERO dependencias
 # externas y se compila con `--offline` en segundos: si el coronel viviera
-# ahi, el `libc` del forense entraria en ese arbol y se perderia esa
+# there, the coroner's `libc` would enter that tree and that
 # property (which IQ measures).
 
 [lib]

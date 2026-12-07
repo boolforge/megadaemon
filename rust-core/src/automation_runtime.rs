@@ -1,11 +1,11 @@
 //! MegaDaemon v16 — CAPA DE DISPOSITIVO DE LA AUTOMATIZACIÓN.
 //!
-//! Los cinco módulos de automatización (`automation`, `cron`,
+//! The five automation modules (`automation`, `cron`,
 //! `energy_automation`, `comms_automation`, `automation_bridge`) son **puros**:
 //! They don't talk on their cell phones. This file is the one that connects them with the
 //! dispositivo real: mide, ejecuta y persiste.
 //!
-//! Todos los comandos se lanzan por `su -mm -c` (root real), que es como el
+//! All commands are launched by `su -mm -c` (real root), which is like the
 //! daemon already runs everything else on the S21 Ultra.
 
 use crate::android;
@@ -66,7 +66,7 @@ pub fn bridge_dir() -> String {
 
 /// Ejecutor real de acciones.
 pub struct DeviceEffector {
-    /// Si es `true` no toca el dispositivo: sólo describe lo que haría.
+    /// If `true` it does not touch the device: it only describes what it would do.
     pub dry_run: bool,
 }
 
@@ -186,7 +186,7 @@ impl Effector for DeviceEffector {
     }
 }
 
-/// Petición HTTP con `ureq` (nativo, sin curl en el móvil: medido, no hay curl).
+/// HTTP request with `ureq` (native, no curl on mobile: metered, no curl).
 pub fn http_request(
     method: &str,
     url: &str,
@@ -204,7 +204,7 @@ pub fn http_request(
         .build();
     let agent = ureq::Agent::new_with_config(cfg);
     let m = method.to_ascii_uppercase();
-    // `ureq` 3.x usa dos tipos de builder (con y sin cuerpo), asi que cada
+    // `ureq` 3.x uses two types of builder (with and without body), so each
     // metodo se construye por separado en vez de un `match` comun.
     let resp = match m.as_str() {
         "GET" => {
@@ -272,7 +272,7 @@ fn sh(cmd: &str, timeout_ms: u64) -> String {
 pub fn probe_energy_text() -> String {
     let mut out = String::new();
 
-    // Batería: `dumpsys battery` es la fuente más fiable.
+    // Battery: `dumpsys battery` is the most reliable source.
     let bat = sh("dumpsys battery", 15_000);
     let level = bat
         .lines()
@@ -340,7 +340,7 @@ pub fn probe_energy_text() -> String {
         .and_then(|l| l.split(':').nth(1))
         .and_then(|v| v.trim().parse::<u8>().ok());
     out.push_str(&format!("charge_limit={}\n", limit.unwrap_or(0)));
-    // `cmd battery` NO tiene `set limit` en este build (medido), pero el
+    // `cmd battery` does NOT have `set limit` in this build (measured), but the
     // Samsung parameter yes: considered supported if the threshold appears.
     out.push_str(&format!(
         "charge_limit_supported={}\n",
@@ -550,7 +550,7 @@ pub fn poll_events() -> Vec<Event> {
     evs
 }
 
-/// Extrae el valor entre dos separadores (para el formato de `content query`).
+/// Extracts the value between two separators (for `content query` format).
 fn extract_between(s: &str, start: &str, end: &str) -> Option<String> {
     let i = s.find(start)? + start.len();
     let rest = &s[i..];
@@ -654,7 +654,7 @@ pub fn apply_energy_action(a: &EnergyAction) -> Result<String, String> {
             }
         }
         EnergyAction::StopCharging => {
-            // `cmd battery unplug` congela el estado "desconectado": el móvil
+            // `cmd battery unplug` freezes the "unplugged" state: the mobile
             // It stops charging even though the cable is still in place. It is the mechanism that
             // existe en ESTE build (medido: `cmd battery` lista unplug).
             let cmd = "dumpsys battery unplug";
@@ -673,7 +673,7 @@ pub fn apply_energy_action(a: &EnergyAction) -> Result<String, String> {
         }
         EnergyAction::SetChargeLimit(pct) => {
             // Samsung: The limit is set in Settings → "Battery protection".
-            // En este build `cmd battery` NO tiene `set limit` (medido), así que
+            // In this build `cmd battery` does NOT have `set limit` (metered), so
             // A record is made of what has been tried and what exists.
             let actual = energy_snapshot().charge_limit_pct;
             Ok(format!(
@@ -692,7 +692,7 @@ pub fn apply_energy_action(a: &EnergyAction) -> Result<String, String> {
 
 /// Make a real communication decision.
 ///
-/// `dry_run` sale del consentimiento del usuario.
+/// `dry_run` leaves the user's consent.
 pub fn execute_comms(d: &CommsDecision, consent: &Consent) -> Result<String, String> {
     if consent.dry_run {
         return Ok(format!("[simulado] {}", d.kind()));
@@ -732,7 +732,7 @@ pub fn send_sms(to: &str, body: &str) -> Result<String, String> {
     if r.code == Some(0) && !r.stdout.contains("Exception") {
         return Ok(format!("SMS enviado a {} (service call isms)", to));
     }
-    // 2) `am start` con SENDTO: abre el compositor (Android lo exige si la app
+    // 2) `am start` with SENDTO: open the composer (Android requires it if the app
     // it is not the default SMS).
     let cmd2 = format!(
         "am start -a android.intent.action.SENDTO -d smsto:{} --es smstext {}",

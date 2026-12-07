@@ -6,7 +6,7 @@
 //! MEASURED (2026-11-26): the underlying problem of the swarm is NOT the protocol
 //! but the **channel**.  The mobile tunnel is a Cloudflare *quick tunnel*:
 //! its hostname changes on each reconnection and the canonical relay
-//! (`mdtmfnc.duckdns.org`) puede estar caído.  Cuando eso pasa, el sandbox se
+//! (`mdtmfnc.duckdns.org`) may be down.  When that happens, the sandbox
 //! is BLIND and the only way to regain control is for **someone** to
 //! conecte a mano.
 //!
@@ -195,7 +195,7 @@ fn parsear_net_dev(texto: &str) -> Value {
 /// `"otra"`.
 ///
 /// MEASURED (2026-11-26, Samsung S22): la interfaz de **datos móviles** en
-/// Android se llama `rmnet_data0` (o `rmnet_data1`, `ccmni0`… según el
+/// Android is called `rmnet_data0` (or `rmnet_data1`, `ccmni0`… depending on the
 /// módem) y la de **WiFi** es `wlan0`.  Distinguirlas es lo que permite
 /// separate "WiFi expense" from "mobile network expense" (Jazztel bills
 /// the cell phone, not the WiFi).
@@ -754,7 +754,7 @@ pub fn subir_artefacto(
 
 /// Hilo de publicación periódica (telemetría + conexión).
 ///
-/// El periodo se **duplica** en modo ahorro: con la batería al 14 % y sin
+/// The period is **doubled** in saving mode: with the battery at 14% and without
 /// charger, the network cost is what hurts the most.
 pub fn publicar_periodico(minutos: u64) -> std::thread::JoinHandle<()> {
     std::thread::Builder::new()

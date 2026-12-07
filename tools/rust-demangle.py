@@ -36,7 +36,7 @@ def _partes(ruta: str) -> list[str]:
         j = i
         while j < len(ruta) and ruta[j].isdigit():
             j += 1
-        if j == i:  # no hay longitud => no es legacy: devolver tal cual
+        if j == i:  # no length => not legacy: return as is
             return [ruta]
         n = int(ruta[i:j])
         elem = ruta[j : j + n]

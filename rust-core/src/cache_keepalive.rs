@@ -6,7 +6,7 @@
 //! A model with *prompt caching* charges much less if the prefix does not change;
 //! an agent that cuts context or switches models loses the cache.
 //!
-//! La pieza clave (medida) es `cache_keepalive_inputs.rs`: **qué entradas
+//! The key piece (measurement) is `cache_keepalive_inputs.rs`: **what entries
 //! they form the prefix cacheable**.  From there comes the *stability policy of
 //! prefijo*: no reordenar bloques del prompt, no cambiar el system prompt
 //! between turns, do not override by dynamic tools.
@@ -221,7 +221,7 @@ pub fn firma(entradas: &[Entrada]) -> String {
 
 /// Evaluate the keepalive policy for a shift.
 ///
-/// * `prev` — lo que se recuerda del turno anterior (`None` = primera vez).
+/// * `prev` — what is remembered from the previous turn (`None` = first time).
 /// * `entradas` — las entradas del prompt de ESTE turno.
 /// * `ahora_s` — el reloj del turno (segundos; lo inyecta el llamante para
 /// that the module is deterministic and testable).
@@ -391,7 +391,7 @@ fn run_cli_res(args: &[String]) -> Result<Value, String> {
 /// Reads prompt input from a line of the form
 /// `sistema:texto|usuario:texto|herramienta:texto`.
 ///
-/// El separador `|` es el que no puede aparecer en el contenido (si aparece,
+/// The `|` separator is the one that cannot appear in the content (if it appears,
 /// se parte el bloque en varios).
 pub fn leer_entradas(spec: &str) -> Result<Vec<Entrada>, String> {
     if spec.trim().is_empty() {

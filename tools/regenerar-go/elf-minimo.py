@@ -42,14 +42,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if len(texto) < args.tamano:
         sys.stderr.write("aviso: el binario se acaba antes de %d bytes\n" % args.tamano)
 
-    # .strtab con el nombre del simbolo y .symtab con una entrada FUNC en el
-    # punto de entrada: retdec usa la tabla de simbolos para definir las
-    # funciones; sin ella el modulo le queda vacio.
+    # .strtab with the name of the symbol and .symtab with a FUNC entry in the
+    # entry point: retdec uses the symbol table to define the
+    # functions; Without it the module is empty.
     strtab = b"\0f_entry\0"
     sym_name = 1
     shstr = b"\0.text\0.symtab\0.strtab\0.shstrtab\0"
     # disposicion SIN solapes: texto, symtab, strtab, shstrtab, cabeceras.
-    off_text = 0x1000  # tras las cabeceras ELF+programa
+    off_text = 0x1000  # after ELF+program headers
     off_symtab = off_text + len(texto)
     off_strtab = off_symtab + 24 * 2  # simbolo nulo + 1 FUNC
     off_shstr = off_strtab + len(strtab)
@@ -66,7 +66,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         ehsize, phentsize, 1, shentsize, shnum, 4,
     )
     # el PT_LOAD tiene que mapear los offsets de FICHERO a los VMA de forma
-    # coherente: si no, retdec no encuentra la seccion del punto de entrada.
+    # consistent: if not, retdec does not find the entry point section.
     ph = struct.pack(
         "<IIQQQQQQ", PT_LOAD, 5, off_text, args.vma, args.vma,
         len(texto), len(texto), 0x1000,

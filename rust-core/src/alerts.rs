@@ -13,7 +13,7 @@
 //!   registrada, no borrada;
 //! * **entrega** en tres destinos: memoria, fichero NDJSON (persistente) y
 //!   webhook opcional (`MEGADAEMON_ALERT_WEBHOOK`);
-//! * **reglas evaluables**: `check_rules()` corre reglas reales contra el
+//! * **evaluable rules**: `check_rules()` runs real rules against the
 //!   estado del dispositivo (energía, disco, cola, citas detectadas).
 
 use serde_json::{json, Value};
@@ -233,7 +233,7 @@ fn append_disk(entry: &Value) {
 
 /// Entrega externa opcional (webhook). No bloquea la emisión.
 ///
-/// MEASURED (2026-12-03): la entrega usaba el binario `curl` de Termux
+/// MEASURED (2026-12-03): Delivery used the Termux `curl` binary
 /// (`/data/data/com.termux/files/usr/bin/curl`) y el movil NO TIENE curl
 /// ni wget (medido el 2026-11-21) => la entrega NUNCA funciono en el movil,
 /// although the channel seemed configured.  Now the delivery is done by
@@ -260,7 +260,7 @@ fn channel_path() -> String {
 /// The delivery channel: WHERE alerts go outside of MegaDaemon.
 ///
 /// MEASURED (2026-12-03): the channel could only be configured with the env
-/// `MEGADAEMON_ALERT_WEBHOOK` (que solo pone el servicio) => en la UI
+/// `MEGADAEMON_ALERT_WEBHOOK` (which only puts the service) => in the UI
 /// it said "Channel none / Configured no" and the boss: "it must be fixed yes or
 /// yes". Now there is a PERSISTED configuration that is set from the UI; the
 /// env continues sending if it is set (it is the system one).

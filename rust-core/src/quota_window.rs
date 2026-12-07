@@ -7,7 +7,7 @@
 //! |---|---|---|
 //! | `avensolutions/ai-allowance` | `src/state.rs` | `QuotaWindow / remaining_percent / Pace / STALE_AFTER_SECS` |
 //!
-//! La atribucion esta en `docs/PORTES-TANDA6-LICENCIAS.md`.
+//! The attribution is in `docs/PORTES-TANDA6-LICENCIAS.md`.
 //!
 //! # THAT IS TRANSPLANT (the idea, not the file)
 //!
@@ -116,7 +116,7 @@ impl VentanaCuota {
 
     /// El ritmo de consumo proyectado al reinicio.
     ///
-    /// `None` si falta la base: sin porcentaje que queda, sin longitud de
+    /// `None` if base is missing: no percentage left, no length of
     /// window or without restart nothing can be projected (and it is not invented).
     #[must_use]
     pub fn ritmo(&self, ahora: i64) -> Option<Ritmo> {
@@ -344,7 +344,7 @@ impl EstadoProveedores {
 
 /// La cuenta atrasada corta: `13m`, `18h`, `7d`.
 ///
-/// Si el reinicio ya paso no se inventa: se dice `checking reset` (que el
+/// If the reset has already passed, it is not invented: it says `checking reset` (that the
 /// plan to restart is not proven just because the clock has passed).
 #[must_use]
 pub fn cuenta_atras(reinicia_en: i64, ahora: i64) -> String {

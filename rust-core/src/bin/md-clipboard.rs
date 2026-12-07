@@ -11,12 +11,12 @@
 //!     md-clipboard import --in f          # importa
 //!
 //! Opciones comunes:
-//!     --state-dir <dir>   donde vive el historial (por defecto, el state_dir
+//! --state-dir <dir> where the history lives (by default, the state_dir
 //!                         del daemon)
 //!     --json              salida JSON
 //! --mock uses an in-memory clipboard (no device)
 //!
-//! La passphrase de cifrado se lee de `MEGADAEMON_CLIP_PASSPHRASE` (nunca de
+//! The encryption passphrase is read from `MEGADAEMON_CLIP_PASSPHRASE` (never from
 //! the command line: it would remain in the shell history).
 
 use megadaemon_core::clipboard::{self, ClipboardProvider, Historial, Item, MockClipboard};

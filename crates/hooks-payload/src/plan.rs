@@ -1,4 +1,4 @@
-//! **Plan de hooks por dirección**: las funciones Go del `.so` de
+//! **Hooks plan by direction**: Go functions in `.so`
 //! Antigravity (el language server).
 //!
 // ! WHY A PLAN AND NOT SYMBOLS
@@ -17,9 +17,9 @@
 //!
 //! * `RUTA_DEL_MODULO`: ruta del fichero del módulo (o su nombre) tal como
 //!   se cargó en el proceso (p. ej. `liblanguage_server.so`).
-//! * `VA_ELF_HEX`: dirección virtual de la función **en el ELF** (sin el
+//! * `VA_ELF_HEX`: virtual address of the function **in the ELF** (without the
 // !   load bias).  The payload adds the base of the module in runtime.
-//! * `ID`: nombre corto del hook (para el NDJSON).
+//! * `ID`: short name of the hook (for NDJSON).
 //! * `TAREA`: `observar` (loguear) o `sustituir_url` (cambiar el retorno).
 //!
 // ! The plain text (and not JSON) is on purpose: the payload does **not** depend on

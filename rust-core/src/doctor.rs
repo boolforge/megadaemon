@@ -34,7 +34,7 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::process::Command;
 
-/// Prefijo de instalación del daemon (el bundle instala `mddoctor` ahí).
+/// Daemon installation prefix (the bundle installs `mddoctor` there).
 fn prefijo() -> PathBuf {
     PathBuf::from(
         std::env::var("MEGADAEMON_PREFIX").unwrap_or_else(|_| "/data/adb/megadaemon".to_string()),

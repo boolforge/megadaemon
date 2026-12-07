@@ -12,13 +12,13 @@
 // ! read both.
 //!
 // ! The route that **could** be opened is written in the first line of the NDJSON
-//! (campo `"f"`), así que el operador no tiene que adivinarla.
+//! (field `"f"`), so the operator doesn't have to guess.
 
 use megadaemon_redact::redactar;
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::Mutex;
 
-/// Descriptor del NDJSON: `0` = sin abrir, `-1` = no se pudo abrir, `>0` = fd.
+/// NDJSON descriptor: `0` = unopened, `-1` = could not be opened, `>0` = fd.
 static FD: AtomicI32 = AtomicI32::new(0);
 
 // / Path in use (to put it on each line).
@@ -66,7 +66,7 @@ pub fn paquete_actual() -> Option<String> {
 // / Create the NDJSON directory (mkdir -p, ignoring "already exists").
 ///
 /// MEDIDO (2026-12-01): la llamada a `mkdir` vive en la FRONTERA
-/// ([`crate::sys::mkdir_p`]): aquí no queda ningún `unsafe`.
+/// ([`crate::sys::mkdir_p`]): There is no `unsafe` left here.
 fn mkdir_p(ruta: &str) -> bool {
     crate::sys::mkdir_p(ruta)
 }
@@ -74,7 +74,7 @@ fn mkdir_p(ruta: &str) -> bool {
 // / Open the NDJSON in "add" mode.
 ///
 /// MEDIDO (2026-12-01): el `openat` por syscall directo vive en la FRONTERA
-/// ([`crate::sys::abrir_ndjson`]): aquí no queda ningún `unsafe`.
+/// ([`crate::sys::abrir_ndjson`]): there is no `unsafe` left here.
 fn abrir(ruta: &str) -> Option<i32> {
     let dir = match ruta.rfind('/') {
         Some(i) => &ruta[..i],
@@ -158,7 +158,7 @@ fn tid() -> i64 {
 // / Write an event to the NDJSON.
 ///
 /// El `detalle` se **redacta** con la misma política que el shim del daemon
-/// (`megadaemon-redact`): una credencial no puede salir al bus.
+/// (`megadaemon-redact`): A credential cannot go out to the bus.
 pub fn evento(hook: &str, tipo: &str, detalle: Option<&str>) {
     let fd = descriptor();
     if fd <= 0 {
@@ -181,7 +181,7 @@ pub fn evento(hook: &str, tipo: &str, detalle: Option<&str>) {
         det,
         escapar(&ruta_actual()),
     );
-    // Una sola llamada a `write`: con O_APPEND la línea entra entera (no se
+    // A single call to `write`: with O_APPEND the entire line enters (not
     // part in two writings of another process).
     //
     // MEASURED (2026-12-01): writing lives on the BORDER

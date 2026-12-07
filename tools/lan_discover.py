@@ -68,7 +68,7 @@ def probe(url: str, timeout: float = 4.0):
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status, True
     except urllib.error.HTTPError as e:
-        # 401/403 = el daemon vive y exige credencial: también es "vivo".
+        # 401/403 = the daemon lives and demands credentials: it is also "alive".
         return e.code, 400 <= e.code < 500
     except Exception:
         return 0, False

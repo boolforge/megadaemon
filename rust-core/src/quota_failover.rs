@@ -6,7 +6,7 @@
 //! |---|---|---|
 //! | `treeleaves30760/all-code` | `src/bridge/failover.rs` | `is_quota_refusal` / `retry_hint` / `FallbackPlan` |
 //!
-//! La atribucion esta en `docs/PORTES-TANDA6-LICENCIAS.md`.
+//! The attribution is in `docs/PORTES-TANDA6-LICENCIAS.md`.
 //!
 //! # THAT IS TRANSPLANT (the idea, not the file)
 //!
@@ -27,11 +27,11 @@
 //!
 //! # ADAPTATIONS (because it is not a copy)
 //!
-//! * `http::StatusCode` -> el estado numerico (`u16`): este modulo no depende
+//! * `http::StatusCode` -> the numerical status (`u16`): this module does not depend
 //!   de ninguna libreria HTTP.
 //! * `HeaderMap` -> un mapa de cabeceras (`BTreeMap<String, String>`).
 //! * `Instant` / reloj de tokio -> `std::time::Instant`.
-//! * El cuerpo JSON se lee con `serde_json` (que el daemon ya tiene).
+//! * The JSON body is read with `serde_json` (which the daemon already has).
 
 use serde_json::Value;
 use std::collections::BTreeMap;

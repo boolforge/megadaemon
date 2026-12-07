@@ -2,14 +2,14 @@
 //! talk **always** to the canonical MegaDaemon, and that the selector of the
 //! GUI ofrezca el modelo `megadaemon`.
 //!
-//! # Qué está medido (móvil S21, `com.agy` 2.11.0, 2026-11-22)
+//! # What is measured (mobile S21, `com.agy` 2.11.0, 2026-11-22)
 //!
 //! 1. `runtime/bin/liblanguage_server.so` (ELF aarch64, 181.358.800 B) contiene
 //!    **una** vez la cadena `https://daily-cloudcode-pa.googleapis.com`
 //!    (42 B) → es el endpoint de Cloud Code. El LS llama
 //!    `<base>/v1internal:generateContent` (MEASURED: strings
 //!    `/v1internal:generateContent` y `/v1internal:streamGenerateContent`).
-//! 2. `web/generated/main.js` contiene la condición del selector de modelos:
+//! 2. `web/generated/main.js` contains the model selector condition:
 //!    `osName==="linux"&&k.isGoogleInternal` ⇒ en Android los modelos
 //!    personalizados se marcan `disabled=true` y **la GUI no los ofrece**
 //!    (aunque el BYOM esté registrado en `antigravity_state.pbtxt`).
@@ -17,7 +17,7 @@
 //! # Referencia externa
 //!
 //! Proyecto `vahapogut/antigravity-add-model` (Apache-2.0), encontrado en el
-//! móvil en `/data/user/0/com.agy/files/antigravity-add-model`. Hace lo mismo
+//! mobile in `/data/user/0/com.agy/files/antigravity-add-model`. does the same
 //! than here but with **your** proxy:
 //!   - `scripts/language-server-binary-patch.mjs`: sustituye la URL de Cloud
 //!     Code por `http://localhost:50999/v1internal/xxxxxxx` (42 B ⇒ el
@@ -32,7 +32,7 @@
 //!
 //! # Reglas
 //!
-//! * Todo parche es **reversible**: copia `.bak-megadaemon` antes de tocar.
+//! * All patches are **reversible**: copy `.bak-megadaemon` before playing.
 //! * The binary patch **preserves the length** ⇒ does not change the layout
 //! of the ELF and the sha256 of the manifest is updated afterwards.
 //! * Nada se escribe sin `confirm=true` (MCP) / `--confirm` (CLI).
@@ -56,7 +56,7 @@ pub const PUERTO_GATEWAY: u16 = 9090;
 /// language server was applied with port **8080** and the daemon **was not
 /// I was listening** there ⇒ the Antigravity app responded
 /// `ERR_LLM_UNREACHABLE: LLM_UNREACHABLE:127.0.0.1:8080: Connection
-/// refused (os error 111)` y el modelo no llegaba nunca.
+/// refused (error 111)` and the model never arrived.
 ///
 /// 8080 es un **alias** del cockpit (ver `cockpit_server::ALIAS_PORTS`):
 /// serves the SAME instance, so the Gemini dialect routes (which
@@ -198,7 +198,7 @@ fn sha256_de(p: &Path) -> Option<String> {
 /// Candidatas del binario del language server.
 ///
 /// MEASURED (2026-11-23): la ruta estaba HARDCODEADA y Antigravity, al
-/// actualizarse, movió su runtime: el `.so` ya no está en
+/// update, you moved your runtime: the `.so` is no longer in
 /// `runtime/bin/liblanguage_server.so` sino en
 /// `standalone_runtime/bin/language_server`, y en `agy_standalone/bin` hay
 /// a **broken symlink** to the old path.  With the fixed route, the
@@ -323,13 +323,13 @@ pub const LARGO_SECRETO: usize = 15;
 /// Prefix of the route that the **language server** uses to talk to the
 /// gateway.
 ///
-/// MEASURED (2026-11-23): con el prefijo anterior (`/v1internal/xxxx…`) las
+/// MEASURED (2026-11-23): with the previous prefix (`/v1internal/xxxx…`) the
 /// LS requests to the gateway ended in **403 "header missing"
 /// X-Seere-Auth-Token»**: The LS does not carry our session token (it cannot
 /// know) and the gate rejected it before reaching the shim ⇒ the app does not
 /// I could use the MegaDaemon model.
 ///
-/// Ahora el prefijo lleva un **secreto local**: `/mda/<16 hex>`.  El
+/// Now the prefix carries a **local secret**: `/mda/<16 hex>`.  He
 /// daemon validates the secret, considers the request authenticated and removes the
 /// prefix for the shim to route it like a normal Gemini request.
 /// El secreto vive en `<state>/agy_proxy.secret` (0600) y en el binario
@@ -414,7 +414,7 @@ fn secreto_agente_real() -> String {
     hex
 }
 
-/// URL destino para el LS, **de la misma longitud** que [`CLOUCODE_URL`].
+/// Destination URL for the LS, **same length** as [`CLOUCODE_URL`].
 ///
 /// `http://127.0.0.1:<puerto>/mda/<15 hex>` → 41 bytes exactos con un
 /// 4-digit port (21 + 5 + 15), the same as the original URL.
@@ -440,7 +440,7 @@ pub fn quitar_prefijo_agente(path: &str) -> Option<String> {
     let pref = format!("{}/", prefijo_agente());
     let resto = p.strip_prefix(pref.as_str())?;
     // `get(..16)` devuelve None si no hay 16 bytes o si el 16 no cae en un
-    // borde de carácter (nada de `split_at`, que entra en pánico).
+    // character border (no `split_at`, which panics).
     let largo = largo_secreto();
     let secreto = resto.get(..largo)?;
     let cola = &resto[largo..];
@@ -500,7 +500,7 @@ pub fn url_destino_valido(puerto: u16) -> bool {
 ///
 /// Consumed by Antigravity LS when your endpoint points to the gateway
 /// (modo "LLM gateway"): la lista **sustituye** a la nativa de Google, así
-/// que aquí sale el modelo `megadaemon` y los proveedores del vault.
+/// that here comes the `megadaemon` model and the vault providers.
 pub fn catalogo_gemini() -> Value {
     let vault = crate::providers::load_vault();
     let mut models: Vec<Value> = Vec::new();
@@ -668,7 +668,7 @@ pub fn aplicar_endpoint(puerto: u16, confirmar: bool) -> Result<Value, String> {
         return Err("confirm_required".to_string());
     }
     // MEASURED (2026-11-28): apply the patch to a port that no one
-    // escucha deja al agente apuntando a un puerto muerto => la app da
+    // listening leaves the agent pointing to a dead port => the app gives
     // ERR_LLM_UNREACHABLE.  It is rejected BEFORE touching the binary.
     //
     // Accepted if served by the daemon (alias) OR if there is a listener NOW
@@ -729,7 +729,7 @@ pub fn aplicar_endpoint(puerto: u16, confirmar: bool) -> Result<Value, String> {
     }))
 }
 
-/// Actualiza el sha256 del LS en `runtime/manifest.json` (expuesto para
+/// Update the LS sha256 in `runtime/manifest.json` (exposed for
 /// que el módulo del "falso" (`antigravity_fake_so`) reutilice ESTA
 /// function and do not duplicate the manifest logic).
 pub fn actualizar_manifesto_publico(sha: &str) -> bool {
@@ -739,7 +739,7 @@ pub fn actualizar_manifesto_publico(sha: &str) -> bool {
 /// Update the LS sha256 in the runtime manifest.
 ///
 /// MEASURED (2026-11-23): el manifiesto declara `bin/liblanguage_server.so`,
-/// pero tras actualizarse la app el fichero se llama `language_server` y
+/// but after updating the app the file is called `language_server` and
 /// lives in another directory.  If the manifest does not match, the app **restores
 /// its runtime** and the instrumentation is lost (and the cycle starts again).
 /// aplicarla: un bucle).

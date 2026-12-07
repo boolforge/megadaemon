@@ -3,7 +3,7 @@
 # local server and captures everything it sends and receives.
 #
 # THREE MEASURED REQUIREMENTS (without them the LS exits with rc=1 and NO message):
-#   1. **PTY**: el LS hace `ioctl(1, TCGETS)` y aborta con EACCES si stdout
+# 1. **PTY**: LS does `ioctl(1, TCGETS)` and aborts with EACCES if stdout
 #      no es una terminal. Se resuelve con `script -qec ... /dev/null`.
 # 2. **bit +x**: The binary extracted from the APK comes with 0644; qemu-user
 #      responde "Error while loading <prog>: Permission denied".
@@ -13,7 +13,7 @@
 # NETWORK ISOLATION (requirement: "tests not detectable by servers, without
 # load on Google, without credential abuse"):
 # - All LS endpoints point to 127.0.0.1.
-#   - `HTTP_PROXY`/`HTTPS_PROXY` -> 127.0.0.1:1 (puerto cerrado). El cliente
+# - `HTTP_PROXY`/`HTTPS_PROXY` -> 127.0.0.1:1 (port closed). The client
 # Go's HTTP respects those variables and EXCLUDES loopback from the proxy, so:
 #     local -> directo; cualquier host externo -> connection refused
 #     inmediato. Cero paquetes salen a Internet.
@@ -145,7 +145,7 @@ ARGS=(
 [ -n "$EXTRA" ] && ARGS+=($EXTRA)
 
 echo "== flags: ${ARGS[*]}"
-# `script` da el PTY que el LS exige; `timeout` corta la ejecución.
+# `script` gives the PTY that the LS requires; `timeout` stops execution.
 timeout "$TIMEOUT" script -qec \
   "qemu-aarch64-static -L '$LOCAL/sysroot' '$LOCAL/language_server' ${ARGS[*]}" /dev/null \
   > "$LOG" 2>&1

@@ -88,7 +88,7 @@ pub fn presion_cpu() -> Option<f64> {
 
 /// El estado de un proceso por su `/proc/<pid>/stat`.
 ///
-/// El C buscaba el **ÚLTIMO** `)` (el `comm` puede llevar paréntesis
+/// C looked for the **LAST** `)` (the `comm` can have parentheses
 // / inside) and looked at the character behind.
 pub fn estado_proceso(pid: i32) -> Option<char> {
     let texto = util::leer_acotado(&format!("/proc/{pid}/stat"), 4096)?;
@@ -130,7 +130,7 @@ pub fn recuento_procesos() -> (usize, usize, usize, usize) {
 
 /// Las interfaces de red: `(cuántas, cuántas arriba, lista)`.
 ///
-/// Se salta `lo` (el loopback no cuenta como "hay red").
+/// `lo` is skipped (loopback does not count as "there is network").
 pub fn interfaces_red() -> (usize, usize, String) {
     let mut ifaces = 0usize;
     let mut arriba = 0usize;
@@ -431,7 +431,7 @@ pub fn hallazgos_estado(informe: &mut Informe, state_dir: &str) {
             u.truncate(p);
         }
         u = u.trim().to_string();
-        // MEASURED (2026-12-01, móvil del jefe): "https://api.trycloudflare.com"
+        // MEASURED (2026-12-01, boss mobile): "https://api.trycloudflare.com"
         // It is NOT a tunnel (it is the Cloudflare API) and the doctor assumed it
         // Well.  Now he comes out as CRITICAL with the reason.
         if util::url_tunel_valida(&u) {

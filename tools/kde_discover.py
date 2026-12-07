@@ -44,7 +44,7 @@ import socket
 import sys
 import time
 
-# Puertos de descubrimiento: el oficial de KDE Connect y el del enjambre.
+# Discovery ports: the official KDE Connect port and the swarm port.
 UDP_PORT_OFFICIAL = 1716
 UDP_PORT_MESH = 1776
 UDP_PORTS = (UDP_PORT_OFFICIAL, UDP_PORT_MESH)
@@ -86,7 +86,7 @@ def read_state_identity(state_dir: str, name: str) -> dict:
             return data
     except (OSError, ValueError):
         pass
-    # Identidad efímera (sólo para anunciarse); no se persiste nada.
+    # Ephemeral identity (only to advertise); nothing is persisted.
     import uuid
 
     return {
@@ -157,7 +157,7 @@ def broadcast(sock: socket.socket, dev: dict, tcp_port: int, ports) -> int:
     sent = 0
     for port in ports:
         payload = discovery_packet(dev, tcp_port, TYPE_IDENTITY if port == UDP_PORT_OFFICIAL else TYPE_DISCOVERY)
-        # Difusión global + loopback (para que dos procesos del mismo host
+        # Global broadcast + loopback (so that two processes from the same host
         # se vean y para probar sin segunda máquina).
         for target in ("255.255.255.255", "127.0.0.1"):
             try:

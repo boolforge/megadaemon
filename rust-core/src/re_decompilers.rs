@@ -4,18 +4,18 @@
 //! that can be launched separately, compared and then merged:
 //!
 //! * **Entrada**: un TSV de anclas `0xADDR \t nombre \t simbolo_original \t loc \t tag`
-//!   (el mismo que consume el GhidraScript embebido en `crate::ghidra`).
+//! (the same one that consumes the GhidraScript embedded in `crate::ghidra`).
 //! * **Salida**: un `.c` por función en `<out>/<tag>__<nombre>.c`, con la misma
-//!   cabecera `//` que escribe Ghidra, más un `_decompile_report.tsv` con las
-//!   mismas columnas ⇒ `crate::re_fusion` puede fusionar cualquiera de los dos.
+//! `//` header that Ghidra writes, plus a `_decompile_report.tsv` with the
+//! same columns ⇒ `crate::re_fusion` can merge either.
 //!
 //! Motores:
 //! * [`Backend::Ghidra`] — el motor propio: Ghidra headless + `MdGhidra.java`.
-//! * [`Backend::RizinGhidra`] — radare2 + el plugin **r2ghidra**: el *mismo*
+//! * [`Backend::RizinGhidra`] — radare2 + the **r2ghidra** plugin: the *same*
 //! Ghidra decompiler compiled to C++, without JVM. Measured in this repo:
 //! ~5.6 functions/s vs. ~1.2 functions/s of the JVM (same machine).
 //!
-//! Nada de esto sustituye a `crate::ghidra`: es el segundo motor para
+//! None of this replaces `crate::ghidra`: it is the second engine for
 //! **contrastar** el resultado (doctrina de `docs/RECONSTRUCCION_MULTI_METODO.md`).
 
 use crate::ghidra::{Anchor, DecompileOutcome, DecompileRow, GhidraReport};
@@ -427,7 +427,7 @@ fn decompile_lote(
     out_dir: &Path,
 ) -> DeResult<(Vec<DecompileRow>, Vec<String>)> {
     // MEASURED (2026-11-27): `lote` es `&[&Anchor]` (el lote se arma con
-    // referencias para no copiar los anchors) pero `build_r2_script` toma
+    // references so as not to copy the anchors) but `build_r2_script` takes
     // `&[Anchor]` => E0308.  Se desreferencia el lote aqui.
     let lote_plano: Vec<Anchor> = lote.iter().map(|a| (*a).clone()).collect();
     let script = build_r2_script(&lote_plano, sizes, out_dir);
@@ -724,7 +724,7 @@ fn mediana(v: &[f64]) -> f64 {
     (v * decompiler_precision()).round() / decompiler_precision()
 }
 
-/// Lee un `_decompile_report.tsv` (el que escribe Ghidra y el que escribe este
+/// Reads a `_decompile_report.tsv` (the one written by Ghidra and the one written by this
 /// módulo): `addr name orig loc tag ghidra_name sig body dec_ok dec_err out`.
 pub fn leer_informe(path: &Path) -> DeResult<Vec<DecompileRow>> {
     let raw = fs::read_to_string(path)

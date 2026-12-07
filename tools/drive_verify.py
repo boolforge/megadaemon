@@ -93,19 +93,19 @@ def main():
             "id": f.get("id"),
         }
         if args.sha256:
-            # MEASURED (2026-11-23): la descarga se cortaba a mitad (la
-            # conexión cae) y el bucle `while True` salía como si nada: el
+            # MEASURED (2026-11-23): the download was cut in half (the
+            # connection drops) and the `while True` loop exited as if nothing had happened:
             # verificador decía «sha256_ok: true» SIEMPRE (el `or True` de
-            # la línea anterior lo hacia vacuo) y comparaba el sha256 con el
+            # the previous line made it empty) and compared the sha256 with the
             # md5 de Drive (que son algoritmos distintos).
             #
-            # Ahora: se reintenta hasta leer el tamaño completo, se calcula
+            # Now: retry until reading the full size, calculate
             # el MD5 de lo descargado y se compara con el `md5Checksum` que
-            # Drive calculó sobre el fichero entero.  Eso SÍ es la
+            # Drive calculated on the entire file.  That IS the
             # verificación byte a byte.
-            # Reanudación por rangos: la conexión con Drive se cae a mitad
+            # Ranged Resume: Connection to Drive drops midway
             # de los ficheros grandes; con `Range: bytes=N-` se continúa
-            # donde se quedó (si el servidor responde 206).
+            # where it left off (if the server responds 206).
             objetivo = row["size"]
             intentos = 0
             tmp = os.path.join(
@@ -124,7 +124,7 @@ def main():
                     try:
                         with urllib.request.urlopen(req, timeout=900) as r:
                             if n and r.status != 206:
-                                # El servidor no reanudó: se reinicia.
+                                # The server did not resume: it is restarted.
                                 n = 0
                                 fh.seek(0)
                                 fh.truncate()
@@ -151,8 +151,8 @@ def main():
             row["md5_descargado"] = m.hexdigest()
             row["bytes_leidos"] = n
             row["completo"] = n == objetivo
-            # La comparación REAL: el md5 de lo descargado contra el que
-            # Drive calculó para el fichero entero.
+            # The REAL comparison: the md5 of what was downloaded versus what was
+            # Drive calculated for the entire file.
             row["md5_ok"] = bool(
                 row["completo"]
                 and row["md5_drive"]

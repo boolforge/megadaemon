@@ -26,7 +26,7 @@
 //!   `OverlapLevel`, `Overlap`, `ScanResult`) y la comparacion.
 //! - NO se trasplanta el escaner de `git status` ni el servicio de claims:
 //! in the daemon the origin of the complaints is produced by the
-//!   delegacion (`delegate.rs`) y el tablero (`board.rs`).
+//! delegation (`delegate.rs`) and the board (`board.rs`).
 //! - Sin dependencias externas: solo `std`.
 //!
 //! PUERTO: feoren/hangar `src-tauri/src/claims.rs` (`ChangeKind`,
@@ -87,7 +87,7 @@ pub struct Reclamacion {
     pub fichero_completo: bool,
     /// Ranks played on the base; empty if the entire file counts.
     pub rangos: Vec<RangoLineas>,
-    /// Primera carpeta de la ruta (`None` si esta en la raiz).
+    /// First folder in the path (`None` if it is in the root).
     pub area: Option<String>,
 }
 

@@ -2,7 +2,7 @@
 //!
 //! Objective: to be able to manage the daemon from anywhere (the "harness"
 //! remoto) sin depender de herramientas externas: **todo en Rust**, con `russh`
-//! como motor SSH y los módulos ya existentes (`android`, `sync`, `apk_inventory`,
+//! as SSH engine and existing modules (`android`, `sync`, `apk_inventory`,
 //! `repo_updates`, ...) como backend.
 //!
 //! ── Dos capas bien separadas ───────────────────────────────────────────────
@@ -10,12 +10,12 @@
 //! 1. **Intérprete de comandos** (`dispatch`) — Rust puro, siempre disponible,
 //! without network and testable.  It is the grammar that is exposed to the SSH client and
 //! it also serves as an internal API for the rest of the daemon.
-//! 2. **Servidor de red** (`run`) — sólo con la feature `ssh`.  Acepta
+//! 2. **Network server** (`run`) — only with the `ssh` feature.  Accept
 //! connections, authenticate (publickey and/or password) and channel each line
 //!    recibida hacia `dispatch`.
 //!
 //! The shell being executed is NOT a system shell: it is this interpreter.
-//! No se ejecuta nada que no esté en la gramática, salvo el comando `exec`,
+//! Nothing is executed that is not in the grammar, except the `exec` command,
 //! that is explicit, auditable and goes through the destructive policy of
 //! `android::root_exec_tool`.
 //!
@@ -26,7 +26,7 @@
 //! status | health daemon and SSH server status
 //! metrics                              contadores + almacén de sincronización
 //! sync [all|claude|deepseek|kimi|...]  sincroniza los extractores
-//! search <texto>                       búsqueda full-text en el almacén
+//! search <text> full-text search in the warehouse
 //! list [servicio]                      lista conversaciones
 //! overview                             resumen del dispositivo (root)
 //! exec [--confirm] <comando>           ejecuta una orden como root
@@ -83,7 +83,7 @@ const EXEC_MAX_CHARS: usize = 64 * 1024;
 
 /// SSH server live status (counters and recent connections).
 struct Runtime {
-    /// Instante en el que arrancó el servidor (`None` si nunca arrancó).
+    /// Time at which the server started (`None` if it never started).
     started_at: Mutex<Option<Instant>>,
     /// Puerto real de escucha.
     port: Mutex<u16>,
@@ -900,7 +900,7 @@ mod ssh_impl {
         Ok(())
     }
 
-    /// Línea `authorized_keys` de la clave de host.
+    /// Host key `authorized_keys` line.
     pub fn host_key_public_line(key: &PrivateKey) -> String {
         key.public_key()
             .to_openssh()
@@ -1479,7 +1479,7 @@ mod tests {
     #[test]
     fn lista_de_comandos_cubierta() {
         // Each command in the grammar must answer something (nothing "unknown").
-        // Nota: `overview` y `exec` no se prueban aquí porque lanzan procesos
+        // Note: `overview` and `exec` are not tested here because they launch processes
         // as root (the "exec ls" requirement is covered separately).
         for cmd in [
             "help",

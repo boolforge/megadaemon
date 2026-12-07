@@ -6,13 +6,13 @@
 //!
 //! ## Why there is a DEX reader of its own
 //!
-//! El lector compartido (`dex_decompile.rs`) tiene **dos defectos medidos**
+//! Shared reader (`dex_decompile.rs`) has **two measured defects**
 //! which make it unusable on real APKs:
 //!
-//! 1. `read_u16` lee **big-endian**, cuando el formato DEX es little-endian
+//! 1. `read_u16` reads **big-endian**, when the DEX format is little-endian
 //!    ⇒ los índices de `field_ids`/`method_ids`, los `type_list`, los
 //!    `code_item` y las unidades de instrucción salen **byte-swapeados**.
-//! 2. El parser de `encoded_value` aborta con los tipos `VALUE_ARRAY` (0x0e),
+//! 2. The `encoded_value` parser aborts with types `VALUE_ARRAY` (0x0e),
 //!    `VALUE_ENUM` (0x0d) y `VALUE_ANNOTATION` (0x0f) ⇒ falla al parsear el
 //!    `classes.dex` de apps normales.
 //!
@@ -347,7 +347,7 @@ fn read_uleb128(b: &[u8], o: &mut usize) -> Option<u32> {
 
 /// Decodes a MUTF-8 string (the variant that DEX uses).
 ///
-/// A diferencia de UTF-8, MUTF-8 codifica el NUL como `C0 80` y **no**
+/// Unlike UTF-8, MUTF-8 encodes the NUL as `C0 80` and **not**
 /// allows characters above U+FFFF (uses surrogate pairs).
 fn decode_mutf8(bytes: &[u8]) -> String {
     let mut units: Vec<u16> = Vec::with_capacity(bytes.len());
@@ -477,7 +477,7 @@ pub struct DexMethodBody {
     pub insns: Vec<u16>,
     /// Bloques try/catch.
     pub tries: Vec<DexTry>,
-    /// ¿El método es `static`?
+    /// Is the method `static`?
     pub is_static: bool,
 }
 
@@ -558,7 +558,7 @@ pub fn descriptor_to_java(desc: &str) -> String {
 
 impl DexFile {
     /// Parse a DEX from its bytes.  **Tolerant**: what you don't understand is
-    /// salta y se anota en `warnings`; sólo aborta si el fichero no es un DEX.
+    /// jumps and is noted in `warnings`; It only aborts if the file is not a DEX.
     pub fn parse(bytes: &[u8]) -> Result<DexFile, String> {
         if bytes.len() < 112 {
             return Err(format!(
@@ -624,7 +624,7 @@ impl DexFile {
             let start = o;
             let mut end = start;
             // The string ends in NUL: the search is narrowed so that a
-            // `string_data_item` corrupto no se coma el resto del fichero.
+            // Corrupt `string_data_item` does not eat the rest of the file.
             let limit = (start + string_data_bytes()).min(bytes.len());
             while end < limit && bytes[end] != 0 {
                 end += 1;
@@ -775,7 +775,7 @@ impl DexFile {
     }
 }
 
-/// Lee un `class_data_item` y mete los métodos (con su `code_item`) en la clase.
+/// Reads a `class_data_item` and puts the methods (with their `code_item`) into the class.
 fn read_class_data(
     bytes: &[u8],
     off: usize,
@@ -798,7 +798,7 @@ fn read_class_data(
 
     // OJO (spec DEX): cada lista (`static_fields`, `instance_fields`,
     // `direct_methods`, `virtual_methods`) tiene su **propio** indice
-    // relativo: el `*_idx_diff` es la diferencia respecto al elemento
+    // relative: the `*_idx_diff` is the difference with respect to the element
     // PREVIOUS **from that same list**, and the first one goes directly.
     // Continue the index of direct methods in virtual ones
     // (classic error) attributes each method to the wrong class.
@@ -880,7 +880,7 @@ fn read_code_item(bytes: &[u8], off: usize) -> Option<(u16, u16, u16, Vec<u16>, 
     for i in 0..insns_size {
         insns.push(rd_u16(bytes, insns_start + i * 2)?);
     }
-    // Los `try_item` van después, alineados a 4 bytes si `insns_size` es impar.
+    // The `try_item` come after, aligned to 4 bytes if `insns_size` is odd.
     let mut tries = Vec::new();
     if tries_size > 0 {
         let mut t = insns_start + insns_size * 2;
@@ -1193,9 +1193,9 @@ pub fn instruction_width(opcode: u8) -> usize {
     }
 }
 
-/// Decodifica una instrucción en la posición `i` de `insns`.
+/// Decodes an instruction at position `i` of `insns`.
 ///
-/// `dex` se usa para resolver el texto de `const-string`.  Devuelve `None`
+/// `dex` is used to resolve the text of `const-string`.  Returns `None`
 /// si la instrucción no cabe (DEX truncado).
 pub fn decode_insn(dex: &DexFile, insns: &[u16], i: usize) -> Option<Insn> {
     let u0 = *insns.get(i)?;
@@ -1353,7 +1353,7 @@ pub fn decode_insn(dex: &DexFile, insns: &[u16], i: usize) -> Option<Insn> {
 /// Is it a *payload* (pseudo-data instruction) and how many units does it occupy?
 ///
 /// Los payloads (`packed-switch-payload`, `sparse-switch-payload`,
-/// `fill-array-data-payload`) se identifican por el **byte alto** del primer
+/// `fill-array-data-payload`) are identified by the **high byte** of the first
 /// code unit (0x01/0x02/0x03) with opcode 0x00.  If you don't jump with your
 /// actual size, disassembly is **misaligned** and everything that comes
 /// it is later attributed to the wrong instruction.
@@ -1664,7 +1664,7 @@ pub fn class_looks_obfuscated(descriptor: &str) -> bool {
         .iter()
         .all(|p| p.len() <= short_name_len() && p.chars().all(|c| c.is_ascii_alphanumeric()));
     let simple = parts[parts.len() - 1];
-    // La última parte puede tener `$` (clase interna).
+    // The last part can have `$` (inner class).
     let simple_base = simple.split('$').next().unwrap_or(simple);
     // Un segmento `a$b` también es ofuscado si AMBAS partes lo son.
     let inner_ok = simple
@@ -1828,10 +1828,10 @@ impl Insn {
     fn _unused(&self) {}
 }
 
-/// Registro del parámetro `idx` teniendo en cuenta si el método es estático.
+/// Registering the `idx` parameter taking into account whether the method is static.
 ///
 /// En Dalvik, para un método de instancia `regs[0]` es `this` y los
-/// parámetros empiezan en `regs[1]`; para uno estático `regs[0]` es ya el
+/// parameters start at `regs[1]`; for a static one `regs[0]` is already the
 /// primer parámetro.
 fn param_register_static(m: &DexMethodDef, is_static: bool, regs: &[u8], idx: usize) -> Option<u8> {
     let _ = m;
@@ -2866,7 +2866,7 @@ pub fn detect_proguard_like_stats(
 
 /// Variant that also receives the number of classes with **map-id of R8**.
 ///
-/// R8 (y ProGuard con `-adaptclassstrings`) escribe el identificador del
+/// R8 (and ProGuard with `-adaptclassstrings`) writes the identifier of the
 /// mapa de ofuscacion en el atributo `SourceFile`:
 /// `r8-map-id-<sha256>`.  Es una **prueba definitiva** de R8.
 pub fn detect_proguard_like_stats_full(
@@ -3018,7 +3018,7 @@ pub struct NativeLibInfo {
     pub sha256: String,
     /// ¿ELF válido?
     pub is_elf: bool,
-    /// ¿Está *stripped* (sin `.symtab`)?
+    /// Is it *stripped* (without `.symtab`)?
     pub stripped: bool,
     /// Arquitectura.
     pub machine: String,
@@ -3453,7 +3453,7 @@ pub fn build_call_graph(profiles: &[ClassProfile]) -> CallGraph {
 
 /// Analyzes a complete APK and returns the report.
 ///
-/// Nunca hace panic: cualquier fallo se devuelve como `{ok:false, error}`.
+/// It never panics: any failure is returned as `{ok:false, error}`.
 pub fn scan(apk_path: &str) -> Value {
     if apk_path.is_empty() {
         return json!({

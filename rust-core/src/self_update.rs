@@ -932,9 +932,9 @@ pub fn binario_malo() -> Option<String> {
 ///
 /// MEASURED (2026-12-05, the boss's motive): the publication of the diagnosis
 /// (every 30 min) and the "ready state" hashed the 43 MB binary and the
-/// `.prev`: ~9 s de CPU por publicación con el móvil cargado, y el historial
+/// `.prev`: ~9s CPU per post with mobile loaded, and history
 /// of versions repeated the calculation on each call.  The binary only changes
-/// cuando se actualiza ⇒ la caché vive en `<state_dir>/.sha256_cache`
+/// when updated ⇒ cache lives in `<state_dir>/.sha256_cache`
 /// (`ruta|tamaño|mtime=sha256`, una por línea, como mucho 32 entradas).
 pub fn sha256_de_fichero_cacheado(ruta: &Path) -> Option<String> {
     let meta = std::fs::metadata(ruta).ok()?;

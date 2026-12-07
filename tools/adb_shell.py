@@ -70,7 +70,7 @@ class Adb:
             token = data
             sig = sign_token(token)
             self.send(AUTH, AUTH_SIGN, 0, sig)
-            # Tras el AUTH hay que reenviar CNXN.
+            # After the AUTH you have to resend CNXN.
             self.send(CNXN, 0x01000000, 1024 * 1024, banner)
             cmd, arg0, _, data = self.recv()
             if cmd == AUTH:

@@ -42,7 +42,7 @@ except Exception:
 raw = base64.b64decode(b64)
 print(f"traidos {len(raw)} bytes de {path}")
 
-# Tamaño real declarado en la cabecera SQLite (bytes 28..32, big-endian).
+# Actual size declared in the SQLite header (bytes 28..32, big-endian).
 page_size = int.from_bytes(raw[16:18], "big") or 4096
 page_count = int.from_bytes(raw[28:32], "big")
 size = page_size * page_count

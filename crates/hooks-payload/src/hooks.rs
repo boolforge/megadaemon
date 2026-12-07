@@ -32,7 +32,7 @@ use crate::sys;
 pub struct InformeGancho {
     /// Símbolo hookeado (`open`, `sqlite3_step`…).
     pub simbolo: String,
-    /// Módulo donde se encontró (`libc.so`, `global`…).
+    /// Module where it was found (`libc.so`, `global`…).
     pub modulo: String,
     /// `instalado`, `ausente` o `error: …`.
     pub estado: String,
@@ -270,7 +270,7 @@ fn evento(tid: u32, hook: &str, evento: &str, extra: &[String]) {
 /// Hook de `open` / `openat` / `unlink`: registra la ruta y la acción.
 struct FileListener {
     simbolo: &'static str,
-    /// Índice del argumento que contiene la ruta (0 = `open`, 1 = `openat`).
+    /// Index of the argument containing the path (0 = `open`, 1 = `openat`).
     indice: u32,
 }
 
@@ -319,7 +319,7 @@ impl InvocationListener for ConnectListener {
     fn on_leave(&mut self, _ctx: InvocationContext) {}
 }
 
-/// Hook de `sendto`: registra el destino del datagrama.
+/// `sendto` hook: registers the destination of the datagram.
 struct SendToListener;
 
 impl InvocationListener for SendToListener {
@@ -375,7 +375,7 @@ impl InvocationListener for GetAddrInfoListener {
 // SQLITE
 // ---------------------------------------------------------------------------
 
-/// Hook de `sqlite3_open_v2`: registra el fichero de base de datos.
+/// `sqlite3_open_v2` hook: register the database file.
 struct SqliteOpenListener;
 
 impl InvocationListener for SqliteOpenListener {
@@ -420,7 +420,7 @@ impl InvocationListener for SqlitePrepareListener {
                 return;
             };
             let limpia = redact::redacta_sql(&sql);
-            // `ppStmt` (argumento 3) ya está escrito al salir de `prepare`.
+            // `ppStmt` (argument 3) is already written when exiting `prepare`.
             let stmt = leer_puntero(ctx.arg(3));
             if stmt != 0 {
                 let mut mapa = match mapa_stmt().lock() {
@@ -441,7 +441,7 @@ impl InvocationListener for SqlitePrepareListener {
     }
 }
 
-/// Hook de `sqlite3_step`: registra la tabla que se está tocando.
+/// `sqlite3_step` hook: Register the table being touched.
 struct SqliteStepListener;
 
 impl InvocationListener for SqliteStepListener {
@@ -495,7 +495,7 @@ impl InvocationListener for SqliteFinalizeListener {
 /// Lee un puntero (un `sqlite3_stmt**` en `prepare`).
 fn leer_puntero(ptr: usize) -> usize {
     // MEASURED (2026-12-01): pointer reading lives on the FRONTIER
-    // ([`crate::sys::lee_usize`]): aquí no queda ningún `unsafe`.
+    // ([`crate::sys::lee_usize`]): There is no `unsafe` left here.
     crate::sys::lee_usize(ptr).unwrap_or(0)
 }
 
@@ -544,7 +544,7 @@ mod tests {
     // call and never return.  Without the return you cannot read the
     // value returned by the function (e.g. the endpoint URL).
     //
-    // Este test mide el comportamiento de gum en el host: si `on_leave` no
+    // This test measures the behavior of gum on the host: if `on_leave` no
     // is triggered, the problem is NOT with the payload but with the hook.
     // ---------------------------------------------------------------------
 
@@ -559,7 +559,7 @@ mod tests {
     static ENTER_B: AtomicU64 = AtomicU64::new(0);
     static LEAVE_B: AtomicU64 = AtomicU64::new(0);
 
-    /// Función a hookear: `#[inline(never)]` para que gum la pueda enganchar.
+    /// Function to hook: `#[inline(never)]` so that gum can hook it.
     ///
     /// `black_box`: MEASURED (2026-11-26, host) — sin él, LLVM **elimina la
     // / call** (the function is internal, without effects and its result is
@@ -581,7 +581,7 @@ mod tests {
     /// (puntero, longitud) IGUAL que una `string` de Go ⇒ sirve para probar
     // / the reading of the return).
     ///
-    /// `black_box` en el argumento: sin él, LLVM **elimina la llamada**
+    /// `black_box` in argument: without it, LLVM **drops the call**
     // / (internal function, no effects, constant result) ⇒ the hook is not
     // / never fired and the test was false (measured: ENTER=0).
     # [inline(never)]
@@ -725,10 +725,10 @@ mod tests {
         drop(h);
     }
 
-    /// La `string` que devuelve la función (ptr+len, como en Go) tiene que
+    /// The `string` that the function returns (ptr+len, as in Go) has to
     /// leerse y escribirse en el NDJSON.
     ///
-    /// MEASURED (2026-11-26, móvil): `GetEndpointURL` devuelve la URL del
+    /// MEASURED (2026-11-26, mobile): `GetEndpointURL` returns the URL of the
     // /endpoint; Without this you cannot see WHAT URL the LS uses.
     # [test]
     fn el_plan_listener_lee_la_string_que_devuelve_la_funcion() {
@@ -737,7 +737,7 @@ mod tests {
         // el `fd` y el que pierde falla).
         let _cerrojo = cerrojo_sink();
         // The interceptor is also global: it is taken BEFORE opening the NDJSON
-        // para que el `fd` no lo cambie otro test mientras éste corre.
+        // so that the `fd` is not changed by another test while it runs.
         let mut inter = crate::interceptor_bloqueado();
         let dir = std::env::temp_dir().join(format!("md_plan_str_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();

@@ -1,4 +1,4 @@
-//! `md-lan-listen` — descubre el móvil por el canal LAN (sin internet).
+//! `md-lan-listen` — discover the mobile via the LAN channel (without internet).
 //!
 //! Listens for the UDP beacon issued by the daemon and, if found, checks
 //! that the cockpit responds via HTTP.  Designed for the home PC and for the

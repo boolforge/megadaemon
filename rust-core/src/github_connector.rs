@@ -11,13 +11,13 @@
 //! # Reglas duras
 //!
 //! * **No secret in the request that is registered or in the catalog.** The
-//!   token **nunca** está en la struct [`HttpRequest`]: se lee del fichero
+//! token is **never** in the struct [`HttpRequest`]: it is read from the file
 //! just before sending and injected into the header.  If someone prints
 //! the request, does not see the credential.
-//! * **Nada se publica sin `confirm = true`**: abrir una issue o un PR en el
+//! * **Nothing is published without `confirm = true`**: open an issue or a PR in the
 //! user's repo is visible to the world.
 //! * **The published body is sanitized**: if the swarm state contained
-//!   algo con forma de token, [`scrub_secrets`] lo enmascara antes de
+//! something token-shaped, [`scrub_secrets`] masks it before
 //!   subirlo.
 //! * **HTTP injectable**: the pure functions (build request, parse
 //! response, format the report) are tested without a network; actual I/O passes
@@ -43,7 +43,7 @@ pub const DEFAULT_TOKEN_PATH: &str = "/data/user/0/com.agy/files/megadaemon/stat
 /// Token path in the **canonical** state dir (persistent on mobile).
 ///
 /// MEASURED (2026-11-23): The token lived in the app directory; he
-/// state dir canónico (en el móvil `/data/adb/megadaemon/state`) es la ruta
+/// canonical state dir (on mobile `/data/adb/megadaemon/state`) is the path
 /// persistent that the rest of the daemon uses.  The old route is preserved
 /// como alternativa de lectura.
 pub fn token_path_por_defecto() -> PathBuf {
@@ -66,7 +66,7 @@ pub fn token_candidates(explicit: &str) -> Vec<String> {
 
 /// Connector configuration.
 ///
-/// `token_ref` es la **ruta** del fichero con el token (0600).  Nunca el
+/// `token_ref` is the **path** of the file with the token (0600).  Never the
 /// token: si en algún momento se cuela uno en la config, `scrub_secrets` lo
 /// limpia antes de publicarlo.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -141,7 +141,7 @@ pub struct Issue {
 
 /// Petición HTTP **sin credenciales**.
 ///
-/// La cabecera `Authorization` la añade el cliente al enviar: la struct no
+/// The `Authorization` header is added by the client when sending: the struct does not
 /// It saves it, so priming it doesn't leak anything.
 #[derive(Clone, Debug, PartialEq)]
 pub struct HttpRequest {
@@ -195,7 +195,7 @@ pub trait HttpClient {
     fn send(&self, req: &HttpRequest) -> Result<HttpResponse, String>;
 }
 
-/// Cliente real: `ureq` + token leído del fichero en el momento del envío.
+/// Real client: `ureq` + token read from file at send time.
 pub struct UreqClient {
     /// Path of the file with the token.
     pub token_path: String,
@@ -335,7 +335,7 @@ fn api_headers(cfg: &GitHubConfig) -> Vec<(String, String)> {
     ]
 }
 
-/// `GET /user/repos` — los repos del usuario.
+/// `GET /user/repos` — the user's repos.
 pub fn list_repos_request(cfg: &GitHubConfig, page: u32, per_page: u32) -> HttpRequest {
     HttpRequest {
         method: "GET".into(),
@@ -350,7 +350,7 @@ pub fn list_repos_request(cfg: &GitHubConfig, page: u32, per_page: u32) -> HttpR
     }
 }
 
-/// `GET /repos/{repo}/issues` — issues (y PRs: la API los mezcla).
+/// `GET /repos/{repo}/issues` — issues (and PRs: the API mixes them together).
 pub fn list_issues_request(
     cfg: &GitHubConfig,
     repo: &str,
@@ -396,7 +396,7 @@ pub fn list_prs_request(
     }
 }
 
-/// `GET /repos/{repo}/tarball/{ref}` — descarga el repo sin `git clone`.
+/// `GET /repos/{repo}/tarball/{ref}` — download the repo without `git clone`.
 pub fn download_repo_request(cfg: &GitHubConfig, repo: &str, git_ref: &str) -> HttpRequest {
     HttpRequest {
         method: "GET".into(),
@@ -599,7 +599,7 @@ pub enum PublishKind {
 
 /// Builds the swarm status Markdown report.
 ///
-/// `state` es el snapshot del tablón (`mesh::Mesh::snapshot()` o
+/// `state` is the snapshot of the board (`mesh::Mesh::snapshot()` or
 /// `coordination::TaskBoard::snapshot()`): tareas, agentes, peers.  La
 /// function is **pure**: it does not touch disk or network, and the text comes out sanitized.
 pub fn swarm_state_markdown(state: &Value, title: &str) -> String {
@@ -740,7 +740,7 @@ pub fn swarm_state_markdown(state: &Value, title: &str) -> String {
 
 /// Publish the status of the swarm.
 ///
-/// **Exige `confirm = true`**: publicar en el repo del usuario es visible.
+/// **Requires `confirm = true`**: publishing to the user's repo is visible.
 /// Con `confirm = false` devuelve el `dry_run` (lo que se publicaría) sin
 /// tocar la red.
 pub fn publish_swarm_state(
@@ -843,9 +843,9 @@ pub fn list_issues(
     parse_issues(&resp.body, only_prs)
 }
 
-/// Descarga el tarball de un repo a `dest_dir`.
+/// Download a repo tarball to `dest_dir`.
 ///
-/// Devuelve la ruta del fichero escrito y su tamaño.  No usa `git clone`:
+/// Returns the path of the written file and its size.  Does not use `git clone`:
 /// The API is enough and on a mobile phone with little disk it is much lighter.
 pub fn download_repo(
     cfg: &GitHubConfig,

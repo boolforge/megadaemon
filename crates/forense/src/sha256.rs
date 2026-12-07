@@ -2,7 +2,7 @@
 //!
 //! POR QUÉ A MANO Y NO CON `sha2`
 //! -----------------------------
-//! El gate del CI es de 100 KB y el crate sólo puede depender de `libc`:
+//! The CI gate is 100 KB and the crate can only depend on `libc`:
 //! la crate `sha2` arrastra `digest` + `generic-array` + `typenum` (y su
 // ! table of constants) by a hash that is 80 lines.
 //!
@@ -149,12 +149,12 @@ impl Sha256 {
 // / The SHA-256 of a file, in hexadecimal.
 ///
 /// Devuelve `"?"` si no se puede leer (como el C): sirve para COMPARAR el
-/// binario que corre en el móvil con el `.sha256` que publica el CI.
+/// binary that runs on the mobile with the `.sha256` published by the CI.
 pub fn sha256_hex(ruta: &str) -> String {
-    // La lectura del fichero va por la frontera segura (`sys`): este
+    // Reading the file goes through the secure border (`sys`): this
     // módulo NO toca `unsafe`.
     // Los bytes CRUDOS: con `leer` (que devuelve `String`) el hash de un
-    // binario salía distinto del de `sha256sum` (MEASURED: el forense
+    // binary came out different from that of `sha256sum` (MEASURED: the forensic
     // declared "the binary in service is not the new one" ALWAYS).
     let Some(datos) = crate::sys::leer_bytes(ruta, 64 * 1024 * 1024) else {
         return "?".to_string();

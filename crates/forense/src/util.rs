@@ -7,8 +7,8 @@
 //! 100 KB).  Eso deja fuera `std::fs`, `std::io` y `std::time`.
 //!
 //! Este módulo es la capa **100 % SEGURA** sobre [`crate::sys`]: aquí no
-//! hay ni un solo `unsafe`.  Toda la rudimentary de la libc vive en
-//! `sys.rs`, que es el único sitio del crate donde se permite.
+//! there is not a single `unsafe`.  The entire rudimentary of the libc lives in
+//! `sys.rs`, which is the only place in the crate where it is allowed.
 //!
 //! El `trim` también vive aquí porque hay un FALLO REAL documentado en el
 //! C: comparar `"up\n"` con `"up"` no casa, y sin `trim` **ninguna interfaz
@@ -23,7 +23,7 @@ use alloc::vec::Vec;
 
 // / Removes line breaks and trailing spaces.
 ///
-/// MEASURED (en el C, 2026-11-27): `read_file` deja el `"\n"` y comparar
+/// MEASURED (in C, 2026-11-27): `read_file` leave the `"\n"` and compare
 /// `"up\n"` con `"up"` NO casa ⇒ ninguna interfaz de red contaba como
 // / "above".  This function is the correction.
 pub fn trim(s: &str) -> &str {
@@ -44,7 +44,7 @@ pub fn leer(ruta: &str) -> Option<String> {
     sys::leer(ruta, 1024 * 1024)
 }
 
-/// El **primer entero** que aparece en el fichero (`None` si no hay).
+/// The **first integer** that appears in the file (`None` if there is none).
 ///
 /// Es lo que usa el C (`first_int`): los ficheros de `/sys` traen
 /// `45000\n` y hay que leer el número, no la cadena.
@@ -53,7 +53,7 @@ pub fn primer_entero(ruta: &str) -> Option<i64> {
     primer_entero_texto(&b)
 }
 
-/// El primer entero de un texto (el `first_int` del C, separado para poder
+/// The first integer of a text (the C `first_int`, separated so that
 // / try it without disk).
 pub fn primer_entero_texto(texto: &str) -> Option<i64> {
     let mut acc: i64 = 0;
@@ -95,7 +95,7 @@ pub fn existe(ruta: &str) -> bool {
 
 // / Is this URL a valid **tunnel**?
 ///
-/// MEASURED (2026-12-01, móvil del jefe): `state/tunnel.url` llegó a valer
+/// MEASURED (2026-12-01, boss mobile): `state/tunnel.url` became valid
 /// `https://api.trycloudflare.com` (la URL de la **API** de Cloudflare, NO
 // / a tunnel) and the doctor thought it was GOOD.  The criterion is the same as
 /// usa el daemon (`autorreparacion::url_tunel_valida`): host
@@ -131,7 +131,7 @@ pub fn escribible(dir: &str) -> bool {
     sys::es_escribible(dir)
 }
 
-/// Los nombres de las entradas de un directorio (sin `.` ni `..`).
+/// The names of entries in a directory (without `.` or `..`).
 pub fn listar(dir: &str) -> Vec<String> {
     sys::listar(dir)
 }
@@ -141,12 +141,12 @@ pub fn disco_libre_mb(ruta: &str) -> Option<i64> {
     sys::disco_libre_mb(ruta)
 }
 
-/// ¿Es sólo-lectura el punto de montaje?  (el flag `ST_RDONLY`).
+/// Is the mount point read-only?  (the `ST_RDONLY` flag).
 pub fn montaje_solo_lectura(ruta: &str) -> Option<bool> {
     sys::montaje_ro(ruta)
 }
 
-/// El nombre del host (`"?"` si no se puede).
+/// The host name (`"?"` if not possible).
 pub fn hostname() -> String {
     sys::hostname()
 }
@@ -167,11 +167,11 @@ pub fn linea_stdout(texto: &str) {
     sys::escribir_stdout("\n");
 }
 
-/// El `argv[0]` de un proceso: los bytes del `cmdline` **hasta el primer
+/// The `argv[0]` of a process: the bytes of the `cmdline` **up to the first
 /// NUL**.
 ///
 /// POR QUÉ HASTA EL PRIMER NUL: el C leía el `cmdline` crudo y buscaba con
-/// `strstr`, que en C trata el buffer como cadena ⇒ **sólo miraba el
+/// `strstr`, which in C treats the buffer as a string ⇒ **I was only looking at the
 /// primer argumento**.  Replicar eso es lo fiel; mirar el `argv` entero
 // / would change behavior (kill more).
 pub fn cmdline_primero(pid: i32) -> Option<String> {

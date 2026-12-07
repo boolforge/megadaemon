@@ -19,7 +19,7 @@
 //! 5. **Search**: in-memory inverted index with tokenization and
 //!    puntuación posicional; sin dependencias externas.
 //! 6. **Auditable**: every sync is recorded and every output
-//!    expone su procedencia (`source` = fichero exacto del que salió).
+//! exposes its origin (`source` = exact file from which it came).
 
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
@@ -133,7 +133,7 @@ pub fn extractor_argv() -> Option<String> {
 }
 
 /// Complete command to run the embedded extractor with the interpreter
-/// del dispositivo.  En el contexto `su` no hay `python3` en el PATH, así que
+/// of the device.  In the `su` context there is no `python3` in the PATH, so
 /// Termux absolute path is used.
 pub fn extractor_cmd(args: &[&str]) -> Option<String> {
     let script = extractor_argv()?;
@@ -168,7 +168,7 @@ pub fn curl_path() -> Option<String> {
     None
 }
 
-/// Comilla un valor para el shell (reutiliza la política de `android`).
+/// Quote a value for the shell (reuses the `android` policy).
 pub fn shell_quote(s: &str) -> String {
     crate::android::sh_quote(s)
 }
@@ -332,7 +332,7 @@ fn save_store(map: &HashMap<String, Value>) -> Result<(), String> {
 
 /// Ejecuta una sincronización completa.
 ///
-/// `services` = `None` → todos los servicios soportados.
+/// `services` = `None` → all supported services.
 pub fn run_sync(services: Option<Vec<String>>, include_cookies: bool) -> Value {
     let mut wanted: Vec<String> =
         services.unwrap_or_else(|| SERVICES.iter().map(|s| s.to_string()).collect());

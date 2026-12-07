@@ -23,12 +23,12 @@
 //!   `stdout`) pasa a ser **nativo**: el shell lo hacía con `python3` en
 //!   línea (3 heredocs).
 //! * The comparison of chunks is still done **INSIDE the mobile** (the
-//!   `stdout` de `root_exec` viene truncado a ~4 KB ⇒ listar los 147 trozos
+//! `stdout` from `root_exec` comes truncated to ~4 KB ⇒ list all 147 chunks
 //!   desde fuera no cabe).
 //! * The assembly uses an **explicit list** of chunks: with a glob they enter
 //! files from previous uploads and the assembly comes out longer than the
 //! original (MEASURED bug of the original script, already corrected in the shell).
-//! * `install_pending` usa `mv` y **nunca** `cp` sobre un binario en
+//! * `install_pending` uses `mv` and **never** `cp` on a binary in
 //!   ejecución ("Text file busy").
 //! * The secret (the API key) is read from a file **0600** and travels in the
 //!   CUERPO HTTP: nunca en `argv` (quedaría en `/proc/*/cmdline`).
@@ -61,9 +61,9 @@ pub fn nombre_trozo(indice: usize) -> String {
     format!("parte_{indice:03}")
 }
 
-/// Comando que escribe un trozo en el móvil (base64 → `base64 -d`).
+/// Command that writes a chunk to the mobile (base64 → `base64 -d`).
 ///
-/// El base64 va **crudo** (sin comillas): su alfabeto `A-Za-z0-9+/=` está
+/// Base64 goes **raw** (without quotes): its alphabet `A-Za-z0-9+/=` is
 /// integer in the shell's safe character list, and add quotes
 /// rompería el `su -mm -c '...'` (un solo argumento).
 pub fn comando_escribir_parte(dir: &str, indice: usize, datos: &[u8]) -> String {
@@ -144,7 +144,7 @@ pub fn parsear_malos(stdout: &str) -> Vec<TrozoMalo> {
     out
 }
 
-/// Parsea el `TOTALREMOTO <n>` de la salida.
+/// Parse the `TOTALREMOTO <n>` of the output.
 pub fn parsear_total_remoto(stdout: &str) -> Option<usize> {
     for linea in stdout.lines() {
         if let Some(rest) = linea.trim().strip_prefix("TOTALREMOTO ") {
@@ -201,7 +201,7 @@ pub fn unwrap_stdout(v: &Value) -> Option<String> {
 
 /// Redeem the API key for a session token.
 ///
-/// El token se guarda en la respuesta como `auth_token` o `token` (el repo
+/// The token is saved in the response as `auth_token` or `token` (the repo
 /// use both forms according to the script).
 ///
 /// **The key does NOT go in the URL or in the logs**: it goes in the JSON body.
@@ -352,7 +352,7 @@ pub fn subir_binario(
         if let Some(rest) = l.strip_prefix(&sha_local) {
             let _ = rest;
         }
-        // `sha256sum` imprime "<hash>  <fichero>"; `stat` imprime el tamaño.
+        // `sha256sum` prints "<hash> <file>"; `stat` prints the size.
         if let Some((hash, _f)) = l.split_once("  ") {
             if hash.eq_ignore_ascii_case(&sha_local) {
                 inf.sha_remoto = hash.to_string();
@@ -447,7 +447,7 @@ pub fn completar_subida(
     Ok(inf)
 }
 
-/// Normaliza la salida de la comparación (el `stdout` puede venir con `\r`).
+/// Normalizes the output of the comparison (the `stdout` may come with `\r`).
 fn salida_comparada_numero(s: &str) -> String {
     s.replace('\r', "")
 }
@@ -460,7 +460,7 @@ fn salida_comparada_numero(s: &str) -> String {
 ///
 /// Réplica de `install_one()`:
 /// * if the file is not there ⇒ it is not installed;
-/// * el SHA esperado sale del `<src>.sha256` si existe (16 primeros
+/// * the expected SHA comes out of `<src>.sha256` if it exists (first 16
 /// characters, like the shell), if not the default value;
 /// * si el SHA **discrepa** ⇒ NO se instala;
 /// * se usa **`mv`** y NUNCA `cp` (un binario en ejecución da "Text file busy").
@@ -513,7 +513,7 @@ pub fn puerto_escuchando(proc_net: &str, puerto: u16) -> bool {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// `deploy/phone_push_arm64.sh` — desde el PC, por ADB
+// `deploy/phone_push_arm64.sh` — from PC, via ADB
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// ADB push report.
@@ -521,7 +521,7 @@ pub fn puerto_escuchando(proc_net: &str, puerto: u16) -> bool {
 pub struct InformePush {
     /// SHA-256 del binario subido.
     pub sha: String,
-    /// ¿Se verificó contra el `.sha256` de al lado?
+    /// Was it checked against the `.sha256` next door?
     pub sha_verificado: bool,
     /// ¿Se puso el modo 755?
     pub chmod_ok: bool,
@@ -529,15 +529,15 @@ pub struct InformePush {
     pub health: u16,
 }
 
-/// Sube el binario ARM64 al móvil por ADB y verifica `/health`.
+/// Upload the ARM64 binary to the mobile via ADB and check `/health`.
 ///
 /// Réplica de `phone_push_arm64.sh`:
 /// * el binario que sube es el que se midió (`.sha256` al lado);
-/// * copia de seguridad del anterior (`.prev`);
+/// * backup of previous (`.prev`);
 /// * `chmod 755` **ANTES** de reiniciar (si no, el supervisor se rinde:
 /// cause measure of 502);
 /// * se detiene el daemon (lo relanza el supervisor);
-/// * `/health` debe dar 200: no se da por bueno antes.
+/// * `/health` should return 200: it is not accepted before.
 pub fn phone_push_arm64(
     movil: &mut dyn Movil,
     kanal: &mut dyn Canal,
@@ -553,7 +553,7 @@ pub fn phone_push_arm64(
         ..Default::default()
     };
 
-    // 1. Verificación contra el `.sha256` de al lado (si existe).
+    // 1. Check against the `.sha256` next door (if it exists).
     let sha_file = PathBuf::from(format!("{}.sha256", binario.display()));
     if let Ok(txt) = std::fs::read_to_string(&sha_file) {
         let esperado = txt.split_whitespace().next().unwrap_or("").to_lowercase();
@@ -740,7 +740,7 @@ mod tests {
         std::fs::write(raiz.join(src), b"contenido").unwrap();
         let sha = crate::pc::sha256_hex(b"contenido");
 
-        // El `.sha256` manda (16 primeros, como el shell).
+        // The `.sha256` rules (first 16, like the shell).
         std::fs::write(raiz.join(format!("{src}.sha256")), &sha).unwrap();
         let r = install_one(&raiz, src, "0000000000000000", &dest);
         assert!(r.is_ok(), "{r:?}");

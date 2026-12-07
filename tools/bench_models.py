@@ -43,7 +43,7 @@ os.makedirs("/tmp/seere_bench_state", exist_ok=True)
 
 import seere_v11 as V11  # noqa: E402
 
-# El servidor llama.cpp se busca en: (1) $MEGADAEMON_LLAMA_SERVER, (2) el
+# The llama.cpp server is looked for in: (1) $MEGADAEMON_LLAMA_SERVER, (2) the
 # directorio del research dir, (3) $PATH.
 _RESEARCH_DIR = os.environ.get(
     "MEGADAEMON_RESEARCH_DIR",
@@ -59,8 +59,8 @@ HINT_TEXTS = ["shell", "web search", "wiki", "read file", "search files", "math"
               "bigger model", "shm", "mem", "note", "user", "stop"]
 
 # --- ¿El comando elegido es SEMÁNTICAMENTE plausible? ------------------------
-# El enrutado ("pidió una herramienta") no dice si la orden sirve.  Un modelo
-# puede enrutar siempre a $ shell y acertar cero veces.  Estas son las
+# The routing ("asked for a tool") does not say whether the order works.  a model
+# you can always route to $shell and hit zero times.  These are the
 # órdenes que de verdad resuelven cada pregunta.
 EXPECT = [
     # (substrings de la pregunta, [substrings aceptables en la orden])
@@ -254,7 +254,7 @@ def run_model(path: str, ctx: int, workers: int):
     rows = []
     with Server(path, ctx=ctx) as srv:
         chat = f"http://127.0.0.1:{srv.port}/v1/chat/completions"
-        # warmup para que el primer caso no pague la carga de contexto
+        # warmup so that the first case does not pay the context load
         try:
             call(chat, en_p, "hi", V11.GBNF_REACT, V11.ACTION_MAX_TOK)
         except Exception:  # noqa: BLE001

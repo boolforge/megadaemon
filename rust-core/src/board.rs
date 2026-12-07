@@ -17,33 +17,33 @@
 //! * **a** board (SQLite, which is already a dependency of the crate),
 //! * **un** formato de fila (`Task`) y **un** espacio de ids,
 //! * **a** state machine with proven legal transitions,
-//! * **un** modelo de bloqueo: `lease` (quien lo tiene, hasta cuándo) **y**
+//! * **a** lock model: `lease` (who has it, until when) **and**
 //!   `deps` (las dependencias insatisfechas).
 //!
 //! ## Resiliencia (entornos inestables)
 //!
-//! * `WAL` cuando el sistema de ficheros lo soporta y `DELETE` cuando no
+//! * `WAL` when the filesystem supports it and `DELETE` when it does not
 //!   (una `state_dir` en NFS no lo soporta: el modo se detecta y se anota).
 //! * `busy_timeout` + reintentos con backoff exponencial ante `SQLITE_BUSY`.
 //! * **Monotone board clock**: a node with the clock behind cannot
 //! shorten a lease or steal a task.
 //! * **Recuperación ante corrupción**: `snapshot` periódico y restauración
 //!   automática si la base no abre.
-//! * **Modo degradado** ([`LocalQueue`]): si el tablón no se puede abrir, el
+//! * **Degraded Mode** ([`LocalQueue`]): If the board cannot be opened, the
 //! agent keeps working with a local queue + WAL in ndjson, and then
 //!   reconcilia.  El enjambre se degrada, no muere.
-//! * Toda transición de estado deja un **evento** en `task_events` (auditoría
+//! * Every state transition leaves an **event** in `task_events` (audit
 //!   y reconstrucción de proyecciones).
 //!
 //! ## Ready for the future
 //!
-//! * El almacén es el trait [`BoardStore`]: mañana puede ser un fichero, un
+//! * The store is the trait [`BoardStore`]: tomorrow it can be a file, a
 //! Embedded KV or a remote board **without touching the user**.
 //! * `schema_version` + cadena de migraciones **lineal y transaccional**.
-//! * Los campos indexados son columnas; el resto viaja en `payload` (JSON
+//! * Indexed fields are columns; the rest travels in `payload` (JSON
 //! open): New columns can be typed without breaking old rows.
 //! * The migration of the three legacy boards is **idempotent** and supports
-//!   `--dry-run`: se puede repetir sin duplicar nada.
+//! `--dry-run`: can be repeated without duplicating anything.
 //!
 //! ## Formato (abierto, local, sin proveedor)
 //!
@@ -68,7 +68,7 @@ pub const DEFAULT_RETRIES: u32 = 6;
 /// Lease por defecto (segundos).
 pub const DEFAULT_LEASE_SECS: i64 = 900;
 
-/// Fichero del tablón dentro del `state_dir`.
+/// Board file inside `state_dir`.
 ///
 /// MEASURED (2026-11-28, pattern 10): is the **only** SQLite base in the
 /// instance: the board and the ACP sessions share a file (the name

@@ -11,7 +11,7 @@
 //!   - `project_validation_error` (`google.rpc.Status`) no tiene error;
 //!   - `project_id` y `location` están rellenos.
 //!
-//! Si el tier está en `ineligible_tiers` ⇒ `failure_details = ineligible`
+//! If the tier is in `ineligible_tiers` ⇒ `failure_details = ineligible`
 //! (itab 0x8f12448).
 //!
 //! EL CAMINO DE ERROR
@@ -40,11 +40,11 @@ use crate::ls_auth::terminal::{classify, BackendError, TerminalRejection};
 
 /// Authentication validation verdict.
 ///
-/// Es lo que el LS acaba publicando en el `AuthResult`, más el detalle de
+/// This is what the LS ends up publishing in the `AuthResult`, plus the details of
 /// why (for logs and for the app prompt).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Outcome {
-    /// `true` si la autenticación es válida (`AuthResult.has_valid_auth`).
+    /// `true` if the authentication is valid (`AuthResult.has_valid_auth`).
     pub valid: bool,
     /// Motivo del fallo (vacío si `valid`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -97,9 +97,9 @@ impl Outcome {
         }
     }
 
-    /// Convierte el veredicto en el `AuthResult` que consume la app.
+    /// Converts the verdict to the `AuthResult` that the app consumes.
     ///
-    /// En el camino de error el booleano queda en `false` por valor cero,
+    /// In the error path the boolean is set to `false` for a value of zero,
     /// exactly like in binary.
     pub fn result(&self) -> AuthResult {
         AuthResult {

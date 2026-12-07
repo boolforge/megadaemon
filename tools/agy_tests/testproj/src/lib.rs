@@ -14,7 +14,7 @@ pub fn normalize(weights: &[f64]) -> Vec<f64> {
     clamped.iter().map(|w| w / total).collect()
 }
 
-/// Devuelve el índice del máximo, o `None` si la lista está vacía.
+/// Returns the index of the maximum, or `None` if the list is empty.
 pub fn argmax(values: &[f64]) -> Option<usize> {
     if values.is_empty() {
         return None;
@@ -28,7 +28,7 @@ pub fn argmax(values: &[f64]) -> Option<usize> {
     Some(best)
 }
 
-/// Media móvil de ventana `w`. Si `w` es 0 devuelve una copia de la entrada.
+/// Window moving average `w`. If `w` is 0 it returns a copy of the entry.
 pub fn moving_average(values: &[f64], w: usize) -> Vec<f64> {
     if w == 0 {
         return values.to_vec();

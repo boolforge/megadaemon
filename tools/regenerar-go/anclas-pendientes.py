@@ -95,7 +95,7 @@ def main() -> int:
                 sin.add((p[0], p[1], p[2]))
     print(f"[pendientes] NO-DECOMPIADAS: {len(sin)}")
 
-    # 2) simbolos que el motor propio ya decompilo (por nombre)
+    # 2) symbols that the engine itself has already decompiled (by name)
     hechos = set()
     for inf in args.informes.split(","):
         inf = inf.strip()
@@ -132,9 +132,9 @@ def main() -> int:
                 continue
             clave = (name, ruta, linea)
             if clave not in sin:
-                continue  # ya tiene pseudocodigo de otro shard
+                continue  # It already has pseudocode from another shard
             if name in hechos:
-                continue  # el motor propio ya lo decompilo
+                continue  # I already decompiled my own engine
             filas.append((addr, name, orig, loc.strip(), tag_de(ruta), cat))
 
     os.makedirs(os.path.dirname(os.path.abspath(args.salida)), exist_ok=True)

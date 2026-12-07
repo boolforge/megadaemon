@@ -1,4 +1,4 @@
-# Techos del PYTHON (los usa `md-gates python`, en crates/gates).
+# PYTHON roofs (used by `md-gates python`, in crates/gates).
 #
 # Formato:  familia|techo_lineas|motivo
 # family = the FIRST directory of the Python file.

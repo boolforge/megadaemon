@@ -23,9 +23,9 @@ import urllib.request
 
 # REGLA (medida el 2026-11-20): el fichero canónico de secretos
 # (`md-secrets/instance.env`) GANA al entorno.  Una key/token exportados en
-# la shell quedan obsoletos en cuanto alguien rota el secreto => el push
-# manda la credencial revocada, el daemon responde 403 y parece que "el
-# movil esta caido".  El entorno se usa solo si el fichero no trae el valor.
+# the shell become obsolete as soon as someone rotates the secret => the push
+# sends the revoked credential, the daemon responds 403 and it seems that "the
+# cell phone is down."  The environment is used only if the file does not contain the value.
 # La URL publica es efimera: se lee de `tunnel.url` via `tools/phone_url.py`.
 URL = os.environ.get("MEGADAEMON_URL", "").rstrip("/")
 KEY = os.environ.get("MEGADAEMON_API_KEY", "").strip()
@@ -121,7 +121,7 @@ def main() -> int:
         return 2
     src = sys.argv[1]
     name = sys.argv[2] if len(sys.argv) > 2 else os.path.basename(src)
-    # El fichero canonico manda sobre el entorno (rotaciones de secretos).
+    # The canonical file rules the environment (secret rotations).
     _canonical()
     if not URL:
         URL = os.environ.get("MEGADAEMON_URL", "https://TUNEL.trycloudflare.com")
@@ -131,7 +131,7 @@ def main() -> int:
         return 2
 
     raw = open(src, "rb").read()
-    # El servidor acepta como mucho 8 MiB de cuerpo (MAX_BODY_BYTES) => un
+    # The server accepts at most 8 MiB of body (MAX_BODY_BYTES) => a
     # binario de release (~9 MB) devuelve 413 Payload Too Large.  Se sube por
     # partes y se ensambla en el movil.
     LIMIT = 4 * 1024 * 1024

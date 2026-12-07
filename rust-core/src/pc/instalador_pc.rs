@@ -2,7 +2,7 @@
 //!
 //! This tree contains the **nativization** of the tooling that the boss executes
 //! **on your PC (Linux)**, not on your mobile.  Everything that used to be scripts
-//! `deploy/*.sh` talking con el móvil por ADB pasa a ser subcomandos nativos
+//! `deploy/*.sh` talking to the mobile via ADB becomes native subcommands
 //! del crate `megadaemon-core`.
 //!
 //! Qué se ha portado (y de qué guion):
@@ -18,7 +18,7 @@
 //!
 //! The pieces that were ALREADY native and here are **reused**, not reimplemented:
 //!
-//! * [`crate::adb_client`] — el cliente ADB en Rust puro (protocolo sobre
+//! * [`crate::adb_client`] — the ADB client in pure Rust (protocol over
 //!   socket, sin el binario `adb` de platform-tools).
 //! * [`crate::rom_migration`] — la lógica de ROM (hechos, pre-flight, plan,
 //!   CSC, mundo seguro).
@@ -32,7 +32,7 @@
 //!
 //! CONTRACT FOR THE CLI
 //! --------------------
-//! Lo que el root tiene que enchufar (una línea en `lib.rs` + un brazo en el
+//! What root has to plug in (one line in `lib.rs` + one arm in
 //! `match` de `main.rs`):
 //!
 //! ```rust
@@ -75,7 +75,7 @@
 //! * móvil por **servidor ADB**: [`adbio::AdbServidor::nuevo`].
 //! * móvil por **ADB TCP directo**: [`adbio::AdbDirecto::nuevo`].
 //! * red: [`web::WebUreq::nuevo`].
-//! * beacon del móvil: [`relay::BeaconLan::default`].
+//! * mobile beacon: [`relay::BeaconLan::default`].
 
 //!
 //! LA FRONTERA DE E/S
@@ -87,14 +87,14 @@
 //! * [`adbio::AdbServidor`] — el **servidor ADB** local (`127.0.0.1:5037`,
 //!   o sea el `adb` de platform-tools que tiene el jefe en el PC).
 //! * [`adbio::AdbDirecto`] — `adbd` **directo** por TCP (`<ip>:5555`), el
-//!   mismo cliente nativo de [`crate::adb_client::Adbd`].
+//! same native client as [`crate::adb_client::Adbd`].
 //! * [`adbio::MovilFalso`] — un **doble de pruebas** que responde a un guion
-//!   y graba las llamadas: permite verificar el 100 % de la lógica sin
+//! and record calls: allows you to verify 100% of the logic without
 //!   hardware.
 //!
 //! Reglas duras respetadas aquí:
 //!
-//! * **Nunca** se hace `fork()` por PID al recorrer `/proc` (se usa
+//! * **Never** `fork()` is done by PID when traversing `/proc` (it is used
 //!   [`crate::procs::procesos`], que no bifurca).
 //! * **Nunca** se llama al binario `adb` externo: el cliente ADB nativo de
 //!   [`crate::adb_client`] ya sabe hablar el protocolo.
@@ -102,9 +102,9 @@
 //!
 //! CÓMO SE ENCHUCHA EN EL CRATE
 //! -----------------------------
-//! Este fichero **ya no** es el `mod.rs` de `pc/`: es el submódulo
+//! This file is **no longer** the `mod.rs` of `pc/`: it is the submodule
 //! `pc::instalador_pc`.  El otro frente del árbol `pc/` (el tooling restante)
-//! vive en `pc/base.rs`, así que el `pc/mod.rs` del root queda así:
+//! It lives in `pc/base.rs`, so root's `pc/mod.rs` looks like this:
 //!
 //! ```rust
 //! pub mod base;
@@ -116,7 +116,7 @@
 //! Por dentro los submódulos usan rutas **relativas al padre** (`super::`),
 //! so this file can be renamed without touching anything else.
 
-// Los submódulos viven **planos** en `pc/` (junto a los del otro frente), así
+// The submodules live **flat** in `pc/` (next to those on the other front), like this
 // que la ruta es explícita: sin esto Rust buscaría `pc/instalador_pc/adbio.rs`.
 #[path = "adbio.rs"]
 pub mod adbio;
@@ -141,7 +141,7 @@ use serde::{Deserialize, Serialize};
 pub const PREFIX_MOVIL: &str = "/data/local/tmp/megadaemon";
 /// Subdirectorio de estado dentro del [`PREFIX_MOVIL`].
 pub const STATE_MOVIL: &str = "/data/local/tmp/megadaemon/state";
-/// Directorio de arranque de los servicios de Magisk (`service.d`).
+/// Magisk services boot directory (`service.d`).
 pub const SERVICE_D: &str = "/data/adb/service.d";
 /// Supervisor del daemon (Magisk `service.d`).
 pub const SUPERVISOR: &str = "/data/adb/service.d/99-megadaemon.sh";

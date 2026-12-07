@@ -1,4 +1,4 @@
-//! MegaDaemon v14 — `cockpit_doctor`: diagnóstico del cockpit en el móvil.
+//! MegaDaemon v14 — `cockpit_doctor`: cockpit diagnosis on mobile.
 //!
 //! POR QUÉ EXISTE
 //!   El usuario abría http://localhost:3000 / :8090 / :8080 en el Samsung y
@@ -18,9 +18,9 @@
 //!
 //! DISEÑO (puro y testeable)
 //! The module does NOT touch the disk: everything it needs from the system enters through
-//!   `DoctorEnv` (parámetro) y por el trait `Probe` (inyectado).  Así el mismo
+//! `DoctorEnv` (parameter) and by the `Probe` trait (injected).  So the same
 //! code that runs on the mobile can be tested on a PC with a probe
-//!   falsa, y `cockpit_doctor` puede añadirse a `lib.rs` sin tocar el
+//! false, and `cockpit_doctor` can be added to `lib.rs` without touching the
 //!   servidor HTTP.
 //!
 //! ESTADO NUEVO: `not_operational`
@@ -51,9 +51,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// so that the module is pure (and testable without a device).
 #[derive(Debug, Clone)]
 pub struct DoctorEnv {
-    /// Prefijo de instalación en el móvil (`/data/local/tmp/megadaemon`).
+    /// Installation prefix on the mobile (`/data/local/tmp/megadaemon`).
     pub prefix: String,
-    /// Directorio de estado (`<prefix>/state` en el móvil).
+    /// State directory (`<prefix>/state` on mobile).
     pub state_dir: String,
     /// Binario del daemon.
     pub binary: String,
@@ -69,7 +69,7 @@ pub struct DoctorEnv {
     pub now_epoch: u64,
     /// Size of the template embedded in the binary (0 = none).
     pub embedded_template_bytes: usize,
-    /// Patron de `pgrep` para el proceso del cockpit.
+    /// `pgrep` pattern for the cockpit process.
     pub process_pattern: String,
 }
 
@@ -180,7 +180,7 @@ fn now_epoch() -> u64 {
 // Sondas (inyectables)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Abstracción del sistema.  `FsProbe` es la implementación real; los tests
+/// System abstraction.  `FsProbe` is the actual implementation; the tests
 /// usan una sonda falsa.
 pub trait Probe {
     fn exists(&self, path: &str) -> bool;
@@ -580,7 +580,7 @@ pub fn diagnose(env: &DoctorEnv, probe: &dyn Probe) -> DoctorReport {
 // CLI
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Subcomando `doctor`.  Devuelve 0 si el cockpit está operativo, 1 si no.
+/// `doctor` subcommand.  Returns 0 if the cockpit is operational, 1 otherwise.
 ///
 /// ```
 /// megadaemon-core doctor            # resumen legible + JSON

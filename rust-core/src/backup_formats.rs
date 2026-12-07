@@ -349,7 +349,7 @@ pub fn is_swift_part(part: &str) -> bool {
 
 /// Comprime con zstd (nivel 1..=22).
 ///
-/// El crate `zstd` enlaza el **C de zstd embebido** (no la libzstd del
+/// The `zstd` crate links the **embedded zstd C** (not the libzstd of the
 /// sistema): Android no trae ninguna ⇒ el binario ARM64 es autónomo.
 pub fn zstd_compress(data: &[u8], level: i32) -> Result<Vec<u8>, String> {
     zstd::bulk::compress(data, level).map_err(|e| format!("zstd: {e}"))
@@ -362,7 +362,7 @@ pub fn zstd_decompress(data: &[u8], capacity: usize) -> Result<Vec<u8>, String> 
 
 /// Reads entries from a zstd-compressed **TAR**.
 ///
-/// Es el interior de los contenedores de Swift Backup: `tar` + zstd
+/// It's inside the Swift Backup containers: `tar` + zstd
 /// (`SbaSwiftTarNative::extractTarZstdFromFdRaw`).
 pub fn read_tar_zstd(bytes: &[u8]) -> Result<Vec<TarEntry>, String> {
     let plain =
@@ -528,7 +528,7 @@ impl<R: std::io::Read> TarStream<R> {
     /// Copy the content of the current entry to a writer.
     ///
     /// Returns the copied bytes. If less is requested than what is left, the
-    /// entrada queda a medias (el siguiente `next_entry` descarta el resto).
+    /// entry is left half-finished (the next `next_entry` discards the rest).
     pub fn copy_data(&mut self, out: &mut impl std::io::Write) -> Result<u64, String> {
         let mut chunk = vec![0u8; 64 * 1024];
         let mut total = 0u64;

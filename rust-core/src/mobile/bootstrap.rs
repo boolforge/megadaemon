@@ -1,13 +1,13 @@
-//! **Bootstrap nativo** del móvil (porta `deploy/bootstrap_megadaemon.sh` y
+//! **Native Bootstrap** of the mobile (ports `deploy/bootstrap_megadaemon.sh` and
 //! `deploy/bootstrap-movil.sh`).
 //!
 //! QUÉ HACÍAN LOS DOS SHELL
 //! ------------------------
-//! `bootstrap_megadaemon.sh` (239 líneas) deja el móvil **instalado, con URL
+//! `bootstrap_megadaemon.sh` (239 lines) leaves the mobile **installed, with URL
 //! fija y vivo**:
 //!
 //! 1. previo: root, directorios, binario, DuckDNS, supervisor;
-//! 2. **verde**: NO instala si el CI de `main` no está en verde (`--force` lo
+//! 2. **green**: DOES NOT install if the `main` CI is not green (`--force` lo
 //!    salta);
 //! 3. install: the latest Android build, with sha256 verified and
 //! atomic facility;
@@ -17,7 +17,7 @@
 //!    reinicios;
 //! 6. rollback: if the new build does not respond, the previous one is restored.
 //!
-//! `bootstrap-movil.sh` (145 líneas) es el mismo camino pero **sin PC ni adb**:
+//! `bootstrap-movil.sh` (145 lines) is the same path but **without PC or adb**:
 //! persistent route, sha256, supervisor + keeper, environment with auto-update every
 //! 30 min, boot, and the **API key** (without it the daemon starts "healthy" but
 //! everything remains in 403).
@@ -26,11 +26,11 @@
 //! ----------------------
 //! * Binary download and verification is **delegated** to
 //!   [`crate::self_update::aplicar`] (que ya verifica el sha256, ejecuta
-//!   `self-test` antes de instalar y deja el `.prev`).
+//! `self-test` before installing and leave the `.prev`).
 //! * The API key is minted with the engine that already exists
 //!   ([`crate::api_key::ApiKeyConfig::generate_and_store`]), no con un
 //!   `head -c 32 /dev/urandom | base64` del shell.
-//! * El entorno (`.env`) se escribe **de forma idempotente y atómica**: la
+//! * The environment (`.env`) is written **idempotently and atomic**: the
 //! key is never duplicated and the file is not touched if it is already good.
 //! * El supervisor y el keeper se instalan desde [`crate::stack::STACK`].
 //! * La sonda del shell (`/dev/tcp` de bash, que **no existe** en el `sh` de
@@ -75,9 +75,9 @@ fn auto_update_intervalo_min() -> String {
 /// Bootstrap options (shell flags).
 #[derive(Debug, Clone)]
 pub struct Opciones {
-    /// `--check`: sólo diagnostica, no toca nada.
+    /// `--check`: only diagnoses, does not touch anything.
     pub check_only: bool,
-    /// `--force`: instala aunque el CI no esté en verde.
+    /// `--force`: install even if the CI is not green.
     pub force: bool,
     /// `--no-restart`: no reinicia el daemon al final.
     pub no_restart: bool,
@@ -109,7 +109,7 @@ impl Default for Opciones {
     }
 }
 
-/// El estado del CI de `main`.
+/// The status of the `main` CI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EstadoCi {
     /// En verde: se puede instalar.
@@ -640,7 +640,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&raiz);
     }
 
-    /// La clave del entorno **no se duplica** (el `grep -q … || echo … >>`
+    /// The environment key is **not duplicated** (the `grep -q … || echo … >>`
     /// of the shell was correct, but the rest of the bootstrap was not).
     #[test]
     fn el_entorno_no_duplica_las_claves() {

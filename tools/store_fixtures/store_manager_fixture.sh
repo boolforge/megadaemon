@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Genera el fixture RSA del arnés de `store_manager` (clave publica en el
+# Generate the RSA fixture from the `store_manager` harness (public key in the
 # formato `n:e` que exige `parse_public_key`) y lo VERIFICA con openssl
 # antes de escribirlo.
 #
 # MEASURED on 2026-11-22: the fixture that had the repo had the public key
-# en binario ⇒ `parse_public_key` fallaba ⇒ el test de la firma RSA no podía
+# in binary ⇒ `parse_public_key` failed ⇒ RSA signature test could not
 # never pass ⇒ the signature was never considered valid.
 #
 # Uso: tools/store_fixtures/store_manager_fixture.sh

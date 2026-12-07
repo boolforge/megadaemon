@@ -12,7 +12,7 @@
 //! leaves letters and reads those of others.  From there comes an "ultra" p2p bus
 //! resiliente" sin infraestructura:
 //!
-//! * **Convergente**: la fusión es por `id` ⇒ importar dos veces lo mismo
+//! * **Convergent**: the fusion is by `id` ⇒ import the same thing twice
 //! It does not duplicate anything and all nodes end up with the same state.
 //! * **Partition-proof**: a downed node does not block anyone (its cards
 //!   siguen ahí, con su `epoch`; el siguiente nodo con más época manda).
@@ -28,7 +28,7 @@
 //! MODELO DE CONSISTENCIA
 //! ----------------------
 //! CRDT *last-writer-wins por época*: cada carta lleva una `epoch` global y
-//! un `seq` por nodo.  El estado de una clave es el de la carta con la
+//! one `seq` per node.  The state of a key is that of the letter with the
 //! `epoch` mayor (y, a igualdad de época, el `seq` mayor).  No hay consenso
 //! ni consenso de quórum: **todos convergen** sinneed DrugStore de coordinados.
 //!
@@ -52,9 +52,9 @@ const SUBCARPETA: &str = "tablon-resiliencia";
 
 /// Types of letter that the board understands.
 pub const TIPOS: &[&str] = &[
-    "latido",   // el nodo está vivo (con su build y su carga)
-    "peticion", // quiero que otro nodo haga algo
-    "aviso",    // ojo con esto (el móvil se ha caído, la cuota está al límite)
+    "latido",   // the node is alive (with its build and its load)
+    "peticion", // I want another node to do something
+    "aviso",    // Be careful with this (the cell phone has fallen, the quota is at the limit)
     "cambio",   // el estado de una clave ha cambiado (worktree, build, cola)
     "cierre",   // el nodo se retira
 ];
@@ -165,7 +165,7 @@ pub struct Tablon {
 }
 
 impl Tablon {
-    /// Abre (o crea) el tablón del nodo en `state_dir`.
+    /// Open (or create) the node board in `state_dir`.
     pub fn abrir(state_dir: &str) -> std::io::Result<Tablon> {
         let nodo = nodo_actual();
         let dir = PathBuf::from(state_dir).join("tablón");
@@ -229,7 +229,7 @@ impl Tablon {
     ///
     /// MEASURED (2026-12-03): Drive board had **543 files** and
     /// 1067 cards, of which **1066 were beats** (one per cycle of
-    /// 10 min) => el 99,9 % del bus era ruido y cada nodo se descargaba
+    /// 10 min) => 99.9% of the bus was noise and each node was discharged
     /// cientos de ficheros en cada sincronización.
     ///
     /// A heartbeat is the LIVE state of a node (url, build, load): the
@@ -388,7 +388,7 @@ impl Tablon {
 
 /// Sync the board with Drive (upload + bring + merge).
 ///
-/// Es el mismo patrón que `task_sync` (listar, descargar, fusionar) pero
+/// It's the same pattern as `task_sync` (list, download, merge) but
 /// on the board journal.
 pub fn sincronizar() -> Result<Value, String> {
     // MEASURED (2026-12-04): the knobs `drive.sincronizar` and `drive.tablón`
@@ -672,7 +672,7 @@ pub fn sincronizar() -> Result<Value, String> {
                 }
                 guardar_subida(&state, &t.nodo, &u.file_id);
                 // And the PREVIOUS photos from the same node (the upload creates a
-                // fichero nuevo cada vez => con el mismo nombre se
+                // new file each time => with the same name is
                 // copies would accumulate).  The recent rise remains.
                 for (fid, fname) in fotos.iter() {
                     if fname == &nombre && fid != &u.file_id {
@@ -759,7 +759,7 @@ fn guardar_subida(state: &str, nodo: &str, file_id: &str) {
 // Utilidades
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Nombre del nodo (env `MEGADAEMON_NODE`, o el host).
+/// Node name (env `MEGADAEMON_NODE`, or the host).
 pub fn nodo_actual() -> String {
     std::env::var("MEGADAEMON_NODE")
         .ok()
@@ -947,7 +947,7 @@ mod tests {
         assert_eq!(n, 2);
         assert!(bytes > 0);
         // MEASURED (2026-11-23): la instantánea vive en `<state>/tablon/`
-        // (el subdirectorio del tablón), NO en `<state>/` => el test miraba
+        // (the subdirectory of the board), NOT in `<state>/` => the test looked
         // in the wrong path and it failed even though the writing was good.
         assert!(
             t.dir.join("foto.json").exists(),

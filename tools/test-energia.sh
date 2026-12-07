@@ -3,12 +3,12 @@
 # test-energia.sh — power policy CANNOT flash.
 #
 # Why: MEASURED (2026-11-27, SM-G998B, Android 14) the brightness of the mobile was going
-# 247 -> 60 -> 247 cada ~75 s.  No era el sensor de luz ambiente: era la clase
+# 247 -> 60 -> 247 every ~75s.  It wasn't the ambient light sensor: it was the class
 # power from deploy/99-megadaemon.sh, which went in and out of "thermal"/
 # "keep" depending on the value that touches the threshold.  The daemon put the cap on
 # 60, saved 247 and a minute later restored it.
 #
-# Aquí se extrae `energy_classify` del script real y se comprueba que:
+# Here we extract `energy_classify` from the actual script and check that:
 #   * ESCALAR es inmediato (batería crítica, temperatura crítica);
 #   * RELAJAR exige un margen (histéresis): el caso medido 45 °C -> 44 °C
 # It CANNOT return "normal" (that was the flicker);

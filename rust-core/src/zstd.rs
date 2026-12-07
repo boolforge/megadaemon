@@ -1,12 +1,12 @@
 //! **ZSTD con el crate `zstd` (C embebido): CERO `unsafe`**.
 //!
-//! # Por qué este módulo ya no habla con `libzstd` por `dlopen`
+//! # Why this module no longer talks to `libzstd` by `dlopen`
 //!
 //! MEASURED (2026-11-30, directiva del jefe: reducir el `unsafe` al mínimo):
 //! este módulo era FFI puro a `libzstd.so.1` cargado con `dlopen`, con
 //! **14 ocurrencias de `unsafe`, 5 `transmute` y 1 `dlopen`**. Pero:
 //!
-//! * el crate **`zstd` 0.13 ya es dependencia** de este crate
+//! * the **`zstd` 0.13 crate is already a dependency** on this crate
 //!   (`Cargo.toml`: `zstd = { version = "0.13", default-features = false,
 //!   features = ["arrays"] }`), y su `zstd-sys` compila el **C de zstd
 //!   embebido** ⇒ el binario **no depende de ninguna `libzstd` del sistema**
@@ -16,7 +16,7 @@
 //!   `hooks_payload`, …).
 //!
 //! ⇒ The FFI to the system library was **redundant**: it is **removed**
-//! (no se mueve a `src/sys.rs`) y este módulo queda con **0 `unsafe`**.
+//! (it is not moved to `src/sys.rs`) and this module is left with **0 `unsafe`**.
 //!
 //! # Contrato (NO cambia)
 //!
@@ -34,7 +34,7 @@
 //! # Two real bugs that this change fixes (measured in the same file)
 //!
 //! 1. `extraer_fichero` **cargaba el fichero entero en RAM** con
-//!    `std::fs::read`, aunque su propio doc dice "sin cargarlo entero en
+//! `std::fs::read`, although its own doc says "without loading it in its entirety in
 //! memory". Now decompress **in streaming** to the output file.
 //! 2. `descomprimir` acota la RAM con `max_salida` (el backup completo del
 //! user lives here), but the **fallback CLI skipped that limit**
@@ -43,13 +43,13 @@
 //!
 //! # Remaining debt (measured, not invented)
 //!
-//! * El **fallback CLI** (`zstd -d -c`) sigue leyendo la salida completa en
+//! * The **fallback CLI** (`zstd -d -c`) continues reading the full output in
 //! memory before checking the stop: it is the emergency path when the
 //!   zstd embebido falla, y `wait_with_output()` es la forma idiomática de
 //! read stdout and stderr without deadlock. It is left as is so as not to alter the
 //! behavior; with embedded C **should never happen**.
 //! * `disponible()` antes significaba "¿hay `libzstd.so.1` en el sistema?";
-//!   ahora significa "¿hay soporte ZSTD?" ⇒ **siempre `true`**, porque el C
+//! now means "is there ZSTD support?" ⇒ **always `true`**, because C
 //!   va embebido en el binario.
 
 use std::io::{Read, Write};
@@ -66,14 +66,14 @@ const TOPE_FALLBACK_CLI: usize = 512 * 1024 * 1024;
 /// ¿Hay soporte ZSTD disponible?
 ///
 /// MEASURED: since 2026-11-30 the C of zstd is **embedded** in the binary
-/// (`zstd-sys`), así que siempre hay zstd. Antes devolvía si el sistema
+/// (`zstd-sys`), so there is always zstd. Before it returned if the system
 /// tenía `libzstd.so.1` (el FFI por `dlopen`).
 pub fn disponible() -> bool {
     true
 }
 
 /// Size (in bytes) of the decompressed content of a frame, if zstd allows it
-/// conoce (los frames con tamaño desconocido devuelven `None`).
+/// known (frames with unknown size return `None`).
 ///
 /// `zstd::zstd_safe::get_frame_content_size` distingue los tres casos:
 /// `Ok(Some(n))` = el frame declara el tamaño, `Ok(None)` = no lo declara,

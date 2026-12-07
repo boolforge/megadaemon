@@ -2,13 +2,13 @@
 //!
 //! ## What's here and why it's not business as usual
 //!
-//! El simplificador MBA que ya existía en el repo (`kaitai_imhex::simplify_mba_expression`)
+//! The MBA simplifyer that already existed in the repo (`kaitai_imhex::simplify_mba_expression`)
 //! es un **reescritor de texto**: aplica una tabla de patrones `(x^y)+2*(x&y)` → `x+y`
-//! sobre la cadena, y su flag `equivalence_verified` valía `!steps.is_empty()`, es decir
+//! over the string, and its `equivalence_verified` flag was `!steps.is_empty()`, i.e.
 //! **did not verify anything**: it accepted an identity without verifying it.
 //!
 //! This module replaces that heuristic with a **demonstration**.  Each MBA expression
-//! se convierte en el **ROBDD canónico** de la función de cada bit (`re_bdd`).  Como el
+//! becomes the **canonical ROBDD** of the function of each bit (`re_bdd`).  like him
 //! Reduced and ordered BDD of a Boolean function is **unique**, two expressions are
 //! equivalent **as bit vectors** if and only if their BDDs match.  That's not
 //! a sample test: it is a complete decision, and the equivalence applies to
@@ -32,13 +32,13 @@
 //!
 //! ## How to decompose an operation into bits
 //!
-//! Cada operando de `w` bits aporta `w` variables booleanas (una por bit).  Las
+//! Each `w` bit operand contributes `w` boolean variables (one per bit).  The
 //! operaciones bitwise se traducen directo a BDD (`AND`, `OR`, `XOR`, `NOT`), los
 //! Shifts are permutations of bits, and the **arithmetic sum** is modeled with
 //! el sumador completo: `suma = a XOR b XOR acarreo` y
 //! `acarreo = (a AND b) OR (a AND acarreo) OR (b AND acarreo)`.
 //!
-//! `MUL` entre dos operandos **no constantes** no tiene descomposición por bits
+//! `MUL` between two **non-constant** operands does not have bit decomposition
 //! polynomial ⇒ canonicalization fails and falls to semantic verification
 //! (muestreo/exhaustiva), que el informe marca como tal (`ProofKind::Sampled` /
 //! `ProofKind::Exhaustive`) para no vender una prueba parcial como total.
@@ -147,18 +147,18 @@ impl MbaExpr {
 
 /// Canonical form of an MBA expression.
 ///
-/// El motor usa el **ROBDD** de la función de cada bit (`re_bdd`): como el BDD
+/// The engine uses the **ROBDD** function of each bit (`re_bdd`): as the BDD
 /// reduced of a boolean function is unique, two expressions are equivalent
 /// as bit vectors **if and only if** their bit hashes match ⇒ the
 /// equivalencia queda **demostrada** (no muestreada).
 ///
 /// The historical version of this module used integer polynomials; was discarded
 /// because carry arithmetic admitted several decompositions of the same
-/// función (la identidad `x+y == (x^y)+2*(x&y)` daba polinomios distintos) y la
+/// function (the identity `x+y == (x^y)+2*(x&y)` gave different polynomials) and the
 /// prueba total se perdía.
 pub use crate::re_bdd::Canonical;
 
-/// Canonicaliza una expresión.  `None` si la expresión usa una operación sin
+/// Canonicalize an expression.  `None` if the expression uses a no operation
 /// bit decomposition (multiplication between two non-constant operands) or if
 /// el BDD revienta el tope de nodos.
 pub fn canonicalize(expr: &MbaExpr) -> Option<Canonical> {
@@ -467,7 +467,7 @@ fn default_width() -> u32 {
 
 /// Parsea una expresión MBA en texto (notación de C: `^`=XOR, `&`, `|`, `~`, `<<`, `>>`).
 ///
-/// Si el texto lleva el sufijo `w32` / `w64`, la anchura por defecto es esa.
+/// If the text has the suffix `w32` / `w64`, the default width is that.
 pub fn parse(expr: &str) -> Result<MbaExpr, MbaParseError> {
     let mut p = Parser {
         s: expr.as_bytes(),
@@ -887,11 +887,11 @@ fn local_rewrites(expr: &MbaExpr) -> (MbaExpr, Vec<MbaRewrite>) {
 /// Veredicto sobre un predicado (`expresión OP constante`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum OpaqueVerdict {
-    /// La expresión vale 0 siempre ⇒ `== 0` siempre es verdadero.
+    /// The expression is always 0 ⇒ `== 0` is always true.
     AlwaysZero,
-    /// La expresión vale una constante distinta de cero ⇒ `== 0` siempre es falso.
+    /// The expression is worth a non-zero constant ⇒ `== 0` is always false.
     AlwaysNonZero,
-    /// La expresión vale siempre `c`.
+    /// The expression is always `c`.
     AlwaysConst(u64),
     /// No se puede decidir.
     Unknown,

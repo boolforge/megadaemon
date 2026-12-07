@@ -2,11 +2,11 @@
 //!
 //! QUÉ HACÍA EL SHELL
 //! ------------------
-//! `deploy/auto-update.sh` (169 líneas) era el actualizador de la instancia:
+//! `deploy/auto-update.sh` (169 lines) was the instance updater:
 //!
-//! 1. consulta el manifiesto `latest.json` del release de GitHub;
+//! 1. check the `latest.json` manifest of the GitHub release;
 //! 2. if there is a new commit, download the binary of YOUR architecture;
-//! 3. verifica el SHA-256 contra el `.sha256` publicado;
+//! 3. check the SHA-256 against the published `.sha256`;
 //! 4. install in a **versioned** path, do the **atomic swap** and reboot;
 //! 5. if the new binary fails to boot, automatic **ROLLBACK** to the
 //! previous version (which remains in the previous directory).
@@ -18,14 +18,14 @@
 //! ----------------------
 //! * **Download, hash verification and installation already exist**:
 //!   [`crate::self_update::aplicar`] (descarga el asset, **exige** el
-//!   `.sha256`, comprueba que el SHA coincide, **ejecuta `self-test` antes de
-//!   instalar**, deja el `.prev` para el rollback y anota
+//! `.sha256`, check that the SHA matches, **run `self-test` before
+//! install**, leave the `.prev` for rollback and note
 //!   `binario_malo.sha256` para no reinstalar un asset que ya murió).
 //! None of that is reimplemented here.
 //! * What WAS typical of the shell and is preserved: the **versioned directory**
 //!   (`<prefijo>/versions/<sha>/`), el enlace `current`, la poda de las
 //! old versions, the removal of obsolete web templates (so that
-//!   se sirva la embebida) y el `current_sha` del estado.
+//! the embedded is served) and the `current_sha` of the state.
 //! * Todo se escribe **de forma atómica**.
 //!
 //! Autor: sesión root de MegaDaemon (2026-11-30).
@@ -66,7 +66,7 @@ fn rastro_lineas() -> usize {
     crate::effective_config::u64_de("auto_update.rastro_lineas", 25) as usize
 }
 
-/// Nombre del fichero con la versión activa (`<state_dir>/current_sha`).
+/// Name of the file with the active version (`<state_dir>/current_sha`).
 pub const NOMBRE_CURRENT_SHA: &str = "current_sha";
 
 /// Opciones del auto-actualizador.
@@ -95,7 +95,7 @@ pub fn directorio_de_versiones(cfg: &super::Config) -> PathBuf {
     Path::new(&cfg.prefijo).join("versions")
 }
 
-/// El fichero con la versión activa (`<state_dir>/current_sha`).
+/// The file with the active version (`<state_dir>/current_sha`).
 pub fn ruta_current_sha(cfg: &super::Config) -> PathBuf {
     Path::new(&cfg.state_dir).join(NOMBRE_CURRENT_SHA)
 }
@@ -230,7 +230,7 @@ pub fn actualizar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
         return veredicto(eslabones);
     }
 
-    // 2) instalar: **el motor que ya existe** (sha256 obligatorio + `self-test`
+    // 2) install: **the engine that already exists** (sha256 required + `self-test`
     //    antes de instalar + `.prev` + `binario_malo.sha256`).
     let resultado = match crate::self_update::aplicar(&bin) {
         Ok(r) => r,
@@ -262,7 +262,7 @@ pub fn actualizar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
         return veredicto(eslabones);
     }
 
-    // 3) la copia versionada (lo propio del shell) + el enlace `current`.
+    // 3) the versioned copy (the shell's own) + the `current` link.
     match publicar_version(cfg, &short_nueva, &bin) {
         Ok(ruta) => eslabones.push(eslabon(
             "version",
@@ -524,7 +524,7 @@ pub fn retirar_plantillas_obsoletas(cfg: &super::Config, referencia: &Path) -> V
     retiradas
 }
 
-/// ¿Es `a` más antiguo que `b`?  (por fecha de modificación)
+/// Is `a` older than `b`?  (by modification date)
 pub fn es_mas_viejo(a: &Path, b: &Path) -> bool {
     let Ok(ma) = std::fs::metadata(a).and_then(|m| m.modified()) else {
         return false;
@@ -555,7 +555,7 @@ mod tests {
         let ruta = dir.join(super::super::NOMBRE_BINARIO);
         std::fs::write(&ruta, short.as_bytes()).unwrap();
         // MEASURED (2026-12-01): the date goes in the DIRECTORY of the version
-        // (es lo que ordena la poda, igual que el `ls -1dt` del shell), NO
+        // (this is what orders the pruning, just like the shell's `ls -1dt`), NO
         // in the binary inside: with the date of the file the 5 versions
         // They came out with the SAME one and the pruning took one at random.
         let cuando = SystemTime::now() - edad;
@@ -569,7 +569,7 @@ mod tests {
 
     /// MEASURED (2026-11-21): the mobile phone was left with **41 MB per version** ⇒
     /// without pruning, the prefix was filled.  The shell kept the last 3
-    /// (`ls -1dt … | tail -n +4`); aquí lo mismo, sin `ls`.
+    /// (`ls -1dt … | tail -n +4`); Same here, without `ls`.
     #[test]
     fn la_poda_conserva_las_tres_mas_recientes() {
         let (raiz, cfg) = movil_falso("au-poda");
@@ -678,7 +678,7 @@ mod tests {
         assert_eq!(r1, r2);
         assert_eq!(foto1, foto(&raiz), "publicar dos veces deja lo mismo");
 
-        // El enlace `current` apunta a la versión.
+        // The `current` link points to the version.
         let current = Path::new(&cfg.prefijo).join("current");
         assert!(current.exists(), "tiene que estar el enlace current");
         let destino = std::fs::read_link(&current).unwrap();

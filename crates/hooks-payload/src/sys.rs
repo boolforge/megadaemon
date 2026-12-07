@@ -8,7 +8,7 @@
 // !   does not exit the buffer);
 // ! * **minimum pointer**: obviously invalid pointers are discarded
 //!   (`< 0x1000`);
-//! * **todo el acceso va con `unsafe` y está acotado**: no hay iteraciones
+//! * **all access goes with `unsafe` and is bounded**: no iterations
 // !   infinite.
 //!
 // ! THE BORDER (MEASUREMENT 2026-12-01)
@@ -33,9 +33,9 @@ pub fn lee_cstr(ptr: usize, max: usize) -> Option<String> {
     let mut buf: Vec<u8> = Vec::with_capacity(64);
     let mut i = 0usize;
     while i < max {
-        // SAFETY: se lee un byte cada vez dentro del rango `max`; si el
+        // SAFETY: read one byte at a time within the `max` range; if he
         // pointer is invalid, the application was already broken before
-        // hookearla (mismo riesgo que el `readCString()` de los scripts JS).
+        // hook it (same risk as the `readCString()` of JS scripts).
         let b = unsafe { *(ptr.wrapping_add(i) as *const u8) };
         if b == 0 {
             break;
@@ -54,7 +54,7 @@ fn lee_u16(ptr: usize, offset: usize) -> Option<u16> {
     if ptr < 0x1000 {
         return None;
     }
-    // SAFETY: lectura de 2 bytes dentro del `sockaddr` que nos pasó la app.
+    // SAFETY: reading 2 bytes inside the `sockaddr` that the app gave us.
     let v = unsafe { ptr::read_unaligned((ptr + offset) as *const u16) };
     Some(v)
 }
@@ -64,7 +64,7 @@ fn lee_bytes(ptr: usize, offset: usize, n: usize) -> Option<Vec<u8>> {
     if ptr < 0x1000 {
         return None;
     }
-    // SAFETY: `n` bytes dentro de la estructura que nos pasó la app.
+    // SAFETY: `n` bytes within the structure that the app passed to us.
     let v = unsafe { std::slice::from_raw_parts((ptr + offset) as *const u8, n).to_vec() };
     Some(v)
 }
@@ -73,7 +73,7 @@ fn lee_bytes(ptr: usize, offset: usize, n: usize) -> Option<Vec<u8>> {
 ///
 /// * `AF_INET`  → IPv4 y puerto (orden de red).
 /// * `AF_INET6` → IPv6 y puerto (orden de red).
-/// * `AF_UNIX`  → la ruta del socket (el puerto es 0).
+/// * `AF_UNIX` → the socket path (port is 0).
 pub fn sockaddr_destino(ptr: usize) -> Option<(String, u16)> {
     let familia = lee_u16(ptr, 0)?;
     match familia {
@@ -127,7 +127,7 @@ pub fn pid() -> i32 {
     unsafe { libc::getpid() }
 }
 
-/// Nombre del proceso (de `/proc/self/cmdline`).  En una app de Android es el
+/// Process name (from `/proc/self/cmdline`).  In an Android app it is the
 /// nombre del paquete (`com.agy`).
 pub fn nombre_proceso() -> Option<String> {
     let datos = std::fs::read("/proc/self/cmdline").ok()?;
@@ -157,7 +157,7 @@ pub fn paquete_android() -> Option<String> {
 ///
 /// MEDIDO (2026-12-01): el tipo y su `unsafe impl Send` viven en la FRONTERA
 /// (aquí está todo el `unsafe` del crate).  El `Interceptor` de gum contiene
-/// un puntero crudo y NO es `Send`; aquí sólo se usa bajo el mutex de
+/// a raw pointer and is NOT `Send`; here it is only used under the mutex of
 /// `lib.rs` (`instalar` es la única vía) y gum no exige que el hilo que
 // /attached and the caller are the same.
 pub struct InterceptorBloqueado(pub frida_gum::interceptor::Interceptor);
@@ -169,14 +169,14 @@ unsafe impl Send for InterceptorBloqueado {}
 
 /// Lee un `usize` (8 bytes) en un puntero.
 ///
-/// Es el `sqlite3_stmt**` que devuelve la app en `prepare`: un puntero a un
+/// It is the `sqlite3_stmt**` that the app returns in `prepare`: a pointer to a
 /// puntero.
 pub fn lee_usize(ptr: usize) -> Option<usize> {
     if ptr < 0x1000 {
         return None;
     }
     // SAFETY: reading 8 bytes into a pointer that SQLite itself wrote
-    // (`ppStmt`); si no fuera válido, la app ya estaba rota.
+    // (`ppStmt`); If it was not valid, the app was already broken.
     let v = unsafe { ptr::read_unaligned(ptr as *const usize) };
     Some(v)
 }
@@ -184,11 +184,11 @@ pub fn lee_usize(ptr: usize) -> Option<usize> {
 /// Lee de un descriptor en una posición (`pread`).
 ///
 // / Used to read the process memory **without** touching the signal: if the
-/// dirección no está mapeada, `pread` devuelve -1 (EIO) en vez de proponer
+/// address is not mapped, `pread` returns -1 (EIO) instead of proposing
 /// un SIGSEGV.
 pub fn pread(fd: i32, buf: &mut [u8], offset: i64) -> isize {
     // SAFETY: `buf` es un slice vivo de `buf.len()` bytes y `fd` es un
-    // descriptor válido; `pread` no escribe más de `buf.len()` bytes.
+    // valid descriptor; `pread` does not write more than `buf.len()` bytes.
     unsafe {
         libc::pread(
             fd,
@@ -199,7 +199,7 @@ pub fn pread(fd: i32, buf: &mut [u8], offset: i64) -> isize {
     }
 }
 
-/// Abre un fichero en sólo lectura (`O_RDONLY|O_CLOEXEC`).
+/// Opens a file read-only (`O_RDONLY|O_CLOEXEC`).
 ///
 // / Returns the descriptor (or -1).
 pub fn abrir_lectura(ruta: &str) -> i32 {
@@ -216,7 +216,7 @@ pub fn abrir_lectura(ruta: &str) -> i32 {
     }
 }
 
-/// Reserva memoria en el proceso (`mmap` anónimo) y devuelve la dirección.
+/// Reserves memory in the process (anonymous `mmap`) and returns the address.
 pub fn mmap_anon(largo: usize) -> Option<usize> {
     // SAFETY: `mmap` anónimo con `PROT_READ|PROT_WRITE` sobre una longitud
     // no nula devuelve una página nueva del proceso (o `MAP_FAILED`).
@@ -264,12 +264,12 @@ pub fn abrir_append(ruta: &str) -> Result<i32, String> {
     Ok(fd)
 }
 
-/// Escribe todo el buffer (reintentando ante `EINTR`).
+/// Writes the entire buffer (retrying before `EINTR`).
 pub fn write_all(fd: i32, buf: &[u8]) -> bool {
     let mut off = 0usize;
     while off < buf.len() {
         // SAFETY: `buf[off..]` es un slice vivo y `fd` es un descriptor
-        // válido; `write` no escribe más de lo que se le pasa.
+        // valid; `write` does not write more than what is passed to it.
         let n = unsafe {
             libc::write(
                 fd,

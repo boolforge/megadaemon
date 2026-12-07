@@ -1,4 +1,4 @@
-# `megadaemon-drive-oauth` — la renovación de la credencial de Google Drive
+# `megadaemon-drive-oauth` — Google Drive credential renewal
 
 Binario nativo que sustituye a `tools/renovar-drive.sh` (429 líneas de shell, borrado el
 2026-12-07).  Renueva el `refresh_token` de la credencial de Drive **en el propio móvil**

@@ -7,7 +7,7 @@
 //! |---|---|---|
 //! | `ugurboz/openchef` | `crates/openchef-core/src/approval.rs` | `ApprovalKind` / `ApprovalStatus` / `Approval` / `Decision` / `APPROVAL_TIMEOUT` |
 //!
-//! La atribucion esta en `docs/PORTES-TANDA6-LICENCIAS.md`.
+//! The attribution is in `docs/PORTES-TANDA6-LICENCIAS.md`.
 //!
 // ! # THAT IS TRANSPLANT (the idea, not the file)
 //!
@@ -30,9 +30,9 @@
 //!
 //! * `time::OffsetDateTime` -> epoch en segundos (`i64`): el daemon no depende
 //!   del crate `time`.
-//! * El macro `string_enum!` del upstream (y su conversor a texto) se
+//! * The upstream `string_enum!` macro (and its text converter) is
 //!   reimplementa con `as_str` / `desde_str` a mano.
-//! * `Error` del upstream -> `String` con el motivo: este crate no tiene
+//! * Upstream `Error` -> `String` with reason: this crate does not have
 // !   dependencies and the caller decides what to do with the error.
 
 use std::time::Duration;
@@ -265,7 +265,7 @@ pub struct Aprobacion {
     pub tipo: TipoAprobacion,
     // / How are you doing.
     pub estado: EstadoAprobacion,
-    /// La herramienta en vocabulario del editor (`Bash`, `Edit`, ...).
+    /// The editor vocabulary tool (`Bash`, `Edit`, ...).
     pub herramienta: Option<String>,
     // / The line that a person decides: the command, the routes, the question.
     pub resumen: String,

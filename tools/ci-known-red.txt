@@ -16,31 +16,31 @@ audit_scout_ui
 # reds (voice03 and voice05) were a consequence of the boss's decision
 # (todo menos reiniciar): voice03 auditaba la allow-list antigua y voice05
 # I had a COPY of the list on hand (which became old: 11 tools
-# inexistentes).  Ahora la lista real se lee del codigo (vr::allowed_tools)
-# y la politica es la del jefe => la suite vuelve a ser la puerta de la voz.
+# non-existent).  Now the actual list is read from the code (vr::allowed_tools)
+# and the policy is that of the boss => the suite is once again the door of the voice.
 # Auditoria adversarial AUDIT_SCOUT_HW (incluye hw02_memory_freeze):
 # fails on purpose while the defect exists.
 audit_scout_hw
 
-# el test unitario `parsea_las_conversaciones` de la rama falla (el mapa de
+# The unit test `parsea_las_conversaciones` of the branch fails (the map of
 # conversations returned by the bridge do not match what the test
 # wait).  PENDING: it is fixed by whoever made the branch (the General agent);
 # Your code is NOT touched here.  As soon as your test passes, this line is deleted.
 antigravity_bridge_smoke
 # comments brought by the MITM and Antigravity branches.  EARRING:
 # a cleaning pass on those comments.  The EXECUTABLE lint
-# (`tools/word-fusion-lint`) pasa en verde sobre el repo.
+# (`tools/word-fusion-lint`) turns green over the repo.
 word_fusion_lint
 # MEASURED 2026-11-25 (after the merge of the 7 branches): REAL reds that are not
 # from the merge but they block the gate.  They are code from other agents (backups and
 # certificates), NOT the instrumentation or the merge.
 # MEASURED 2026-11-25: the three red backups have been FIXED IN THE
 # CODIGO (no se tapan):
-#   * `backup_profile`: el `TarPusher` empujaba piezas variables mientras
-#     la tuberia repartia por trozos de 256 KiB => "trozo 1 fuera del
+# * `backup_profile`: The `TarPusher` pushed variable parts while
+# the pipe distributed in pieces of 256 KiB => "piece 1 outside the
 #     reparto"; ademas `reassemble`/`verify_stream` leian `part{NN}` y los
 #     sinks escriben `{prefijo}.part{NN}`; la cache no aparecia en el plan;
-#     y los specs del navegador llevaran barra final => doble barra en la
+# and the browser specs will have a final slash => double slash in the
 #     ruta del manifiesto.
 #   * `backup_raw`: el fixture escribia el magic de F2fs ANTES del relleno,
 #     que lo pisaba.
@@ -53,6 +53,6 @@ word_fusion_lint
 # three; now it is deduplicated by the SHA-256 of the DER.  Also the fixture
 # came with a typo ("MD Tess Natural Person" in the issuer) that made the
 #     cert de prueba NO fuese autofirmado.
-#   * `declared_modules`: los arneses copiaban 6 modulos de la libreria con
-#     `#[path]` (prohibido por ese mismo test) y el test duplicaba la
-#     extension ("x.rs.rs").  Ahora los arneses usan `megadaemon_core::`.
+# * `declared_modules`: the harnesses copied 6 modules from the library with
+# `#[path]` (prohibited by that same test) and the test duplicated the
+# extension("x.rs.rs").  Harnesses now use `megadaemon_core::`.

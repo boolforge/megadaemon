@@ -182,7 +182,7 @@ def load_artifacts():
         digest = h.hexdigest()
         hm = bool(resp.get("has_more"))
         if digest in seen:
-            # mismo contenido: conserva la marca más terminal (False = no hay más)
+            # same content: retains the most terminal mark (False = no more)
             if not hm:
                 seen[digest][2] = False
             continue
@@ -251,15 +251,15 @@ def assign_pages(artifacts, sessions):
     spans = {sid: [] for sid in sessions}          # sesión -> [(lo,hi)]
 
     # ------------------------------------------------------------------
-    # MEASURED: `session_messages` ignora `before` (prueba: la misma llamada
+    # MEASURED: `session_messages` ignores `before` (test: same call
     # con `before` distinto devuelve la MISMA ventana, mismo hash) y
-    # devuelve como máximo los 100 últimos mensajes de la sesión.
+    # returns at most the last 100 messages in the session.
     # Por tanto cada sesión aporta COMO MUCHO UNA página, y el reparto
-    # página→sesión es una biyección 1:1, no un emparejamiento con solapes.
+    # page→session is a 1:1 bijection, not an overlapping match.
     # ------------------------------------------------------------------
     # 1) descartar subventanas de OTRA llamada a la MISMA sesión: comparten
     #    inicio o fin y traen menos mensajes (mismo límite distinto).
-    #    No se puede usar "contenida en" a secas: dos sesiones distintas
+    # You cannot use "contained in" simply: two different sessions
     #    (padre e hijo) tienen ventanas de tiempo anidadas legítimamente.
     pages.sort(key=lambda p: (p["hi"] - p["lo"]), reverse=True)
     kept = []
@@ -279,9 +279,9 @@ def assign_pages(artifacts, sessions):
     pages = kept
 
     # 2) puntuación de cada par (página, sesión): desajuste en AMBOS
-    #    extremos (inicio de la página vs created_at, fin de la página vs
+    # ends (start of page vs created_at, end of page vs
     #    updated_at). Una página completa arranca exactamente en created_at
-    #    y termina en el último mensaje de la sesión.
+    # and ends in the last message of the session.
     edges = []
     for i, p in enumerate(pages):
         for sid, r in sessions.items():
@@ -298,9 +298,9 @@ def assign_pages(artifacts, sessions):
             edges.append((score, i, sid))
     edges.sort()
 
-    # 3) biyección estricta: cada página a una sola sesión y al revés.
+    # 3) strict bijection: each page to a single session and vice versa.
     #    (Cada sesión produce como mucho UNA página porque `before` no
-    #    pagina: siempre devuelve los últimos N mensajes.)
+    # page: always returns the last N messages.)
     used_sid = set()
     for score, i, sid in edges:
         p = pages[i]
@@ -310,7 +310,7 @@ def assign_pages(artifacts, sessions):
         p["cost"] = score
         used_sid.add(sid)
 
-    # fallback por título para las que quedaron sin sesión
+    # fallback by title for those who were left without a session
     for p in pages:
         if p["sid"]:
             continue
@@ -367,7 +367,7 @@ def main() -> int:
 
     # ---------- cobertura real por sesión ----------
     # Una sesión está COMPLETA si el has_more de su página más reciente es
-    # False (el backend ya no devuelve más mensajes).
+    # False (the backend no longer returns messages).
     by_sid = {}
     for p in pages:
         if p["sid"]:
@@ -402,7 +402,7 @@ def main() -> int:
                      f"{'' if c['completa'] is None else int(c['completa'])}\t"
                      f"{c['cursor']}\t{c['nota']}\n")
 
-    # ---------- plan de paginación exacto (qué llamada falta y con qué cursor) ----------
+    # ---------- exact paging plan (which call is missing and with which cursor) ----------
     with open(os.path.join(ROOT, "PAGINATE_PLAN.tsv"), "w", encoding="utf-8") as fh:
         fh.write("session_id\tagente\tpaginas\tmensajes\tcursor_before\ttitulo\n")
         for c in coverage:
@@ -411,7 +411,7 @@ def main() -> int:
                 fh.write(f"{c['sid']}\t{r.get('agent_name','')}\t{c['paginas']}\t"
                          f"{c['msgs']}\t{c['cursor']}\t{r.get('title','')}\n")
 
-    # ---------- estado de paginación por sesión (última página conocida) ----------
+    # ---------- paging status per session (last known page) ----------
     last_has_more = {}
     for p in pages:
         if not p["sid"]:

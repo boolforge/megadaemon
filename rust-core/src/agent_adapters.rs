@@ -1,6 +1,6 @@
 //! F3 — adaptadores concretos del bucle agéntico.
 //!
-//! Conectan el núcleo (`agent_loop.rs`) con lo que ya existe en el proyecto
+//! They connect the core (`agent_loop.rs`) with what already exists in the project
 //! **without touching other agents' modules**:
 //!
 //! * `ProvidersBackend`: habla con `providers::execute_chat` (W6) como
@@ -46,7 +46,7 @@ impl ChatBackend for ProvidersBackend {
             self.system.as_deref(),
             self.max_tokens,
         );
-        // `execute_chat` no devuelve error: cuando el proveedor cae usa el
+        // `execute_chat` does not return error: when the provider goes down it uses the
         // fallback local y lo marca con `fallback_used`.  Para el bucle eso
         // IT IS a failure of the supplier (thus the breaker penalizes it and the chain
         // move on to the next instead of staying believing that everything is fine).
@@ -65,7 +65,7 @@ impl ChatBackend for ProvidersBackend {
         Ok(ChatOutcome {
             reply: r.reply,
             // `execute_chat` no expone los tokens del prompt: se contabilizan
-            // 0 (=> el coste sale del output; el `PriceBook` lo documenta).
+            // 0 (=> the cost comes out of the output; the `PriceBook` documents it).
             tokens_used: r.tokens_used,
             prompt_tokens: 0,
             latency_ms: r.latency_ms,
@@ -74,7 +74,7 @@ impl ChatBackend for ProvidersBackend {
     }
 }
 
-/// Router del meta-agente sobre el `service_bus`.
+/// Meta-agent router over `service_bus`.
 pub struct ServiceBusRouter {
     pub bus: ServiceBus,
 }
@@ -85,7 +85,7 @@ impl ServiceBusRouter {
     }
 }
 
-/// Traduce el nombre libre de tipo de tarea al `TaskType` del bus.
+/// Translates the free task type name to the `TaskType` of the bus.
 pub fn task_type_of(name: &str) -> TaskType {
     match name.trim().to_lowercase().as_str() {
         "build" | "code" | "codigo" => TaskType::Build,
@@ -98,7 +98,7 @@ pub fn task_type_of(name: &str) -> TaskType {
 impl Router for ServiceBusRouter {
     /// Routes to the service that the bus chooses for that type of task.  If the bus
     /// has none, the fallback **string** is returned (so that the
-    /// bucle pueda probar el siguiente) ⇒ si no hay nada, `None`.
+    /// loop can try the following) ⇒ if there is nothing, `None`.
     fn route(&self, _provider: &str, task_type: &str) -> Option<String> {
         let sel = self.bus.select(task_type_of(task_type));
         sel.chosen.or_else(|| sel.chain.first().cloned())

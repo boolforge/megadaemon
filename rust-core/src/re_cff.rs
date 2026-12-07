@@ -27,17 +27,17 @@
 //! (mismas entradas → mismos efectos, mismos valores finales, misma
 //! termination).  An assembler CFG cannot be executed without emulating it.
 //!
-//! El emparejamiento con el binario real se hace en [`crate::re_ir`], que
+//! Pairing with the actual binary is done in [`crate::re_ir`], which
 //! translates a disassembly to this same block model.
 //!
 //! ## LAS CUATRO PIEZAS
 //!
-//! * [`detect_cff`]: heurística de detección (bloque con `Switch` + muchos
+//! * [`detect_cff`]: detection heuristic (block with `Switch` + many
 //! blocks that assign the state and jump to it).
 //! * [`deflatten`]: reescribe el programa quitando el dispatcher y saltando
 //!   directo al bloque real de cada estado.
 //! * [`run`]: interpreta un programa (efectos + valores + terminación).
-//! * [`prove_deflatten`]: **la prueba**: ejecuta ambos programas con las
+//! * [`prove_deflatten`]: **the test**: run both programs with the
 //! same entries and compare; If something differs, say WHERE.
 
 #![allow(dead_code)]

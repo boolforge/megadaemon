@@ -113,7 +113,7 @@ def main() -> int:
                 },
             )
             entry["visto_por"].append(q)
-    # medimos en detalle los nuevos que superen el corte de estrellas
+    # We measure in detail the new ones that pass the star cut
     out = {}
     for full, e in vistos.items():
         s, d = api(f"https://api.github.com/repos/{full}")

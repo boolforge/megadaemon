@@ -2,7 +2,7 @@
 //!
 //! Listen for UDP discovery (official and swarm ports 1716 and 1776),
 //! lists the neighboring nodes with their capabilities and optionally makes a
-//! `ping` por el canal cifrado (TCP + TLS) contra uno de ellos.
+//! `ping` over the encrypted channel (TCP + TLS) against one of them.
 //!
 //! Uso:
 //! ```text

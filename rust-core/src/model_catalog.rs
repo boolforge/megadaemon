@@ -1,7 +1,7 @@
 //! Catalog **BY MODEL**: tools formatter and compaction threshold.
 //!
 //! MEASURED (2026-11-28, `docs/RE_DEVIN_CLI_RUST.md` §3): en el CLI de
-//! referencia los **umbrales de compactación** y el **`tool_formatter_type`**
+//! reference **compaction thresholds** and **`tool_formatter_type`**
 //! are **BY MODEL**, not global: the formatter decides how they are
 //! send the tools to that model and the threshold when its compaction
 //! conversación.
@@ -10,7 +10,7 @@
 //!
 //! * the waterfall budget was the same for all models
 //!   (`providers::PROMPT_MAX_CHARS`), y
-//! * la forma de las tools se decidía dentro de `providers.rs`, mirando el
+//! * the shape of the tools was decided within `providers.rs`, looking at the
 //! endpoint (and Gemini's native path was written separately, with its
 //!   propio `if`).
 //!
@@ -394,9 +394,9 @@ mod tests {
     #[test]
     fn la_tool_de_compactacion_toma_el_umbral_del_catalogo() {
         // The threshold per model reaches the caller through the MCP tool
-        // `compaction_epoch` (`mcp_ext.rs`).  Ese módulo no se puede aislar
+        // `compaction_epoch` (`mcp_ext.rs`).  This module cannot be isolated
         // (drags half a crate), so the **wiring** is checked on
-        // el código, como hace `contexto.rs` con el suyo.
+        // the code, as `contexto.rs` does with its code.
         //
         // The words are constructed in runtime so that this test does not
         // have written in the file (otherwise, grep would find itself

@@ -113,7 +113,7 @@ fichero:
 
 ```bash
 # BUGS REALES DETECTADOS POR ESTOS ESCENARIOS (los arregla el root):
-#   1) <descripción> — fichero:línea del instalador
+#   1) <description> — file:installer line
 ```
 
 Y dilo en tu informe final.

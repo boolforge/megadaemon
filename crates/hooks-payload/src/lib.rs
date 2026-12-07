@@ -5,7 +5,7 @@
 //! # Qué es
 //!
 //! Una `cdylib` que se carga (`dlopen`) en el proceso que se quiere observar
-//! (la app de Antigravity, `com.agy`, en el móvil).  Al cargarse, instala
+//! (the Antigravity app, `com.agy`, on mobile).  When loaded, install
 // ! hooks with **frida-gum** and writes **one JSON line per event** (NDJSON)
 // ! in a file that the daemon reads.
 //!
@@ -34,7 +34,7 @@
 pub mod hooks;
 pub mod plan;
 mod json;
-// La politica de redaccion vive en `crates/redact` (fuente unica para el
+// The redaction policy lives in `crates/redact` (single source for the
 // shim, the hooks payload and the injector payload).  Here I only know
 // re-exports so as not to change calls.
 pub use megadaemon_redact as redact;
@@ -56,7 +56,7 @@ pub const VERSION: u32 = 1;
 // / Gum (only one in the entire process).
 static GUM: OnceLock<Gum> = OnceLock::new();
 
-/// El `Interceptor` (nunca se suelta: gum desengancha los hooks cuando se
+/// The `Interceptor` (never lets go: gum disengages the hooks when
 // /releases the interceptor).
 ///
 /// Va detrás de un `Mutex` y NO se expone como `&'static mut`: dos `&mut`

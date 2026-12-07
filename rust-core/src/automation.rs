@@ -22,14 +22,14 @@
 //! el trait [`Effector`]. Ventajas:
 //!
 //! * the rules can be tested on the PC without a mobile phone (deterministic tests);
-//! * el motor no puede quedar colgado por un comando lento: el `Effector` es
+//! * the motor cannot be hung by a slow command: the `Effector` is
 //!   quien impone el tiempo límite;
 //! * the same logic works for the CLI, for the MCP tool and for the
 //!   planificador interno, sin tres implementaciones distintas.
 //!
 //! ## Salvaguardas
 //!
-//! * Cada regla tiene un `cooldown_secs`: un evento repetido (p. ej. la
+//! * Each rule has a `cooldown_secs`: a repeated event (e.g. the
 //! temperature rises one degree) does not trigger the action 300 times per minute.
 //! * Cada regla tiene `max_fires`: tope duro de disparos.
 //! * `allow_root` es explícito por regla: las acciones `RootCommand` sólo se
@@ -284,7 +284,7 @@ pub struct Condition {
     pub field: Field,
     pub op: Op,
     pub value: String,
-    /// Nombre del campo extra cuando `field == Extra`.
+    /// Name of the extra field when `field == Extra`.
     pub extra_key: Option<String>,
 }
 
@@ -959,7 +959,7 @@ pub fn slug(s: &str) -> String {
 // Persistencia
 // ========================================================================= //
 
-/// Carga las reglas de un fichero JSON (`{"rules":[...]}` o lista pelada).
+/// Load the rules from a JSON file (`{"rules":[...]}` or stripped list).
 pub fn load_rules(path: &str) -> Vec<Rule> {
     let Ok(txt) = std::fs::read_to_string(path) else {
         return Vec::new();
@@ -1013,7 +1013,7 @@ pub fn append_journal(path: &str, outcomes: &[Outcome]) -> Result<(), String> {
     Ok(())
 }
 
-/// Lee las últimas `n` líneas del journal.
+/// Read the last `n` lines of the journal.
 pub fn journal_tail(path: &str, n: usize) -> Vec<Value> {
     let Ok(txt) = std::fs::read_to_string(path) else {
         return Vec::new();

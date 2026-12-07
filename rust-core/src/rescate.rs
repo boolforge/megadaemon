@@ -9,7 +9,7 @@
 //!
 //! CÓMO
 //! ----
-//! * El **portón** (`deploy/md-rescate.sh`) es shell por naturaleza: es lo
+//! * The **gate** (`deploy/md-rescate.sh`) is shell by nature: it is what
 //! FIRST, it runs on a broken mobile phone, when there is still no binary
 //! to install.  It is not reimplemented here: it is invoked.
 //! * The output goes to a file and the UI reads it: this is how it looks LIVE,
@@ -74,7 +74,7 @@ fn pid_path() -> PathBuf {
 /// MEASURED (2026-12-03): the boss: "the rescue gate is not installable."
 /// MEDIDO: el porton solo vivia en el repo (`deploy/md-rescate.sh`): en el
 /// mobile had to be installed by hand, and the UI could only say "no
-/// instalado".  Ahora el daemon lo lleva dentro (`include_str!`) y lo
+/// installed". Now the daemon takes it inside (`include_str!`) and
 /// install where it belongs with one click.
 const SCRIPT: &str = include_str!("../../deploy/md-rescate.sh");
 
@@ -160,7 +160,7 @@ pub fn lanzar() -> Value {
             return json!({"ok": false, "error": "no_se_puede_crear_el_log", "motivo": e.to_string()})
         }
     };
-    // `--auto`: nunca pregunta (esto es una tubería, no un terminal).
+    // `--auto`: never asks (this is a pipe, not a terminal).
     let hijo = std::process::Command::new("sh")
         .arg(script.as_os_str())
         .arg("--auto")
@@ -232,7 +232,7 @@ fn rescate_en_curso() -> Option<u32> {
     }
 }
 
-/// ¿Sigue vivo el proceso?  (`/proc/<pid>` es lo único fiable en Android).
+/// Is the process still alive?  (`/proc/<pid>` is the only reliable thing on Android).
 fn proceso_vivo(pid: u32) -> bool {
     Path::new(&format!("/proc/{}", pid)).exists()
 }

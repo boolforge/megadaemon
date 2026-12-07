@@ -8,7 +8,7 @@
 //! network, it only returns the list of commands to execute with root).
 //! * Detectar si hay una **llamada activa** parseando `dumpsys audio` real.
 //! * Detectar si hay una **captura de pantalla** activa (`dumpsys
-//!   media_projection`), que es el indicador más fiable de videollamada.
+//! media_projection`), which is the most reliable indicator of video calling.
 //! * Inventory existing **recordings** on disk with SHA-256.
 //!
 //! TECHNICAL REALITY (no "ghosts" here):
@@ -63,7 +63,7 @@ pub struct CallSession {
     pub source: String,
     /// Inicio de la llamada en ISO-8601 UTC.
     pub started_at: String,
-    /// Fin de la llamada en ISO-8601 UTC (`None` mientras sigue en curso).
+    /// End of call in ISO-8601 UTC (`None` while still in progress).
     pub ended_at: Option<String>,
     /// Duración en segundos.
     pub duration_s: u32,
@@ -128,7 +128,7 @@ pub enum CallSource {
     /// WhatsApp (`com.whatsapp`).
     WhatsApp,
     /// Telegram (`org.telegram.messenger`, Telegram Web `…messenger.web`) y el
-    /// cliente Ngram (`org.ngram`/`com.ngram`), que habla el protocolo Telegram.
+    /// Ngram client (`org.ngram`/`com.ngram`), which speaks the Telegram protocol.
     Telegram,
     /// Signal / Molly (`org.thoughtcrime.securesms`).
     Signal,
@@ -1171,7 +1171,7 @@ impl CaptureSource {
         }
     }
 
-    /// `true` si hace falta `CAPTURE_AUDIO_OUTPUT` para esta fuente.
+    /// `true` if `CAPTURE_AUDIO_OUTPUT` is required for this source.
     pub fn requires_capture_audio_output(&self) -> bool {
         matches!(
             self,
@@ -1194,7 +1194,7 @@ pub struct CaptureLaunch {
     pub command: String,
     /// UID it runs with.
     pub uid: u32,
-    /// `true` si hace falta root.
+    /// `true` if root is required.
     pub needs_root: bool,
     /// Honest notes about the chosen path.
     pub notes: Vec<String>,
@@ -1347,7 +1347,7 @@ pub const CSC_FEATURE_SOURCES: [&str; 6] = [
 /// Nota: `contents.db` **es** SQLite pero es un **inventario de ficheros**
 /// (tabla `contents(salesCode, _id, filePath, fileSize)`, 2.006 filas): sirve
 /// to audit which files make up the CSC and their expected sizes, **no**
-/// guarda los valores de `CscFeature_*`. Los valores están en el
+/// saves the values ​​of `CscFeature_*`. The values ​​are in the
 /// `cscfeature.xml` de cada CSC, que va **ofuscado con OMC**.
 ///
 /// Furthermore, to know which files make up a CSC, it is advisable to have the
@@ -1370,7 +1370,7 @@ pub struct CscFeature {
 }
 
 impl CscFeature {
-    /// El valor leído como booleano (`1`/`0`/`true`/`false`).
+    /// The value read as boolean (`1`/`0`/`true`/`false`).
     pub fn enabled(&self) -> Option<bool> {
         match self.value.trim().to_ascii_lowercase().as_str() {
             "1" | "true" | "yes" | "on" => Some(true),
@@ -1721,7 +1721,7 @@ pub enum SupervisorState {
     Marked,
     /// Closed: The recording is verified and deliverable to the vault.
     Closed,
-    /// Algo falló; el motivo queda en `notes`.
+    /// Something went wrong; the reason is in `notes`.
     Failed,
 }
 

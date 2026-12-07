@@ -2,7 +2,7 @@
 //! Drive v3 y su subida resumible, **sin `curl`, sin `dd`, sin shell**.
 //!
 //! Sustituye a `drive_client::drive_chunk_command` (que construía una tubería
-//! `dd | curl`): aquí la subida la hace el propio daemon, con `ureq`, y el
+//! `dd | curl`): here the upload is done by the daemon itself, with `ureq`, and the
 //! token sale de [`crate::google_auth`] (OAuth2 en Rust, sin scripts).
 //!
 //! The file is uploaded in chunks of 256 KiB (the granularity required
@@ -419,19 +419,19 @@ fn ruta_parcial(dest: &Path) -> PathBuf {
     p
 }
 
-/// Descarga un fichero de Drive (`alt=media`) a disco.
+/// Download a file from Drive (`alt=media`) to disk.
 ///
 /// MEASURED (2026-11-23, quality audit): previously wrote **directly
 /// en el destino** con `File::create`, que TRUNCA el fichero que hubiera
 /// there ⇒ an interrupted download (or one that failed halfway) destroyed the
-/// copia buena que ya estaba, y la función devolvía `Ok` con los bytes
+/// good copy that was already there, and the function returned `Ok` with the bytes
 /// partial: the caller could not distinguish a complete file from one to another
 /// media (the segments of a backup container, the task queue
 /// sincronizada...).
 ///
 /// Now the download is ATOMIC:
 /// * se escribe en `<dest>.part` y sólo se renombra al terminar;
-/// * se compara con el `Content-Length` que declara el servidor: si no
+/// * is compared to the `Content-Length` declared by the server: if not
 /// stable, download is truncated ⇒ error and destination is not touched;
 /// * the previous destination is preserved intact if something fails.
 /// Delete a file from Drive by its ID.
@@ -921,7 +921,7 @@ mod tests {
         zip_directory(&d, &z).unwrap();
         assert!(z.exists());
         let data = std::fs::read(&z).unwrap();
-        // La firma PK\x03\x04 del zip.
+        // The PK\x03\x04 signature of the zip.
         assert_eq!(&data[..4], b"PK\x03\x04");
         let _ = std::fs::remove_dir_all(&d);
     }

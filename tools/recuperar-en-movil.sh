@@ -4,7 +4,7 @@
 # WHY IT EXISTS (measured on 2026-11-25):
 # The phone was on (Antigravity opened, with a 404 from the backend) but
 # the daemon did NOT run: the Drive board had ONE letter, dated 11-23-2026
-#   10:22 (latido del nodo `samsung`), y el túnel de Cloudflare había
+# 10:22 (heartbeat of the `samsung` node), and the Cloudflare tunnel had
 # expired (NXDOMAIN).  That is to say: the cell phone does not repair itself.
 #
 # From the sandbox there is no ADB or tunnel, so recovery has to
@@ -16,7 +16,7 @@
 # 3. Relaunch the Cloudflare tunnel and WAIT for the URL to respond.
 # 4. Publish/verify the URL and display the NDJSON of the shim (to see what
 #      rutas pide Antigravity).
-#   5. Deja el estado en `$PREFIX/state/` para que la Web UI lo vea.
+# 5. Leave the state at `$PREFIX/state/` for the Web UI to see.
 #
 # USAGE (from Termux or any rooted shell):
 #   su -mm -c 'sh /data/local/tmp/recuperar-en-movil.sh'
@@ -106,10 +106,10 @@ log "=== recuperacion manual"
 # downloads, VERIFIES and installs (with a copy of the previous .prev).
 #
 # MEASURED 2026-11-25: the mobile binary was from 2026-11-23 (d7d72f1)
-#    y su `update`_buscaba el binario en la ruta VOLATIL antigua => no se
+# and your `update`_was looking for the binary in the old VOLATIL path => it was not
 # never updated.  That's why here it is done by hand, with verification.
 #
-#    Descarga con las herramientas que haya: `curl` (Termux) o `wget`
+# Download with the available tools: `curl` (Termux) or `wget`
 #    (toybox).  Con `toybox wget` el codigo de salida es 0.
 REPO_RELEASE=https://github.com/boolforge/megadaemon/releases/latest/download
 ASSET=megadaemon-core-android-arm64
@@ -244,7 +244,7 @@ supervisor_vivo() {
 # MEASURED (2026-11-25, movil): HABIA DOS SUPERVISORES vivos
 #   4808 sh /data/adb/service.d/99-megadaemon.sh
 #   4823 sh /data/adb/service.d/99-megadaemon.sh.bak-50k
-# Con dos, uno reinicia el daemon mientras el otro lo mata => bucle de
+# With two, one restarts the daemon while the other kills it => loop
 # reinicios ("el daemon no responde /health ni /api/power (fallo 3/3)").
 # ALL are killed (the pkill -f pattern is substring: it also takes the
 # .bak-50k) y el keeper relanza el canonico.
@@ -271,12 +271,12 @@ log "supervisores tras la limpieza: $(supervisores_vivos) (0 = el keeper lo rela
 # make /proc/net/tcp stop showing the port in LISTEN); here it is copied
 #    esa tecnica.
 # MEASURED (2026-11-25, movil): el script MATABA el daemon sano y luego
-# arrancaba otro a mano => el nuevo fallaba con "Failed to bind Rust
+# I started another one by hand => the new one failed with "Failed to bind Rust
 # Cockpit on 0.0.0.0:9090: Address already in use" (el supervisor habia
 # relaunched theirs) and the mobile was left without a daemon in 9090.
 #
 # Now: if the running daemon ALREADY USES the new binary, it is not touched.  HE
-# comprueba con /proc/<pid>/exe (si el fichero se sustituyo, el symlink
+# check with /proc/<pid>/exe (if the file was replaced, the symlink
 # queda como "(deleted)" => ese proceso corre el binario VIEJO => hay que
 # reiniciarlo).
 daemon_usa_binario_nuevo() {
@@ -291,7 +291,7 @@ daemon_usa_binario_nuevo() {
 }
 # Epoch (segundos) en que arranco el proceso `pid`.
 #
-# `starttime` de /proc/<pid>/stat (campo 22) son jiffies desde el boot;
+# `starttime` from /proc/<pid>/stat (field 22) are jiffies from boot;
 # con `btime` de /proc/stat y HZ=100 sale el epoch.  Es el MISMO criterio
 # What does the daemon use to know if the language server has the binary?
 # viejo.
@@ -419,7 +419,7 @@ fi
 
 # 2) Wait for it to respond and CHECK that it is the NEW daemon.
 # MEASURED (2026-11-25, 23:25): with the mobile at 66 C and "thermal" class the
-# arranque del daemon tarda mas de 50 s => el aviso era un falso positivo
+# daemon startup takes more than 50 s => the warning was a false positive
 # (ademas de que `health` usaba toybox wget, que no existe).  Ahora se
 # esperan 90 s.
 i=0
@@ -449,7 +449,7 @@ fi
 #      arranque => el .so parcheado se pierde.  Lo que funciona es MATAR el
 # LS (libloader.so) AFTER the daemon has re-applied the
 # patch: the app relaunches it in ~1 s and the new LS loads the .so now
-#      parcheado => el fix del passthrough (la ruta con dos puntos) llega al
+# patched => the passthrough fix (the route with two dots) reaches the
 # LS.  If killed BEFORE, the LS is relaunched with the unpatched .so and the
 #      parche posterior no surte efecto.
 #
@@ -590,7 +590,7 @@ if [ -x "$BIN" ]; then
     # MEASURED (2026-11-26, 01:45): without exporting MEGADAEMON_STATE_DIR, the
     # binario escribe la config en `/data/user/0/com.agy/files/megadaemon/
     # state` (su STATE_DIR por defecto) y NO en `/data/adb/megadaemon/state`
-    # (donde la lee el daemon) => el `config-set` decia "reactivada" y la
+    # (where the daemon reads it) => the `config-set` said "reactivated" and the
     # instrumentacion seguia DESACTIVADA (medido: `activa: false`,
     # `modo_so: "ninguno"`).  Ahora se exporta el state_dir y se comprueba
     # el valor efectivo.

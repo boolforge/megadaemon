@@ -2,13 +2,13 @@
 //!
 //! VERIFICACIÓN DEL LAYOUT
 //! -----------------------
-//! El `AuthResult` real del binario mide **168 bytes** (`0xA8`) y sus campos
+//! The actual `AuthResult` of the binary is **168 bytes** (`0xA8`) and its fields
 //! They are at fixed offsets. It's not a guess: it comes from three sources
 //! independientes que se cruzaron (informe `LS_AUTH_ANALYSIS.md` §11):
 //!
 //! 1. El `runtime._type` de `*AuthResult` (**0x8ddad20**): `Size_ = 0xA8` y su
 //!    slice `Fields` (+56) con la tabla de offsets.
-//! 2. Los *getters* generados (`GetHasValidAuth`, `GetUiMessage`, …), cada uno
+//! 2. The *getters* generated (`GetHasValidAuth`, `GetUiMessage`, …), each
 //!    leyendo exactamente su offset.
 //! 3. `(*AuthResult).Reset` (**0x5b36380**), que hace `memclr` de 164 B
 //!    (168 − 4 del `sizeCache` final).
@@ -65,7 +65,7 @@
 //! 0x06ce96f4, `completion_provider.(*DocumentCacheState).CheckAndUpdateRefreshStateForStart`)
 //! They are collaterals of the same generic pattern. In LS v2.11.0 the patch
 //! equivalent is 7 bytes at a single point, 0x0656dfbc, in the SAME function
-//! `(*PersonalAuthValidator).Validate`: el objetivo es estable entre versiones.
+//! `(*PersonalAuthValidator).Validate`: The target is stable across versions.
 //!
 //! TAGS PROTO
 //! ----------
@@ -75,7 +75,7 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Tamaño del `AuthResult` real en el binario, en bytes.
+/// Size of the actual `AuthResult` in the binary, in bytes.
 ///
 /// `Size_ = 0xA8` en el `runtime._type` (0x8ddad20); confirmado además por el
 /// `memclr` de 164 B de `(*AuthResult).Reset` (0x5b36380).
@@ -86,11 +86,11 @@ pub const AUTH_RESULT_SIZE: usize = 168;
 /// `GetHasValidAuth` (0x5b36560) lee `ldrb w0,[x0,#8]` ⇒ offset 8.
 pub const HAS_VALID_AUTH_OFFSET: usize = 0x08;
 
-/// Layout verificado del `AuthResult`: (nombre, offset, tamaño) de los 12
+/// Verified `AuthResult` layout: (name, offset, size) of 12
 /// campos, en el orden real en memoria.
 ///
 /// It is the same table that the report documents (§11) and that
-/// `reference/ls_auth_contract.json` fija como contrato. Se declara aquí
+/// `reference/ls_auth_contract.json` set to contract. It is declared here
 /// to make the Rust module **self-contained** - the provenance lives together
 /// to code, not in a document that can be desynchronized.
 pub const AUTH_RESULT_LAYOUT: [(&str, u16, u16); 12] = [
@@ -108,15 +108,15 @@ pub const AUTH_RESULT_LAYOUT: [(&str, u16, u16); 12] = [
     ("size_cache", 0xA0, 4),
 ];
 
-/// Los **12** sitios del binario que escriben `has_valid_auth`.
+/// The **12** sites in the binary that write `has_valid_auth`.
 ///
 /// Verificado por un barrido exhaustivo de las instrucciones `STRB [Xn,#8]`
-/// de todo `.text` (645 546 `ADRP` revisados): 21 candidatos en el área de
+/// of all `.text` (645,546 `ADRP` reviewed): 21 candidates in the area of
 /// auth, of which 12 are real writers and 9 false positives
 /// (longitud de `string` de 16 B, stores a la pila, otro mensaje).
 ///
 /// `buildErrorResp` **no** está: su `AuthResult` nace a cero y por tanto
-/// `has_valid_auth` queda en `false` sin escribir nada.
+/// `has_valid_auth` remains `false` without writing anything.
 pub const HAS_VALID_AUTH_WRITERS: [u64; 12] = [
     0x70f9514, // (*Server).GetAuthStatus
     0x70fae5c, // (*Server).cliSessionAuthResult
@@ -135,7 +135,7 @@ pub const HAS_VALID_AUTH_WRITERS: [u64; 12] = [
 /// Modo de autenticación que el LS publica en `auth_mode` (campo 16).
 ///
 /// VERIFIED against the proto descriptor embedded in the binary, not against
-/// nombres de símbolos: el enum vive como bytes en el `FileDescriptorProto`.
+/// symbol names: the enum lives as bytes in the `FileDescriptorProto`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum AuthMode {
@@ -149,7 +149,7 @@ pub enum AuthMode {
     /// 3 — "Agent Platform" with pay per use.
     ///
     /// An earlier version of the report assigned a 5 to this mode: it is a
-    /// error, el 5 es `EnterpriseGateway` (lo que escriben los stubs de
+    /// error, 5 is `EnterpriseGateway` (what the
     /// `(*GatewayAuthClient)`).
     BusinessAgentPlatformPayGo = 3,
     /// 4 — autenticación por clave de API de Gemini.
@@ -283,7 +283,7 @@ pub struct UserTierResponse {
     /// The project region.
     #[serde(default)]
     pub location: String,
-    /// `google.rpc.Status` de validación del proyecto: si tiene error, el
+    /// `google.rpc.Status` project validation: if it has an error, the
     /// proyecto no vale.
     #[serde(default)]
     pub project_validation_error: String,

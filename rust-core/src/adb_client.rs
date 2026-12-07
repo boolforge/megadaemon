@@ -4,9 +4,9 @@
 //! Por qué
 //! -------
 //! El binario `megadaemon-adb` (src/bin/megadaemon-adb.rs) envuelve el
-//! binario `adb` externo: en el móvil no existe (`which adb` -> vacío), así que
+//! external `adb` binary: on mobile it doesn't exist (`which adb` -> empty), so
 //! The only way that works there is to speak the protocol at hand against
-//! `adbd`, que ya expone el puerto TCP 5555 (`service.adb.tcp.port=5555`,
+//! `adbd`, which already exposes TCP port 5555 (`service.adb.tcp.port=5555`,
 //! `init.svc.adbd=running`).
 //!
 //! Protocol (ADB, "ADB protocol v1"): each message is a header of 24
@@ -286,11 +286,11 @@ fn crc32_table() -> &'static [u32; 256] {
 /// CRC-32 of the payload of an ADB message.
 ///
 /// OJO: **no** es el `zlib.crc32`.  AOSP usa `adb_crc32()`, que empieza con
-/// `crc = 0` y **no hace el XOR final**: es el CRC-32 "JAMCRC".
+/// `crc = 0` and **does not do the final XOR**: it is the CRC-32 "JAMCRC".
 /// Using the one from zlib causes adbd to reject the message with
 /// `protocolo: crc32 incorrecto` (fue el bug real que rompi�� la tool `adb`).
 /// CRC-32 IEEE con la convencion estandar (la de `zlib.crc32`): init
-/// 0xFFFF_FFFF y XOR final.  AOSP usa `adb_crc32` (JAMCRC) pero el campo CRC
+/// 0xFFFF_FFFF and final XOR.  AOSP uses `adb_crc32` (JAMCRC) but the CRC field
 /// It can be calculated with either of the two, so we accept both.
 pub fn crc32_zlib(data: &[u8]) -> u32 {
     let table = crc32_table();
@@ -384,13 +384,13 @@ impl Message {
         }
         let payload = buf[HEADER_LEN..HEADER_LEN + len].to_vec();
         // El CRC se valida **salvo en el handshake** (CNXN/AUTH): ahi AOSP
-        // puede no informar el campo (su `send_auth` deja el checksum sin
+        // may not report the field (your `send_auth` leaves the checksum empty).
         // calculate) and the reference client does not check it there either.
         // When it is validated, we accept the TWO variants of CRC-32: the
         // AOSP (`adb_crc32`, JAMCRC) y la IEEE/zlib.
         // AOSP **no rellena** `data_crc32` en el protocolo de socket: el
         // campo queda a cero (ver `docs/aosp_ref/README.md`, fuentes
-        // oficiales) y tampoco lo verifica => solo se puede exigir cuando
+        // official) and does not verify it => it can only be required when
         // come informed.  The classic AOSP checksum is an additive sum
         // del protocolo *sync* heredado => hay que tolerar JAMCRC e IEEE/zlib.
         let crc_informado = crc != 0;

@@ -6,7 +6,7 @@
 //! |---|---|---|
 //! | `WiggidyW/diverge-grok-bot-unofficial` | `grok-bot-unofficial-agent/src/approvals.rs` | `Approval` / `Approvals` / `text` |
 //!
-//! La atribucion esta en `docs/PORTES-TANDA6-LICENCIAS.md`.
+//! The attribution is in `docs/PORTES-TANDA6-LICENCIAS.md`.
 //!
 // ! # THE RULES (as is, which are the value of the upstream)
 //!
@@ -177,7 +177,7 @@ impl Aprobaciones {
     }
 
     // / Rule 3: someone responded, with undecided approval: it is returned to
-    /// pedir a los `OTRO_VEZ`.
+    /// ask the `OTRO_VEZ`.
     pub fn respondida(&mut self, id: &str, ahora: Instant) -> Accion {
         self.reintentar(id, ahora, OTRO_VEZ)
     }

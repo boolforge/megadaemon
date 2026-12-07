@@ -2,17 +2,17 @@
 //!
 //! QUÉ HACÍA EL SHELL
 //! ------------------
-//! `deploy/recover_channels.sh` (113 líneas) es el kit de recuperación que se
+//! `deploy/recover_channels.sh` (113 lines) is the recovery kit that is
 //! launches **on mobile** when the OOM killer takes out the daemon and the tunnels.
 //! Their rules (requested by the coordination bus, so as not to step on another
 //! agente):
 //!
-//! * **NO** reinicia el daemon si `/health` ya responde ⇒ en ese caso sólo
+//! * **DO NOT** restart the daemon if `/health` is already responding ⇒ in that case only
 //! relaunches cloudflared.  If the daemon is dead, THEN does relaunch the
 //!   supervisor completo.
 //! * **NO** toca ni borra `board.sqlite`.
 //! * La URL del túnel se **EXTRAE de `tunnel.log`** (cloudflared la imprime
-//!   ahí), nunca se inventa ni se reescribe a mano: `tunnel.url` se vacía al
+//! there), it is never invented or rewritten by hand: `tunnel.url` is emptied at
 //! principle so that no one uses a dead URL.
 //!
 //! QUÉ CAMBIA AL PORTARLO
@@ -34,7 +34,7 @@ use crate::repair_environment::{Estado, Veredicto};
 
 use super::{eslabon, veredicto};
 
-/// El puerto del cockpit (el que sirve el MCP y `/health`).
+/// The cockpit port (the one that serves the MCP and `/health`).
 pub const PUERTO_COCKPIT: u16 = 9090;
 
 /// The legacy tunnel port (8765).  MEASURED (2026-11-23): the MCP already
@@ -45,7 +45,7 @@ pub const PUERTO_LEGACY: u16 = 8765;
 /// Dónde vive el binario de cloudflared en Termux.
 pub const CLOUDFLARED: &str = "/data/data/com.termux/files/usr/bin/cloudflared";
 
-/// El regex del shell, en forma nativa: `https://[a-z0-9-]*\.trycloudflare\.com`.
+/// The shell regex, natively: `https://[a-z0-9-]*\.trycloudflare\.com`.
 const RE_URL_TUNEL: &str = "trycloudflare.com";
 
 /// The port of the cockpit (the one that serves the MCP and `/health`).
@@ -265,7 +265,7 @@ fn paso_tuneles(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     }
 }
 
-/// ¿Está forzado el túnel legacy?  (`MD_MCP_LEGACY_TUNNEL=1`)
+/// Is the legacy tunnel forced?  (`MD_MCP_LEGACY_TUNNEL=1`)
 pub fn tunnel_legacy_activo() -> bool {
     std::env::var("MD_MCP_LEGACY_TUNNEL")
         .map(|v| v.trim() == "1")
@@ -281,7 +281,7 @@ pub fn terminar_legacy() -> Vec<i32> {
         if nuestros.contains(&pid) {
             continue;
         }
-        // Sólo si es de verdad un cloudflared (no un `grep` que hable de él).
+        // Only if it is really a cloudflared (not a `grep` that talks about it).
         if !super::pids_con_aguja("cloudflared").contains(&pid) {
             continue;
         }
@@ -294,7 +294,7 @@ pub fn terminar_legacy() -> Vec<i32> {
 
 /// The tunnel URL **extracted from the log** (never invented).
 ///
-/// MEASURED (2026-11-23): el `tunnel.log` también contiene la URL de la API de
+/// MEASURED (2026-11-23): The `tunnel.log` also contains the API URL
 /// Cloudflare (`https://api.trycloudflare.com`) ⇒ hay que EXCLUIRLA.
 pub fn url_del_log(ruta: &Path) -> Option<String> {
     let texto = std::fs::read_to_string(ruta).ok()?;
@@ -317,7 +317,7 @@ pub fn escribir_tunnel_url(cfg: &super::Config, url: &str) -> Result<(), String>
     super::escribir_url(&cfg.ruta_tunnel_url(), url)
 }
 
-/// Lanza el supervisor (`setsid sh <supervisor>`), desligado de este proceso.
+/// Launch the supervisor (`setsid sh <supervisor>`), detached from this process.
 fn lanzar_supervisor(sup: &Path) -> Result<(), String> {
     let _salida = std::process::Command::new("setsid")
         .arg("sh")
@@ -365,7 +365,7 @@ fn paso_estado(cfg: &super::Config) -> crate::repair_environment::Eslabon {
                 .and_then(|v| v.parse::<u64>().ok())
         })
         .map(|kb| kb / 1024);
-    // Los procesos del móvil (sin forkear: un barrido de `/proc`).
+    // The mobile processes (without forking: a sweep of `/proc`).
     let n = crate::procs::procesos().len();
     // The ports that listen.
     let mut puertos = Vec::new();
@@ -439,7 +439,7 @@ mod tests {
     // `tunnel.url` SE VACÍA ANTES DE RELANZAR
     // ------------------------------------------------------------------
 
-    /// El shell: `: > "$LOG/tunnel.url"` **antes** de arrancar cloudflared ⇒
+    /// The shell: `: > "$LOG/tunnel.url"` **before** starting cloudflared ⇒
     /// so that no one uses a dead URL.  Here the emptying is **atomic**
     /// (the shell one could leave the file truncated).
     #[test]

@@ -425,13 +425,13 @@ fn between(text: &str, from: usize, to: usize) -> String {
         .collect()
 }
 
-/// ¿El texto entre dos posiciones es un separador de fecha (`/`, `-`, `.`)?
+/// Is the text between two positions a date separator (`/`, `-`, `.`)?
 fn is_date_separator(text: &str, from: usize, to: usize) -> bool {
     let mid = between(text, from, to);
     !mid.is_empty() && mid.chars().all(|c| c == '/' || c == '-' || c == '.')
 }
 
-/// ¿El texto entre dos posiciones es un separador de hora (`:` o `.`)?
+/// Is the text between two positions a time separator (`:` or `.`)?
 fn is_time_separator(text: &str, from: usize, to: usize) -> bool {
     let mid = between(text, from, to);
     !mid.is_empty() && mid.chars().all(|c| c == ':' || c == '.')
@@ -715,7 +715,7 @@ pub fn extract_place(text: &str) -> Option<String> {
 
 /// Constructs an appointment from a text ("Appointment Reminder" notification).
 ///
-/// Devuelve `None` si el texto no habla de una cita.  La fecha se parsea con
+/// Returns `None` if the text does not talk about a quote.  The date is parsed with
 /// the date parser in Spanish (dd/mm/yyyy, "01/15/2025 at 09:04").
 pub fn appointment_from_text(text: &str, now: i64) -> Option<Value> {
     let kws = detect_medical_keywords(text);
@@ -799,7 +799,7 @@ pub struct SmsRecord {
 }
 
 impl SmsRecord {
-    /// Timestamp en segundos (el que usa el esquema de `sync.rs`).
+    /// Timestamp in seconds (which uses the `sync.rs` scheme).
     pub fn ts(&self) -> f64 {
         self.date_ms as f64 / 1000.0
     }
@@ -3372,14 +3372,14 @@ mod tests {
     fn temp_telegram_db(with_info: bool, self_id: i64) -> (PathBuf, Connection) {
         // MEASURED (2026-11-30, CI): The route was indexed ONLY by the PID (and
         // por el par with_info/self_id) => TRES tests usaban a la vez la MISMA
-        // base (`temp_telegram_db(true, 42)` en las líneas 3439, 3490 y 3650)
+        // base (`temp_telegram_db(true, 42)` on lines 3439, 3490 and 3650)
         // and the tests run IN PARALLEL: one deleted the file with
         // `remove_file` mientras otro lo tenía abierto => "attempt to write a
         // readonly database" y "disk I/O error" => el job `quality` de `main`
         // caía en rojo (MEASURED en el run 46424406020).
         //
         // Now each call has its OWN route (atomic counter): it is the
-        // mismo criterio que ya aplica `state_dir.rs` (aislar por hilo, no
+        // same criteria that `state_dir.rs` already applies (isolate by thread, not
         // por proceso).
         static CONTADOR: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let n = CONTADOR.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

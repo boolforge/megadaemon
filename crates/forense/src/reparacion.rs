@@ -30,11 +30,11 @@ pub fn ruta_segura(p: &str) -> bool {
         .any(|c| matches!(c, '\'' | '"' | ';' | '|' | '&' | '$' | '`' | '\n'))
 }
 
-/// Borra los ficheros regulares de `dir` más viejos de `dias`.
+/// Delete regular files from `dir` older than `dias`.
 ///
-/// Devuelve cuántos borró (`-1` si el directorio no existe).
+/// Returns how many you deleted (`-1` if the directory does not exist).
 ///
-/// El C saltaba los ficheros ocultos (`.` al principio) y sólo tocaba los
+/// C skipped the hidden files (`.` at the beginning) and only touched the
 // /regular.
 pub fn rm_older(dir: &str, dias: i64) -> i32 {
     if !util::existe(dir) {
@@ -75,7 +75,7 @@ pub fn recuperar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
     out.push_str("== RECUPERACION ==\n");
     out.push_str(&format!("estado: {sd}\n"));
 
-    // 1) temporales viejos en el estado (>7 dias): se van solos
+    // 1) old storms in the state (>7 days): they go away alone
     let tmp = format!("{sd}/tmp");
     let n = rm_older(&tmp, 7);
     if n > 0 {
@@ -231,7 +231,7 @@ pub fn reparar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
 
     // 3) daemon processes: ONLY touched if BROKEN.
     //
-    // MEASURED (2026-12-01, móvil del jefe): `repair --apply` terminaba el
+    // MEASURED (2026-12-01, boss mobile): `repair --apply` ended the
     // daemon ALWAYS, even if the doctor had just said "daemon: alive" and
     // "/health: 200".  That's not repairing: it's rebooting, and on a mobile
     // saturated (load1=58) pulls the stack down for a moment.  Now:
@@ -439,7 +439,7 @@ pub fn es_ejecutable(ruta: &str) -> bool {
 
 /// Ejecuta una orden por el shell (`system()`).
 ///
-/// El C usaba `system()`; aquí igual, pero **sólo** con rutas que han
+/// C used `system()`; the same here, but **only** with routes that have
 /// pasado [`ruta_segura`].
 pub fn system(cmd: &str) -> i32 {
     sys::system(cmd)
@@ -473,7 +473,7 @@ codigos de salida: 0 = todo OK, 1 = hay avisos, 2 = hay criticos, 3 = uso incorr
     )
 }
 
-/// Los nombres de los ficheros que el modo `scan` lista.
+/// The names of the files that the `scan` mode lists.
 pub fn claves(informe: &crate::hallazgo::Informe) -> Vec<String> {
     informe.hallazgos.iter().map(|h| h.clave.clone()).collect()
 }

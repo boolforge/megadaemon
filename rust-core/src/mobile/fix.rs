@@ -1,13 +1,13 @@
-//! **Arreglador nativo** del móvil (porta `deploy/fix-movil.sh`).
+//! **Native fixer** for the mobile (ports `deploy/fix-movil.sh`).
 //!
 //! QUÉ HACÍA EL SHELL
 //! ------------------
-//! `deploy/fix-movil.sh` (403 líneas) era el script que dejaba el Samsung
+//! `deploy/fix-movil.sh` (403 lines) was the script left by Samsung
 //! (instancia MAESTRA) en un estado conocido, verificado, actualizado y
 //! vigilado:
 //!
 //! 1. **Credential in a single site**: the key is searched in ALL sites
-//!    conocidos y se copia al `state_dir` que el daemon usa de verdad.
+//! known and copied to the `state_dir` that the daemon actually uses.
 //! 2. **Build new, automatic**: the release is consulted, its
 //! sha256 with the installed binary and, if it is DIFFERENT, it is downloaded,
 //! **verifies** (truly sha256 + ELF aarch64) and installs with backup and
@@ -16,18 +16,18 @@
 //! 4. **A single cloudflared** and the current URL in the canonical file.
 //! 5. **Watchdog**: every N seconds checks that the daemon is alive and that
 //!    `/health` responde (si no, lo relanza) y si hay build nueva (si la hay,
-//!    la instala).  Todo queda en `fix-movil.log` y `estado.txt`.
+//! installs it).  Everything is in `fix-movil.log` and `estado.txt`.
 //!
 //! QUÉ CAMBIA AL PORTARLO
 //! ----------------------
 //! * Environment repair **already exists** in native
-//!   ([`crate::repair_environment::reparar`]): el supervisor, el keeper, la key,
+//! ([`crate::repair_environment::reparar`]): the supervisor, the keeper, the key,
 //! The modes and the binary are repaired with the usual engine (writes
 //! atomic form) ⇒ not reimplemented here.
 //! * La build nueva la instala [`crate::self_update::aplicar`], que ya
-//!   descarga, verifica el sha256, **ejecuta `self-test` antes de instalar**,
+//! download, check sha256, **run `self-test` before installing**,
 //!   deja el `.prev` y anota `binario_malo.sha256` (para no entrar en bucle).
-//! * El cerrojo es el del shell pero **con el PID y su `starttime`**
+//! * The lock is the one from the shell but **with the PID and its `starttime`**
 //!   ([`crate::procs::lock_toma`]): un cerrojo de un PID reciclado se
 //!   reconoce como libre y uno ilegible **jamás** se roba.
 //! * Process inventory **does not fork by PID**.
@@ -48,7 +48,7 @@ pub const NOMBRE_ESTADO: &str = "estado.txt";
 /// Nombre del log (`<prefijo>/fix-movil.log`).
 pub const NOMBRE_LOG: &str = "fix-movil.log";
 
-/// Los puertos donde puede vivir el daemon (el que responde `/health`).
+/// The ports where the daemon (the one that responds `/health`) can live.
 pub const PUERTOS_SALUD: &[u16] = &[8080, 8090, 3000, 9090];
 
 // ---------------------------------------------------------------------------
@@ -127,7 +127,7 @@ impl Default for Opciones {
     }
 }
 
-/// La ruta del cerrojo (el shell usaba un `mkdir`, que es atómico).
+/// The lock path (the shell used a `mkdir`, which is atomic).
 pub fn ruta_lock(cfg: &super::Config) -> std::path::PathBuf {
     Path::new(&cfg.prefijo).join(".fix-movil.lock")
 }
@@ -419,7 +419,7 @@ pub fn instalar_watchdog(cfg: &super::Config, intervalo: Duration) -> Veredicto 
 
 /// The self-healing engine configuration, starting from ours.
 ///
-/// MEASURED: las rutas del supervisor y del keeper se derivan del `service_d`
+/// MEASURED: supervisor and keeper routes are derived from `service_d`
 /// of **our** configuration (and not of the absolute constants) ⇒ in the
 /// tests and in an alternative installation the engine plays **only** its own thing.
 pub fn config_de_reparar(cfg: &super::Config) -> crate::repair_environment::Config {
@@ -453,7 +453,7 @@ pub fn config_de_reparar(cfg: &super::Config) -> crate::repair_environment::Conf
     }
 }
 
-/// El puerto donde el daemon responde (o `None`).
+/// The port where the daemon responds (or `None`).
 ///
 /// MEASURED (2026-11-30): se lee `/proc/net/tcp` (**cero forks**).  El shell
 /// hacía `curl` a cada puerto (cuatro forks por comprobación).
@@ -646,7 +646,7 @@ mod tests {
     // EL CERROJO
     // ------------------------------------------------------------------
 
-    /// El cerrojo del shell era un `mkdir` (atómico).  El nativo guarda el
+    /// The shell lock was a `mkdir` (atomic).  The native keeps the
     /// PID **y su `starttime`** ⇒ un cerrojo de un PID reciclado se
     /// reconoce como libre, y uno ilegible **jamás** se roba.
     #[test]
@@ -687,7 +687,7 @@ mod tests {
         );
         let despues = foto(&raiz);
         // The only thing that can change is the lock file itself (what
-        // escribe `lock_toma` al morir el otro); el resto, igual.
+        // write `lock_toma` when the other dies); the rest, the same.
         let sin_cerr = |f: &std::collections::BTreeMap<String, (String, u32)>| {
             let mut c = f.clone();
             c.retain(|k, _| !k.ends_with(".fix-movil.lock"));
@@ -734,7 +734,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&raiz);
     }
 
-    /// La fecha en ISO-8601 (sin `date` del shell).
+    /// The date in ISO-8601 (without shell `date`).
     #[test]
     fn la_fecha_esta_en_iso8601() {
         let s = ahora_iso();

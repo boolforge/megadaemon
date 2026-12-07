@@ -12,28 +12,28 @@
 //!
 //!   1. **sincroniza** el tablón de `resonance.rs` (el bus P2P por Drive que
 //!      ya existe: cartas firmadas Ed25519, `id = sha256(canonico)`, CRDT
-//!      LWW con `epoca`+`seq`) ⇒ trae las cartas de los demás;
+//! LWW with `epoca`+`seq`) ⇒ bring others' letters;
 //!   2. **selecciona** las que son órdenes para este nodo (`tipo == "orden"`
 //!      y `cuerpo.destino` == este nodo o `"*"`), ignorando las suyas;
-//!   3. **las ejecuta** con el registro de tools del daemon (`android::dispatch`),
+//! 3. **executes them** with the daemon's tools registry (`android::dispatch`),
 //! which is the SAME path that the API uses ⇒ there are not two implementations;
 //!   4. **responde** con una carta `tipo == "respuesta"` que lleva el
-//!      resultado y el `idem_key` de la orden (para que el emisor la
+//! result and the `idem_key` of the order (so that the issuer can
 //!      empareje).
 //!
 //! IDEMPOTENCIA (lo importante)
 //! --------------------------
-//! Una orden lleva `idem_key`.  El ejecutor guarda las claves **ya
+//! A command takes `idem_key`.  The executor saves the keys **already
 //! executed** in state dir ⇒ repeat the deposit (for example, because
 //! two nodes synchronized the same card, or because the bus retries) **no**
-//! vuelve a ejecutar la orden.  Sin esto, un `am force-stop` se repetiría
+//! execute the order again.  Without this, an `am force-stop` would be repeated
 //! every time it re-syncs.
 //!
 //! SEGURIDAD
 //! ---------
 //! * The letter must be **signed** by an issuer whose public key
 //!   conocemos; si no, se ignora y se cuenta como `sin_verificar`.
-//! * Las órdenes destructivas exigen `confirm: true` en el cuerpo (igual que
+//! * Destructive commands require `confirm: true` in the body (same as
 //! the API): the executor does **not** execute them without it.
 //! * The executor has a **budget**: maximum number of orders per cycle and
 //! no heavy lifting if the battery is low (same criteria as the
@@ -41,7 +41,7 @@
 //!
 //! THIS MODULE IS OWN
 //! ---------------------
-//! No toca `lib.rs`, `main.rs`, `Cargo.toml` ni ningún módulo ajeno: usa la
+//! It doesn't touch `lib.rs`, `main.rs`, `Cargo.toml` or any foreign modules: it uses the
 //! API pública de `resonance`, `android`, `battery_advanced` y `state_dir`.
 
 use serde_json::{json, Value};
@@ -53,14 +53,14 @@ pub const TIPO_ORDEN: &str = "orden";
 /// "Send message").
 ///
 /// MEASURED (2026-12-03): UI posted tasks on LOCAL board
-/// la malla (un fichero por maquina) => ningun otro nodo las veia nunca.
+/// the mesh (one file per machine) => no other node ever saw them.
 /// They are now posted to the SHARED (Drive) board as letters from this
 /// type and the worker of each node actually executes them.
 pub const TIPO_PETICION: &str = "peticion";
 /// Type of letter that is a response to an order.
 pub const TIPO_RESPUESTA: &str = "respuesta";
 
-/// Fichero local con las claves `idem_key` ya ejecutadas.
+/// Local file with the `idem_key` keys already executed.
 const EJECUTADAS: &str = "ordenes-ejecutadas.json";
 
 /// Order limit per cycle (protects the mobile from an avalanche).
@@ -120,7 +120,7 @@ fn ruta_ejecutadas(state_dir: Option<&str>) -> PathBuf {
     Path::new(&base).join(EJECUTADAS)
 }
 
-/// Carga las claves `idem_key` ya ejecutadas.
+/// Loads the already executed `idem_key` keys.
 pub fn claves_ejecutadas(state_dir: Option<&str>) -> Vec<String> {
     let p = ruta_ejecutadas(state_dir);
     std::fs::read_to_string(p)
@@ -169,7 +169,7 @@ pub fn es_para(carta: &crate::resonance::Carta, nodo: &str) -> bool {
 
 /// Is this letter a TASK for this node?
 ///
-/// Mismas reglas que [`es_para`] pero para las cartas de tarea
+/// Same rules as [`es_para`] but for task cards
 /// (`peticion`): no se ejecutan las propias.
 pub fn es_para_tarea(carta: &crate::resonance::Carta, nodo: &str) -> bool {
     if carta.tipo != TIPO_PETICION {
@@ -184,7 +184,7 @@ pub fn es_para_tarea(carta: &crate::resonance::Carta, nodo: &str) -> bool {
 
 /// Extrae el `idem_key` de una orden.
 ///
-/// Si no lo trae, se deriva del `id` de la carta (que es el hash del
+/// If it does not come with it, it is derived from the `id` of the letter (which is the hash of the
 /// content) ⇒ **always** there is idempotence, even with emitters that do not
 /// la ponen.
 pub fn idem_key(carta: &crate::resonance::Carta) -> String {
@@ -198,17 +198,17 @@ pub fn idem_key(carta: &crate::resonance::Carta) -> String {
 /// Does the order need explicit confirmation?
 ///
 /// Las acciones destructivas (`root_exec` con `confirm_destructive`, o las
-/// que el propio daemon marca como irreversibles) exigen `confirm: true`.
+/// which the daemon itself marks as irreversible) require `confirm: true`.
 ///
 /// ⚠️ MEASURED (CI 2026-11-26): the first version required confirmation
-/// sólo si el propio emisor marcaba `confirm_destructive` en los args ⇒ una
+/// only if the sender himself marked `confirm_destructive` in the args ⇒ a
 /// orden `rm -rf /data` **sin** esa marca pasaba sin confirmar.  Ahora se
 /// see **content**: a potentially destructive shell command
 /// (detectada con el mismo criterio que `android::is_destructive`) SIEMPRE
 /// requires confirmation, whether the issuer marks it or not.
 pub fn exige_confirmacion(cuerpo: &Value) -> bool {
     if cuerpo["confirm"].as_bool().unwrap_or(false) {
-        return false; // ya viene confirmada
+        return false; // It is already confirmed
     }
     let tool = cuerpo["tool"].as_str().unwrap_or("");
     match tool {
@@ -236,7 +236,7 @@ pub fn exige_confirmacion(cuerpo: &Value) -> bool {
 
 /// Execute a command with the daemon's tools registry.
 ///
-/// Reutiliza `android::dispatch` ⇒ es **el mismo** camino que la API HTTP y
+/// Reuse `android::dispatch` ⇒ it is **the same** path as the HTTP API and
 /// the MCP: a single implementation of each tool.
 pub fn ejecutar_orden(cuerpo: &Value) -> Value {
     let tool = cuerpo["tool"].as_str().unwrap_or("").trim().to_string();
@@ -332,7 +332,7 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
         opts.nodo.trim().to_string()
     };
 
-    // Batería: sin cargador y por debajo del 20 % no se ejecuta nada pesado.
+    // Battery: No charger and below 20% nothing heavy runs.
     if !opts.forzar && crate::battery_advanced::modo_ahorro_activo() && !opts.simulacion {
         inf.motivo = Some(
             "modo ahorro activo (bateria baja sin cargador): no se ejecutan ordenes".to_string(),
@@ -618,7 +618,7 @@ mod tests {
     #[test]
     fn lo_destructivo_exige_confirmacion() {
         // ⚠️ Regression (IC of 2026-11-26): a destructive order without the
-        // marca `confirm_destructive` del emisor NO debe pasar sin
+        // sender's `confirm_destructive` flag should NOT pass without
         // confirm.  Look at the CONTENT of the command.
         assert!(exige_confirmacion(&json!({
             "tool": "root_exec", "args": {"command": "rm -rf /data"}

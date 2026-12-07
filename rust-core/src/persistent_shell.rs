@@ -8,7 +8,7 @@
 //! unix ⇒ 0 procesos nuevos por llamada.
 //!
 //! Diseño:
-//! * el servidor crea **un** hijo persistente (`sh -s`, o `su -mm -c 'sh -s'`
+//! * the server creates **a** persistent child (`sh -s`, or `su -mm -c 'sh -s'`
 //! on the mobile with root) and talk to it through stdin/stdout;
 //! * each command is delimited with a sentinel to capture its
 //! exit and its exit code without closing the shell;
@@ -70,7 +70,7 @@ pub struct ShellResponse {
     pub stdout: String,
     pub stderr: String,
     pub code: i32,
-    /// `true` si el comando superó el timeout (se mató el shell).
+    /// `true` if the command timed out (the shell was killed).
     pub timed_out: bool,
 }
 
@@ -546,7 +546,7 @@ impl ShellToolExecutor {
     }
 }
 
-/// Comandos que exigen `confirm: true` explicito (misma politica que el
+/// Commands that require explicit `confirm: true` (same policy as
 /// voice veto: nothing destructive "to go fast").
 pub const DESTRUCTIVE: &[&str] = &[
     "rm ",
@@ -619,7 +619,7 @@ impl ToolExecutor for ShellToolExecutor {
     }
 
     fn spawns_per_call(&self) -> u32 {
-        0 // el shell ya está vivo: 0 procesos nuevos por llamada
+        0 // shell is now alive: 0 new processes per call
     }
 
     fn uses_persistent_shell(&self) -> bool {

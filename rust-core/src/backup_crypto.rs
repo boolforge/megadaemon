@@ -380,9 +380,9 @@ impl ChunkCipher {
     /// Create the cipher from the master key.
     ///
     /// The AEGIS-256 master key is **exactly** 32 bytes: it is what
-    /// exige `crate::aegis` (`if key.len() != KEY_LEN`).  Antes esta
+    /// requires `crate::aegis` (`if key.len() != KEY_LEN`).  Before this
     /// check was "at least 32", so a key of 33..N bytes
-    /// pasaba la validación y el primer `seal_chunk` **panicaba** (el
+    /// passed the validation and the first `seal_chunk` **panicaba** (the
     /// `.expect()` del error de AEGIS) en vez de devolver un error.
     ///
     /// MEASURED (2026-11-23, auditoría de quality): `backup_apps` reanuda
@@ -459,8 +459,8 @@ impl ChunkCipher {
     pub fn seal_chunk(&self, entry: &str, index: u64, plaintext: &[u8]) -> Vec<u8> {
         let nonce = self.nonce(entry, index);
         let aad = self.aad(entry, index, plaintext.len() as u64);
-        // El `expect` es INALCANZABLE: `ChunkCipher::new` ya garantiza una
-        // clave de exactamente `AEGIS_KEY_LEN` bytes y el nonce siempre
+        // The `expect` is UNCATCHABLE: `ChunkCipher::new` already guarantees a
+        // key of exactly `AEGIS_KEY_LEN` bytes and the nonce always
         // mide `AEGIS_NONCE_LEN` (MEASURED 2026-11-23: antes bastaba con que
         // the key was "at least" 32 bytes ⇒ a longer key
         // provocaba este PANIC en producción).
@@ -555,7 +555,7 @@ impl Manifest {
         }
     }
 
-    /// Serialización **canónica** (determinista: `serde_json` conserva el
+    /// **canonical** serialization (deterministic: `serde_json` preserves the
     /// order of the fields of the struct and orders the keys of the maps).
     pub fn canonical_json(&self) -> String {
         serde_json::to_string(self).unwrap_or_else(|_| "{}".to_string())
@@ -657,7 +657,7 @@ pub struct ContainerHeader {
     pub created_at: u64,
 }
 
-/// `true` si el flag de cifrado está puesto.
+/// `true` if the encryption flag is set.
 pub const FLAG_ENCRYPTED: u8 = 0x01;
 
 /// **Fixed** container header size (512 B).
@@ -668,7 +668,7 @@ pub const FLAG_ENCRYPTED: u8 = 0x01;
 /// sería imposible).
 pub const CONTAINER_HEADER_SIZE: usize = 512;
 
-/// Serializa la cabecera del contenedor: **exactamente** [`CONTAINER_HEADER_SIZE`]
+/// Serialize the container header: **exactly** [`CONTAINER_HEADER_SIZE`]
 /// bytes.
 ///
 /// Layout: `[5 B "MDBK1"][1 B versión][1 B flags][2 B u16 LE long_json][JSON UTF-8
@@ -802,7 +802,7 @@ pub struct SwiftInfoPage {
     pub created_at_ms: u64,
     /// KDF method id (0 or 1).
     pub kdf_method_id: u16,
-    /// Candidatos a `kdfIterations` (los u16/u32 de la página en rango 1..100).
+    /// Candidates for `kdfIterations` (the u16/u32 of the page in range 1..100).
     pub iteration_candidates: Vec<u32>,
     /// Bloques de longitud variable hallados en la página.
     pub blocks: Vec<Vec<u8>>,
@@ -962,7 +962,7 @@ fn swift_key_check_candidates(page: &SwiftInfoPage) -> Vec<Vec<u8>> {
 
 /// Candidate key-check formulas (all with SHA-256 + label + ordinal).
 ///
-/// La fórmula exacta **no está confirmada** (`docs/SWIFT_BACKUP_CRYPTO.md`
+/// The exact formula **is not confirmed** (`docs/SWIFT_BACKUP_CRYPTO.md`
 /// §5.3) ⇒ se prueban variantes acotadas y **el key-checkStored decide**.
 fn swift_key_check_formulas(label: &str, cipher_ordinal: u32, key: &[u8]) -> Vec<Vec<u8>> {
     let mut out: Vec<Vec<u8>> = Vec::new();
@@ -1058,7 +1058,7 @@ pub struct SwiftEntryInfo {
 /// What it does and what it doesn't:
 ///
 /// * **Measured and reliable**: the KDF is Argon2id with the app ranges; the
-///   etiquetas `SBA1-…` son las de la app; el key-check se compara **en
+/// tags `SBA1-…` are those of the app; the key-check is compared **in
 ///   tiempo constante**.
 /// * **Limited hypothesis**: the byte-by-byte layout of the info page and the
 /// key-check formula. To compensate, the reader **searches** among the
@@ -1067,7 +1067,7 @@ pub struct SwiftEntryInfo {
 /// says what was proven — **never** a silently wrong decryption.
 ///
 /// What is **not** done: read the entry index (unmetered layout). The
-/// entradas se localizan **buscando el magic `SBA1`** en el fichero.
+/// Entries are located **by searching for the magic `SBA1`** in the file.
 pub fn read_swift_backup(path: &str, passphrase: &str) -> Result<serde_json::Value, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("no se puede leer {path}: {e}"))?;
     if bytes.len() < SBA_INFO_PAGE_LEN {
@@ -1249,7 +1249,7 @@ pub fn write_swift_backup(
     for block in [&opts.kdf.salt[..], &check[..]] {
         page.extend_from_slice(&(block.len() as u16).to_le_bytes());
         page.extend_from_slice(block);
-        page.push(0); // byte 0 medido tras el bloque
+        page.push(0); // byte 0 measured after the block
     }
     while page.len() < SBA_INFO_PAGE_LEN {
         page.push(0);
@@ -1522,9 +1522,9 @@ mod tests {
         let c = ChunkCipher::own(&key).unwrap();
         let datos = b"secreto".repeat(100);
         let frame = c.seal_chunk("payload/app.dat", 0, &datos);
-        // mismo troce, otra posición => no descifra
+        // same chunk, different position => does not decipher
         assert!(c.open_chunk("payload/app.dat", 1, &frame).is_err());
-        // mismo troce, otra entrada => no descifra
+        // same chunk, another entry => does not decrypt
         assert!(c.open_chunk("payload/otra.dat", 0, &frame).is_err());
         // and altering a byte of the ciphertext either
         let mut roto = frame.clone();

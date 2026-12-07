@@ -1,5 +1,5 @@
 #!/bin/sh
-# Prueba real del motor de backup nativo de apps (`md-backup`) en el móvil.
+# Real test of the native app backup engine (`md-backup`) on mobile.
 #
 # What it does (everything is measured on the mobile itself):
 #   1. estado ANTES: loadavg, RAM y disco (números, no estimas);
@@ -18,8 +18,8 @@
 # Use on mobile:
 #   sh /data/local/tmp/megadaemon/md_backup_prueba.sh <binario> [carpeta_drive] [subcarpeta]
 #
-# La credencial de Drive **nunca** se escribe aquí: se lee del `state_dir`
-# (`gdrive_credentials.json`, 0600). La clave del contenedor sale en un
+# The Drive credential is **never** written here: it is read from `state_dir`
+# (`gdrive_credentials.json`, 0600). The container key comes out in a
 # file 0600 **outside** the container.
 
 set -u
@@ -79,7 +79,7 @@ say "ESTADO ANTES"
 run "$BIN" inventory --root / --packages "$PACKAGES" --measure
 
 # --- 2. SUBIDA PIPELINING (recoger y subir a la vez) -----------------------
-# `upload --create` es el pipelining de verdad: el productor entrega cada
+# `upload --create` is the real pipelining: the producer delivers each
 # closed segment and the consumer uploads it while the collection continues.
 say "SUBIDA PIPELINING (upload --create)"
 {

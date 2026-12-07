@@ -1,15 +1,15 @@
-//! Lectura del `moduledata` de Go en un ELF64 para obtener la base de texto REAL.
+//! Reading Go's `moduledata` into an ELF64 to get the REAL textbase.
 //!
 //! WHY THIS MODULE EXISTS
 //! ---------------------------
 //! La base de texto de Go NO es la direccion de la seccion `.text` ni la
 //! minima direccion de una seccion ".text*": es `moduledata.text`, el valor
-//! que el runtime usa para convertir un `entryoff` de la functab en una VA
+//! which the runtime uses to convert a functab `entryoff` into a VA
 //! (`f.entry() == moduledata.text + entryoff`).
 //!
 //! MEASURED 2026-11-23 (liblanguage_server.so de Antigravity, Go 1.28 RC02):
 //!   * `pcHeader.textStart` = 0  (en una biblioteca compartida el linker no
-//!     puede conocer la VA final) => no sirve.
+//! can know the final VA) => no use.
 //!   * La heuristica por secciones daba 0x4d06cb8 (`.text.hot`, seccion de
 //!     TAMANO 0) => **error de 0x83F8 bytes** en TODAS las direcciones.
 //!   * `moduledata.text` = **0x4d0f0b0** (leido de la seccion `.go.module`).
@@ -19,7 +19,7 @@
 //! El linker de Go escribe el `runtime.firstmoduledata` en la seccion
 //! `.go.module`.  En un ELF PIE los punteros no estan en el fichero: los pone
 //! una tabla de relocalizaciones (`.rela.dyn`) de tipo R_*_RELATIVE, cuyo
-//! `r_addend` es el valor de enlace (la VA antes de aplicar el sesgo de
+//! `r_addend` is the link value (the VA before applying the bias
 //! burden).  In a non-PIE ELF the value is already written to the file.
 //!
 //! El layout de `runtime.moduledata` (Go 1.18+, 64 bits) es:
@@ -49,7 +49,7 @@ const RELATIVE_TYPES: [u32; 4] = [
 /// The text base and its limits, as declared by the binary itself.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Moduledata {
-    /// `moduledata.text`: base de las VAs de las funciones Go.
+    /// `moduledata.text`: base of the VAs of the Go functions.
     pub text: u64,
     /// `moduledata.etext`: fin del texto.
     pub etext: u64,
@@ -71,10 +71,10 @@ fn u64le(d: &[u8], o: usize) -> Option<u64> {
     Some(u64::from_le_bytes(d.get(o..o + 8)?.try_into().ok()?))
 }
 
-/// Localiza la seccion `.go.module` (el `runtime.firstmoduledata`) y lee
+/// Locate the `.go.module` section (the `runtime.firstmoduledata`) and read
 /// `text`/`etext`/`minpc`/`maxpc`.
 ///
-/// Devuelve `None` si el binario no es un ELF64 little-endian, si no tiene
+/// Returns `None` if the binary is not an ELF64 little-endian, otherwise it has
 /// `.go.module`, o si los campos no son utilizables (base 0 o incoherente).
 pub fn read_moduledata(data: &[u8]) -> Option<Moduledata> {
     if data.get(0..4)? != b"\x7fELF" {
@@ -191,7 +191,7 @@ pub fn read_moduledata(data: &[u8]) -> Option<Moduledata> {
     })
 }
 
-/// Comprueba una base de texto contra el `moduledata`.
+/// Checks a text base against `moduledata`.
 ///
 /// Invariantes del runtime de Go:
 ///   * `base + entryoff[0] == minpc`  (la primera funcion)

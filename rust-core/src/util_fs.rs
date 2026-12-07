@@ -3,9 +3,9 @@
 //! `walk_files` estaba triplicado (backup_full, backup_vault, call_recorder) con
 //! cuerpo byte a byte identico. Aqui vive la version canonica.
 //!
-//! `write_atomic` es la **unica** forma canonica de escribir un fichero de
+//! `write_atomic` is the **only** canonical way to write a file.
 //! estado: varios modulos lo tenian reimplementado (y `cert_vault` lo tenia
-//! bien, pero privado).  Escribir con `fs::write` **trunca** el destino: si
+//! good, but private).  Write with `fs::write` **truncates** the destination: yes
 //! the process dies halfway, the file is corrupted and the previous state
 //! se pierde sin dejar rastro.
 
@@ -40,14 +40,14 @@ pub fn nonce() -> String {
 
 /// Escribe `data` en `path` de forma **atomica**.
 ///
-/// * se escribe en `<path>.tmp-<pid>` (nunca en el destino final).  El
+/// * is written to `<path>.tmp-<pid>` (never to the final destination).  He
 /// suffix with the PID prevents two processes (the daemon and the CLI) from stepping on each other
 /// the same storm;
 /// * el temporal se crea **con el modo pedido** (`0600` para secretos): no
 /// it exists not even for a moment with the default umask mode;
-/// * `fsync` antes de renombrar (el contenido está en disco antes de ser
+/// * `fsync` before renaming (content is on disk before being
 /// visible under your final name);
-/// * `rename` ⇒ el destino final aparece **completo o no aparece nunca**.
+/// * `rename` ⇒ the final destination appears **complete or never appears**.
 ///
 /// `mode` se ignora en plataformas que no son Unix.
 pub fn write_atomic(path: &Path, data: &[u8], mode: u32) -> Result<(), String> {
@@ -64,7 +64,7 @@ pub fn write_atomic(path: &Path, data: &[u8], mode: u32) -> Result<(), String> {
     {
         let mut f =
             crear_con_modo(&tmp, mode).map_err(|e| format!("crear {}: {}", tmp.display(), e))?;
-        // Por si el temporal ya existía de una ejecución anterior: `mode` en
+        // In case the temporary one already existed from a previous execution: `mode` in
         // `OpenOptions` sólo se aplica al CREAR el fichero.
         set_mode(&tmp, mode);
         if let Err(e) = f.write_all(data).and_then(|_| f.sync_all()) {

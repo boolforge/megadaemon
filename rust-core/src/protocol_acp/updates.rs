@@ -1,7 +1,7 @@
 //! **Dispatch de `session/update`** (la notificación ACP v1).
 //!
 //! MEASURED (2026-11-28, `docs/DECISION_ACP.md` §3.2): el TIPO `SessionUpdate`
-//! estaba en el esquema canónico vendorizado (`crate::acp_schema`), pero el
+//! was in the vendorized canonical schema (`crate::acp_schema`), but the
 //! **dispatch** (issue updates to the client) was NOT wired:
 //! The agent did his job and the ACP client didn't know anything
 //! until the end of the shift.
@@ -10,16 +10,16 @@
 //!
 //! * [`params`] / [`notificacion`] / [`enmarcar`]: la notificación
 //!   canónica `{"method":"session/update","params":{"sessionId":…,
-//!   "update":…}}` y su línea NDJSON lista para el cable.  El **framing**
+//! "update":…}}` and your NDJSON line ready for the wire.  The **framing**
 //! It is provided by the transport (one line per message): it is not duplicated.
 //! * Los constructores ([`texto_usuario`], [`texto_agente`],
 //!   [`pensamiento`], [`tool_call`], [`tool_call_update`]): los 7
-//!   `SessionUpdate` del esquema, con los `ContentBlock` ya construidos.
+//! `SessionUpdate` of the schema, with the `ContentBlock` already built.
 //! * [`registrar`]: el update entra en el **historial** de la sesión, que
-//!   es lo que `session/load` devuelve ⇒ el cliente que carga una sesión
+//! is what `session/load` returns ⇒ the client loading a session
 //! Also see what happened to her.
 //!
-//! Puro salvo el registro de sesiones (que es un `Mutex` global medido:
+//! Pure except the session log (which is a measured global `Mutex`:
 //! el daemon es un proceso largo y `session/cancel` o `session/resume`
 //! son llamadas sueltas).
 
@@ -42,7 +42,7 @@ pub fn metodo() -> String {
     crate::effective_config::string_de("protocolos.acp_metodo_update", METODO)
 }
 
-/// Los `params` de la notificación: `{sessionId, update}`.
+/// The `params` of the notification: `{sessionId, update}`.
 ///
 /// MEASURED (ACP v1 canonical schema): the notification carries the id of the
 /// session and update; the update is an object with its discriminant
@@ -51,7 +51,7 @@ pub fn params(session_id: &str, update: &SessionUpdate) -> Value {
     json!({ "sessionId": session_id, "update": update })
 }
 
-/// La notificación JSON-RPC (sin `id`: es una notificación).
+/// The JSON-RPC notification (without `id`: it is a notification).
 pub fn notificacion(session_id: &str, update: &SessionUpdate) -> Value {
     let m = transport::notificacion(&metodo(), Some(params(session_id, update)));
     serde_json::to_value(&m).unwrap_or(Value::Null)
@@ -100,13 +100,13 @@ pub fn tool_call_update(u: ToolCallUpdate) -> SessionUpdate {
 /// Issues an update: puts it in the session history and returns the
 /// NDJSON line for the cable.
 ///
-/// MEASURED (2026-11-28): el historial de la sesión es lo que `session/load`
+/// MEASURED (2026-11-28): session history is what `session/load`
 /// returns; if the update is not saved, the client that reloads the session
 /// loses turn progress.
 ///
 /// **OJO**: el registro es un `Mutex` **global** y NO es reentrante ⇒ esta
 /// función NO se puede llamar desde dentro de `sesion::con_global` (el
-/// `Mutex` se bloquearía a sí mismo).  Quien ya tenga el registro cogido
+/// `Mutex` would block itself).  Who already has the registration
 /// usa `Registro::registrar_update` directamente.
 pub fn registrar(session_id: &str, update: &SessionUpdate) -> Result<String, String> {
     let v = params(session_id, update);

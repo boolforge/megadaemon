@@ -13,7 +13,7 @@
 //!   * `push`    — sube un fichero al dispositivo (protocolo SYNC).
 //!   * `pull`    — baja un fichero del dispositivo (protocolo SYNC).
 //!
-//! La clave de host **nunca** sale del disco: sólo se firma el token `AUTH`
+//! The host key **never** leaves disk: only the `AUTH` token is signed
 //! in memory and the state that is published does not contain cryptographic material.
 
 use serde_json::{json, Value};
@@ -73,7 +73,7 @@ pub fn tool_definitions() -> Value {
     ])
 }
 
-/// Punto de entrada de la herramienta.  `None` si el nombre no es el suyo.
+/// Tool entry point.  `None` if the name is not yours.
 pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     if name != "adb" {
         return None;
@@ -172,7 +172,7 @@ fn shell(
     }))
 }
 
-/// `devices`: dispositivos del servidor ADB local (5037).
+/// `devices`: local ADB server devices (5037).
 fn devices(timeout: Duration) -> Result<Value, String> {
     let devs = adb_client::AdbServer::new("127.0.0.1:5037", timeout)
         .devices()

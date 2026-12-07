@@ -170,7 +170,7 @@ pub struct VaultEntry {
 ///
 /// Estructura: `grabaciones/<AAAAMMDD>/<nombre>.m4a` + `grabaciones/<AAAAMMDD>/<nombre>.txt`
 /// (the transcript if it exists). **The pack is encrypted** with AES-256-GCM
-/// (`backup_vault::seal_dir_streaming`), así que el contenido sale del móvil
+/// (`backup_vault::seal_dir_streaming`), so the content leaves the mobile
 /// sólo cifrado.
 pub fn vault_pack(recordings: &[RecordingMeta]) -> Vec<VaultEntry> {
     let mut out = Vec::new();

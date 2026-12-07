@@ -10,7 +10,7 @@
 //!     (1M de contexto, multimodal, `reasoning_effort` ajustable) y
 //!     `MiniMax-M3`.
 //!   * `gh_cli` / GitHub Models → servicio RETIRADO el 30-jul-2026.  El
-//!     `gh auth token` sigue funcionando, pero ya no hay modelo detrás.
+//! `gh auth token` still works, but there is no longer a model behind it.
 //!   * Pollinations, Groq, Cerebras, Google AI Studio, Mistral, OpenRouter:
 //! existed, but the daemon's default catalog only contained TWO
 //! inputs (local-seere + pollinations), so the UI showed a
@@ -20,7 +20,7 @@
 //!   * GitHub Models: RETIRADO (30-jul-2026).
 //!   * MiniMax M2.5/M2.7: RETIRADOS (18-nov-2026).
 //!   * Cerebras: ya no hay plan gratuito permanente ($5 de crédito, con
-//!     tarjeta).  Se marca `free_signup_url` pero NO se ofrece como "free".
+//! card).  `free_signup_url` is marked but NOT offered as "free".
 //!   * Hugging Face Inference:Credits gratuitOS eliminados (15-oct-2026).
 //! * Groq: the free plan NO longer includes Llama; gpt-oss and Qwen remain.
 //!   * VIVOS con plan gratuito: Google AI Studio, Groq, OpenRouter `:free`,
@@ -77,7 +77,7 @@ macro_rules! prov {
 
 /// Catálogo por defecto de MegaDaemon v13.1.
 ///
-/// El orden importa: `execute_chat` construye la cascada de candidatos en el
+/// Order matters: `execute_chat` builds the cascade of candidates in the
 /// order of the vault (the first is the one requested).  That is why the supplier
 /// default is LOCAL (offline, free, no network latency) and cloud
 /// entra como failover.

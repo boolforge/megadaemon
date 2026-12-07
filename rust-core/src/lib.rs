@@ -13,13 +13,13 @@
 //
 // * `#![deny(unsafe_op_in_unsafe_fn)]`: dentro de un `unsafe fn` hay que
 //   escribir el `unsafe { ... }` EXPLÍCITO.  MEASURED (2026-11-30): el crate
-//   compila con este `deny` porque los dos únicos `unsafe fn` que quedan
+// compiles with this `deny` because the only two `unsafe fn` left
 //   (`signing.rs`: `load_symbol`, de la pista "Firma Rust") lo desactivan en
-//   su propio fichero con un `#![allow(unsafe_op_in_unsafe_fn)]` ⇒ la deuda
+// your own file with a `#![allow(unsafe_op_in_unsafe_fn)]` ⇒ the debt
 // It remains VISIBLE and BOUNDED, and the ratchet can only lower it.
 // * `#![warn(missing_docs)]`: todo lo público documentado.  El CI **no** rompe
 //   con los avisos (`build.yml`: `cargo clippy ... || echo "::warning::"`),
-//   así que se puede activar ya; sube a `deny` cuando el contador llegue a 0.
+// so it can be activated now; raises to `deny` when the counter reaches 0.
 #![deny(unsafe_op_in_unsafe_fn)]
 #![warn(missing_docs)]
 //

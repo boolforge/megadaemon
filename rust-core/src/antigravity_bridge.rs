@@ -1,4 +1,4 @@
-//! Puente de la flota contra la **IDE agéntica Antigravity** (`com.agy`) del móvil.
+//! Fleet bridge against mobile's **Antigravity Agentic IDE** (`com.agy`).
 //!
 //! WHAT IS THIS MODULE
 //! ------------------
@@ -14,7 +14,7 @@
 //! x-codeium-csrf-token: <csrfToken del __APP_CONFIG__ del SPA>
 //! ```
 //!
-//! El token sale de `GET /` (la SPA sirve `window.__APP_CONFIG__ = {...}`) y
+//! The token exits `GET /` (the SPA serves `window.__APP_CONFIG__ = {...}`) and
 //! **it is never** written in the repo, in the log or in the chat: it is only
 //! publica su `sha16` (identificador, no reversible).
 //!
@@ -31,7 +31,7 @@
 //! | sin cabecera | **401** `{"code":"unauthenticated","message":"unauthenticated: missing CSRF token"}` |
 //! | `x-codeium-csrf-token: <csrf del SPA>` | **200** + JSON del método |
 //!
-//! La sesión de Google **sí** existe y es otra cosa: `GetAuthStatus` → **200**
+//! The Google session **does** exist and is something else: `GetAuthStatus` → **200**
 //! `{"authResult":{"hasValidAuth":true,…}}`, y el token OAuth vive en
 //! `/data/user/0/com.agy/files/.gemini/jetski-standalone-oauth-token`
 //! (1740 B, sha16 `1028cbc50fe6b8db`). Ese token **no** es lo que abre la API
@@ -44,7 +44,7 @@
 //!   `defaultAgentModelId=gemini-4-neon-high`.
 //! * `GetCascadeModelConfigData {}` → **200** con `clientModelConfigs`.
 //! * `GetUserSettings {}` → **501** `unimplemented` (no existe en este build).
-//! * `SetUserSettings {}` → **501** `unimplemented` (no se puede escribir el
+//! * `SetUserSettings {}` → **501** `unimplemented` (cannot write the
 //!   catálogo por RPC).
 //! * `SearchConversations {"query":"README","limit":3}` → **200** con
 //!   `{"results":[{"cascadeId":…,"title":…,"workspaceName":…,"snippet":…}]}`.
@@ -88,9 +88,9 @@ pub const SERVICE: &str = "exa.language_server_pb.LanguageServerService";
 pub const CSRF_HEADER: &str = "x-codeium-csrf-token";
 /// Versión del protocolo Connect.
 pub const CONNECT_VERSION: &str = "1";
-/// Ruta del SPA que lleva el `__APP_CONFIG__` con el CSRF.
+/// SPA path that carries the `__APP_CONFIG__` with the CSRF.
 pub const SPA_PATH: &str = "/";
-/// `source` de `StartCascade` para una cascada launched por el cliente.
+/// `source` from `StartCascade` for a cascade launched by the client.
 pub const SOURCE_CASCADE_CLIENT: &str = "CORTEX_TRAJECTORY_SOURCE_CASCADE_CLIENT";
 /// `trajectory_type` de `StartCascade` para una conversación de usuario.
 pub const TRAJECTORY_USER_MAINLINE: &str = "CORTEX_TRAJECTORY_TYPE_USER_MAINLINE";
@@ -1276,7 +1276,7 @@ mod tests {
         assert_eq!(conversation_summaries_from(&s).len(), 1);
         // Vacio: ninguna conversacion.
         assert!(conversation_summaries_from(&json!({})).is_empty());
-        // MEASURED (peer `cc584b2`, 2026-11-23): el servidor tambien
+        // MEASURED (peer `cc584b2`, 2026-11-23): the server too
         // envuelve la respuesta en {"response":{…}} => hay que
         // desenvolver `response` antes de mirar `trajectorySummaries`.
         let envuelto = json!({"response": v});

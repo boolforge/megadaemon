@@ -14,8 +14,8 @@
 # 2) I started the daemon in port **9090** as if it were the cockpit.
 #      El cockpit real escucha en **3000** y el gateway en 9090 ⇒ el
 #      script arrancaba un daemon mal configurado.
-#   3) Sólo sabía hablar con el móvil por el cliente `adb` de Google ⇒
-#      si ADB resetea (proxy del sandbox, `adbd` colgado), el script se
+# 3) I only knew how to talk to the mobile phone through the Google `adb` client ⇒
+# if ADB resets (sandbox proxy, `adbd` hung), the script is
 # I was left waiting without doing ANYTHING.  With the tunnel down neither
 #      había salida.
 #
@@ -187,7 +187,7 @@ reparar_entorno() {
 arrancar_daemon() {
   log "arrancando el daemon (cockpit $COCKPIT_PORT, gateway $GATEWAY_PORT) ..."
   as_root "pkill -9 -x megadaemon-core 2>/dev/null; sleep 1"
-  # La forma que SOBREVIVE en Android (medido): `cd dir && nohup sh -c ... &`
+  # The way that SURVIVES on Android (measured): `cd dir && nohup sh -c ... &`
   as_root "cd $PREFIX && nohup sh -c '$BIN cockpit $COCKPIT_PORT >> $PREFIX/megadaemon.log 2>&1' >/dev/null 2>&1 &"
   local i
   for i in $(seq 1 20); do

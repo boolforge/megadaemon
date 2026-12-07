@@ -5,7 +5,7 @@
 //! * **relay** publishes the A record of DuckDNS and verifies the channel by the
 //!   dominio estable;
 //! * **connector** talks MCP (JSON-RPC) to the mobile instance;
-//! * la **recuperación** verifica el A record por DoH y `/health` por el
+//! * **recovery** checks the A record for DoH and `/health` for the
 //!   dominio.
 //!
 //! In the sandbox the output network is filtered ⇒ all of this has to be able
@@ -83,9 +83,9 @@ pub trait Web {
 
     /// Resolves a hostname to an IP (whichever exists first).
     ///
-    /// MEASURED: el guion `relay-pc.sh` usaba `getent hosts`; aquí es la
+    /// MEASURED: `relay-pc.sh` script used `getent hosts`; here is the
     /// native resolution of the standard library (same result, without
-    /// depender de `getent`, que no está en todos los sistemas).
+    /// depend on `getent`, which is not on all systems).
     fn resolver(&mut self, host: &str) -> Option<String> {
         use std::net::ToSocketAddrs;
         match (host, 0u16).to_socket_addrs() {
@@ -96,10 +96,10 @@ pub trait Web {
 }
 
 // ========================================================================= //
-// Implementación real: `ureq` (el mismo que usa el resto del crate)
+// Actual implementation: `ureq` (the same one used by the rest of the crate)
 // ========================================================================= //
 
-/// Cliente HTTP real (TLS con `rustls`, como el resto del crate).
+/// Real HTTP client (TLS with `rustls`, like the rest of the crate).
 pub struct WebUreq {
     timeout_s: u64,
 }

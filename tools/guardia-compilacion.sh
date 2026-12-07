@@ -3,9 +3,9 @@
 #
 # WHY IT EXISTS (measured on 2026-11-23, 3 OOM in the sandbox):
 # The working sandbox has ~3 GB of RAM.  The LINK of the crate (or
-#   los tests) se come >1,5 GB.  Con varios actores compilando a la vez, sus
-#   `rustc` (2,8 GB cada uno medido) provocan OOM: matan a los workers de
-#   Ghidra (que estaban decompilando el 100 % del binario Go de Antigravity:
+# the tests) eats >1.5 GB.  With several actors compiling at once, their
+# `rustc` (2.8 GB each measured) cause OOM: kill workers
+# Ghidra (who were decompiling 100% of Antigravity's Go binary:
 #   61.896 funciones) y al propio build.  MEASURED: 3 eventos de OOM en
 #   `dmesg`, todos matando un `rustc`.
 #
@@ -46,7 +46,7 @@ otros_actores() {
     #   1) el shell que invoca `tools/build.sh cargo test ...` tiene "cargo
     #      test" en su linea de comandos => se contaba como un actor MAS;
     # 2) ZOMBIES (Z state) have no RAM or CPU (they already died, almost
-    #      siempre por el OOM) pero seguian contando => 15 `cargo` defunct
+    # always by OOM) but they kept counting => 15 `cargo` defunct
     # they blocked the compilation forever;
     # 3) the guardian himself appeared in his own account.
     # Excluded here: zombies, lines with "build.sh" or

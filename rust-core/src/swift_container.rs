@@ -3,7 +3,7 @@
 //!
 //! # Layout MEASURED (no supuesto)
 //!
-//! El layout se midió sobre un **`.dat` real** de 944 B descargado de la
+//! The layout was measured on a real **`.dat`** of 944 B downloaded from the
 //! carpeta pública de Swift Backup en Google Drive
 //! (`com.letsappbuilder.dat`, `id-20261120-043914-ES`):
 //!
@@ -22,7 +22,7 @@
 //! # What is NOT done here
 //!
 //! * **It is not decrypted blindly**: without the correct passphrase the key-check
-//!   **no** puede cuadrar y el lector lo dice (`ok: false` + motivo), en vez
+//! **can't** fit and the reader says so (`ok: false` + reason), instead
 //!   de devolver basura.
 //! * **No se imprime la passphrase** ni la clave derivada: la passphrase se
 //! reads from the environment or from a file 0600 **outside the repo**.
@@ -69,7 +69,7 @@ pub struct Cabecera {
     pub encryption_method_id: u8,
     /// `campo4`: 1 ⇒ el payload va cifrado.
     pub encryption: u8,
-    /// `chunkSize`: tamaño del trozo del AEAD (1048576 = 1 MiB).
+    /// `chunkSize`: AEAD chunk size (1048576 = 1 MiB).
     pub payload_chunk_size: u32,
     /// `argon2MemoryKib`: memoria del KDF (16384).
     pub argon2_memory_kib: u32,
@@ -85,7 +85,7 @@ pub struct Cabecera {
 
 /// Lee la cabecera `SBA1`.
 ///
-/// Se apoya en [`swift_archive`] (la **fuente de verdad** del formato en el
+/// It relies on [`swift_archive`] (the **source of truth** of the format in the
 /// repo): if the repo parser and this module do not match, the repo
 /// It lies and it has to be fixed there, not here.
 pub fn leer_cabecera(bytes: &[u8]) -> Result<Cabecera, String> {
@@ -139,7 +139,7 @@ pub struct Entrada {
 pub struct Metadatos {
     /// El JSON de metadatos.
     pub json: Value,
-    /// Offset de la sección `SAI1` en el fichero.
+    /// Offset of the `SAI1` section in the file.
     pub offset: u64,
 }
 
@@ -148,7 +148,7 @@ pub struct Metadatos {
 pub struct Pie {
     /// Footer header size (32 in measured files).
     pub header_size: u32,
-    /// Offset de la sección `SAI1` (el pie apunta al SAI1 real).
+    /// Offset of the `SAI1` section (the foot points to the actual UPS1).
     pub offset_sai: u64,
 }
 
@@ -252,7 +252,7 @@ fn markers(bytes: &[u8], magic: &[u8; 4]) -> Vec<usize> {
 
 /// Lee una entrada `SAE1` que empieza en `pos`.
 ///
-/// Layout **medido** sobre el `.dat` real (`com.letsappbuilder.dat`, 944 B),
+/// Layout **measured** over the actual `.dat` (`com.letsappbuilder.dat`, 944 B),
 /// sección `SAE1` en el offset 144:
 ///
 /// ```text
@@ -269,7 +269,7 @@ fn markers(bytes: &[u8], magic: &[u8; 4]) -> Vec<usize> {
 ///
 /// MEASURED 2026-11-23 (test `el_contenedor_real_tiene_sae1_sai1_y_saf1`): el
 /// `headerSize` de `SAE1` es un **u16 BE en +4**, igual que en `SAI1` y
-/// `SAF1`.  Leerlo como u32 BE daba `0x00180000` (1638400) => la entrada se
+/// `SAF1`.  Reading it as u32 BE gave `0x00180000` (1638400) => the entry was
 /// descartaba => **TODO contenedor real salía con 0 entradas** (el aviso
 /// "the container has no entries (SAE1)").  The length of the name is
 /// en **+12** (no en +10).  Si el nombre no cuadra (bytes no imprimibles,
@@ -279,7 +279,7 @@ fn leer_entrada(bytes: &[u8], pos: usize) -> Result<Entrada, String> {
     if pos + 8 > bytes.len() {
         return Err("la cabecera de la entrada se sale del fichero".to_string());
     }
-    // `headerSize`: **u16 BE en +4** (lo medido).  Se acepta también el u32 BE
+    // `headerSize`: **u16 BE at +4** (as measured).  The u32 BE is also accepted
     // in case another variant of the format appears.
     let header16 = u16::from_be_bytes([bytes[pos + 4], bytes[pos + 5]]) as u32;
     let header32 = u32::from_be_bytes([
@@ -693,7 +693,7 @@ pub fn round_trip(bytes: &[u8], passphrase: &str) -> Result<RoundTrip, String> {
 ///
 /// Fuentes (en este orden):
 /// 1. la variable de entorno `SWIFT_BACKUP_PASSPHRASE`;
-/// 2. el fichero `SWIFT_BACKUP_PASSPHRASE_FILE` (debe estar **fuera** del
+/// 2. the file `SWIFT_BACKUP_PASSPHRASE_FILE` (it must be **outside** the
 ///    repo y con permisos 0600).
 pub fn leer_passphrase() -> Result<String, String> {
     if let Ok(p) = std::env::var("SWIFT_BACKUP_PASSPHRASE") {

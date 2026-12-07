@@ -114,7 +114,7 @@ def construir_mapa(protos, go_funcs_tsv, raiz="google3"):
         if pkg:
             salida[proto] = ruta_importacion(pb_go, pkg)
         else:
-            # sin medida: se deriva del propio nombre del .proto
+            # unmeasured: derived from the name of the .proto itself
             directorio = os.path.dirname(rel)
             base = os.path.basename(rel)
             if directorio:

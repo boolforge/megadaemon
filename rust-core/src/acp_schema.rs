@@ -3,7 +3,7 @@
 //! # Why vendorized and not as a dependency
 //!
 //! El esquema canónico de ACP vive en el crate `agent-client-protocol-schema`
-//! (Apache-2.0) del repo `agentclientprotocol/agent-client-protocol`. Medido el
+//! (Apache-2.0) from the `agentclientprotocol/agent-client-protocol` repo. Measured the
 //! 2026-11-27:
 //!
 //! | dato | valor |
@@ -17,7 +17,7 @@
 //! Bringing it in as a dependency would break build jobs if the registry didn't do it.
 //! serves, and would force the adoption of **edition 2024**. That's why it is sold here
 //! the subset of the schema that MegaDaemon needs, reimplemented on
-//! `serde` (que el crate ya tenía) y **sin ninguna dependencia nueva**.
+//! `serde` (which the crate already had) and **without any new dependencies**.
 //!
 //! # Fidelidad al upstream
 //!
@@ -31,7 +31,7 @@
 //!
 //! * Las variantes `unstable_*` (`PromptSuggestionsUpdate`, `CursorUpdate`, …)
 //!   y las capacidades nuevas (`session.notices`, `session.compaction`,
-//!   `subagents`): el crate las marca como no estables y el registro oficial
+//! `subagents`): the crate marks them as unstable and the official registry
 //! **does not test them**.
 //! * `elicitation`, `plan`, `proxy`, `mcp` completos: 3.000-7.000 líneas que
 //! MegaDaemon still doesn't speak; They are added when the transport uses them.
@@ -41,7 +41,7 @@
 //! The code for this module is an adaptation of
 //! `agent-client-protocol-schema` 1.22.0, **Apache-2.0**; la atribución
 //! completa está en `docs/ACP_VENDOR_LICENSE.md` y `docs/ACP_VENDOR.md`.
-//! Los avisos de licencia originales van en `docs/ACP_VENDOR_LICENSE.md`.
+//! The original license notices go in `docs/ACP_VENDOR_LICENSE.md`.
 
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
@@ -56,13 +56,13 @@ pub const VERSION_PROTOCOLO: u16 = 1;
 /// Version of the upstream crate from which this module was derived.
 pub const ESQUEMA_CANONICO: &str = "1.22.0";
 
-/// sha256 del `.crate` upstream (medido el 2026-11-27).
+/// sha256 from upstream `.crate` (measured 2026-11-27).
 pub const ESQUEMA_CANONICO_SHA256: &str =
     "650e76dae0c8d3e772acb35184e6dd4defa0e15e130c96bf4c4586597f1f2d91";
 
 /// Metadatos libres (`_meta`), que ACP reserva para extensiones.
 ///
-/// Se usa `BTreeMap` y no `HashMap` para que la serialización sea
+/// `BTreeMap` is used and not `HashMap` so that serialization is
 /// **deterministic**: the same state always produces the same JSON.
 pub type Meta = BTreeMap<String, Value>;
 
@@ -572,10 +572,10 @@ pub struct ClientCapabilities {
     /// Capacidades de prompt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt_capabilities: Option<PromptCapabilities>,
-    /// Si el cliente soporta `session/load`.
+    /// Whether the client supports `session/load`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub load_session: Option<bool>,
-    /// Si el cliente soporta `session/list`.
+    /// Whether the client supports `session/list`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub list_sessions: Option<bool>,
 }

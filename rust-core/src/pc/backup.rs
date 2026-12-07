@@ -6,9 +6,9 @@
 //! of GB ⇒ **there cannot be an intermediate local copy**.  The script:
 //!
 //! 1. It calculated the SHA-256 of each file (and each chunk) by reading it.
-//! 2. Pipeaba el rango directamente a `curl` (sesión reanudable de Drive).
+//! 2. Piped the range directly to `curl` (resumable Drive session).
 //! 3. It never wrote the data to disk: only the *manifest*.
-//! 4. Con `--verify` releía cada trozo desde Drive y comparaba el SHA-256.
+//! 4. With `--verify` I reread each chunk from Drive and compared the SHA-256.
 //!
 //! Aquí
 //! ----
@@ -609,7 +609,7 @@ mod tests {
         let dir = arena();
         let ficheros = recoger_ficheros(&[dir.join("a.txt")]);
         let m = generar_manifiesto(&ficheros, 10).expect("manifiesto");
-        // El destino devuelve el mismo contenido => todo cuadra.
+        // The destination returns the same content => everything fits.
         let mut w = WebFalso::nuevo().responde(
             "https://www.googleapis.com/drive/v3/files",
             206,

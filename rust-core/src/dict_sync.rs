@@ -19,10 +19,10 @@
 //!
 //! # Medido / no medido
 //!
-//! * El esquema del content provider (`word`, `shortcut`, `timestamp`) es el
+//! * The content provider scheme (`word`, `shortcut`, `timestamp`) is the
 //! AOSP standard; the parser is **tolerant** (it does not fail if the mobile
 //! returns different columns) and the exact command to measure it in the
-//!   móvil está en `docs/DICCIONARIOS.md`.
+//! mobile is in `docs/DICCIONARIOS.md`.
 //! *The application of the concealer on real text depends on how the
 //! keyboard deliver the text: here it is offered as **API** and as CLI, not
 //! as a hook to the keyboard (that requires its own IME or accessibility).
@@ -34,11 +34,11 @@ use std::collections::{BTreeMap, BTreeSet};
 pub struct Entrada {
     /// La palabra aprendida.
     pub palabra: String,
-    /// Atajos associated (el usuario puede tener "qeu" -> "que").
+    /// Associated shortcuts (user can have "qeu" -> "que").
     pub atajos: Vec<String>,
     /// Epoch of the last modification.
     pub ts: u64,
-    /// De dónde viene: "teclado", "sincronizado:<nodo>", "importado:<fichero>".
+    /// Where it comes from: "keyboard", "synchronized:<node>", "imported:<file>".
     pub origen: String,
 }
 
@@ -90,7 +90,7 @@ fn extract_fields(row: &str, keys: &[&str]) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     for (i, (abs, key)) in posiciones.iter().enumerate() {
         let fin = posiciones.get(i + 1).map(|(p, _)| *p).unwrap_or(row.len());
-        // `content query` separa con ", " => el valor arrastra la coma.
+        // `content query` separates with ", " => the value drags the comma.
         let mut valor = row[abs + key.len() + 1..fin].trim().to_string();
         while valor.ends_with(',') {
             valor.pop();
@@ -184,7 +184,7 @@ pub fn parse_user_dictionary(stdout: &str) -> Vec<Entrada> {
 
 /// Fusiona dos conjuntos de entradas de forma **idempotente**.
 ///
-/// Clave: la palabra (normalizada).  Gana la entrada con el `ts` mayor; si
+/// Key: the word (normalized).  The entry with the highest `ts` wins; Yeah
 /// tie, the entrant wins (so that synchronization propagates).  The
 /// atajos se unen (conjunto ordenado, sin duplicados).
 pub fn merge(existentes: &[Entrada], entrantes: &[Entrada]) -> Vec<Entrada> {
@@ -308,7 +308,7 @@ pub fn verificar(ndjson: &str, m: &Manifiesto) -> Result<(), String> {
     Ok(())
 }
 
-/// SHA-256 (hex).  El repo ya tiene `sha2`; se usa para no duplicar.
+/// SHA-256 (hex).  The repo already has `sha2`; It is used to avoid duplication.
 pub fn sha256_hex(data: &[u8]) -> String {
     use sha2::{Digest, Sha256};
     let mut h = Sha256::new();
@@ -552,7 +552,7 @@ pub fn sugerir(texto: &str, diccionario: &[String]) -> Vec<Sugerencia> {
             continue;
         }
         if dict_norm.contains(&n) {
-            continue; // ya está en el diccionario: no se toca
+            continue; // It is already in the dictionary: it is not touched
         }
         let mut mejor: Option<Sugerencia> = None;
         for d in &dict_norm {

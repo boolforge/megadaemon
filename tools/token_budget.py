@@ -44,8 +44,8 @@ MODELS: Dict[str, Dict[str, str]] = {
         "file": "smollm2-360m.json",
         "family": "llama3",
     },
-    # La familia Qwen2.5 comparte tokenizador con 0.5B (mismo vocab) — se
-    # reusa el fichero cacheado, pero se declara explícito para el informe.
+    # The Qwen2.5 family shares a tokenizer with 0.5B (same word) — it
+    # Reuses the cached file, but declares it explicit for the report.
     "qwen2.5-1.5b": {
         "url": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct/resolve/main/tokenizer.json",
         "file": "qwen2.5-1.5b.json",
@@ -118,10 +118,10 @@ def render_chatml(messages: List[Dict[str, str]], add_generation_prompt: bool = 
 # --------------------------------------------------------------------------- #
 # Fallback: tokenizador real del runtime (llama-tokenize)
 # --------------------------------------------------------------------------- #
-# El paquete `tokenizers` de PyPI no siempre está disponible (mirror caído,
+# PyPI `tokenizers` package is not always available (mirror down,
 # red restringida).  Para ese caso se usa `llama-tokenize`, que ES el
-# tokenizador con el que el servidor de llama.cpp tokeniza de verdad — es
-# decir, más preciso que la aproximación con tokenizer.json de HF.
+# tokenizer with which the llama.cpp server actually tokenizes — is
+# i.e. more precise than HF's tokenizer.json approach.
 _RESEARCH_DIR = os.environ.get(
     "MEGADAEMON_RESEARCH_DIR",
     "/workspace/mavis-deep-research/20261118_203500_seere-tiny-llm-prompt",
@@ -283,9 +283,9 @@ def trace_cost(counter: "Counter", turns: int = 3, obs_chars: int = 480,
         for _ in range(turns):
             ctx += counter.count(out) + counter.count(obs)
         ctx += counter.count("R: uptime is 22 [SRC:1]")
-        # Sesión 1: todo el contexto se procesa.
-        # Sesión N: si el prefijo (system prompt) es idéntico al de la sesión
-        # anterior, llama.cpp reutiliza el KV cache y sólo procesa el sufijo
+        # Session 1: All context is processed.
+        # Session N: if the prefix (system prompt) is identical to that of the session
+        # above, llama.cpp reuses the KV cache and only processes the suffix
         # nuevo.  Si el prefijo cambia, se reprocesa TODO el contexto.
         suffix = ctx - sys_tokens
         return {"contexto_final": ctx,

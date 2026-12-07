@@ -11,7 +11,7 @@
 //!
 //! Everything it prints comes from reading files: it doesn't invent anything.  The
 //! secretos se muestran **redactados** y el gestor de grabaciones **no**
-//! graba: gestiona las que ya existen (nota legal en `lab_kit`).
+//! save: manages those that already exist (legal note in `lab_kit`).
 
 use std::process::ExitCode;
 

@@ -20,7 +20,7 @@
 //! usable without the linked set being copyleft, so this is a
 //! **reimplementation of the idea**, not a copy.
 //!
-//! Donde se usa en el daemon: `crate::mcp_ext` (las herramientas que el
+//! Where it is used in the daemon: `crate::mcp_ext` (the tools that the
 //! daemon anuncia) y `crate::tool_policy` (la decision por herramienta).
 //!
 //! Convenciones: nada de `panic` ni de `unwrap` fuera de los tests; la API
@@ -158,7 +158,7 @@ impl Registry {
 /// Lee la configuracion de servidores MCP en JSON.
 ///
 /// Formato aceptado: `{"mcpServers": {"nombre": {"command": ..., "args": [...],
-/// "env": {...}} | {"url": ..., "headers": {...}}}}`. Cada fallo dice **la ruta
+/// "env": {...}} | {"url": ..., "headers": {...}}}}`. Each failure tells **the route
 /// exacta** del problema.
 pub fn parse_mcp_servers(input: &str) -> Result<Vec<ServerSpec>, String> {
     let root: Value = serde_json::from_str(input).map_err(|e| {

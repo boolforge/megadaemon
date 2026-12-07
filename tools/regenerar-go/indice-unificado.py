@@ -73,9 +73,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     print("[indice] funciones en el pclntab: %d" % len(filas), flush=True)
 
     # 1) el indice se construye desde los FICHEROS REALES, no desde los
-    #    _index.tsv de cada shard: hay .c que existen pero no tienen fila en
-    #    el indice (p.ej. los que se copiaron a mano), y al revés.  El nombre
-    #    del .c es el simbolo saneado, y el simbolo -> direccion sale del
+    # _index.tsv of each shard: there are .c that exist but have no row in
+    # the index (e.g. those that were copied by hand), and vice versa.  The name
+    # of the .c is the sanitized symbol, and the symbol -> address comes out of the
     #    pclntab.
     def sanea(s: str) -> str:
         return "".join(c if (c.isalnum() or c in "._-") else "_" for c in s)
@@ -118,10 +118,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         continue
                     por_direccion[a] = (motor, shard, sym)
                     n_ok += 1
-        # (b) los ficheros .c: en los shards de r2 el nombre del fichero ES
-        #     el simbolo (un .c por funcion); en los de Ghidra el nombre es el
+        # (b) .c files: in r2 shards the file name ES
+        # the symbol (one .c per function); in Ghidra's the name is
         #     del FICHERO Go (un .c con muchas funciones) y no aporta nada
-        #     aqui, pero se cuentan para el resumen.
+        # here, but they are counted for the summary.
         for dp, _dn, fns in os.walk(base):
             for fn in fns:
                 if not fn.endswith(".c"):

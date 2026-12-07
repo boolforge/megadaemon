@@ -14,7 +14,7 @@
 //! ⇒ "The client enriches the model options with its native catalog."
 //! * `docs/RE_ACP.md:340` — §6.1, fila 14: `cognition.ai/groupedSessionConfigOptions`
 //!   ⇒ "Opciones de modelo agrupadas en `SessionConfigSelectGroup`".
-//! * `docs/RE_ACP_COMPARADO.md:305` — §5: Devin y los demás productos tienen
+//! * `docs/RE_ACP_COMPARADO.md:305` — §5: Devin and the other products have
 //!   extensiones propias (`cognition.ai/*`); `docs/RE_ACP_COMPARADO.md:358-362`
 //!   — §6.5: las extensiones van en `_meta` con prefijo de producto ⇒ las
 //!   **nuestras** van en el namespace `mdaemon`
@@ -30,7 +30,7 @@
 //!
 //! ## Where does the technical come from: the catalog BY MODEL of the repo
 //!
-//! `rust-core/src/model_catalog.rs` es el catálogo por modelo (patrón 5 de
+//! `rust-core/src/model_catalog.rs` is the catalog by model (pattern 5 of
 //! `docs/PATRONES_CLI_RUST_DEFINICION.md:165`, regla de `:198`: "los umbrales
 //! by model are read from the catalog, they are not hardcoded"): the **family** (the
 //! group), the **tools formatter** (the talking API) and the **threshold of
@@ -44,24 +44,24 @@
 //! 1. `protocol_acp::extensiones_propias()` ⇒ registrar
 //!    `model_options::extensiones()` con el namespace `mdaemon`.
 //! 2. `initialize` ⇒ anadir `model_options::initialize_meta(opciones)` en el
-//!    `_meta` (bajo la clave del namespace propio).
+//! `_meta` (under the key of the own namespace).
 //! 3. Options list exits vendor vault: root maps
 //!    cada entrada a [`DaemonProvider`] (id, nombre, vendor, endpoint, modelo,
 //!    habilitado) y llama a [`list_options`].
 
 // ---------------------------------------------------------------------------
-// Lints de este módulo (directiva del jefe: `unsafe` al MÍNIMO, quality al MÁXIMO)
+// Lints of this module (boss directive: `unsafe` at MINIMUM, quality at MAXIMUM)
 // ---------------------------------------------------------------------------
-// `forbid(unsafe_code)`: este módulo es **100 % seguro** por construcción
+// `forbid(unsafe_code)`: This module is **100% safe** by construction
 // (sólo datos y JSON: ni ficheros, ni sockets, ni `libc`).  Es `forbid` y no
-// `deny` a propósito: así ni una línea de `unsafe` puede entrar aquí sin
+// `deny` on purpose: so not a line of `unsafe` can enter here without
 // romper la compilación.
-// `warn(missing_docs)`: todo lo público está documentado; si mañana se añade
+// `warn(missing_docs)`: everything public is documented; if tomorrow it is added
 // something undocumented, the compiler warns.
 // `deny(clippy::unwrap_used)` / `deny(clippy::expect_used)` /
 // `deny(clippy::panic)`: en **producción** ni un `unwrap()`, ni un `expect()`,
 // ni un `panic!` — los errores son TIPADOS (`ModelOptionError`).  Los tests sí
-// los pueden usar (para afirmar), y lo dicen con un `allow` explícito.
+// They can use them (to affirm), and they say it with an explicit `allow`.
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 #![deny(clippy::unwrap_used)]
@@ -183,7 +183,7 @@ impl std::error::Error for ModelOptionError {}
 
 /// The daemon options: one per provider with model.
 ///
-/// * la **API que habla** sale de `model_catalog::tool_formatter` (el endpoint
+/// * the **API that speaks** exits from `model_catalog::tool_formatter` (the endpoint
 /// commands the name of the model);
 /// * el **grupo** sale de `model_catalog::familia` (los modelos se agrupan por
 ///   prefijo: `gemini-*`, `claude-*`…);
@@ -221,7 +221,7 @@ pub fn list_options(providers: &[DaemonProvider]) -> Vec<ModelOption> {
 /// Validates and parses the catalog proposed by the client.
 ///
 /// Acepta una lista de objetos (`[{"model": "…"}]`) o un objeto con la clave
-/// `models`.  Cada entrada **debe** traer `model` con texto no vacío; el
+/// `models`.  Each entry **must** return `model` with non-empty text; he
 /// rest is optional.  A repeated model is a **mistake**: the client wants
 /// say something and you are not saying it ⇒ you are told, instead of merging into
 /// silence (a poorly formed catalog is not "fixed" along the way).
@@ -293,7 +293,7 @@ pub fn parse_client_catalog(value: &Value) -> Result<Vec<ClientModel>, ModelOpti
 /// * if the model **is already** in the daemon's catalog ⇒ the **daemon wins**
 ///   en `api`, `group`, `threshold_chars` y `available` (son datos técnicos
 /// measured: the daemon is the one who knows what API it speaks and when it compacts); he
-///   **cliente gana** sólo en `label`, y sólo si aporta alguna (la etiqueta
+/// **client wins** only on `label`, and only if he contributes some (the label
 ///   es de quien la muestra);
 /// * if the model is **new** ⇒ it is added with the generic dialect of the
 ///   catálogo (`tool_formatter` sin endpoint) y el umbral del catálogo, con

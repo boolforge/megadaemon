@@ -16,13 +16,13 @@
 //! | Dos trozos **fuera de orden** en la misma sesión | **503** `the upload offset is 524288 byte(s), which exceeds already uploaded size of 0 byte(s)` |
 //! | Último trozo con total `*` (desconocido) | **308** para siempre: la sesión **nunca** finaliza |
 //! | Último trozo con total conocido (`bytes a-b/TOTAL`) | **200** + el recurso (`id`, `md5Checksum`, `size`) |
-//! | Estado de la sesión (`PUT` con `bytes */TOTAL`, cuerpo vacío) | **308** + cabecera `Range: bytes=0-N` ⇒ se puede **reanudar** |
+//! | Session state (`PUT` with `bytes */TOTAL`, empty body) | **308** + `Range: bytes=0-N` header ⇒ can be **resume** |
 //!
 //! Design Conclusion: **Drive requires sequential chunks per session**, so
 //! that parallelization **cannot** be "N pieces of the same session" but rather
 //! **N sesiones**: el flujo se parte en `N` tramos contiguos, cada uno con su
 //! own resumable session and its own object in Drive, uploaded at the same time.
-//! Un objeto `MANIFEST.json` ata los tramos: tamaño, SHA-256 global y
+//! A `MANIFEST.json` object binds the spans: size, global SHA-256 and
 //! SHA-256 de cada trozo.
 //!
 //! ## El embudo
@@ -152,7 +152,7 @@ pub type SinkResult = Result<(), String>;
 
 /// Destino de los trozos.
 ///
-/// La unidad de trabajo es el **tramo** (`stream`): cada tramo es una sesión
+/// The unit of work is the **section** (`stream`): each section is a session
 /// independiente (⇒ conexión independiente ⇒ subida en paralelo).
 pub trait ChunkSink: Send + Sync {
     /// Prepare a leg: you open your session and say how many bytes are going to go.
@@ -296,7 +296,7 @@ pub fn human_mib(bytes: u64) -> f64 {
     bytes as f64 / (1024.0 * 1024.0)
 }
 
-/// Imprime el progreso cada `interval` mientras el trabajo dure.
+/// Print progress every `interval` for as long as the job lasts.
 pub struct ProgressReporter {
     stop: Arc<AtomicBool>,
     handle: Option<std::thread::JoinHandle<()>>,
@@ -377,7 +377,7 @@ pub struct Pipeline {
 impl Pipeline {
     /// Crea la tubería.
     ///
-    /// * `total_bytes`: tamaño **total** del flujo (obligatorio: Drive no
+    /// * `total_bytes`: **total** size of the stream (required: Drive no
     /// ends a session with no known total, measured).
     /// * `chunk_bytes`: tamaño del trozo (múltiplo de 256 KiB).
     /// * `connections`: cuántos tramos en paralelo (2-4 pidió el usuario).
@@ -401,11 +401,11 @@ impl Pipeline {
         )
     }
 
-    /// Igual que [`Pipeline::new`], pero con la **granularidad** exigida
+    /// Same as [`Pipeline::new`], but with the required **granularity**
     /// parametrizable.
     ///
     /// MEASURED (2026-11-25): 256 KiB granularity is a REQUIREMENT
-    /// DRIVE, no del pipeline: un `FileSink` (local, para pruebas) no la
+    /// DRIVE, not the pipeline: a `FileSink` (local, for testing) does not
     /// needs.  Before it was fixed ⇒ the chunk hash test could not
     /// usar trozos de 4 bytes y quedaba rojo.
     #[allow(clippy::too_many_arguments)]
@@ -432,7 +432,7 @@ impl Pipeline {
         if n_chunks == 0 {
             return Err("el flujo está vacío: no hay nada que subir".to_string());
         }
-        // Reparto contiguo y **alineado a trozo**: el tramo `c` recibe los
+        // Contiguous distribution and **aligned to piece**: section `c` receives the
         // pieces [ini, end). Each section has its own size.
         let mut plan: Vec<(usize, u64, u64)> = Vec::new();
         let base = n_chunks / connections as u64;
@@ -555,7 +555,7 @@ impl Pipeline {
         Ok(sha)
     }
 
-    /// A qué conexión y con qué offset va el trozo `index`.
+    /// To which connection and with what offset does the `index` chunk go.
     fn locate(&self, index: u64) -> Result<(usize, u64), String> {
         for (c, ini, n) in &self.plan {
             if index >= *ini && index < *ini + *n {
@@ -637,7 +637,7 @@ pub fn stream_bytes(
 // Escritor que trocea
 // ---------------------------------------------------------------------------
 
-/// `Write` que acumula en trozos y los empuja a la tubería.
+/// `Write` which accumulates into chunks and pushes them into the pipe.
 ///
 /// This is what allows **upload while creating**: the producer writes the
 /// content (the TAR of the profile, or the blocks of a partition) and each time
@@ -784,7 +784,7 @@ impl ChunkSink for FileSink {
             .remove(&stream)
             .ok_or_else(|| format!("el tramo {stream} no está abierto"))?;
         // MEASURED (2026-11-25): when the section is closed it is DELETED from the map ⇒
-        // `finish()` ya no lo encuentra y reportaba 0 bytes.  Ahora el
+        // `finish()` no longer finds it and reported 0 bytes.  Now the
         // total is accumulated here, which is where what is written is known.
         {
             let mut t = self.totales.lock().map_err(|_| "estado envenenado")?;
@@ -807,7 +807,7 @@ impl ChunkSink for FileSink {
 
     fn finish(&self) -> Result<UploadSummary, String> {
         let h = self.hasher.lock().map_err(|_| "hash envenenado")?;
-        // MEASURED (2026-11-25): aquí devolvía `bytes: 0` y `chunks: 0`
+        // MEASURED (2026-11-25): here it returned `bytes: 0` and `chunks: 0`
         // FIJOS ⇒ cualquier subida local (el `FileSink` de pruebas y de los
         // respaldos a disco) reportaba 0 bytes y 0 trozos, aunque hubiera
         // written the data.  Now the REAL thing about each section is told.
@@ -965,7 +965,7 @@ impl DriveSink {
         }
     }
 
-    /// Agente HTTP con tiempos acotados (como el de `drive_native`).
+    /// HTTP agent with limited times (like `drive_native`).
     fn agent() -> ureq::Agent {
         let cfg = ureq::Agent::config_builder()
             .timeout_global(Some(Duration::from_secs(900)))

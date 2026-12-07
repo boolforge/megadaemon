@@ -51,14 +51,14 @@ import urllib.request
 ROOT = pathlib.Path("/workspace/antigravity")
 HARNESS = ROOT / "tools" / "agy_harness"
 OUTDIR = ROOT / "recon" / "testruns"
-# El ADC vive en un sitio PERSISTENTE y con permisos 0600. Los adjuntos de
-# /workspace/attachments/ son efímeros: si el ADC sólo está ahí, el primer día
+# The ADC lives on a PERSISTENT site and with 0600 permissions. The attachments of
+# /workspace/attachments/ are ephemeral: if the ADC is only there, the first day
 # sin adjuntos no se puede acuñar token.
 TOKEN_ADC = os.environ.get(
     "AGY_ADC", "/workspace/md-secrets/agy-auth/application_default_credentials.json")
 
-# Superficie medida el 2026-11-26 conduciendo el LS real contra el servidor
-# local. Se usa como expectativa: si el LS llama a algo nuevo, la suite lo
+# Surface measured on 2026-11-26 driving the real LS against the server
+# local. It is used as an expectation: if the LS calls something new, the suite will
 # detecta y lo reporta en vez de fallar en silencio.
 EXPECTED_RPCS = [
     "v1internal:loadCodeAssist",
@@ -72,10 +72,10 @@ EXPECTED_UA = "antigravity/hub/2.4.1"
 class Result:
     def __init__(self, name, ok, detail="", evidence="", skipped=False):
         self.name, self.ok, self.detail, self.evidence = name, ok, detail, evidence
-        # `skipped` = la prueba NO se puede ejecutar por el entorno (p.ej. no
-        # hay credencial), no por un defecto del codigo.  Un "skip" NO es un
+        # `skipped` = the test CANNOT be run by the environment (e.g. not
+        # there is a credential), not because of a defect in the code.  A "skip" is NOT a
         # fallo: se cuenta aparte para que un 7/16 por credencial revocada no
-        # se lea como "el codigo esta roto".
+        # read as "the code is broken".
         self.skipped = skipped
 
     def as_dict(self):
@@ -149,10 +149,10 @@ def test_local(results, token_file):
     rc, log, cap = run_ls(port, token_file, timeout=55)
     reqs, resps = read_capture(cap)
     rpcs = [r.get("rpc") for r in reqs]
-    # MEASURED: el LS NO emite ni una peticion si el token no es real (dice
-    # "You are not logged into Antigravity").  Sin credencial, las pruebas que
-    # dependen del trafico no se pueden ejecutar: se marcan como SKIP con el
-    # motivo, no como fallo del codigo.
+    # MEASURED: the LS does NOT issue a request if the token is not real (it says
+    # "You are not logged into Antigravity").  Without a credential, the evidence that
+    # They depend on traffic and cannot be executed: they are marked as SKIP with the
+    # reason, not as a code failure.
     sin_credencial = token_file is None and not reqs
     MOTOR = ("sin credencial: el LS no emite peticiones (token no real o "
              "refresh_token revocado: invalid_grant)")
@@ -214,7 +214,7 @@ def test_local(results, token_file):
         else "verificados=%d malformados=%s" % (checked, bad[:3]),
         "", skipped=sin_credencial and not reqs))
 
-    # El project de las llamadas siguientes lo toma de la respuesta del
+    # The project of the following calls is taken from the response of
     # servidor: cadena causal medible.
     proj = None
     for r in reqs:
@@ -272,7 +272,7 @@ def test_local(results, token_file):
                                MOTOR if sin_credencial else "columnas=%d" % len(cols),
                                ",".join(cols[:8]), skipped=sin_credencial))
 
-    # el LS sin token NO debe llamar a la API
+    # tokenless LS should NOT call the API
     port2 = free_port()
     rc2, log2, cap2 = run_ls(port2, None, timeout=40)
     reqs2, _ = read_capture(cap2)
@@ -311,7 +311,7 @@ def discover_surface(cap: pathlib.Path):
 
 
 # ----------------------------------------------------------------------
-# prueba LOCAL del forwarder (no toca Google en absoluto)
+# LOCAL test of the forwarder (does not touch Google at all)
 # ----------------------------------------------------------------------
 def test_forwarder(results):
     """Valida allowlist, cadencia, tope y registro del forwarder contra el
@@ -535,7 +535,7 @@ def main() -> int:
         shutil.rmtree(OUTDIR / "home", ignore_errors=True)
 
     # PASS / SKIP / FAIL no se solapan:
-    #   PASS = la prueba se ejecuto y salio bien (aunque su motivo sea de
+    # PASS = the test was run and went well (even if the reason is
     #          entorno, si se pudo ejecutar, se cuenta como PASS);
     #   SKIP = no se pudo ejecutar por el entorno (no es un defecto);
     #   FAIL = se ejecuto y salio mal (esto SI es un defecto).
@@ -558,7 +558,7 @@ def main() -> int:
          "total": len(results)},
         ensure_ascii=False, indent=1), encoding="utf-8")
     print("informe: %s" % a.json)
-    # Un SKIP no es un fallo: el codigo de salida 0 significa "nada roto".
+    # A SKIP is not a bug: exit code 0 means "nothing broken."
     return 0 if all(r.ok or r.skipped for r in results) else 1
 
 

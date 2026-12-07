@@ -11,10 +11,10 @@
 //! * The **OMC algorithm** (rotation + positional XOR + gzip) is now native:
 //!   `rom_migration::omc_encode_gzip` / `omc_decode_gzip`, y el parche
 //!   completo (leer → patchear → re-codificar → **re-decodificar y
-//!   verificar** → escribir el módulo → cuadrar el `contents.db`) ya es
+//! verify** → write the module → square the `contents.db`) it is already
 //!   `csc_patch::patch_con_xml`. Aquí sólo se **expone**.
 //! * `deploy/patch_csc_recording.sh` delegaba el parche en un
-//!   `patch_csc.py` (Python) ⇒ la lógica ya era de otro motor; aquí se
+//! `patch_csc.py` (Python) ⇒ the logic was already from another engine; here it is
 //! replaced by the Rust engine, which also **verifies when cold** that the
 //! value changed (a no-op module is impossible).
 //!
@@ -30,7 +30,7 @@
 #![warn(missing_docs)]
 
 // MEASURED (2026-11-30): faltaba el trait `Canal` en el ámbito: sin él,
-// `canal.get(...)` no resuelve (los métodos de trait necesitan el trait
+// `canal.get(...)` does not resolve (trait methods need the trait
 // importado).
 use crate::pc::{Canal, Salida};
 use std::path::{Path, PathBuf};
@@ -47,13 +47,13 @@ pub const FEATURE_RECORDING: &str = "CscFeature_VoiceCall_ConfigRecording";
 /// on an XML that did not contain the feature it was a NO-OP (same sha256).
 pub const VALOR_AVISO_LEGAL: &str = "RecordingAllowedByMenu,disclaimer_latin";
 
-/// Módulo Magisk (systemless) donde vive el `cscfeature.xml` parcheado.
+/// Magisk module (systemless) where the patched `cscfeature.xml` lives.
 pub const MODULO_CSC: &str = "/data/adb/modules/megadaemon_csc_recording";
 
-/// Qué va a hacer el parche (el `--apply` del script).
+/// What the patch is going to do (the `--apply` of the script).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Modo {
-    /// No se escribe nada (el `--dry-run` del script).
+    /// Nothing is written (the `--dry-run` of the script).
     Seco,
     /// The module is written.
     Aplicar,
@@ -87,7 +87,7 @@ pub fn plan_parche_csc(csc: &str, feature: &str, valor: &str, aplicar: bool) -> 
 
 /// Apply the CSC patch reusing the native engine.
 ///
-/// Devuelve el informe del motor (`csc_patch::PatchReport`), que ya
+/// Returns the engine report (`csc_patch::PatchReport`), which is already
 /// includes cold verification (the re-decoded file must
 /// contain the new value ⇒ a no-op module is IMPOSSIBLE).
 pub fn aplicar_parche_csc(
@@ -101,7 +101,7 @@ pub fn aplicar_parche_csc(
 
 /// Re-patch the module with the **legal notice** value.
 ///
-/// Réplica de `deploy/repatch_csc_disclaimer.sh`: el módulo instalado ya
+/// Replica of `deploy/repatch_csc_disclaimer.sh`: module already installed
 /// has the OMC-encoded file ⇒ you have to **decode it**, change the
 /// feature and **re-encode it** (OMC + gzip). Returns the SHA-256 of the
 /// fichero resultante.
@@ -177,7 +177,7 @@ pub fn resolver_instalador(
     Ok(destino)
 }
 
-/// Imprime el resumen del parche (el `echo` del script).
+/// Prints the patch summary (the `echo` of the script).
 pub fn resumen_parche(salida: &mut dyn Salida, sha: &str, modulo: &Path) {
     salida.linea(&format!("modulo: {}/cscfeature.xml", modulo.display()));
     salida.linea(&format!("sha256: {sha}"));
@@ -259,7 +259,7 @@ mod tests {
     fn el_repatch_falla_si_el_valor_no_se_pone() {
         let modulo = temporal("repatch-ko");
         std::fs::create_dir_all(&modulo).unwrap();
-        // Un XML que NO tiene la feature: `csc_feature_set` la inserta dentro
+        // An XML that does NOT have the feature: `csc_feature_set` inserts it inside
         // de <FeatureSet>, así que con un XML sin FeatureSet debe fallar.
         let datos = crate::rom_migration::omc_encode_gzip(b"<NoFeatureSet/>").unwrap();
         std::fs::write(modulo.join("cscfeature.xml"), &datos).unwrap();

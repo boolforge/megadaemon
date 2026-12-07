@@ -11,7 +11,7 @@
 //! 1. **Passthrough**: if the incoming request already speaks the dialect of the
 //! destination provider, is forwarded AS IS. Translating it is work and
 //! risk without benefit, and it is the way that the boss's request least touches.
-//! 2. **Firmas de `thinking`**: cuando el historial de la conversacion viene
+//! 2. **`thinking` signatures**: when the conversation history comes
 //! from another provider (a SHA-256 placeholder or the packaged signature of
 //!    Google), Anthropic contesta `400 Invalid signature in thinking block`.
 //! Here they are cleaned: blocks with invalid signatures are removed and, if not
@@ -57,7 +57,7 @@ pub fn dialecto_de(formato: Formato) -> Dialecto {
 
 /// Can the request be forwarded WITHOUT translating it?
 ///
-/// Es `true` solo si la peticion entrante ya habla el dialecto del
+/// It is `true` only if the incoming request already speaks the dialect of the
 /// destination provider and also brings the body that that dialect expects
 /// (`messages` en Anthropic y OpenAI Chat, `input` en Responses).
 pub fn es_passthrough(entrada: Option<Dialecto>, destino: Formato, cuerpo: &Value) -> bool {
@@ -74,7 +74,7 @@ pub fn es_passthrough(entrada: Option<Dialecto>, destino: Formato, cuerpo: &Valu
     objeto.contains_key("messages") || objeto.contains_key("input")
 }
 
-/// ¿La firma de un bloque `thinking` la aceptara el proveedor?
+/// Will the signature of a `thinking` block be accepted by the provider?
 ///
 /// A real signature is opaque and long. What comes from another supplier is
 /// or a 64 hex placeholder (a SHA-256 of the text) or a short signature:
@@ -97,7 +97,7 @@ pub fn firma_thinking_valida(firma: &str) -> bool {
     firma.len() >= minimo
 }
 
-/// ¿Es este bloque un `thinking` con la firma invalida?
+/// Is this block a `thinking` with an invalid signature?
 fn bloque_thinking_invalido(bloque: &Value) -> bool {
     if bloque.get("type").and_then(Value::as_str) != Some("thinking") {
         return false;
@@ -125,7 +125,7 @@ fn bloque_sustantivo(bloque: &Value) -> bool {
     }
 }
 
-/// Limpia los bloques `thinking` con la firma invalida de un cuerpo de
+/// Clean up `thinking` blocks with invalid signature from a body
 /// peticion a Anthropic.
 ///
 /// Devuelve `true` si ha cambiado algo. NO hace panic: un cuerpo que no

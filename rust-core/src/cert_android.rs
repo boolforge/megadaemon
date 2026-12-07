@@ -1,4 +1,4 @@
-//! **Backup de certificados del usuario desde Android** (`cert_android`).
+//! **Backup of user certificates from Android** (`cert_android`).
 //!
 //! QUÉ ES:
 //!
@@ -16,7 +16,7 @@
 //!   como "no extraído".
 //!
 //! ⇒ This is **the same** as the repo backup plan says
-//! ([`crate::backup_full::keystore2_plan`]): los datos del keystore "no son
+//! ([`crate::backup_full::keystore2_plan`]): keystore data "is not
 //! portable (they are tied to the TEE) and do not leave the device: only their
 //! inventario (alias y huellas)".
 //!
@@ -82,7 +82,7 @@ pub struct AndroidCertSource {
     pub dir: String,
     /// Backend that will be noted in the vault.
     pub backend: String,
-    /// ¿La fuente **debería** contener material privado?  Si es `true`, los
+    /// Should the source contain private material?  If `true`, the
     /// Keyed files are listed but **not read**.
     pub private: bool,
 }
@@ -309,7 +309,7 @@ pub fn scan_certificates(sources: &[AndroidCertSource]) -> Result<AndroidScan, S
     // the source ("android-keychain-…", "android-keystore-…") ⇒ the SAME
     // certificate present in three sources counted as three.  The vault
     // saves CERTIFICATES, not files: it is deduplicated by the SHA-256 of the
-    // DER (el contenido manda), y el `id` del superviviente es el menor
+    // DER (content rules), and the survivor's `id` is the smallest
     // ⇒ determinista.
     out.certs.dedup_by(|a, b| a.sha256 == b.sha256);
     Ok(out)
@@ -330,7 +330,7 @@ fn looks_private(name: &str) -> bool {
 /// It reads **only the header** (200 B) and tells if it is a private key PEM.
 ///
 /// It's a minimal "sniff" - the goal is **not** to load the key material
-/// en memoria.  Un `.p12` binario no seSnifea (el nombre ya lo cubre).
+/// in memory.  A binary `.p12` is not sniffed (the name already covers it).
 fn sniff_private_header(path: &Path) -> bool {
     use std::io::Read as _;
     let mut buf = [0u8; 200];
@@ -352,9 +352,9 @@ fn sniff_private_header(path: &Path) -> bool {
 /// Extracts the certificates (DER) from a PEM or DER file.
 ///
 /// * PEM: se separa por bloques `-----BEGIN CERTIFICATE-----` … `-----END
-///   CERTIFICATE-----` y se decodifica el base64 de cada uno.
-/// * DER: si el fichero empieza por `0x30` (SEQUENCE), se toma tal cual.
-/// * Un PEM con `PRIVATE KEY` **no** devuelve nada (y el llamador ni lo lee:
+/// CERTIFICATE-----` and the base64 of each one is decoded.
+/// * DER: if the file starts with `0x30` (SEQUENCE), it is taken as is.
+/// * A PEM with `PRIVATE KEY` **does not** return anything (and the caller doesn't even read it:
 ///   `looks_private` lo filtra antes).
 pub fn extract_der_certs(data: &[u8]) -> Vec<Vec<u8>> {
     if data.is_empty() {
@@ -433,7 +433,7 @@ pub struct AndroidImportReport {
 /// private key is still in the Keystore/TEE of the mobile and only the
 /// **alias** (or the path) for reference.
 ///
-/// Es **idempotente**: si el `id` ya está con la misma huella, no se
+/// It is **idempotent**: if the `id` is already with the same fingerprint, it is not
 /// reescribe nada.
 pub fn import_into_vault(
     vault: &CertVault,
@@ -489,7 +489,7 @@ fn backend_of(source: &str) -> String {
 
 /// Keystore alias of the user **without** material: just the name.
 ///
-/// En `keystore2`/`keystore` los ficheros del usuario se llaman
+/// In `keystore2`/`keystore` the user files are called
 /// `USRSKEY_<alias>` (clave privada) y `USRPKEY_<alias>` (pública).
 pub fn keystore_aliases(dir: &str) -> Result<Vec<String>, String> {
     let mut out: Vec<String> = Vec::new();

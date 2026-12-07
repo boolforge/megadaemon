@@ -1,15 +1,15 @@
 //! # `lab_kit` — el mega-binario de MegaDaemon
 //!
-//! Un único módulo (y un único CLI, `megadaemon-lab`) que sustituye a las
+//! A single module (and a single CLI, `megadaemon-lab`) that replaces the
 //! 6-8 apps that the user had installed to do RE, patching,
 //! grabaciones y backups:
 //!
 //! | Section | Replaces | What does it do |
 //! |---|---|---|
 //! | [`verdict`] | — | Veredicto `KEEP` / `REIMPLEMENTAR EN RUST` / `DESINSTALAR` por app (la lógica de `docs/SOFTWARE_INVENTORY_VERDICT.md`, ejecutable) |
-//! | [`lab`] | Apk Extractor, un editor de smali, un lector de DEX | Laboratorio de desofuscación: de un APK sale el **mapa** de ofuscación, las **constantes**, los **endpoints**, los **secretos** y los **hallazgos de riesgo** |
+//! | [`lab`] | Apk Extractor, a smali editor, a DEX reader | Deobfuscation laboratory: from an APK comes the **obfuscation map**, the **constants**, the **endpoints**, the **secrets** and the **risk findings** |
 //! | [`patcher`] | LSPatch, KnoxPatch, EdXposed, MonoPatch, SberbankPatcher | Motor de parcheo: **plan** de hooks, recursos a inyectar y pasos de firma |
-//! | [`recordings`] | BCR, grabadores de audio | **Gestor** de grabaciones: listar, transcribir, cifrar con el vault, subir. **No** graba en silencio (ver la nota legal) |
+//! | [`recordings`] | BCR, audio recorders | **Recording manager**: list, transcribe, encrypt with the vault, upload. **Does not** record silently (see legal note) |
 //! | [`backups`] | Swift Backup | Lector de backups (Android Backup AB/AB-v2) |
 //!
 //! ## Legal note (corrected on 2026-11-21 with sources)
@@ -22,7 +22,7 @@
 //! * **Recording a call in which you participate is legal in Spain without warning**
 //! to the other interlocutor: art. 18 CE and jurisprudence of the TS (STC 114/1984),
 //!   principio del "consentimiento de una sola parte" ([recordinglaw.com](https://www.recordinglaw.com/es/world-laws/world-recording-laws/spain-recording-laws/),
-//!   [Xataka móvil](https://www.xatakamovil.com/tutoriales/como-grabar-llamadas-iphone-android-descargar-aplicaciones)).
+//! [Xatakamobile](https://www.xatakamovil.com/tutoriales/como-grabar-llamadas-iphone-android-descargar-aplicaciones)).
 //! * What is a crime is **intercepting the communication of third parties**
 //!   (art. 197.1 CP) y **difundir** lo grabado o usarlo para humillar
 //!   (arts. 197.3 y 197.7 CP).

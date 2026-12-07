@@ -21,7 +21,7 @@
 //!    de contexto. Sin restricción de segundo plano, sin aviso, sin
 //! notification. It is the way that works on any Android 10+ without root.
 //! 2. **Root (which uses this module by default)**: the daemon runs as
-//!    `root`, así que puede hablar con el servicio del portapapeles
+//! `root`, so you can talk to the clipboard service
 //! directly (binder) without the policy by UID: **reads and writes in
 //!    segundo plano, sin avisos y sin primer plano**. Ninguna app normal
 //! can do this.
@@ -212,7 +212,7 @@ fn id_de(texto: &str, ts: u64) -> String {
     format!("{h}-{ts}")
 }
 
-/// SHA-256 en hexadecimal (usa el `sha2` del repo).
+/// SHA-256 in hexadecimal (uses `sha2` from the repo).
 pub fn sha256_texto(texto: &str) -> String {
     use sha2::{Digest, Sha256};
     let mut h = Sha256::new();
@@ -452,7 +452,7 @@ impl Historial {
 
 /// Fuente del portapapeles.
 pub trait ClipboardProvider {
-    /// Lee el contenido actual (o `None` si está vacío).
+    /// Reads the current content (or `None` if empty).
     fn leer(&self) -> Result<Option<String>, String>;
     /// Escribe contenido en el portapapeles.
     fn escribir(&self, texto: &str) -> Result<(), String>;
@@ -566,7 +566,7 @@ impl ClipboardProvider for CmdClipboard {
 /// Proveedor root vía `service call clipboard`.
 ///
 /// **NOT VERIFIED** (and the binder API changes between Android versions:
-/// el número de transacción y el formato del `Parcel` no son estables).
+/// transaction number and `Parcel` format are not stable).
 #[derive(Debug, Default)]
 pub struct ServiceCallClipboard;
 

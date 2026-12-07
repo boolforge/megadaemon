@@ -3,15 +3,15 @@
 // ! Rules (hard):
 //!
 //! * **Nunca `std::fs`**: el escritor se llama DENTRO de un interceptor (el
-//!   hilo de la app hookeada).  `std::fs` puede bloquear y paniquear; aquí
-//!   sólo `libc::open` + `libc::write` (una llamada al sistema por línea).
+//! hooked app thread).  `std::fs` can block and panic; here
+//! just `libc::open` + `libc::write` (one system call per line).
 // ! * **O_APPEND**: each line is appended at the end; two threads that write to the
 // !   sometimes they don't step on each other.
-//! * **Una línea = un `write`**: la línea completa (con su `\n`) se escribe
+//! * **One line = one `write`**: the entire line (with its `\n`) is written
 // !   at once, so the file is always a valid NDJSON.
-//! * **Re-entrada**: nuestro propio `open()` dispara el hook de ficheros ⇒
+//! * **Re-entry**: our own `open()` triggers the file hook ⇒
 //!   un guardián por hilo (`EN_ESCRITURA`) hace que ese hook se ignore.
-//! * **Nunca deadlock**: el mutex sólo protege el `fd` y el contador; dentro
+//! * **Never deadlock**: the mutex only protects the `fd` and the counter; inside
 // !   of the critical section no hooked function is called except
 //!   `open` (protegido por el guardian) y `write` (que no hookeamos).
 
@@ -20,7 +20,7 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 thread_local! {
-    /// Guardián de re-entrada: `true` mientras el escritor está trabajando
+    /// Re-entry guard: `true` while writer is working
     // / (the hooks look at this flag and turn a deaf ear).
     static EN_ESCRITURA: Cell<bool> = Cell::new(false);
 }
@@ -107,7 +107,7 @@ impl Sink {
         Err(msg)
     }
 
-    /// Escribe una línea (ya terminada en `\n`).
+    /// Write a line (already ending in `\n`).
     pub fn escribir(&self, linea: &str) -> bool {
         EN_ESCRITURA.with(|c| c.set(true));
         let res = self.escribir_interno(linea);
@@ -183,7 +183,7 @@ fn abrir_append(ruta: &str) -> Result<i32, String> {
     crate::sys::abrir_append(ruta)
 }
 
-/// Escribe todo el buffer (reintentando ante `EINTR`).
+/// Writes the entire buffer (retrying before `EINTR`).
 fn write_all(fd: i32, buf: &[u8]) -> bool {
     // MEDIDO (2026-12-01): el `write` vive en la FRONTERA
     // ([`crate::sys::write_all`]).

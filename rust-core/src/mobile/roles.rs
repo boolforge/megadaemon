@@ -1,4 +1,4 @@
-//! `roles` — la **CLASIFICACIÓN de roles** del stack del móvil.
+//! `roles` — the **ROLE CLASSIFICATION** of the mobile stack.
 //!
 //! WHY THIS MODULE EXISTS
 //! ---------------------------
@@ -34,7 +34,7 @@
 //!
 //! EL RUNTIME NATIVO
 //! -----------------
-//! Cuando el supervisor sea **nativo**, su `argv` NO será
+//! When the supervisor is **native**, its `argv` will NOT be
 //! `sh /data/adb/service.d/99-megadaemon.sh` sino
 //! `megadaemon-movil supervise`.  Este módulo reconoce **las dos** formas,
 //! so that the diagnosis and the guardian serve during the transition.
@@ -55,7 +55,7 @@ pub enum RolMovil {
     Keeper,
     /// The tunnel watchdog (merged with the supervisor in the native).
     Watchdog,
-    /// El `cloudflared` del túnel.
+    /// The `cloudflared` tunnel.
     Cloudflared,
     /// El daemon (`megadaemon-core`).
     Daemon,
@@ -155,7 +155,7 @@ pub fn clasificar(argv: &[String]) -> Option<RolMovil> {
     clasificar_con_ruta(argv, crate::mobile::RUTA_SUPERVISOR_CANONICO)
 }
 
-/// Clasifica un `argv` con la ruta del supervisor que se le pase.
+/// Classifies an `argv` with the supervisor path passed to it.
 pub fn clasificar_con_ruta(argv: &[String], ruta_supervisor: &str) -> Option<RolMovil> {
     // 1) El runtime nativo (el argv limpio: `megadaemon-movil supervise`).
     if let Some(rol) = rol_nativo(argv) {
@@ -173,7 +173,7 @@ pub fn clasificar_con_ruta(argv: &[String], ruta_supervisor: &str) -> Option<Rol
 /// already knows how to distinguish the roles of the inherited stack).
 ///
 /// It is the "real" way when the caller already has a
-/// [`crate::self_repair::Config`] (por ejemplo el diagnóstico del
+/// [`crate::self_repair::Config`] (for example the diagnosis of the
 /// daemon).  Delega en [`crate::self_repair::rol_de`].
 pub fn clasificar_con(cfg: &crate::self_repair::Config, argv: &[String]) -> Option<RolMovil> {
     if let Some(rol) = rol_nativo(argv) {
@@ -199,7 +199,7 @@ pub fn clasificar_con(cfg: &crate::self_repair::Config, argv: &[String]) -> Opti
 /// The shell was stricter (and rightly so):
 ///
 /// * el daemon del supervisor es `megadaemon-core **cockpit** <puerto>`;
-///   los demás subcomandos (`probe`, `channel publish`) **NO** son el
+/// the other subcommands (`probe`, `channel publish`) are **NOT** the
 /// daemon ⇒ if they counted, the supervisor would believe the daemon is alive
 /// when you are just probing;
 /// * el túnel es `cloudflared **tunnel** …` (el *quick tunnel*).
@@ -236,7 +236,7 @@ pub fn clasificar_legado(argv: &[String], ruta_supervisor: &str) -> Option<RolMo
     if argv.iter().any(|a| a.ends_with("md-watchdog-tunel")) {
         return Some(RolMovil::Watchdog);
     }
-    // El `cloudflared` del **quick tunnel** (el shell pedía los DOS
+    // The `cloudflared` of the **quick tunnel** (the shell requested the DOS
     // elementos: "cloudflared" y "tunnel").
     if argv.iter().any(|a| a.ends_with("cloudflared")) && argv.iter().any(|a| a == "tunnel") {
         return Some(RolMovil::Cloudflared);
@@ -248,7 +248,7 @@ pub fn clasificar_legado(argv: &[String], ruta_supervisor: &str) -> Option<RolMo
     None
 }
 
-/// La **firma** (elementos del `argv`) que delata a cada rol.
+/// The **signature** (elements of the `argv`) that reveals each role.
 ///
 /// It is the declarative form of "locate only those in my family", the same
 /// que usa [`crate::procs::seleccionados`]: por ejemplo
@@ -266,7 +266,7 @@ pub fn firma(rol: RolMovil) -> &'static [&'static str] {
     }
 }
 
-/// ¿Este proceso es del rol `rol`?
+/// Is this process from the role `role`?
 pub fn es_rol(p: &Proceso, rol: RolMovil) -> bool {
     clasificar(&p.argv) == Some(rol)
 }
@@ -288,12 +288,12 @@ pub fn vivos(rol: RolMovil) -> Vec<Proceso> {
 ///
 /// El segundo valor es el `_LECTURA` del shell:
 ///
-/// * `true`  = se pudo leer **todo** ⇒ "no hay ninguno" es una **prueba**;
+/// * `true` = **all** could be read ⇒ "there are none" is **proof**;
 /// * `false` = algún `cmdline` fue ilegible (SELinux) ⇒ "no hay ninguno"
 /// **NOT** it is a test ⇒ nothing can be relaunched (golden rule).
 ///
 /// MEASURED (2026-11-28): Shell sweep silently discarded
-/// procesos con `cmdline` ilegible ⇒ el guardián creía que el supervisor
+/// processes with unreadable `cmdline` ⇒ the guardian believed that the supervisor
 /// estaba muerto y lo relanzaba DETRÁS del vivo (4 supervisores, `load1=58`).
 pub fn barrido(rol: RolMovil) -> (Vec<Proceso>, bool) {
     let todos = procs::procesos();
@@ -331,7 +331,7 @@ pub fn duplicados(rol: RolMovil, canonico: Option<i32>) -> Vec<Proceso> {
     if vivos_rol.len() < 2 {
         return Vec::new();
     }
-    // El más antiguo se queda por defecto (el `starttime` más bajo).
+    // The oldest one stays by default (the lowest `starttime`).
     vivos_rol.sort_by_key(|p| p.pid);
     let se_queda = canonico.unwrap_or_else(|| vivos_rol[0].pid);
     let (queda, sobran): (Vec<Proceso>, Vec<Proceso>) =
@@ -345,7 +345,7 @@ pub fn duplicados(rol: RolMovil, canonico: Option<i32>) -> Vec<Proceso> {
 /// MEASURED (2026-11-28): el diagnóstico del daemon decía `"supervisores": 0`
 /// while the installer (shell, root, on the same mobile and on the same
 /// minute) said "4 supervisors alive."  **Both figures lied**, and therefore
-/// motivos distintos (el `grep` se contaba a sí mismo; el `unwrap_or_default`
+/// different reasons (the `grep` counted itself; the `unwrap_or_default`
 /// the reading error was swallowed).  That is why here we report on the three
 /// things: how many there are of each role, and **if it has been possible to read everything**.
 pub fn resumen() -> serde_json::Value {
@@ -407,7 +407,7 @@ mod tests {
 
     #[test]
     fn el_envoltorio_no_cuenta_como_el_rol() {
-        // MEASURED (2026-11-28): el `grep -lsa` del shell contaba 3
+        // MEASURED (2026-11-28): shell's `grep -lsa` counted 3
         // supervisores donde había 1.
         let a = argv(&["sh", "-c", "/data/adb/service.d/99-megadaemon.sh"]);
         assert_eq!(clasificar(&a), None, "the wrapper is not the role");
@@ -481,7 +481,7 @@ mod tests {
 
     #[test]
     fn la_firma_del_daemon_exige_los_dos_elementos() {
-        // `megadaemon-core` sin `cockpit` NO es el daemon del cockpit.
+        // `megadaemon-core` without `cockpit` is NOT the cockpit daemon.
         let solo = argv(&["/data/adb/megadaemon/megadaemon-core"]);
         assert_eq!(clasificar(&solo), None);
         let con = argv(&["/data/adb/megadaemon/megadaemon-core", "cockpit"]);

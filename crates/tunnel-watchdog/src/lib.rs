@@ -1015,7 +1015,7 @@ impl Watchdog {
         // MEASURED (2026-12-07): if the local ORIGIN (the mobile daemon) is NOT
         // is listening, the tunnel is not to blame: relaunch cloudflared
         // It doesn't fix anything and only changes the hostname (the fleet loses the URL and
-        // el canal vuelve a publicar una que no responde).  => no se toca el
+        // the channel reposts one that doesn't respond).  => the
         // cloudflared; al daemon lo revive su supervisor.
         if let Some(motivo) = self.origen_local_muerto() {
             decision.detail = format!(
@@ -1847,7 +1847,7 @@ mod tests {
         let muerto_watchdog = Watchdog::new(
             config_en(&dir),
             // The public tunnel is DEAD but the local SOURCE (the daemon)
-            // contesta: el hostname esta quemado => hay que relanzar.
+            // Answer: the hostname is burned => you have to relaunch.
             Box::new(ProberMuertoEn {
                 muertas: vec!["https://abc-def.trycloudflare.com".to_string()],
             }),
@@ -1985,7 +1985,7 @@ mod tests {
         let watchdog = Watchdog::new(
             config,
             // The public tunnel is DEAD but the local SOURCE (the daemon)
-            // contesta: el hostname esta quemado => hay que relanzar.
+            // Answer: the hostname is burned => you have to relaunch.
             Box::new(ProberMuertoEn {
                 muertas: vec!["https://abc-def.trycloudflare.com".to_string()],
             }),
@@ -2099,7 +2099,7 @@ mod tests {
         let watchdog = Watchdog::new(
             config,
             // The public tunnel is DEAD but the local SOURCE (the daemon)
-            // contesta: el hostname esta quemado => hay que relanzar.
+            // Answer: the hostname is burned => you have to relaunch.
             Box::new(ProberMuertoEn {
                 muertas: vec!["https://abc-def.trycloudflare.com".to_string()],
             }),
@@ -2130,7 +2130,7 @@ mod tests {
         let watchdog = Watchdog::new(
             config,
             // The public tunnel is DEAD but the local SOURCE (the daemon)
-            // contesta: el hostname esta quemado => hay que relanzar.
+            // Answer: the hostname is burned => you have to relaunch.
             Box::new(ProberMuertoEn {
                 muertas: vec!["https://abc-def.trycloudflare.com".to_string()],
             }),
@@ -2296,7 +2296,7 @@ mod tests {
         let watchdog = Watchdog::new(
             config,
             // The public tunnel is DEAD but the local SOURCE (the daemon)
-            // contesta: el hostname esta quemado => hay que relanzar.
+            // Answer: the hostname is burned => you have to relaunch.
             Box::new(ProberMuertoEn {
                 muertas: vec!["https://abc-def.trycloudflare.com".to_string()],
             }),
@@ -2491,7 +2491,7 @@ mod tests {
 
     /// MEASURED (2026-12-07): if the local ORIGIN (the daemon) is not
     /// listening, relaunching the cloudflared doesn't fix anything (it just changes the
-    /// hostname y la flota pierde la URL) => el cloudflared NO se toca.
+    /// hostname and fleet loses the URL) => the cloudflared is NOT touched.
     #[test]
     fn si_el_origen_local_no_escucha_no_se_toca_el_cloudflared() {
         let dir = temporal("origen");

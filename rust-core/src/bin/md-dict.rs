@@ -1,4 +1,4 @@
-//! `md-dict` — diccionarios del usuario: inspección, sincronización y corrección.
+//! `md-dict` — user dictionaries: inspection, synchronization and correction.
 //!
 //! Uso:
 //!     md-dict scan --file <volcado>       # parsea un volcado del diccionario

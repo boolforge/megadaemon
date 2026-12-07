@@ -40,17 +40,17 @@ import urllib.request
 
 TIMEOUT = 20
 UA = "MegaDaemon-channel-discover"
-# CANÓNICO: el endpoint del daemon (PÚBLICO, payload mínimo) servido por el
-# relay del PC => URL estable, sin PAT en el móvil y sin caché de CDN.
+# CANONICAL: the daemon endpoint (PUBLIC, minimum payload) served by the
+# PC relay => Stable URL, no PAT on mobile and no CDN cache.
 CANONICAL_DEF = "https://mdtmfnc.duckdns.org/channel.json"
 # Dominio estable (canónico) del canal: el subdominio que EXISTE en la cuenta
 # de DuckDNS. ⚠️ DuckDNS responde "OK" aunque no cree un subdominio que no
-# esté registrado => un "OK" no prueba nada => el dominio se comprueba por DNS.
+# is registered => an "OK" does not prove anything => the domain is verified by DNS.
 DOMINIO_DEF = "mdtmfnc.duckdns.org"
-# Respaldo canónico: el fichero en el repo (vía Contents API, que no cachea).
+# Canonical backup: the file in the repo (via Contents API, which does not cache).
 REPO_DEF = ("https://raw.githubusercontent.com/boolforge/megadaemon/"
             "main/state/channel.json")
-# El paste no tiene caducidad (paste.rs no manda TTL) => la caducidad la
+# The paste has no expiration date (paste.rs does not send TTL) => the expiration date is
 # impone el LECTOR: un paste más viejo de esto se ignora.
 TTL_HORAS = 6
 
@@ -116,7 +116,7 @@ def desde_json(texto):
         if texto.startswith("http"):
             return {"quick": texto.splitlines()[0].strip()}
         raise
-    # Envolvente de la Contents API: el fichero va en base64.
+    # Contents API envelope: the file is in base64.
     if isinstance(v, dict) and isinstance(v.get("content"), str) and "sha" in v:
         try:
             return json.loads(base64.b64decode(v["content"]).decode("utf-8", "replace"))
@@ -248,7 +248,7 @@ def main():
         except Exception as e:
             avisos.append(f"respaldo del repo no accesible: {type(e).__name__}: {e}")
 
-    # 2) paste (el conocido, o el último guardado) + cadena hacia atrás
+    # 2) paste (the known one, or the last saved one) + backward chain
     if estado is None:
         url_paste = args.paste
         if not url_paste:
@@ -284,7 +284,7 @@ def main():
         print("sin canal: usa --canonical, --paste o --duckdns", file=sys.stderr)
         return 1
 
-    # el estado puede traer un dominio obsoleto (el móvil aún no ha publicado
+    # the status may bring an obsolete domain (the mobile has not yet published
     # con la release nueva) => se normaliza al canónico y se marca
     estado = normaliza_dominio(estado, args.duckdns or DOMINIO_DEF)
 

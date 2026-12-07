@@ -21,7 +21,7 @@
 //! daemon (ver `alias_por_defecto`).
 //!
 //! DAEMON CONVENTIONS: names and documentation in Spanish, without
-//! `panic!` en la biblioteca (todo devuelve `Result` u `Option`), y test
+//! `panic!` in the library (everything returns `Result` or `Option`), and test
 //! own in the file.
 
 /// A repair applied to the input text.

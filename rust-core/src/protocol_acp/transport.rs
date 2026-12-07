@@ -2,7 +2,7 @@
 //! `docs/DECISION_ACP.md` §3, módulo `transport.rs`).
 //!
 //! ACP speaks **JSON-RPC 2.0**: one message per line (NDJSON framing) about
-//! stdio, y el mismo formato sobre HTTP (el `cockpit_server.rs` ya tiene el
+//! stdio, and the same format over HTTP (the `cockpit_server.rs` already has the
 //! servidor HTTP).
 //!
 //! MEASURED (registro ACP oficial, 2026-11-26): de 42 agentes probados, 41
@@ -157,7 +157,7 @@ impl Entrada {
 ///
 /// MEASURED (and it is what the reference implementations do): about
 /// stdio the framing is **one line per message** (NDJSON).  is tolerated
-/// `Content-Length:` (framing LSP) porque algunos clientes lo usan, pero no
+/// `Content-Length:` (LSP framing) because some clients use it, but not
 /// This is what ACP uses.
 pub fn parsear(linea: &str) -> Result<Entrada, ErrorRpc> {
     let t = linea.trim();

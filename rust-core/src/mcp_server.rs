@@ -15,7 +15,7 @@ fn write_jsonrpc(val: &Value) {
 }
 
 /// Catálogo unificado de herramientas MCP (RE + control del dispositivo).
-/// Las de dispositivo viven en `crate::android`; se fusionan aquí para que
+/// The device ones live in `crate::android`; are merged here so that
 /// stdio and HTTP expose EXACTLY the same catalog.
 pub fn tool_definitions() -> Value {
     let mut base = tool_definitions_core();
@@ -40,7 +40,7 @@ pub fn tool_definitions() -> Value {
         // alerts, agent, apk_inventory, dex_decompile, app_intel, root_hide,
         // repo_updates, profile, battery, git, scrape, sshd, …) live en
         // `mcp_ext`.  Sin esta línea el dispatcher (`/api/tool/<nombre>`)
-        // las sirve pero NO aparecen en `tools/list`, así que un agente MCP
+        // serves them but they DO NOT appear in `tools/list`, so an MCP agent
         // who only reads the catalog does not see them.
         if let Some(ext_arr) = crate::mcp_ext::tool_definitions().as_array().cloned() {
             arr.extend(ext_arr);
@@ -288,7 +288,7 @@ pub fn dispatch_tool(name: &str, args: &Value) -> Value {
         .unwrap_or(false)
     {
         let r = crate::android::dispatch(name, args);
-        // Formato MCP: el contenido va en `content[].text`; los campos
+        // MCP format: content goes in `content[].text`; the fields
         // structured ones are added separately for clients who know how to use them.
         let text = serde_json::to_string_pretty(&r).unwrap_or_default();
         return json!({
@@ -461,7 +461,7 @@ pub fn dispatch_tool(name: &str, args: &Value) -> Value {
             // v14: the tools of the new modules (apk_inventory, dex_decompile,
             // app_intel, root_hide) SÍ aparecen en tools/list (se merges con
             // `mcp_ext::tool_definitions()`), pero no tenían ruta de
-            // invocación aquí => el MCP respondía "Unknown tool" a tools que
+            // invocation here => the MCP responded "Unknown tool" to tools that
             // he himself had just announced.  They are now routed.
             if let Some(r) = crate::mcp_ext::dispatch(name, args) {
                 let text = serde_json::to_string_pretty(&r).unwrap_or_default();

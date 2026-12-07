@@ -41,7 +41,7 @@
 //! expensive (the fee is already paid for the subscription).  The actual savings of
 //! swarm is exactly the difference between the two.
 //!
-//! Los precios de la tabla están verificados con `web_search` el **2026-11-19**
+//! The prices in the table are verified with `web_search` on **2026-11-19**
 //! against the official pages of each provider (see the source block
 //! on the canonical price table).  The free models (tier free from the provider,
 //! modelos locales o marcados `:free`) cuestan 0.
@@ -128,10 +128,10 @@ pub struct ProviderAccount {
     pub tier: String,
     /// Specific model to be used in this account.
     pub model: String,
-    /// Capacidades que la cuenta puede resolver (`research`, `code`, ...).
+    /// Capabilities that the account can resolve (`research`, `code`, ...).
     #[serde(default)]
     pub capabilities: Vec<String>,
-    /// Peticiones que quedan en la cuota; `None` = cuota no medida.
+    /// Requests remaining in the quota; `None` = unmeasured quota.
     #[serde(default)]
     pub remaining_quota: Option<u32>,
     /// Presupuesto diario en USD (techo de gasto real de la cuenta).
@@ -147,7 +147,7 @@ pub struct ProviderAccount {
     #[serde(default)]
     pub notes: String,
     /// **Cómo** se autentica la cuenta (`none`, `api_key_file`, `cookie_file`,
-    /// `session_token`, `local`...).  Nunca la credencial: sólo el modo.
+    /// `session_token`, `local`...).  Never the credential: only the way.
     #[serde(default)]
     pub auth_kind: String,
     /// **Where** the credential is: the path to the secrets file.  Never
@@ -349,7 +349,7 @@ struct AccountLearning {
 ///
 /// La tabla vive en [`crate::price_table::FLEET_PRICES`]: es la **única**
 /// repo price list.  This module previously had its own copy
-/// (`PRICING_TABLE`) más `PRICING_SOURCES` y `PRICING_OVERRIDES`, y las dos
+/// (`PRICING_TABLE`) plus `PRICING_SOURCES` and `PRICING_OVERRIDES`, and both
 /// copias discrepaban en seis modelos: el motor de delegación y el libro de
 /// expense could price the same model differently.
 pub const PRICING_VERIFIED_ON: &str = crate::price_table::CAPTURED_AT;
@@ -357,7 +357,7 @@ pub const PRICING_VERIFIED_ON: &str = crate::price_table::CAPTURED_AT;
 /// Origin of a price: how much it costs, where it was copied from and when.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PriceProvenance {
-    /// Modelo tal y como aparece en [`crate::price_table::FLEET_PRICES`].
+    /// Model as it appears in [`crate::price_table::FLEET_PRICES`].
     pub model: String,
     /// Proveedor dueño del modelo.
     pub provider: String,
@@ -375,7 +375,7 @@ pub struct PriceProvenance {
 
 /// Origin of the price of a model (price + source + date).
 ///
-/// `None` si el modelo no está en la tabla canónica: en ese caso el precio
+/// `None` if the model is not in the canonical table: in that case the price
 /// it is not auditable and the engine treats it as unknown (not free).
 pub fn price_provenance(model: &str) -> Option<PriceProvenance> {
     let p = crate::price_table::lookup(model)?;
@@ -404,7 +404,7 @@ pub fn pricing_ledger() -> Vec<PriceProvenance> {
         })
         .collect()
 }
-/// Precios cuya verificación es más antigua que `max_age_days`.
+/// Prices whose verification is older than `max_age_days`.
 ///
 /// They are the ones that must be **re-verified** before trusting the budget: a
 /// rancid price is not corrected by eye, it is read again in the source.
@@ -438,7 +438,7 @@ pub fn pricing_report(max_age_days: u64) -> Value {
     })
 }
 
-/// Días transcurridos desde la fecha ISO `YYYY-MM-DD` hasta `today_epoch_day`.
+/// Days elapsed from ISO date `YYYY-MM-DD` to `today_epoch_day`.
 ///
 /// `None` si la fecha no es válida.  Si la fecha es futura devuelve `0`.
 pub fn days_since(iso: &str, today_epoch_day: u64) -> Option<u64> {
@@ -522,7 +522,7 @@ pub fn is_free_model(model: &str) -> bool {
 }
 
 /// Precio de lista por millón de tokens: `(entrada, salida)` en USD.
-/// `None` si el modelo no está en la tabla.
+/// `None` if the model is not in the table.
 pub fn model_price(model: &str) -> Option<(f64, f64)> {
     let m = normalize_model(model);
     if let Some(p) = lookup_price(&m) {
@@ -840,7 +840,7 @@ impl DelegateEngine {
     }
 
     /// Queues a task and returns its id.  If the task does not have an id, it is generated
-    /// uno; el estado por defecto es `queued` y se anota la cuenta que el
+    /// one; The default status is `queued` and the count that the
     /// routed would choose right now (may change in final plan).
     pub fn submit(&mut self, mut task: DelegationTask) -> String {
         if task.id.trim().is_empty() {
@@ -879,13 +879,13 @@ impl DelegateEngine {
     /// 5. accounts that failed **recently** (consecutive failures) and
     /// those with the worst overall success rate are penalized;
     /// 6. desempate por **quality aprendida** (EWMA) y por **prioridad**
-    ///    declarada; si todo empata, por `id` (alfabético), de modo que el
+    /// declared; if everything matches, by `id` (alphabetical), so that the
     /// result is always the same for the same input.
     pub fn pick_account(&self, task: &DelegationTask) -> Result<String, String> {
         self.pick_account_filtered(task, None)
     }
 
-    /// Igual que [`DelegateEngine::pick_account`] pero **descartando** las
+    /// Same as [`DelegateEngine::pick_account`] but **discarding** the
     /// cuentas que no estén en `allow` (decide el breaker).
     pub fn pick_account_filtered(
         &self,
@@ -978,7 +978,7 @@ impl DelegateEngine {
             s -= penalizacion_local;
         }
 
-        // 2) cuota restante: más es mejor.  `None` = cuota no medida: se le
+        // 2) remaining fee: more is better.  `None` = unmeasured quota: you are
         // assumes a medium capacity (100), below an account with
         // abundant measured quota and above one with a short measured quota.
         let cuota_max = crate::effective_config::f64_de("delegacion.cuota_max_puntos", 1000.0);
@@ -1138,7 +1138,7 @@ impl DelegateEngine {
     /// Restaura el aprendizaje (lo aprendido en sesiones anteriores).
     ///
     /// MEASURED (2026-12-03): the engine saved the attempts in the queue
-    /// pero NO el aprendizaje => lo que aprendia se perdia al reiniciar
+    /// but NOT the learning => what was learned was lost when restarting
     /// y el plan no mejoraba.
     pub fn restaurar_learning(&mut self, v: &Value) {
         let Some(m) = v.as_object() else { return };
@@ -1814,7 +1814,7 @@ fn deadline_key(task: &DelegationTask) -> (u8, String) {
 /// Path to the delegation engine state file.
 /// Rebuilds the engine from the saved state.
 ///
-/// Los intentos se reproducen con `record_attempt` (el aprendizaje es el
+/// Attempts are replayed with `record_attempt` (learning is the
 /// same as live) and the fee is compensated so as not to deduct it two
 /// times.  Persistent learning is restored AFTER (if not, it is
 /// learned would be stepped on with the reconstruction).
@@ -1902,7 +1902,7 @@ pub fn capacidades_del_trabajo(kind: &str) -> Vec<String> {
 /// MEASURED (2026-12-03): the distribution plan ALWAYS came out empty because
 /// the tail of the engine did not receive the real jobs (those that enter through
 /// `POST /api/v2/trabajos`).  Ahora cada trabajo se encola también en el
-/// motor => el plan dice a qué cuenta iría cada uno, según cuota, coste y
+/// engine => the plan says which account each one would go to, according to fee, cost and
 /// tipo de tarea.
 pub fn encolar_trabajo(id: &str, kind: &str, payload: &Value) {
     let Some(estado) = cargar_estado() else {
@@ -2013,7 +2013,7 @@ pub fn registrar_intento(
 ) {
     let ruta = ruta_estado();
     let Ok(texto) = std::fs::read_to_string(&ruta) else {
-        return; // el motor no esta desplegado todavia
+        return; // the engine is not deployed yet
     };
     let Ok(estado) = serde_json::from_str::<Value>(&texto) else {
         return;
@@ -2533,7 +2533,7 @@ pub struct AccountSeed {
 
 /// Look for the field that looks like a credential in a JSON (recursive).
 ///
-/// Devuelve la ruta del campo (``accounts.0.token``) o `None` si el JSON no
+/// Returns the path of the field (``accounts.0.token``) or `None` if the JSON is not
 /// lleva ninguna credencial.
 pub fn find_secret_field(value: &Value, path: &str) -> Option<String> {
     match value {
@@ -2572,7 +2572,7 @@ pub fn find_secret_field(value: &Value, path: &str) -> Option<String> {
 /// Traduce semillas de inventario en cuentas de proveedor.
 ///
 /// - `count` cuentas por proveedor, con `id` estable `{provider}-{n}`.
-/// - El `tier` por defecto es `free` (a eso apunta el módulo: enrutar a lo
+/// - The default `tier` is `free` (that's what the module points to: route to what
 ///   gratis y reservar lo de pago).
 /// - The default model is the free one from the provider; If you don't know the
 /// supplier, you must bring the explicit model.
@@ -2849,7 +2849,7 @@ pub const DEFAULT_HOUR_CALL_LIMIT: u32 = 600;
 
 /// The minimum the engine needs to know about a real call.
 ///
-/// Se define aquí (y no se usa `providers::ChatResult` directamente) para que
+/// It is defined here (and not using `providers::ChatResult` directly) so that
 /// The module can be tested without a network and without dragging the daemon vault.
 #[derive(Clone, Debug, Default)]
 pub struct ProviderReply {
@@ -2913,9 +2913,9 @@ pub struct AccountStatus {
     pub auth_kind: String,
     /// Path to the credentials file (never the credential).
     pub auth_ref: String,
-    /// ¿Está la credencial presente?  `None` = no aplica o no comprobado.
+    /// Is the credential present?  `None` = not applicable or not verified.
     pub auth_ready: Option<bool>,
-    /// ¿Se comprobó y respondió?  `false` = sin comprobar o con fallo.
+    /// Was it checked and responded to?  `false` = not checked or failed.
     pub available: bool,
     /// Motive in one line.
     pub reason: String,
@@ -3143,7 +3143,7 @@ impl DelegateEngine {
 
     /// Measured cost of a call: the price book **with its source**.
     ///
-    /// Si el modelo no está en el libro se busca por prefijo (`kimi-k3-2026` →
+    /// If the model is not in the book, search by prefix (`kimi-k3-2026` →
     /// `kimi-k3`) y se cita la fuente de su proveedor.  Si no hay ninguna,
     /// el resultado es `NO VERIFICADO`.
     pub fn measured_cost(&self, model: &str, tokens_in: u64, tokens_out: u64) -> Cost {
@@ -3257,7 +3257,7 @@ impl DelegateEngine {
     /// Choose account **skipping** the ones that have the open circuit.
     ///
     /// If all payment accounts are in open loop, it falls to
-    /// cuenta **local** (`tier = local`): el enjambre nunca se queda sin voz.
+    /// **local** account (`tier = local`): The swarm is never left without a voice.
     pub fn pick_account_live(&mut self, task: &DelegationTask, now: u64) -> Result<String, String> {
         let mut allowed: HashSet<String> = HashSet::new();
         let mut blocked = false;
@@ -3448,7 +3448,7 @@ impl DelegateEngine {
     /// Status of each account, ready to announce to the bus **without
     /// credenciales**.
     ///
-    /// La salud es **real**: si la cuenta nunca se ha llamado, `available` es
+    /// Health is **real**: if the account has never been called, `available` is
     /// `false` con motivo "sin comprobar" (no se inventa que esté sana).
     pub fn account_statuses(&self) -> Vec<AccountStatus> {
         let mut out = Vec::new();
@@ -4507,7 +4507,7 @@ mod tests {
     }
 
     /// MEASURED (2026-12-03): the engine NEVER deployed (no one created the
-    /// fichero de estado) => la vista decia "not deployed" y no habia ni
+    /// status file) => the view said "not deployed" and there was no
     /// plan or adjustments.  Now the accounts leave the real vault.
     #[test]
     fn las_cuentas_salen_del_vault_real() {

@@ -16,7 +16,7 @@
 //! * if the file is not there, the error says **where** it is expected, never the value.
 //!
 //! Credentials file tab (0600):
-//!   `/data/local/tmp/megadaemon/state/gdrive_credentials.json` en el móvil,
+//! `/data/local/tmp/megadaemon/state/gdrive_credentials.json` on mobile,
 //!   o la ruta que diga `MEGADAEMON_GDRIVE_CREDENTIALS`.
 
 use serde_json::{json, Value};
@@ -28,7 +28,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 pub const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 /// Environment variable with the path of the credentials file.
 pub const ENV_CREDENTIALS: &str = "MEGADAEMON_GDRIVE_CREDENTIALS";
-/// Ruta por defecto en el móvil (dentro del `state_dir`).
+/// Default route on the mobile (within the `state_dir`).
 pub const DEFAULT_CREDENTIALS: &str = "/data/local/tmp/megadaemon/state/gdrive_credentials.json";
 
 /// LEGACY path of credentials.
@@ -37,7 +37,7 @@ pub const DEFAULT_CREDENTIALS: &str = "/data/local/tmp/megadaemon/state/gdrive_c
 /// restart the phone) ⇒ the Drive credentials disappeared and the
 /// daemon was left without access to Drive until they were reinstalled.  Now
 /// the default value is the **canonical state dir** (on mobile,
-/// `/data/adb/megadaemon/state`, persistente) y esta ruta sólo se usa como
+/// `/data/adb/megadaemon/state`, persistent) and this path is only used as
 /// READING alternative.
 pub const LEGACY_CREDENTIALS: &str = DEFAULT_CREDENTIALS;
 /// Margin: Refreshes before it expires.
@@ -93,7 +93,7 @@ static CACHE: Mutex<Option<GoogleToken>> = Mutex::new(None);
 /// * if the credential **has changed** (different fingerprint), retry NOW
 /// ⇒ the daemon **adopts only** the new credential, without restarting.
 ///
-/// La huella es el sha16 del fichero (no el secreto): [`credentials_fingerprint`].
+/// The fingerprint is the sha16 of the file (not the secret): [`credentials_fingerprint`].
 #[derive(Debug, Clone)]
 struct FalloDeRenovacion {
     /// sha16 of the credential that was attempted.
@@ -153,7 +153,7 @@ pub fn now_secs() -> u64 {
         .unwrap_or(0)
 }
 
-/// Ruta del fichero de credenciales: env > `state_dir` > ruta por defecto.
+/// Credentials file path: env > `state_dir` > default path.
 pub fn credentials_path(state_dir: Option<&str>) -> PathBuf {
     if let Ok(p) = std::env::var(ENV_CREDENTIALS) {
         let p = p.trim();
@@ -317,7 +317,7 @@ pub fn token(state_dir: Option<&str>) -> Result<GoogleToken, String> {
         .unwrap_or_else(|| candidatas[0].clone());
     // The BACKOFF (MEASURED 2026-11-30): if we already failed with THIS credential and
     // no need to retry, the saved error is returned WITHOUT calling the API
-    // (antes se reintentaba en cada llamada => `invalid_grant` una y otra
+    // (before it was retried with each call => `invalid_grant` over and over again
     // time and the daemon burning CPU).  If the credential has CHANGED (fingerprint
     // distinta: el jefe ha dejado una nueva), se reintenta YA => el daemon
     // adopts only the new credential, without rebooting.
@@ -481,11 +481,11 @@ pub fn status(state_dir: Option<&str>) -> Value {
 }
 
 /// Pure-sync `oauth2` v5.0 HTTP adapter backed by MegaDaemon's hardened `ureq` agent (zero `tokio`/`reqwest` bloat).
-/// El cliente HTTP del crate `oauth2` (TLS incluido).
+/// The `oauth2` crate HTTP client (TLS included).
 ///
-/// MEASURED (2026-12-01): pasa a ser `pub` porque el canje del código de
+/// MEASURED (2026-12-01): becomes `pub` because the exchange of the code
 /// autorización (el flujo de la Web UI, `crate::credenciales`) lo necesita:
-/// el `oauth2` exige su propia función de transporte.
+/// `oauth2` requires its own transport function.
 pub fn ureq_oauth_http(
     request: oauth2::HttpRequest,
 ) -> Result<oauth2::HttpResponse, std::io::Error> {
@@ -646,7 +646,7 @@ mod tests {
 
     #[test]
     fn el_orden_de_precedencia_de_la_ruta_es_env_state_por_defecto() {
-        // Sin env y sin state_dir => la ruta por defecto del móvil.
+        // Without env and without state_dir => the default route of the mobile.
         let p = credentials_path(None);
         assert!(p.display().to_string().contains("gdrive_credentials.json"));
         // Con state_dir => dentro del state_dir.
@@ -725,7 +725,7 @@ mod tests {
     #[test]
     fn con_la_misma_credencial_no_se_martillea_la_api() {
         // MEASURED (2026-11-30): Previously, each call retried the POST /token
-        // y Google respondia `invalid_grant` una y otra vez (el daemon
+        // and Google responded `invalid_grant` over and over again (the daemon
         // burned CPU on that).
         let f = FalloDeRenovacion {
             huella: "abc".to_string(),
@@ -757,7 +757,7 @@ mod tests {
     /// `sin_refresh_token` y la credencial NO se renueva.
     ///
     /// The shell that worked had them and the tree module
-    /// (`mobile/drive_renovar.rs`) tambien; el camino de la UI los habia
+    /// (`mobile/drive_renovar.rs`) also; the UI path had them
     /// lost.
     #[test]
     fn la_url_de_autorizacion_pide_un_refresh_token_nuevo() {
@@ -785,7 +785,7 @@ mod tests {
 
     #[test]
     fn una_credencial_nueva_se_adopta_sola() {
-        // El jefe deja una credencial nueva => la huella cambia => se reintenta
+        // The boss leaves a new credential => the fingerprint changes => a retry is made
         // NOW (without waiting for the backoff): the daemon recovers on its own.
         let f = FalloDeRenovacion {
             huella: "abc".to_string(),

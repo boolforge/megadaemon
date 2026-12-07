@@ -8,11 +8,11 @@
 //!
 //! De donde sale (puerto): `Jacksunwei/agy-companion`,
 //! `crates/companion-core/src/redaction.rs` (`RedactedConfig`, `mask_api_key`,
-//! `api_key_hint`). Alli el hint tambien descarta las claves de ejemplo
+//! `api_key_hint`). There the hint also discards the example keys
 //! (`validation::is_placeholder_api_key`); aqui el descarte de placeholders es
 //! own, because that file did not come in the quote.
 //!
-//! Donde se usa en el daemon: `crate::api_key` (lo que se escribe en el
+//! Where it is used in the daemon: `crate::api_key` (what is written in the
 //! estado cifrado o en los recibos), `crate::secretos` y `crate::cockpit_server`.
 //!
 //! Convenciones: nada de `panic` ni de `unwrap` fuera de los tests; la API

@@ -10,11 +10,11 @@
 //! It can be negative: the debt is real and you can see it.
 //!
 //! De donde sale (puerto): `reseller-rs/reseller`, `src/db.rs`
-//! (`close_interrupted_requests`, `balance`). El upstream lo hace en SQL; aqui
+//! (`close_interrupted_requests`, `balance`). The upstream does it in SQL; here
 //! **the pure part** is carried (which rows are closed and how the balance is calculated)
 //! so that the planner can use it on their journal.
 //!
-//! Donde se usa en el daemon: `crate::task_scheduler` (cerrar las tareas que
+//! Where it is used in the daemon: `crate::task_scheduler` (close the tasks that
 //! quedaron en vuelo al arrancar) y `crate::quota_guard` (el saldo gastable).
 //!
 //! Convenciones: nada de `panic` ni de `unwrap` fuera de los tests; los

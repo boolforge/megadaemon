@@ -50,20 +50,20 @@ def main() -> int:
     texto = informe.read_text(errors="replace")
     lineas = texto.split("\n")
 
-    # cada cita con el "fichero vigente" (para las citas tipo ":231")
+    # each appointment with the "current file" (for appointments type ":231")
     citas = []
     fichero_vigente = None
     for i, ln in enumerate(lineas):
         for m in CITA.finditer(ln):
             fichero_vigente = m.group("file")
             citas.append((i + 1, fichero_vigente, int(m.group("line")), m.group("line2")))
-        # citas heredadas ":231" dentro de la misma celda
+        # inherited quotes ":231" within the same cell
         for m in re.finditer(r"(?<![a-z_0-9/])`:(\d+)(?:-(?P<l2>\d+))?`", ln):
             if fichero_vigente:
                 citas.append((i + 1, fichero_vigente, int(m.group(1)), m.group("l2")))
 
-    # identificador citado: el primero entre backticks DESPUÉS de la cita en la
-    # misma línea (si no, el de las 200 líneas siguientes de la fila de tabla)
+    # cited identifier: the first among backticks AFTER the quote in the
+    # same line (if not, the next 200 lines of the table row)
     filas: dict[int, list] = {}
     for doc_line, f, l1, l2 in citas:
         ident = None
@@ -99,7 +99,7 @@ def main() -> int:
         else:
             ausentes.append((f, l1, doc_line, ident))
 
-    # --- modo refrescar: reescribe las citas desplazadas en el informe ---
+    # --- refresh mode: rewrites displaced citations in the report ---
     if "--refrescar" in sys.argv:
         nuevo = texto
         cambios = 0

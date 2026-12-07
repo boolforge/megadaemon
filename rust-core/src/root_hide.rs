@@ -14,7 +14,7 @@
 //! 2. [`detect_leaks`] es una función ** pura**: entra `DeviceEnv`, sale
 //!    [`HideAudit`]. Nada de efectos, nada de `su`, nada de red.
 //! 3. [`plan_remediation`] traduce las fugas encontradas en [`Remediation`]s
-//!    con el comando exacto que las cierra; [`apply_remediation`] las aplica
+//! with the exact command that closes them; [`apply_remediation`] applies them
 //!    **simulando** el cambio en el `DeviceEnv` salvo que haya un
 //!    [`Executor::Shell`] presente (entonces ejecuta de verdad y, además,
 //!    refleja el resultado en el entorno en memoria).
@@ -38,11 +38,11 @@
 //! | `plan_remediation(audit)` | Plan de remediación con comandos exactos |
 //! | `apply_remediation(r, env)` | Aplica (simula) una remediación |
 //! | `audit_all(pkgs, env)` | Auditoría de un lote de paquetes |
-//! | `magisk_module_layout()` | Layout de un módulo Magisk propio de ocultación |
+//! | `magisk_module_layout()` | Layout of a hidden Magisk module |
 
 use serde::{Deserialize, Serialize};
 // MEASURED (2026-11-30): el modulo de test usaba `json!` sin importarlo (el
-// hijo no hereda los `use` del padre) => el target de test no compilaba.
+// son does not inherit the `use` from the father) => the test target did not compile.
 use std::process::Command;
 
 // ========================================================================= //
@@ -93,7 +93,7 @@ pub const SPANISH_TARGET_APPS: &[(&str, &str)] = &[
 /// Root tool packages that should be hidden from the list of apps.
 ///
 /// `com.tsng.hidemyapplist` (Hide My Applist) **no** se incluye por defecto:
-/// `pm hide` lo saca también del lanzador, y su UI es precisamente la que
+/// `pm hide` also removes it from the launcher, and its UI is precisely what
 /// It is used to diagnose what is being seen. What you do is configure it
 /// para que *él* oculte los paquetes anteriores (ver `LSPOSED_DENY_MODULES`).
 pub const ROOT_TOOL_PACKAGES: &[&str] = &[
@@ -117,7 +117,7 @@ pub const LSPOSED_DENY_MODULES: &[&str] = &[
 
 /// Apps for which Zygisk Detach should be **disabled**.
 ///
-/// Detach desmonta `/data/adb` del espacio de montaje de la app: perfecto para
+/// Detach unmounts `/data/adb` from the app mount space - perfect for
 /// banking apps, but break any app that needs access to
 /// `/data/adb` (terminales, gestores de root, el propio Magisk).
 pub const DETACH_MUST_BE_OFF: &[&str] = &[
@@ -234,7 +234,7 @@ pub const DETECTION_PACKAGE_NAMES: &[&str] = &[
     "com.koushikdutta.superbackup",
 ];
 
-/// AppOps sensibles: si la app los tiene en `allow`, puede escanear el
+/// Responsive AppOps: If the app has them set to `allow`, it can scan the
 /// system with an ease that banking apps consider suspicious.
 pub const SENSITIVE_APPOPS: &[(&str, &str)] = &[
     ("MANAGE_EXTERNAL_STORAGE", "medium"),
@@ -320,7 +320,7 @@ pub struct HideAudit {
 pub struct Remediation {
     /// Identificador de la acción (`resetprop`, `magisk_denylist_add`, …).
     pub action: String,
-    /// Comando exacto, si existe. `None` cuando la acción es manual
+    /// Exact command, if it exists. `None` when the action is manual
     /// (install a module, touch a setting in the LSPosed app...).
     pub command: Option<String>,
     /// Can it be undone without leaving a trace?
@@ -339,11 +339,11 @@ pub struct Remediation {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "mode", rename_all = "snake_case")]
 pub enum Executor {
-    /// Nunca ejecuta nada: sólo simula el efecto sobre el `DeviceEnv`.
+    /// It never executes anything: it only simulates the effect on the `DeviceEnv`.
     Simulated,
     /// Ejecuta el comando con un shell real (`su`, `/system/bin/sh`, …).
     Shell {
-        /// Ruta del binario que se usa como shell (`su` o `/system/bin/sh`).
+        /// Path of the binary used as the shell (`su` or `/system/bin/sh`).
         shell: String,
     },
 }
@@ -1469,8 +1469,8 @@ log "--- fin de la verificacion ---"
 #[cfg(test)]
 mod tests {
     use super::*;
-    // MEASURED (2026-12-06, CI): el macro `json!` se usa en los tests de
-    // este modulo y el hijo NO hereda el `use` del padre => el import va
+    // MEASURED (2026-12-06, CI): `json!` macro is used in tests
+    // this module and the child does NOT inherit the `use` from the parent => the import goes
     // here (in the parent it only came out as 'import unused' in the build of the
     // library, but the test target was left without the macro).
     use serde_json::json;

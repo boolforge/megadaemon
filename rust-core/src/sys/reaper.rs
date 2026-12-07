@@ -8,10 +8,10 @@
 //! POR QUÉ NO SE USA `waitpid(-1)` A CIEGAS
 //! ------------------------------------------
 //! `waitpid(-1, WNOHANG)` recoge **cualquier** hijo terminado y puede robarle
-//! el estado de salida a un hilo que está en `child.wait()` (su `wait` pasa a
-//! devolver `ECHILD`).  Por eso aquí se mira `/proc` y sólo se recogen los
+//! the exit status to a thread that is in `child.wait()` (its `wait` passes to
+//! return `ECHILD`).  That's why here we look at `/proc` and only the
 //! zombis **de este proceso** que llevan más de `umbral_s` segundos: un hijo en
-//! vuelo (los `root_exec` duran segundos) nunca se toca.
+//! flight (the `root_exec`s last seconds) is never touched.
 
 use std::fs;
 
@@ -46,7 +46,7 @@ pub fn zombis_propios() -> Vec<(i32, u64)> {
         let Ok(stat) = fs::read_to_string(e.path().join("stat")) else {
             continue;
         };
-        // El `comm` puede llevar espacios y paréntesis: se corta por el último ')'.
+        // The `comm` can take spaces and parentheses: it is cut by the last ')'.
         let Some(corte) = stat.rfind(')') else {
             continue;
         };

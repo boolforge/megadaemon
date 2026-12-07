@@ -14,7 +14,7 @@
 //! * invent a package that is not installed;
 //! * proponer excluir `/data/user/0/com.WhatsApp` (justo lo que hay que
 //!   respaldar);
-//! * pedir la **puerta** `Android/media` / `Android/data` (el framework los
+//! * request the **gate** `Android/media` / `Android/data` (the framework
 //!   está usando: copiarlos en caliente da ficheros inconsistentes);
 //! * proponer tocar el **CSC** de Samsung (`/data/misc/keystore`, `keychain`,
 //!   `credstore`, `knoxcore`, `fabric_crypto`): material criptográfico vivo.
@@ -32,7 +32,7 @@
 //! | 1 | `allow_live_framework` **siempre `false`** | sólo el humano abre esa puerta |
 //! | 2 | `include_media` / `include_external` sólo si el humano la abrió | el framework está en uso |
 //! | 3 | a package is only valid if it **exists on the mobile** | AI does not invent inventory |
-//! | 4 | los patrones de exclusión no pueden contener `..`, rutas absolutas ni `\0` | no se sale del contenedor |
+//! | 4 | exclusion patterns cannot contain `..`, absolute paths, or `\0` | does not leave the container |
 //! | 5 | employers cannot target the CSC | the CSC is not touched or "excluded": it is prohibited |
 //! | 6 | tope de paquetes propuestos (200) | una propuesta absurda no se aplica entera |
 //!
@@ -46,7 +46,7 @@
 //!
 //! `plan` escribe `plan.json` (la **decisión validada** + la propuesta cruda).
 //! `create --plan` **no** vuelve a preguntar al modelo: aplica el plan ya
-//! validado y lo deja registrado en el contenedor (`plan.json` + SHA-256 en
+//! validated and leaves it registered in the container (`plan.json` + SHA-256 in
 //! la cabecera).
 
 use crate::backup_apps::{is_forbidden_path, AppEntry};
@@ -94,7 +94,7 @@ pub struct PlanProposal {
     /// ¿Quiere incluir `Android/data`?
     #[serde(default)]
     pub include_external: bool,
-    /// ¿Pide la puerta `allow_live_framework`?
+    /// Does the gate ask for `allow_live_framework`?
     #[serde(default)]
     pub allow_live_framework: bool,
     /// Why do you propose it (the model says so; it is audited).
@@ -127,9 +127,9 @@ pub struct PlanDecision {
     pub packages: Vec<String>,
     /// Patrones de exclusión **aceptados**.
     pub exclude_patterns: Vec<String>,
-    /// ¿Se incluye `Android/media`? (sólo si el humano abrió la puerta).
+    /// Is `Android/media` included? (only if the human opened the door).
     pub include_media: bool,
-    /// ¿Se incluye `Android/data`? (sólo si el humano abrió la puerta).
+    /// Is `Android/data` included? (only if the human opened the door).
     pub include_external: bool,
     /// **Siempre `false`**: la IA no abre esa puerta.
     pub allow_live_framework: bool,
@@ -164,7 +164,7 @@ impl PlanDecision {
             "allow_live_framework": self.allow_live_framework,
             "validated_at": self.validated_at,
         });
-        // Orden estable de las claves: `serde_json` con `BTreeMap` no está
+        // Stable key order: `serde_json` with `BTreeMap` is missing
         // garantizado, así que se serializa a texto y se hashea.
         let text = serde_json::to_string(&v).unwrap_or_default();
         v = Value::Null;
@@ -246,7 +246,7 @@ pub fn validate(
         // user why their pattern is rejected ("exclude CSC" is not a
         // any unsafe pattern: it is always prohibited).
         // MEASURED (2026-11-23, red test el_csc_no_se_trabajo_excluir_ni_tocar):
-        // '/data/misc/keystore' empieza por '/' => se rechazaba antes como
+        // '/data/misc/keystore' starts with '/' => was previously rejected as
         // 'patrón inseguro' y el motivo no mencionaba el CSC.
         if is_forbidden_path(pat) {
             rejections.push(Rejection {
@@ -344,7 +344,7 @@ pub fn extract_json_object(text: &str) -> Option<String> {
     None
 }
 
-/// Convierte la respuesta cruda del modelo en una [`PlanProposal`].
+/// Converts the raw model response to a [`PlanProposal`].
 pub fn parse_proposal(text: &str) -> Result<PlanProposal, String> {
     let raw = text.to_string();
     let json_text = extract_json_object(text)
@@ -366,12 +366,12 @@ pub fn parse_proposal(text: &str) -> Result<PlanProposal, String> {
     };
     let flag = |key: &str| -> bool { v.get(key).and_then(|x| x.as_bool()).unwrap_or(false) };
 
-    // `exclude` es el alias más común; `exclude_patterns` el canónico.
+    // `exclude` is the most common alias; `exclude_patterns` the canonical.
     let mut exclude_patterns = strings("exclude_patterns");
     if exclude_patterns.is_empty() {
         exclude_patterns = strings("exclude");
     }
-    // `packages` puede venir como array o como texto con comas.
+    // `packages` can come as an array or as text with commas.
     let mut packages = strings("packages");
     if packages.is_empty() {
         if let Some(s) = v.get("packages").and_then(|x| x.as_str()) {

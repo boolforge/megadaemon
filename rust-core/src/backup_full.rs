@@ -10,18 +10,18 @@
 //! * `encrypted_keystore`— el dato está cifrado con una clave que vive en el
 //! Android Keystore (hardware-backed). You can copy the ciphertext,
 //! **not** the content: without the key there is no usable backup.
-//! * `needs_hook`        — hace falta interceptar el proceso de la app
+//! * `needs_hook` — need to intercept the app process
 //!   (Frida/Xposed) para llegar al contenido.
-//! * `not_present`       — la fuente no está en el dispositivo.
+//! * `not_present` — the font is not on the device.
 //!
 //! What is NOT done here (and cannot be done without hook):
 //!
-//! * WhatsApp: `msgstore.db` está cifrado con clave del keystore → sólo
+//! * WhatsApp: `msgstore.db` is encrypted with keystore key → only
 //!   metadata (interlocutor, timestamps, tamaño) y ficheros multimedia.
 //! * Telegram: `tdata/` está cifrado con AES-IGE y clave derivada del
 //!   keystore → los `.db` de sesión sí son texto plano, pero sin el `auth_key`
 //!   no se pueden reimportar.
-//! * Signal: la base local está cifrada con clave del keystore; el `.backup`
+//! * Signal: local database is encrypted with keystore key; the `.backup`
 //! uses the user's backup password (which can be used).
 
 use crate::util_fs::walk_files;
@@ -316,11 +316,11 @@ pub fn sha256_file(path: &Path) -> Option<String> {
 }
 
 /// Goes through a directory collecting regular files (without following symlinks).
-/// Construye el inventario completo de backup del `state_dir`.
+/// Build the complete backup inventory of `state_dir`.
 ///
-/// Recorre el state dir y su subdirectorio `backup/` (sin duplicar los
+/// Loops through the state dir and its `backup/` subdirectory (without duplicating the
 /// files that are already inside the first one) and adds an entry
-/// `not_present` por cada fuente conocida que no se encuentre, para que el
+/// `not_present` for each known source that is not found, so that the
 /// report explicitly says what is missing and why.
 pub fn inventory(state_dir: &str) -> Vec<BackupItem> {
     let mut items: Vec<BackupItem> = Vec::new();
@@ -387,7 +387,7 @@ pub fn inventory(state_dir: &str) -> Vec<BackupItem> {
 /// Estado canónico de un elemento.
 ///
 /// If the element already brings a state from the four canonicals, it is respected.
-/// Si no, se deriva de la ruta y del flag `encrypted`.
+/// If not, it is derived from the path and the `encrypted` flag.
 pub fn status_of(item: &BackupItem) -> &str {
     let explicit = item.status.as_str();
     if matches!(
@@ -477,10 +477,10 @@ impl Level {
 
 /// Zona de un dato.
 ///
-/// * `Public`  — se replica a **todas** las instancias (con SHA-256 verificado
+/// * `Public` — replicates to **all** instances (with SHA-256 verified
 ///   en el destino): certificados, CMS, PDF firmados, el material público de
 ///   firma.
-/// * `Private` — **nunca sale del dispositivo**: claves privadas, tokens
+/// * `Private` — **never leaves the device**: private keys, tokens
 ///   PKCS#11, material ligado al hardware.
 ///
 /// Los nombres coinciden con los de `signing_vault::Zone` (`public`/`private`)
@@ -546,13 +546,13 @@ pub struct KeystorePlan {
     pub engine_sha256: String,
     /// Ruta de los datos de claves.
     pub data_dir: String,
-    /// `false`: los datos de claves nunca salen del dispositivo.
+    /// `false`: Key data never leaves the device.
     pub data_portable: bool,
     /// Explicación.
     pub note: String,
 }
 
-/// El plan del motor de claves (`keystore2`).
+/// The key engine plan (`keystore2`).
 pub fn keystore2_plan() -> KeystorePlan {
     KeystorePlan {
         engine_path: KEYSTORE2_ENGINE.to_string(),
@@ -721,7 +721,7 @@ const PUBLIC_HINTS: [&str; 10] = [
 /// Decide the area of ​​a route.
 ///
 /// **The order matters**: first the private (just in case), then the
-/// prefijo `public/` y por último las pistas públicas. Ante la duda, lo
+/// prefix `public/` and finally the public tracks. When in doubt,
 /// sensible va a `private`.
 pub fn classify_zone(rel_path: &str) -> Zone {
     let p = rel_path.to_ascii_lowercase();
@@ -766,7 +766,7 @@ pub struct PackPlan {
 }
 
 impl PackPlan {
-    /// `true` si el plan no tiene nada que subir.
+    /// `true` if the plan has nothing to upload.
     pub fn is_empty(&self) -> bool {
         self.items.is_empty()
     }
@@ -839,7 +839,7 @@ pub fn chunk_sha256(path: &Path, offset: u64, len: u64) -> Option<String> {
 ///
 /// Each chunk has its SHA-256 and its offset: no need
 /// intermediate local copy (the mobile has 5.9 GB free and the pack is
-/// decenas de GB). `source_dir` es el directorio donde viven los ficheros; si
+/// tens of GB). `source_dir` is the directory where the files live; Yeah
 /// a file is missing, the chunk is marked with an empty hash instead of inventing one.
 pub fn plan_chunks(plan: &PackPlan, source_dir: &Path, chunk_size: u64) -> Vec<ChunkRef> {
     let mut out: Vec<ChunkRef> = Vec::new();
@@ -1038,10 +1038,10 @@ pub struct BrowserProfile {
 ///
 /// Inventario del S21 Ultra (Samsung SM-G998B, Android 14) obtenido del
 /// resolver table de `dumpsys package` y de las firmas de perfil en
-/// `/data/user/0/<pkg>`: los que tienen `app_chrome/Default/Bookmarks`
+/// `/data/user/0/<pkg>`: those with `app_chrome/Default/Bookmarks`
 /// (Chromium), `files/mozilla/` (Gecko) o `app_sbrowser/` (Samsung).
 ///
-/// Los ~500 `app_webview/` que hay en el móvil **no** son navegadores: son
+/// The ~500 `app_webview/` that are on the mobile are **not** browsers: they are
 /// the WebView profile of apps that open links. Its mass is almost all cache
 /// regenerable y no entra en el plan.
 pub fn browser_profiles() -> Vec<BrowserProfile> {

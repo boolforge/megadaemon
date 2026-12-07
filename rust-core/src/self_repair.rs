@@ -17,7 +17,7 @@
 //!
 //! MEASURED (2026-11-28, mobile): the process "pie" (4 supervisors, 4
 //! watchdogs, 5 cloudflared, 6 daemons, load1=58) **not a residual: it
-//!   relanza**.  La causa está en el keeper: `[ -r /proc/<pid>/cmdline ] ||
+//! relaunches**.  The cause is in the keeper: `[ -r /proc/<pid>/cmdline ] ||
 //!   continue` ⇒ si el cmdline no es legible el proceso se cuenta como MUERTO
 //! ⇒ the guardian relaunches the supervisor behind the one who is already alive.
 //!
@@ -51,7 +51,7 @@ use std::path::Path;
 /// Schema version (used by the UI to detect drift).
 pub const VERSION: &str = "autorreparacion/v1";
 
-/// Fichero de estado (presupuesto + registro) dentro del `state_dir`.
+/// State file (budget + registration) within the `state_dir`.
 pub const FICHERO_ESTADO: &str = "autorreparacion.json";
 
 /// Log of the restorations (in the prefix, along with the rest of the stack).
@@ -159,7 +159,7 @@ impl Proceso {
         }
     }
 
-    /// Un proceso cuyo `cmdline` **no se pudo leer** (pero que puede estar
+    /// A process whose `cmdline` **could not be read** (but which may be
     /// alive: we do not confuse it with "dead").
     pub fn ilegible(pid: i32) -> Proceso {
         Proceso {
@@ -174,7 +174,7 @@ impl Proceso {
         self.argv.iter().any(|a| a == valor)
     }
 
-    /// ¿Algún elemento **empieza** por este valor?  (la copia `.bak-50k`
+    /// Does any element **start** with this value?  (the `.bak-50k` copy
     /// has the canonical route as a prefix ⇒ It is NOT the canonical, but it is
     /// seems).
     pub fn empieza_por(&self, valor: &str) -> bool {
@@ -192,11 +192,11 @@ impl Proceso {
 pub enum Rol {
     /// El supervisor de Magisk (`99-megadaemon.sh`).
     Supervisor,
-    /// El guardián del supervisor (`97-megadaemon-keeper.sh`).
+    /// The overseer's keeper (`97-megadaemon-keeper.sh`).
     Keeper,
-    /// El watchdog del túnel (`tunnel-watchdog.sh`).
+    /// The tunnel watchdog (`tunnel-watchdog.sh`).
     Watchdog,
-    /// El `cloudflared` del túnel.
+    /// The `cloudflared` tunnel.
     Cloudflared,
     /// El daemon (`megadaemon-core`).
     Daemon,
@@ -603,9 +603,9 @@ impl Diagnostico {
 
 /// Is this URL a valid **tunnel**?
 ///
-/// MEASURED (2026-11-23, móvil): el `grep` cogía `https://api.trycloudflare.com`
+/// MEASURED (2026-11-23, mobile): `grep` caught `https://api.trycloudflare.com`
 /// (the URL of the **API** that cloudflared itself writes in its log) ⇒ the
-/// fichero `tunnel.url` guardaba una URL que **no** es el túnel ⇒ el móvil se
+/// file `tunnel.url` saved a URL that is **not** the tunnel ⇒ the mobile
 /// was left with "no public URL".
 ///
 /// Criterio (el de `deploy/99-megadaemon.sh:500-511`): host `*.trycloudflare.com`
@@ -665,7 +665,7 @@ pub fn es_supervisor_canonico(p: &Proceso, ruta_canonica: &str) -> bool {
     p.tiene_elemento(ruta_canonica)
 }
 
-/// ¿Este proceso es un supervisor **NO canónico** (la copia `.bak*`)?
+/// Is this process a **NON-canonical** supervisor (the `.bak*` copy)?
 pub fn es_supervisor_no_canonico(p: &Proceso, ruta_canonica: &str) -> bool {
     if es_supervisor_canonico(p, ruta_canonica) {
         return false;
@@ -673,7 +673,7 @@ pub fn es_supervisor_no_canonico(p: &Proceso, ruta_canonica: &str) -> bool {
     p.empieza_por(ruta_canonica) || p.termina_en("99-megadaemon.sh.bak")
 }
 
-/// ¿De qué rol es este proceso?  (`None` = no es del stack).
+/// What role is this process?  (`None` = not on the stack).
 pub fn rol_de(p: &Proceso, cfg: &Config) -> Option<Rol> {
     if es_supervisor_canonico(p, &cfg.ruta_supervisor())
         || es_supervisor_no_canonico(p, &cfg.ruta_supervisor())
@@ -697,7 +697,7 @@ pub fn rol_de(p: &Proceso, cfg: &Config) -> Option<Rol> {
 
 /// Is the process **alive**?
 ///
-/// MEASURED (2026-11-28): la comprobación es **PID + `/proc/<pid>` + señal 0**.
+/// MEASURED (2026-11-28): Check is **PID + `/proc/<pid>` + signal 0**.
 /// "Could not read cmdline" **NOT** counts as "does not exist": if it did,
 /// The repair engine would be the next one that multiplies the processes.
 pub fn vivo(sis: &dyn Sistema, pid: i32) -> bool {
@@ -1084,7 +1084,7 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
     // --- 7) THE CHANNEL IS NOT PUBLISHED -----------------------------------
     // MEASURED (2026-11-28, CI): esto leía con `channel::read_channel_json`,
     // which goes to the REAL FILE SYSTEM.  In the bank (and in any
-    // prueba con el `Fake`) el `channel.json` del entorno de mentira no se
+    // try with the `Fake`) the `channel.json` of the fake environment is not
     // veía => el síntoma salía SIEMPRE presente (falso positivo) y rompía
     // `un_entorno_sano_no_tiene_sintomas` y
     // `el_ciclo_no_hace_nada_si_no_hay_sintomas`.
@@ -1110,8 +1110,8 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
                 .and_then(|x| x.as_str())
                 .unwrap_or("")
                 .to_string();
-            // MEASURED: el *quick tunnel* se REGENERA en cada reinicio => si el
-            // estado aún no lo tiene fusionado, se rellena con el `tunnel.url`
+            // MEASURED: the *quick tunnel* is REGENERATED on every reboot => if the
+            // state does not have it merged yet, it is filled with the `tunnel.url`
             // vivo (igual que hacía `channel::read_channel_json`).
             if quick.is_empty() {
                 let u = leer_url_tunel(sis, cfg);

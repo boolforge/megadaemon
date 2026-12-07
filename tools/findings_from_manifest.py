@@ -172,7 +172,7 @@ def _norm_enum(value, table, canonical_enum, field: str, notes: list):
         return UNKNOWN
     low = raw.lower().replace("-", "_").replace(" ", "_")
     if low == UNKNOWN:
-        # El informe ya dice "no lo se": no es un dato, no hace falta notar.
+        # The report already says "I don't know": it is not a fact, it is not necessary to note.
         return UNKNOWN
     if low in canonical_enum:
         return low
@@ -408,7 +408,7 @@ def normalize(raw: dict, artifacts_index: dict, notes: list) -> dict:
         elif canon:
             src.setdefault(canon, val)
 
-    # Colision DEX/app_intel: un valor que pertenece al enum del otro campo.
+    # DEX/app_intel collision: a value that belongs to the enum of the other field.
     detector = src.get("detector")
     klass = src.get("class")
     signal = src.get("signal")
@@ -454,7 +454,7 @@ def normalize(raw: dict, artifacts_index: dict, notes: list) -> dict:
 
     out_notes = list(notes)
 
-    # Evidencia: resolver contra el manifiesto.
+    # Evidence: resolve against the manifesto.
     evidence_file = src.get("evidence_file")
     evidence_offset = src.get("evidence_offset")
     resolved = None
@@ -470,7 +470,7 @@ def normalize(raw: dict, artifacts_index: dict, notes: list) -> dict:
             continue
         resolved = art
         # El manifiesto manda: la evidencia se ancla a la ruta ABSOLUTA del
-        # artefacto en el dispositivo (el informe puede dar un id o un nombre).
+        # artifact on the device (the report may give an id or a name).
         if art.get("path"):
             if str(val).strip() != str(art.get("path")).strip():
                 out_notes.append("evidence:resuelto_por_%s" % key)
@@ -534,7 +534,7 @@ def convert(incoming: str, out_path: str):
         candidates.extend(_iter_json_candidates(text))
         candidates.extend(_iter_kv_candidates(text))
         candidates.extend(_iter_table_candidates(text))
-    # El propio manifiesto puede traer hallazgos ya con forma de esquema.
+    # The manifesto itself can bring findings already in the form of a diagram.
     for art in artifacts:
         if any(k in art for k in ("detector", "signal", "class")):
             candidates.append(art)
@@ -543,7 +543,7 @@ def convert(incoming: str, out_path: str):
     for cand in candidates:
         try:
             f = normalize(cand, index, [])
-        except Exception as exc:  # nunca rompe la conversion por un dato raro
+        except Exception as exc:  # it never breaks the conversion due to a strange piece of information
             f = normalize({}, index, ["parseo_fallido:%s" % type(exc).__name__])
         key = _sort_key(f)
         if key in seen:

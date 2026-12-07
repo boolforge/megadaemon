@@ -2,7 +2,7 @@
 //!
 //! The real crate is NEVER compiled here (2 CPU, 3 GB without swap ⇒ the OOM
 //! killer).  This crate includes the **SAME source files** of the repo
-//! con `#[path]` y ** stubs** para los módulos que el daemon sí tiene.
+//! with `#[path]` and ** stubs** for modules that the daemon does have.
 //! This way it is verified that the new TIPA module and that its tests PASS, without
 //! tocar el crate real.
 

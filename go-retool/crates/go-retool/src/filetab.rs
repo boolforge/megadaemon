@@ -11,7 +11,7 @@
 //! | tabla pcfile     | `_func.pcfile` -> offset DENTRO de pctab              |
 //! | tabla pcln       | `_func.pcln`   -> offset DENTRO de pctab              |
 //!
-//! Lookup del nombre de fichero (igual que `runtime.funcfile`):
+//! Filename lookup (same as `runtime.funcfile`):
 //!   `fileno = pcvalue(pcfile, entrada)` y luego
 //!!   `cutab[cuOffset + fileno]` -> offset dentro de `filetab`, y
 //!!   `filetab[offset]` -> cadena C terminada en 0.
@@ -23,7 +23,7 @@
 //! MEASURED 2026-11-22 (liblanguage_server.so de Antigravity, Go 1.28 RC02):
 //! con este mecanismo se reproduce EXACTAMENTE el `fichero:linea` de la
 //! RE agent reference table in 161,680 of 161,682 functions;
-//! las 2 que no cuadran (`go:textfipsstart` y `go:textfipsend`) no tienen
+//! the 2 that don't match (`go:textfipsstart` and `go:textfipsend`) do not have
 //! file or line in the reference either.
 
 use crate::reader::Reader;
@@ -35,13 +35,13 @@ const MAX_FILE_NAME: u64 = 4096;
 /// Resolves files and lines from the pcHeader tables.
 #[derive(Debug, Clone, Copy)]
 pub struct SourceResolver {
-    /// Base (offset de fichero) de la tabla `cutab` (array de u32).
+    /// Base (file offset) of the `cutab` table (u32 array).
     pub cutab_base: u64,
-    /// Base (offset de fichero) de la tabla `filetab` (cadenas C).
+    /// Base (file offset) of the `filetab` table (C strings).
     pub filetab_base: u64,
-    /// Base (offset de fichero) de la tabla `pctab` (tablas pcvalue).
+    /// Base (file offset) of the `pctab` table (pcvalue tables).
     pub pctab_base: u64,
-    /// Longitud de la region `pctab` (para acotar las lecturas).
+    /// Length of the `pctab` region (to limit the readings).
     pub pctab_len: u64,
     /// Cuantum de PC (minLC del pcHeader).
     pub pc_quantum: u8,
@@ -50,7 +50,7 @@ pub struct SourceResolver {
 /// Value of a pcvalue table in the input PC of the function.
 ///
 /// Reproduce EXACTAMENTE el primer paso de `runtime.step`: el `uvdelta`
-/// (zigzag) se aplica al valor inicial -1 y el `pcdelta` avanza la PC.
+/// (zigzag) is applied to the initial value -1 and the `pcdelta` advances the PC.
 /// The value thus obtained is the one that the runtime returns for
 /// `pcvalue(f, off, f.entry(), true)`.
 fn first_pcvalue(
@@ -79,7 +79,7 @@ fn first_pcvalue(
         }
         shift += 7;
     }
-    // Zigzag: el runtime hace `*val += int32(-(uv & 1) ^ (uv >> 1))`.
+    // Zigzag: The runtime does `*val += int32(-(uv & 1) ^ (uv >> 1))`.
     let delta = ((uv >> 1) as i64) ^ -((uv & 1) as i64);
     value += delta;
     if value < i32::MIN as i64 || value > i32::MAX as i64 {
@@ -111,7 +111,7 @@ impl SourceResolver {
     /// Builds the resolver from the pcHeader offsets.
     ///
     /// ATTENTION: the four offsets are ABSOLUTE file offsets (already
-    /// sumados al offset del pcHeader).  `pcln_base` acota la region `pctab`
+    /// added to the pcHeader offset).  `pcln_base` bounds the region `pctab`
     /// (in the pcHeader the offsets are in order: funcname, cutab, filetab,
     /// pctab, pcln).
     pub fn new(

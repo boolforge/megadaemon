@@ -21,7 +21,7 @@ ES REANUDABLE
   y sigue por donde iba. Nunca se duplica un bloque ya presente.
 
 USO
-  ghidra-resume.py --plan                # solo el plan (no ejecuta nada)
+  ghidra-resume.py --plan                # just the plan (does not execute anything)
   ghidra-resume.py --run --workers 2     # ejecuta
   ghidra-resume.py --run --workers 2 --batch 80
 """
@@ -37,10 +37,10 @@ import time
 ROOT = "/workspace/agy-re/tools-out"
 MAESTRO = os.path.join(ROOT, "go.funcs.real.tsv")
 TODO = os.path.join(ROOT, "todo")
-# MEASURED (2026-11-23): Ghidra canonicaliza la ruta del SCRIPT pero no la
-# del directorio de scripts.  Si /workspace es un enlace a otro sitio
-# (p.ej. /run/csi/mount-root/...), el script se busca en la ruta canónica y
-# el directorio en la no canónica => «Failed to find script in any script
+# MEASURED (2026-11-23): Ghidra canonicalizes the SCRIPT route but does not
+# from the scripts directory.  If /workspace is a link to another site
+# (e.g. /run/csi/mount-root/...), the script is searched in the canonical path and
+# the directory in the non-canonical => «Failed to find script in any script
 # directory» => 0 funciones convertidas y ningun error visible.
 # Se canonicaliza TODO lo que se le pasa a Ghidra.
 SCRIPTS = os.path.realpath(os.path.join(ROOT, "scripts"))
@@ -126,7 +126,7 @@ def parse_bloques(txt):
     for i, (pos, m) in enumerate(marcas):
         fin = marcas[i + 1][0] if i + 1 < len(marcas) else len(txt)
         cuerpo = txt[pos:fin].rstrip("\n")
-        # la linea de origen va en el comentario `/* go: ... */`
+        # the source line goes in the comment `/* go: ... */`
         ln = 0
         gm = RE_GO.search(cuerpo)
         if gm:
@@ -198,7 +198,7 @@ def fusiona(destino, bloque_texto, linea):
     for b in bloques:
         if b["texto"].split("\n", 1)[0] == primero:
             return False  # ya estaba
-    # punto de insercion: antes del primer bloque con linea mayor
+    # insertion point: before the first block with major line
     marcas = list(RE_BLOQUE.finditer(txt))
     pos = None
     for i, m in enumerate(marcas):
@@ -215,7 +215,7 @@ def fusiona(destino, bloque_texto, linea):
             break
     bloque = bloque_texto.rstrip("\n")
     if pos is None:
-        # al final: se respeta la cola de saltos del fichero original
+        # at the end: the jump queue of the original file is respected
         cola = cola_final(txt)
         nuevo = txt.rstrip("\n") + "\n\n\n" + bloque + cola
     else:
@@ -338,8 +338,8 @@ def main():
     state.setdefault("lote", 0)
 
     # reparte en workers
-    # Los workers comparten eltrabajo: lo que otro worker ya ha hecho se
-    # salta (asi un reinicio no vuelve a decompilar lo mismo).
+    # Workers share work: what another worker has already done is
+    # jumps (so a reboot doesn't decompile the same thing again).
     saltados = set(state.get("hechos", {}).keys())
     if args.glob_estados:
         import glob as _glob
@@ -391,7 +391,7 @@ def main():
         # convierte y fusiona
         convertidos = 0
         for p in lote:
-            # el Java nombra el .c como <tag>__<nombre saneado>.c
+            # Java names the .c as <tag>__<sanitized name>.c
             seguro = re.sub(r"[^A-Za-z0-9._-]", "_", p["name"])[:150]
             cand = os.path.join(out_dir, "%s__%s.c" % (tag_seguro(p["file"]), seguro))
             if not os.path.exists(cand):
@@ -411,7 +411,7 @@ def main():
             fusiona(destino, bloque, int(p["line"] or 0))
             state["hechos"][p["name"]] = "ok"
             convertidos += 1
-        # actualiza el _index.tsv del shard
+        # update the shard's _index.tsv
         idx = os.path.join(TODO, "s%d" % (args.frac % 3), "_index.tsv")
         with open(idx, "a", encoding="utf-8") as fh:
             for p in lote:

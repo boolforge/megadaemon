@@ -11,7 +11,7 @@
 #
 # QUÉ COMPRUEBA (y qué NO)
 # -------------------------
-#  * `rustfmt --edition 2021 --check` sobre los `.rs` dados: detecta que NO
+# * `rustfmt --edition 2021 --check` on the given `.rs`: detect NO
 # PARSEAN (which is what the syntax gate is really looking for) and, incidentally,
 # that are formatted.
 #  * `md-gates modulos` (Rust) si el commit toca `lib.rs` o cualquier padre

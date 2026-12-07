@@ -1,8 +1,8 @@
 //! MegaDaemon v16 — PLANIFICADOR CRON PERSISTENTE.
 //!
-//! El móvil no tiene `crond`, ni `at`, ni `busybox` (medido en el S21 Ultra:
+//! The mobile does not have `crond`, nor `at`, nor `busybox` (measured on the S21 Ultra:
 //! `crond=NO`, `at=NO`, `crontab=NO`, `busybox=NO`). Todo lo que se programaba
-//! antes se hacía con scripts en `service.d`, que sólo se ejecutan al arrancar
+//! Previously it was done with scripts in `service.d`, which are only executed at startup
 //! and that do not survive a restart of the process.
 //!
 //! This module is a **pure Rust cron scheduler** with persistent state:
@@ -20,7 +20,7 @@
 //! execution, veto heavy tasks with low battery.
 //!
 //! Like the rest of the automation layer, it is **pure**: the actual execution
-//! la hace `crate::automation_runtime`.
+//! it is done by `crate::automation_runtime`.
 
 use serde_json::{json, Value};
 
@@ -268,7 +268,7 @@ impl CronExpr {
         Ok(c)
     }
 
-    /// ¿El epoch (en hora local `tz`) cae en esta expresión?
+    /// Does the epoch (in local time `tz`) fall into this expression?
     pub fn matches(&self, epoch: i64, tz: i64) -> bool {
         let (y, mo, d, h, mi) = civil_from_epoch(epoch, tz);
         self.month[mo as usize]

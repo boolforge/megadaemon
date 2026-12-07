@@ -1,12 +1,12 @@
 # Shell whitelist + nativization meter (used by tools/check-nativo.sh).
 #
 # Formato:  ruta|max_lineas|estado|motivo
-#   estado = queda     -> irreducible (portón, módulo Magisk, banco o infra del CI)
+# state = remains -> irreducible (gate, Magisk module, bank or below of the CI)
 #   estado = pendiente -> PRODUCTO: tiene que pasar a nativo. El gate NO le
 # let GROW (ratchet): each phase lowers its ceiling.
 #
 # When a "pending" file is nativized: it is deleted from the repo and removed from
-# aquí (el gate avisa de los que sobran). El medidor imprime el %.
+# here (the gate warns of those that are left over). The meter prints the %.
 # MEASURED (2026-12-05, the nativization lane): every ceiling was set to the
 # REAL measured value, so the shell has ZERO slack: not one line can be added
 # anywhere, not even in the irreducible ones.  It is a ratchet with teeth: the
@@ -120,7 +120,7 @@ deploy/md-doctor.sh|250|pendiente|PRODUCTO: es el SHIM que instala lo ultimo (re
 deploy/md-rescate.sh|1580|queda|PORTON DE RESCATE: es lo PRIMERO que corre en un movil averiado (cuando aun no hay binario que instalar) y su parte de HTTPS (release/OAuth/GitHub) no puede ser nativa: el crate forense no tiene TLS.  Su parte de auditoria/reparacion YA es nativa (mddoctor todo --apply).  MEASURED 2026-12-01: +38 lineas = el porton se copia a si mismo a <prefijo>/md-rescate.sh (persistente) para que la web UI (/api/rescate) pueda lanzarlo sin pegar el comando a mano.
 tools/test-md-rescate.sh|502|queda|banco/arnes: falsifica el movil y el curl (tiene que seguir en shell).  MEASURED 2026-12-01: +13 lineas = comprueba que el porton queda instalado en el prefijo (persistente) y que es identico al del repo.
 
-# MEASURED (2026-12-06): el gate ve el 100 % del repositorio, no solo
+# MEASURED (2026-12-06): the gate sees 100% of the repository, not only
 # deploy/ and tools/.  These are the shell files that lived outside of those
 # dos carpetas: 31 del corpus de RE (daad/), 2 utillaje del analista
 # (go-retool/, lto-decomp/) y 1 asset del crate (rust-core/assets/).  Techo

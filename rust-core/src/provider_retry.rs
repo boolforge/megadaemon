@@ -1,21 +1,21 @@
 //! `provider_retry`: el `retry_after` del proveedor como **dato**, no como texto.
 //!
 //! MEASURED (2026-11-28): el `retry_after` que da el proveedor **se perdía en
-//! el camino**.  `quota_guard` lo parseaba del **texto** del error (para la
+//! the path**.  `quota_guard` parsed it from the **text** of the error (for the
 //! quota pause, which I did use), but the error that travels through the
 //! cascada (`ProviderError`) **no lo llevaba**: el bucle de reintentos usaba
 //! SIEMPRE un backoff fijo (`250 ms x 2^intento`) ⇒ el daemon reintentaba
 //! **before time** and the provider answered 429 again.
 //!
 //! La cabecera `Retry-After` tampoco se leía: `ureq` con
-//! `http_status_as_error(false)` **sí** deja el status y las cabeceras
+//! `http_status_as_error(false)` **yes** leaves the status and headers
 //! accessible, but the code only saved the status and the body.
 //!
 //! This module is the **sole source** of the parsing:
 //! * [`parse_retry_after_header`] → cabecera `Retry-After` (delta-seconds).
 //! * [`parse_retry_after_ms_header`] → cabecera `retry-after-ms` (Anthropic).
 //! * [`parse_retry_after_text`] → el `retry_after` dentro del **cuerpo** del
-//!   error (mismas marcas que ya usaba `quota_guard`, más `retry-after-ms`).
+//! error (same flags that `quota_guard` already used, plus `retry-after-ms`).
 //! * [`espera_reintento`] → la espera real, **con tope**.
 //!
 //! Without crate dependencies: it is pure logic and is tested offline.
@@ -24,15 +24,15 @@ use std::time::Duration;
 
 /// Waiting limit that the provider can impose (seconds).
 ///
-/// MEASURED: un `Retry-After: 86400` (un día) dejaría el daemon **colgado**
+/// MEASURED: a `Retry-After: 86400` (one day) would leave the daemon **hanging**
 /// retrying.  120 s is enough for the rate limit to expire and
 /// short enough for the agent to continue responding.
 pub const CAP_RETRY_AFTER_SEGS: u64 = 120;
 
-/// Marcas (en minúsculas) con las que el proveedor escribe el `retry_after`
+/// Flags (in lowercase) with which the provider writes the `retry_after`
 /// **dentro del cuerpo** del error.
 ///
-/// MEASURED: son las mismas que ya usaba `quota_guard::parsear_error_cuota`
+/// MEASURED: they are the same ones already used by `quota_guard::parsear_error_cuota`
 /// (who had them written by hand): the order is that of what is sought, not the
 /// of the position in the text.
 const MARCAS_RETRY_AFTER: [&str; 4] = [
@@ -46,7 +46,7 @@ const MARCAS_RETRY_AFTER: [&str; 4] = [
 ///
 /// Acepta `"120"`, `"120s"` y `" 120 "`.  La forma **HTTP-date**
 /// (`"Wed, 21 Oct 2015 07:28:00 GMT"`) **no** se parsea: no hay reloj de
-/// pared en el crate y el `retry_after` del cuerpo del error la cubre.
+/// wall in the crate and the `retry_after` of the error body covers it.
 pub fn parse_retry_after_header(valor: &str) -> Option<u64> {
     let v = valor.trim();
     if v.is_empty() {
@@ -75,7 +75,7 @@ pub fn parse_retry_after_ms_header(valor: &str) -> Option<u64> {
     v.parse::<u64>().ok().map(|ms| ms / 1000)
 }
 
-/// Parsea el `retry_after` según el **nombre** de la cabecera.
+/// Parse the `retry_after` based on the **name** of the header.
 ///
 /// Devuelve `None` si la cabecera no es de retry-after o si el valor no es
 /// a number: a strange header should **not** kill the call.
@@ -87,7 +87,7 @@ pub fn retry_after_de_cabecera(nombre: &str, valor: &str) -> Option<u64> {
     }
 }
 
-/// Parsea el `retry_after` **dentro del texto** del error de un proveedor.
+/// Parses the `retry_after` **within the text** of a provider error.
 ///
 /// MEASURED: es lo que ya hacía `quota_guard` (que lo guardaba en
 /// `ErrorCuota::retry_after`), pero aquí es la **fuente única**: si la
@@ -97,7 +97,7 @@ pub fn retry_after_de_cabecera(nombre: &str, valor: &str) -> Option<u64> {
 /// brings digits, you continue with the next mark instead of giving up.
 pub fn parse_retry_after_text(texto: &str) -> Option<u64> {
     let t = texto.to_ascii_lowercase();
-    // `retry-after-ms` primero: si aparece, sus dígitos son los últimos
+    // `retry-after-ms` first: if it appears, its digits are the last
     // ("... retry-after-ms: 20000 ...") y `retry after ` puede haber
     // _ctenido_ another figure before.
     if let Some(i) = t.find("retry-after-ms") {
@@ -127,7 +127,7 @@ pub fn parse_retry_after_text(texto: &str) -> Option<u64> {
 
 /// The **actual** wait before retrying.
 ///
-/// * `base_ms == 0` ⇒ **no se duerme nunca** (así trabajan los tests: la
+/// * `base_ms == 0` ⇒ **never sleeps** (this is how tests work: the
 ///   suite no puede dormir 42 s).
 /// * Sin `retry_after` ⇒ el backoff exponencial de siempre
 ///   (`base_ms x 2^intento`, con el multiplicador topado en 64).
@@ -190,7 +190,7 @@ mod tests {
 
     #[test]
     fn texto_con_la_marca_clasica() {
-        // La misma cadena que usa el test de `quota_guard`.
+        // The same string used by the `quota_guard` test.
         assert_eq!(
             parse_retry_after_text("429 Too Many Requests, retry after 42 seconds"),
             Some(42)
@@ -244,7 +244,7 @@ mod tests {
 
     #[test]
     fn espera_topa_el_multiplicador() {
-        // `attempt` enorme no puede multiplicar la espera hasta el infinito.
+        // huge `attempt` cannot multiply the wait to infinity.
         assert_eq!(
             espera_reintento(250, 70, None),
             Duration::from_millis(250 * 64)

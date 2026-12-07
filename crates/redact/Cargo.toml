@@ -8,10 +8,10 @@ license = "MIT"
 # WITHOUT DEPENDENCIES.
 #
 # Reason (measured): This crate is used by TWO consumers with opposite profiles:
-#   * el daemon (`megadaemon-core`), que ya tiene ~200 dependencias;
+# * the daemon (`megadaemon-core`), which already has ~200 dependencies;
 #   * el payload de hooks (`megadaemon-hooks-payload`), que se compila para
 #     `aarch64-linux-android` con el NDK y se inyecta dentro de una app de
 # third parties: there each dependency is bytes and one more opportunity for
 # binding fails in NDK.
-# Una funcion de redaccion no necesita nada del ecosistema: `core` basta.
+# A compose function does not need anything from the ecosystem: `core` is enough.
 [dependencies]

@@ -420,11 +420,11 @@ pub fn simplify_mba_expression(expr: &str) -> MbaSimplifyReport {
 // ---------------------------------------------------------------- tests
 //
 // MEASURED (2026-11-28): this module had 326 lines and **ZERO** tests (one of
-// los 48 módulos sin cobertura que enumera `docs/VERIFICACION_AGENTES.md`).
+// the 48 modules without coverage listed by `docs/VERIFICACION_AGENTES.md`).
 // Es `SOLO_STD` (sólo serde) ⇒ se testea **offline**.
 //
 // The expected values ​​come from the engine itself: the DSL scheme, the format
-// `0xAB (171)` de la vista de campos y las identidades MBA canónicas.
+// `0xAB (171)` from the fields view and canonical MBA identities.
 
 #[cfg(test)]
 mod tests {

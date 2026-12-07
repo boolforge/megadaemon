@@ -1,4 +1,4 @@
-//! `channel-publish` — publica el estado del canal **fuera del móvil**.
+//! `channel-publish` — publishes the channel state **off mobile**.
 //!
 //! El móvil **no tiene `curl` ni `wget`**: por eso la publicación la hace
 //! este binario (que usa el cliente HTTP del propio crate, `ureq`) y no un
@@ -18,7 +18,7 @@
 //! 3. **publish that JSON in a public paste** ⇒ the sandbox reads it even if
 //! the tunnel is down; the paste includes the URL of the previous paste ⇒
 //!      la cadena se renueva sola;
-//!   4. escribe la URL del paste dentro de `channel.json` y la imprime.
+//! 4. Write the paste URL into `channel.json` and print it.
 //!
 //! **Post a device URL on a public site**: that's why the
 //! watchdog only calls it when the URL has actually changed.
@@ -60,8 +60,8 @@ fn token_github(state_dir: Option<&str>) -> Option<String> {
         std::env::var("MEGADAEMON_GITHUB_TOKEN").ok(),
         std::env::var("GITHUB_TOKEN").ok(),
         // MEASURED (2026-12-05, mobile): the token lives in
-        // `<state_dir>/.gh_token` (0600); sin esto la publicación al repo
-        // fallaba siempre con `no_github_token` y el canal se quedaba viejo.
+        // `<state_dir>/.gh_token` (0600); without this the publication to the repo
+        // It always failed with `no_github_token` and the channel became old.
         channel::token_github(state_dir),
     ])
 }
@@ -159,7 +159,7 @@ fn main() -> ExitCode {
 
     // ── Publication in the REPO (canonical and stable URL) ──────────────────────
     // The paste rotates on each post ⇒ the sandbox cannot discover the
-    // siguiente. El `raw` del repo **siempre** sirve la última versión ⇒ es el
+    // following. The `raw` of the repo **always** serves the latest version ⇒ it is the
     // canonical point of discovery. The token is from a file 0600 or from
     // entorno: nunca se imprime.
     if flag("--repo-publish") {
@@ -186,7 +186,7 @@ fn main() -> ExitCode {
         // The PUBLIC payload goes to the repo (only URLs): the repo is public.
         let publico = channel::public_payload(&estado);
         let texto = serde_json::to_string_pretty(&publico).unwrap_or_default();
-        // El `match` produce el código de salida (no puede ser una sentencia
+        // The `match` produces the exit code (it cannot be a statement
         // whose arms devuelven ExitCode: eso no compila).
         let codigo = match channel::publish_to_repo(owner, name, &path, &token, &texto) {
             Some(out) => {

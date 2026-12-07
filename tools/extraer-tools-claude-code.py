@@ -41,7 +41,7 @@ def parse_campos(cuerpo: str) -> list[dict]:
             i += 1
             continue
         nombre, opcional, resto = m.group(1), m.group(2), m.group(3)
-        # el tipo se acumula hasta cerrar el balance
+        # the rate accumulates until the balance sheet closes
         prof = balance(resto)
         tipo = resto
         j = i
@@ -50,7 +50,7 @@ def parse_campos(cuerpo: str) -> list[dict]:
             tipo += "\n" + lineas[j]
             prof += balance(lineas[j])
         tipo = tipo.strip().rstrip(";").strip()
-        # el comentario va justo antes del campo
+        # the comment goes just before the field
         desc = ""
         k = i - 1
         if k >= 0 and lineas[k].strip() == "*/":
@@ -104,7 +104,7 @@ def balance(texto: str) -> int:
 def main() -> int:
     txt = open(SRC, encoding="utf-8", errors="replace").read()
 
-    # 1) las tools, por los dos unions del principio
+    # 1) the tools, for the two unions at the beginning
     ent = re.search(r"export type ToolInputSchemas =(.*?);\n", txt, re.S).group(1)
     sal = re.search(r"export type ToolOutputSchemas =(.*?);\n", txt, re.S).group(1)
     tools = [re.sub(r"Input$", "", n) for n in re.findall(r"\b([A-Z][A-Za-z0-9]*Input)\b", ent)]

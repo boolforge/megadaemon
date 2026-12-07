@@ -43,7 +43,7 @@ for d in "${DST[@]}"; do
   echo "sincronizada -> $d"
 done
 
-# fnv1a64 (el mismo que usa api_key::fingerprint)
+# fnv1a64 (the same one used by api_key::fingerprint)
 python3 - "$KEY" <<'PY' 2>/dev/null || echo "fp: (sin python)"
 import sys
 k = sys.argv[1].encode()

@@ -8,7 +8,7 @@
 //! | `ximatai/codexone` | `rust/execution/src/admission.rs` | `Key` / `KeyPolicy` / `KeyLimits` / `checked_key` / `authenticate` |
 //! | `ximatai/codexone` | `rust/execution/src/model.rs` | `valid_id` / `valid_model` / `check_time` / `MAX_AMOUNT` |
 //!
-//! La atribucion esta en `docs/PORTES-TANDA6-LICENCIAS.md`.
+//! The attribution is in `docs/PORTES-TANDA6-LICENCIAS.md`.
 //!
 //! # THAT IS TRANSPLANT (the idea, not the file)
 //!
@@ -26,7 +26,7 @@
 //!
 //! # ADAPTATIONS (because it is not a copy)
 //!
-//! * SQLite (`rusqlite`) fuera: aqui solo se comprueba la clave ya leida; el
+//! * SQLite (`rusqlite`) out: here only the already read key is checked; he
 //!   almacen es del llamante.
 //! * `ExecutionError` del upstream -> `ErrorClave` con tres casos y su
 //!   mensaje.

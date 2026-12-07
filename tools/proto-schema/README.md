@@ -42,7 +42,7 @@ y la app volvía a pedir el login de Google en bucle.
 ## Uso
 
 ```sh
-# extraer el esquema del binario del LS
+# extract schema from LS binary
 python3 tools/proto-schema/extraer_esquema.py \
     /ruta/a/liblanguage_server.so \
     google/internal/cloud/code/v1internal/model_configs.proto \

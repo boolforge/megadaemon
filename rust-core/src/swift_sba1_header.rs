@@ -5,9 +5,9 @@
 //! Se midió en el **escritor nativo** (`SbaArchiveNative_createArchive` de
 //! `libsba_archive.so`), no se dedujo:
 //!
-//! * **ARM64** (el del móvil): el literal `"SBA1"` está en `.rodata` en
+//! * **ARM64** (the one on the mobile): the literal `"SBA1"` is in `.rodata` in
 //!   `0x11b35`; el xref es `adrp x2,0x11000` + `add x2,x2,#0xb35` en
-//!   `0x6562c`; a partir de ahí la secuencia de llamadas a los helpers de
+//! `0x6562c`; from there the sequence of calls to the helpers
 //! *append* gives the exact order of the fields.
 //! * **x86_64**: the same sequence ⇒ ⇒ **the layout does NOT change between
 //!   arquitecturas**.

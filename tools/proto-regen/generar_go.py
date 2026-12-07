@@ -87,7 +87,7 @@ def descargar_plugin(destino):
 # El shim NO declara `google.protobuf.XxxOptions` (eso chocaria con el
 # descriptor.proto INTERNO de protoc y haria irresolubles las opciones
 # `java_package` y demas).  En su lugar se cambia el `extendee` al mensaje
-# real del descriptor de google.protobuf, que protoc lleva siempre dentro.
+# real of the google.protobuf descriptor, which protoc always has inside.
 IMPORT_DESCRIPTOR_BUILTIN = 'import "google/protobuf/descriptor.proto";'
 
 

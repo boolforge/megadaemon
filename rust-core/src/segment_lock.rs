@@ -91,7 +91,7 @@ impl RegistradorCortes {
 
     /// It registers a cut and says if it is time to launch a burst of probes.
     ///
-    /// Devuelve `false` si la ultima rafaga fue hace menos de
+    /// Returns `false` if the last burst was less than
     /// [`INTERVALO_RAFAGA_MS`]: la racha de cortes no se convierte en una
     /// racha de sondas.
     pub fn registrar_corte(&mut self, corte: &Corte) -> bool {

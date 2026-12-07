@@ -1,12 +1,12 @@
 //! MegaDaemon v15 — Soporte de Ghidra headless (análisis de binarios ELF/Go).
 //!
-//! Este módulo envuelve a `analyzeHeadless` de NSA/Ghidra para poder:
+//! This module wraps around NSA/Ghidra's `analyzeHeadless` to be able to:
 //!
 //! 1. **Detectar** la herramienta (`analyzeHeadless`) y un **JDK** utilizable,
 //! both on your work PC and on your mobile (Android) or in a directory
 //! configurable by the operator.
 //! 2. **Importar** un binario en un proyecto Ghidra headless (`-import`).
-//! 3. **Aplicar** el export de símbolos de `unstrip` (161k funciones Go)
+//! 3. **Apply** the `unstrip` symbol export (161k Go functions)
 //! about the project schedule.
 //! 4. **Dump** the pseudocode of a function (or a set of anchors)
 //!    a fichero de texto.
@@ -18,7 +18,7 @@
 //! * **Queue**: There is only one simultaneous Ghidra run in the entire process.
 //! The others wait with a time budget and, if it is not their turn,
 //!   devuelven un error claro (`GhidraError::Busy`) en vez de bloquear.
-//! * **Nunca** hay `panic!` por falta de Java: se devuelve
+//! * **There is never** a `panic!` due to lack of Java: it is returned
 //!   `GhidraError::JavaMissing` con un mensaje que dice exactamente qué
 //!   instalar y dónde se buscó.
 //!
@@ -550,7 +550,7 @@ fn queue() -> &'static Mutex<()> {
     Q.get_or_init(|| Mutex::new(()))
 }
 
-/// Adquiere la cola global con presupuesto. Devuelve el guard o `Busy`.
+/// Get the global queue with a budget. Returns the guard or `Busy`.
 fn acquire_queue(wait: Duration) -> GhidraResult<std::sync::MutexGuard<'static, ()>> {
     let q = queue();
     let deadline = Instant::now() + wait;
@@ -818,10 +818,10 @@ pub fn find_symbol<'a>(symbols: &'a [SymbolRef], needle: &str) -> Option<&'a Sym
 /// Script Java que MegaDaemon inyecta en Ghidra.
 ///
 /// modo `symbols`   : aplica el export de símbolos (nombre + comentario).
-/// modo `decompile` : desensambla, crea la función, decompila y vuelca a
+/// `decompile` mode: disassembles, creates the function, decompiles and dumps
 ///                    `<out_dir>/<tag>__<nombre>.c`; escribe además
 ///                    `<out_dir>/_decompile_report.tsv`.
-/// modo `info`      : vuelca el inventario del programa (funciones, bloques,
+/// `info` mode: dumps the program inventory (functions, blocks,
 ///                    símbolos externos) a `<out_dir>/_program_info.txt`.
 ///
 /// Argumentos: `<modo> <symbols.tsv> <anchors.tsv> <out_dir> <filtro>`

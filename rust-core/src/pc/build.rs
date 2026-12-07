@@ -20,10 +20,10 @@
 //!
 //! WHAT CANNOT BE CARRIED (and why)
 //! -------------------------------------
-//! * El **build** en sí sigue siendo `cargo` (es el compilador): aquí se
+//! * The **build** itself is still `cargo` (it's the compiler): here it is
 //!   calcula el plan (NDK, API, entorno, `CARGO_TARGET_DIR`, overrides de
 //!   perfil) y se **ejecuta** con `Command`, sin shell.
-//! * `file` (el `file(1)` del script) no aporta nada verificable ⇒ se
+//! * `file` (the `file(1)` of the script) does not provide anything verifiable ⇒ it is
 //! It is replaced by the size + SHA-256, which can be verified.
 
 #![warn(missing_docs)]
@@ -63,7 +63,7 @@ pub struct PlanBuild {
     pub cargo_args: Vec<String>,
 }
 
-/// El `clang` del NDK para la API dada.
+/// The NDK `clang` for the given API.
 pub fn clang_del_ndk(ndk: &Path, api: u32) -> PathBuf {
     ndk.join("toolchains/llvm/prebuilt/linux-x86_64")
         .join(format!("bin/aarch64-linux-android{api}-clang"))
@@ -96,7 +96,7 @@ pub fn comprobar_ndk(ndk: &Path, api: u32) -> Result<PathBuf, String> {
 
 /// Construye el plan de build.
 ///
-/// `target_dir` y `jobs` se pueden dejar a `None` para usar los valores
+/// `target_dir` and `jobs` can be left to `None` to use the values
 /// medidos (disco local, 1 job).
 pub fn plan_build(
     root: &Path,
@@ -220,7 +220,7 @@ pub const PUERTO_COCKPIT: u16 = 9090;
 /// Alias ​​that the new daemon serves (instead of the python bridge).
 pub const PUERTOS_ALIAS: &[u16] = &[3000, 3030, 8090, 8080];
 
-/// Tamaño mínimo (en bytes) que debe devolver `/` para que el alias cuente.
+/// Minimum size (in bytes) that `/` must return for the alias to count.
 ///
 /// MEASURED (in the script): with the new binary the API key gate returned
 /// un 401 JSON también en `/` ⇒ el navegador no veía la interfaz. El

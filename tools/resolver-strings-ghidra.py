@@ -103,10 +103,10 @@ def main(directorio, salida):
             out = out.replace(ref, '"%s"' % s.replace('"', '\\"'))
         destino = os.path.join(salida, fn)
         io.open(destino, "w", encoding="utf-8").write(out)
-        # strings literales que ya venue en el codigo
+        # literal strings that already exist in the code
         literales = sorted(set(RE_STRLIT.findall(txt)))
         resumen.append((fn, sorted(usados), literales))
-    # indice de todos los strings
+    # index of all strings
     idx = ["# Strings recuperados del pseudocodigo de Ghidra\n"]
     for fn, usados, literales in resumen:
         idx.append(f"\n## {fn}\n")

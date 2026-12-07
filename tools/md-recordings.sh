@@ -10,7 +10,7 @@
 #
 # It does NOT record anything: it only indexes, unifies and backups what ALREADY exists.
 #
-#   Motor: `rust-core/src/bin/md-recordings.rs` (módulo `recordings` de la
+# Engine: `rust-core/src/bin/md-recordings.rs` (module `recordings` of the
 #   lib).  Modelo de datos y formato del MANIFEST:
 #   `docs/GRABACIONES_INDICE_Y_BACKUP.md`.
 #
@@ -119,7 +119,7 @@ BIN="$(buscar_binario)" || { compilar || exit 2; BIN="$(buscar_binario)" || exit
 case "$1" in
     scan|backup|verify)
         shift
-        exec "$BIN" "$@"   # el resto de los flags es del binario Rust
+        exec "$BIN" "$@"   # the rest of the flags are from the Rust binary
         ;;
     *)
         echo "orden desconocida: $1" >&2

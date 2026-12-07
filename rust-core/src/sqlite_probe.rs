@@ -2,7 +2,7 @@
 //!
 //! It is used to read the database of the Magisk app (Kitsune saves there
 //! the deny list and the policies per package) without depending on whether there is a
-//! `sqlite3` en el PATH del movil.
+//! `sqlite3` in the mobile's PATH.
 
 use rusqlite::OpenFlags;
 

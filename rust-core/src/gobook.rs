@@ -15,7 +15,7 @@
 //! ⇒ With the three columns you can reconstruct the readable skeleton of the
 //! program**: what packages it has, what files, what function is in what
 //! line.  It is not an approximation: it is the index that the binary itself carries
-//! dentro (el `pclntab`), validado contra `unstrip` y `go.funcs.tsv`.
+//! inside (the `pclntab`), validated against `unstrip` and `go.funcs.tsv`.
 //!
 //! What does this module give:
 //! * `mapa()` ⇒ la **arquitectura**: paquetes (propios y de la stdlib) con
@@ -33,7 +33,7 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// Una función tal y como la declara el `pclntab`.
+/// A function as declared by `pclntab`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Funcion {
     /// Dirección en el binario.

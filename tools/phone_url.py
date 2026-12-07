@@ -11,7 +11,7 @@ Este helper la lee de `tunnel.url` en el propio móvil (vía el MCP legacy,
 que NO cambia de URL) y la deja en `md-secrets/instance.env` + en las
 variables de entorno para el resto de herramientas.
 
-    python3 tools/phone_url.py            # sólo imprimir la URL vigente
+    python3 tools/phone_url.py            # just print the current URL
     python3 tools/phone_url.py --export   # imprimir + exportar en instance.env
 """
 import json
@@ -35,7 +35,7 @@ def phone_urls():
     )
     out = r.stdout or ""
     # El móvil devuelve DOS URLs separadas por "---": la del cockpit (web) y la
-    # del MCP legacy.  NO se distinguen por "/mcp" (en el móvil son URLs
+    # of the MCP legacy.  They are NOT distinguished by "/mcp" (on mobile they are URLs
     # desnudas): se separan por el marcador de orden.
     parts = out.split("---")
     urls = []
@@ -62,8 +62,8 @@ def write_env(web, mcp):
         env["MEGADAEMON_MCP"] = web.rstrip("/") + "/mcp"
     if mcp:
         env["MEGADAEMON_MCP_LEGACY"] = mcp
-        # `mcp.py` (el canal legacy que lee el móvil) resuelve su endpoint
-        # desde este fichero: si no se refresca, se queda en 530.
+        # `mcp.py` (the legacy channel that the mobile reads) resolves your endpoint
+        # from this file: if it is not refreshed, it stays at 530.
         try:
             with open(MCP_URL, "w") as f:
                 f.write(mcp.rstrip("/") + "\n")

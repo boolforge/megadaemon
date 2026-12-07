@@ -27,10 +27,10 @@
 //! * `restore` **sin `--confirm` no escribe nada** (el defecto es el simulacro).
 //! * `upload` **sube mientras recoge**: el productor entrega cada segmento
 //!   cerrado y el consumidor lo sube en paralelo; se miden MiB/s y ETA.
-//! * Todo el proceso va con `nice`/`ionice` de la clase más baja, duerme
+//! * The whole process goes with `nice`/`ionice` of the lowest class, it sleeps
 //! between batches and **rests if system load spikes**.
 //! * No secret goes to repo: Drive credential is read from
-//!   `state_dir` y la clave del contenedor, de un fichero `0600`.
+//! `state_dir` and the container key, from a file `0600`.
 
 use megadaemon_core::backup_apps::{
     self, CreateOptions, DriveUploader, Governor, InventoryOptions, RestoreOptions, SegmentSink,
@@ -46,7 +46,7 @@ use std::time::Instant;
 /// The **positional** argument n (0 = binary name, 1 = subcommand).
 ///
 /// REAL BUG (measured 2026-11-22 on mobile): documented usage said
-/// `md-backup verify <dir>` pero el CLI sólo leía `--container`/`--dir` ⇒ el
+/// `md-backup verify <dir>` but the CLI only read `--container`/`--dir` ⇒ the
 /// command failed with "need container path" just when
 /// I used as the help says.
 fn positional(n: usize) -> Option<String> {
@@ -264,7 +264,7 @@ fn human_bytes(n: u64) -> String {
 /// (what to back up / what to exclude) from the **actual inventory** of the mobile
 /// y la **valida en código**.
 ///
-/// Lo que se guarda (`plan.json`) es la **decisión validada** con la
+/// What is saved (`plan.json`) is the **validated decision** with the
 /// crude proposal inside: AI never decides.
 fn cmd_plan() -> Result<ExitCode, String> {
     let out = PathBuf::from(arg("--out").ok_or("plan necesita --out <dir>")?);

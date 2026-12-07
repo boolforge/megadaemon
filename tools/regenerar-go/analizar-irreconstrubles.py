@@ -46,10 +46,10 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 # ---------------------------------------------------------------------------
-# AArch64: solo las instrucciones que sirven para el diagnostico
+# AArch64: only the instructions that are used for diagnosis
 # ---------------------------------------------------------------------------
 
-#: STP (pre-index, 64 bits) -> guarda el marco de pila
+# : STP (pre-index, 64 bits) -> save stack frame
 def es_stp_pre_index(w: int) -> bool:
     return (w & 0xFFC00000) == 0xA9800000 and ((w >> 5) & 0x1F) == 31
 
@@ -313,7 +313,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         ruta, _, linea_txt = loc.rpartition(":")
         cat = categoria_de(ruta)
 
-        # tamano REAL: siguiente VA del pclntab
+        # REAL size: next VA of pclntab
         i = bisect.bisect_right(vas, addr)
         real = (vas[i] - addr) if i < len(vas) else None
 
@@ -355,8 +355,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         dup = simbolo in duplicados
         r2dec_ok = False
         if args.r2dec and args.r2dec.is_dir():
-            # el nombre del fichero de r2dec es el simbolo saneado (y
-            # truncado a 80 caracteres, como en el barrido), con un indice
+            # the name of the r2dec file is the sanitized symbol (and
+            # truncated to 80 characters, as in sweep), with an index
             # delante: se busca por ambos formatos.
             formas = (simbolo.replace("/", "_"), simbolo[:80].replace("/", "_"))
             for cand in args.r2dec.glob("*.c"):
@@ -373,8 +373,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             porque = "wrapper de Go (%s): el pclntab da la linea real del call site" % wrapper
         elif r2dec_ok:
             # MEASURED: el motor PROPIO de radare2 (r2dec) SI produce salida para
-            # esta funcion => el cuerpo NO esta perdido; lo que no se obtiene
-            # es C estilo Ghidra, sino el pseudo-C de r2.
+            # this function => the body is NOT lost; what you don't get
+            # It is Ghidra-style C, but the pseudo-C of r2.
             veredicto = "RECONSTRUIBLE-CON-R2DEC"
             porque = "r2dec produce pseudo-C (no es C de Ghidra)"
         else:
@@ -445,7 +445,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             else None,
         },
     }
-    # ---- comparativa con el grupo control (mismo informe, dec_ok=true) ----
+    # ---- comparison with the control group (same report, dec_ok=true) ----
     import bisect as _bis
 
     filas_motor = cargar_motor_filas(args.motor)

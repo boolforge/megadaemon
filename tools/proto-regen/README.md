@@ -1,4 +1,4 @@
-# `tools/proto-regen` — regenerar los `.proto` y el Go del binario de Antigravity
+# `tools/proto-regen` — regenerate the `.proto` and Go of the Antigravity binary
 
 Este directorio tiene todo lo necesario para **extraer los descriptores
 protobuf embebidos** en `liblanguage_server.so`, **reconstruir los `.proto`**

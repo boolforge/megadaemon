@@ -70,7 +70,7 @@ fn print_usage() {
 /// El release usa `panic = "unwind"` (v15), asi que un panic en un hilo de
 /// peticion lo captura `catch_unwind` (=> la peticion responde 500 y el
 /// daemon continues) but a panic in a background thread **kills the process**
-/// (=> el "134" que se vio en el movil, que NO puede ser un panic Rust).
+/// (=> the "134" that was seen on the mobile, which CANNOT be a Rust panic).
 /// With this hook each panic leaves a real trace: message, thread and backtrace.
 ///
 /// The backtrace is ALWAYS captured (not only with RUST_BACKTRACE=1): in the
@@ -150,7 +150,7 @@ fn main() {
             // v18: auto-actualización PERMANENTE ("que se auto actualice
             // always"). The thread checks the release manifest,
             // Download only if there is a new version, verify the SHA-256 and
-            // deja el anterior en `.prev`.  Se desactiva con
+            // leave the previous one in `.prev`.  It is deactivated with
             // MD_NO_AUTO_UPDATE=1.  After installing, it comes out with code 10 yes
             // There is a supervisor (to relaunch it with the new binary).
             {
@@ -191,7 +191,7 @@ fn main() {
                 //
                 // MEASURED (2026-12-03, mobile): on mobile the supervisor is the
                 // SCRIPT (`99-megadaemon.sh`), NO el binario
-                // `megadaemon-movil supervise` => el hilo del supervisor
+                // `megadaemon-movil supervise` => the supervisor thread
                 // Rust (which does install the secrets) did not run and the
                 // secrets did NOT install themselves.  This cockpit thread
                 // installs them the same, with the same cadence (every 12 shifts
@@ -225,7 +225,7 @@ fn main() {
                 megadaemon_core::supervisor::asegurar_supervisor();
                 // MEASURED (2026-11-23): la bitácora de desarrollo estaba
                 // empty at startup (it was only written when auto-updating and
-                // al instrumentar) => la UI pintaba «Sin eventos» aunque el
+                // when instrumenting) => the UI painted “No events” although the
                 // daemon had been alive for hours.  The boot is recorded.
                 megadaemon_core::devlog::append(
                     "arranque",
@@ -239,7 +239,7 @@ fn main() {
                 // MEASURED (2026-11-23, auditoría de quality): la cola de tareas
                 // se guardaba en disco (`task_scheduler::persist`) pero
                 // `task_scheduler::restore` NO se llamaba NUNCA en todo el
-                // crate => cada reinicio del daemon (o cada auto-actualización
+                // crate => every daemon restart (or every auto-update
                 // with code 10) it started with the EMPTY queue.  The work in
                 // course was lost with each restart, contrary to what the
                 // doc of the module ("a reboot does not lose work in progress").
@@ -251,13 +251,13 @@ fn main() {
                 // (trycloudflare changes at each startup) and who coordinates
                 // From the outside there is no way to find it.  The mobile
                 // ADVERTISE here: post a "beat" with its URL on the board
-                // (Drive) => la flota lo encuentra siempre, aunque el
+                // (Drive) => the fleet always finds it, although the
                 // Internet goes down and the URL changes when you return.
                 if let Ok(dir) = std::env::var("MEGADAEMON_STATE_DIR") {
                     // MEASURED (2026-11-23): Supervisor writes the URL to
-                    // `$PREFIX/tunnel.url` y el daemon la buscaba en
+                    // `$PREFIX/tunnel.url` and the daemon looked for it in
                     // `$STATE_DIR/tunnel.url` => NUNCA se anunciaba el móvil
-                    // en el tablón => la flota no lo encontraba.
+                    // on the board => the fleet couldn't find it.
                     // The TWO sites are looked at (the supervisor's is in charge).
                     let prefijo = std::env::var("MEGADAEMON_PREFIX")
                         .unwrap_or_else(|_| "/data/adb/megadaemon".to_string());
@@ -636,7 +636,7 @@ fn main() {
             // load1=58) was done by the keeper, which counts as "dead" when
             // supervisor when he cannot read his cmdline (SELinux) and
             // relaunches BEHIND the one who is already alive.  And the tunnel URL is
-            // quedaba con la de la API (api.trycloudflare.com) => el movil
+            // I was left with the one from the API (api.trycloudflare.com) => the mobile
             // no public URL.  All of this is detected and fixed by itself.
             // daemon, every N minutes, with budget (max per hour),
             // marca de "ya restaurado" y backoff creciente => NO entra en
@@ -736,7 +736,7 @@ fn main() {
         // binary downloaded, but NOT for the binary to BOOT.  an asset
         // corrupted in the release (or a binary that does not boot on that mobile)
         // was installed and the mobile was left without a daemon: the copy to
-        // `.prev` existía, pero nadie la restauraba.
+        // `.prev` existed, but no one restored it.
         //
         // This command does a minimal boot (state dir, write,
         // configuration, SHA-256) WITHOUT network and WITHOUT opening the cockpit, and print
@@ -777,7 +777,7 @@ fn main() {
         // (`toybox wget` -> "Unknown command", rc=127) y `channel-publish`
         // could not be installed (its download also used wget).  Result:
         // the recovery script's health probe ALWAYS gave 0 and the
-        // canal nunca se publicaba => el móvil parecía muerto estando vivo.
+        // channel was never published => the mobile phone seemed dead while it was alive.
         //
         // Now the daemon binary itself acts as a probe and publisher:
         // zero external dependencies on mobile.
@@ -798,7 +798,7 @@ fn main() {
         }
 
         "channel" => {
-            // `megadaemon-core channel publish`  -> publica el estado del canal.
+            // `megadaemon-core channel publish` -> publishes the channel state.
             // `megadaemon-core channel probe <url>` -> alias de `probe`.
             let sub = args.get(2).map(|s| s.as_str()).unwrap_or("publish");
             match sub {
@@ -831,7 +831,7 @@ fn main() {
             }
         }
 
-        // v17 — Hash de un fichero: el móvil NO tiene `sha256sum` (el shell de
+        // v17 — Hash of a file: the mobile does NOT have `sha256sum` (the shell
         // Android is a toybox and it doesn't come with it) ⇒ the installer needs a way
         // NATIVE to calculate the SHA-256 to verify the bundle by value.
         //   megadaemon-core hash <fichero> [<fichero> ...]
@@ -857,13 +857,13 @@ fn main() {
         // v17 — THE TOOLING OF THE PC, in NATIVE (fronts 5 and 6).
         //   megadaemon-core pc <recuperar|instalar|finalizar|conectar|relay|rom|backup> [args]
         //
-        // Esto sustituye a los guiones `deploy/phone-recover.sh`,
+        // This replaces the `deploy/phone-recover.sh` scripts,
         // `deploy/phone-recover-from-pc.sh`, `deploy/phone_finalize.sh`,
         // `deploy/install-phone.sh`, `deploy/mdo.sh`, `deploy/megadaemon-connect.sh`,
         // `deploy/relay-pc.sh`, `deploy/rom_migrate.sh` y `deploy/backup_phone.sh`.
         //
         // MEASURED: el transporte real es el cliente ADB NATIVO (`crate::pc::MovilAdb`
-        // sobre `crate::adb_client`): no se invoca el binario `adb` de
+        // about `crate::adb_client`): the `adb` binary is not invoked
         // platform-tools, que era lo que uninstallaba el `adb` de al lado.
         "pc" => {
             let sub = args.get(2).cloned().unwrap_or_else(|| "ayuda".to_string());
@@ -877,11 +877,11 @@ fn main() {
             // diga `ANDROID_SERIAL`; si no hay ninguno, el propio decide.
             //
             // MEASURED (2026-11-30, aviso de F5): el tipo es el de F5
-            // (`pc::adbio::AdbServidor`), NO el `pc::MovilAdb` de F6: los dos
+            // (`pc::adbio::AdbServidor`), NOT the `pc::MovilAdb` of F6: both
             // implement DIFFERENT traits with different shapes (the one from F6
             // devuelve `Result<String,String>` y empuja bytes sueltos; el de
             // F5 devuelve `Resultado<Salida>` y trabaja con ficheros), y las
-            // funciones de este frente piden el de F5 => con el otro no
+            // functions on this front ask for F5 => with the other not
             // coerciona (E0277).
             let serie = std::env::var("ANDROID_SERIAL").unwrap_or_default();
             let mut movil =
@@ -972,7 +972,7 @@ fn main() {
         // fix, auto_update, channel) had no entry point per line
         // of orders.  Consequence measured on mobile: the auto-updater
         // NATIVO (el único que funciona, porque el móvil NO tiene `curl` ni
-        // `wget`) sólo se podía lanzar por la API web, que exige el token de
+        // `wget`) could only be launched by the web API, which requires the token
         // session ⇒ from the mobile there was no way to update it.
         // Now the supervisor can call you:
         //       "$MEGADAEMON_BIN" movil auto-update
@@ -1079,7 +1079,7 @@ fn main() {
         }
 
         // v19 — Mobile brightness: politics shim on
-        // `screen_brightness_mode` (manual ⇒ el sensor de luz ambiente deja de
+        // `screen_brightness_mode` (manual ⇒ ambient light sensor stops
         // send), brightness at maximum by default and respect for the buttons
         // of the system.  Each writing is checked against the applied gloss.
         //   megadaemon-core brillo <estado|fijar N|maximo|config|reafirmar|shim|vigilante>
@@ -1214,7 +1214,7 @@ fn main() {
             std::process::exit(if reporte["ok"].as_bool().unwrap_or(false) { 0 } else { 1 });
         }
 
-        // v17 — Diagnóstico y recuperación.  Si esta el binario `mddoctor`
+        // v17 — Diagnosis and recovery.  If there is the `mddoctor` binary
         // (the forensic core in C, 26 KB, without dependencies) the: is the
         // que sabe de bateria, termica, PSI, zombies, locks rancios y disco.
         // Si no esta, se cae al diagnostico nativo en Rust.
@@ -1670,7 +1670,7 @@ fn main() {
 
         "chat" => {
             // v16 (DEFAULT-10): Internal Reasoning (CoT) is NO longer supported
-            // imprime por defecto.  Antes el CLI volcaba el `reasoning`
+            // prints by default.  Before the CLI dumped the `reasoning`
             // raw to stdout (and from there to the mobile log).  Now it is necessary
             // pedirlo: `chat <modelo> <prompt> --reasoning`.
             let mut model: Option<&str> = None;
@@ -2585,7 +2585,7 @@ fn main() {
             //   megadaemon-core csc-patch --value RecordingAllowedByMenu,disclaimer_latin
             //   megadaemon-core csc-patch --value RecordingAllowed --apply
             //
-            // Sin `--apply` es una SIMULACIÓN: no toca el móvil (por defecto no
+            // Without `--apply` it is a SIMULATION: it does not touch the mobile (by default it does not
             // se cambia el valor legal de fábrica).
             let value = args
                 .windows(2)
@@ -2942,7 +2942,7 @@ fn main() {
 
         "shm-frame-bmp" => {
             // v13.2 (HW-08): The header is written by the app and can be
-            // incoherente (1000x1000 en un fichero de 1 MB) -> el slice
+            // incoherent (1000x1000 in a 1 MB file) -> the slice
             // burst with panic.  The validated snapshot is now used.
             let bmp_bytes = match shm::read_frame_snapshot() {
                 Ok(snap) if snap.header.width > 0 && snap.header.height > 0 => shm::encode_bmp_24(

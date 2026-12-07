@@ -1,4 +1,4 @@
-//! `md-re` — la CLI del motor de RE de MegaDaemon.
+//! `md-re` — the MegaDaemon RE engine CLI.
 //!
 //! Subcomandos:
 //!   identify | analyze | strings   — análisis ligero del binario

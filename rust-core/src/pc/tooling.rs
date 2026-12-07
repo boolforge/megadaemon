@@ -12,13 +12,13 @@
 //! WHAT ALREADY EXISTED IN RUST (NOT REIMPLEMENTED)
 //! -----------------------------------------------
 //! * `tools/md-recordings.sh` era YA un envoltorio del binario nativo
-//!   `rust-core/src/bin/md-recordings.rs` ⇒ aquí **se expone** el módulo
+//! `rust-core/src/bin/md-recordings.rs` ⇒ here **the module is exposed**
 //!   `recordings` (`escanear` / `respaldar` / `verificar`) como función de
 //!   biblioteca, y se porta su `--self-test` (que comprobaba que el MANIFEST
 //!   es idempotente).
 //! * `tools/md_backup_prueba.sh` era un arnés sobre el binario nativo
-//!   `md-backup` ⇒ aquí se porta el ARNÉS (estado antes/después) y se
-//!   **reutiliza** el motor (`backup_apps`), sin reimplementar la subida.
+//! `md-backup` ⇒ here the HARNESS is carried (state before/after) and
+//! **reuses** the engine (`backup_apps`), without reimplementing the upload.
 //! * `tools/kernel_backup_drive.sh` reimplementaba a mano el troceado
 //!   resumible de Drive ⇒ aquí se **reutiliza** `drive_client::chunk_plan`
 //! (which already adjusts to the 256 KiB granularity that Drive requires).
@@ -62,7 +62,7 @@ pub fn verificar_grabaciones(destino: &Path) -> Result<crate::recordings::Verifi
     crate::recordings::verificar(destino)
 }
 
-/// La prueba determinista del `--self-test` del script.
+/// The deterministic test of the script's `--self-test`.
 ///
 /// It reproduces EXACTLY what the shell did: scan → backup → backup (which
 /// **you should not** copy anything) → verify, and the MANIFEST has to be
@@ -134,7 +134,7 @@ pub struct EstadoMovil {
     pub nproc: u32,
 }
 
-/// Lee el estado del móvil desde `/proc` (sin forkear por PID).
+/// Read the mobile state from `/proc` (without PID forking).
 pub fn estado_movil(proc_root: &Path) -> EstadoMovil {
     let mut e = EstadoMovil::default();
     if let Ok(t) = std::fs::read_to_string(proc_root.join("loadavg")) {
@@ -158,7 +158,7 @@ pub fn estado_movil(proc_root: &Path) -> EstadoMovil {
     e
 }
 
-/// Un paso de la prueba (un comando del binario `md-backup`).
+/// One test step (one `md-backup` binary command).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Paso {
     /// Nombre del paso.
@@ -169,7 +169,7 @@ pub struct Paso {
 
 /// Plan de la prueba de backup (`md_backup_prueba.sh`).
 ///
-/// El motor ya es nativo (`md-backup`); aquí se construye el **plan** con
+/// The engine is already native (`md-backup`); here the **plan** is built with
 /// the same flags that the script used.
 pub fn plan_prueba_backup(
     bin: &str,
@@ -307,7 +307,7 @@ pub fn comparar(antes: &EstadoMovil, despues: &EstadoMovil) -> String {
 /// Paquete de Swift Backup en Android.
 pub const PAQUETE_SWIFT: &str = "org.swiftapps.swiftbackup";
 
-/// Rutas del móvil que el script extraía (etiqueta -> ruta).
+/// Mobile routes that the script extracted (label -> route).
 pub fn rutas_de_interes() -> Vec<(&'static str, String)> {
     vec![
         ("apk", format!("pm path {PAQUETE_SWIFT} | head -1 | sed 's/package://'")),
@@ -346,7 +346,7 @@ pub fn buscar_token_drive(texto: &str) -> Option<String> {
     None
 }
 
-/// Parsea la salida de `find -printf '%s %p\n'` (tamaño y ruta).
+/// Parse the output of `find -printf '%s %p\n'` (size and path).
 ///
 /// El script hacía `find ... -printf '%s %p\n' | sort -rn | head -60`.
 pub fn lista_de_ficheros(texto: &str, limite: usize) -> Vec<(u64, String)> {
@@ -377,7 +377,7 @@ pub fn guardar_secreto(destino: &Path, datos: &[u8]) -> Result<(), String> {
 pub struct SalidaTool {
     /// `stdout` de la tool.
     pub stdout: String,
-    /// `stderr` de la tool (truncada, como en el shell).
+    /// `stderr` from the tool (truncated, as in the shell).
     pub stderr: String,
     /// Código de salida (si la tool lo da).
     pub exit_code: Option<i64>,
@@ -387,14 +387,14 @@ pub struct SalidaTool {
 
 /// Unpacks the output of an MCP tool.
 ///
-/// MEASURED: hay dos formas según el servidor: `structuredContent.result` (con
+/// MEASURED: there are two ways depending on the server: `structuredContent.result` (with
 /// `stdout`/`stderr`/`exit_code`/`duration_ms`) y `content[].text` con el
 /// JSON serializado dentro.
 pub fn desempaqueta_tool(v: &Value) -> SalidaTool {
     let mut out = SalidaTool::default();
     let r = v.get("result");
     let Some(r) = r else { return out };
-    // Función libre (no closure) para no pelearse con el borrow de `out`.
+    // Free function (no closure) to avoid fighting with the borrowing of `out`.
     fn leer(inner: &Value, out: &mut SalidaTool) {
         if let Some(s) = inner.get("stdout").and_then(|s| s.as_str()) {
             out.stdout = s.to_string();
@@ -500,7 +500,7 @@ pub fn llamar_tool(
     Ok(desempaqueta_tool(&v))
 }
 
-/// POST al endpoint `/mcp` con las cabeceras de sesión.
+/// POST to the `/mcp` endpoint with the session headers.
 fn post_mcp(
     kanal: &mut dyn Canal,
     url_base: &str,
@@ -543,7 +543,7 @@ pub struct PlanSubida {
     pub trozos: Vec<crate::drive_client::DriveChunkRange>,
 }
 
-/// Plan de subida de todas las imágenes `.img` de un directorio.
+/// Upload plan for all `.img` images in a directory.
 ///
 /// El troceado **NO** se reimplementa: se usa `drive_client::chunk_plan`
 /// (which already adjusts the size to the 256 KiB granularity that Drive requires).
@@ -593,11 +593,11 @@ pub fn content_rango(r: &crate::drive_client::DriveChunkRange, total: u64) -> St
     format!("bytes {}-{}/{}", r.start, r.end, total)
 }
 
-/// Los metadatos JSON de la sesión resumible (reutiliza `drive_client`).
+/// The resumeable session JSON metadata (reuses `drive_client`).
 pub fn metadatos_subida(nombre: &str, sha256: &str, folder_id: &str) -> String {
     let target = crate::drive_client::DriveTarget::folder(folder_id);
     let cuerpo = crate::drive_client::file_metadata(nombre, 0, &target);
-    // El `appProperties.sha256` lo añadía el script; `file_metadata` no lo
+    // The `appProperties.sha256` was added by the script; `file_metadata` does not
     // puts, so it is injected here without breaking the JSON.
     match serde_json::from_str::<Value>(&cuerpo) {
         Ok(mut v) => {
@@ -627,7 +627,7 @@ pub fn verificar_md5(md5_drive: &str, md5_local: &str) -> bool {
 /// into Antigravity" y NO emite ninguna petición a la API.
 pub const FICHERO_TOKEN_AGY: &str = "jetski-standalone-oauth-token";
 
-/// Bases donde puede estar un `.gemini` (las del script).
+/// Bases where a `.gemini` can be (those in the script).
 pub fn bases_gemini() -> Vec<PathBuf> {
     vec![
         PathBuf::from("/data/data/com.agy/files"),
@@ -639,7 +639,7 @@ pub fn bases_gemini() -> Vec<PathBuf> {
     ]
 }
 
-/// Todos los directorios `.gemini` de un conjunto de bases.
+/// All `.gemini` directories in a database set.
 ///
 /// Réplica del script: por cada base se miran `.gemini`, `files/.gemini` y
 /// `home/.gemini`; si no sale ninguno, se hace la búsqueda de respaldo
@@ -657,7 +657,7 @@ pub fn directorios_gemini(bases: &[PathBuf]) -> Vec<PathBuf> {
     out
 }
 
-/// Instala el token en todos los directorios `.gemini` (0600).
+/// Installs the token in all `.gemini` directories (0600).
 ///
 /// Devuelve el nº de ubicaciones preparadas. **No** imprime ningún valor de
 /// token (lengths only), as the script required.
@@ -678,7 +678,7 @@ pub fn instalar_token(dirs: &[PathBuf], contenido: &[u8]) -> Result<usize, Strin
 /// Acuña un token real desde un `application_default_credentials.json`.
 ///
 /// Reutiliza `google_auth::refresh_from_file` (que ya habla con
-/// `oauth2.googleapis.com/token`). **No** se imprime el token: sólo su
+/// `oauth2.googleapis.com/token`). **No** token is printed: only your
 /// longitud.
 pub fn acuñar_token(adc: &Path) -> Result<String, String> {
     let t = crate::google_auth::refresh_from_file(adc)?;
@@ -794,7 +794,7 @@ mod tests {
         assert!(t.len() >= 44);
         // Sin token => None.
         assert!(buscar_token_drive("nada de nada").is_none());
-        // Un `ya29.` corto no cuenta (hacen falta 40 caracteres).
+        // A short `ya29.` does not count (40 characters required).
         assert!(buscar_token_drive("ya29.corto").is_none());
     }
 

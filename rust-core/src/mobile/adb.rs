@@ -1,4 +1,4 @@
-//! `adb` — **ADB sobre TCP** persistente para el Samsung (el replacement de
+//! `adb` — **ADB over TCP** persistent for Samsung (the replacement for
 //! `91-adb-tcp.sh`).
 //!
 //! POR QUÉ
@@ -7,17 +7,17 @@
 //! Samsung a la vez por ADB: `adb connect <IP_DEL_MOVIL>:5555`.
 //!
 //! El truco de `setprop service.adb.tcp.port 5555` + `stop adbd; start
-//! adbd` funciona, pero **NO es estable**: cada vez que algo reinicia
+//! adbd` works, but **NOT stable**: every time something restarts
 //! `adbd` (un `stop adbd`, un cambio de red o el propio sistema) el puerto
-//! se cae y `adbd` vuelve a escuchar sólo en el socket local de USB.
+//! crashes and `adbd` listens again only on the local USB socket.
 //!
 //! This module leaves it **permanent**:
 //!
-//! * el guardián comprueba cada 60 s que `adbd` sigue escuchando en el
+//! * the watchdog checks every 60 s that `adbd` is still listening on the
 //!   puerto y lo vuelve a levantar si se ha caído;
 //! * **la comprobación es NATIVA**: se parsea `/proc/net/tcp{,6}` (cero
 //!   procesos).  El shell usaba `grep -qiE ":15B3 " /proc/net/tcp …` ⇒
-//!   **dos `grep` por comprobación**, y el vigilante iba cada 60 s.
+//! **two `grep` per check**, and the guard went every 60 s.
 //!
 //! SEGURIDAD (importante)
 //! ----------------------
@@ -140,7 +140,7 @@ impl ConfigAdb {
 ///
 /// MEASURED (2026-11-30): el shell usaba
 /// `grep -qiE ":$(printf '%04X' "$PORT") " /proc/net/tcp /proc/net/tcp6`
-/// ⇒ **dos procesos `grep` por comprobación**.  Aquí se parsea el fichero:
+/// ⇒ **two `grep` processes per check**.  The file is parsed here:
 /// **cero procesos**.
 pub fn escuchando(puerto: u16) -> bool {
     super::puerto_en_escucha(puerto)
@@ -149,7 +149,7 @@ pub fn escuchando(puerto: u16) -> bool {
 /// Enable ADB over TCP.
 ///
 /// MEASURED (2026-11-21): `setprop` + `stop adbd` + `start adbd` es lo que
-/// hace que `adbd` abra el socket TCP.  Son **cuatro** llamadas a programas
+/// causes `adbd` to open the TCP socket.  There are **four** calls to programs
 /// (four forks), but they only occur **on enable** (and every 60 s like
 /// a lot, and only if the port has fallen) ⇒ it is not the sweep that knocked down the
 /// móvil.
@@ -182,7 +182,7 @@ pub fn enable(cfg: &ConfigAdb) -> bool {
             "DROP",
         ]);
     }
-    // Reiniciar `adbd` es lo que hace que abra el socket TCP.
+    // Restarting `adbd` is what causes it to open the TCP socket.
     let _ = comando("stop", &["adbd"]);
     let _ = comando("start", &["adbd"]);
     std::thread::sleep(std::time::Duration::from_secs(espera_restart_s()));
@@ -240,7 +240,7 @@ pub fn status(cfg: &ConfigAdb) -> Value {
 ///
 /// **No returns**: termina el proceso.
 ///
-/// MEASURED: el bucle del shell comprobaba con dos `grep` cada 60 s.  Aquí la
+/// MEASURED: Shell loop checked with two `grep`s every 60s.  Here the
 /// comprobación es una lectura de `/proc/net/tcp` (cero procesos) ⇒ el
 /// The watchman cannot drown out the cell phone again.
 pub fn correr(cfg: &ConfigAdb) -> ! {
@@ -308,7 +308,7 @@ mod tests {
     #[test]
     fn la_comprobacion_del_puerto_no_lanza_procesos() {
         // GUARD: guard loop CANNOT fork to CHECK
-        // (el bug del 2026-11-30).  La lectura de `/proc/net/tcp` es una
+        // (the bug of 2026-11-30).  Reading `/proc/net/tcp` is a
         // lectura ⇒ cero procesos.
         let src = include_str!("adb.rs");
         let codigo = src.split("#[cfg(test)]").next().unwrap_or(src);

@@ -7,9 +7,9 @@
 //!
 //! ## Fuente MEDIDA
 //!
-//! Todo el DDL de este módulo sale de `docs/RE_DEVIN_CLI_RUST.md:217-286`
+//! All DDL for this module comes from `docs/RE_DEVIN_CLI_RUST.md:217-286`
 //! (§4.1, "The SQLite schema (measured from binary)"), transcribed **literally**
-//! en [`DDL_MEDIDO`] (10 tablas + 4 índices).  Los comentarios del bloque
+//! in [`DDL_MEDIDO`] (10 tables + 4 indexes).  The block comments
 //! original (`-- ← EL BOSQUE`, etc.) se conservan porque son parte de la
 //! lectura de la referencia.
 //!
@@ -33,7 +33,7 @@
 //! This module only creates the **measured schema** and **checks** it.
 //! * **NOT** decides the session backend (SQLite or files): the reference
 //! has both and an import between them in progress
-//!   (`docs/RE_DEVIN_CLI_RUST.md:299-312`); aquí sólo vive el SQLite.
+//! (`docs/RE_DEVIN_CLI_RUST.md:299-312`); only SQLite lives here.
 //!
 //! ## Decisions about what is NOT MEASURED (and why)
 //!
@@ -49,7 +49,7 @@
 //!    [`OrigenColumna::Extension`]) para que el índice medido exista tal y como
 //! is measured.  The alternative (not creating that index) would break the set
 //!    de índices medidos.
-//! 2. **`IF NOT EXISTS` en cada `CREATE`**: es lo único que se añade al DDL
+//! 2. **`IF NOT EXISTS` in each `CREATE`**: it is the only thing that is added to the DDL
 //! measured to be able to repeat the migration.  It does not change the resulting schema.
 //! 3. **La versión del esquema** se guarda en `app_state` (tabla **medida**,
 //!    `key`/`value`), con la clave `board_schema.version`.  El nombre de la
@@ -60,7 +60,7 @@
 //!
 //! What is **NOT** measured and therefore **NOT** invented: the exact types
 //! of the parameters of the tables that do not have a key, the content of
-//! `live_row_times`, el formato de `tool_calls_json` y el comportamiento del
+//! `live_row_times`, the format of `tool_calls_json` and the behavior of
 //! product when a migration finds a *different* schema from the one measured
 //! (here it is reported as a deviation, it is not corrected blindly).
 
@@ -72,12 +72,12 @@ pub const VERSION_ESQUEMA: i64 = 1;
 /// The SQLite file of the instance.
 ///
 /// MEASURED (2026-11-28, pattern 10): The instance has **a** SQLite base:
-/// el tablón (`board.rs`) y las sesiones (`acp_sesion_store.rs`) comparten
+/// board (`board.rs`) and sessions (`acp_sesion_store.rs`) share
 /// file, so the measured schematic is the actual schematic and not a module
 /// dead.  The name comes from here (a single source of truth).
 pub const DB_FILE: &str = "board.sqlite";
 
-/// Clave de `app_state` (tabla **medida**) donde se guarda la versión aplicada.
+/// Key of `app_state` (table **measure**) where the applied version is saved.
 pub const CLAVE_VERSION: &str = "board_schema.version";
 
 /// Names of the 10 **measured** tables (in the order of the measured DDL).
@@ -102,10 +102,10 @@ pub const INDICES_MEDIDOS: [&str; 4] = [
     "idx_sessions_hidden",
 ];
 
-/// El DDL **medido literal** (transcripción de `docs/RE_DEVIN_CLI_RUST.md:217-286`).
+/// The DDL **measured verbatim** (transcription from `docs/RE_DEVIN_CLI_RUST.md:217-286`).
 ///
 /// Se conserva **sin tocar** (ni `IF NOT EXISTS`, ni la extensión de
-/// `sessions.hidden`) para que la comparación con el esquema aplicado sea
+/// `sessions.hidden`) so that the comparison with the applied schema is
 /// transparente: [`ESQUEMA_ESPERADO`] dice qué se aplica y por qué.
 pub const DDL_MEDIDO: &str = r#"
 CREATE TABLE sessions (
@@ -288,7 +288,7 @@ pub enum OrigenColumna {
     Extension,
 }
 
-/// Una columna del esquema esperado (tal y como la ve `PRAGMA table_info`).
+/// A column of the expected schema (as seen by `PRAGMA table_info`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ColumnaEsperada {
     pub nombre: &'static str,
@@ -296,7 +296,7 @@ pub struct ColumnaEsperada {
     pub tipo: &'static str,
     /// `NOT NULL` explícito en el DDL.
     pub not_null: bool,
-    /// Literal del `DEFAULT` (tal y como lo devuelve `PRAGMA table_info`).
+    /// `DEFAULT` literal (as returned by `PRAGMA table_info`).
     pub default: Option<&'static str>,
     /// Posición dentro de la clave primaria (1..n); `0` si no forma parte.
     pub pk: i64,
@@ -322,7 +322,7 @@ pub struct TablaEsperada {
     /// Explicit indexes that live on this table.
     pub indices: &'static [IndiceEsperado],
     /// Restricciones `UNIQUE` declaradas **dentro** del `CREATE TABLE`
-    /// (SQLite las materializa como índices automáticos de origen `u`).
+    /// (SQLite materializes these as automatic indexes of source `u`).
     pub unicos: &'static [&'static [&'static str]],
     /// Columnas de la clave primaria, en orden.
     pub pk: &'static [&'static str],
@@ -873,7 +873,7 @@ pub const INDICES_APLICADOS: &[IndiceAplicado] = &[
 
 // ── Introspección ─────────────────────────────────────────────────────────
 
-/// Una columna, tal y como la devuelve `PRAGMA table_info`.
+/// A column, as returned by `PRAGMA table_info`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Columna {
     pub nombre: String,
@@ -897,7 +897,7 @@ pub struct Indice {
 }
 
 /// All database tables (including internal SQLite ones, e.g.
-/// `sqlite_sequence`, que aparece por el `AUTOINCREMENT` medido).
+/// `sqlite_sequence`, which appears by the measured `AUTOINCREMENT`).
 pub fn listar_tablas(conn: &Connection) -> Result<Vec<String>, rusqlite::Error> {
     let mut stmt =
         conn.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")?;
@@ -909,7 +909,7 @@ pub fn listar_tablas(conn: &Connection) -> Result<Vec<String>, rusqlite::Error> 
     Ok(out)
 }
 
-/// Las columnas de una tabla, en el orden del `CREATE TABLE`.
+/// The columns of a table, in the order of the `CREATE TABLE`.
 ///
 /// If the table does not exist, the list is empty (not an error).
 pub fn listar_columnas(conn: &Connection, tabla: &str) -> Result<Vec<Columna>, rusqlite::Error> {
@@ -931,7 +931,7 @@ pub fn listar_columnas(conn: &Connection, tabla: &str) -> Result<Vec<Columna>, r
     Ok(out)
 }
 
-/// Los índices de una tabla (los explícitos, los `UNIQUE` del `CREATE TABLE`
+/// The indexes of a table (the explicit ones, the `UNIQUE` ones of the `CREATE TABLE`
 /// and that of the primary key).
 pub fn listar_indices(conn: &Connection, tabla: &str) -> Result<Vec<Indice>, rusqlite::Error> {
     let sql = format!("PRAGMA index_list({})", quoted(tabla)?);
@@ -1077,10 +1077,10 @@ impl ResumenMigracion {
 ///   **sólo** si su DDL medido trae `DEFAULT` (añadir una `NOT NULL` sin
 ///   `DEFAULT` obligaría a inventar un valor: eso se reporta como desviación,
 ///   no se hace).
-/// * Los índices se crean con `CREATE INDEX IF NOT EXISTS`; si un índice no se
+/// * Indexes are created with `CREATE INDEX IF NOT EXISTS`; If an index is not
 /// can create (e.g. because your table has another shape), it is reported as
 /// deviation and migration does **not** fall.
-/// * La versión aplicada se guarda en `app_state` (tabla medida).
+/// * The applied version is saved in `app_state` (measurement table).
 ///
 /// The migration goes in an **IMMEDIATE** transaction when possible; if the
 /// connection already has an open transaction, it continues **without** it
@@ -1090,17 +1090,17 @@ impl ResumenMigracion {
 /// **escribe** (`CREATE TABLE`): con DEFERRED, una transacción que empieza
 /// leyendo y luego sube a escritura se encuentra con "database is locked"
 /// **without waiting** (the busy handler does not help in that upload).  With IMMEDIATE
-/// el bloqueo se pide al principio y el `busy_timeout` sí espera.
+/// the lock is requested at the beginning and the `busy_timeout` does wait.
 pub fn aplicar(conn: &Connection) -> Result<ResumenMigracion, rusqlite::Error> {
     let mut resumen = ResumenMigracion::nuevo();
 
     // MEASURED (2026-11-28): `BEGIN IMMEDIATE` **a mano** (rusqlite 0.32 no
-    // tiene `unchecked_transaction_with_behavior`): la migración escribe, así
+    // has `unchecked_transaction_with_behavior`): the migration writes, like this
     // that the lock is requested AT THE BEGINNING.  With DEFERRED, a reading
     // followed by a write collides with "database is locked" **without
     // wait** (the busy handler does not help in that rise) ⇒ with two
     // concurrent writers the second failed.  If the connection already has
-    // una transacción abierta, el `BEGIN` falla y se sigue **dentro** de
+    // an open transaction, the `BEGIN` fails and continues **within**
     // ella (idempotencia por sentencia, no por atomicidad).
     let propia = conn.execute_batch("BEGIN IMMEDIATE").is_ok();
     let resultado = aplicar_dentro(conn, &mut resumen);
@@ -1191,7 +1191,7 @@ fn anadir_columna(
 ///
 /// `Ok(())` ⇒ lo que hay en la base es exactamente lo esperado.
 /// `Err(desviaciones)` ⇒ la lista de diferencias (tabla que falta, columna que
-/// no está, tipo que no cuadra, índice que falta, `UNIQUE` que no existe...).
+/// is not there, type that does not match, index that is missing, `UNIQUE` that does not exist...).
 ///
 /// It is the verification that allows a test that validates the created scheme against
 /// the DDL transcribed **without** the reference at runtime.
@@ -1303,7 +1303,7 @@ fn columnas_coinciden(real: &[String], esperado: &[&str]) -> bool {
     real.len() == esperado.len() && real.iter().zip(esperado.iter()).all(|(a, b)| a == b)
 }
 
-/// Dos `DEFAULT` equivalentes (el texto puede venir con espacios).
+/// Two equivalent `DEFAULT` (text may include spaces).
 fn mismo_default(real: Option<&str>, esperado: Option<&str>) -> bool {
     match (real, esperado) {
         (None, None) => true,

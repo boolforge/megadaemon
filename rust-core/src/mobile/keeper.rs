@@ -138,7 +138,7 @@ pub fn matar_duplicados(cfg: &Config) -> Vec<i32> {
 
 // The Guardian Loop.
 //
-// **No returns**: termina el proceso (como el `while true` del shell).
+// **No returns**: ends the process (like the shell's `while true`).
 // ---------------------------------------------------------------------------
 // THE KNOBS OF THE KEEPER
 // ---------------------------------------------------------------------------
@@ -257,7 +257,7 @@ pub fn relanzar_tunel(cfg: &Config) -> Vec<String> {
 /// a dead network is NOT a dead tunnel.
 fn vigila_tunel(cfg: &Config) {
     let decision = megadaemon_tunnel_watchdog::run_once_real(megadaemon_tunnel_watchdog::Config {
-        // None => la URL se lee de <state-dir>/tunnel.url (la ruta del
+        // None => the URL is read from <state-dir>/tunnel.url (the path of the
         // daemon itself: the guardian and the daemon match the URL).
         url: None,
         state_dir: cfg.state_dir().to_path_buf(),
@@ -373,13 +373,13 @@ pub fn correr(cfg: &Config) -> ! {
 /// native runtime is not installed yet).
 ///
 /// MEASURED (2026-11-28): Magisk runs EVERY executable of
-/// `/data/adb/service.d/`, así que la "copia de seguridad" del supervisor
+/// `/data/adb/service.d/`, so the supervisor "backup"
 /// (`99-megadaemon.sh.bak-50k`) was a **SECOND supervisor**: the two
 /// fought over the daemon ("daemon not responding /health (failure 3/3)" every
 /// ~5 min) y el viejo relanzaba el túnel `mcp-legacy` en bucle (MEASURED: 12
 /// reboots/15 min) against a port (8765) that no one was listening to.
 pub fn relaunch_supervisor(cfg: &Config) -> bool {
-    // 1) El runtime nativo (si ya está instalado): `megadaemon-movil
+    // 1) The native runtime (if already installed): `megadaemon-movil
     //    supervise`.
     let nativo = cfg.prefix.join("megadaemon-movil");
     if super::supervisor::es_ejecutable(&nativo) {
@@ -395,7 +395,7 @@ pub fn relaunch_supervisor(cfg: &Config) -> bool {
         cmd.stderr(std::process::Stdio::null());
         super::supervisor::desensillar_publica(&mut cmd);
         // MEASURED (2026-12-06, mobile): 207 ZOMBIES.  The Child was released WITHOUT
-        // esperar => cada supervisor relanzado dejaba un zombie, y el reaper
+        // wait => each relaunched supervisor left a zombie, and the reaper
         // del daemon (sys/reaper.rs:59, "if ppid != yo { continue }") solo
         // recoge SUS propios hijos => los del keeper se acumulaban para
         // always.  Now a thread waits for the child (the same pattern used

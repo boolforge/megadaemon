@@ -1,21 +1,21 @@
 //! Bitácora de desarrollo del daemon (`devlog.json`).
 //!
-//! MEASURED (2026-11-23): la ruta `/api/devlog` existía desde hacía tiempo pero
+//! MEASURED (2026-11-23): The path `/api/devlog` existed for a long time but
 //! **siempre devolvía `[]`**:
 //!
-//! 1. `read_json_file_fallback()` acepta **sólo objetos** (por un pánico
+//! 1. `read_json_file_fallback()` accepts **only objects** (for a panic
 //!    antiguo de serde al indexar un array) ⇒ un `devlog.json` que es un
 //!    array se rechazaba siempre.
 //! 2. **Nothing** was writing the file ⇒ even if the array was accepted, it was
 //!    vacío.
 //!
-//! Aquí se arregla las dos cosas: un escritor (`append`) y un lector
+//! Here both things are fixed: a writer (`append`) and a reader
 //! (`leer`) que aceptan el formato array, con rotación para que no crezca
 //! without limit.  It is a log of **events** (what changed and when), not
-//! telemetría: la telemetría vive en `/api/v2/system` y en los logs.
+//! Telemetry: Telemetry lives in `/api/v2/system` and in the logs.
 //!
 //! The file lives in the **state dir** of the daemon (volatile on Android
-//! `/data/local/tmp` ⇒ en el móvil se pierde al reiniciar; en el estado
+//! `/data/local/tmp` ⇒ on the mobile it is lost when restarting; in the state
 //! persistente se conserva).
 
 use serde_json::{json, Value};
@@ -114,7 +114,7 @@ mod tests {
     /// The test uses its own state dir so as not to touch that of the daemon.
     ///
     /// MEASURED 2026-11-25 (CI rojo): el directorio era
-    /// `md-devlog-test-{pid}` ⇒ **todos los tests de este binario lo
+    /// `md-devlog-test-{pid}` ⇒ **all tests in this binary do it
     /// share** (the PID is that of the process) and, since the tests run in
     /// PARALLEL, they stepped on each other: one read the entry that the
     /// otro (`left: String("masa")`, `right: "prueba"`).  Ahora cada

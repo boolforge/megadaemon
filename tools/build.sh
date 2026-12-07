@@ -11,7 +11,7 @@
 # RULE: ONLY root (the main session) compiles, tests and pushes.
 # Agents deliver CODE (branch + commit + note on the bus) and DO NOT compile:
 # para comprobar sintaxis usan `md-gates sintaxis` (instantaneo, sin
-# RAM) y `tools/guardia-compilacion.sh` les dice si pueden.
+# RAM) and `tools/guardia-compilacion.sh` tells them if they can.
 #
 # USO:
 #   tools/build.sh cargo test --lib          # con candado + guardian
@@ -28,13 +28,13 @@ export CARGO_TARGET_DIR
 # LIGHT profile: no debug info, a single codegen unit, low optimization.
 # The link is the part that eats up the RAM.
 # LIGHTWEIGHT and LOW MEMORY profile (measured on 2026-11-23: with
-# CODEGEN_UNITS=1 y el paralelismo por defecto, un `rustc` de este crate llega
+# CODEGEN_UNITS=1 and default parallelism, a `rustc` from this crate arrives
 # a 2,0 GB de RSS y el OOM killer lo mata en un sandbox de 3 GB => 4 OOM
-# medidos).  Con 16 unidades y `-j 1` cada `rustc` se queda en ~800 MB.
+# measured).  With 16 units and `-j 1` each `rustc` is ~800 MB.
 export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_CODEGEN_UNITS=16 CARGO_PROFILE_DEV_OPT_LEVEL=1
 export CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_TEST_CODEGEN_UNITS=16 CARGO_PROFILE_TEST_OPT_LEVEL=1
 export CARGO_INCREMENTAL=0
-# Un solo `rustc` a la vez: el limite real es la RAM, no la CPU.
+# Only one `rustc` at a time: the real limit is RAM, not CPU.
 export CARGO_BUILD_JOBS=1
 
 if [ "${1:-}" = "--libre" ]; then rmdir "$LOCK" 2>/dev/null && echo "lock liberado"; exit 0; fi

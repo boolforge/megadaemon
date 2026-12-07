@@ -35,8 +35,8 @@ def extraer(decodedline: str, out: str) -> int:
          open(out, "w", encoding="utf-8") as w:
         for linea in fh:
             # MEASURED: las lineas de datos de `--debug-dump=decodedline` NO
-            # llevan ":" (solo la cabecera de cada unidad); filtrar por ":"
-            # las elimina todas (0 entradas).
+            # they take ":" (only the header of each unit); filter by ":"
+            # deletes them all (0 entries).
             if " 0x" not in linea:
                 continue
             m = LINEA.match(linea.rstrip("\n"))
@@ -62,7 +62,7 @@ def main() -> int:
                         TMP, "-o", TMP + ".sorted"], check=True)
         print("[lineas] ordenado", flush=True)
 
-    # el fichero de simbolos va ordenado por direccion (nm --numeric-sort)
+    # the symbol file is sorted by address (nm --numeric-sort)
     filas = []
     with open(simbolos, encoding="utf-8") as fh:
         cabecera = fh.readline()

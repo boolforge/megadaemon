@@ -6,7 +6,7 @@
 //!
 //! ## The rules of the game (non-negotiable)
 //!
-//! * **Sólo lectura.** Todo el módulo abre ficheros con [`std::fs::File::open`]
+//! * **Read only.** The entire module opens files with [`std::fs::File::open`]
 //!   (modo lectura). **Nunca** se escribe, formatea, borra ni redimensiona
 //! nothing: the dump *overwrites the block in the destination*, not the source.
 //! * **No cabe en el móvil.** Medido: `/data` tiene **10 GB libres** y la
@@ -21,11 +21,11 @@
 //!
 //! * `/proc/partitions` ⇒ lista real de dispositivos y tamaño (en bloques de
 //!   1 KiB).
-//! * `/sys/class/block/<dev>/size` ⇒ tamaño exacto (sectores de 512 B) y el
+//! * `/sys/class/block/<dev>/size` ⇒ exact size (512 B sectors) and the
 //!   atributo `ro`.
 //! * `/dev/block/by-name/` ⇒ los nombres lógicos de Samsung (`userdata`,
 //!   `super`, `efs`, `metadata`…).
-//! * `/proc/mounts` ⇒ qué partición está montada donde y con qué FS.
+//! * `/proc/mounts` ⇒ which partition is mounted where and with which FS.
 //! * The **superblock** of each partition ⇒ the actual file system,
 //!   leído del propio bloque (sin `blkid`, que no existe en Android).
 //!

@@ -13,7 +13,7 @@
 //!
 //! ## Scoring is NOT a black box
 //!
-//! [`SpamScore`] lleva el **desglose**: cada [`Signal`] dice **qué regla
+//! [`SpamScore`] carries the **breakdown**: each [`Signal`] tells **which rule
 //! jumped**, **how much it weighed** and **why** (with the detail: what keyword,
 //! what URL, what contact it looked like). The total is the sum of the weights.
 //!
@@ -39,7 +39,7 @@
 //!
 //! ## Dependencias
 //!
-//! Este módulo es **autocontenido** (no depende de `telecom` ni de `otp`):
+//! This module is **self-contained** (it does not depend on `telecom` or `otp`):
 //! normalize and compare numbers on your own so you can wire it up and
 //! probarlo solo.
 
@@ -735,7 +735,7 @@ pub fn is_shortened_host(host: &str) -> bool {
 
 /// National code of a number (to compare lists and contacts).
 ///
-/// `+34600112233` → `600112233`; los números cortos se quedan como están.
+/// `+34600112233` → `600112233`; the short numbers stay as they are.
 pub fn national_key(number: &str) -> String {
     let digits: String = number.chars().filter(|c| c.is_ascii_digit()).collect();
     if digits.len() > 9 {
@@ -1137,7 +1137,7 @@ fn scan_into(score: &mut SpamScore, sender: &str, body: &str, timestamp: i64, ct
 
 /// Decide based on score and lists.
 ///
-/// * Lista blanca → `Accept` **siempre** (tiene prioridad).
+/// * Whitelist → `Accept` **always** (takes priority).
 /// * Lista negra → `Block` **siempre**.
 /// * Si no, por umbrales: `>= block_threshold` bloquea, `>= quarantine_threshold`
 ///   aparta, y por debajo acepta.

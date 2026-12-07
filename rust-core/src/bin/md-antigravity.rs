@@ -9,7 +9,7 @@
 //! ```
 //!
 //! This binary is the fleet client.  **Does not** print the CSRF token:
-//! sólo su `sha16` (medido: `0bde8f17043f1927` en el Samsung del usuario).
+//! just its `sha16` (measured: `0bde8f17043f1927` on the user's Samsung).
 //!
 //! USO
 //! ---
@@ -30,15 +30,15 @@
 //! --host <h>        host del language server (por defecto 127.0.0.1)
 //! --port <n>        puerto (por defecto 45157)
 //! --timeout <s>     timeout por llamada (por defecto 25)
-//! --model <enum>    modelo del agente (por defecto el del estado del móvil)
+//! --model <enum> agent model (default is the mobile state)
 //! --workspace <uri> workspace del agente (repetible)
-//! --wait <s>        tras encolar, esperar a que el agente termine
+//! --wait <s> after enqueue, wait for agent to finish
 //! ```
 //!
 //! NOTA DE RED
 //! -----------
 //! The language server **only** listens to the mobile loopback ⇒ this
-//! binario corre **en el móvil** (o tras un `adb forward`).
+//! binary runs **on mobile** (or after an `adb forward`).
 
 use std::process::ExitCode;
 
@@ -463,7 +463,7 @@ fn cmd_tasks(json_out: bool) -> Result<(), String> {
 /// **Antigravity Custom Models (BYOM)** ​​- The IDE "model"
 /// is ALWAYS the gateway to the canonical MegaDaemon.
 ///
-/// * `model`             → lista lo que hay registrado ahora mismo.
+/// * `model` → lists what is registered right now.
 /// * `model set`         → registra `megadaemon` (etiqueta y URL opcionales).
 /// * `model remove`      → quita un modelo personalizado.
 fn cmd_model(cfg: &BridgeConfig, json_out: bool) -> Result<(), String> {
@@ -676,9 +676,9 @@ fn cmd_enqueue(cfg: &BridgeConfig, text: &str, json_out: bool) -> Result<(), Str
 
 /// **Language server endpoint**: makes Antigravity ALWAYS talk to
 /// the MegaDaemon's canonical gateway (Gemini dialect) and that the
-/// la GUI ofrezca el modelo `megadaemon`.
+/// the GUI offers the `megadaemon` model.
 ///
-/// * `endpoint`                 → estado de las dos palancas (sólo lectura).
+/// * `endpoint` → state of the two toggles (read only).
 /// * `endpoint plan`            → plan del parche del binario del LS.
 /// * `endpoint plan-gate`       → plan del parche del bundle web.
 /// * `endpoint apply --confirm` → aplica el parche del binario (+ manifiesto).
@@ -688,7 +688,7 @@ fn cmd_enqueue(cfg: &BridgeConfig, text: &str, json_out: bool) -> Result<(), Str
 ///
 /// MERGE the MegaDaemon with the Antigravity GUI: patch the gate that
 /// enable custom models on Android, patch the endpoint of the
-/// language server, registra el modelo `megadaemon` y lo deja seleccionado.
+/// language server, registers the `megadaemon` model and leaves it selected.
 ///
 /// `md-antigravity integrar --estado` NO escribe nada: audita los 4 puntos.
 fn cmd_integrar(json_out: bool) -> Result<(), String> {

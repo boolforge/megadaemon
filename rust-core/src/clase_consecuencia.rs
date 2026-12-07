@@ -21,7 +21,7 @@
 //! QUE SE TRASPLANTA Y QUE NO
 //!
 //! - Se trasplanta la **clasificacion por consecuencia** (`Need`, `Trust`,
-//!   `asks`, `named_in`, `app`) con los nombres y la nota en espanol.
+//! `asks`, `named_in`, `app`) with the names and the note in Spanish.
 //! - NO se trasplanta la lista de aplicaciones sensibles de macOS (bundle ids
 //! Terminal, 1Password, the keychain...): here the list is
 //! **daemon tools**, which is what the daemon can invoke.

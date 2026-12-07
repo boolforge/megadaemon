@@ -8,7 +8,7 @@
 #   El sandbox es x86_64 con 3 GB de RAM: el enlazado de `megadaemon-core` en
 # local KILLS the process by OOM (measured: SIGKILL during lib link).
 # That is why the daemon tests are done in the CI. But the ARM64 binary
-#   **sí** se puede ejecutar aquí con `qemu-aarch64-static` (emulación de
+# **yes** you can run it here with `qemu-aarch64-static` (emulation of
 # user, no virtual machine): that turns "compiles" into "works".
 #
 #   QUÉ HACE
@@ -94,7 +94,7 @@ QEMU_CMD="$QEMU"
 [ -n "$SYSROOT" ] && QEMU_CMD="$QEMU -L $SYSROOT"
 
 # --- 2) bateria de comprobaciones -------------------------------------------
-# Cada línea: "<etiqueta>|<subcomando>"
+# Each line: "<tag>|<subcommand>"
 #
 # `espera` marca los que deben terminar con un código concreto: si el comando
 # does not exist in the binary, the daemon returns a parsing error and flags

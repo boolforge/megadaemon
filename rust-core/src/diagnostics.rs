@@ -13,7 +13,7 @@
 //! ---------
 //! 1. [`recoger`]: estado completo del nodo en JSON (procesos, puertos,
 //!    `/health`, stack, binario, log, NDJSON del shim, energía, red).
-//! 2. [`a_markdown`]: el mismo estado en Markdown, legible por una persona.
+//! 2. [`a_markdown`]: The same state in Markdown, human readable.
 //! 3. [`publicar`]: lo sube a Drive (`MegaDaemon/diagnostico/<nodo>/`), que
 //! It's where root looks.
 //! 4. [`publicar_periodico`]: lo sube solo cada N minutos.
@@ -208,7 +208,7 @@ fn puertos() -> Value {
 
 /// `/health` del cockpit (local, sin credenciales).
 ///
-/// MEASURED (2026-11-25): con `curl` no se puede (el móvil no lo trae) y el
+/// MEASURED (2026-11-25): with `curl` it is not possible (the mobile does not have it) and the
 /// HTTP client of the daemon downloads to file ⇒ a temporary is used and
 /// lee.
 fn health(puerto: u16) -> Value {
@@ -243,7 +243,7 @@ fn health(puerto: u16) -> Value {
 /// The status of the Antigravity ACCOUNT (the login).
 ///
 /// MEASURED (2026-11-25): The "Continue with Google" screen means that the
-/// cuenta no esta cargada.  Aqui se ve si el `antigravity_state.pbtxt`
+/// account is not loaded.  Here you can see if the `antigravity_state.pbtxt`
 /// exists, what model you order and if there are any error markers.
 ///
 /// The entire file is NOT printed: it may contain identifiers.  They are taken out
@@ -462,7 +462,7 @@ fn red() -> Value {
     let tunel_cockpit = leer("/data/adb/megadaemon/tunnel.url")
         .or_else(|| leer("/data/local/tmp/megadaemon/tunnel.url"));
     // MEASURED (2026-11-28, mobile): the diagnosis read ONLY the legacy route
-    // (`/data/local/tmp/megadaemon/`), que es la que escribe el supervisor
+    // (`/data/local/tmp/megadaemon/`), which is the one written by the supervisor
     // OBSOLETO (`99-megadaemon.sh.bak-50k`) => ensegnaba como "vivo" el
     // mcp-legacy tunnel of the old supervisor, while the canonical one (which
     // writes in the persistent prefix) was not seen.  Now BOTH are read
@@ -523,7 +523,7 @@ pub fn recoger() -> Value {
         // logs of the app itself (where the real error is).
         "instrumentacion": crate::agy_instrumentation::estado(),
         // MEASURED (2026-11-25): the login failed and this tells if the account
-        // esta registrada y con que modelo (el `antigravity_state.pbtxt`).
+        // It is registered and with what model (the `antigravity_state.pbtxt`).
         "cuenta": cuenta_agy(),
         "ags_logs": logs_de_la_app(),
         // MEASURED (2026-11-25): with 4,000 B only 6 NDJSON entries could fit
@@ -538,7 +538,7 @@ pub fn recoger() -> Value {
         // status y la regla aplicada.
         "shim_resumen": resumen_shim("/data/adb/megadaemon/state/agyshim.ndjson", 300),
         // MEASURED (2026-11-26, movil): la lista de PROYECTOS de la app (la
-        // columna `project_id` de su DB).  Si alguna conversacion la tiene
+        // `project_id` column of your DB).  If you have any conversation
         // EMPTY, the language server fails with "read_projects_empty_id" and the
         // app asks for Google login.  It is read in READ ONLY.
         "agy_db": crate::antigravity_sessions::proyectos(),
@@ -739,7 +739,7 @@ pub fn publicar_periodico(minutos: u64) -> std::thread::JoinHandle<()> {
             let periodo = std::time::Duration::from_secs(minutos.max(1) * 60);
             loop {
                 // MEASURED (2026-11-25, movil): bateria al 14 % descargando.
-                // La publicacion del diagnostico usa red (Drive) => con la
+                // The diagnostic publication uses network (Drive) => with the
                 // bateria en "seal" se multiplica el periodo x3.
                 if crate::battery_advanced::modo_ahorro_activo() {
                     std::thread::sleep(periodo * 2);

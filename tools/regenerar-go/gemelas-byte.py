@@ -45,7 +45,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--json", type=Path, default=None)
     args = ap.parse_args(argv)
 
-    # funciones del pclntab (addr, simbolo)
+    # pclntab functions (addr, symbol)
     funcs: List[Tuple[int, str]] = []
     with open(args.tsv, encoding="utf-8", errors="replace") as f:
         for linea in f:
@@ -64,7 +64,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         nxt = addrs[i + 1] if i + 1 < len(addrs) else a
         tam[a] = nxt - a
 
-    # que funciones tienen pseudocodigo (motor != "-")
+    # What functions have pseudocode (engine != "-")
     con_pseudo: Dict[str, str] = {}
     with open(args.indice, encoding="utf-8", errors="replace") as f:
         next(f, None)

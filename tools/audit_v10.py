@@ -17,8 +17,8 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# El prompt v10 auditado vive en reference/python/ (o donde apunte
-# SEERE_V10_PATH).  Se puede auditar otra copia con esa variable.
+# The audited v10 prompt lives in reference/python/ (or wherever you point
+# SEERE_V10_PATH).  Another copy can be audited with that variable.
 ORIG = os.environ.get(
     "SEERE_V10_PATH",
     os.path.join(HERE, "..", "reference", "python", "seere_v10_original.py"),

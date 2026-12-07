@@ -20,7 +20,7 @@ import os
 import re
 import sys
 
-# MEASURED: r2ghidra nombra las llamadas como func_0x<hex> (no fcn.<hex>)
+# MEASURED: r2ghidra names calls as func_0x<hex> (not fcn.<hex>)
 FCN = re.compile(r"\bfunc_0x([0-9a-fA-F]{4,16})\b")
 
 

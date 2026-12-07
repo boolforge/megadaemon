@@ -4,7 +4,7 @@
 //! # What is a “tar per packet”
 //!
 //! The backups of these apps are **not** a ZIP with everything inside: each package
-//! (aplicación) es **un tar** con el árbol de datos de esa app.  Los `.dat`
+//! (application) is **a tar** with the data tree of that app.  The `.dat`
 //! actual Swift Backup files on Drive are a **ZIP that surrounds that tar**.
 //!
 //! # Repo rules respected here
@@ -13,7 +13,7 @@
 //! * **read-only**: This module never deletes anything from the source;
 //! * **does not write outside the destination**: every route is sanitized before
 //!   escribir ([`sanear_ruta`]) ⇒ un tar con `../escapado.txt` no extrae nada;
-//! * **el checksum del TAR se verifica**: un tar corrupto **no** da `ok`.
+//! * **TAR checksum is verified**: a corrupt tar **does not** give `ok`.
 //!
 //! # Lo que se mide, no se supone
 //!

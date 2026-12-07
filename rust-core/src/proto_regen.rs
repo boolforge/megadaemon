@@ -8,7 +8,7 @@
 //! Google (Blaze). Descompilar ese Go es tirar tiempo: lo correcto es
 //! **regenerate it** from the descriptors that the binary has embedded.
 //!
-//! `protoc-gen-go` (protobuf-go v2) guarda el `FileDescriptorProto` crudo
+//! `protoc-gen-go` (protobuf-go v2) saves the raw `FileDescriptorProto`
 //! como una constante de cadena en `.rodata`:
 //!
 //! ```text
@@ -16,7 +16,7 @@
 //! ```
 //!
 //! That is to say: the serialized bytes of the descriptor are as they are in the
-//! binario, sin comprimir (la función `file_foo_proto_rawDescGZIP` que
+//! binary, uncompressed (the `file_foo_proto_rawDescGZIP` function that
 //! appears in the symbol table, it only compresses them *in memory* when
 //! registrarlos en el `protoregistry` global).
 //!
@@ -34,9 +34,9 @@
 //!    - el campo 1 (`name`) es singular: si aparece dos veces, el
 //!      descriptor anterior ha terminado,
 //! - the field numbers are in **ascending order** (this is how it serializes
-//!      `protoc`), así que uno menor que el anterior marca el final.
+//! `protoc`), so one smaller than the previous one marks the end.
 //!
-//! Medido sobre `liblanguage_server.so`: 704 candidatos → 585
+//! Measured on `liblanguage_server.so`: 704 candidates → 585
 //! descriptores válidos → **557 `.proto` únicos**, 3.019.042 bytes de
 //! descriptor crudo, 5.353 mensajes, 531 enums, 36 servicios y 272
 //! extensiones.
@@ -49,7 +49,7 @@
 //! # Notas de protocolo
 //!
 //! This module **has not been compiled** in the sandbox where it was written: the
-//! crate `megadaemon-core` pesa +200 módulos y enlazarlo en una máquina
+//! crate `megadaemon-core` weighs +200 modules and bind it on a machine
 //! de 3 GB es un OOM garantizado (ver `docs/PROTOCOLO_FLOCKA.md`). El root
 //! compile and test it. That is why the tests in this module are unitary and
 //! no dependen de ficheros externos.
@@ -62,7 +62,7 @@ use std::path::Path;
 /// número de campo → (wire-type, ¿repetido?).
 ///
 /// El wire-type 0 es varint y el 2 es *length-delimited*. Estos números
-/// están medidos contra `descriptor_pb2` de la librería `protobuf`, no
+/// are measured against `descriptor_pb2` from the `protobuf` library, not
 /// de memoria.
 const ESPECIFICACION: [(u32, u8, bool); 14] = [
     (1, 2, false),  // name
@@ -84,7 +84,7 @@ const ESPECIFICACION: [(u32, u8, bool); 14] = [
 /// A protobuf descriptor located within the binary.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Descriptor {
-    /// Nombre del fichero `.proto` (campo 1 del descriptor).
+    /// Name of the `.proto` file (field 1 of the descriptor).
     pub nombre: String,
     /// Offset of the first byte of the descriptor within the file.
     pub offset: usize,
@@ -186,7 +186,7 @@ pub fn segmentos_elf64(buf: &[u8]) -> Result<Vec<Segmento>, Error> {
     Ok(out)
 }
 
-/// Zonas de sólo lectura (donde vive `.rodata`) del binario.
+/// Read-only areas (where `.rodata` lives) of the binary.
 pub fn zonas_solo_lectura(buf: &[u8]) -> Result<Vec<(usize, usize)>, Error> {
     const PF_W: u32 = 0x2;
     let mut zonas = Vec::new();
@@ -280,10 +280,10 @@ pub fn parse_file_descriptor_proto(buf: &[u8], inicio: usize) -> usize {
     }
 }
 
-/// ¿Es este texto un nombre de fichero `.proto` plausible?
+/// Is this text a plausible `.proto` filename?
 ///
 /// Filtra los falsos positivos: los payloads de opciones personalizadas
-/// (p.ej. la extensión `proto_file` de `google/api/service.proto`) tienen
+/// (e.g. the `proto_file` extension of `google/api/service.proto`) have
 /// the same form as a descriptor (tag 0x0A + length + text) but its
 /// nombre lleva dos puntos o mayúsculas.
 pub fn nombre_proto_valido(nombre: &str) -> bool {
@@ -353,7 +353,7 @@ pub fn extraer_descriptores(buf: &[u8]) -> Result<BTreeMap<String, Descriptor>, 
             continue;
         }
         let crudo = &buf[offset..fin];
-        // El `name` (campo 1) debe ser lo primero y coincidir con el
+        // The `name` (field 1) must come first and match the
         // candidato: si no, no es un FileDescriptorProto.
         if crudo.len() < 2 || crudo[0] != 0x0A {
             continue;
@@ -409,7 +409,7 @@ pub fn escribir_manifiesto(ruta_binario: &Path, ruta_salida: &Path) -> Result<us
 }
 
 /// SHA-256 in hexadecimal (own implementation to avoid adding dependencies
-/// más allá de las que ya tiene el crate: aquí se usa `sha2`).
+/// beyond what the crate already has: `sha2` is used here).
 fn hex_sha256(datos: &[u8]) -> String {
     use sha2::{Digest, Sha256};
     let mut h = Sha256::new();
@@ -451,7 +451,7 @@ mod tests {
     fn nombres_proto_validos_se_filtran() {
         assert!(nombre_proto_valido("google/protobuf/any.proto"));
         assert!(nombre_proto_valido("net/proto2/proto/descriptor.proto"));
-        // El falso positivo medido: el payload de la opción `proto_file`.
+        // The false positive measured: the payload of the `proto_file` option.
         assert!(!nombre_proto_valido("proto_file:google/api/service.proto"));
         assert!(!nombre_proto_valido("proto"));
     }

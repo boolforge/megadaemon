@@ -9,14 +9,14 @@
 //! ## Autorización
 //!
 //! The authorization lives in a consent file
-//! (`comms_consent.json`) que el usuario edita. Por defecto **todo está
+//! (`comms_consent.json`) that the user edits. By default **everything is
 //! concedido**: `auto_reply`, `forwarding`, `outgoing_allowed` y
 //! `allow_record_calls` a `true`, y `dry_run` a `false` (o sea: se ejecuta).
 //! It is the user who writes it, not the program.
 //!
 //! ## Registro (lo que sí es innegociable)
 //!
-//! Cada decisión produce una entrada en el journal (`comms_journal.ndjson`)
+//! Each decision produces an entry in the journal (`comms_journal.ndjson`)
 //! with: who, what, when and with what text. Without journal there is no audit, and
 //! an automation that sends messages on behalf of someone without a trace is
 //! indistinguible de una application's de spam.
@@ -214,7 +214,7 @@ impl History {
 
 /// Is it allowed to act with this interlocutor?
 ///
-/// Sólo manda lo que el usuario configured: `blocked_peers` (su lista negra)
+/// It only sends what the user configured: `blocked_peers` (his blacklist)
 /// y `allowed_peers` (su lista blanca; vacía = todos).
 pub fn peer_allowed(consent: &Consent, peer: &str) -> bool {
     if consent.blocked_peers.iter().any(|p| p == peer) {

@@ -92,7 +92,7 @@ def ya_hechos(indice: str, base_ghidra: int = 0x100000) -> set:
     return hechos
 
 
-# Paquetesinterestinges primero: si el barrido no termina, lo valioso ya esta.
+# Packagesinteresting is first: if the sweep does not end, the valuable is already there.
 PRIORIDAD = (
     "jetski",
     "gemini_coder",
@@ -174,7 +174,7 @@ def main() -> int:
         script = os.path.join(args.out, "_lote.r2")
         with open(script, "w", encoding="utf-8") as fh:
             for addr, nombre, fichero, linea, destino in lote:
-                # r2 no crea los directorios: si faltan, la redireccion falla en silencio
+                # r2 does not create the directories: if they are missing, the redirect fails silently
                 os.makedirs(os.path.dirname(destino), exist_ok=True)
                 tam = tamanos[addr]
                 fh.write(f"af+ {addr:#x} {sanea(nombre)}; ")
@@ -188,7 +188,7 @@ def main() -> int:
             timeout=7200,
         )
         dt = time.time() - t0
-        # el .c de salida incluye la firma; se anade la cabecera con el origen Go
+        # the output .c includes the signature; header is added with the Go origin
         for addr, nombre, fichero, linea, destino in lote:
             if not os.path.exists(destino) or os.path.getsize(destino) < 40:
                 continue

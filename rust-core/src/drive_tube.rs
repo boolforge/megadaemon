@@ -21,10 +21,10 @@
 //!   **nunca** se imprime: solo su `sha16`.
 //! * Nothing is deleted locally until the upload is **verified** (the
 //! sha256 returned by Drive has to match the local one).
-//! * Todo el trabajo pesado va por `drive_native` (Rust puro: `ureq`), sin
+//! * All the heavy lifting goes to `drive_native` (pure Rust: `ureq`), without
 //!   `curl` ni `tar` externos.
 //!
-//! La API de bajo nivel esta en `drive_native` (subir/bajar/ensure_folder)
+//! The low level API is in `drive_native` (upload/download/ensure_folder)
 //! y el listado en `drive_vfs`.
 
 use crate::drive_native;
@@ -110,7 +110,7 @@ pub fn inventario(folder_id: &str, limit: usize, state_dir: Option<&str>) -> Res
 
 /// Empaqueta una carpeta en `.tar.gz` (en el temporal) y devuelve su ruta.
 ///
-/// Se usa `tar` de Rust (`flate2` + `tar`), no el binario del sistema: el
+/// Rust's `tar` (`flate2` + `tar`) is used, not the system binary:
 /// daemon tiene que funcionar en un movil sin `tar`.
 fn empaquetar(dir: &Path) -> Result<(PathBuf, u64, String), String> {
     // MEASURED (2026-12-04): el nombre era segundos + PID: dos empaquetados
@@ -146,7 +146,7 @@ fn empaquetar(dir: &Path) -> Result<(PathBuf, u64, String), String> {
 
 /// Upload a file or folder to Drive and return the JSON with what was uploaded.
 ///
-/// * fichero  -> se sube tal cual.
+/// * file -> uploaded as is.
 /// * carpeta  -> se empaqueta en `.tar.gz` y se sube el tar.
 pub fn subir(
     ruta: &str,
@@ -203,7 +203,7 @@ pub fn subir(
 pub fn bajar(file_id: &str, destino: &str, state_dir: Option<&str>) -> Result<Value, String> {
     let dest = PathBuf::from(destino);
     let final_path = if dest.is_dir() {
-        // El nombre remoto no se puede pedir por id con `stat_path` (que
+        // The remote name cannot be queried by id with `stat_path` (which
         // searches by VFS route), so the id is used: it is unique and the
         // llamador puede renombrar despues.
         dest.join(format!("drive_{}", file_id))
@@ -227,7 +227,7 @@ pub fn bajar(file_id: &str, destino: &str, state_dir: Option<&str>) -> Result<Va
 /// Borra un arbol de disco de forma **robusta**.
 ///
 /// MEASURED 2026-11-27: un `rm -rf` a pelo devuelve "Directory not empty" y
-/// deja el arbol a medias (los ficheros se crean mientras se borra) => el
+/// leaves the tree halfway (files are created while deleting) => the
 /// process gets STUCK.  Here it is retried and, if it continues to fail, it is
 /// **renames** the tree (which always works) and the renamed is deleted.
 pub fn borrar_arbol(dest: &Path) -> Result<(), String> {

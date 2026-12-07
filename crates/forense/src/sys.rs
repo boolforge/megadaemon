@@ -22,7 +22,7 @@
 //! ------------------------------------------------------
 //! * `inet_pton` → parser IPv4 en Rust puro (CERO `unsafe`).
 //! * `select` + `fd_set` manipulado a mano → `poll` (CERO `unsafe` y menos
-//!   código: `fd_set` es un `bitfield` de la libc y tocarlo a mano era el
+//! code: `fd_set` is a libc `bitfield` and touching it by hand was the
 // !   most fragile point of the binary).
 //! * `argv` crudo del runtime → `/proc/self/cmdline` (CERO `unsafe` y sin
 //!   `transmute`).
@@ -31,7 +31,7 @@
 //!
 // ! WHAT CANNOT BE DELETED (and why)
 //! -----------------------------------------
-//! * `getaddrinfo`: el resolver de nombres es de la libc.  Se usa con un
+//! * `getaddrinfo`: name resolver is from the libc.  It is used with a
 //!   `hints` acotado y la memoria se libera con `freeaddrinfo`.
 //! * `socket`/`connect`/`poll`: los sockets de la libc.
 //! * `kill`: las señales.
@@ -95,7 +95,7 @@ pub fn stat(ruta: &str) -> Option<Stat> {
 /// `None` si no se puede abrir.  Si el fichero es más largo que `max`, se
 /// devuelve el **principio** (no un error): es lo que hace el `head -c`.
 ///
-/// MEASURED: abrir con `O_CLOEXEC` para que el descriptor no se herede en
+/// MEASURED: open with `O_CLOEXEC` so that the descriptor is not inherited in
 /// los hijos (el modo `reparar` lanza un supervisor).
 pub fn leer(ruta: &str, max: usize) -> Option<String> {
     let buf = leer_bytes(ruta, max)?;
@@ -107,7 +107,7 @@ pub fn leer(ruta: &str, max: usize) -> Option<String> {
 /// POR QUÉ EXISTE: `leer` convierte el contenido a `String` con
 /// `from_utf8_lossy` ⇒ los bytes que no son UTF-8 válido se convierten en
 // / U+FFFD.  For TEXT it doesn't matter, but for HASHING a binary changes the
-/// resultado: el SHA-256 de un ELF salía distinto del de `sha256sum` y el
+/// result: the SHA-256 of an ELF came out different from that of `sha256sum` and the
 // /forensic declared "the binary in service is NOT the new one" ALWAYS.
 pub fn leer_bytes(ruta: &str, max: usize) -> Option<Vec<u8>> {
     let c = ruta_c(ruta)?;
@@ -184,14 +184,14 @@ pub fn es_dir(ruta: &str) -> bool {
     stat(ruta).map(|s| s.es_dir).unwrap_or(false)
 }
 
-/// Los nombres de las entradas de un directorio (sin `.` ni `..`).
+/// The names of entries in a directory (without `.` or `..`).
 pub fn listar(dir: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let Some(c) = ruta_c(dir) else {
         return out;
     };
     // SAFETY: `c` es un NUL-terminado válido.  `readdir` devuelve punteros
-    // válidos mientras el directorio está abierto, y `d_name` es un
+    // valid while the directory is open, and `d_name` is a
     // NUL-terminated within the input.
     unsafe {
         let d = libc::opendir(c.as_ptr());
@@ -232,8 +232,8 @@ pub fn mkdir_p(ruta: &str, modo: u32) -> bool {
         return false;
     };
     // SAFETY: `c` es un NUL-terminado válido.  `mkdir` no conserva el
-    // puntero.  Se crean los padres recorriendo el camino: cada `mkdir` es
-    // idempotente (si ya existe, se ignora el `EEXIST`).
+    // pointer.  Parents are created by walking the path: each `mkdir` is
+    // idempotent (if it already exists, the `EEXIST` is ignored).
     unsafe {
         let bytes = c.as_bytes();
         for i in 1..bytes.len() {
@@ -275,9 +275,9 @@ pub fn acceso_x(ruta: &str) -> bool {
 ///
 /// ROBUSTEZ (mejor que el C, que usaba un nombre fijo `.mddoctor_probe`):
 // /* the name carries the PID ⇒ two forensics at the same time do not step on each other;
-/// * `O_EXCL` ⇒ si el fichero existe, NO se trunca (el C sí lo hacía:
+/// * `O_EXCL` ⇒ if the file exists, it is NOT truncated (C did:
 // / could step on the file of another process);
-/// * `O_NOFOLLOW` ⇒ no se sigue un enlace simbólico (el C sí lo seguía:
+/// * `O_NOFOLLOW` ⇒ a symbolic link is not followed (C did follow it:
 // / an adversary could make the coroner write anywhere);
 /// * `O_CLOEXEC` ⇒ el descriptor no se hereda.
 pub fn es_escribible(dir: &str) -> bool {
@@ -320,7 +320,7 @@ pub fn disco_libre_mb(ruta: &str) -> Option<i64> {
     }
 }
 
-/// ¿Es sólo-lectura el punto de montaje?  (el flag `ST_RDONLY`).
+/// Is the mount point read-only?  (the `ST_RDONLY` flag).
 pub fn montaje_ro(ruta: &str) -> Option<bool> {
     let Some(c) = ruta_c(ruta) else {
         return None;
@@ -351,7 +351,7 @@ pub fn getpid() -> i32 {
     unsafe { libc::getpid() }
 }
 
-/// La identidad del proceso: `(euid, uid, egid)`.
+/// The identity of the process: `(euid, uid, egid)`.
 pub fn identidad() -> (i32, i32, i32) {
     // SAFETY: all three calls have no arguments or effects
     // secundarios.  En Android `uid_t` es `u32`: se narrow-convierte a
@@ -365,12 +365,12 @@ pub fn identidad() -> (i32, i32, i32) {
     }
 }
 
-/// Envía una señal a un PID (`sig = 0` sólo pregunta si existe).
+/// Send a signal to a PID (`sig = 0` only asks if it exists).
 pub fn kill(pid: i32, sig: i32) -> bool {
     if pid <= 0 {
         return false;
     }
-    // SAFETY: `kill` con `pid > 0` sólo manda la señal al proceso indicado
+    // SAFETY: `kill` with `pid > 0` only sends the signal to the indicated process
     // and does not preserve pointers.
     unsafe { libc::kill(pid, sig) == 0 }
 }
@@ -392,7 +392,7 @@ pub fn dormir_ms(ms: i32) {
     }
 }
 
-/// Una variable del entorno (`None` si no existe o está vacía).
+/// An environment variable (`None` if it does not exist or is empty).
 pub fn env(nombre: &str) -> Option<String> {
     let c = ruta_c(nombre)?;
     // SAFETY: `c` es un NUL-terminado válido.  `getenv` devuelve un
@@ -412,11 +412,11 @@ pub fn env(nombre: &str) -> Option<String> {
     }
 }
 
-/// El nombre del host (`"?"` si no se puede).
+/// The host name (`"?"` if not possible).
 pub fn hostname() -> String {
     let mut buf = [0u8; 256];
-    // SAFETY: `buf` tiene 256 bytes y se le pasa su tamaño real; se
-    // garantiza el NUL final y `gethostname` escribe como mucho `len-1`
+    // SAFETY: `buf` is 256 bytes and its actual size is passed; if
+    // guarantees trailing NUL and `gethostname` writes at most `len-1`
     // bytes plus the terminator.
     unsafe {
         if libc::gethostname(buf.as_mut_ptr() as *mut libc::c_char, buf.len() - 1) != 0 {
@@ -433,7 +433,7 @@ pub fn hostname() -> String {
 // / WHEN THE DAEMON IS BROKEN it must be a clear message and a code, not
 /// un `abort` con una pantalla deforme.
 pub fn salir(cod: i32) -> ! {
-    // SAFETY: `_exit` no vuelve nunca y no toca memoria.
+    // SAFETY: `_exit` never returns and does not touch memory.
     unsafe { libc::_exit(cod) }
 }
 
@@ -500,7 +500,7 @@ pub const TCP_NO_RESUELVE: i32 = -1;
 ///
 /// MEASURED (2026-11-30): el C usaba `select` con un `fd_set` manipulado A
 /// MANO (bits sobre un `bitfield` de la libc): era el punto más frágil
-/// del binario.  `poll` hace lo mismo con un array ⇒ menos código y
+/// of the binary.  `poll` does the same with an array ⇒ less code and
 /// CERO `unsafe` de bajo nivel.
 pub fn tcp_puerto(host: &str, puerto: i32, ms: i32) -> i32 {
     let Some(h) = ruta_c(host) else {
@@ -580,12 +580,12 @@ pub fn tcp_puerto(host: &str, puerto: i32, ms: i32) -> i32 {
 
 // / A raw HTTP GET to an IPv4 host.
 ///
-/// Devuelve el código HTTP (0 si falló) y deja el cuerpo en `out`.
+/// Returns the HTTP code (0 if failed) and leaves the body at `out`.
 ///
 /// SIN TLS: sólo para el ORIGEN local (`127.0.0.1`).
 ///
 /// La dirección se parsea en Rust puro ([`ipv4_a_octetos`]): CERO
-/// `unsafe` para la dirección (el C usaba `inet_pton`).
+/// `unsafe` for address (C used `inet_pton`).
 pub fn http_get(host: &str, puerto: i32, path: &str, out: &mut [u8]) -> i32 {
     if out.is_empty() {
         return 0;
@@ -595,7 +595,7 @@ pub fn http_get(host: &str, puerto: i32, path: &str, out: &mut [u8]) -> i32 {
         return 0;
     };
     // SAFETY: `fd` se comprueba y se cierra exactamente una vez en todos
-    // los caminos.  `req` y `out` viven durante la llamada y `write`/
+    // the roads.  `req` and `out` live during the call and `write`/
     // `read` no los retienen.
     unsafe {
         let fd = libc::socket(libc::AF_INET, libc::SOCK_STREAM, 0);
@@ -701,7 +701,7 @@ pub fn ipv4_a_octetos(host: &str) -> Option<[u8; 4]> {
         n += 1;
     }
     // MEASURED: "1.2.3" was accepted as [1,2,3,0] (the fourth octet was
-    // quedaba a 0 sin decir nada) => el forense hablaba con una IP que
+    // remained at 0 without saying anything) => the forensics spoke with an IP that
     // no one had asked.  An IPv4 has EXACTLY 4 octets.
     if n != 4 {
         return None;

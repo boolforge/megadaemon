@@ -7,19 +7,19 @@
 //! |---|---|---|
 //! | `jeremychone/rust-genai` | `src/adapter/adapter_kind.rs` | `AdapterKind / adapter_kind_str_maps / from_model / from_model_namespace` |
 //!
-//! La atribucion esta en `docs/PORTES-TANDA6-LICENCIAS.md`.
+//! The attribution is in `docs/PORTES-TANDA6-LICENCIAS.md`.
 //!
 //! # THAT IS TRANSPLANT (the idea, not the file)
 //!
 //! 1. **An enum is the single source of truth of the catalog.** The text that is
 //! sample and the key with which it is saved come from the SAME table as the
-//!    variantes, asi que no pueden desincronizarse: la vuelta (clave ->
+//! variants, so they cannot be desynchronized: the return (key ->
 //!    proveedor) es exacta por construccion.
 //! 2. **El namespace MANDA sobre el nombre del modelo.** `proveedor::modelo`
 //! force the supplier; without namespace, the name prefix decides.
 //! 3. **The failure is explicit and the support is only one.** A model that is not
 //! recognizes is not saved as "unknown": it falls to the local provider
-//!    (`ollama`), que es el unico que siempre puede responder.
+//! (`ollama`), who is the only one who can always respond.
 //! 4. **Los endpoints propios se numeran** (`genai_1`, `genai_2`...) y no
 //! They dirty the catalog: the user registers theirs without touching the enum.
 //!
@@ -98,7 +98,7 @@ pub enum KindProveedor {
     Llmtr,
     /// Morse.
     Morse,
-    /// Un endpoint propio configurado por el usuario (`genai_1`...).
+    /// A user-configured endpoint (`genai_1`...).
     Personalizado(u8),
 }
 
@@ -203,7 +203,7 @@ impl KindProveedor {
 
     /// Divide `proveedor::modelo` en sus dos partes.
     ///
-    /// `None` si no hay namespace o si alguna de las dos partes esta vacia.
+    /// `None` if there is no namespace or if either part is empty.
     #[must_use]
     pub fn divide_namespace(modelo: &str) -> Option<(&str, &str)> {
         let (namespace, nombre) = modelo.split_once("::")?;

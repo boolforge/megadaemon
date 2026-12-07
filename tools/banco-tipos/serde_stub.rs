@@ -1,4 +1,4 @@
-//! STUB de `serde` para el banco de tipos (NO es la librería real).
+//! STUB of `serde` for the type bank (NOT the actual library).
 //!
 //! `rust-core/src/inject.rs` deriva `Serialize`/`Deserialize` en un struct
 //! (`#[derive(Debug, Clone, Serialize, Deserialize)]`).  En este sandbox no
@@ -7,7 +7,7 @@
 //! That's why the struct does not implement the traits.
 //!
 //! Da igual para lo que el banco comprueba (TIPOS): `inject.rs` no llama a
-//! ninguna función de `serde` con ese struct, sólo lo deriva.
+//! no `serde` function with that struct, it just derives it.
 //!
 //! ⚠️ Si `inject.rs` empezara a USAR `serde` (no sólo a derivarlo), este
 //! stub would fall short and the bank would say so (type error).

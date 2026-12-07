@@ -7,7 +7,7 @@
 //! * **Red**: intercepta `connect`, `sendto` y `getaddrinfo` y registra
 // !   **host:port**.  This is what **the endpoint patch verifies**:
 // !   If after patching it still appears
-//!   `daily-cloudcode-pa.googleapis.com`, el parche no está aplicado.
+//! `daily-cloudcode-pa.googleapis.com`, the patch is not applied.
 //! * **Ficheros**: intercepta `open`, `openat` y `unlink` y registra ruta y
 //!   acción.
 //!
@@ -28,13 +28,13 @@
 // ! so that a mistake of yours **does not bring down** the app:
 //!
 // ! * all system calls used by the payload itself go through
-//!   `syscall()` directo (nunca por el PLT) ⇒ no se auto-intercepta;
+//! direct `syscall()` (never by the PLT) ⇒ does not self-intercept;
 //! * el constructor va envuelto en `catch_unwind`;
 // ! * if a symbol cannot be resolved, that hook is **not installed**;
 // ! * If a GOT slot cannot be patched, it is skipped and continued.
 //!
 //! Compilación: `cargo build --release --target aarch64-linux-android`
-//! (el CI lo hace; ver `.github/workflows/build.yml`).
+//! (the CI does this; see `.github/workflows/build.yml`).
 
 mod elf;
 mod log;

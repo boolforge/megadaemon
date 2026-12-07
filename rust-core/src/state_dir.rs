@@ -10,7 +10,7 @@
 //!
 //! MEASURED 2026-11-22: el binario `md-backup` ARM64 pedía ~2,2 GB al rustc y
 //! the OOM killer killed it (6 SIGKILL) in a 3 GB container ⇒ the module
-//! se extrae aquí y `cockpit_server::state_dir()` **delega** en él ⇒ una sola
+//! is extracted here and `cockpit_server::state_dir()` **delegates** to it ⇒ a single
 //! definición, dos usuarios.
 
 /// Default state directory (that of the app on the mobile).
@@ -21,19 +21,19 @@ pub const STATE_DIR: &str = "/data/user/0/com.agy/files/megadaemon/state";
 /// MEASURED 2026-11-28 (CI run 46106444833): the default was the app path
 /// **ANDROID** for all hosts.  In the CI (Linux) that route does not exist and does not
 /// es escribible, y los **arneses de integración** (`rust-core/tests/`) enlazan
-/// la librería **sin** `cfg(test)` ⇒ `state_dir()` les devolvía
+/// the library **without** `cfg(test)` ⇒ `state_dir()` returned them
 /// `/data/user/0/com.agy/...` ⇒ "Permission denied (os error 13)" al guardar
 /// the quota status.  Outside of the mobile, the state goes to the user's home.
 pub const STATE_DIR_ESCRITORIO: &str = ".local/share/megadaemon/state";
 
 /// Directorio de estado de la instancia.
 ///
-/// * `MEGADAEMON_STATE_DIR` si está puesto (y no está vacío);
+/// * `MEGADAEMON_STATE_DIR` if set (and not empty);
 /// * si no, [`STATE_DIR`].
 pub fn state_dir() -> String {
     // MEASURED 2026-11-25 (red CI, 3rd time): in the TESTS the status is the
     // temporal por hilo (abajo).  Antes, `devlog::ruta()` usaba esta
-    // función ⇒ escribía en la ruta del móvil (`/data/user/0/...`), que en
+    // function ⇒ wrote in the mobile path (`/data/user/0/...`), which in
     // el CI no es escribible ⇒ `append()` fallaba en silencio y el test
     // leía 0 entradas.  En local pasaba (root) y en CI no.
     // MEASURED (2026-12-06, CI): with a `return` inside the `cfg(test)`
@@ -97,9 +97,9 @@ fn default_del_host() -> String {
 ///
 /// MEASURED 2026-11-25 (CI rojo, run 0d74b89): los tests de Rust corren en
 /// parallel within the same process and ALL share the same
-/// `state_dir` ⇒ se pisan.  Rojo medido: `devlog` leía la entrada que
+/// `state_dir` ⇒ are stepped on.  Measured red: `devlog` read the entry that
 /// había escrito otro test (`left: String("masa")`, `right: "prueba"`) y
-/// `task_scheduler` veía la tarea reclamada por otro test.
+/// `task_scheduler` saw the task claimed by another test.
 ///
 /// Here the directory is derived from the **thread name**, which in Rust is the
 /// test name ⇒ each test has its own state (files, queue,
@@ -110,12 +110,12 @@ pub fn state_dir_de_test() -> String {
     // MEASURED 2026-11-25 (CI rojo, dos veces): la env var
     // `MEGADAEMON_STATE_DIR` es GLOBAL AL PROCESO y los tests corren en
     // PARALELO => el test que la fijaba se la quitaba al otro de al lado
-    // (el `devlog` leía 0 entradas, `task_scheduler` veía la tarea
+    // (`devlog` read 0 entries, `task_scheduler` saw task
     // claimed).  Here the env var is NOT looked at: the status of each test is
     // its temporal, derived from the thread.
     //
     // MEASURED 2026-11-25 (red CI): the DEFAULT state dir is the path of the
-    // móvil (`/data/user/0/com.agy/files/megadaemon/state`), que en el CI no
+    // mobile (`/data/user/0/com.agy/files/megadaemon/state`), which in the CI does not
     // es escribible => "Permission denied (os error 13)".  Los tests viven
     // in a storm, by thread.
     let base = std::env::temp_dir().join(format!("megadaemon-test-{}", std::process::id()));

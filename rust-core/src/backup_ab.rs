@@ -116,7 +116,7 @@ fn add_round_key(state: &mut [u8; 16], w: &[[u8; 4]; 60], round: usize) {
     }
 }
 
-/// El estado AES es **column-major**: `state[column][row]`.  La entrada (y la
+/// The AES state is **column-major**: `state[column][row]`.  The entrance (and
 /// output) are in byte order, so you have to transpose.
 fn load_state(block: &[u8; 16]) -> [u8; 16] {
     let mut s = [0u8; 16];
@@ -225,7 +225,7 @@ fn inv_mix_columns(s: &mut [u8; 16]) {
     }
 }
 
-/// AES-256-CBC: descifra `data` (IV en los primeros 16 bytes) y quita el
+/// AES-256-CBC: decrypt `data` (IV in the first 16 bytes) and remove the
 /// relleno PKCS#7.
 pub fn aes256_cbc_decrypt(key: &[u8; 32], data: &[u8]) -> Result<Vec<u8>, String> {
     if data.len() < 16 {
@@ -345,7 +345,7 @@ pub fn pbkdf2_hmac_sha1(password: &[u8], salt: &[u8], iterations: u32, dk_len: u
 // Lectura del `.ab`
 // ========================================================================= //
 
-/// Cabecera del archivo `.ab`.
+/// Header of the `.ab` file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AbHeader {
     /// Versión del formato (1).
@@ -501,7 +501,7 @@ pub enum AbKey {
 }
 
 impl AbKey {
-    /// Deriva la clave effective según el modo de cifrado del `.ab`.
+    /// Derives the effective key based on the encryption mode of the `.ab`.
     ///
     /// AOSP (`BackupManagerService`): modo 3 ⇒ PBKDF2-HMAC-SHA1 con
     /// 10 000 iteraciones, salt de 16 bytes y IV de 16 bytes, ambos tomados
@@ -544,7 +544,7 @@ pub fn ab_iv(header: &AbHeader, payload: &[u8]) -> Option<[u8; 16]> {
     Some(iv)
 }
 
-/// Abre un `.ab`: descifra (si hace falta), descomprime y lista.
+/// Open a `.ab`: decrypt (if necessary), unzip and go.
 pub fn open_ab(bytes: &[u8], key: Option<&AbKey>) -> Result<AbArchive, AbError> {
     let header = parse_ab_header(bytes)?;
     let payload_raw = bytes[header.payload_offset..].to_vec();
@@ -846,7 +846,7 @@ mod tests {
         aes_key.copy_from_slice(&derived);
         let body = aes256_cbc_encrypt(&aes_key, &iv, &tar);
         let mut payload = salt.to_vec();
-        payload.extend_from_slice(&body); // el IV va dentro del cuerpo cifrado
+        payload.extend_from_slice(&body); // the IV goes inside the cipher body
         let ab = ab_bytes(1, 3, &payload);
         let arc = open_ab(&ab, Some(&AbKey::Password(password.to_string()))).unwrap();
         assert!(arc.note.is_none(), "nota: {:?}", arc.note);

@@ -1,7 +1,7 @@
 //! MegaDaemon v13.4 — Techo de salida con procedencia.
 //!
 //! What it brings: when the daemon asks an LLM for a response and has to decide
-//! `max_tokens`, ese numero **siempre lleva consigo de donde sale**. La
+//! `max_tokens`, that number **always carries with it where it comes from**. The
 //! absence of a data in the catalog **is not permission**: if the catalog does not
 //! describes the model a conservative cap is applied and labeled as such; Yeah
 //! the route actually states that it does not publish a ceiling, so there is no ceiling, but
@@ -10,8 +10,8 @@
 //! De donde sale (puerto): `codewhale-hq/Codewhale`,
 //! `crates/engine/src/route_budget.rs` (`OutputCeilingSource`,
 //! `output_ceiling_source`, `effective_max_output_tokens_for_route`). Alli el
-//! enum lleva el valor **y** su procedencia (`Documented`, `Uncatalogued`,
-//! `Unverified`, `RouteDeclaredUnknown`), y el tope efectivo es la
+//!atalogued`,
+//! `Unverified`, `RouteDeclaredUnknown`), and the effective limit is the
 //! intersection of the order, the route and the catalog.
 //!
 //! Donde se usa en el daemon: `crate::delegate` (cada delegacion deja en el
@@ -77,12 +77,12 @@ pub struct Ceiling {
 
 /// Calculate the origin of the roof.
 ///
-/// - Si el catalogo tiene fila (`catalog`), el techo esta **documentado**.
+/// - If the catalog has a row (`catalog`), the ceiling is **documented**.
 /// - If it does not have it and the route declares that it does not publish a ceiling, **there is no ceiling**.
 /// - If it does not have it and the route does not declare it, a **conservative** cap is applied
 ///   (`conservative_default`): la ausencia de dato no es permiso.
 /// - Si hay un suelo explicito (`explicit_floor`, por politica de la familia
-///   del modelo), se aplica como **supuesto** (`Unverified`).
+/// of the model), is applied as **assumed** (`Unverified`).
 #[must_use]
 pub fn ceiling_source(
     catalog: Option<u32>,

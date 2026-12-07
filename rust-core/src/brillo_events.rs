@@ -28,7 +28,7 @@
 //! THE REAL SHIM (hook) AND ITS BRIDGE
 //! -----------------------------------
 //! Un hook ART sobre un método Java de `system_server` **no es viable hoy**
-//! con este repo: el payload (`crates/hooks-payload`) es frida-gum puro, sin
+//! with this repo: the payload (`crates/hooks-payload`) is pure frida-gum, without
 //! puente Java (`docs/RE_GASTO_DATOS_JAZZTEL.md` §C.2; backlog J/K) ⇒ no
 //! puede enganchar un `ArtMethod`.
 //!
@@ -51,7 +51,7 @@
 //!
 //! | Qué se quiere avisar | Clase y método exactos | Evidencia |
 //! |---|---|---|
-//! | el **valor** de brillo cambió | `com.android.server.display.BrightnessSetting#setBrightness(float)` | `BrightnessSetting.java:103`; la llama `DisplayPowerController#setBrightness` (`:2673`) y el deslizador del sistema (`SystemUI/.../settings/brightness/BrightnessController.java:342` → `DisplayManagerService$LocalService#setBrightness` → `DisplayManagerService.java:3985`) |
+//! | brightness **value** changed | `com.android.server.display.BrightnessSetting#setBrightness(float)` | `BrightnessSetting.java:103`; called by `DisplayPowerController#setBrightness` (`:2673`) and the system slider (`SystemUI/.../settings/brightness/BrightnessController.java:342` → `DisplayManagerService$LocalService#setBrightness` → `DisplayManagerService.java:3985`) |
 //! | el **modo** (manual/auto) cambió | `com.android.server.display.DisplayPowerController#handleBrightnessModeChange()` | `DisplayPowerController.java:2626-2636` (lee `SCREEN_BRIGHTNESS_MODE` y decide `mUseAutoBrightness`) |
 //! | el ALS quiso cambiar el brillo | `com.android.server.display.AutomaticBrightnessController#updateAutoBrightness(boolean, boolean)` | `AutomaticBrightnessController.java:916` |
 //!
@@ -62,11 +62,11 @@
 //! 2. `ClassLinker` → la `Class` de `com.android.server.display.*`;
 //! 3. `Class::GetMethod` → el puntero `ArtMethod*`;
 //! 4. **THERE IS THE FRAGILITY**: the compiled code (quick code) of the method
-//!    está en un **offset interno del `ArtMethod` que cambia entre versiones
+//! is in an internal **offset of `ArtMethod` that changes between versions
 //!    de ART**.  `art::ArtMethod::Hook` y `GetCompiledCode()` **no están
 //! exported** ⇒ without Frida's Java bridge there is no *robust* way to
 //! get the address; you have to read the offset by hand for the version of
-//!    ART del aparato (`getprop ro.build.version.sdk` + el fingerprint del
+//! ART of the device (`getprop ro.build.version.sdk` + the fingerprint of the
 //!    framework).
 //!
 //! **Coste**: además del ptrace a `system_server` (root ✓, Magisk), el hook
@@ -79,19 +79,19 @@
 //! -------------------------------------------------------
 //! The three methods above **end up writing a file**:
 //!
-//! * el del valor → `PersistentDataStore#setBrightness` → `saveIfNeeded()` →
+//! * the value → `PersistentDataStore#setBrightness` → `saveIfNeeded()` →
 //!   reescribe **`/data/system/display-manager-state.xml`** (`AtomicFile`:
 //!   temporal + rename) ⇒ **`PersistentDataStore.java:972`**;
 //! * mode → settings provider rewrites
 //!   **`/data/system/users/0/settings_system.xml`**;
 //!
-//! ⇒ **vigilando esos ficheros con `inotify` se observa el *efecto* del hook
+//! ⇒ **monitoring those files with `inotify` the *effect* of the hook is observed
 //! sin tocar `system_server`**: 0 sondeos, 0 JVM, latencia de milisegundos y
 //! **without the Java bridge**.  This is what this module does by default.
 //!
 //! And the **FIFO** remains as the place where the hook will write the day it
 //! exista: [`escribir_evento`] (o `echo '{...}' > /data/local/tmp/megadaemon/
-//! brillo.fifo` desde un shell) ⇒ el daemon lo consume bloqueando.
+//! brightness.fifo` from a shell) ⇒ the daemon consumes it blocking.
 //! `brillo shim_probar` lo prueba end-to-end sin hook.
 
 use std::io::Read;
@@ -112,7 +112,7 @@ pub const FICHEROS_VIGILADOS: &[&str] = &[
 pub struct Evento {
     /// Epoch en segundos.
     pub ts: u64,
-    /// De dónde sale: `inotify` (fichero del sistema) o `fifo` (shim).
+    /// Where it comes from: `inotify` (system file) or `fifo` (shim).
     pub fuente: &'static str,
     /// What changed: the file name or the setting key.
     pub clave: String,
@@ -470,7 +470,7 @@ where
         }
     }
     // Si el hilo muere, `vivo` queda a false y el supervisor lo rearranca.
-    // (El fd lo cierra el `Drop` de la frontera.)
+    // (The fd is closed by the `Drop` of the border.)
     CONTADORES.vivo.store(false, Ordering::Relaxed);
 }
 

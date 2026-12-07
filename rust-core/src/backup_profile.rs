@@ -52,7 +52,7 @@ pub enum Bucket {
     AppSharedPrefs,
     /// Ficheros de datos de las apps (`files`).
     AppFiles,
-    /// Configuración del sistema (`/data/system`).
+    /// System configuration (`/data/system`).
     SystemConfig,
     /// User certificates and cryptographic material.
     Certificates,
@@ -60,7 +60,7 @@ pub enum Bucket {
     Browser,
     /// Misceláneos (KDE Connect, notificaciones, ajustes).
     Misc,
-    /// `/sdcard` (multimedia del usuario).
+    /// `/sdcard` (user media).
     Sdcard,
 }
 
@@ -499,9 +499,9 @@ impl ProfilePlan {
 // Construcción del plan
 // ---------------------------------------------------------------------------
 
-/// Construye el plan del perfil sobre una raíz (`/` en el móvil).
+/// Builds the profile plan on a root (`/` on mobile).
 ///
-/// `root` permite trabajar sobre un directorio de pruebas: los tests del
+/// `root` allows working on a test directory: the tests of the
 /// repo **does not** touch the cell phone or the network.
 pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
     let buckets = policy.effective_buckets();
@@ -667,7 +667,7 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
                 );
             }
         }
-        // Los `.p12`/`.cer` del usuario (bancos, FNMT, etc.).
+        // The user's `.p12`/`.cer` (banks, FNMT, etc.).
         if let Some(_dr) = &data_user {
             for (pkg, dir) in &package_dirs {
                 let mut hits = Vec::new();
@@ -1314,9 +1314,9 @@ pub fn stream_to_drive(
 /// `ceil(total / chunk_bytes)`.
 ///
 /// Now the pusher **accumulates** in a buffer and only pushes complete chunks
-/// de `chunk_bytes` (el último puede ser menor).  Así:
+/// of `chunk_bytes` (the last one may be less).  So:
 /// * the number of pieces matches the pipe plan,
-///   * el desplazamiento global del trozo `i` es `i * chunk_bytes`,
+/// * the global offset of chunk `i` is `i * chunk_bytes`,
 /// * the displacement within the section coincides with that calculated by the
 /// pipe, so the hash check comes out fine.
 struct TarPusher<'a> {
@@ -1352,7 +1352,7 @@ impl TarPusher<'_> {
         Ok(())
     }
 
-    /// Vuelca el resto (el último trozo puede ser menor de `chunk_bytes`).
+    /// Dump the rest (the last chunk can be smaller than `chunk_bytes`).
     fn flush(&mut self) -> Result<(), String> {
         if !self.buf.is_empty() {
             let resto = std::mem::take(&mut self.buf);
@@ -1401,7 +1401,7 @@ pub struct StreamVerify {
 
 /// Verify the sections of a stream against its manifest.
 ///
-/// `dir` es donde están los ficheros `partNN`; se comprueba **cada trozo**
+/// `dir` is where the `partNN` files are; **every piece** is checked
 /// with its SHA-256 and then **each file** of the TAR.
 pub fn verify_stream(dir: &Path, manifest: &StreamManifest) -> Result<StreamVerify, String> {
     let mut chunks_checked = 0usize;
@@ -1485,8 +1485,8 @@ fn chunk_stream(manifest: &StreamManifest, index: u64) -> usize {
 ///
 /// MEASURED (2026-11-25): aquí se leía SIEMPRE `part{NN}`, pero los sinks
 /// (los dos: `FileSink` y `DriveSink`) escriben `{prefijo}.part{NN}`.  El
-/// manifiesto ya guarda el nombre real en `parts[].name` ⇒ se usa ese, y
-/// sólo si no hay nombre se cae al `part{NN}` de siempre.
+/// manifest already saves the real name in `parts[].name` ⇒ that is used, and
+/// only if there is no name it falls to the usual `part{NN}`.
 fn ruta_del_tramo(dir: &Path, manifest: &StreamManifest, stream: usize) -> std::path::PathBuf {
     let nombre = manifest
         .parts
@@ -1586,7 +1586,7 @@ mod tests {
         //   (512 + relleno de 100) + fin (1024)
         // = 512 + 1024 + 1024 + 1024 = 3584... and the code does
         //   `512 + pad512(10)` = 512 + 512 = 1024 para el manifiesto.
-        // El valor real medido es 2962 => el test estaba caducado (el
+        // The actual measured value is 2962 => the test was expired (the
         // code did NOT change: the red was from the test, not the backup).
         let t = tar_total_bytes(10, &[100]);
         // 512 (cabecera) + 10 + 502 (relleno) + 512 + 100 + 412 (relleno)

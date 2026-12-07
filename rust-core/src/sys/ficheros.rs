@@ -3,9 +3,9 @@
 //! WHY A FILE MODULE AT THE BORDER
 //! ----------------------------------------------
 //! Opening and creating files is where security flaws creep in: a
-//! `O_CREAT` sin `O_EXCL` pisa el fichero de otro, un `open` sin
+//! `O_CREAT` without `O_EXCL` steps on another's file, an `open` without
 //! `O_NOFOLLOW` sigue un enlace simbólico que alguien ha puesto en medio, y
-//! un fichero creado con el `umask` del proceso se queda con permisos
+//! a file created with the `umask` of the process remains with permissions
 //! wrong.  Here the semantics are **one** for the entire crate:
 //!
 //! * **a symbolic link is never** followed (neither on creation nor on opening);
@@ -19,7 +19,7 @@
 //! --------------------------------
 //! [`escribir_atomico`] **sustituye** el fichero (y con él cambia el
 //! owner).  There are modules that need to be written **on site** (truncating)
-//! para no cambiar el propietario de un fichero que pertenece a otra `uid`
+//! to not change the owner of a file that belongs to another `uid`
 //! (on the mobile, an app file).  Those modules use
 //! [`abrir_para_escribir_sin_seguir`] + [`sincronizar`] y NO esta función: la
 //! decision "in situ" vs "rename" is the module that knows the file; which

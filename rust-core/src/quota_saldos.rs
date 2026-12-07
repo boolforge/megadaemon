@@ -7,7 +7,7 @@
 //! |---|---|---|
 //! | `mizaawa/ZakoProxyCLI` | `src/providers/balances.rs` | `SessionLocks` / `run_balance_refresh` / `balance_timer` |
 //!
-//! La atribucion esta en `docs/PORTES-TANDA6-LICENCIAS.md`.
+//! The attribution is in `docs/PORTES-TANDA6-LICENCIAS.md`.
 //!
 //! # THAT IS TRANSPLANT (the idea, not the file)
 //!
@@ -41,7 +41,7 @@ pub const PERIODO_REFRESCO: Duration = Duration::from_secs(5 * 60);
 
 /// Credential locks: one PER SUPPLIER, not a global one.
 ///
-/// El candado se guarda con `Weak`: cuando nadie lo tiene, la entrada
+/// The lock is saved with `Weak`: when no one has it, the entry
 /// It disappears on its own (no need to clean it by hand).
 #[derive(Debug, Default)]
 pub struct CierresSesion {
@@ -70,9 +70,9 @@ impl CierresSesion {
         gate
     }
 
-    /// Usa el candado de un identificador: `None` si otro lo tiene ahora.
+    /// Use the lock of an identifier: `None` if another has it now.
     ///
-    /// El candado se suelta al terminar `f`: nunca sale del daemon cogido.
+    /// The lock is released at the end of `f`: it never leaves the caught daemon.
     pub fn con_candado<T>(&self, id: &str, f: impl FnOnce() -> T) -> Option<T> {
         let gate = self.gate(id);
         // The padlock is released BEFORE the gate: if not, the guard lives longer than
@@ -127,7 +127,7 @@ impl CierresSesion {
 /// The refreshment clock: one immediate pass and then one each period.
 ///
 /// LOST ticks are skipped: when returning from a long stop a
-/// single pass (that of the next programmed instant), not one for each tick
+///rogrammed instant), not one for each tick
 /// What happened while the process was stopped.
 #[derive(Debug, Clone)]
 pub struct RelojRefresco {

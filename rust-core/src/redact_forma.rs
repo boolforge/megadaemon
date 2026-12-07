@@ -23,7 +23,7 @@
 //! (la fuente única), pero esta rama está basada en `d57cae5`, **anterior**
 //! to the creation of that crate ⇒ putting it here would create a conflict
 //! *add/add* when merging.  That's why it lives in its own module (which does not
-//! colisiona con nada) y el root lo puede mover a `crates/redact/src/lib.rs`
+//! collides with nothing) and root can move it to `crates/redact/src/lib.rs`
 //! copying this function (it is pure, without dependencies).
 //!
 //! REGLAS

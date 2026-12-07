@@ -17,17 +17,17 @@
 //! next reads it as corrupt.
 //!
 //! The upstream solves both things: (1) it traverses the component path to
-//! componente abriendo cada uno con `O_NOFOLLOW` desde el descriptor del
+//! component by opening each one with `O_NOFOLLOW` from the descriptor of the
 //! old directory, so an ancestor changed by a symlink breaks
 //! the journey instead of redirecting the writing; (2) write in a temporary
-//! unico y lo renombra, que es atomico, y ademas hace `fsync` antes de
+//! unique and renames it, which is atomic, and also does `fsync` before
 //! renombrar.
 //!
 //! ADAPTATION (what changes when transplanting): the upstream anchors the route
-//! con `openat` sobre un descriptor de directorio (crate `nix`). Aqui el
+//! with `openat` over a directory descriptor (crate `nix`). Here he
 //! The journey is done by route, but each component is INSPECTED with
 //! `symlink_metadata` (si es un symlink, se rechaza) y se ABRE con
-//! `O_NOFOLLOW` (si es un symlink, `ELOOP`). La ventana TOCTOU entre
+//! `O_NOFOLLOW` (if a symlink, `ELOOP`). TOCTOU window between
 //! inspect and open an ancestor is reduced but not removed: the daemon
 //! writes to its own directory, not to a hostile bind mount, so the
 //! residual risk comes from another process of the daemon itself.

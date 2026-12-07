@@ -1,11 +1,11 @@
-//! **Ciclo de vida de sesión ACP** (módulo `session.rs` del plan de
+//! **ACP session lifecycle** (module `session.rs` of the
 //! `protocol.rs`, `docs/DECISION_ACP.md` §3).
 //!
 //! MEASURED (registro ACP oficial, 2026-11-26, 41 agentes que inicializan):
 //! `loadSession` 39/41 · `sessionList` 35/41 · `sessionResume` 25/41 ·
 //! `sessionFork` **18/41** · `setModel` 2/41.
 //!
-//! ⇒ El **núcleo** es `session/new` + `session/prompt` + `session/cancel`;
+//! ⇒ The **core** is `session/new` + `session/prompt` + `session/cancel`;
 //! `load`/`list`/`resume` son de uso mayoritario y `fork` es una de las
 //! four extensions that are implemented (that's why the "forest": a fork is
 //! a child that retains the parent's history, such as pattern 3 of the parent's doc
@@ -28,14 +28,14 @@ use super::super::acp_schema::{ContentBlock, SessionId, StopReason};
 // thread** ⇒ the store has to be per thread as well: if it were global, the
 // first thread that opened it would set the path and the other tests
 // would write in the state of another (the same bug that already fixed
-// `state_dir.rs`).  En producción hay un único estado y SQLite abre la misma
+// `state_dir.rs`).  In production there is a single state and SQLite opens the same
 // base desde varios hilos sin problema (WAL + `busy_timeout`).
 thread_local! {
     static STORE: RefCell<Option<crate::acp_session_store::AcpSesionStore>> =
         RefCell::new(None);
 }
 
-/// Abre (o reutiliza) el almacén de sesiones y ejecuta `f` con él.
+/// Open (or reuse) the session store and run `f` with it.
 ///
 /// Persistence is a **side effect, never a crash**: if the
 /// warehouse cannot be opened, it is notified by stderr and the ACP is still **in
@@ -163,7 +163,7 @@ pub struct Registro {
     /// `message_nodes` (`acp_sesion_store::guardar_bosque`) y se
     /// **restaura** al arrancar ([`Registro::restaurar`]).  Antes el bosque
     /// it only existed in process memory and each call rebuilt it
-    /// desde los mensajes que le pasaban (`capacidades.rs::revert`): al
+    /// from the messages that were passed to him (`capacidades.rs::revert`): to the
     /// restarting the daemon the branches were lost.
     bosques: BTreeMap<String, crate::message_tree::Estado>,
 }
@@ -299,7 +299,7 @@ impl Registro {
         let modo = s.modo.clone();
         let mut sesion = self.a_sesion_store(s);
         // The forest knows your session data (what is stored in the table
-        // medida `sessions`): se sincronizan aquí ⇒ el bosque **restaurado**
+        // `sessions` measure): synchronized here ⇒ forest **restored**
         // es igual al que había en memoria.
         if let Some(b) = self.bosques.get_mut(id) {
             b.sesion.working_directory = cwd;
@@ -310,7 +310,7 @@ impl Registro {
         }
         // The living epoch is that of the FOREST (pattern 3): a bifurcation (a
         // revert by steps) opens a new epoch and the measured row
-        // `sessions.current_epoch` la guarda.
+        // `sessions.current_epoch` saves it.
         let bosque = self.bosques.get(id);
         if let Some(b) = bosque {
             sesion.current_epoch = b.current_epoch;
@@ -372,7 +372,7 @@ impl Registro {
 
     /// **Restores** the forest of a vault session.
     ///
-    /// * Si el bosque está guardado (`message_nodes`) ⇒ se carga **tal cual**
+    /// * If the forest is saved (`message_nodes`) ⇒ it is loaded **as is**
     /// (with its branches).
     /// * If **not** present (the session was saved before the session existed
     ///   persistencia del bosque) ⇒ se **reconstruye** del historial
@@ -407,7 +407,7 @@ impl Registro {
     /// Rebuilds a session's forest from its history
     /// **persistido** (los mensajes con su época y su `seq`).
     ///
-    /// El `seq` y la época son los **medidos** de `messages`
+    /// The `seq` and the epoch are the **measurements** of `messages`
     /// (`sequence_number` y `compaction_epoch`) ⇒ el bosque reconstruido
     /// has the same keys as the history rows.
     fn bosque_desde_historial(
@@ -462,14 +462,14 @@ impl Registro {
         self.sesiones.iter_mut().find(|s| s.id == id)
     }
 
-    /// `session/list`: el resumen de todas.
+    /// `session/list`: the summary of all.
     pub fn listar(&self) -> Vec<Value> {
         self.sesiones.iter().map(|s| s.resumen()).collect()
     }
 
     /// `session/cancel`: cancela una sesión activa.
     ///
-    /// MEASURED: `sessionStop` no existe en el registro (0/41) ⇒ la
+    /// MEASURED: `sessionStop` does not exist in the registry (0/41) ⇒ the
     /// Cancellation is the terminal state that does exist.
     pub fn cancelar(&mut self, id: &str) -> Result<Estado, String> {
         let estado = match self.obtener_mut(id) {
@@ -561,11 +561,11 @@ impl Registro {
         Ok(())
     }
 
-    /// Registra un **update** de la sesión (notificación `session/update`).
+    /// Registers an **update** of the session (`session/update` notification).
     ///
-    /// MEASURED (2026-11-28, `docs/DECISION_ACP.md` §3.2): el dispatch de los
+    /// MEASURED (2026-11-28, `docs/DECISION_ACP.md` §3.2): the dispatch of the
     /// updates was not wired.  The update is saved in **history**
-    /// de la sesión (que es lo que `session/load` devuelve) ⇒ el cliente que
+    /// of the session (which is what `session/load` returns) ⇒ the client that
     /// Reload the session and also see what happened in it.
     pub fn registrar_update(&mut self, id: &str, update: &Value) -> Result<(), String> {
         {
@@ -601,7 +601,7 @@ impl Registro {
             s.mensajes.push(v.clone());
             s.turnos += 1;
             // MEASURED: `sessionStop` no existe en ACP v1 (0/41) ⇒ una sesión
-            // que termina por el `stopReason` del turno queda TERMINADA.
+            // that ends by the `stopReason` of the turn is TERMINATED.
             if razon == StopReason::EndTurn {
                 s.estado = Estado::Terminada;
             }
@@ -615,7 +615,7 @@ impl Registro {
     /// The **revert steps** of a session: the points that can be
     /// volver (patrón 3, `message_tree::pasos_revert`).
     ///
-    /// MEASURED: la referencia expone `cognition.ai/revert/listSteps` ⇒ los
+    /// MEASURED: reference exposes `cognition.ai/revert/listSteps` ⇒ the
     /// puntos de retorno se **listan** y luego se ejecuta el elegido.
     pub fn pasos_de_revert(&self, id: &str, objetivo: i64) -> Vec<crate::message_tree::PasoRevert> {
         match self.bosques.get(id) {
@@ -667,7 +667,7 @@ impl Registro {
                 .collect()
         };
         // El mapa se construye FUERA del `json!`: `serde_json::Map` no es
-        // `Serialize` como tipo, sólo sus valores.
+        // `Serialize` as type, only its values.
         let mapa_hijos: serde_json::Map<String, Value> = raices
             .iter()
             .map(|s| (s.id.clone(), Value::Array(hijos(&s.id))))
@@ -1039,7 +1039,7 @@ mod tests {
         assert_eq!(b.nodos.len(), 2, "los dos mensajes vuelven al bosque");
         assert_eq!(b.vista_viva().len(), 2);
         assert_eq!(b.raices().len(), 1);
-        // Y queda guardado: la próxima vez viene de `message_nodes`.
+        // And it is saved: the next time it comes from `message_nodes`.
         assert!(
             crate::acp_session_store::cargar_bosque(store.conexion(), &s.id)
                 .expect("carga")

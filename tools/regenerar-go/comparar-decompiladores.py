@@ -113,7 +113,7 @@ def main():
     muestra = random.sample(buenas, min(args.muestra, len(buenas)))
     print(f"[cmp] indice: {len(filas)} filas, {len(buenas)} con ok=1, muestra {len(muestra)}")
 
-    # --- r2ghidra: una sola sesion para toda la muestra ---
+    # --- r2ghidra: a single session for the entire sample ---
     t0 = time.time()
     tmp = "/workspace/agy-re/tools-out/todo/_cmp"
     # MEASURED: Ghidra carga este ELF con image base 0x100000 => sus direcciones
@@ -136,13 +136,13 @@ def main():
     t_r2 = time.time() - t0
     print(f"[cmp] r2ghidra: {len(muestra)} funciones en {t_r2:.1f}s ({len(muestra)/max(t_r2,0.01):.2f} fns/s)")
 
-    # --- Ghidra: tiempo por funcion ya medido en su indice ---
+    # --- Ghidra: time per function already measured in its index ---
     ms_gh = [int(f["ms"]) for f in muestra if f["ms"].isdigit()]
     t_gh = sum(ms_gh) / 1000.0
 
     filas_cmp = []
     for f in muestra:
-        # el indice guarda el fichero Go (x.go) y el arbol guarda el .c (x.c)
+        # The index saves the Go file (x.go) and the tree saves the .c (x.c)
         base = f["file"]
         if base.endswith(".go"):
             base = base[:-3] + ".c"

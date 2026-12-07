@@ -138,7 +138,7 @@ pub fn build_export(analysis:&Analysis, origin:&str)->SymbolExport{
 /// TSV row of a symbol (without line break).
 ///
 /// Columnas: `va`, `nombre`, `fichero:linea`, `va_fin`, `paquete`, `tamano`,
-/// `entryoff`.  Las dos ultimas se anadieron en la version 1.1 del formato;
+/// `entryoff`.  The last two were added in version 1.1 of the format;
 /// `parse_tsv` acepta tambien el formato antiguo de 5 columnas.
 pub fn tsv_row(s:&Symbol)->String{
  let loc=match (&s.file,s.line){

@@ -377,10 +377,10 @@ pub fn secretos_desde_drive() -> Value {
 /// payload- y el agente lo ejecuta y devuelve el resultado.
 ///
 /// Reglas:
-///   * el `kind` tiene que estar en la lista blanca (`agent_core`): nunca
+/// * `kind` has to be whitelisted (`agent_core`): never
 ///     se ejecuta shell libre;
 ///   * `run_now` (por defecto true) lo ejecuta YA y devuelve el
-///     resultado; con `false` lo deja en la cola;
+/// result; with `false` it leaves it in the queue;
 ///   * el resultado se puede leer despues en `GET /api/v2/trabajo?id=`.
 pub fn trabajo_nuevo(body: &Value) -> Value {
     let kind = body
@@ -1312,7 +1312,7 @@ fn instancias_anunciadas() -> Vec<Value> {
     let _ = t.cargar_local();
     let mut out: Vec<Value> = Vec::new();
     // MEASURED (2026-12-03): the mobile was announced with TWO names (the
-    // MEGADAEMON_NODE y el host) => el tablero lo contaba dos veces, y el
+    // MEGADAEMON_NODE and the host) => the board counted it twice, and the
     // id de instancia llevaba el boot_id (que cambia al reiniciar) => una
     // more row for each start.  Now grouped by INSTANCE id
     // (stable), the aliases are saved (the names with which the
@@ -1484,7 +1484,7 @@ fn registrar_instancias(me: Option<&Value>) -> usize {
                 .to_string(),
             protocol: crate::coordination::PROTOCOL_VERSION,
             // MEASURED (2026-12-03): peers were registered WITHOUT
-            // capacidades => la UI decia "not declared" de cada uno.  Ahora
+            // capabilities => the UI said "not declared" for each one.  Now
             // the beat takes its own and they are saved on the board.
             capabilities: a
                 .get("capabilities")
@@ -1513,7 +1513,7 @@ fn registrar_instancias(me: Option<&Value>) -> usize {
 ///
 /// MEASURED (2026-12-03): the UI published the tasks on the LOCAL board of the
 /// malla (un fichero por máquina) => el peer no las veía NUNCA ("estas
-/// cosas se ignoran").  El tablón de Drive (`resonance`) es el único canal
+/// things are ignored"). The Drive board (`resonance`) is the only channel
 /// truly shared: the task is published there and the worker takes it from there
 /// from the other node.
 fn publicar_tarea_compartida(
@@ -1669,7 +1669,7 @@ pub fn nodes() -> Value {
         if let Some(t) = b.get("tasks").and_then(|v| v.as_array()) {
             tasks = t.clone();
             // MEASURED (2026-12-03): These tasks live on the LOCAL board
-            // (un fichero por maquina) => nadie mas las ve.  Se marcan
+            // (one file per machine) => no one else sees them.  They are marked
             // so that they are not confused with those on the SHARED board.
             for t in tasks.iter_mut() {
                 if let Some(o) = t.as_object_mut() {
@@ -1873,7 +1873,7 @@ pub fn node_assign(node_id: &str, kind: &str, payload: &Value, capability: &str)
 
     // And to the SHARED board (Drive): without this the peer will NEVER see it
     // (MEASURED 2026-12-03: it was published on the local mesh board,
-    // que es un fichero por maquina => las tareas se ignoraban).
+    // which is one file per machine => the tasks were ignored).
     let compartida = publicar_tarea_compartida(node_id, &kind, capability, &task_id, payload);
 
     json!({
@@ -2355,7 +2355,7 @@ pub fn delegation() -> Value {
         .unwrap_or_default();
 
     // MEASURED (2026-12-03): the engine NEVER deployed (no one created the
-    // fichero de estado) => la vista decia not deployed y el plan, los
+    // status file) => the view said not deployed and the plan, the
     // adjustments and learning did not exist.  Now it is displayed here
     // same from the real vault (with the fee and expense of each account).
     let estado = match load_delegate_state() {
@@ -2637,7 +2637,7 @@ pub fn config_delegacion(cuerpo: &Value) -> Value {
 /// Deploy the delegation engine from the REAL supplier vault.
 ///
 /// MEASURED (2026-12-03): the engine was NEVER deployed (the status file
-/// no lo creaba nadie) => la vista decía "not deployed" y el plan, los
+/// no one believed it) => the view said "not deployed" and the plan, the
 /// adjustments and learning did not exist.  Now the accounts leave the vault
 /// real, with its measured quota (a paused account is burned) and its
 /// gasto real.
@@ -2667,7 +2667,7 @@ pub fn deploy_delegate_state() -> Result<Value, String> {
 /// persiste.
 ///
 /// MEASURED (2026-12-03): Settings were only applied by hand (a POST from
-/// la UI) => el motor no mejoraba solo.  Ahora el ciclo automático los
+/// the UI) => the engine didn't improve on its own.  Now the automatic cycle
 /// applies one by one (an invalid setting does not block the others).
 pub fn ciclo_automejora() -> Value {
     // If the engine is not deployed, it is deployed (from the actual vault): the
@@ -2779,7 +2779,7 @@ pub fn alerts_view() -> Value {
     let list = crate::alerts::list(None, false, 100);
     let status = crate::alerts::status();
     // MEASURED (2026-12-03): the channel was read from an env that can only
-    // poner el servicio => "Channel none / Configured no" para siempre.
+    // set service => "Channel none / Configured no" forever.
     // Now there is a PERSISTED configuration that is set from the UI.
     let channel = crate::alerts::channel_config();
     json!({
@@ -7656,7 +7656,7 @@ mod tests {
 
     /// MEASURED (2026-12-01): the tab bar had "Antigravity" DUPLICATED (two
     /// buttons with the same `id` and the same `data-view`).  Repeated ids
-    /// break the `aria-labelledby` and any script that looks for them by id.
+    ///abelledby` and any script that looks for them by id.
     #[test]
     fn la_ui_no_tiene_ids_duplicados() {
         // MEASURED (2026-12-02): the scan used to read the WHOLE file,

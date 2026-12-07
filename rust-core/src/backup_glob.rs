@@ -6,7 +6,7 @@
 //! y `task_scheduler` (y con ellos, media docena de módulos más). El motor de
 //! backup (`backup_apps`) sólo necesita esta función ⇒ se extrae aquí para
 //! que el binario `md-backup` se pueda compilar **sólido** con el motor de
-//! backup (sin el resto del crate). `backup_engine` la re-exporta, así que su
+//! backup (without the rest of the crate). `backup_engine` re-exports it, so its
 //! API pública no cambia.
 
 /// Comodín simple: `*` = cualquier secuencia, `?` = un carácter.

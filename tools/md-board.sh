@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # md-board — CLI del tablón unificado de tareas (Board v1).
 #
-# Envoltorio fino: localiza el binario `md-board` (release del repo, cargo o
+# Thin wrapper: locate the `md-board` binary (repo release, cargo or
 # PATH) and executes it.  It is used to use the plank **without the swarm**: a
 # User can list, claim and report tasks from their machine.
 #

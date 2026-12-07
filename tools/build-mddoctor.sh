@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # =============================================================================
-# build-mddoctor.sh — compila el núcleo forense `mddoctor` (C)
+# build-mddoctor.sh — compiles the `mddoctor` forensic core (C)
 # =============================================================================
 #
 # WHY A BINARY IN C AND NOT A RUST MODULE

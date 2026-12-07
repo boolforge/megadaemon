@@ -1,7 +1,7 @@
 //! **Contenedor `SBA1` de Swift Backup** (`.dat` / `.med`).
 //!
 //! What is **measured** (on the native ARM64 writer of
-//! `libsba_archive.so`, y en los `.cls`/`.msg` del propio móvil):
+//! `libsba_archive.so`, and in the `.cls`/`.msg` of the mobile itself):
 //! * magic `SBA1` (y `SBA_SWIFTTAR` para el payload);
 //! * **cabecera BIG-ENDIAN** de 96 o 144 bytes ⇒ mismo orden de campos en
 //!   x86_64 y ARM64 ⇒ un único lector;
@@ -28,7 +28,7 @@ use std::path::Path;
 /// A TAR entry inside the Swift container.
 #[derive(Debug, Clone)]
 pub struct EntradaTar {
-    /// Ruta dentro del archivo (ya saneada: sin `..` ni absolutas).
+    /// Path within the file (already sanitized: without `..` or absolutes).
     pub nombre: String,
     /// Tipo: `b'0'` fichero regular, `b'5'` directorio, etc.
     pub tipo: u8,
@@ -40,9 +40,9 @@ pub struct EntradaTar {
 
 /// Lector TAR mínimo (ustar + GNU longname) **autocontenido**.
 ///
-/// No usa `backup_formats` a propósito: este módulo debe poder compilarse y
+/// You don't use `backup_formats` on purpose: this module must be compileable and
 /// probarse en un arnés suelto (`rustc --test`), sin `serde` ni `flate2`.
-/// El lector general de TAR/ZIP sigue en `backup_formats`.
+/// The general TAR/ZIP reader is still in `backup_formats`.
 pub fn leer_tar(bytes: &[u8]) -> Result<Vec<EntradaTar>, String> {
     let mut entradas = Vec::new();
     let mut off = 0usize;
@@ -51,7 +51,7 @@ pub fn leer_tar(bytes: &[u8]) -> Result<Vec<EntradaTar>, String> {
     while off + 512 <= bytes.len() {
         let h = &bytes[off..off + 512];
         if h.iter().all(|b| *b == 0) {
-            break; // bloque de ceros = fin del archivo
+            break; // block of zeros = end of file
         }
         let nombre = match nombre_largo.take() {
             Some(n) => n,
@@ -122,7 +122,7 @@ fn octal(b: &[u8]) -> Option<usize> {
     usize::from_str_radix(&s, 8).ok()
 }
 
-/// Sanea una ruta del archivo: sin absolutas, sin `..`, sin barras dobles.
+/// Sanitizes a file path: no absolutes, no `..`, no double slashes.
 pub fn sanear_ruta(nombre: &str) -> Result<String, String> {
     if nombre.starts_with('/') || nombre.contains(':') {
         return Err(format!("ruta no permitida: {nombre}"));

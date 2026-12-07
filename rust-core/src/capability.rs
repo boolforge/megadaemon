@@ -12,7 +12,7 @@
 //! * el planificador (`crate::task_scheduler`) y el agente (`crate::agent_core`)
 //! They consult this registry to know what can be requested and what cannot.
 //!
-//! Nada aquí es decorativo: `verify()` ejecuta comprobaciones de verdad.
+//! Nothing here is decorative: `verify()` runs actual checks.
 
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -252,7 +252,7 @@ fn check_dep(dep: &Dependency) -> (bool, String) {
                 .and_then(|_| None::<String>)
                 .unwrap_or_default();
             let _ = path;
-            // `command -v` dentro del mismo contexto que usa el demonio.
+            // `command -v` within the same context used by the daemon.
             let r = crate::android::root_exec(
                 &format!("command -v {} || true", crate::android::sh_quote(name)),
                 10_000,
@@ -304,11 +304,11 @@ static VERIFY_CACHE: OnceLock<Mutex<(std::time::Instant, Value)>> = OnceLock::ne
 /// MEASURED (2026-12-03, CI): `verify()` lanza un `su` POR CADA dependencia
 /// that is a binary or a path (MEASURED: 13 in total: 6 bins + 7 paths).
 /// The dashboard requests it in each request and the agent requests it in each state:
-/// con 50 peticiones en paralelo son 650 procesos a la vez => el OOM-killer
+/// with 50 requests in parallel there are 650 processes at the same time => the OOM-killer
 /// from the runner is taken to the BIGGEST process, which is the daemon.  He found it
 /// test adversarial del CI: "the daemon survived the abuse" con "Connection
 /// refused" in the 50 requests (46/50 cut off without response). The log of the
-/// daemon NO tenía pánico (el hook lo imprime siempre) => lo mataron, no
+/// daemon was NOT panicking (the hook always prints it) => they killed it, no
 /// petó.
 ///
 /// With the cache (30 s) the 50 requests share ONE verification: the
@@ -480,7 +480,7 @@ pub fn digest() -> String {
     out.iter().map(|b| format!("{:02x}", b)).collect()
 }
 
-/// Índice inverso: módulo -> capacidades que lo usan (para el planificador).
+/// Reverse index: module -> capabilities that use it (for the scheduler).
 pub fn capabilities_for_module(module: &str) -> Vec<&'static str> {
     CAPS.iter()
         .filter(|c| c.modules.contains(&module))
@@ -545,7 +545,7 @@ mod tests {
 
     #[test]
     fn el_indice_inverso_encuentra_las_capacidades() {
-        // Por módulo: `sync.local` vive en el módulo `sync`.
+        // Per module: `sync.local` lives in the `sync` module.
         let por_modulo = capabilities_for_module("sync");
         assert!(por_modulo.contains(&"sync.local"));
         assert!(!por_modulo.contains(&"sync.web")); // vive en `sync_web`

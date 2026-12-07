@@ -1,4 +1,4 @@
-//! `kernel_and_blocks` — estado del kernel del móvil y **respaldo seguro** de
+//! `kernel_and_blocks` — mobile kernel status and **secure backup** of
 //! particiones.
 //!
 //! # Por qué existe
@@ -19,11 +19,11 @@
 //! * Each dump carries **SHA-256 of the source** and **SHA-256 of the file** and
 //! compares them: if they do not add up, the dump is marked **INVALID** and not
 //!   sirve como punto de retorno.
-//! * `fingerprint` **no** vuelca nada: sólo calcula el hash de la partición
+//! * `fingerprint` **does not** dump anything: it only calculates the hash of the partition
 //! (measured on S21 Ultra: **262 ms** for 64 MiB). It's the way to know
 //! "the kernel has changed" without writing a single byte.
 //! * The Drive upload **never** leaves the mobile: the OAuth token is lied by the
-//!   propio móvil con su `gdrive_credentials.json` (0600) y la subida se hace
+//! own mobile with its `gdrive_credentials.json` (0600) and the upload is done
 //! through the mobile network, not through this repo.
 //!
 //! # Autocontenido a propósito
@@ -35,7 +35,7 @@
 //!
 //! ## Medición real (S21 Ultra Exynos 2100, 2026-11-22)
 //!
-//! | partición | tamaño | SHA-256 del bloque | tiempo de `dd` |
+//! | partition | size | SHA-256 block | `dd` time |
 //! |---|---|---|---|
 //! | `boot` | 67.108.864 B | `f96cd410e6f048739fe36737f047e2ede6d229d428e1d0c74de80017c8beb4fd` | 955 ms |
 //! | `vendor_boot` | 67.108.864 B | `b55ecfd0744ae8ae5404635b3345b846764e55eca8349a655e71aebd52d0b2fb` | 433 ms |
@@ -48,14 +48,14 @@
 //!
 //! ### OJO: `init_boot` NO existe en este móvil
 //!
-//! Samsung **no** usa la partición `init_boot` de AOSP: su equivalente
+//! Samsung does **not** use the AOSP `init_boot` partition - its equivalent
 //! funcional es `recovery` (el recovery de One UI va ahí). El listado real de
 //! `/dev/block/by-name` en el S21 Ultra medido es: `blcmd boot bota cache
 //! cp_debug cpefs dqmdbg dtbo efs fmp_selftest harx keyrefuge keystorage
 //! metadata misc nad_refer omr optics param persistent prism radio recovery
 //! reserved sda sdb sdc sdd sde sec_efs spu steady super uh uhcfg up_param
 //! userdata vbmeta vbmeta_system vendor_boot` ⇒ **ni `init_boot` ni
-//! `vendor_dlkm`**. El backup pide `init_boot` igualmente (por si otro
+//! `vendor_dlkm`**. The backup asks for `init_boot` as well (in case another
 //! device does have it) but **marks the missing partitions as
 //! ausentes**, sin fallar.
 
@@ -176,7 +176,7 @@ impl ExecResult {
         }
     }
 
-    /// `true` si la orden terminó con código 0 y sin timeout.
+    /// `true` if the command ended with code 0 and no timeout.
     pub fn ok(&self) -> bool {
         self.code == Some(0) && !self.timed_out
     }
@@ -187,7 +187,7 @@ pub fn sh_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
 
-/// ¿Estamos ya como root? (así no hace falta pasar por `su`).
+/// Are we already root? (so you don't need to go through `su`).
 fn is_root() -> bool {
     crate::sys::es_root()
 }
@@ -195,7 +195,7 @@ fn is_root() -> bool {
 /// Ejecuta `command` como root real.
 ///
 /// * If the process is already root (euid 0) the command is executed **directly**:
-///   es lo que pasa con el daemon y con `md-kernel` lanzado desde una shell
+/// This is what happens with the daemon and with `md-kernel` launched from a shell
 ///   de root, y evita un `su` extra.
 /// * Si no, usa `su -mm -c` (Magisk/Kitsune Mask), que es el mecanismo que ya
 ///   usa el resto del daemon (`android::root_exec`).
@@ -289,7 +289,7 @@ pub fn root_exec(command: &str, timeout_ms: u64) -> ExecResult {
 // Validación (fail-closed)
 // ========================================================================= //
 
-/// Valida el nombre de una partición: sólo `[A-Za-z0-9_.-]`.
+/// Validates the name of a partition: only `[A-Za-z0-9_.-]`.
 pub fn validate_partition(name: &str) -> Result<(), String> {
     if name.is_empty() {
         return Err("la partición va vacía".to_string());
@@ -316,9 +316,9 @@ pub fn validate_partition(name: &str) -> Result<(), String> {
 ///
 /// * must be **absolute**;
 /// * no puede contener `..`;
-/// * **no** puede estar dentro de `/dev/` (ahí viven los dispositivos de
+/// * **cannot** be inside `/dev/` (that's where storage devices live).
 /// block: writing to them is just what this module avoids doing);
-/// * debe estar en un sitio persistente (`/data`), porque el volcado tiene
+/// * must be in a persistent place (`/data`), because the dump has
 ///   que sobrevivir a un reinicio (y a un `magisk --remove-modules`).
 pub fn validate_dst(dst: &str) -> Result<(), String> {
     if dst.is_empty() {
@@ -356,7 +356,7 @@ pub fn default_dump_path(dir: &str, partition: &str) -> String {
 // Particiones
 // ========================================================================= //
 
-/// ¿Existe la partición en `/dev/block/by-name`?
+/// Does the partition exist at `/dev/block/by-name`?
 pub fn partition_exists(name: &str) -> bool {
     let dev = partition_device(name);
     let r = root_exec(
@@ -366,7 +366,7 @@ pub fn partition_exists(name: &str) -> bool {
     r.stdout.trim().eq_ignore_ascii_case("yes")
 }
 
-/// Tamaño en bytes de una partición (`blockdev --getsize64`).
+/// Size in bytes of a partition (`blockdev --getsize64`).
 pub fn partition_size(name: &str) -> Option<u64> {
     let dev = partition_device(name);
     let r = root_exec(
@@ -622,7 +622,7 @@ pub fn dump_partition(partition: &str, dst: &str, overwrite: bool) -> Value {
 /// Time-stamp ISO-8601 en UTC (`2026-11-22T14:30:00Z`).
 ///
 /// Conversion **in days of the proleptic Gregorian calendar**, without
-/// dependencias externas (el crate no tiene `chrono`).
+/// external dependencies (the crate does not have `chrono`).
 pub fn iso_utc_from_unix(secs: i64) -> String {
     let days = secs.div_euclid(86_400);
     let rem = secs.rem_euclid(86_400);
@@ -673,7 +673,7 @@ pub fn device_identity() -> Value {
 
 /// Dump a set of partitions and write the manifest.
 ///
-/// Las particiones que **no existen** en el dispositivo (p. ej. `init_boot`
+/// Partitions that **do not exist** on the device (e.g. `init_boot`
 /// en Samsung) se registran con `ausente: true` y **no** invalidan el
 /// backup: backup is valid if all partitions **present**
 /// han cuadrado.
@@ -848,7 +848,7 @@ pub fn verify_manifest(path: &str, check_live: bool) -> Value {
 /// Generates (without executing) the rollback plan from a manifest.
 ///
 /// Returns the exact orders that must be written **by hand** in a
-/// recovery o en un `adb shell` con root, y los controles previos. **Este
+/// recovery or in an `adb shell` with root, and the previous controls. **This
 /// module never writes to a partition.**
 pub fn rollback_plan(path: &str) -> Value {
     let manifest = match read_manifest(path) {
@@ -931,7 +931,7 @@ pub fn rollback_plan(path: &str) -> Value {
 // ========================================================================= //
 
 /// JSON body of the upload metadata (with SHA-256 in
-/// `appProperties` para poder verificar el fichero subido sin volver a
+/// `appProperties` to be able to verify the uploaded file without repeating
 /// bajarlo entero).
 pub fn drive_metadata_body(name: &str, folder_id: &str, sha256: &str) -> String {
     json!({
@@ -948,7 +948,7 @@ pub fn drive_content_range(offset: u64, len: u64, total: u64) -> String {
     format!("bytes {}-{}/{}", offset, end, total)
 }
 
-/// Longitud del trozo que empieza en `offset` para un fichero de `size`.
+/// Length of the chunk starting at `offset` for a file of `size`.
 pub fn drive_chunk_len(size: u64, offset: u64) -> u64 {
     if offset >= size {
         return 0;
@@ -962,7 +962,7 @@ pub fn drive_chunk_len(size: u64, offset: u64) -> u64 {
     }
 }
 
-/// Extrae el `access_token` de la respuesta de OAuth2.
+/// Extract the `access_token` from the OAuth2 response.
 pub fn parse_oauth_token(body: &str) -> Option<String> {
     let v: Value = serde_json::from_str(body).ok()?;
     v.get("access_token")
@@ -980,7 +980,7 @@ pub struct DriveFileMeta {
     pub sha256: Option<String>,
 }
 
-/// Extrae los metadatos del primer fichero que coincide con `name`.
+/// Extracts the metadata from the first file that matches `name`.
 pub fn parse_drive_file_meta(body: &str, name: &str) -> Option<DriveFileMeta> {
     let v: Value = serde_json::from_str(body).ok()?;
     let files = v.get("files")?.as_array()?;
@@ -1025,7 +1025,7 @@ fn drive_agent() -> ureq::Agent {
     ureq::Agent::new_with_config(cfg)
 }
 
-/// Mintea un token de acceso con el `refresh_token` del fichero de credenciales.
+/// Mint an access token with the `refresh_token` of the credentials file.
 ///
 /// The file has the format of the Google OAuth client:
 /// `{"client_id":…,"client_secret":…,"refresh_token":…}`.
@@ -1062,7 +1062,7 @@ pub fn drive_access_token(creds_path: &str) -> Result<String, String> {
     parse_oauth_token(&txt).ok_or_else(|| "la respuesta OAuth2 no trae access_token".to_string())
 }
 
-/// `urlencode` mínimo (sólo lo que aparece en credenciales de Google).
+/// Minimal `urlencode` (only what appears in Google credentials).
 pub fn urlencode(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for b in s.bytes() {
@@ -1078,7 +1078,7 @@ pub fn urlencode(s: &str) -> String {
 
 /// Upload a file to Drive with **summarizable upload** and check the result.
 ///
-/// * Abre la sesión con `uploadType=resumable` y manda `X-Upload-Content-Length`.
+/// * Open the session with `uploadType=resumable` and send `X-Upload-Content-Length`.
 /// * Sube en trozos de 8 MiB con `Content-Range`.
 /// * At the end consult the file by name and check **size** and
 ///   **SHA-256** (via `appProperties`), que es la verificación doble.

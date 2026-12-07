@@ -10,7 +10,7 @@
 //!
 //! * the *pull* of conversations uses the profile of the real customer of the service;
 //! * **scraping** uses generic profiles (Chrome desktop/mobile,
-//!   bots honestos como `Megadaemon-Bot`) según el caso;
+//! honest bots like `Megadaemon-Bot`) as the case may be;
 //! * the scraper can **rotate** between profiles when it receives a 403/429, which
 //! is the correct behavior (and the only one that does not break the ToS: it is
 //!   respeta `robots.txt` por defecto y hay límites de ritmo).
@@ -195,12 +195,12 @@ pub fn by_id(id: &str) -> Option<&'static Identity> {
     IDENTITIES.iter().find(|i| i.id == id)
 }
 
-/// Perfil por servicio (elige la variante web o app según `app_variant`).
+/// Profile by service (choose the web or app variant according to `app_variant`).
 ///
 /// OJO: el campo `mobile` de un perfil dice si su **user-agent** es de móvil,
-/// NO si el perfil es la app nativa o la web: las variantes `.web` de ChatGPT
+/// NO if the profile is the native app or the web: the `.web` variants of ChatGPT
 /// and Claude also use mobile UA (browser on Android).  The variant is
-/// decide por el **sufijo del id** (`.app` / `.web`).
+/// decides by the **id suffix** (`.app` / `.web`).
 ///
 /// BUG v14: el filtro usaba `i.mobile == mobile`, así que para
 /// `for_service("chatgpt", false)` no encontraba ninguna variante `mobile:
@@ -431,10 +431,10 @@ pub fn strip_html(html: &str) -> String {
                     skip_depth += 1;
                 } else if rest.starts_with("</script") || rest.starts_with("</style") {
                     // The CLOSE tag is consumed here.  BUG v14:
-                    // esperaba al '>' para bajar el contador, pero al llegar al
-                    // '>' el `in_tag` ya estaba a true (lo puso el '<'), así
+                    // I was waiting for '>' to lower the counter, but when I reached the
+                    // '>' the `in_tag` was already set to true (it was set by '<'), so
                     // that the counter NEVER went down ⇒ all subsequent text
-                    // a un <script>/<style> desaparecía (y con él, el
+                    // to a <script>/<style> disappeared (and with it, the
                     // `<h1>Título</h1>` de la prueba).
                     skip_depth = skip_depth.saturating_sub(1);
                 }
@@ -495,7 +495,7 @@ pub fn host_of(url: &str) -> Option<String> {
     }
 }
 
-/// ¿`robots.txt` prohíbe esta ruta? (implementación mínima y conservadora)
+/// Does `robots.txt` prohibit this path? (minimal and conservative implementation)
 pub fn robots_forbids(robots: &str, url: &str) -> bool {
     let path = url
         .split("://")

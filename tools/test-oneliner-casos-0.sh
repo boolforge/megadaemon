@@ -165,7 +165,7 @@ caso_base_11_los_4_bugs_del_movil() {
   contiene "el diagnóstico cuenta el daemon vivo" "$L/fase_b.salida" 'daemons en el sistema: 1'
 
   # (c) "Permission denied" en gdrive_credentials.json (0600 de root): el
-  #     `wc -c <` se pedía como usuario normal.
+  # `wc -c <` was requested as a normal user.
   DAEMONS=1
   preparar_lab
   printf '{"installed":{"client_id":"x"}}' > "$ST/gdrive_credentials.json"
@@ -205,21 +205,21 @@ caso_base_11_los_4_bugs_del_movil() {
 # The mobile "pie" (live: supervisor=4 watchdog=4 cloudflared=5,
 # daemons=6, load1=58) lo causaba el GUARDIÁN: decidía si el supervisor
 # vivía LEYENDO /proc/<pid>/cmdline y, con SELinux, ese cmdline NO se puede
-# leer => el proceso se descartaba en silencio => el guardián creía que el
+# read => the process was silently discarded => the guardian believed that the
 # supervisor was DEAD and was relaunched BEHIND the one who was already alive.
 #
 # Here we test BY EFFECT (the guardian has PROC_DIR as a knob):
 #   * cmdline ILEGIBLE            => NO se relanza (regla de oro)
 #   * fichero de PID del supervisor=> el supervisor VIVO se respeta
 #   * supervisor MUERTO            => se relanza (el guardián sigue valiendo)
-#   * dos keepers a la vez         => sólo uno queda con el puesto
-#   * dos supervisores a la vez   => sólo uno arranca
-#   * las 3 copias del bloque      => son idénticas (que no divergan)
+# * two keepers at a time => only one remains with the position
+# * two supervisors at the same time => only one starts
+# * the 3 copies of the block => are identical (they do not diverge)
 # =============================================================================
 
 # --- a fake /proc with the ILLEGIBLE cmdline ---------------------------
-# El cmdline es un DIRECTORIO: `tr` no lo puede leer => el mismo camino de
-# código que cuando SELinux lo prohíbe (lectura fallida => "no se pudo leer",
+# The cmdline is a DIRECTORY: `tr` cannot read it => the same path
+# code that when SELinux prohibits it (read failed => "could not read",
 # which is NOT the same as "does not exist").
 proc_falso_ilegible() {
     rm -rf "$1"
@@ -283,7 +283,7 @@ caso_pf_02_pid_vivo_no_relanza() {
     : > "$L/lanzamientos.log"
     sleep 300 &
     LIVE=$!
-    # El fichero de PID del supervisor: "<pid> <starttime>".
+    # The supervisor PID file: "<pid> <starttime>".
     echo "$LIVE 100" > "$PRE/supervisor.pid"
     MD_LANZAMIENTOS="$L/lanzamientos.log" MD_PREFIX="$PRE" \
     MEGADAEMON_PREFIX="$PRE" MEGADAEMON_LOG="$L/keeper.log" \
@@ -328,7 +328,7 @@ caso_pf_03_supervisor_muerto_si_relanza() {
     fi
 }
 
-# --- 4) dos keepers a la vez => sólo uno queda con el puesto --------------
+# --- 4) two keepers at a time => only one remains with the position --------------
 caso_pf_04_dos_keepers_uno_solo() {
     preparar_lab
     proc_falso_vacio "$L/proc-real"
@@ -382,7 +382,7 @@ caso_pf_05_bloques_identicos() {
 # --- 7) el barrido NO forkea un `tr` por PID (MEASURED 2026-11-30, movil) ----
 # En el movil, el barrido leia el cmdline de LOS 849 procesos con un `tr` POR
 # CADA UNO, y lo hacian 4 scripts del stack cada 60 s => el movil se ahogaba
-# (load1=26, dos `tr` con 3 h de CPU cada uno) y el daemon no arrancaba.
+# (load1=26, two `tr` with 3 hours of CPU each) and the daemon did not start.
 # Ahora: UN `grep` da los candidatos y solo se lee el cmdline de esos.
 # Este caso FALLA con el codigo viejo (300 `tr` por barrido).
 caso_pf_07_barrido_sin_forks() {
@@ -425,7 +425,7 @@ caso_pf_07_barrido_sin_forks() {
     fi
 }
 
-# --- 6) dos supervisores a la vez => sólo uno arranca ---------------------
+# --- 6) two supervisors at the same time => only one starts ---------------------
 caso_pf_06_dos_supervisores_uno_solo() {
     preparar_lab
     cp "$SB/megadaemon-core" "$PRE/megadaemon-core"

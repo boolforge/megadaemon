@@ -300,7 +300,7 @@ class Escritor:
         normales = []
         for f in m.field:
             if f.proto3_optional:
-                # Los campos `proto3_optional` se representan en el
+                # The `proto3_optional` fields are represented in the
                 # descriptor con un `oneof` sintetico (`_nombre`), pero en
                 # texto .proto son un `optional` normal: no van dentro de
                 # ningun bloque oneof.
@@ -333,7 +333,7 @@ class Escritor:
             nombres = (ident(n) if modo == "editions" else cadena(n)
                        for n in m.reserved_name)
             salida.append(f"{i2}reserved " + ", ".join(nombres) + ";")
-        # rangos de extension: `extensions 1000 to max;`  (sin esto, las
+        # extension ranges: `extensions 1000 to max;` (without this, the
         # opciones personalizadas que usan esos campos no resuelven)
         for r in m.extension_range:
             if r.end >= 536870912:
@@ -356,7 +356,7 @@ class Escritor:
             if self.idx.es_map_entry(fqn + "." + n.name):
                 continue
             if n.name in grupos:
-                continue      # el grupo ya se ha escrito en linea
+                continue      # the group has already been written online
             self.escribir_mensaje(n, fqn, salida, i2, modo)
         salida.append(f"{sangria}}}")
 

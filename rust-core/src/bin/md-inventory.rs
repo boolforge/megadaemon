@@ -1,4 +1,4 @@
-//! `md-inventory` — CLI del motor de **inventario exhaustivo** del móvil.
+//! `md-inventory` — Mobile **comprehensive inventory** engine CLI.
 //!
 //! ```text
 //! md-inventory matrix                       # la matriz P0..P5
@@ -11,7 +11,7 @@
 //!
 //! ## Regla de oro
 //!
-//! **De los secretos sólo sale su `sha16` y su tamaño.** Ni al repo, ni al
+//! **From the secrets only its `sha16` and its size come out.** Neither to the repo, nor to the
 //! chat, nor to the board. The value travels within the encrypted container; the key
 //! se entrega por un canal `0600` (`--key-out`).
 
@@ -101,7 +101,7 @@ fn parse_levels(text: &str) -> Result<Vec<Level>, String> {
     Ok(out)
 }
 
-/// Comando `matrix`: imprime la matriz del plan.
+/// `matrix` command: prints the plan matrix.
 fn cmd_matrix() -> Result<(), String> {
     for r in backup_inventory::matrix() {
         println!(
@@ -384,7 +384,7 @@ fn cmd_restore(args: &[String]) -> Result<(), String> {
 fn cmd_consolidate(args: &[String]) -> Result<(), String> {
     let dev = RealDevice::new();
     let pkgs = dev.packages();
-    // Bytes por paquete: un `du` por paquete es caro; se usa el inventario.
+    // Bytes per packet: one `du` per packet is expensive; inventory is used.
     let opts = ScanOptions {
         levels: vec![Level::P2],
         dry_run: true,
@@ -451,7 +451,7 @@ fn cmd_consolidate(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-// Silencia el aviso de "campo nunca leído" en `InventoryReport` cuando el
+// Silences the "field never read" warning in `InventoryReport` when the
 // binary only uses the JSON.
 #[allow(dead_code)]
 fn _unused(r: &InventoryReport) -> usize {

@@ -164,13 +164,13 @@ fn error_snippet_chars() -> usize {
 /// MEASURED 2026-11-23 (CI rojo, auditoría S14): la cola de tickets
 /// delegadas se escribía en la ruta FIJA de la app en Android
 /// ([`STATE_DIR`]).  En el CI (y en un escritorio) esa ruta NO existe y no se
-/// puede crear sin root => el `fs::write` fallaba y su error se tragaba
+/// can create without root => the `fs::write` was failing and its error was swallowed
 /// (`let _ =`) => **la tarea delegada se perdía en silencio**, que es
 /// exactamente lo que S14 vigila.
 ///
 /// Now the ticket goes to the CASH status directory: the same one where they live
 /// the supplier vault, dashboard, peers and audit (a single
-/// fuente de verdad).  En el móvil es `/data/local/tmp/megadaemon/state`
+/// source of truth).  On mobile it is `/data/local/tmp/megadaemon/state`
 /// (lo exporta el supervisor) y sin `MEGADAEMON_STATE_DIR` es el valor por
 /// defecto de siempre.
 pub fn state_dir() -> String {
@@ -798,7 +798,7 @@ pub fn normalize_action(raw: &str) -> (String, String) {
     let mut arg = parts.next().unwrap_or("").trim().to_string();
     let tool = map_opcode(raw_tool);
 
-    // v13.2 (S01): `arg[prefix.len()..]` hacía panic si el prefijo caía en
+    // v13.2 (S01): `arg[prefix.len()..]` panicked if the prefix fell into
     // medio de un carácter multibyte (p. ej. "ISS Iſſ:"), y en release
     // (panic=abort) killed the entire daemon.  Now the actual ':' is searched.
     let prefix = format!("{}:", tool);
@@ -840,12 +840,12 @@ pub fn normalize_action(raw: &str) -> (String, String) {
 /// "$ " shell, ...).  La única excepción son SHM_OP y MEM_OP, cuyo
 /// sub-operador ("i", "l", ...) es parte de la regla `shm`/`mem` y puede
 /// omitted (default value).  Without this check the parser accepted
-/// y DESPACHABA formas que la gramática prohíbe ("A: NONE", "A: $").
+/// and DISPATCHED forms that grammar prohibits ("A: NONE", "A: $").
 pub fn opcode_arg_valid(tool: &str, raw_arg: &str) -> bool {
     if !raw_arg.trim().is_empty() {
         return true;
     }
-    // `split_multi` normaliza antes de devolver, así que aquí ya pueden
+    // `split_multi` normalizes before returning, so here you can already
     // aparecer los nombres finales (SHM_INFO/MEM_LIST) o los intermedios
     // (SHM_OP/MEM_OP).  Todos ellos admiten argumento vacío.
     matches!(tool, "SHM_OP" | "MEM_OP" | "SHM_INFO" | "MEM_LIST")
@@ -961,7 +961,7 @@ fn normalize_pipe_opcode(tool: &str, arg: &str) -> String {
 /// A line can contain multiple actions chained by '|'.
 ///
 /// It starts when what follows is ANOTHER action or a response.  DOES NOT split
-/// en "| $" porque eso es un pipeline de shell (el modelo repitió el opcode),
+/// in "|$" because that's a shell pipeline (the model repeated the opcode),
 /// no una segunda acción.
 pub fn split_multi(body: &str) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
@@ -1134,7 +1134,7 @@ pub fn parse_model_output(raw: &str) -> ParsedOutput {
         // action only if it starts with a known opcode.
         // v13.2 (S04b): If there was already a RESPONSE ("A:..."), a single line
         // It is no longer an order: it is noise (or an injection route).  Before a
-        // respuesta "R: ...\nC: /fichero" ejecutaba la lectura y devolvía el
+        // response "R: ...\nC: /file" executed the read and returned the
         // file content.
         if response.is_some() {
             continue;
@@ -1153,7 +1153,7 @@ pub fn parse_model_output(raw: &str) -> ParsedOutput {
     // The DOMINANT failure in the 4 models measured was not choosing the wrong
     // tool: was to COPY the "OPS" line from the prompt as if it were a
     // orden ("A: $ OPS  $ shell | ? web search | W wiki search | ...").
-    // Eso es legal para la gramática (shell = [^\n]{1,200}) y el parser lo
+    // That is legal for the grammar (shell = [^\n]{1,200}) and the parser does it.
     // partía en N acciones basura que se ejecutaban de verdad.
     let mut echo = false;
     let mut kept: Vec<(String, String)> = Vec::new();
@@ -1213,7 +1213,7 @@ pub fn parse_model_output(raw: &str) -> ParsedOutput {
     }
 }
 
-/// La respuesta empieza por un opcode -> el modelo no respondió: pidió una
+/// The response begins with an opcode -> the model did not respond: it requested a
 /// orden ("R: $ free -m | grep total").  Se devuelve (tool, arg).
 pub fn lead_opcode(text: &str) -> Option<(String, String)> {
     let t = text.trim();
@@ -1477,7 +1477,7 @@ impl Arsenal {
         if tool == "DELEGATE_LLM" && !self.allow_external {
             return "ERR_POLICY:DELEGATE_LLM disabled (set SEERE_ALLOW_EXTERNAL=1)".into();
         }
-        // v13.2 (S02): la condición tenía `&& !self.allow_exec`, así que el
+        // v13.2 (S02): The condition had `&& !self.allow_exec`, so the
         // gate could only be activated when exec was already prohibited (i.e.:
         // NEVER did anything).  With exec open—the actual CLI configuration
         // and of the cockpit—the tainted context (external or content content)
@@ -1616,7 +1616,7 @@ impl Arsenal {
         // Priority: Magisk `su -c` (verified uid=0 on device), then `rish -c`, then `sh -c`
         //
         // v13.2 (S06): if the runner EXISTS but cannot boot (Magisk
-        // denegando `su`, `rish` sin servidor), antes se devolvía el error y
+        // denying `su`, `rish` serverless), before the error was returned and
         // the agent was left without a shell.
         //
         // v13.2 (S06-bis): stderr text heuristics ("permission
@@ -1660,7 +1660,7 @@ impl Arsenal {
         for (prog, flag) in &[("su", "-c"), ("rish", "-c"), ("sh", "-c")] {
             // Resolver en std::env::var_os("PATH") explícitamente: en Android
             // Bionic `posix_spawnp`/`execvp` lee `environ` de libc, donde un
-            // script hijo (`rish`) puede alterar el orden si no se fija la ruta.
+            // Child script (`rish`) can alter the order if the path is not set.
             let resolved = std::env::var_os("PATH")
                 .and_then(|paths| {
                     std::env::split_paths(&paths)
@@ -1671,7 +1671,7 @@ impl Arsenal {
             // Probe: does the runner start? (no side effects)
             let probe = match run_prog(&resolved, flag, "exit 0") {
                 Ok(o) => o,
-                Err(_) => continue, // el binario no existe: siguiente runner
+                Err(_) => continue, // the binary does not exist: next runner
             };
             if !probe.status.success() {
                 let p_err = String::from_utf8_lossy(&probe.stderr)
@@ -2117,7 +2117,7 @@ pub const LLM_LOCAL_PORT: u16 = 8081;
 /// agent died with "LLM_UNREACHABLE" without explanation.
 ///
 /// MEASURED (2026-11-27): The default was 8080, which **clashes with the alias of the
-/// cockpit**.  Ahora el defecto es [`LLM_LOCAL_PORT`] (8081) y la variable
+/// cockpit**.  Now the default is [`LLM_LOCAL_PORT`] (8081) and the variable
 /// `SEERE_LLM` lo puede cambiar.
 #[derive(Debug, Clone)]
 pub struct LlmEndpoint {
@@ -2178,7 +2178,7 @@ pub fn parse_endpoint(base: &str) -> LlmEndpoint {
 /// call ate up the 25 s of the read timeout.  Now it reads
 ///     EXACTAMENTE Content-Length (o se decodifica chunked).
 /// * the HTTP status was never looked at: a 401/500 was parsed as if it were
-///     una respuesta vacía -> el agente devolvía "" sin diagnóstico.
+/// an empty response -> the agent returned "" without diagnosis.
 /// * no retries: a single TCP RST killed the episode.
 /// * id_slot=0 was set in ALL requests: serializes the requests
 /// concurrent and prevents the reuse of KV.  llama.cpp already chooses the slot with
@@ -2473,7 +2473,7 @@ fn http_post_chat(ep: &LlmEndpoint, body: &str) -> Result<(String, String, u32),
             let chunked = head.contains("transfer-encoding: chunked");
             let need = match (clen, chunked) {
                 (Some(l), _) => hend + l,
-                (None, true) => raw.len(), // hay que leer hasta el terminador
+                (None, true) => raw.len(), // you have to read until the terminator
                 (None, false) => continue,
             };
             if raw.len() >= need {
@@ -2906,7 +2906,7 @@ pub fn run_seere(prompt: &str, cfg: &SeereConfig) -> Value {
 
         if let Some(cand) = parsed.response {
             if !cand.is_empty() {
-                // "R: $ free -m" -> el modelo no respondió: pidió una orden.
+                // "A: $ free -m" -> the model did not respond: it asked for an order.
                 // You are granted ONE last minute action.
                 let mut effective = cand.clone();
                 // v13.2 (S04): The gap in S04 was NOT this action, but rather the
@@ -2914,7 +2914,7 @@ pub fn run_seere(prompt: &str, cfg: &SeereConfig) -> Value {
                 // action during the final phase.  That is already closed in
                 // parse_model_output (an "R:" response already prevents a
                 // loose line becomes order).  The last action
-                // hora se mantiene en todas las fases (F06: "R: $ free -m" es
+                // time is maintained in all phases (F06: "R: $ free -m" is
                 // una orden, no una respuesta).
                 // v13.2 (S07): Breaking action also goes through the
                 // anti-echo guardian (if the argument is the opcode hint,

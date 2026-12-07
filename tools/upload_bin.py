@@ -22,7 +22,7 @@ TOKEN = os.environ.get("MEGADAEMON_LEGACY_TOKEN", "")
 API_KEY = os.environ.get("MEGADAEMON_API_KEY", "")
 SEERE_TOKEN = os.environ.get("MEGADAEMON_SEERE_TOKEN", "")
 
-# Ficheros 0600 que pueden contener las credenciales (el móvil los regenera).
+# 0600 files that may contain the credentials (the mobile regenerates them).
 for _var, _file in (("MEGADAEMON_API_KEY", "/data/local/tmp/megadaemon/api.key"),
                     ("MEGADAEMON_SEERE_TOKEN", "/data/local/tmp/megadaemon/cockpit_token"),
                     ("MEGADAEMON_LEGACY_TOKEN", "/data/local/tmp/megadaemon/legacy.token")):
@@ -36,7 +36,7 @@ API_KEY = os.environ.get("MEGADAEMON_API_KEY", "")
 SEERE_TOKEN = os.environ.get("MEGADAEMON_SEERE_TOKEN", "")
 TOKEN = os.environ.get("MEGADAEMON_LEGACY_TOKEN", "")
 
-# Ficheros donde puede estar la URL vigente del túnel.
+# Files where the current URL of the tunnel can be.
 _URL_FILES = ("/data/local/tmp/megadaemon/tunnel.url",
               os.path.expanduser("~/megadaemon/state/tunnel.url"),
               "/workspace/megadaemon/state/tunnel.url")

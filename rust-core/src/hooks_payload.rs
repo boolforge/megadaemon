@@ -1,4 +1,4 @@
-//! `hooks_payload` — gestión del **payload de instrumentación** (frida-gum)
+//! `hooks_payload` — **instrumentation payload management** (frida-gum)
 //! inside the mobile.
 //!
 //! QUÉ ES ESTO
@@ -15,7 +15,7 @@
 //! * **installs** the payload (downloading the release asset and verifying
 //!   su SHA-256),
 //! * **enables** loading in the target process (invoking the loader that
-//!   haya en el móvil: `frida-server` + cliente `frida`, o un módulo
+//! there is on the mobile: `frida-server` + client `frida`, or a module
 //!   Zygisk) por `root_exec`,
 //! * **reads** the last lines of the NDJSON.
 //!
@@ -29,7 +29,7 @@ use std::path::{Path, PathBuf};
 /// Where the payload is installed on the mobile.
 pub const RUTA_PAYLOAD: &str = "/data/local/tmp/megadaemon/hooks-payload.so";
 
-/// Nombre del asset en el release (el `.sha256` es el mismo + `.sha256`).
+/// Name of the asset in the release (the `.sha256` is the same + `.sha256`).
 pub const ASSET_PAYLOAD: &str = "hooks-payload-arm64";
 
 /// Payload variant **linked against glibc**.
@@ -49,7 +49,7 @@ pub const PAQUETE_OBJETIVO: &str = "com.agy";
 /// JS script that loads the .so within the process (with the Frida client).
 pub const RUTA_CARGADOR_JS: &str = "/data/local/tmp/megadaemon/load-hooks-payload.js";
 
-/// El cargador JS.  `Module.load(path)` es la API oficial de Frida para
+/// The JS loader.  `Module.load(path)` is the official Frida API for
 /// load a native library from a path (documented in
 /// <https://frida.re/docs/javascript-api/>).
 pub const JS_CARGADOR: &str = r#"
@@ -95,16 +95,16 @@ fn modo_de(ruta: &Path) -> Option<u32> {
 /// Routes where the NDJSON can be (the same ones that the payload tests).
 ///
 /// The first is the canonical one; the rest are the alternatives to the payload
-/// usa cuando el proceso de la app no puede escribir en `/data/local/tmp`.
+/// used when the app process cannot write to `/data/local/tmp`.
 pub fn candidatas_ndjson() -> Vec<String> {
     candidatas_ndjson_para("com.agy", "")
 }
 
-/// Como [`candidatas_ndjson`], pero para un paquete y un UID concretos.
+/// Like [`candidatas_ndjson`], but for a specific package and UID.
 ///
 /// MEASURED (2026-11-26, mobile, REAL injection in the LS of Antigravity): the
 /// payload escribe en `{cache de la app}/megadaemon-hooks-{uid}.ndjson` — el
-/// `tmp_dir` que ve frida-gum **dentro** del proceso, con el UID en el
+/// `tmp_dir` that frida-gum sees **inside** the process, with the UID in the
 /// nombre.  Sin esa variante en la lista, el informe de `estado` decía
 /// "does not exist" with the file in front.
 pub fn candidatas_ndjson_para(paquete: &str, uid: &str) -> Vec<String> {
@@ -142,7 +142,7 @@ fn ndjson_existente(paquete: &str, uid: &str) -> Option<(String, std::fs::Metada
     None
 }
 
-/// Últimas `n` líneas de un fichero (lee sólo la cola: el NDJSON puede ser
+/// Last `n` lines of a file (reads only the tail: NDJSON can be
 /// grande).
 fn ultimas_lineas(ruta: &Path, n: usize) -> Result<Vec<String>, String> {
     let mut f = std::fs::File::open(ruta).map_err(|e| format!("abrir {}: {e}", ruta.display()))?;
@@ -202,7 +202,7 @@ fn pids_objetivo(paquete: &str) -> Vec<u32> {
 /// What chargers are available on the mobile.
 #[derive(Debug, Clone, Default, serde::Serialize)]
 pub struct Cargadores {
-    /// ¿Está corriendo `frida-server`?
+    /// Is `frida-server` running?
     pub frida_server: bool,
     /// ¿Hay cliente `frida` (CLI)?
     pub frida_cli: bool,
@@ -210,7 +210,7 @@ pub struct Cargadores {
     pub zygisk: Option<String>,
 }
 
-/// Detecta los cargadores disponibles (todo con `root_exec`).
+/// Detect available loaders (all with `root_exec`).
 pub fn detectar_cargadores() -> Cargadores {
     let ps = crate::android::root_exec("pidof frida-server", 5_000, 256);
     let frida_server = !ps.stdout.trim().is_empty();
@@ -314,7 +314,7 @@ fn estado_real(args: &Value) -> Value {
 /// (mismo NDK, mismo target, mismo `dist/`), y el daemon lo lleva EMBEBIDO:
 /// The mobile writes it to the disk when booting, without network and without Release.
 ///
-/// El `.so` embebido se compila aparte (es un `cdylib`: no se puede linkear
+/// The embedded `.so` is compiled separately (it is a `cdylib`: it cannot be linked
 /// within a binary), but the ARTIFACT that the mobile downloads is ONE.
 ///
 /// MEASURED (2026-11-25): what is embedded is **COMPRESSED** (zstd) for
@@ -477,7 +477,7 @@ pub fn instalar(args: &Value) -> Value {
         });
     }
 
-    // 4) instalación atómica (a `.new`, chmod 0700 y renombrado).
+    // 4) atomic install (to `.new`, chmod 0700 and renamed).
     if let Some(dir) = destino.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
@@ -503,7 +503,7 @@ pub fn instalar(args: &Value) -> Value {
     })
 }
 
-/// Escribe un fichero con permisos (usa `su` si no hay permiso directo).
+/// Write a file with permissions (use `su` if there is no direct permission).
 fn escribir_en(ruta: &Path, bytes: &[u8], modo: u32) -> Result<(), String> {
     match std::fs::write(ruta, bytes) {
         Ok(()) => {
@@ -547,7 +547,7 @@ fn escribir_en(ruta: &Path, bytes: &[u8], modo: u32) -> Result<(), String> {
     }
 }
 
-/// Fija el modo de un fichero (`0700` para el payload).
+/// Sets the mode of a file (`0700` for the payload).
 fn set_modo(ruta: &Path, modo: u32) {
     use std::os::unix::fs::PermissionsExt;
     if let Ok(meta) = std::fs::metadata(ruta) {
@@ -560,9 +560,9 @@ fn set_modo(ruta: &Path, modo: u32) {
 /// Activates the loading of the payload in the target process.
 ///
 /// `cargador`:
-/// * `auto`   → `frida` si hay cliente, si no `zygisk`, si no error con las
+/// * `auto` → `frida` if there is a client, if not `zygisk`, if not error with the
 ///   instrucciones.
-/// * `frida`  → cliente `frida` + `frida-server` (el .so se carga con
+/// * `frida` → client `frida` + `frida-server` (the .so is loaded with
 ///   `Module.load`).
 /// * `zygisk` → reinicia la app para que el módulo Magisk/Zygisk inyecte.
 /// * `manual` → sólo devuelve los comandos.
@@ -618,7 +618,7 @@ pub fn activar(args: &Value) -> Value {
     }
 }
 
-/// Activa con el cliente de Frida (`Module.load` carga la .so en el proceso).
+/// Activate with the Frida client (`Module.load` loads the .so in the process).
 fn activar_con_frida(paquete: &str, cargadores: &Cargadores) -> Value {
     if !cargadores.frida_cli {
         return json!({
@@ -723,7 +723,7 @@ pub fn leer(args: &Value) -> Value {
     })
 }
 
-/// Despacho por acción (lo usa la tool MCP `hooks_payload`).
+/// Dispatch by action (used by the MCP `hooks_payload` tool).
 pub fn dispatch(accion: &str, args: &Value) -> Value {
     match accion {
         "estado" => estado(args),
@@ -775,7 +775,7 @@ fn el_payload_comprimido_descomprime_al_original() {
 /// Pruebas del payload de hooks (el `#[cfg(test)]` va AQUI, no huérfano).
 #[cfg(test)]
 mod tests {
-    // El módulo hijo no hereda los `use` del padre: hay que importarlos.
+    // The child module does not inherit the `use` from the parent: they must be imported.
     use super::*;
     use serde_json::json;
 

@@ -1,6 +1,6 @@
 //! **Reserva de memoria** del daemon (`mlock`).
 //!
-//! MEASURED (2026-12-05, el móvil del jefe): con el swap al 79 % y la carga en
+//! MEASURED (2026-12-05, the boss's cell phone): with the swap at 79% and the load in
 //! 27-43, the daemon could run out of memory just for what is critical (the API and
 //! the publication of the channel, which is the only thing that the mobile returns).  This
 //! reserva son N MB **reales** (tocados) y **no intercambiables** (`mlock`):
@@ -17,12 +17,12 @@ extern "C" {
     fn munlock(addr: *const c_void, len: usize) -> i32;
 }
 
-/// La reserva viva (el `Vec` mantiene el bloque; `mlock` lo fija).
+/// The live reserve (`Vec` maintains the block; `mlock` sets it).
 static RESERVA: Mutex<Option<Vec<u8>>> = Mutex::new(None);
 
 /// Reserva `bytes` de memoria real y la fija con `mlock`.
 ///
-/// Devuelve `true` si además quedó fijada (si `mlock` falla —límite del
+/// Returns `true` if it was also set (if `mlock` fails - limit of
 /// process—the memory is still reserved and touched, but it is interchangeable).
 pub fn reservar(bytes: usize) -> bool {
     let mut g = match RESERVA.lock() {
@@ -37,7 +37,7 @@ pub fn reservar(bytes: usize) -> bool {
     for i in (0..bytes).step_by(4096) {
         v[i] = 1;
     }
-    // Safety: `v` es un bloque contiguo y vivo durante la llamada; `mlock`
+    // Safety: `v` is a contiguous and live block during the call; `mlock`
     // sólo lo fija (no lo libera ni lo mueve).
     let fijada = unsafe { mlock(v.as_ptr() as *const c_void, bytes) } == 0;
     *g = Some(v);

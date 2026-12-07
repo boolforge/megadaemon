@@ -380,7 +380,7 @@ pub fn analyze_text_for_mmio_and_structs(plat: &str, text: &str) -> HardwareMapR
 // ---------------------------------------------------------------- tests
 //
 // MEASURED (2026-11-28): this module had 203 lines and **ZERO** tests (one of
-// los 45 módulos sin cobertura que enumera `docs/VERIFICACION_AGENTES.md`).
+// the 45 modules without coverage listed by `docs/VERIFICACION_AGENTES.md`).
 // Es puro (tabla de MMIO + análisis de texto) => se testea OFFLINE.
 
 #[cfg(test)]

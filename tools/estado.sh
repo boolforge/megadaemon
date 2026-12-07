@@ -53,7 +53,7 @@ print(' '.join(out))
   [ -n "$runs" ] && k "CI (run:resultado)" "$runs"
   # REAL project quota: the runner-minutes spent by the CI.  It is the
   # only fee that can be MEASURED from here (the LLM fee is taken by the
-  # runtime y no la expone a los agentes: `mcode-tools auth status` solo
+  # runtime and does not expose it to agents: `mcode-tools auth status` only
   # it says "managed_by_sandbox_egress", without numbers).
   if [ -n "${GITHUB_TOKEN:-}" ]; then
     min=$(python3 - "$API" <<'PY' 2>/dev/null

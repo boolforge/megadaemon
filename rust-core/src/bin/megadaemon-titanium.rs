@@ -12,9 +12,9 @@
 //! ```
 //!
 //! Reglas:
-//! * **sólo lectura** por defecto: nada se escribe fuera de `--dest`;
+//! * **read-only** default: nothing is written outside of `--dest`;
 //! * **JSON over stdout**: output is bus parseable;
-//! * **la passphrase nunca se imprime**: se lee de `--passphrase-file` (0600,
+//! * **passphrase is never printed**: read from `--passphrase-file` (0600,
 //!   fuera del repo) o de `${SWIFT_BACKUP_PASSPHRASE}` y no se escribe ni en
 //! the output or in the logs.
 

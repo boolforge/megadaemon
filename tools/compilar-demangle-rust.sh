@@ -3,8 +3,8 @@
 #
 # POR QUE (medido 2026-11-27): el sandbox no tiene `rustfilt` ni
 # `rustc-demangle` instalados y PyPI esta bloqueado (`pip install
-# rust-demangle` -> ProtocolError: Connection reset). Pero la cache local de
-# cargo tiene el crate `rustc-demangle-0.1.28` (MIT OR Apache-2.0) y hay
+# rust-demangle` -> ProtocolError: Connection reset). But the local cache of
+# cargo has the crate `rustc-demangle-0.1.28` (MIT OR Apache-2.0) and there is
 # `rustc 1.100.0`.
 #
 # POR QUE SIN `CARGO`: el root prohibio `cargo` en local (2 CPU, 3 GB sin swap

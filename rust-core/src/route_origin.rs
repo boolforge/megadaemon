@@ -74,11 +74,11 @@ pub const fn resolve_route_source(auto_model: bool, classifier_signal: bool) -> 
 
 /// Calculate the route of a turn.
 ///
-/// - Con la ruta fija activa: se usa tal cual (`ActiveFixedRoute`).
+/// - With active fixed route: used as is (`ActiveFixedRoute`).
 /// - With automatic routing and classifier signal: the provider is used and
 ///   el modelo que propone el clasificador (`AutoProviderClassifier`).
 /// - With automatic routing and no signal: **default value is used
-///   declarado** (`AutoLocalFallback`), nunca algo deducido del texto.
+/// declared** (`AutoLocalFallback`), never something inferred from the text.
 #[must_use]
 pub fn plan_route(
     fixed_provider: &str,

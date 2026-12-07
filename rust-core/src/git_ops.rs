@@ -7,7 +7,7 @@
 //! Diseño seguro por defecto:
 //!
 //! * **a credential is never** written to the repo or the remote's URL;
-//! * se usa el *credential helper* del dispositivo (`gh auth git-credential`)
+//! * the *credential helper* of the device is used (`gh auth git-credential`)
 //! which is already configured;
 //! * **nunca** se hace `push --force`: sólo `push` normal;
 //! * every commit carries an identifying signature of the daemon;

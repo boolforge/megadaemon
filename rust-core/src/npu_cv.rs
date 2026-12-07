@@ -32,7 +32,7 @@ pub struct NpuCvReport {
     /// REAL backend that ran the edge analysis:
     /// "nnapi:accelerator" | "nnapi:gpu" | "nnapi:cpu" | "cpu-reference".
     pub vision_backend: String,
-    /// `true` sólo si la ejecución fue realmente sobre hardware NNAPI.
+    /// `true` only if the execution was actually on NNAPI hardware.
     pub vision_executed_on_hardware: bool,
     /// Motivo del fallback a CPU (vacío si no hubo fallback).
     pub vision_fallback_reason: String,
@@ -42,12 +42,12 @@ pub struct NpuCvReport {
     pub edge_energy_model: String,
     pub nnapi_device_count: u32,
     pub nnapi_devices: Vec<npu_nnapi::NnapiDevice>,
-    /// `true` si el frame cambió mientras se leía (análisis potencialmente
+    /// `true` if the frame changed while reading (potentially
     /// inconsistente; se declara en vez de esconderlo).
     pub frame_torn: bool,
     /// Producer frame counter (to know if the image is new).
     pub frame_counter: u32,
-    /// `true` si este es el primer análisis (no hay frame previo con el que
+    /// `true` if this is the first analysis (there is no previous frame with which
     /// compare, so delta is 0 by definition, not measured).
     pub first_frame: bool,
     /// Reduced edge map (max. 64 columns) to draw the edge map
@@ -112,7 +112,7 @@ pub fn analyze_vla_frame_and_accel() -> NpuCvReport {
 
     // Frame-to-frame L1 delta (motion gating for VLM call savings)
     let prev_lock = PREV_LUMA.get_or_init(|| Mutex::new(Vec::new()));
-    // `first_frame_seen` se inicializa dentro del bloque (siempre se asigna).
+    // `first_frame_seen` is initialized inside the block (always assigned).
     let first_frame_seen;
     let delta_l1 = {
         let mut prev = prev_lock.lock().unwrap_or_else(|p| p.into_inner());
@@ -288,7 +288,7 @@ fn vision_run_flag() -> &'static AtomicBool {
 /// Starts (or resumes) continuous vision analysis.
 ///
 /// Previously, vision analysis was only executed **on demand** (when pressing
-/// un botón o al abrir un endpoint): el NPU estaba ocioso el 99 % del tiempo.
+/// a button or when opening an endpoint): the NPU was idle 99% of the time.
 /// With the worker, the NNAPI graph is executed in a sustained manner, respecting the
 /// Power policy: 2 Hz in full operation, 0.2 Hz in saving and only
 /// lectura de contador en modo crítico.
@@ -433,7 +433,7 @@ pub fn vision_status() -> VisionStatus {
     }
 }
 
-/// Reduce el mapa pooled a como mucho `max_w` columnas para la UI.
+/// Reduce the pooled map to at most `max_w` columns for the UI.
 fn downsample_edge_map(edge: &npu_nnapi::EdgeResult, max_w: u32) -> Vec<u8> {
     let (pw, ph) = (edge.pooled_w as usize, edge.pooled_h as usize);
     if pw == 0 || ph == 0 {

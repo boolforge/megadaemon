@@ -3,12 +3,12 @@
 //! # Why this tool exists
 //!
 //! The correct way to ask *"does this ioctl exist?"* is to **issue it WITHOUT
-//! argumento** (`arg = NULL`): el driver responde con **el tamaño de datos que
+//! argument** (`arg = NULL`): the driver responds with **the data size that
 //! espera** (`if (!arg) return size;` en la mayoría de drivers).
 //!
-//! Si se emite **con un buffer**, el driver contesta `EINVAL` cuando el tamaño
+//! If issued **with a buffer**, the driver answers `EINVAL` when the size
 //! no coincide ⇒ **`EINVAL` NO significa "no existe"**: significa "reconocido
-//! pero argumento inválido". Confundir `EINVAL` con `ENOTTY` fue exactamente lo
+//! but invalid argument." Confusing `EINVAL` with `ENOTTY` was exactly what
 //! which caused the mesh to publish "only 4 of the 9 codes exist" when the
 //! realidad medida es **7 de 9** (los dos `_IO` de nr 4 y 5 son los únicos que
 //! no existen), y que el campo `size` de `_IOC` pareciera "advisory" cuando
@@ -44,13 +44,13 @@ pub struct Vs4lProbe {
     /// Macro `_IOC` **derivada del código** (no copiada a mano).
     #[serde(rename = "macro")]
     pub macro_name: String,
-    /// `nr` (el discriminante real del driver).
+    /// `nr` (the actual discriminant of the driver).
     pub nr: u8,
     /// `size` codificado en el ioctl.
     pub size_in_code: u16,
     /// ¿Lo reconoce el driver vivo?
     pub live: bool,
-    /// Tamaño que el driver declara esperar (sólo si `live`).
+    /// Size that the driver declares to expect (only if `live`).
     pub driver_size: Option<i64>,
     /// `errno` si el sondeo falló.
     pub errno: Option<i32>,

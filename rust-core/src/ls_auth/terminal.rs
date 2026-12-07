@@ -38,14 +38,14 @@
 //! CONSECUENCIAS
 //! -------------
 //! * **404 is treated EXACTLY like 401 and 403**: all three are 4xx, all three
-//!   son rechazo terminal ⇒ `Logout()` + `buildErrorResp()` ⇒ el usuario ve
+//! are terminal rejection ⇒ `Logout()` + `buildErrorResp()` ⇒ the user sees
 //!   "sin autenticación".
 //! * **Only 408 (timeout) and 429 (quota) are temporary**: they do not throw the
 //!   sesión.
-//! * El código HTTP **no** se propaga al `AuthResult`: el usuario ve
+//! * HTTP code is **not** propagated to the `AuthResult`: the user sees
 //!   `has_valid_auth=false` y un `general_error`, sin saber si fue 401 o 404.
 //!
-//! Y, por encima, la capa HTTP del backend **sólo** comprueba `status == 200`
+//! And on top of that, the backend HTTP layer **only** checks for `status == 200`
 //! (`cmp x11, 0xc8` en 0x66e8b38 y 0x66e8f9c): 401, 403 y 404 caen todos en
 //! the same error.
 

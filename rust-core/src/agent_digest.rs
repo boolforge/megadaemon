@@ -18,7 +18,7 @@
 //! pointer to the last one) so that it is not lost and can be reread.
 //!
 //! The text that comes out of the cell phone ALWAYS goes through the secrets editor
-//! (`voice_runtime::redact`): un digest se escribe en un fichero y puede
+//! (`voice_runtime::redact`): a digest is written to a file and can
 //! end in Drive; a key cannot.
 //!
 //! HONESTIDAD: si el modelo falla, el digest se genera igualmente (el

@@ -1,5 +1,5 @@
 //! **Permisos ACP** (`mdaemon/policy/evaluate` y `mdaemon/sandbox/describe`),
-//! módulo `permissions.rs` del plan de `protocol.rs`
+//! `protocol.rs` plan module `permissions.rs`
 //! (`docs/DECISION_ACP.md` §3).
 //!
 //! The idea of ​​the reference product (measurement): the **logical permission and the
@@ -49,7 +49,7 @@ impl Veredicto {
     }
 }
 
-/// Evalúa una herramienta con la política del repo (`deny > ask > allow`).
+/// Evaluate a tool with the repo policy (`deny > ask > allow`).
 ///
 /// `aislamiento` se puede forzar a `None` para no mirar el sistema (los
 /// tests); By default, the machine's REAL isolation is used.

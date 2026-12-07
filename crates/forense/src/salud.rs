@@ -2,12 +2,12 @@
 //!
 // ! WHY IN RUST AND NOT IN SHELL
 //! -----------------------------
-//! MEASURED: el shell de Android NO tiene `curl` ni `wget`.  Los scripts de
+//! MEASURED: The Android shell does NOT have `curl` or `wget`.  The scripts of
 //! estado tenían que traer `toybox wget` o resignarse a no mirar `/health`.
-//! Aquí el chequeo HTTP va con sockets POSIX: sin `curl`, sin `wget`, sin
+//! Here the HTTP check goes with POSIX sockets: without `curl`, without `wget`, without
 // ! external binary.
 //!
-//! MEASURED: el `tunnel.log` puede traer `api.trycloudflare.com`, que NO es
+//! MEASURED: `tunnel.log` can fetch `api.trycloudflare.com`, which is NOT
 //! a tunnel (it's the Cloudflare API).  Here it is filtered in code.
 
 extern crate alloc;
@@ -48,8 +48,8 @@ pub fn leer_tunel(cfg: &Config) -> String {
                     host.push(c as char);
                     j += 1;
                 }
-                // `api.trycloudflare.com` es la API de Cloudflare, NO el
-                // túnel (MEASURED: el `grep` del shell lo cogía).
+                // `api.trycloudflare.com` is the Cloudflare API, NOT the
+                // tunnel (MEASURED: the shell's `grep` caught it).
                 if host.contains(".trycloudflare.com") && !host.starts_with("api.") {
                     mejor = format!("https://{host}");
                 }
@@ -80,9 +80,9 @@ pub fn leer_tunel(cfg: &Config) -> String {
 /// Los procesos de MegaDaemon, leídos de `/proc` (sin `pgrep`: `pgrep` no
 // / exists on all Androids).
 ///
-/// El texto es `"<pid> <argv0>"` por línea (como el C).  MEASURED: el C
+/// The text is `"<pid> <argv0>"` per line (like C).  MEASURED: C
 /// leía el `cmdline` CRUDO y lo imprimía con `%.400s`, que corta en el
-/// primer NUL ⇒ sólo sale el `argv[0]`.  Aquí es lo mismo.
+/// first NUL ⇒ only the `argv[0]` is output.  Here it is the same.
 pub fn procesos_megadaemon() -> String {
     let mut out = String::new();
     let mut n = 0usize;
@@ -136,7 +136,7 @@ pub fn vivos_con(patron: &str) -> usize {
 
 /// Termina los procesos cuyo `argv[0]` contiene `patron`.
 ///
-/// `SIGTERM` primero y `SIGKILL` si hace falta.  Devuelve cuántos ha
+/// `SIGTERM` first and `SIGKILL` if necessary.  Returns how many
 // / finished.
 ///
 // / ZERO FORKS: the PIDs are cycled and signals are sent; does not launch
@@ -180,9 +180,9 @@ pub fn nanosleep(ms: i32) {
     sys::dormir_ms(ms);
 }
 
-/// Las últimas `n` líneas de un fichero.
+/// The last `n` lines of a file.
 ///
-/// El C usaba una ventana estática de 16 líneas × 256 bytes (sin `malloc`);
+/// C used a static window of 16 lines × 256 bytes (without `malloc`);
 // / here the file is read and the last lines are taken, with the same stop
 // / 16 lines and 255 bytes per line.
 pub fn tail_file(path: &str, n: usize) -> String {

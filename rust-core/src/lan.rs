@@ -4,18 +4,18 @@
 //!
 //! El canal "estable" (`mdtmfnc.duckdns.org`) depende de internet y de un
 //! third party (DuckDNS) and another third party (Cloudflare) for the quick tunnel.
-//! MEASURED (2026-11-21): el canónico daba `000` porque el A record apuntaba a
+//! MEASURED (2026-11-21): the canonical gave `000` because the A record pointed to
 //! the IP of the sandbox instead of the home PC, and the quick tunnel is
 //! ephemeral by design.
 //!
 //! But the mobile and the home PC are on the **same network**, and the daemon is already
-//! escucha en `0.0.0.0` (puertos 3000/3030/8090/9090) ⇒ el PC puede llamar
+//! listens on `0.0.0.0` (ports 3000/3030/8090/9090) ⇒ PC can call
 //! to the mobile **directly via IP**, without internet and without any third party.
 //!
 //! What was missing was (a) **discover** that IP without configuring it by hand (the IP
 //! by DHCP changes) and (b) know if the mobile is alive.  That's exactly what
 //! What this module does: a broadcast **UDP beacon** that the PC/sandbox
-//! escucha, y que también deja la información en `state/lan.json`.
+//! listens, and that also leaves the information in `state/lan.json`.
 //!
 //! # Límites (honestos)
 //!
@@ -48,13 +48,13 @@ pub fn now_epoch() -> u64 {
 
 /// All IPv4 "up" and no-loopback device.
 ///
-/// Se usa `getifaddrs` (libc) para no depender de internet: el móvil puede
+/// `getifaddrs` (libc) is used to not depend on the internet: the mobile can
 /// tener `wlan0` (red de casa), `rmnet_data0` (datos móviles) y `ap0`
 /// (hotspot) at the same time, and each one is a different entry route.
 #[cfg(unix)]
 pub fn local_ipv4_all() -> Vec<String> {
     // Interface enumeration lives on the common crate border
-    // (`crate::sys`): allí está el único `unsafe` y la regla es que ningún
+    // (`crate::sys`): there is the only `unsafe` and the rule is that no
     // another module talk to the system on its own.
     crate::sys::ipv4_locales().unwrap_or_default()
 }
@@ -105,8 +105,8 @@ pub fn beacon_payload(instance_id: &str, http_port: u16) -> serde_json::Value {
         "id": instance_id,
         "ips": ips,
         "ip": primary,
-        // `port` es el puerto CANÓNICO (fijo entre arranques): el que el
-        // descubrimiento debe usar.  `primary_port` es el efímero que
+        // `port` is the CANONICAL port (fixed between boots): the one that the
+        // discovery must use.  `primary_port` is the ephemeral that
         // chose the OS, which changes on every reboot: informative, never
         // to build a URL.
         "port": http_port,
@@ -162,7 +162,7 @@ impl Beacon {
     }
 }
 
-/// Escucha beacons durante `timeout` y devuelve el primero visto.
+/// Listens for beacons during `timeout` and returns the first one seen.
 ///
 /// Pensado para el lado PC/sandbox: `md-lan-listen` o el script de Python.
 pub fn listen_beacons(timeout: Duration) -> Option<Beacon> {

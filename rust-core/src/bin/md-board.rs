@@ -22,7 +22,7 @@
 //! md-board --state-dir <dir> doctor
 //! ```
 //!
-//! El tablón vive en `<state-dir>/board.sqlite`.  Todo es local: SQLite + JSON,
+//! The board lives in `<state-dir>/board.sqlite`.  Everything is local: SQLite + JSON,
 //! sin cuentas cloud ni formatos propietarios.
 
 use megadaemon_core::board::{

@@ -32,17 +32,17 @@
 #   curl -fsSL https://raw.githubusercontent.com/boolforge/megadaemon/main/tools/verificar-movil-dentro.sh -o $HOME/verificar.sh
 #   su -mm -c "sh $HOME/verificar.sh"
 #
-# MEASURED (2026-11-28, móvil): el shell de Android NO trae `curl`/`wget`/
-# `pgrep`/`sha256sum`; este script no usa ninguno de los cuatro.  Los puertos
+# MEASURED (2026-11-28, mobile): Android shell does NOT bring `curl`/`wget`/
+# `pgrep`/`sha256sum`; this script uses none of the four.  The ports
 # se leen de `/proc/net/tcp` con `awk` y los procesos de `/proc/<pid>/cmdline`
 # element by element (the canonical path as PREFIX is not enough: the copy
 # `.bak-50k` la tiene y por eso se compara el elemento ENTERO).
 #
-# MEASURED (2026-11-28, móvil, 2ª vuelta): los ENVOLTORIOS (`setsid nohup sh …`,
-# `sh -c …`) NO son el rol: son el lanzador.  Contarlos como el rol daba
+# MEASURED (2026-11-28, mobile, 2nd round): WRAPPERS (`setsid nohup sh …`,
+# `sh -c …`) are NOT the role: they are the launcher.  Count them as the role gave
 # Phantom "3 supervisors" (real supervisor was 1).  Now they are excluded.
 #
-# MEASURED (2026-11-28, móvil, 2ª vuelta): `printf '%s' "$json"` con el
+# MEASURED (2026-11-28, mobile, 2nd round): `printf '%s' "$json"` with the
 # ENTIRE diagnosis was bursting with "Argument list too long" (the JSON carries the
 # app logs: hundreds of KB).  Now the diagnosis circulates through the pipeline and
 # Integer is never saved in a variable.
@@ -79,7 +79,7 @@ res() {
 
 # --- a single pass through /proc ----------------------------------------------
 # MEASURED (2026-11-28): the first version had one role per pass and with
-# `cat|tr|grep` por proceso => 3 forks x N procesos x 5 roles.  En el móvil
+# `cat|tr|grep` per process => 3 forks x N processes x 5 roles.  on mobile
 # (hundreds of processes) that's thousands of forks: slow.  Now it becomes ONE
 # passed and the comparisons are from the shell (without fork).
 C_SUP=0; C_KEE=0; C_WAT=0; C_CFL=0; C_DAE=0
@@ -105,7 +105,7 @@ cpu_de() {
   [ $# -ge 20 ] || return 0
   # MEASURED: en POSIX sh `$12` es `${1}2` => los campos >= 10 van con LLAVES.
   _u=${12}; _t=${13}; _ini=${20}
-  # MEASURED (2026-11-29): se lee del $PROC (parametrizable => se puede probar
+  # MEASURED (2026-11-29): read from $PROC (parameterizable => can be tested
   # in a fake laboratory); If it is not there, it falls out of the system.
   _up=$(cut -d' ' -f1 "$PROC/uptime" 2>/dev/null)
   [ -n "$_up" ] || _up=$(cut -d' ' -f1 /proc/uptime 2>/dev/null)
@@ -124,7 +124,7 @@ contar_roles() {
   # un `tr` POR CADA UNO => ~1700 forks, un `tr` al 109% de CPU quemando un
   # nucleo del movil y la fase 5 tardaba 4 minutos.  Ahora: UN `grep -lsa`
   # by pattern (5 forks) gives the CANDIDATES, and the detailed analysis (with its
-  # `tr`) solo se hace con los que de verdad pueden ser un rol (unos pocos).
+  # `tr`) is only done with those that can really be a role (a few).
   _cands=""
   for _pat in 99-megadaemon.sh 97-megadaemon-keeper.sh tunnel-watchdog.sh cloudflared megadaemon-core; do
     for _f in $(grep -lsa "$_pat" "$PROC"/[0-9]*/cmdline 2>/dev/null); do
@@ -188,7 +188,7 @@ contar_roles() {
   done
 }
 
-# ¿El puerto $1 (decimal) tiene un listener?  Se lee /proc/net/tcp{,6}.
+# Does port $1 (decimal) have a listener?  /proc/net/tcp{,6} is read.
 puerto_escucha() {
   _hex=$(printf '%04X' "$1")
   for _f in "$PROC/net/tcp" "$PROC/net/tcp6"; do
@@ -248,7 +248,7 @@ _pidfile_estado() {
     echo "    $1: sin fichero de PID ($_f)"
     return
   fi
-  # MEASURED (2026-11-28, movil): el fichero es "<pid> <starttime>" (ver
+  # MEASURED (2026-11-28, mobile): the file is "<pid> <starttime>" (see
   # `pid_escribe` en el supervisor) => leer TODOS los digitos pegaba los dos
   # numeros y daba "pid=32365853985 MUERTO" (mentira: el vivo era el 32365).
   # El PID es el PRIMER campo.
@@ -328,7 +328,7 @@ fi
 
 # --- 12/13) la base de la instancia ----------------------------------------
 # MEASURED (2026-11-28, mobile): the scheme is applied WHEN OPEN the ACP store or when
-# escribir en el tablón ⇒ en un móvil recién instalado el `board.sqlite` puede
+# write to the board ⇒ on a newly installed mobile the `board.sqlite` can
 # exist EMPTY (without tables) and that is NOT a failure: it is that it has not yet been
 # created no session (doc §7.3).  FAILS only if there are SOME tables but no
 # todas (esquema a medias = problema de verdad).
@@ -440,7 +440,7 @@ fi
 # The stack is going smoothly, the load belongs to someone else and it is NOT a FAILURE of the stack.
 _load=$(cut -d' ' -f1 "$PROC/loadavg" 2>/dev/null)
 [ -n "$_load" ] || _load=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null)
-# El % de CPU REAL de nuestro stack: la suma de las medias por proceso que
+# The % of REAL CPU of our stack: the sum of the averages per process that
 # calculo `contar_roles` (el campo "media=NN%" de cada linea de DETALLE).
 _stack_cpu=$(printf '%s\n' "$DETALLE" | awk '
   { for (i = 1; i <= NF; i++) if ($i ~ /^media=/) {
@@ -469,7 +469,7 @@ fi
 
 # --- 19) THE DISK (measured 2026-11-28: 0 MB free and the bundle NO installs) --
 # MEASURED (2026-11-28, móvil): `quedan 0 MB libres en /data/adb/megadaemon` =>
-# el `tar` del bundle no extrajo nada y la instalación se quedó a medias.  Sin
+# The `tar` of the bundle did not extract anything and the installation was left halfway.  Without
 # knowing WHAT eats the disk there is no possible fix, so here it is said.
 # MEASURED (2026-11-29, mobile): df is parsed by the FIRST line of DATA (4+
 # campos y $4 numerico) y NUNCA por "la ultima linea": el shell de Android

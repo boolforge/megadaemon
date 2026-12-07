@@ -16,10 +16,10 @@
 # * the 403 of the swarm is NOT "expired key": the daemon looks for its key in
 # /data/user/0/com.agy/files/megadaemon/state and the installer leaves it at
 #     /data/local/tmp/megadaemon/state;
-#   * el quick tunnel del movil diede NXDOMAIN => no hay canal publico;
+# * the mobile quick tunnel died from NXDOMAIN => there is no public channel;
 #   * el sandbox del enjambre es SOLO egress => el relay va en el PC;
 #   * `phone_finalize.sh` era el pegado unico, pero tenia el release FIJO a un
-#     binario retirado => ahora usa el ultimo (y ya no depende de curl).
+# retired binary => now uses the latest one (and no longer depends on curl).
 # ---------------------------------------------------------------------------
 set -uo pipefail
 

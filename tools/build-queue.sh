@@ -10,7 +10,7 @@
 # builds of minutes that were waiting for the lock.
 #
 # QUÉ HACE:
-#   1. SERIALIZA los builds con `flock`: como máximo N slots a la vez
+# 1. SERIALIZE the builds with `flock`: at most N slots at a time
 # (3 by default). No one else compiles in parallel → the FS is not
 #      satura y desaparecen los errores falsos.
 #   2. CACHE COMPARTIDA: todos usan el MISMO `CARGO_TARGET_DIR`

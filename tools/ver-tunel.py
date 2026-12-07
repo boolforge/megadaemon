@@ -146,9 +146,9 @@ def url_del_movil(tok: str) -> tuple[str, str, str]:
                     mejor = (mt, c["name"], f["name"], f["id"])
     if not mejor[3]:
         return "", "", ""
-    # El diagnóstico lleva el túnel en `red.tunel_mcp` (el del mcp-legacy)
-    # pero el del COCKPIT está en el log; se lee del NDJSON del shim y del
-    # propio fichero.  Aquí se usa el valor publicado por el daemon.
+    # The diagnostic takes the tunnel in `red.tunel_mcp` (the one from mcp-legacy)
+    # but the COCKPIT one is in the log; is read from the NDJSON of the shim and the
+    # own file.  The value published by the daemon is used here.
     url = urllib.request.urlopen(
         urllib.request.Request(
             f"{API}/files/{mejor[3]}?alt=media&supportsAllDrives=true",
@@ -161,8 +161,8 @@ def url_del_movil(tok: str) -> tuple[str, str, str]:
     except Exception:
         return "", mejor[1], ""
     red = v.get("red") or {}
-    # El del COCKPIT es el que sirve la Web UI (el del mcp-legacy esta apagado
-    # por defecto desde el 2026-11-25).
+    # The COCKPIT one is the one that serves the Web UI (the mcp-legacy one is turned off
+    # by default from 2026-11-25).
     t = red.get("tunel_cockpit") or red.get("tunel_mcp") or ""
     return t, mejor[1], (v.get("build") or {}).get("short", "")
 
@@ -188,7 +188,7 @@ def responde(url: str) -> bool:
         with urllib.request.urlopen(req, timeout=20) as r:
             return 200 <= r.status < 500
     except urllib.error.HTTPError as e:
-        # 401/403/404 = el ORIGIN esta vivo (el tunel funciona).
+        # 401/403/404 = ORIGIN is alive (tunnel works).
         return e.code in (401, 403, 404)
     except Exception:
         return False

@@ -1344,7 +1344,7 @@ pub fn tool_definitions() -> Value {
     if let Some(extra) = crate::tokens_ops::tool_definitions_mcp().as_array() {
         out.extend(extra.clone());
     }
-    // El control MCP (los servidores del `mcp_config.json` REAL del móvil).
+    // The MCP check (the REAL mobile `mcp_config.json` servers).
     if let Some(extra) = crate::mcp_control::tool_definitions().as_array() {
         out.extend(extra.clone());
     }
@@ -1356,7 +1356,7 @@ pub fn tool_definitions() -> Value {
     Value::Array(out)
 }
 
-/// Despacha las herramientas nuevas. `None` = no es de este grupo.
+/// Dispatch the new tools. `None` = not from this group.
 pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     let s = |k: &str| {
         args.get(k)
@@ -1379,7 +1379,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     };
 
     // Bloque "backups Titanium / catalogo / plan de migracion" y bloque
-    // "contenedor Swift Backup": se resuelven antes del `match` porque sus
+    // "Swift Backup container": are resolved before the `match` because their
     // names do not clash with those here.
     if let Some(r) = crate::titanium_backup::dispatch_mcp(name, args) {
         return Some(r);
@@ -1391,13 +1391,13 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     if let Some(r) = crate::tokens_ops::dispatch_mcp(name, args) {
         return Some(r);
     }
-    // El control MCP: el registro REAL (el `mcp_config.json` del móvil).
+    // The MCP control: the REAL record (the mobile's `mcp_config.json`).
     //
     // MEASURED (2026-11-28): The mutual opt-in is fulfilled here in another way:
     // on the MCP surface **the tool call IS the statement** (the
-    // cliente elige llamar a `mcp_control`), así que se le pasan las tres
+    // client chooses to call `mcp_control`), so the three
     // declared capabilities.  In the ACP route the opt-in remains strict
-    // (el cliente declara en `initialize._meta`).
+    // (client declares in `initialize._meta`).
     if let Some(r) = crate::mcp_control::dispatch_mcp(
         name,
         args,
@@ -1720,7 +1720,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         "channel_publish" => {
             // Publish the device URL outside of the mobile. It's not
             // destructive, but it DOES expose a public URL: that is why it requires
-            // `confirm: true` (misma politica que el resto de tools).
+            // `confirm: true` (same policy as the rest of the tools).
             if !b("confirm") {
                 json!({ "content": [{ "type": "text", "text": "channel_publish requires confirm=true (it publishes the device URL to a public paste)" }] })
             } else {
@@ -1964,7 +1964,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             json!({ "content": [{ "type": "text", "text": v.to_string() }] })
         }
         // v19 — Mobile brightness: politics shim on
-        // `screen_brightness_mode` (manual ⇒ el sensor de luz ambiente deja de
+        // `screen_brightness_mode` (manual ⇒ ambient light sensor stops
         // send), brightness at maximum by default and respect for the buttons
         // of the system.  Each writing is checked against the applied gloss.
         "brillo" => {
@@ -2120,7 +2120,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             });
             let packages = sa("packages");
             // `create`, `restore` y `upload` escriben o publican: exigen
-            // `confirm: true` (misma politica que el resto de tools).
+            // `confirm: true` (same policy as the rest of the tools).
             let needs_confirm = matches!(action.as_str(), "create" | "restore" | "upload");
             if needs_confirm && !b("confirm") {
                 json!({ "content": [{ "type": "text", "text": format!("phone_backup {action} requires confirm=true") }], "isError": true })
@@ -2259,7 +2259,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                                     sd
                                 }
                             };
-                            // El `?` no vale aquí (esta función devuelve
+                            // The `?` is not valid here (this function returns
                             // `Option`): la subida va en una clausura que
                             // sí devuelve `Result`.
                             (|| -> Result<Value, String> {
@@ -3456,7 +3456,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                         // dispatch de `session/update` no estaba cableado.
                         // Here it is: the canonical notification is built,
                         // goes into the HISTORY of the session (which
-                        // devuelve `session/load`) y se devuelve la línea
+                        // returns `session/load`) and the line is returned
                         // NDJSON ready for cable.
                         "update" => {
                             let texto = s("texto");
@@ -3564,8 +3564,8 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 .get("borrar_local")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
-            // MEASURED 2026-11-27: los brazos del `match` devolvian `Value`
-            // (no `Result`), asi que el `?` no aplicaba => E0277.  Ahora cada
+            // MEASURED 2026-11-27: `match` arms returned `Value`
+            // (not `Result`), so the `?` did not apply => E0277.  Now every
             // brazo es una closure que SI devuelve `Result<Value, String>`.
             let cid_de = || -> Result<String, String> {
                 crate::drive_tube::resolver_carpeta(
@@ -3702,7 +3702,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 "move" => {
                     // The REAL engine of the Drive organization (previously
                     // toward a loose script in Python: two implementations
-                    // para lo mismo y, medido, el PATCH sin `Content-Type`
+                    // for the same and, measured, the PATCH without `Content-Type`
                     // returned 200 WITHOUT moving anything).
                     //   path = elemento (ruta VFS o id);  to = carpeta destino.
                     let destino = s("to");
@@ -3847,7 +3847,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             "status" => crate::alerts::status(),
             "prune" => json!({ "ok": true, "removed": crate::alerts::prune() }),
             // MEASURED (2026-12-03): el canal de entrega solo se podia
-            // configurar con una env del servicio => la UI decia
+            // configure with a service env => the UI said
             // "Configured no" y no habia forma de arreglarlo desde ahi.
             "channel" => match crate::alerts::set_channel(&s("url")) {
                 Ok(v) => json!({ "ok": true, "channel": v }),
@@ -4451,7 +4451,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 // Antigravity MCP Bridge: generates the config and, with
                 // confirm=true, it **merges** it into the real file (merge +
                 // backup + rename atómico, idempotente).  Conserva las claves
-                // raíz que ya había (`providers`) y las cabeceras reales.
+                // root that already existed (`providers`) and the actual headers.
                 "bridge" => {
                     let path = if s("path").is_empty() {
                         "/data/user/0/com.agy/files/.gemini/config/mcp_config.json".to_string()
@@ -4681,7 +4681,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             crate::store_manager::handle_action(&action, args, &dir)
         }
         // v16 (Antigravity assimilation): the tools of the modules
-        // asimilación se enrutan AQUÍ también, para que `agent_coding`
+        // assimilation are routed HERE too, so that `agent_coding`
         // (que usa `megadaemon_tool` -> `mcp_ext::dispatch`) llegue a ellas
         // with the same parity as the MCP and the CLI.
         "antigravity_model" => {

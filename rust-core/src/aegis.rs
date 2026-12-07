@@ -2,7 +2,7 @@
 //!
 //! Swift Backup encrypts your backups with **AEGIS-256** (constant measurements in the
 //! app instalada: `AEGIS-256`, `Aegis256`, `SBA1-AEGIS256-key-check-v1`), así
-//! que sin esto no se puede leer un `.dat` de Swift Backup.
+//! that without this you cannot read a `.dat` from Swift Backup.
 //!
 //! Implementación **exacta** de la RFC 10032 (AEGIS-256):
 //! * Estado de 768 bits: seis bloques de 128 bits `{S0..S5}`.
@@ -79,7 +79,7 @@ impl Aegis256 {
     }
 
     /// Constructs a state from given blocks (to validate the
-    /// `Update` con el vector de la RFC).
+    /// `Update` with the RFC vector).
     pub fn with_state(state: [[u8; 16]; 6]) -> Aegis256 {
         Aegis256 { s: state }
     }

@@ -10,7 +10,7 @@
 //!
 //! REGLAS
 //! ------
-//! * El cliente ADB es el de `crate::adb_client` (ya existía y es correcto:
+//! * The ADB client is the one from `crate::adb_client` (it already existed and is correct:
 //!   magic = `comando ^ 0xFFFFFFFF`, CRC JAMCRC con init 0 y SIN xor final).
 //!   **No** se reimplementa el protocolo.
 //! * Everything you talk about on your mobile phone or on the web goes for a **trait**

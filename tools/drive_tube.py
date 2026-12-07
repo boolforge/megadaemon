@@ -94,8 +94,8 @@ def main() -> int:
                 info = d.subir(args.ruta, args.parent, args.nombre)
             print(json.dumps(info))
             if args.borrar_local:
-                # `info["sha256"]` es el hash del CONTENIDO subido; el local se
-                # compara con el mismo criterio (el tar, si es carpeta).
+                # `info["sha256"]` is the hash of the uploaded CONTENT; the place is
+                # compares with the same criteria (the tar, if it is a folder).
                 if es_dir:
                     import tarfile
                     tmp = os.path.join("/tmp", "_tubo_verifica.tar.gz")

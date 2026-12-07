@@ -88,7 +88,7 @@ def curl_rango(url: str, token: str, ini: int, fin: int, destino: int) -> None:
         "-w", "%{http_code}",
         url,
     ]
-    # -o /proc/self/fd/N no funciona con curl (abre el fichero de verdad).
+    # -o /proc/self/fd/N does not work with curl (opens the actual file).
     # Usamos un fichero temporal en /tmp y lo movemos a stdout.
     tmp = f"/tmp/.drive-rango-{os.getpid()}-{ini}"
     cmd[cmd.index("-o") + 1] = tmp
@@ -185,7 +185,7 @@ def main() -> int:
     tok = token_drive()
     gh = token_github() if args.url else None
 
-    # ¿ya existe y verifica?
+    # Does it already exist and verify?
     q = f"'{args.carpeta}' in parents and name='{args.nombre}' and trashed=false"
     for f in api_json(
         "https://www.googleapis.com/drive/v3/files?q="

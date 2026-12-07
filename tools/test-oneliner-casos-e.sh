@@ -19,12 +19,12 @@
 # They verify that the detection is correct: the canonical is seen, the copy is not.
 #
 # NO network or root: the restorer loads in LIBRARY MODE
-# (MD_LIB_ONLY=1 => sólo define funciones, no ejecuta las fases) contra el
+# (MD_LIB_ONLY=1 => only defines functions, does not execute the phases) against the
 # `/proc` falso (MD_PROC).  Los PID son de mentira y NUNCA se matan (aquí no
 # se llama a `matar_rol` ni a `dejar_un_supervisor`: eso mata de verdad).
 # =============================================================================
 
-# Monta un argv falso de /proc/<pid>/cmdline (NUL-separado, como el real).
+# Mount a fake argv from /proc/<pid>/cmdline (NUL-separated, like the real one).
 argv_falso() {
   local pid="$1"; shift
   local dir="$L/proc-falso/$pid"
@@ -197,7 +197,7 @@ caso_e_04_el_verificador_lista_los_procesos_del_stack() {
   fi
 }
 
-# --- E5) el fichero de PID es "<pid> <starttime>": el PID es el 1er campo ---
+# --- E5) the PID file is "<pid> <starttime>": the PID is the 1st field ---
 # MEASURED (2026-11-28, mobile): the verifier read ALL the digits of the
 # fichero => pegaba "32365" + "853985" = "32365853985" y decia "pid MUERTO"
 # (mentira: el supervisor vivo era el 32365).
@@ -262,7 +262,7 @@ caso_e_06_el_restaurador_no_instala_en_silencio() {
     mal "descarga rota: NO se marca FALLO_INSTALAR"
   fi
 
-  # (b) descarga OK pero lo que baja NO es el one-liner => hay que verlo.
+  # (b) download OK but what downloads is NOT the one-liner => you have to see it.
   descargar() { head -c 2000 /dev/zero | tr '\0' 'X'; return 0; }
   FALLO_INSTALAR=0
   fase_instalar > "$D/b.salida" 2>&1
@@ -406,7 +406,7 @@ caso_g_03_el_script_unico_no_dice_cero_mb() {
 #!/bin/sh
 echo "Filesystem 1K-blocks Used Available Use% Mounted on"
 # The noise IN FRONT and BEHIND: the df DATA line is the one with 6
-# campos, el campo 5 con "%" y el 6 una ruta => el ruido no puede hacer de
+# fields, field 5 with "%" and 6 a route => the noise cannot make
 # ella.  OJO: heredoc SIN comillas => los $ hay que escaparlos.
 echo "shell history functions 0 0 0"
 echo "/dev/block/dm-5 100000 20000 80000 25% $VP"

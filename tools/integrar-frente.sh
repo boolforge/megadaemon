@@ -8,17 +8,17 @@
 #   2. regenerar `rust-core/src/mobile/mod.rs` y `rust-core/src/pc/mod.rs`
 # with the modules there are (SINGLE SOURCE: no one declares them by hand);
 #   3. declarar `pub mod movil;` / `pub mod pc;` en `rust-core/src/lib.rs`
-#      (gate `declared_modules.rs`: un módulo sin declarar rompe el CI);
+# (gate `declared_modules.rs`: an undeclared module breaks the CI);
 # 4. FORCE the gates: syntax + YAML + the nativization gate.
 #
 # What it does NOT do (and it is from the root, by hand): semantic rewiring
-# (`stack.rs`, `supervisor.rs`, `bundle.rs`, el CLI) y el borrado de los
+# (`stack.rs`, `supervisor.rs`, `bundle.rs`, the CLI) and deleting the
 # scripts de shell ya sustituidos.
 #
 # Uso:
 #   bash tools/integrar-frente.sh <rama-o-sha> "<mensaje del commit>"
 #
-# Con `--sin-commit` deja los cambios en el árbol (para revisarlos).
+# With `--sin-commit` leave the changes in the tree (for review).
 
 set -u
 

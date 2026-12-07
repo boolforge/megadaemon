@@ -34,9 +34,9 @@ def main() -> int:
     os.makedirs(os.path.dirname(out), exist_ok=True)
 
     # 1) symtab cruda: "<addr> <size> <tipo> <nombre>"
-    #    Si ya existe un volcado de `nm` (MD_NM_TSV), se reutiliza: releer el
-    #    `.debug` de 1 GB por NFS cuesta minutos (medido: nm se queda al 0,2 % de
-    #    CPU leyendo del NFS tras 6 min).
+    # If a dump of `nm` (MD_NM_TSV) already exists, it is reused: reread the
+    # 1 GB `.debug` over NFS costs minutes (measured: nm is at 0.2% of
+    # CPU reading from NFS after 6 min).
     nm_tsv = os.environ.get("MD_NM_TSV", "")
     if nm_tsv and os.path.exists(nm_tsv):
         proc = open(nm_tsv, encoding="utf-8", errors="replace")
@@ -57,8 +57,8 @@ def main() -> int:
     out_fh = open(out, "w", encoding="utf-8")
     out_fh.write("addr\tbytes\ttipo\tcrate\tnombre_legible\tnombre_mangled\n")
 
-    # El demangler debe ser STREAMING (linea a linea, con flush). MEASURED:
-    # con un binario que lee todo el stdin (read_to_string) esto se bloquea en
+    # The demangler must be STREAMING (line by line, with flush). MEASURED:
+    # with a binary that reads the entire stdin (read_to_string) this crashes on
     # deadlock; con el binario streaming (tools/compilar-demangle-rust.sh) el
     # ida y vuelta linea a linea funciona.
     for linea in (proc.stdout if hasattr(proc, 'stdout') else proc):

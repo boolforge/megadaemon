@@ -12,7 +12,7 @@
 //! * `curl`/`isahc` son bindings de libcurl: obligan a compilar o
 //! package libcurl **for Android** ⇒ not valid in a static binary.
 //! * `hyper` es de nivel bajo: habría que reescribir TLS/redirects.
-//! * `ureq` es blocking, con TLS puro (rustls+ring, ya en el crate),
+//! * `ureq` is blocking, with pure TLS (rustls+ring, already in the crate),
 //! without system dependencies ⇒ **compiles and works the same in the
 //! mobile and on the PC**, and the binary does not drag anything external.
 //!
@@ -21,7 +21,7 @@
 //! * check for **size and SHA-256**;
 //! * **parallel** downloads (N workers) for lists of URLs;
 //! * subida por POST/PUT con `Content-Length` real;
-//! * `HEAD`/`probe` para saber el tamaño y el tipo antes de descargar;
+//! * `HEAD`/`probe` to know the size and type before downloading;
 //! * progress bar by bytes (for agent: percentage and ETA).
 
 use serde::{Deserialize, Serialize};
@@ -34,7 +34,7 @@ use std::time::{Duration, Instant};
 /// Opciones de una transferencia.
 #[derive(Debug, Clone)]
 pub struct Opciones {
-    /// Destino (fichero).  `None` = sólo a memoria.
+    /// Destination (file).  `None` = memory only.
     pub destino: Option<PathBuf>,
     /// Cabeceras extra (nombre, valor).
     pub cabeceras: Vec<(String, String)>,
@@ -89,7 +89,7 @@ pub struct Resultado {
     pub cabeceras: Vec<(String, String)>,
 }
 
-/// Nombre de fichero sugerido a partir de la URL (con el crate `url`).
+/// Suggested file name from the URL (with the crate `url`).
 pub fn nombre_de_url(url: &str) -> String {
     if let Ok(u) = url::Url::parse(url) {
         let n = u
@@ -177,7 +177,7 @@ pub fn head(url: &str, opts: &Opciones) -> Result<Cabeza, String> {
 /// Hashea los primeros `n` bytes de `path`.
 ///
 /// Used on **resume** downloads: the prefix that was already on the
-/// `.part` forma parte del fichero final, así que el sha-256 tiene que
+/// `.part` is part of the final file, so sha-256 has to
 /// cover it (otherwise, the sha is only the one in the tail and can never coincide
 /// with that of the complete file).
 fn hashear_prefijo(
@@ -204,7 +204,7 @@ fn hashear_prefijo(
 
 /// Descarga una URL a fichero (o a memoria si `destino` es `None`).
 ///
-/// Con `resume = true` y un `.part` ya existente, pide `Range: bytes=N-` ⇒
+/// With `resume = true` and an already existing `.part`, ask for `Range: bytes=N-` ⇒
 /// **what has already been downloaded is not lost** if the connection is cut.
 ///
 /// The final destination **only appears** when the download has finished AND (if
@@ -222,15 +222,15 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
     // MEASURED (2026-11-23, quality audit): before the "resume" measured
     //    el tamaño del DESTINO FINAL (`d`), pero la descarga se escribía en
     //    el `.part` ⇒ dos bugs:
-    //      a) una descarga cortada dejaba el `.part` a medias y el destino
+    // a) a cut download left the `.part` halfway and the destination
     //         final no existía => `d.exists()` era falso => NO se pedía
-    //         Range => el `.part` se truncaba y se repetía toda la descarga
+    // Range => the `.part` was truncated and the entire download was repeated
     // from scratch (the documented "resume" did not exist);
     // b) if the final destination DID exist (a previous complete download)
     //         y el `.part` no, se pedía `Range: bytes=<len(destino)>` y la
     //         cola se guardaba en un `.part` VACÍO => luego se renombraba
-    //         encima del destino bueno => fichero corrupto.
-    //    Ahora el tamaño se mide sobre el `.part` (lo único reanudable) y el
+    // above good destination => corrupt file.
+    // Now the size is measured on the `.part` (the only resumable thing) and the
     // Final destination is not touched until the content is verified.
     let parte: Option<PathBuf> = opts.destino.as_ref().map(|d| {
         let mut p = d.clone();
@@ -355,11 +355,11 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
                 .map_err(|e| format!("abrir {}: {e}", destino_parcial.display()))?;
             let mut buf = vec![0u8; 64 * 1024];
             // The SAME decompressor as in the memory branch: if the server
-            // contesta con `Content-Encoding: br`, el fichero guardado tiene
+            // responds with `Content-Encoding: br`, the saved file has
             // It has to be the CONTENT, not the compressed bytes.
             //
             // MEASURED (2026-11-23, quality audit): the file branch
-            // NO descomprimía (la de memoria sí) => el mismo URL guardado en
+            // It did NOT decompress (the memory one did) => the same URL saved in
             // disco y pedido en memoria daba dos contenidos distintos, y el
             // sha-256 was calculated on the compressed bytes (that is, of the
             // file that is not the one the user creates).

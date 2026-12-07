@@ -40,7 +40,7 @@ import regenerar  # noqa: E402  (el modulo que hay que probar)
 # fixtures
 # ---------------------------------------------------------------------------
 
-#: 5 funciones reales del export del pclntab de liblanguage_server.so.
+# : 5 real liblanguage_server.so pclntab export functions.
 TSV_EJEMPLO = """0x4d06cb8\tinternal_abi.__RegArgs_.Dump\tgo: internal/abi.(*RegArgs).Dump | third_party/go/gc/src/internal/abi/abi.go:47
 0x4d06ea8\tinternal_abi.__RegArgs_.IntRegArgAddr\tgo: internal/abi.(*RegArgs).IntRegArgAddr | third_party/go/gc/src/internal/abi/abi.go:74
 0x4d06f38\tinternal_abi.__IntArgRegBitmap_.Set\tgo: internal/abi.(*IntArgRegBitmap).Set | third_party/go/gc/src/internal/abi/abi.go:90
@@ -48,7 +48,7 @@ TSV_EJEMPLO = """0x4d06cb8\tinternal_abi.__RegArgs_.Dump\tgo: internal/abi.(*Reg
 0x100\tmain.main\tgo: main.main | main.go:12
 """
 
-#: Los mismos 5 simbolos, pero con las firmas que emite Ghidra.
+# : The same 5 symbols, but with the signatures issued by Ghidra.
 INDICE_EJEMPLO = """addr\tname\tfile\tline\tbytes\tok\terr
 4d16cb8\tinternal_abi.__RegArgs_.Dump\tthird_party/go/gc/src/internal/abi/abi.go\t47\t88\t1\t
 4d16ea8\tinternal_abi.__RegArgs_.IntRegArgAddr\tthird_party/go/gc/src/internal/abi/abi.go\t74\t60\t1\t
@@ -139,7 +139,7 @@ def ejecutar(base: Path, out: Path, tsv: Path = None, indice: str = "ruta") -> i
 
 
 # ---------------------------------------------------------------------------
-# parser Go propio (usado cuando NO hay toolchain de Go en el PATH)
+# Own Go parser (used when there is NO Go toolchain in the PATH)
 # ---------------------------------------------------------------------------
 
 _TOKENES = re.compile(
@@ -268,8 +268,8 @@ class ParserGo:
                         profundidad -= 1
                 info["funciones"].append(nombre)
             elif txt in ("var", "const", "type"):
-                # declaracion simple: se come hasta la siguiente declaracion
-                # de nivel superior (o el fin del fichero).
+                # simple statement: it eats until the next statement
+                # top level (or the end of the file).
                 self._next()
                 while self._peek()[1] not in ("func", "var", "const", "type", None):
                     self._next()
@@ -411,7 +411,7 @@ class TestHerramienta(unittest.TestCase):
 
     # ---------------- agrupado por paquete ----------------
     def test_agrupa_por_paquete(self):
-        # 5 funciones -> 3 paquetes: el directorio del fichero original.
+        # 5 functions -> 3 packages: the directory of the original file.
         self.assertTrue((self.out / "codigo/third_party/go/gc/src/internal/abi/README.md").is_file())
         self.assertTrue((self.out / "codigo/third_party/jetski/language_server/README.md").is_file())
         self.assertTrue((self.out / "codigo/README.md").is_file())
@@ -495,7 +495,7 @@ class TestHerramienta(unittest.TestCase):
         srv = (
             self.out / "gomodulo/third_party/jetski/language_server/server.go"
         ).read_text(encoding="utf-8")
-        # este fichero NO lo usa => no debe llevar el import
+        # This file does NOT use it => it should not have the import
         self.assertNotIn("unsafe.Pointer", srv)
         self.assertNotIn('import "unsafe"', srv)
 
@@ -530,7 +530,7 @@ class TestHerramienta(unittest.TestCase):
                 "",
                 "gofmt -l dice que estos ficheros no estan formateados:\n%s" % proc.stdout,
             )
-            # Y el modulo debe compilar y pasar vet.
+            # And the module must compile and pass vet.
             proc = subprocess.run(
                 [tc["go"], "build", "./..."],
                 cwd=str(self.out / "gomodulo"),
@@ -548,7 +548,7 @@ class TestHerramienta(unittest.TestCase):
             )
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         else:
-            # Sin toolchain: parser propio.  El test lo dice explicitamente.
+            # Without toolchain: own parser.  The test says it explicitly.
             sys.stderr.write(
                 "\n[AVISO] NO hay toolchain de Go en el PATH: se valida el modulo "
                 "con el parser propio de este test (valida_go).\n"
@@ -593,7 +593,7 @@ class TestHerramienta(unittest.TestCase):
         self.assertIn("NO-DECOMPIADAS.tsv", resumen)
 
     def test_las_funciones_sin_pseudocodigo_se_reportan(self):
-        # main.main no esta en el indice de Ghidra de la fixture.
+        # main.main is not in the Ghidra index of the fixture.
         no_decomp = (self.out / "NO-DECOMPIADAS.tsv").read_text(encoding="utf-8")
         self.assertIn("main.main", no_decomp)
         resumen = (self.out / "RESUMEN.md").read_text(encoding="utf-8")
@@ -656,7 +656,7 @@ class TestIndiceDelPseudocodigo(unittest.TestCase):
         self.assertIn("third_party/jetski/language_server/server.go", por_ruta)
 
     def test_el_resumen_cuenta_las_cabeceras_que_no_coinciden(self):
-        # se falsea la cabecera de un fichero: el resumen debe contarlo
+        # The header of a file is falsified: the summary must tell it
         base2 = escribir_fixture(self.tmp / "base2")
         c = base2 / "pseudo/third_party/go/gc/src/internal/abi/abi.c"
         c.write_text(
@@ -729,7 +729,7 @@ class TestLayoutR2Ghidra(unittest.TestCase):
             "/* firma Ghidra   : void internal_abi.__RegArgs_.Dump(int64_t *param_1,ulong param_2) */",
             c,
         )
-        # las demas funciones del fichero no tienen .c propio: siguen stubs
+        # the other functions in the file do not have their own .c: they are still stubs
         self.assertIn("SIN PSEUDOCODIGO", c)
 
     def test_la_firma_traduce_los_tipos_c99(self):

@@ -133,8 +133,8 @@ def find_file(name: str, parent: str, token: str) -> str | None:
     files = data.get("files", [])
     if not files:
         return None
-    # Si hay copias (subidas anteriores), se queda la primera y se borran
-    # las demás: la carpeta no se llena de duplicados.
+    # If there are copies (previous uploads), the first one stays and they are deleted
+    # the others: the folder is not filled with duplicates.
     for sobrante in files[1:]:
         try:
             req = urllib.request.Request(
@@ -158,12 +158,12 @@ def upload(path: str, name: str, mime: str, parent: str, token: str, attempts: i
         "parents": [parent],
         "mimeType": mime,
         # OJO: `md5Checksum` NO es escribible en el insert de Drive
-        # (403 fieldNotWritable). Se omite y se verifica con el que devuelve.
+        # (403 fieldNotWritable). It is ignored and checked against the one it returns.
     }
     # Si ya existe un fichero con ese nombre, se BORRA y se sube el nuevo:
     # el PATCH de Drive con la API v3 da 403 (no admite tocar 'parents' en
     # la misma petición), y lo que importa es que quede UNA copia por
-    # nombre (medido: la carpeta tenía 28 ficheros por duplicar las subidas).
+    # name (measured: the folder had 28 files due to duplicate uploads).
     existente = find_file(name, parent, token)
     if existente:
         try:

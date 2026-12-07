@@ -32,11 +32,11 @@ QUÉ COMPRUEBA
 CÓMO SE USA
 -----------
 ```bash
-# 1) el daemon de pruebas (estado aislado, puerto 3999)
+# 1) the test daemon (isolated state, port 3999)
 MEGADAEMON_STATE_DIR=/tmp/mdstate \
   ./target/release/megadaemon-core cockpit 3999 &
 
-# 2) la UI que se valida es la de DISCO (si no, la embebida en el binario)
+# 2) the UI that is validated is the one from DISCO (if not, the one embedded in the binary)
 mkdir -p /tmp/mdstate/web
 cp web/cockpit_v2.html web/webui_v2.css /tmp/mdstate/web/
 
@@ -74,7 +74,7 @@ def leer_api_key(state_dir: str) -> str:
         texto = p.read_text(encoding="utf-8", errors="replace").strip()
         if not texto:
             continue
-        # La primera línea no vacía es la key (las demás son de otros agentes).
+        # The first non-empty line is the key (the rest are from other agents).
         for linea in texto.splitlines():
             linea = linea.strip()
             if linea and not linea.startswith("#"):
@@ -111,7 +111,7 @@ def main() -> int:
         print(f"[ui] abriendo {url}")
         pagina.goto(url, wait_until="domcontentloaded", timeout=args.timeout * 1000)
 
-        # ── 1) Autenticación: el daemon pide la API key (401) ───────────────
+        # ── 1) Authentication: the daemon requests the API key (401) ───────────────
         pagina.wait_for_timeout(1200)
         if pagina.locator("#modal.is-open").count():
             if not key:
@@ -137,7 +137,7 @@ def main() -> int:
         if repetidos:
             errores.append(f"ids duplicados en el DOM: {repetidos}")
 
-        # ── 4) todo data-goto apunta a una vista que existe ──────────────────
+        # ── 4) every data-goto points to a view that exists ──────────────────
         destinos = pagina.eval_on_selector_all(
             "[data-goto]", "els => els.map(e => e.getAttribute('data-goto'))"
         )
@@ -168,7 +168,7 @@ def main() -> int:
             errores.append(f"vistas inalcanzables (no están en la sub-navegación): {sin_pulgar}")
         pagina.screenshot(path=str(out / "02-subnav.png"))
 
-        # ── 7) la vista Móvil se pinta con datos reales ──────────────────────
+        # ── 7) Mobile view is painted with real data ──────────────────────
         pagina.click("#tab-seccion-movil")
         pagina.wait_for_timeout(2500)
         try:
@@ -187,7 +187,7 @@ def main() -> int:
         if not gh_txt.strip():
             errores.append(f"la vista Móvil no pintó el token de GitHub: {gh_txt[:120]!r}")
         # El selector de `redirect_uri` (MEASURED 2026-12-01: Google exige que
-        # coincida EXACTAMENTE ⇒ tiene que haber más de uno).
+        # match EXACTLY ⇒ there must be more than one).
         opciones = pagina.eval_on_selector_all(
             "#drive-redirect option", "els => els.map(e => e.value)"
         )
@@ -198,12 +198,12 @@ def main() -> int:
         pagina.screenshot(path=str(out / "03-movil-movil.png"), full_page=True)
 
         # ── 8) LAS VISTAS NUEVAS: API, Config y Logs ─────────────────────────
-        # MEASURED (2026-12-02): el explorador de la API, el editor gráfico de
-        # la configuración y la descarga del log son la respuesta a las quejas
-        # del jefe ("88 rutas v1 huérfanas y ¿por qué dos APIs?", "el editor
+        # MEASURED (2026-12-02): API explorer, graphical editor
+        # configuration and log download are the answer to complaints
+        # from the boss ("88 orphaned v1 routes and why two APIs?", "the editor
         # sólo expone 5 claves y no hay export", "THE LOG VIEWER SUCKS").
         # Aquí se comprueba que PINTA y que FUNCIONA (no sólo que el botón
-        # existe): con el navegador delante, no con la vista cerrada.
+        # exists): with the browser in front, not with the view closed.
         # MEASURED (2026-12-02): the sub-navigation only shows the views
         # of the ACTIVE section (that is the design: the bar is not a list
         # of twenty destinations).  The API view lives in the "Status"
@@ -225,7 +225,7 @@ def main() -> int:
             errores.append(f"el filtro de la API no filtra ({filtradas} de {filas} filas)")
         pagina.fill("#api-buscar", "")
         pagina.wait_for_timeout(400)
-        # Llamar a una ruta GET tiene que devolver algo (y sin errores de JS).
+        # Calling a GET route has to return something (and no JS errors).
         pagina.eval_on_selector_all(
             "#api-tabla tbody tr",
             "els => { const bs = els.map(e => e.querySelector('button[data-api-call]'))"
@@ -256,10 +256,10 @@ def main() -> int:
             errores.append("el visor de logs no tiene el botón de descarga")
         pagina.screenshot(path=str(out / "07-logs.png"), full_page=True)
 
-        # -- 8b) La vista Agent: la cola de trabajos y el digest --------------
-        # MEASURED (2026-12-03): el agente lee y conserva las conversaciones
-        # y acepta trabajos por API.  Aqui se comprueba que la UI los pinta
-        # contra el DAEMON REAL (no contra un mock).
+        # -- 8b) The Agent view: the job queue and the digest --------------
+        # MEASURED (2026-12-03): Agent reads and preserves conversations
+        # and accepts jobs via API.  Here we check that the UI paints them
+        # against the REAL DAEMON (not against a mock).
         pagina.click("#tab-seccion-agente")
         pagina.wait_for_timeout(1200)
         pagina.click("#tab-chat")

@@ -7,12 +7,12 @@
 //! | `ugurboz/openchef` | `crates/openchef-api/src/quota.rs` | `PoolQuota` / `QuotaResult` / `ProbeStatus` |
 //! | `ugurboz/openchef` | `crates/openchef-quota/src/health.rs` | `Health` / `health_of` |
 //!
-//! La atribucion esta en `docs/PORTES-TANDA6-LICENCIAS.md`.
+//! The attribution is in `docs/PORTES-TANDA6-LICENCIAS.md`.
 //!
 //! # THAT IS TRANSPLANT (the idea, not the file)
 //!
 //! 1. The health of a pool is CALCULATED from its usage windows, it is not declared:
-//!    verde por debajo del 60 %, amarillo hasta el 85 %, rojo hasta el 99 % y
+//! green below 60%, yellow up to 85%, red up to 99% and
 //!    agotado a partir del 99 %.
 //! 2. An OLD piece of information degrades health one level (never beyond red): a pool
 //! without recent reading it is not a green pool.
@@ -28,7 +28,7 @@
 //!
 //! * `time::OffsetDateTime` -> epoch en segundos (`i64`): el daemon no depende
 //!   del crate `time`.
-//! * Los tipos `State` / `Health` del crate `openchef-quota` -> tipos propios y
+//! * The `State` / `Health` types from the `openchef-quota` crate -> own types and
 //! self-contained (this module does not depend on any other module of the daemon,
 //!   para poder compilarse y probarse solo).
 //! * La puerta de entrada es `rust-core/src/quota_guard.rs`: ese modulo es
@@ -66,7 +66,7 @@ pub enum Origen {
 }
 
 impl Origen {
-    /// El nivel tal y como se muestra y se guarda: `L1`, `L2` o `L3`.
+    /// The level as displayed and saved: `L1`, `L2` or `L3`.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -202,11 +202,11 @@ impl CuotaPool {
 /// The status of a probe.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EstadoSonda {
-    /// El nombre de la sonda (`claude`, `chatgpt`, ...).
+    /// The name of the probe (`claude`, `chatgpt`, ...).
     pub name: String,
     /// The pool that observes.
     pub pool: String,
-    /// Por que no puede correr, o por que fallo su ultima vez; `None` cuando
+    /// Because he can't run, or because he failed his last time; `None` when
     /// esta bien.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub problem: Option<String>,

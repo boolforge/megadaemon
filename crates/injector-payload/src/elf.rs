@@ -7,7 +7,7 @@
 // ! live process is to **patch the GOT slot** of each module it imports
 //! el símbolo.
 //!
-//! Para eso hace falta leer la tabla de relocaciones (`RELA`) y la tabla de
+//! For this it is necessary to read the relocation table (`RELA`) and the
 // ! dynamic symbols of each loaded library.  Here it is done with a reader
 // ! own: the payload cannot depend on the daemon crate (it is huge) nor
 //! de `goblin` (pesado para una lib que se inyecta en una app).
@@ -19,7 +19,7 @@
 //! * `Elf64_Sym` = 24 bytes: `st_name`(4) `st_info`(1) `st_other`(1)
 //!   `st_shndx`(2) `st_value`(8) `st_size`(8).
 //! * `Elf64_Rela` = 24 bytes: `r_offset`(8) `r_info`(8) `r_addend`(8).
-//!   El índice del símbolo es `r_info >> 32` y el tipo `r_info & 0xffffffff`.
+//! The index of the symbol is `r_info >> 32` and the type `r_info & 0xffffffff`.
 
 /// Una relocación de una tabla `RELA`.
 #[derive(Debug, Clone)]

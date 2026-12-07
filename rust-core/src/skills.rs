@@ -21,10 +21,10 @@
 //! you can run on a **subagent** (fork) to avoid putting your text in the
 //! main context.  In MegaDaemon that is what a skill allows
 //! huge without the context spilling over.
-//! * **`files` + la línea "Base directory for this skill: <dir>"**: el cuerpo
+//! * **`files` + the line "Base directory for this skill: <dir>"**: the body
 //! of the skill does not have the reference files inside; is told to
 //! agent WHERE they are and reads them when you need them.
-//! * **Sin dependencias**: el `frontmatter` se parsea aquí (subconjunto
+//! * **No dependencies**: the `frontmatter` is parsed here (subset
 //!   YAML: `clave: valor`, `clave: [a, b]`, `clave: "texto"`, `#` de
 //! comment) because the crate does not depend on a YAML parser and a
 //! broken skill has to give a readable error, not a panic.
@@ -51,7 +51,7 @@ pub enum Contexto {
 }
 
 impl Contexto {
-    /// Convierte el valor del frontmatter (`inline`/`fork`).
+    /// Converts the frontmatter value (`inline`/`fork`).
     pub fn de(s: &str) -> Option<Self> {
         match s.trim().to_ascii_lowercase().as_str() {
             "inline" => Some(Contexto::Inline),
@@ -68,7 +68,7 @@ pub struct Skill {
     pub nombre: String,
     /// When to apply the skill (the agent reads it to decide).
     pub descripcion: String,
-    /// Herramientas que la skill puede usar (`allowed-tools`).
+    /// Tools that the skill can use (`allowed-tools`).
     pub herramientas: Vec<String>,
     /// Modelo sugerido (`model`).
     pub modelo: Option<String>,
@@ -76,7 +76,7 @@ pub struct Skill {
     pub contexto: Contexto,
     /// Pista de argumentos (`argument-hint`).
     pub pista_argumentos: Option<String>,
-    /// `disable-model-invocation`: el modelo NO puede invocarla sola.
+    /// `disable-model-invocation`: The model CANNOT invoke itself.
     pub solo_usuario: bool,
     /// `license`.
     pub licencia: Option<String>,
@@ -266,7 +266,7 @@ pub fn cargar_fichero(ruta: &Path) -> Result<Skill, ErrorSkill> {
     })
 }
 
-/// Carga todas las skills de un directorio (cada subcarpeta con `SKILL.md`).
+/// Load all skills from a directory (each subfolder with `SKILL.md`).
 ///
 /// Devuelve `(skills, errores)`: una skill rota **no** rompe el resto.
 pub fn cargar_directorio(dir: &Path) -> (Vec<Skill>, Vec<ErrorSkill>) {

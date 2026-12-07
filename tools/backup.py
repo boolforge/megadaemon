@@ -17,7 +17,7 @@ USO
 ----
     python3 backup.py --dest NOMBRE_CARPETA [--root DIR] [RUTAS...]
     python3 backup.py --dest NOMBRE_CARPETA --manifest-manifest   # re-sube
-    python3 backup.py --dest NOMBRE_CARPETA --verify              # sólo verifica
+    python3 backup.py --dest NOMBRE_CARPETA --verify              # just check
 
 Si no se dan RUTAS, se respaldan los artefactos por defecto de un workspace
 Antigravity (docs/, recon/, reference/, tools/, versions/).
@@ -132,7 +132,7 @@ def dedup(parent):
 # contienten trafico de pruebas local.
 EXCLUDE_PARTS = ("runtime/qemu/sysroot",)
 
-# sufijos cuyo contenido se verifica por hash descargando el remoto
+# suffixes whose content is verified by hash by downloading the remote
 TEXT_SUFFIXES = (".md", ".json", ".py", ".sh", ".c", ".txt", ".rs", ".go", ".jsonl",
                  ".tsv", ".csv", ".mjs", ".yaml", ".yml", ".toml", ".pbtxt", ".proto")
 
@@ -247,7 +247,7 @@ def main() -> int:
         for p in targets:
             n = names[p]
             if a.sync and n in remotos:
-                # comparar por hash antes de resubir: solo los binarios se
+                # compare by hash before reuploading: only binaries are
                 # comparan por tamano (los grandes no se descargan)
                 good, _why = verify_remote(remotos[n], manifest[n]["sha256"],
                                           manifest[n]["size"])
@@ -261,7 +261,7 @@ def main() -> int:
                 print("  ERROR %-46s %s" % (n, e))
                 fail += 1
         print("subidos=%d fallidos=%d" % (ok, fail))
-        # El índice se sube al final: describe lo que hay en la carpeta.
+        # The index is uploaded at the end: it describes what is in the folder.
         idx = root / a.index_name
         lines = ["# Backup — %s" % a.dest, "",
                  "- Fecha: %s" % time.strftime("%Y-%m-%d %H:%M:%S"),

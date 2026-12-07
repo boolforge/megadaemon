@@ -7,12 +7,12 @@
 //! ofuscación de flujo de control.
 //!
 //! Todo en Rust puro: **sin Java, sin `dex2jar`, sin binario externo**.  Se
-//! reutilizan los crates que ya estaban en `Cargo.toml`:
+//! reuse the crates that were already in `Cargo.toml`:
 //!
 //! | Crate | Uso aquí |
 //! |---|---|
 //! | `serde` / `serde_json` | Tipos serializables + mapa de desofuscación en JSON |
-//! | `zip` | Lectura de las entradas `classes*.dex` dentro del APK |
+//! | `zip` | Reading `classes*.dex` entries within the APK |
 //! | `flate2` | Inflado de reserva (raw deflate) para APKs que `zip` rechaza |
 //! | `sha2` | Huella SHA-256 del DEX (integridad + Identification) |
 //!
@@ -27,10 +27,10 @@
 //! |---|---|
 //! | `DexFile::parse(bytes)` | Parsea un DEX completo en memoria |
 //! | `decompile_class(dex, idx)` | Pseudo-Java de UNA clase |
-//! | `decompile_all(dex)` | Pseudo-Java de todas las clases |
+//! | `decompile_all(dex)` | Pseudo-Java of all classes |
 //! | `disassemble_method(dex, class_idx, method_idx)` | Dalvik legible de un método |
 //! | `analyze_obfuscation(dex)` | Informe de desofuscación (tipado) |
-//! | `obfuscation_map(dex)` | El mismo informe en JSON, con hipótesis |
+//! | `obfuscation_map(dex)` | The same report in JSON, with hypotheses |
 //! | `decompile_apk(path)` | Extrae `classes*.dex` de un APK y decompila todo |
 //! | `dex_strings(dex)` | Tabla de strings del DEX |
 
@@ -195,15 +195,15 @@ fn read_u16(bytes: &[u8], off: usize) -> Result<u16, String> {
     // NOTE: the DEX format is **little-endian** in ALL of its 16 fields
     // bits (the u32 were already read well).  Read them big-endian byte-swapeaba:
     //   - los indices de `field_ids`/`method_ids` (class_idx, type_idx,
-    //     proto_idx) => cada metodo se atribuia a la clase equivocada;
+    // proto_idx) => each method was attributed to the wrong class;
     //   - las entradas de `type_list` (parametros e interfaces);
-    //   - los `registers_size`/`ins_size`/`outs_size`/`tries_size` del
+    // - the `registers_size`/`ins_size`/`outs_size`/`tries_size` of the
     //     `code_item` y los `insn_count`/`handler_off` del `try_item`;
     // - and the instruction units: with the opcode in the LOW byte
     // (as ART requires), the code unit must be in little-endian
     //     o el desensamblado es basura.
-    // MEASURED: en un DEX real, el 92,2 % de los metodos termina en
-    // `return*` con el opcode en el byte bajo, frente al 0,0 % en el alto.
+    // MEASURED: On a real DEX, 92.2% of methods end in
+    // `return*` with the opcode in the low byte, versus 0.0% in the high.
     let lo = read_u8(bytes, off)? as u16;
     let hi = read_u8(bytes, off + 1)? as u16;
     Ok(lo | (hi << 8))
@@ -218,7 +218,7 @@ fn read_u32(bytes: &[u8], off: usize) -> Result<u32, String> {
     Ok(b0 | (b1 << 8) | (b2 << 16) | (b3 << 24))
 }
 
-/// Escribe un `u32` little-endian (sólo para los tests y el constructor de DEX).
+/// Write a little-endian `u32` (only for tests and the DEX constructor).
 fn write_u32(buf: &mut [u8], off: usize, value: u32) {
     buf[off] = (value & 0xff) as u8;
     buf[off + 1] = ((value >> 8) & 0xff) as u8;
@@ -234,7 +234,7 @@ fn write_u16(buf: &mut [u8], off: usize, value: u16) {
 
 /// Decodifica un `uleb128` (unsigned little-endian base 128) desde `pos`.
 ///
-/// Devuelve el valor y avanza `pos` hasta el siguiente byte.
+/// Returns the value and advances `pos` to the next byte.
 fn read_uleb128(bytes: &[u8], pos: &mut usize) -> Result<u32, String> {
     let mut result: u32 = 0;
     let mut shift = 0u32;
@@ -290,7 +290,7 @@ fn adler32(bytes: &[u8]) -> u32 {
 }
 
 /// Pure SHA-1 (the signature of the DEX header). Implemented by hand because the crate
-/// `sha2` sólo trae SHA-256 y no se pueden añadir dependencias nuevas.
+/// `sha2` only brings SHA-256 and no new dependencies can be added.
 fn sha1(bytes: &[u8]) -> [u8; 20] {
     let mut h: [u32; 5] = [
         0x6745_2301,
@@ -353,7 +353,7 @@ fn sha1(bytes: &[u8]) -> [u8; 20] {
 /// Convierte bytes en hexadecimal minúsculas.
 /// Decodes MUTF-8 (the "modified UTF-8" used by DEX strings).
 ///
-/// Diferencias con UTF-8: el NUL se codifica como `C0 80` y los pares de
+/// Differences from UTF-8: the NUL is encoded as `C0 80` and the pairs of
 /// surrogates van en CESU-8 (dos secuencias de 3 bytes).
 fn decode_mutf8(bytes: &[u8]) -> String {
     let mut cps: Vec<u32> = Vec::with_capacity(bytes.len());
@@ -541,7 +541,7 @@ pub struct DexCatch {
     pub catch_all_addr: u32,
 }
 
-/// El `debug_info_item`: nombres de parámetros y variables locales.
+/// The `debug_info_item`: names of parameters and local variables.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct DexDebugInfo {
     /// Initial line number.
@@ -583,7 +583,7 @@ pub struct DexMapItem {
     pub offset: u32,
 }
 
-/// Una clase (`class_def_item`) con todo su contenido ya resuelto.
+/// A class (`class_def_item`) with all its content already resolved.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct DexClassDef {
     /// Índice de la clase en `type_ids`.
@@ -637,13 +637,13 @@ pub struct DexFile {
     pub version: String,
     /// Checksum Adler-32 del header.
     pub checksum: u32,
-    /// `true` si el Adler-32 del fichero coincide con el del header.
+    /// `true` if the Adler-32 of the file matches that of the header.
     pub checksum_valid: bool,
     /// Firma SHA-1 del DEX (hex).
     pub signature: String,
-    /// `true` si la firma SHA-1 del fichero coincide con la del header.
+    /// `true` if the SHA-1 signature of the file matches that of the header.
     pub signature_valid: bool,
-    /// Huella SHA-256 del DEX (hex) — calculada con el crate `sha2`.
+    /// DEX SHA-256 footprint (hex) — calculated with the `sha2` crate.
     pub sha256: String,
     /// Declared file size.
     pub file_size: u32,
@@ -651,7 +651,7 @@ pub struct DexFile {
     pub endian_tag: u32,
     /// Header size.
     pub header_size: u32,
-    /// Tamaño de la sección `link`.
+    /// Size of the `link` section.
     pub link_size: u32,
     /// Offset de la sección `link`.
     pub link_off: u32,
@@ -1013,7 +1013,7 @@ impl DexFile {
         })
     }
 
-    /// Devuelve el descriptor del tipo en `idx` (o un marcador si no existe).
+    /// Returns the type descriptor in `idx` (or a marker if it does not exist).
     pub fn type_descriptor(&self, idx: u32) -> String {
         self.types
             .get(idx as usize)
@@ -1029,7 +1029,7 @@ impl DexFile {
             .unwrap_or_else(|| format!("<string#{}>", idx))
     }
 
-    /// Devuelve la firma de un método tal y como la escribe `javap`.
+    /// Returns the signature of a method as written by `javap`.
     pub fn method_signature(&self, method_idx: u32) -> String {
         match self.methods.get(method_idx as usize) {
             Some(m) => format!("{}.{}{}", m.class_name, m.name, m.proto),
@@ -1066,7 +1066,7 @@ fn parse_string_data(bytes: &[u8], off: usize) -> Result<String, String> {
     Ok(text)
 }
 
-/// Parsea un `class_data_item` y rellena los campos y métodos de la clase.
+/// Parse a `class_data_item` and fill in the fields and methods of the class.
 fn parse_class_data(
     bytes: &[u8],
     off: usize,
@@ -1347,7 +1347,7 @@ fn read_encoded_value(bytes: &[u8], pos: &mut usize) -> Result<String, String> {
 
     // **ACTUAL PAYLOAD WIDTH (measured on 2026-11-21 on Swift DEXs
     // Backup, with 0 unknown types and the last blob right on the limit
-    // de la seccion):** el payload **NO** tiene ancho fijo por tipo => vale
+    // of the section):** the payload **NOT** has a fixed width per type => ok
     // `value_arg + 1` bytes.  El tipo dice COMO interpretar; `value_arg` dice
     // CUANTOS bytes hay.
     //   * un INT se codifica `0x64` => value_arg=3 => 4 bytes de payload;
@@ -1540,7 +1540,7 @@ fn parse_annotation_set(
     let mut out = Vec::with_capacity(size.min(max_entries_capacity()));
     // `annotation_off_item`: en los DEX reales (R8, p.ej. Swift Backup) son
     // **u32 ABSOLUTE** (not relative uleb128 as the format text says):
-    // medido en classes2.dex => los valores caen justo en la seccion
+    // measured in classes2.dex => the values ​​fall right in the section
     // `annotation_item` del `map_list`.  Se leen absolutos.
     for i in 0..size.min(max_map_entries()) {
         let item_off = read_u32(bytes, off + 4 + i * 4)? as usize;
@@ -2773,12 +2773,12 @@ pub fn dex_strings(dex: &DexFile) -> Vec<String> {
 /// Un string sospechoso de estar cifrado.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct EncryptedString {
-    /// Clase donde se encontró la referencia (o `<string-pool>`).
+    /// Class where the reference (or `<string-pool>`) was found.
     pub class_name: String,
     /// Method where the reference was found.
     pub method_name: String,
     /// LITERAL text as it appears in the constant pool (the evidence
-    /// original). Antes el mapa perdía este dato: `evidence` es una
+    /// original). Before the map lost this data: `evidence` is a
     /// descripción, no el string.
     pub original: String,
     /// Tipo de cifrado sospechado (`base64`, `xor`, `byte-array`…).
@@ -3311,7 +3311,7 @@ fn find_control_flow_obfuscation(dex: &DexFile) -> Vec<String> {
     out
 }
 
-/// Extrae el destino de un salto del texto de operandos (`:0abc`).
+/// Extracts the destination of a jump from the operand text (`:0abc`).
 fn parse_branch_target(operands: &str) -> Option<u32> {
     let idx = operands.rfind(':')?;
     let tail = &operands[idx + 1..];
@@ -3451,7 +3451,7 @@ fn dex_entry_order(name: &str) -> (String, u32) {
     (file.clone(), num)
 }
 
-/// Lee las entradas DEX con el crate `zip`.
+/// Read DEX entries with the `zip` crate.
 fn read_dex_entries_with_zip(raw: &[u8]) -> Vec<(String, Vec<u8>)> {
     let mut out = Vec::new();
     let mut archive = match zip::ZipArchive::new(Cursor::new(raw.to_vec())) {
@@ -3530,7 +3530,7 @@ fn read_dex_entries_raw(raw: &[u8]) -> Vec<(String, Vec<u8>)> {
     out
 }
 
-/// Busca la siguiente cabecera ZIP (local o central) a partir de `from`.
+/// Look for the next ZIP header (local or central) starting with `from`.
 fn find_next_zip_boundary(raw: &[u8], from: usize) -> Option<usize> {
     let mut i = from;
     while i + 4 <= raw.len() {
@@ -3559,11 +3559,11 @@ fn inflate_raw(chunk: &[u8]) -> Vec<u8> {
 /// Load a DEX to analyze it.
 ///
 /// Acepta dos formas:
-///   * un fichero `.dex` suelto → se lee tal cual;
+/// * a loose `.dex` file → is read as is;
 ///   * un APK → se extrae el primer `classes*.dex` (si hay varios, se
 /// returns the largest one, which is the main one in practice).
 ///
-/// Es la entrada que usa la tool MCP `dex_decompile`.
+/// It is the input used by the MCP tool `dex_decompile`.
 pub fn load_dex(path: &str) -> Result<DexFile, String> {
     let p = std::path::Path::new(path);
     if !p.exists() {
@@ -3598,7 +3598,7 @@ pub fn load_dex(path: &str) -> Result<DexFile, String> {
 
 /// Decompiles a complete APK: extracts its DEX and returns the pseudo-Java.
 ///
-/// Devuelve el pseudo-Java de todas las clases de todos los `classes*.dex`
+/// Returns the pseudo-Java of all classes from all `classes*.dex`
 /// of the APK, with a header per DEX (version, SHA-256, number of classes).
 pub fn decompile_apk(path: &str) -> Result<String, String> {
     let entries = apk_dex_entries(path)?;
@@ -3659,7 +3659,7 @@ pub fn parse_dex(bytes: &[u8]) -> Result<DexFile, String> {
 // Findings NDJSON — contrato común del enjambre (esquema v1.2)
 // ========================================================================= //
 //
-// Un "hallazgo" es una línea de `findings.ndjson`. El esquema lo fijó el bus
+// A "find" is a line from `findings.ndjson`. The scheme was set by the bus
 // coordination (v1.2, 19 fields) so that ALL agents speak the
 // mismo idioma:
 //
@@ -3673,7 +3673,7 @@ pub fn parse_dex(bytes: &[u8]) -> Result<DexFile, String> {
 //   * `method` = cómo se obtuvo (stat|readlink|grep_props|proc_read|
 //                package_manager|signature_check|runtime_probe|dex_pool_scan|
 //                manifest_parse|static_scan)
-// La clase y el método JAVA del hallazgo viajan en `java_class`/`java_method`.
+// The find JAVA class and method travel in `java_class`/`java_method`.
 // ========================================================================= //
 
 /// Un hallazgo del formato común `findings.ndjson` (esquema v1.2).
@@ -4577,7 +4577,7 @@ pub fn findings_ndjson_file(path: &str) -> Result<String, String> {
 /// * `EINVAL` (22) **NO significa "no existe"**: significa "reconocido pero
 /// invalid argument" (numbers 1, 6, 7 and 8 respond EINVAL with buffer).
 /// Confusing EINVAL with ENOTTY made it seem like there were only 4 codes.
-/// * El driver **despacha por `nr`**: el mismo nr con `size` distinto
+/// * The driver **dispatches by `nr`**: the same nr with a different `size`
 ///   responde igual.
 pub const VS4L_IOCTLS: &[(&str, u32, u8, u16, &str)] = &[
     (
@@ -4993,7 +4993,7 @@ mod tests {
             (self.strings.len() - 1) as u32
         }
 
-        /// Añade un tipo (descriptor) y devuelve su índice en `type_ids`.
+        /// Adds a type (descriptor) and returns its index in `type_ids`.
         fn add_type(&mut self, descriptor: &str) -> u16 {
             let idx = self.string(descriptor);
             self.types.push(idx);
@@ -5013,13 +5013,13 @@ mod tests {
             (self.protos.len() - 1) as u16
         }
 
-        /// Añade un método y devuelve su índice en `method_ids`.
+        /// Adds a method and returns its index in `method_ids`.
         fn add_method(&mut self, class: u16, proto: u16, name: u32) -> u16 {
             self.methods.push((class, proto, name));
             (self.methods.len() - 1) as u16
         }
 
-        /// Añade un campo y devuelve su índice en `field_ids`.
+        /// Adds a field and returns its index in `field_ids`.
         fn add_field(&mut self, class: u16, ty: u16, name: u32) -> u16 {
             self.fields.push((class, ty, name));
             (self.fields.len() - 1) as u16
@@ -5381,7 +5381,7 @@ mod tests {
                     // The payload starts at a 4-byte aligned offset.
                     insns: vec![
                         0x0026, 0x0008, 0x0000, // fill-array-data v0, +8
-                        0x0028, 0x0002, // goto +2 (x3, codigo basura): salta a la siguiente
+                        0x0028, 0x0002, // goto +2 (x3, garbage code): skip to the next
                         0x0028, 0x0002, 0x0028, 0x0002, 0x000e, // return-void
                         0x0000, 0x0000, // nops de relleno (alineacion)
                         0x0300, 0x0001, 0x0004, 0x0000, // payload: ident, width=1, size=4
@@ -5482,7 +5482,7 @@ mod tests {
         );
         assert!(joined.contains("return-void"));
 
-        // La segunda clase tiene `<init>` (método 2) con un solo return-void.
+        // The second class has `<init>` (method 2) with a single return-void.
         let lines2 = disassemble_method(&dex, 1, 2);
         assert_eq!(lines2.len(), 1);
         assert!(lines2[0].contains("return-void"));

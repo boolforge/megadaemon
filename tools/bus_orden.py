@@ -19,7 +19,7 @@ pero `trycloudflare.com` no resuelve => no hay MCP ni HTTP).
 Uso:
     tools/bus_orden.py --tool root_exec --command 'id' --esperar 700
     tools/bus_orden.py --tool system_overview --esperar 700
-    tools/bus_orden.py --leer            # sólo lee las respuestas
+    tools/bus_orden.py --leer            # just read the answers
 
 Notas:
   * La carta va SIN firma: el core sólo verifica la firma si la carta trae
@@ -50,7 +50,7 @@ CREDS = os.environ.get(
 # Carpeta PRIVADA de Drive donde vive el tablón (`resonance.rs`).
 CARPETA_BACKUP = "15FRlRwDQdAicoZcfKFOTzeWqJQMjXIC0"
 SUBCARPETA = "tablon-resiliencia"
-# Nombre del emisor. NO puede coincidir con el nodo del móvil ("samsung"),
+# Issuer name. CANNOT match the mobile node ("samsung"),
 # porque el móvil se salta los ficheros `cartas-<su nodo>-*`.
 EMISOR = os.environ.get("MEGADAEMON_EMISOR", "agente-c")
 TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -248,7 +248,7 @@ def main() -> int:
         time.sleep(30)
         try:
             cartas = cartas_remotas(tok, carpeta, a.scan)
-        except Exception as e:  # el Drive puede fallar un rato: se reintenta
+        except Exception as e:  # The Drive may fail for a while: try again
             print(f"(drive: {e})", file=sys.stderr)
             continue
         for c in cartas:

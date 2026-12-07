@@ -4,7 +4,7 @@
 #
 # WHY THIS BANK EXISTS
 # ------------------------
-# El instalador real (`deploy/megadaemon-oneliner.sh`) NO se puede probar en
+# The actual installer (`deploy/megadaemon-oneliner.sh`) CANNOT be tested on
 # the real mobile: each real execution takes minutes, consumes data and, when
 # fails, leaves the phone halfway.  But the installer is THE GATEWAY
 # from the user (a line pasted in Termux) ⇒ your mistake is a mistake
@@ -13,8 +13,8 @@
 #
 # CÓMO ESTE BANCO ES DIFERENTE (v2, 2026-11-27)
 # ---------------------------------------------
-# La v1 (10 escenarios) era un guiso: un único laboratorio, el `curl` de
-# mentira en el PATH, y `grep` sobre el fuente del instalador para "probar"
+# v1 (10 scenarios) was a stew: a single laboratory, the `curl` of
+# lie in the PATH, and `grep` on the installer source to "test"
 # things that can only be tested by running it.  That lets real bugs through.
 #
 # La v2:
@@ -108,7 +108,7 @@ omitir(){ printf '  OMIT  %s\n' "$*"; printf '%s\n' "$*" >> "$L/omites.txt"; }
 # SUPERVISORS/WATCHDOGS/CLOUDFLARED/KEEPERS = cuántos viven de cada clase
 # SIN_MDOCTOR 1 = the bundle DOES NOT include the forensic core
 # R_BROKEN 1 = the CHAIN ​​execution mechanism is BROKEN (as in
-#            movil): `r` falla siempre => el instalador tiene que instalar
+# mobile): `r` always fails => the installer has to install
 # the same by DIRECT route.
 # ROMPER_SH   1 = el `sh -c` esta ROTO (como en el movil el 2026-11-29).
 # ROMPER_SH_FORMA 1 = el `sh -c` solo soporta la forma "orden && cat" (la de
@@ -118,9 +118,9 @@ knobs_reset() {
   NET=ok; BUNDLE=ok; SHA=ok; DL=curl; SIN_SHA256SUM=0; PREFIX_0700=0
   TUNEL=ok; HEALTH=ok; ESPACIO_MB=999999; SIN_CURL=0; SIN_MDOCTOR=0
   # R_ROTO / BREAKE_SH: break the CHAIN ​​execution mechanism (MEASURED
-  # 2026-11-29/30 en el movil: ni `sh -c` ni `eval` funcionaban ahi, pero la
+  # 2026-11-29/30 on mobile: neither `sh -c` nor `eval` worked there, but the
   # orden DIRECTA si => el instalador tiene que funcionar por la directa).
-  #   R_ROTO=1     => `r` falla siempre (MD_R_ROTO=1 en el instalador)
+  # R_ROTO=1 => `r` always fails (MD_R_ROTO=1 in the installer)
   #   ROMPER_SH=1  => el `sh -c` del PATH esta roto (un `sh` de mentira)
   R_ROTO=0; ROMPER_SH=0; ROMPER_SH_FORMA=0; ROMPER_SU_FORMA=0
   # TERMUX=1 simula el movil (Termux): /data/data/com.termux y uname -o.
@@ -131,8 +131,8 @@ knobs_reset() {
   RELOJ_VIRTUAL=0
   # /proc SYNTHETIC: the start of the process (starttime) and the exe.  Without this
   # The check "the binary in service is the new one" depends on a
-  # proceso REAL => no es igual entre runners (MEASURED 2026-11-27: en el CI
-  # el `sleep` del runner es el binario MULTICALL de coreutils y el
+  # REAL process => is not the same between runners (MEASURED 2026-11-27: in the CI
+  # the `sleep` of the runner is the MULTICALL binary from coreutils and the
   # scenario failed; locally it happened).  With this, DETERMINIST.
   MD_STARTTIME=100
   MD_EXE=""
@@ -147,11 +147,11 @@ knobs_reset() {
 # PREPARAR EL LABORATORIO
 # =============================================================================
 # All there is here is the "fake world" of mobile:
-#   $L   raíz del laboratorio (nueva en cada escenario)
+# $L lab root (new in each scenario)
 #   $PRE prefijo del daemon        $ST  directorio de estado
 #   $SB  fakes (curl, wget, cloudflared, el daemon)   $TBR caja de herramientas
 #   $SVC service.d de Magisk        $HOME home falso    $TMPDIR temporal falso
-#   $LOG registro de invocaciones de los fakes        $OUT salida del instalador
+# $LOG fake invocation log $OUT installer output
 preparar_lab() {
   local real_grep real_sha real_cat
   real_grep="$(command -v grep || true)"
@@ -204,11 +204,11 @@ case "\$1" in
     esac ;;
   channel)    echo '{"ok":true,"quick":"https://falso.trycloudflare.com"}'; exit 0 ;;
   diagnostico)
-    # MEASURED (2026-11-28): el fake devolvia solo "ok":true => las
+    # MEASURED (2026-11-28): the fake returned only "ok": true => the
     # installer checks that read the actual JSON (monitors,
     # ports, stack) ALWAYS came out "without data" and the bank did not
     # exercised  Now return the REAL FORM (diagnosis.rs: collect()).
-    # ⚠️ Sin backticks y sin $( ): este heredoc NO va entre comillas => aqui
+    # ⚠️ Without backticks and without $( ): this heredoc is NOT enclosed in quotes => here
     # A backtick would be a command substitution and the bank would execute it.
     _nsup=0
     if [ -f "\$LAB_PROC/99-megadaemon.sh.pids" ]; then
@@ -335,7 +335,7 @@ case "\$url" in
     esac
     if [ "\$head" = "1" ]; then emitir 200; exit 0; fi
     # bundle-failure: the release EXISTS (the HEAD is fine) but the download of the
-    # tarball falla => se prueban los reintentos de descarga.
+    # tarball fails => download retries are tried.
     if [ "\$NET" = "falla-bundle" ]; then fallar 7 000; fi
     cp "\$LAB/bundle/mdo.tar.gz" "\$out" 2>/dev/null || fallar 7 000
     exit 0 ;;
@@ -449,7 +449,7 @@ EOF
   # --- the toolbox: PATH restricted (like the Android shell) --
   mkdir -p "$TBR"
   local t
-  # ⚠️ MEASURED (2026-11-27): `df` y `kill` NO se enlazan aquí a propósito: los
+  # ⚠️ MEASURED (2026-11-27): `df` and `kill` are NOT linked here on purpose: the
   # fakes de abajo se escriben en $TBR y, si ahí hubiera un symlink al
   # binario del SISTEMA, el `cat >` lo pisaría (pasó: el `df` del sandbox
   # was replaced by the false one and the entire system lied).
@@ -465,7 +465,7 @@ EOF
   [ "$SIN_CURL" = "1" ] && rm -f "$TBR/curl"
   if [ "$DL" = "ninguno" ]; then
     # Neither in the box nor in the fakes directory: the installer looks for the
-    # downloader con `command -v` sobre el PATH, así que tiene que faltar
+    # downloader with `command -v` on the PATH, so it has to be missing
     # really (if not, the "no curl or wget" warning never appears).
     rm -f "$TBR/curl" "$TBR/wget" "$SB/curl" "$SB/wget"
   fi
@@ -545,16 +545,16 @@ for a in "\$@"; do
 done
 for p in \$pids; do
   # MEASURED (2026-11-28): the ORDER of the deaths is what fixes the
-  # instalador (el inverso al de arranque) => el banco lo registra.
+  # installer (the opposite of boot) => the bank registers it.
   [ -n "\${MD_KILLS:-}" ] && echo "kill \$p" >> "\$MD_KILLS"
   for f in "\$LAB_PROC"/*.pids; do
     [ -f "\$f" ] || continue
-    # MEASURED (2026-11-28): con "grep -v ... && mv", si el PID matado era la
+    # MEASURED (2026-11-28): with "grep -v ... && mv", if the PID killed was the
     # ULTIMA linea, "grep -v" no imprime nada y sale con codigo 1 => el "&&"
-    # cortocircuitaba y el fichero NO se movia => el PID "sobrevivia" y el
+    # shorted and the file did NOT move => the PID "survived" and the
     # diagnosis had 2 daemons with 1 alive.  A real kill removes the
     # proceso SIEMPRE => aqui se mueve el fichero siempre.
-    # ⚠️ Sin backticks: este heredoc NO va entre comillas => un backtick
+    # ⚠️ No backticks: this heredoc is NOT enclosed in quotes => a backtick
     # It would be a command substitution (and the bank would execute it).
     grep -v "^\$p\$" "\$f" > "\$f.tmp" 2>/dev/null
     mv -f "\$f.tmp" "\$f" 2>/dev/null
@@ -612,8 +612,8 @@ EOF
 for a in "\$@"; do
   case "\$a" in
     /proc/*/stat)
-      # El starttime es el campo 22 de /proc/<pid>/stat; tras quitar
-      # "pid (comm) " es la posicion 20 => van 19 palabras delante.
+      # The starttime is field 22 of /proc/<pid>/stat; after removing
+      # "pid (comm) " is position 20 => there are 19 words in front.
       printf '9999 (megadaemon-core) S 1 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %s 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n' "\${MD_STARTTIME:-100}"
       exit 0 ;;
     /proc/[0-9]*/cmdline)
@@ -767,8 +767,8 @@ EOF
   # simula tambien.
   fijar_pids 97-megadaemon-keeper.sh $(seq 424642 $((424642 + KEEPERS - 1)) 2>/dev/null)
   [ "$KEEPERS" -gt 0 ] || rm -f "$LAB_PROC/97-megadaemon-keeper.sh.pids"
-  # Y el cloudflared: hasta ahora solo habia el marcador (`ps`), no una lista
-  # de PIDs => la limpieza de duplicados del cloudflared no se podia
+  # And the cloudflared: until now there was only the marker (`ps`), not a list
+  # of PIDs => cloudflared duplicate cleaning could not be done
   # examinar en el banco.
   fijar_pids cloudflared $(seq 424542 $((424542 + CLOUDFLARED - 1)) 2>/dev/null)
   [ "$CLOUDFLARED" -gt 0 ] || rm -f "$LAB_PROC/cloudflared.pids"
@@ -793,10 +793,10 @@ EOF
 
   # --- el `su` de mentira: escalada REAL (setuid) y BAJADA de privilegios ---
   # MEASURED (2026-11-27): la v1 del banco usaba un `su` que SIEMPRE hacía
-  # setuid(0) => el instalador acababa corriendo como root y el escenario
+  # setuid(0) => the installer ended up running as root and the scenario
   # "normal user with prefix 0700" didn't prove anything.  This one does TWO
-  # cosas: `su -c CMD` sube a root (como el Magisk) y `su <user> -c CMD`
-  # baja a ese usuario (como un `su` de verdad).
+  # things: `su -c CMD` goes up to root (like Magisk) and `su <user> -c CMD`
+  # downgrade that user (like a real `su`).
   USUARIO_DISPONIBLE=0
   if [ "$(id -u)" = "0" ] && command -v cc >/dev/null 2>&1; then
     cat > "$L/su.c" <<'EOF'
@@ -857,7 +857,7 @@ fijar_pids() {
   done
 }
 sin_pids() { rm -f "$LAB_PROC/$1.pids"; }
-# El argv de un proceso ficticio (NUL-separado, como /proc/<pid>/cmdline).
+# The argv of a dummy (NUL-separated, such as /proc/<pid>/cmdline) process.
 # The fake "cat" is used when the installer reads it.
 fijar_argv() {
   local pid="$1"; shift
@@ -901,7 +901,7 @@ correr_instalador_como_usuario() {
   chmod 700 "$PRE" "$ST" 2>/dev/null || true
   chown -R mdlab "$HOME" "$TMPDIR" "$L" 2>/dev/null || true
   # El `su` de mentira TIENE que seguir siendo de root con el bit setuid:
-  # un `chown -R` se lo quitaría y la escalada dejaría de funcionar.
+  # a `chown -R` would remove it and escalation would stop working.
   chown root:root "$L/su" 2>/dev/null || true
   chmod 4755 "$L/su" 2>/dev/null || true
   chmod 755 "$L" "$HOME" "$TMPDIR" 2>/dev/null || true
@@ -912,7 +912,7 @@ correr_instalador_como_usuario() {
 }
 
 # Run the installer as a NORMAL user and WITHOUT any escalation paths
-# (ni `su` ni `sudo` en el PATH): es lo que ve un usuario de Termux al que
+# (neither `su` nor `sudo` in the PATH): this is what a Termux user sees when
 # Magisk has not granted you root.  The installer MUST die explaining how
 # get root, instead of continuing and leaving the phone halfway.
 correr_instalador_sin_escalada() {
@@ -979,7 +979,7 @@ json_valido() {
 
 # --- write a fake in the toolbox ----------------------------
 # MEASURED (2026-11-27): escribir con `cat > "$TBR/uname"` seguía el SYMLINK al
-# binario real del sistema y lo pisaba (el `uname` del sistema pasó a decir
+# actual system binary and stepped on it (the system `uname` came to say
 # "Android" and the installer stopped detecting PCs).  This helper deletes the
 # symlink BEFORE writing: only one way to do it, for the entire bank.
 falso_en_caja() {

@@ -7,10 +7,10 @@
 //!
 //! De donde sale (puerto): `CeraCharlesCC/chatgpt-exec-mcp`, `src/session.rs`
 //! (`Session`, `SessionLease`, `TerminalDelivery`, `lease()`). Alli el
-//! `Drop` de `SessionLease` es lo que devuelve la sesion al mapa: es el patron
+//! `Drop` from `SessionLease` is what returns the session to the map: it is the pattern
 //! complete, not a manual counter that can be forgotten.
 //!
-//! Donde se usa en el daemon: `crate::task_scheduler` (una tarea en vuelo
+//! Where used in the daemon: `crate::task_scheduler` (an in-flight task
 //! bloqueada no se recoge por el barredor de ociosas) y `crate::agent_motor`.
 //!
 //! Convenciones: nada de `panic` ni de `unwrap` fuera de los tests; los

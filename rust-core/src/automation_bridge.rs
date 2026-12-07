@@ -2,18 +2,18 @@
 //!
 //! There are three automators installed on the mobile (measured on 2026-11-22):
 //! `vadimerenkov.autasker` (AutoTasker 1.2.0), `com.termux.boot` (Termux:Boot)
-//! y `com.termux` (Termux). Este módulo:
+//! and `com.termux` (Termux). This module:
 //!
 //! 1. **detects** which ones they are and what firing surface they really have;
-//! 2. **construye** el comando `am`/`am broadcast` para lanzarles algo;
+//! 2. **build** the `am`/`am broadcast` command to throw something at them;
 //! 3. **acepta** eventos desde ellos por una bandeja de entrada (`inbox/`);
 //! 4. **documents** why, with what is installed today, the bridge is marginal
-//!    (AutoTasker sólo escucha `BOOT_COMPLETED` y no tiene tareas; Termux:Boot
+//! (AutoTasker only listens for `BOOT_COMPLETED` and has no tasks; Termux:Boot
 //! does not have startup scripts) and why the rules engine itself
 //! MegaDaemon is the piece that replaces all that.
 //!
 //! Everything this module claims about installed apps is **measured**
-//! con `dumpsys package` en este dispositivo; lo que no está instalado se
+//! with `dumpsys package` on this device; what is not installed is
 //! marca como `measured: false` y hay que verificarlo al instalarlo.
 
 use serde_json::{json, Value};
@@ -565,8 +565,8 @@ mod tests {
 
     #[test]
     fn la_cotizacion_aguanta_los_espacios() {
-        // REUTILIZA `android::sh_quote`: cotiza siempre (el escape de la
-        // comilla simple ya lo cubre el test de `android.rs`).
+        // REUSE `android::sh_quote`: always quote (the escape of the
+        // single quote already covers it in the `android.rs` test).
         assert_eq!(quote("hola mundo"), "'hola mundo'");
         assert_eq!(quote("simple"), "'simple'");
         assert_eq!(quote(""), "''");

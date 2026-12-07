@@ -56,5 +56,12 @@
 # left are the lines the translator refuses to touch on purpose (the ones
 # that carry code punctuation, fences and tables) and the ones the detector
 # does not classify as Spanish.
-idioma|6861
+# MEASURED (2026-12-07, the English migration lane): this batch translated
+# the comments of `crates/`, of `tools/` and of `rust-core/src` with the
+# DETECTOR of the repo (crates/gates/src/lang.rs): 6.861 Spanish comments
+# became 2.968.  The patch touches 494 files and 3.979 lines, and the
+# code of every file is IDENTICAL (the proof is in out/files/valida_diff.py):
+# only the text of the comments moved.  The ceiling goes to the REAL value
+# measured by the gate: from here it can only go DOWN.
+idioma|2968
 britanico|0

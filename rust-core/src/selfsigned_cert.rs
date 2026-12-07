@@ -7,7 +7,7 @@
 //! Trust between two nodes is established by *pinning*: when pairing, each
 //! one side keeps the other's certificate and from that moment on demands that
 //! the certificate presented by the peer is **byte by byte** the same as
-//! quedó guardado.  Es el mismo modelo que SSH (`known_hosts`).
+//! was saved.  It is the same model as SSH (`known_hosts`).
 //!
 //! Here it is done the same, in pure Rust:
 //!
@@ -16,7 +16,7 @@
 //! which takes seconds searching for primes and makes the tests non-deterministic);
 //! * the DER is written **by hand**: no X.509 or X.509 crate is added
 //!   DER al repo;
-//! * el CN es el `deviceId` del nodo, igual que en KDE Connect.
+//! * the CN is the `deviceId` of the node, the same as in KDE Connect.
 //!
 //! # Formato
 //!
@@ -40,7 +40,7 @@
 use base64ct::Encoding;
 use sha2::{Digest, Sha256};
 
-/// Error del módulo (cadena simple: no hay `thiserror` en el repo).
+/// Module error (single string: no `thiserror` in the repo).
 pub type Result<T> = std::result::Result<T, String>;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -92,7 +92,7 @@ fn der_set(items: &[Vec<u8>]) -> Vec<u8> {
     tlv(0x31, &body)
 }
 
-/// `OBJECT IDENTIFIER` con los bytes ya codificados (ver `OID_*`).
+/// `OBJECT IDENTIFIER` with the bytes already encoded (see `OID_*`).
 fn der_oid(encoded: &[u8]) -> Vec<u8> {
     tlv(0x06, encoded)
 }

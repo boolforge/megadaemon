@@ -1,15 +1,15 @@
 //! Wiring of the VOICE (W0) and the unified catalog (W6).
 //!
-//! `agent_voice.rs` (núcleo puro del agente de voz) decide QUÉ hacer;
+//! `agent_voice.rs` (pure voice agent core) decides WHAT to do;
 //! This module connects you with the real WORLD:
 //!
-//! * **Contexto**: tareas del tablón de coordinación (`coordination.rs`) +
+//! * **Context**: coordination board tasks (`coordination.rs`) +
 //!   peers del bus (`mesh.rs`).
 //! * **Ejecutor**: las mismas tools que sirve `/api/tool/<n>`
 //!   (`mcp_ext::dispatch`), con `mesh_claim` → `TaskBoard::claim_task`,
-//!   `mesh_ask` → el buzón del bus (`webui::node_message`) y
+//! `mesh_ask` → the bus mailbox (`webui::node_message`) and
 //!   `swarm_chat` → `providers::execute_chat`.
-//! * **Difusión**: los 4 canales — journal del bus, `sync/re_*.ndjson`,
+//! * **Broadcast**: all 4 channels — bus journal, `sync/re_*.ndjson`,
 //!   tablón y `swarm_chat`.
 //! * **Unified catalog (W6)**: MODELS + AGENTS/SERVICES with fields
 //!   `id, kind, endpoint, auth_kind, health, latency, cost_estimate,
@@ -26,7 +26,7 @@
 //!   difunde son textos/ids/hashes (`redact()` limpia cualquier secreto que
 //! a model may have slipped into your answer).
 //! * Nothing invented: if it cannot be measured (latency, cost, health) it
-//!   devuelve `null` + el motivo, nunca un número de mentira.
+//! returns `null` + the reason, never a fake number.
 
 use crate::agent_voice::{
     act, now_iso, plan_next, speak_to_peer, voice_status, whoami, Action, Brain, Executor,
@@ -86,7 +86,7 @@ pub fn state_dir() -> String {
     crate::cockpit_server::state_dir()
 }
 
-/// Tablón de coordinación (el mismo fichero que `md-coord`).
+/// Coordination board (same file as `md-coord`).
 pub fn board_path() -> String {
     format!("{}/board.sqlite", state_dir())
 }
@@ -356,7 +356,7 @@ const VETOED: &[&str] = &["restart", "restart_daemon", "reboot"];
 /// allowed and the executor then responded unknown tool ⇒ the decision
 /// of the boss (everything except restart) was NOT actually implemented.  Now
 /// the list names **real tools** from the MCP registry and the executor knows
-/// llegar a cada módulo (ver DaemonExecutor::call).
+/// reach each module (see DaemonExecutor::call).
 const ALLOWED: &[&str] = &[
     // Deliberate by the voice (own branches of the executor).
     "mesh_claim",
@@ -407,7 +407,7 @@ pub fn is_vetoed(tool: &str) -> bool {
 
 /// Does the voice have permission to run this tool?
 ///
-/// AUDIT-VOICE-01 (P0): allow-list.  Todo lo que no esté en `ALLOWED` queda
+/// AUDIT-VOICE-01 (P0): allow-list.  Everything that is not in `ALLOWED` is
 /// out,Included the veto list (which becomes informational only).
 pub fn is_allowed(tool: &str) -> bool {
     let t = tool.trim().to_ascii_lowercase();
@@ -422,7 +422,7 @@ pub fn is_allowed(tool: &str) -> bool {
 /// AUDIT-VOICE-02 (P0): previous writer only looked at "mdaemon_sk_live",
 /// "seere_auth_token" y "hex de 32+".  Eso dejaba pasar los tokens de GitHub
 /// (`ghp_`, `gho_`, `github_pat_`), los de OpenAI/Anthropic (`sk-`), los de
-/// Google (`AIza`) y cualquier JWT; y además se comía los sha256, que son
+/// Google (`AIza`) and any JWT; and he also ate the sha256, which are
 /// just the swarm broadcast format ("path + sha256").
 const SECRET_PREFIXES: &[&str] = &[
     "mdaemon_sk_live",
@@ -557,7 +557,7 @@ fn at_token_boundary(chars: &[char], i: usize) -> bool {
 }
 
 /// Composes a JSON value recursively, **preserving** the hash fields
-/// (`sha256`, `hash`, `digest`...): el broadcast del enjambre los necesita.
+/// (`sha256`, `hash`, `digest`...): the swarm broadcast needs them.
 pub fn redact_value(v: &Value) -> Value {
     match v {
         Value::String(s) => Value::String(redact(s)),
@@ -607,7 +607,7 @@ pub fn despachar_tool(tool: &str, args: &Value) -> Option<Value> {
     crate::adb_tool::dispatch(tool, args)
 }
 
-/// Ejecutor real: la registry del daemon (`/api/tool/<n>`).
+/// Actual executor: the daemon registry (`/api/tool/<n>`).
 pub struct DaemonExecutor;
 
 impl Executor for DaemonExecutor {
@@ -726,13 +726,13 @@ impl Executor for DaemonExecutor {
 // Difusión (4 canales)
 // ------------------------------------------------------------------------ //
 
-/// Escribe una línea NDJSON en un fichero compartido **bajo `flock`**.
+/// Writes an NDJSON line to a shared file **under `flock`**.
 ///
 /// AUDIT-VOICE-04 (P0): The swarm contract is "under lock, not editor".
 /// With three or more nodes writing at the same time, without lock the lines are
 /// they intertwine and the NDJSON is no longer parseable.
 ///
-/// `flock` no tiene envoltorio seguro en la std, de ahí el `unsafe`
+/// `flock` does not have a safe wrapper in the std, hence the `unsafe`
 /// acotado a la llamada al sistema.
 fn append_locked(path: &str, line: &str) -> Result<(), String> {
     use std::io::Write;
@@ -742,8 +742,8 @@ fn append_locked(path: &str, line: &str) -> Result<(), String> {
         .append(true)
         .open(path)
         .map_err(|e| format!("open {}: {}", path, e))?;
-    // El lock lo pone la frontera común del crate (`crate::sys`): allí vive
-    // el único `unsafe` y el error viene tipado.
+    // The lock is set by the common border of the crate (`crate::sys`): it lives there
+    // the only one is `unsafe` and the error is typed.
     crate::sys::bloquear_exclusivo(&f).map_err(|e| {
         let causa = e
             .causa()
@@ -775,7 +775,7 @@ pub fn broadcast(lines: &[String]) -> Value {
 
     for line in lines {
         // AUDIT-VOICE-03 (P0): The line is drafted BEFORE playing all three
-        // canales compartidos.  Antes, `detail` (texto del modelo o mensaje
+        // shared channels.  Before `detail` (model text or message
         // error) traveled to the journal, to the sync and to the board without going through the
         // editor: a token in a provider response ended in the
         // estado compartido.
@@ -811,7 +811,7 @@ pub fn broadcast(lines: &[String]) -> Value {
     // Channel 4: the swarm (swarm_chat). Only if there is a budget: each
     // Call is a model (money/time) and the cell phone is just right.
     // AUDIT-VOICE-02 (P0): channels 1-3 use the worded YA line; he
-    // canal 4 (el proveedor) mandaba el texto ORIGINAL => la credencial
+    // channel 4 (the provider) sent the ORIGINAL text => the credential
     // It came out of the machine without writing.
     let spoken = lines
         .iter()
@@ -869,7 +869,7 @@ fn sanitize(id: &str) -> String {
 
 /// Catálogo unificado: MODELOS + AGENTES/SERVICIOS.
 ///
-/// **Delega en `service_bus` (W6)**: el módulo del bus de servicios es la
+/// **Delegates to `service_bus` (W6)**: the service bus module is the
 /// canonical catalog source; here it is only serialized to the schema that the UI
 /// v2 paints and that the voice consumes to choose provider.
 ///
@@ -972,7 +972,7 @@ pub fn catalog() -> Value {
     })
 }
 
-/// Elige proveedor por tarea (lo usa la voz): el `service_bus` decide con
+/// Choose provider by task (used by voice): the `service_bus` decides with
 /// su política (y fallback), no inventamos reglas duplicadas.
 pub fn pick_provider(task_hint: &str) -> Option<String> {
     let hint = task_hint.to_ascii_lowercase();
@@ -1129,8 +1129,8 @@ pub fn handle(action: &str, args: &Value) -> Value {
         "act" => {
             // AUDIT-VOICE-05 (P0): `do` es una puerta trasera a la política
             // destructive power of the daemon (everything destructive requires
-            // `confirm: true`).  Si la voz puede llamar tools sin confirmar,
-            // la política no existe.  => `do` exige confirmación explícita.
+            // `confirm: true`).  If the voice can call tools without confirming,
+            // politics does not exist.  => `do` requires explicit confirmation.
             let wants_tool = args.get("action").and_then(|v| v.as_str()) == Some("do");
             if wants_tool
                 && !args
@@ -1409,11 +1409,11 @@ mod tests {
 
     #[test]
     fn redacta_hex_largo() {
-        // El umbral documentado de `looks_like_secret` es "64 hex" (la
+        // The documented threshold of `looks_like_secret` is "64 hex" (the
         // form of the instance session token).  A 64 hex sha256
         // se preserva en JSON por NOMBRE de campo (`sha256`, `hash`,
-        // `digest`...) y no se redacta como texto libre.  Este test usa
-        // 48 hex => por debajo del umbral => NO es una credencial y no se
+        // `digest`...) and is not written as free text.  This test uses
+        // 48 hex => below threshold => is NOT a credential and is not
         // redact (if redacted, the swarm broadcast would lose
         // los hashes).
         let r = redact("hash 0123456789abcdef0123456789abcdef ok");

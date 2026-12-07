@@ -4,12 +4,12 @@
 //! ---------------
 //! MEASURED (2026-11-30, Samsung SM-G998B mobile): the mobile stack was
 //! **shell**, y el shell **for-keaba un `tr` POR CADA PID** al recorrer
-//! `/proc` (849 PIDs ⇒ ~850 forks por barrido; 4 scripts × cada 60 s). La
+//! `/proc` (849 PIDs ⇒ ~850 forks per sweep; 4 scripts × every 60 s). The
 //! cola de `tr` se acumuló (MEASURED: 2 procesos con 3 h de CPU cada uno),
-//! el `load1` llegó a **26** y **el daemon murió**: el móvil se quedó con
+//! the `load1` reached **26** and **the daemon died**: the mobile was left with
 //! "supervisor: 2 procesos" y sin daemon.
 //!
-//! Éste es el módulo que **sustituye** a los scripts de `deploy/`:
+//! This is the module that **replaces** the `deploy/` scripts:
 //!
 //! | script de `deploy/`             | módulo nativo                |
 //! |---------------------------------|------------------------------|
@@ -23,10 +23,10 @@
 //!
 //! LA REGLA DE ORO (no negociable)
 //! -------------------------------
-//! **Cero `Command::new` en los bucles de sondeo.** El barrido de procesos
+//! **Zero `Command::new` in polling loops.** The process sweep
 //! es [`crate::procs::procesos`]: **una** lectura de `/proc` y **cero**
 //! child processes. Processes are only launched to *start* something (the daemon,
-//! el `cloudflared`, el `llama-server`, el puente web), nunca para *mirar*.
+//! the `cloudflared`, the `llama-server`, the web bridge), never to *look*.
 //!
 //! OUTPUT CONTRACT (what root plugs into the CLI)
 //! -----------------------------------------------------
@@ -54,7 +54,7 @@
 // 2026-11-30): An undocumented API is an API that no one can
 // Plug in without opening the code.
 #![warn(missing_docs)]
-// El `unsafe` está CONFINADO en [`sys`]: en el resto del frente no puede
+// The `unsafe` is CONFINED in [`sys`]: in the rest of the front it cannot
 // not even a line appear.
 #![deny(unsafe_code)]
 
@@ -65,7 +65,7 @@
 // `drive_renovar`, `instalador`, `local`, `mock`, `reparar_entorno`,
 // `restaurar`, `verificar`). Esta rama declara SÓLO los seis que entrega,
 // so that it compiles and passes the gate on its own; when integrating, the list
-// `pub mod` debe ser la UNIÓN de todas, o los módulos ajenos quedan sin
+// `pub mod` must be the UNION of all of them, or foreign modules are left without
 // compilar (código muerto y ningún error visible).
 pub mod adb;
 pub mod antigravity;
@@ -73,7 +73,7 @@ pub mod drive_renovar;
 pub mod instalador;
 pub mod keeper;
 pub mod local;
-/// Sistema de mentira para los tests (sólo en `cfg(test)`).
+/// Lying system for tests (only in `cfg(test)`).
 #[cfg(test)]
 pub mod mock;
 pub mod motor_local;
@@ -124,13 +124,13 @@ pub const RUTA_KEEPER_CANONICO: &str = "/data/adb/service.d/97-megadaemon-keeper
 
 /// Mobile native runtime configuration.
 ///
-/// Todo lo que el shell leía del entorno (`MEGADAEMON_PREFIX`,
+/// Everything the shell read from the environment (`MEGADAEMON_PREFIX`,
 /// `MEGADAEMON_COCKPIT_PORT`, `MEGADAEMON_LOG`, …) vive aquí, resuelto
 /// **once** at boot.  It is clonable so you can test with a prefix
 /// temporal (los tests NO tocan `/data/adb`).
 #[derive(Debug, Clone)]
 pub struct Config {
-    /// Prefijo de la instalación (`/data/adb/megadaemon`).
+    /// Installation prefix (`/data/adb/megadaemon`).
     pub prefix: PathBuf,
     /// Puerto del cockpit.
     pub port: u16,
@@ -142,7 +142,7 @@ pub struct Config {
     pub url_file: PathBuf,
     /// File with the last daemon status line.
     pub state_file: PathBuf,
-    /// Fichero de entorno con los secretos (`megadaemon.env`).
+    /// Environment file with the secrets (`megadaemon.env`).
     pub env_file: PathBuf,
     /// Binario del daemon.
     pub bin: PathBuf,
@@ -154,7 +154,7 @@ pub struct Config {
     pub pid_keeper: PathBuf,
     /// Daemon PID file.
     pub pid_daemon: PathBuf,
-    /// Fichero de PID del `cloudflared`.
+    /// `cloudflared` PID file.
     pub pid_cloudflared: PathBuf,
     /// Cerrojo del supervisor.
     pub lock_supervisor: PathBuf,
@@ -233,7 +233,7 @@ impl Config {
             cfg.port = p;
         }
         if let Some(p) = puerto_de_entorno("MEGADAEMON_LISTEN") {
-            // `MEGADAEMON_LISTEN` es "host:puerto"; sólo se usa el puerto.
+            // `MEGADAEMON_LISTEN` is "host:port"; only the port is used.
             cfg.port = p;
         }
         if let Ok(v) = std::env::var("MEGADAEMON_LOG") {
@@ -265,11 +265,11 @@ impl Config {
         cfg
     }
 
-    /// El directorio de estado (la key, `tunnel.url`, `channel.json`…).
+    /// The state directory (the key, `tunnel.url`, `channel.json`…).
     ///
     /// MEASURED (2026-11-21): el shell exportaba `MEGADAEMON_STATE_DIR` a sus
     /// children; If it was not there, the daemon fell to the default DEL CRATE
-    /// (`/data/user/0/com.agy/files/megadaemon/state`), que en el móvil NO
+    /// (`/data/user/0/com.agy/files/megadaemon/state`), which on mobile does NOT
     /// existe ⇒ la key, `tunnel.url`, `channel.json`, `peers.json`,
     /// `audit.ndjson` y `board.sqlite` se dispersaban ⇒ 403 global.
     ///
@@ -292,7 +292,7 @@ impl Config {
 
     /// The **canonical state directory of the daemon**.
     ///
-    /// [`crate::state_dir::state_dir`] es la fuente única del estado del
+    /// [`crate::state_dir::state_dir`] is the single source of the state of the
     /// daemon (la key, `channel.json`, `peers.json`, `audit.ndjson`,
     /// `board.sqlite`); en Android es
     /// `/data/user/0/com.agy/files/megadaemon/state`.
@@ -306,11 +306,11 @@ impl Config {
         crate::state_dir::state_dir()
     }
 
-    /// El entorno que se le pasa a los hijos (daemon, `cloudflared`…).
+    /// The environment that is passed to the children (daemon, `cloudflared`...).
     ///
     /// MEASURED (2026-11-23): el supervisor es **hermano** de `98-cloudflared.sh`
     /// and from the watchdog (Magisk launches them), not their father ⇒ **they do not inherit** their
-    /// entorno ⇒ cada uno lee `megadaemon.env` por su cuenta.  Aquí el
+    /// environment ⇒ each reads `megadaemon.env` on its own.  Here the
     /// Native runtime reads the environment file **once** and distributes it:
     /// the daemon receives **all** the pairs (including the API key), and the
     /// `cloudflared` **ninguno** (el shell hacía `unset MEGADAEMON_API_KEY
@@ -347,11 +347,11 @@ impl Config {
     }
 }
 
-/// Lee un fichero `KEY=VALUE` (el `megadaemon.env`).
+/// Reads a `KEY=VALUE` file (the `megadaemon.env`).
 ///
-/// NO es un intérprete de shell: sólo se leen pares `KEY=VALUE` (con
+/// It is NOT a shell interpreter: only `KEY=VALUE` pairs are read (with
 /// comillas opcionales y `export` delante).  Es lo que el shell hacía con
-/// `. "$ENV_FILE"`, pero **sin** ejecutar nada: el fichero de entorno es
+/// `. "$ENV_FILE"`, but **without** executing anything: the environment file is
 /// datos, no código.
 ///
 /// MEASURED (2026-11-23): the environment was read in the HEADER of the supervisor, not
@@ -387,7 +387,7 @@ pub fn leer_env_file(ruta: &Path) -> Vec<(String, String)> {
     salida
 }
 
-/// Un número de entorno (o `None` si no está o no es número).
+/// An environment number (or `None` if it is not present or is not a number).
 pub fn numero_de_entorno(nombre: &str) -> Option<u64> {
     std::env::var(nombre)
         .ok()
@@ -410,9 +410,9 @@ pub fn puerto_de_entorno(nombre: &str) -> Option<u16> {
 
 /// An HTTP probe: "what code returns this URL?"
 ///
-/// MEASURED (2026-11-21): el móvil **NO tiene `curl` ni `wget`**
+/// MEASURED (2026-11-21): the mobile **DOES NOT have `curl` nor `wget`**
 /// (`toybox wget` → "Unknown command", rc=127) ⇒ el shell acababa
-/// invocando `channel-publish` o el binario del daemon **por cada sondeo**
+/// invoking `channel-publish` or the daemon binary **per poll**
 /// (one fork per probe).  Here the probe is a **library**: zero processes.
 ///
 /// El contrato es el del shell: `0` = no hubo respuesta (ni red ni DNS),
@@ -433,7 +433,7 @@ pub trait Sonda {
     }
 }
 
-/// La sonda real: HTTP en crudo sobre `TcpStream` (localhost) y el cliente
+/// The real probe: raw HTTP over `TcpStream` (localhost) and the client
 /// existing crate for public URLs (TLS).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SondaReal;
@@ -455,7 +455,7 @@ impl Sonda for SondaReal {
             };
         }
         // HTTPS (Cloudflare tunnel): the crate client knows how to do it
-        // (`channel::probe_url`), que ya distingue "el daemon respondió" de
+        // (`channel::probe_url`), which already distinguishes "the daemon responded" from
         // "no hay red".
         crate::channel::probe_url(u).0
     }
@@ -463,7 +463,7 @@ impl Sonda for SondaReal {
 
 /// A raw HTTP GET probe, without TLS and **without processes**.
 ///
-/// MEASURED: el sondeo del watchdog era `curl` (o `channel-publish`, o el
+/// MEASURED: the watchdog poll was `curl` (or `channel-publish`, or the
 /// daemon binary) ⇒ **one fork per probe**.  Here is a socket.
 pub fn sondear_http(url: &str) -> u16 {
     match http_get(url, 4096) {
@@ -588,7 +588,7 @@ pub fn desglosar_url(url: &str) -> (String, u16, String) {
 ///
 /// MEASURED (2026-11-27): Shell checking ports with
 /// `grep -qiE ":$hp [0-9a-f]{8}:[0-9a-f]{4} 0A" /proc/net/tcp{,6}` ⇒ **dos
-/// `grep` por comprobación** (y el supervisor hacía varias por vuelta).
+/// `grep` per check** (and the supervisor did several per round).
 /// Here the file is **parsed**: zero processes.
 ///
 /// El estado `0A` es `TCP_LISTEN`.
@@ -625,7 +625,7 @@ pub fn puerto_de_hex(local: &str) -> Option<u16> {
 /// The **alias** ports that the cockpit serves in the browser.
 ///
 /// MEASURED (2026-11-27): the browser (Chrome) cannot send the header
-/// `X-API-Key` ⇒ el puerto 9090 (protegido) da un 401 en el navegador.  Las
+/// `X-API-Key` ⇒ port 9090 (protected) gives a 401 in the browser.  The
 /// URLs that really work are the aliases (80/3000/3030/8090/8080).
 pub const PUERTOS_ALIAS: &[u16] = &[80, 3000, 3030, 8090, 8080];
 
@@ -651,7 +651,7 @@ pub fn puertos_alias_en_escucha() -> Vec<u16> {
 ///
 /// That's why the panic is **not** swallowed: it is written to the log and the file
 /// status (so that the diagnostic can see it) and comes out with the code
-/// **70** (`EX_SOFTWARE`), que es el que el instalador reconoce como
+/// **70** (`EX_SOFTWARE`), which is what the installer recognizes as
 /// "el runtime se cayó".
 ///
 /// Es idempotente: llamarla dos veces no rompe nada.
@@ -687,7 +687,7 @@ pub fn instalar_panic_handler(cfg: &Config) {
     }));
 }
 
-/// El código de salida del runtime cuando hace panic (`EX_SOFTWARE`).
+/// The runtime exit code when it panics (`EX_SOFTWARE`).
 pub const CODIGO_PANIC: i32 = 70;
 
 // ---------------------------------------------------------------------------
@@ -741,7 +741,7 @@ pub fn ahora() -> i64 {
 ///
 /// MEASURED: the mobile goes with the user's time zone; the shell log came out in
 /// local time ⇒ it must be maintained (the diagnosis compares it with the log
-/// del `dmesg` y con las capturas del usuario).
+/// of the `dmesg` and with the user screenshots).
 pub fn civil_desde_epoch(epoch: i64) -> (i64, u32, u32, u32, u32, u32) {
     let offset = offset_local(epoch);
     let local = epoch + offset;
@@ -774,7 +774,7 @@ pub fn civil_desde_dias(z: i64) -> (i64, u32, u32) {
 
 /// The local time zone offset (seconds).
 fn offset_local(epoch: i64) -> i64 {
-    // El `unsafe` vive en [`sys`] (la frontera): aquí no hay ni una línea
+    // The `unsafe` lives in [`sys`] (the border): there is not a single line here
     // de `libc`.
     sys::offset_local(epoch)
 }

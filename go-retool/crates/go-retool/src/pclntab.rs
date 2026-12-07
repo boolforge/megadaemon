@@ -22,7 +22,7 @@ impl Default for ParseOptions { fn default()->Self{Self{module_index:0,file_offs
 /// del ultimo '/'.  Asi `internal/abi.(*RegArgs).Dump` -> `internal/abi` y
 /// `google3/third_party/jetski/gateway/gateway.ParseAdminSettings` ->
 /// `google3/third_party/jetski/gateway/gateway`.
-/// Los nombres "planos" (`main.main`, `runtime.main`) no tienen '/' y se
+/// "Flat" names (`main.main`, `runtime.main`) do not have '/' and are
 /// devuelve `None` (no hay paquete que deducir).
 pub fn go_package(name:&str)->Option<String>{
  let slash=name.rfind('/')?;
@@ -54,8 +54,8 @@ pub fn parse_go118_plus(data:&[u8], opt:ParseOptions)->Result<Analysis>{
  //
  // MEASURED 2026-11-22 (liblanguage_server.so de Antigravity, Go 1.28 RC,
  // layout 1.20, minLC=4): the first field is NOT "reserved" as the
- // version anterior de este parser => es `textStart` (pcHeader.textStart del
- // runtime Go), que es la VA de inicio del texto.  Con el, los `entryoff`
+ // previous version of this parser => is `textStart` (pcHeader.textStart del
+ // runtime Go), which is the start VA of the text.  With him, the `entryoff`
  // of the functab are converted into absolute VAs and the symbols can now be
  // apply in Ghidra/Rizin.  Before this parser left them as offsets
  // relativos ("text_base_status: unresolved").
@@ -143,8 +143,8 @@ pub fn parse_go118_plus(data:&[u8], opt:ParseOptions)->Result<Analysis>{
    let end_va=effective_base.and_then(|b|b.checked_add(next as u64)).map(|v|format!("0x{v:x}"));
    let name_status=name_status.to_string();
    // File and line: resolved with cutab/filetab/pctab (see filetab.rs).
-   // `entry_va` es la PC de entrada de la funcion (lo que el runtime usa
-   // como `f.entry()`); si la base de texto no esta resuelta, no hay linea.
+   // `entry_va` is the function's entry PC (what the runtime uses
+   // like `f.entry()`); If the text base is not resolved, there is no line.
    let entry_va=effective_base.and_then(|b|b.checked_add(entry as u64));
    let (source_file,source_line)=match entry_va {
     Some(ev)=>{

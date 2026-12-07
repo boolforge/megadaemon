@@ -61,7 +61,7 @@ pub struct Miembro {
 ///
 /// * `prefijo/web/cockpit_v2.html` → `<prefijo>/web/cockpit_v2.html`
 /// * `servicio/99-megadaemon.sh`   → `<padre del prefijo>/service.d/99-megadaemon.sh`
-/// * `/data/x/y`                   → tal cual
+/// * `/data/x/y` → as is
 pub fn resolver_destino(destino: &str, prefijo: &str) -> PathBuf {
     if let Some(r) = destino.strip_prefix("prefijo/") {
         return Path::new(prefijo).join(r);
@@ -76,7 +76,7 @@ pub fn resolver_destino(destino: &str, prefijo: &str) -> PathBuf {
     PathBuf::from(destino)
 }
 
-/// El manifiesto del bundle (`manifest.json`).
+/// The bundle manifest (`manifest.json`).
 #[derive(Debug, Clone, Default)]
 pub struct Manifiesto {
     /// Build del binario.
@@ -190,7 +190,7 @@ impl Informe {
 
 /// **Download, verify and install the meta bundle.**
 ///
-/// La verificación es **fichero a fichero** contra el `manifest.json` del
+/// The verification is **file by file** against the `manifest.json` of the
 /// own bundle: if a single SHA does not match, NOTHING is installed (so
 /// do not leave the mobile phone halfway).
 pub fn instalar() -> Result<Informe, String> {

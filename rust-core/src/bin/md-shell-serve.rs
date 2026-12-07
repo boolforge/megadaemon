@@ -1,6 +1,6 @@
 //! F3 — servicio de **shell root persistente**.
 //!
-//! El bucle agéntico no puede abrir un `su` por llamada: en el móvil cada
+//! The agentic loop cannot open a `su` per call: on mobile each
 //! call creates 2+ processes and the machine goes to the limit (load 17.65 876
 //! processes).  This binary raises **a** live root shell and talks to it for
 //! a unix socket (0600), so loop calls cost **0

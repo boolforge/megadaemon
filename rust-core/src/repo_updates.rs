@@ -19,7 +19,7 @@
 //! ── REGLAS DE ORO (v13.4) ───────────────────────────────────────────────────
 //!
 //! * **Never panics.** All parsing is tolerant: if a
-//!     campo se ignora, si el JSON está roto se devuelve `ok:false` con el
+//! field is ignored, if the JSON is broken `ok:false` is returned with the
 //!     motivo, y una entrada sin `package` se descarta en silencio.
 //! * **Never hangs.** HTTP timeouts are short (8 s overall,
 //! 4 s of connection) and, if the network fails, the system **falls to the cache** in
@@ -43,14 +43,14 @@
 //! Play does **not** have public API: version catalog and download
 //! APKs only exist within the official app and for the user's account.
 //! There is no honest endpoint to query, so NO inventing here
-//! ninguno: el repo `play` se declara explícitamente como "requiere
+//! none: The `play` repo is explicitly declared as "requires
 //! account/external installer" and the plan never uses it as a source of
 //! actualizaciones.
 //!
 //! ── CONFIGURACIÓN ───────────────────────────────────────────────────────────
 //!
 //! The user can add their own repositories in
-//! `<state_dir>/repos.json` (mismo formato que el catálogo):
+//! `<state_dir>/repos.json` (same format as catalog):
 //!
 //! ```json
 //! [ { "id": "obtainium-casa", "name": "Obtainium (casa)",
@@ -93,9 +93,9 @@ pub const CACHE_TTL_SECS: u64 = 6 * 3600;
 /// Maximum number of apps inventoried at one time.
 pub const DEFAULT_APP_LIMIT: usize = 5000;
 
-/// Timeout de los comandos `pm`/`dumpsys` del inventario (ms).
+/// Timeout of inventory `pm`/`dumpsys` commands (ms).
 const PM_TIMEOUT_MS: u64 = 15_000;
-/// Tope de caracteres de la salida de `dumpsys` (el de un móvil con 400 apps
+/// Character limit of the output of `dumpsys` (that of a mobile with 400 apps
 /// ronda los 300 KB).
 const PM_MAX_CHARS: usize = 512 * 1024;
 
@@ -136,7 +136,7 @@ impl RepoSpec {
             "id": self.id,
             "name": self.name,
             "kind": self.kind,
-            "type": self.kind,              // alias: la UI histórica usa "type"
+            "type": self.kind,              // alias: historical UI uses "type"
             "index_url": self.index_urls.first().cloned().unwrap_or_default(),
             "index_urls": self.index_urls,
             "auth": self.auth,
@@ -236,7 +236,7 @@ fn builtin_repos() -> Vec<RepoSpec> {
     ]
 }
 
-/// Repositorios que el usuario ha añadido en `<state_dir>/repos.json`.
+/// Repositories that the user has added in `<state_dir>/repos.json`.
 ///
 /// Parseo totalmente tolerante: una entrada rota se ignora en lugar de
 /// break the daemon boot.
@@ -307,7 +307,7 @@ fn user_repos() -> Vec<RepoSpec> {
 }
 
 /// Complete catalog: the default repos + those of the user (the user
-/// puede sobrescribir uno por defecto usando su mismo `id`).
+/// you can override a default one using your same `id`).
 fn all_repos() -> Vec<RepoSpec> {
     let mut out = builtin_repos();
     for u in user_repos() {
@@ -356,7 +356,7 @@ fn first_str(v: &Value, keys: &[&str]) -> Option<String> {
     None
 }
 
-/// Primer campo numérico (entero) entre `keys`; acepta número o texto.
+/// First numeric field (integer) between `keys`; accepts number or text.
 fn first_i64(v: &Value, keys: &[&str]) -> Option<i64> {
     if !v.is_object() {
         return None;
@@ -404,7 +404,7 @@ fn epoch_ms_to_date(ms: i64) -> String {
 
 /// Días desde 1970-01-01 → fecha civil (algoritmo de Howard Hinnant).
 
-/// Base URL a partir de la URL del índice (`…/repo/index-v1.json` → `…/repo/`).
+/// Base URL from the index URL (`…/repo/index-v1.json` → `…/repo/`).
 fn base_url_from_index(index_url: &str) -> String {
     match index_url.rfind('/') {
         Some(i) => index_url[..=i].to_string(),
@@ -428,7 +428,7 @@ fn valid_sha256(raw: Option<String>) -> Option<String> {
 
 /// Normaliza UNA entrada cruda de cualquier repositorio.
 ///
-/// Devuelve `None` si no se puede saber el paquete (sin `package` no hay
+/// Returns `None` if the package cannot be known (without `package` there is no
 /// nothing to cross).  The rest of the missing fields are filled with values
 /// neutrals: there is never a fault due to one less field.
 fn normalize_entry(raw: &Value, base_url: &str) -> Option<Value> {
@@ -493,7 +493,7 @@ fn normalize_entry(raw: &Value, base_url: &str) -> Option<Value> {
 
 /// Extrae la lista de entradas crudas de un índice F-Droid (`index-v1.json`).
 ///
-/// Tolera las tres formas que se ven en la calle: `{"packages":[{…}]}`,
+/// It tolerates the three forms seen on the street: `{"packages":[{…}]}`,
 /// `{"packages":[[{…}]]}` (formato v2) y un array pelado.
 fn fdroid_entries(body: &Value) -> Vec<Value> {
     let list = body
@@ -606,14 +606,14 @@ fn read_cache(repo_id: &str) -> Option<Value> {
     serde_json::from_str::<Value>(&text).ok()
 }
 
-/// Antigüedad de la caché en segundos (`None` si no hay caché).
+/// Cache age in seconds (`None` if there is no cache).
 fn cache_age_secs(repo_id: &str) -> Option<u64> {
     let cached = read_cache(repo_id)?;
     let ts = cached.get("fetched_at").and_then(|v| v.as_u64())?;
     Some(now_secs().saturating_sub(ts))
 }
 
-/// Guarda el último plan para que `status()` pueda mostrarlo.
+/// Save the last plan so that `status()` can display it.
 fn save_last_plan(plan: &Value) {
     if let Ok(text) = serde_json::to_string(plan) {
         let _ = write_atomic(&last_plan_path(), &text);
@@ -736,9 +736,9 @@ fn inventory_json(limit: usize) -> Value {
 
 /// Apps installed in the plan's internal format.
 ///
-/// Preferencia: el inventario de `apk_inventory`.  Si ese módulo todavía no
+/// Preference: `apk_inventory` inventory.  If that module is not yet
 /// está implementado (o no devuelve apps), se cae a `dumpsys package
-/// packages`, que siempre está en un Android con root.  Si tampoco funciona
+/// packages`, which is always on a rooted Android.  If it doesn't work either
 /// (Linux PC without Android), an empty list and a warning are returned: the daemon
 /// degrada, no rompe.
 fn installed_apps() -> Vec<Value> {
@@ -860,7 +860,7 @@ fn parse_dumpsys_packages(text: &str) -> Vec<Value> {
 /// plan.  That makes it trivially testable.
 ///
 /// `installed`: apps instaladas (`package`, `version_name`, `version_code`…).
-/// `indexes`:   índices ya normalizados.  Cada elemento puede ser
+/// `indexes`: already normalized indexes.  Each element can be
 ///              `{ "source": "fdroid", "packages": [ … ] }` o directamente
 ///              una entrada normalizada (con `source` dentro).
 pub fn build_plan(installed: &[Value], indexes: &[Value]) -> Value {
@@ -899,7 +899,7 @@ pub fn build_plan(installed: &[Value], indexes: &[Value]) -> Value {
         watched += 1;
         let (entry, source) = match available.get(&pkg) {
             Some(x) => x.clone(),
-            None => continue, // la app no está en ningún repo: no hay nada que hacer
+            None => continue, // the app is not in any repo: there is nothing to do
         };
         evaluated += 1;
 
@@ -1250,7 +1250,7 @@ fn load_index(repo_id: &str) -> Result<(Vec<Value>, bool), String> {
 
 /// Update plan: cross indexes with installed apps.
 ///
-/// `sources`: `None` = todas las fuentes configuradas; `Some(vec)` = sólo
+/// `sources`: `None` = all sources configured; `Some(vec)` = only
 /// esas (las desconocidas se reportan en `errors`).
 ///
 /// Salida:
@@ -1300,7 +1300,7 @@ pub fn plan(sources: Option<Vec<String>>) -> Value {
 /// Download the APK of a package from a repository.
 ///
 /// Check the SHA-256 against the index hash.  **If it doesn't fit, delete the
-/// fichero y devuelve error**: un APK manipulado no llega nunca a `pm`.
+/// file and returns error**: a manipulated APK never reaches `pm`.
 pub fn download(package: &str, repo_id: &str, dest_dir: &str) -> Value {
     let pkg = package.trim();
     if pkg.is_empty() {
@@ -1528,7 +1528,7 @@ pub fn apply(package: &str, apk_path: &str, confirm: bool) -> Value {
         });
     }
 
-    // `-r` reemplaza la versión instalada, `-g` concede todos los permisos en
+    // `-r` replaces the installed version, `-g` grants all permissions on
     // installation time.  The route is enclosed in quotes (sh_quote) so that
     // ningún nombre de fichero pueda inyectar comandos.
     let cmd = format!(
@@ -1767,11 +1767,11 @@ fn restart_daemon() -> String {
 /// Deploys a new daemon binary to the device.
 ///
 /// Complete path, **without adb**: the file already downloaded and verified
-/// (`download()`) se copia sobre el binario en uso (guardando el anterior),
+/// (`download()`) is copied over the binary in use (saving the previous one),
 /// se reinicia el daemon y se comprueba `/health`.  Si el daemon no levanta,
 /// it is **reverted** to the previous binary and the rollback is reported.
 ///
-/// `confirm == true` es obligatorio: esto sustituye el daemon en marcha.
+/// `confirm == true` is required: this replaces the running daemon.
 pub fn deploy_binary(package: &str, src_path: &str, target_path: &str, confirm: bool) -> Value {
     if !confirm {
         return json!({
@@ -1924,7 +1924,7 @@ pub fn adb_status() -> Value {
 }
 
 /// Enable or disable **ADB over TCP** so that multiple computers can operate at the same time
-/// (PC, otro móvil, la red de casa) puedan conectar con `adb connect`.
+/// (PC, another mobile, home network) can connect with `adb connect`.
 ///
 /// AVISO DE SEGURIDAD: `adbd` por TCP da control del dispositivo a quien se
 /// conecte (y con `su`, control root).  Por eso:
@@ -2175,7 +2175,7 @@ mod tests {
     fn un_downgrade_se_marca_con_riesgo_alto() {
         let spec = repo_fdummy();
         let entries = normaliza(&fdroid_index_sintetico(), &spec, &spec.index_urls[0]);
-        // El repo ofrece 10800, el móvil tiene 10900 -> downgrade.
+        // The repo offers 10800, the mobile has 10900 -> downgrade.
         let installed = vec![json!({
             "package": "org.fdroid.fdroid",
             "version_name": "0.109.0",

@@ -6,16 +6,16 @@
 //! El parche del CSC (añadir `<CscFeature_VoiceCall_ConfigRecording>` al
 //! `cscfeature.xml` del CSC activo) se puede aplicar y **aún así no servir**
 //! you're welcome: if the framework doesn't read it (caching, another route, verification of
-//! `contents.db`), el móvil sigue sin la feature. Esta tool **mide** el estado
+//! `contents.db`), the mobile still does not have the feature. This tool **measures** the state
 //! on the device instead of assuming the patch worked.
 //!
 //! # Qué comprueba
 //!
 //! 1. **CSC activo**: `mps_code.dat` (3 bytes) ⇒ p. ej. `AMO`.
 //! 2. **OMC file of the active CSC**: decrypts it (OMC = rotation+positional XOR
-//!    + gzip, ver `rom_migration::omc_decode_gzip`) y lee el valor de la
+//! + gzip, see `rom_migration::omc_decode_gzip`) and read the value of the
 //!    bandera.
-//! 3. **Inventario `contents.db`**: guarda el `fileSize` de cada fichero del
+//! 3. **Inventory `contents.db`**: saves the `fileSize` of each file in the
 //! CSC ⇒ if the patched XML has another size, **the system can
 //!    detectarlo** ⇒ se reporta si coincide.
 //! 4. **Clear Copies**: If the framework left a *clear* copy of the

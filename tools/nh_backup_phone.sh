@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# Backup 100% en STREAM del S21 Ultra a Google Drive con rclone (desde el propio movil).
+# 100% STREAM backup from the S21 Ultra to Google Drive with rclone (from the phone itself).
 #
 #   su u0_a622 -c 'bash /data/local/tmp/nh_backup.sh <fase>'
 #
@@ -33,7 +33,7 @@ common() {
 }
 
 case "$PHASE" in
-  media)     # datos del usuario (86 GB) - prioridad 1
+  media)     # user data (86 GB) - priority 1
     check; common
     say "fase media: /data/media/0 -> $REMOTE/data/media"
     rclone copy /data/media/0 "$REMOTE/data/media" "${RCLONE_OPTS[@]}"

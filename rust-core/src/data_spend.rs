@@ -139,7 +139,7 @@ pub fn medir_transportes() -> Value {
 /// Tipo de una interfaz de red.
 ///
 /// MEASURED (Samsung S22, Android 14): la interfaz de **datos móviles** es
-/// `rmnet_data0` (o `rmnet_data1`, `ccmni0`… según el módem) y la de
+/// `rmnet_data0` (or `rmnet_data1`, `ccmni0`… depending on the modem) and the
 /// **WiFi** es `wlan0`.
 pub fn tipo_transporte(iface: &str) -> &'static str {
     let i = iface.to_ascii_lowercase();

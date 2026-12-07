@@ -73,7 +73,7 @@ def convierte(ruta):
         elif mb:
             nbytes = int(mb.group("n"))
         i += 1
-    # el cuerpo empieza en el comentario `/* go:` y acaba antes de las
+    # the body starts at the comment `/* go:` and ends before the
     # secciones de calls/strings (que el arbol no lleva).
     ini = None
     for j in range(i, len(lineas)):

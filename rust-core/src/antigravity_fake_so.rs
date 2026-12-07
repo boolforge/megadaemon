@@ -42,18 +42,18 @@
 //! | Pristine copy | inside the app dir | **in the daemon dir** |
 //! | Who owns it | the app | **the daemon** |
 //! | Artefacto "falso" separado | no | **sí** (`*.so.fake`) |
-//! | Restaurar | copia el `.bak` | copia el **original** y verifica el sha256 |
+//! | Restore | copy the `.bak` | copy the **original** and verify the sha256 |
 //!
 //! **NOT VERIFIED on device** (S21 Ultra is down from the
 //! 2026-11-23): The patch itself was already measured by
-//! `antigravity_endpoint`; lo nuevo (la propiedad del original, el falso
+//! `antigravity_endpoint`; the new (the property of the original, the false
 //! as artifact and installation on site) could not be tested in
-//! el móvil.  Los comandos exactos están en `docs/MITM-SQLITE-Y-PROXY.md`.
+//! the mobile  The exact commands are in `docs/MITM-SQLITE-Y-PROXY.md`.
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-/// El `.so` del language server, tal como lo carga la app.
+/// The `.so` of the language server, as loaded by the app.
 pub fn ruta_ls() -> PathBuf {
     crate::antigravity_endpoint::ruta_ls()
 }
@@ -203,7 +203,7 @@ pub fn activar(puerto: u16, confirmar: bool) -> Result<Value, String> {
     // 3) Installation ON SITE (same inode: tag is preserved
     // SELinux, owner and permissions; delete+recreate would lose them).
     //
-    // MEASURED (2026-11-23): `std::fs::write` conserva el dueño ✔, pero el
+    // MEASURED (2026-11-23): `std::fs::write` keeps the owner ✔, but the
     // BACKUP (if it did not exist) is created by root ⇒ within the app runtime
     // The app cannot delete it when unpacking and IT DOES NOT START.  It is returned
     // al dueño de la app.
@@ -294,7 +294,7 @@ pub fn mtime(ruta: &std::path::Path) -> u64 {
 /// **Comprobación BARATA**: ¿sigue instalado nuestro `.so` falso?
 ///
 /// Does not read the file: compares (size, mtime) with what was saved at the time
-/// instalar.  Si la app restaura su `.so` original, el mtime cambia ⇒
+/// install.  If the app restores its original `.so`, the mtime changes ⇒
 /// we have to re-instrument.  If it didn't change, it's ours.
 pub fn instalado_cheap() -> bool {
     let ruta = ruta_ls();
@@ -334,9 +334,9 @@ pub fn instalado_cheap() -> bool {
 
 /// Status: what is installed, who has the original and its sha256.
 ///
-/// MEASURED (2026-11-23): hashear las tres copias del `.so` (181 MB cada una)
+/// MEASURED (2026-11-23): hashing the three copies of the `.so` (181 MB each)
 /// It costs several seconds and a lot of RAM on a 4 GB mobile.  Now the sha256
-/// del `.so` de la app **sólo** se calcula cuando los metadatos indican que
+/// of the app's `.so` is **only** calculated when the metadata indicates that
 /// something has changed; In the normal case the file is not read.
 pub fn estado() -> Value {
     let ruta = ruta_ls();

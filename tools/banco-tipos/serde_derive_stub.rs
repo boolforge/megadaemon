@@ -1,11 +1,11 @@
-//! STUB de las macros de derivación de `serde` para el banco de tipos.
+//! STUB the `serde` derivation macros for the rate bank.
 //!
 //! Compila como crate de macro procedural (`--crate-type proc-macro`) y
 //! define `Serialize` y `Deserialize` como derivaciones **vacías**: al banco
 //! he cares that the DERIVATION exists and that the types fit, not what
 //! genere.
 //!
-//! En el crate real, `serde` usa `serde_derive` (un crate de macro
+//! In the actual crate, `serde` uses `serde_derive` (a macro crate
 //! procedural aside); Here the stub unites the two things in a crate.
 
 extern crate proc_macro;

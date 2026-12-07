@@ -170,8 +170,8 @@ def main() -> int:
         hechos |= ya_hechos(idx, 0x100000)
     for idx in args.skip_indice_r2:
         hechos |= ya_hechos(idx, 0)
-    # lo que ya tiene un .c no vacio en otro shard (r2ghidra o Ghidra) NO se
-    # repite: el nombre del fichero es el simbolo saneado.
+    # what already has a non-empty .c in another shard (r2ghidra or Ghidra) is NOT
+    # repeats: the file name is the sanitized symbol.
     hechos_nombre = ya_hechas_por_fichero(args.skip_dir, {})
     print("[r2dec] funciones en el pclntab: %d" % len(filas), flush=True)
     print("[r2dec] ya decompiladas (por indice): %d | (por .c existente): %d"
@@ -224,7 +224,7 @@ def main() -> int:
             env=env, capture_output=True, text=True, timeout=7200,
         )
         dt = time.time() - t0
-        # indice incremental: se comprueba que el .c existe y no esta vacio
+        # incremental index: it is verified that the .c exists and is not empty
         with open(indice, "a", encoding="utf-8") as fh:
             for addr, nombre, fichero, linea, destino in lote:
                 ok = 0

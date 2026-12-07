@@ -53,11 +53,11 @@
 #
 # NOTICE FOR THE ROOT (this is NOT a bug from the installer, it is from the BANK):
 #   tools/test-oneliner.sh:503 escribe el `df` de mentira con
-#   `cat > "$TBR/df"`, pero $TBR/df es un SYMLINK al /usr/bin/df del HOST
-#   (la caja de herramientas la crea con `ln -sf`): cada ejecución del banco
+# `cat > "$TBR/df"`, but $TBR/df is a SYMLINK to the HOST's /usr/bin/df
+# (the toolbox is created with `ln -sf`): each run of the bank
 # REPLACES the real df of the machine with the false one (MEASURED 2026-11-27:
 # /usr/bin/df remained the fake script; restored by hand with
-#   coreutils de /tmp/coreutils.deb).  Arreglo: `rm -f "$TBR/df"` antes del
+# coreutils from /tmp/coreutils.deb).  Fix: `rm -f "$TBR/df"` before
 #   heredoc.
 #   Por eso los dobles de este fichero van SIEMPRE en $SB (los fakes, lo
 #   PRIMERO del PATH) y NUNCA en $TBR: en $TBR/cp hay un symlink al
@@ -126,7 +126,7 @@ caso_c_03_el_informe_no_lleva_secretos() {
 # =============================================================================
 
 # --- C04: el informe vive en el directorio de estado ------------------------
-# Qué prueba: tras instalar, el informe está en $STATE/instalacion.json (y no
+# What proof: after installing, the report is in $STATE/installation.json (and not
 # in a temporary that is lost when restarting).
 # Why it matters: root reads the report from Drive without opening ADB; if he
 # report stays in /tmp, root sees nothing and the phone seems silent.
@@ -141,7 +141,7 @@ caso_c_04_el_informe_vive_en_el_directorio_de_estado() {
 # --- C05: el informe es JSON válido ---------------------------------------
 # What test: json_valido() on the installation report.
 # Why it matters: root parses it with jq/python: a JSON with a comma of
-#   más no se puede leer => el móvil parece no haberinstalado nada.
+# It cannot be read anymore => the mobile seems to have not installed anything.
 # MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
 caso_c_05_el_informe_es_json_valido() {
   preparar_lab
@@ -350,7 +350,7 @@ EOF
 
 # --- C19: --pc sin adb muere ----------------------------------------------
 # What a test: --pc without adb in the PATH dies with "no adb on the PC".
-# Por qué importa: es el error más tonto posible en modo PC (el 90% de los
+# Why it matters: It's the dumbest possible mistake in PC mode (90% of
 # users don't have adb): you have to say what's missing, not fail silently.
 # MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
 caso_c_19_pc_sin_adb_muere() {
@@ -362,7 +362,7 @@ caso_c_19_pc_sin_adb_muere() {
 
 # --- C20: --pc with adb upload the script to the mobile and execute it there -----------
 # Qué prueba: con un adb de mentira, el instalador hace `push` del script y
-#   `shell` para ejecutarlo en el móvil.
+# `shell` to run it on the mobile.
 # Why it matters: PC mode is the way for users without Termux-root:
 # The script is executed ON THE MOBILE (there is root and network there), not on the PC.
 # MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
@@ -387,7 +387,7 @@ EOF
 
 # --- C21: --pc with MD_SERIAL use -s with serial ---------------------------
 # Qué prueba: con MD_SERIAL=..., todas las llamadas al adb llevan `-s <serie>`.
-# Por qué importa: con varios móviles conectado, sin `-s` el instalador
+# Why it matters: with several mobiles connected, without `-s` the installer
 # can install on the wrong phone (the user's, not yours).
 # MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
 caso_c_21_pc_con_md_serial_usa_menos_s() {

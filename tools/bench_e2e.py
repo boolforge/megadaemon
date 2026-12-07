@@ -97,7 +97,7 @@ def main() -> int:
                 continue
             p = parser(raw)
             got = p["actions"][0][0] if p["actions"] else ("FINAL" if p["type"] == "final" else "MALFORMED")
-            # ¿es la acción de la familia esperada?
+            # Is the family's action expected?
             fam_ok = (got == want) or (want == "NONE" and got in ("FINAL", "NONE")) \
                 or (want in ("ROOT_EXEC", "CHUNK_READ", "GREP_FIND", "WEB_SEARCH", "WIKI_SEARCH")
                     and got in ("DELEGATE_LLM", "ASK"))

@@ -204,7 +204,7 @@ mod tests {
 
         let lineas = restaurar_arbol(&backup, &destino, &manifiesto, 0o644);
         assert_eq!(lineas.len(), 2);
-        // MEASURED (2026-12-01): el manifiesto es un `BTreeMap` => las líneas
+        // MEASURED (2026-12-01): the manifest is a `BTreeMap` => the lines
         // they come out ORDERED by path (../fuera.txt" BEFORE "a.txt"), not in
         // the order of the manifesto: the test asked for the wrong position.
         assert!(

@@ -14,7 +14,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-/// Cuántos ficheros grandes se guardan (el `MAXG` del C).
+/// How many large files are kept (the `MAXG` of C).
 pub const MAX_GRANDES: usize = 32;
 
 // / A large file.
@@ -41,9 +41,9 @@ pub struct Escaneo {
 
 // / Scans a directory (up to 4 levels deep).
 ///
-/// El C era recursivo con `lstat` (no seguía enlaces simbólicos) y paraba
+/// C was recursive with `lstat` (did not follow symbolic links) and stopped
 /// en `prof > 3`.  El límite de profundidad protege al daemon: un
-/// `find` sin tope en un móvil con `/data` lleno puede tardar minutos.
+/// Uncapped `find` on a mobile with full `/data` can take minutes.
 pub fn escanear(dir: &str, prof: u32) -> Escaneo {
     let mut r = Escaneo::default();
     escanear_en(dir, prof, &mut r);

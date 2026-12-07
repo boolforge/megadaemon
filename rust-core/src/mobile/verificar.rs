@@ -128,7 +128,7 @@ fn ruta_de(d: &Divergencia) -> &str {
 
 /// El manifiesto en **TEXTO**: una línea por fichero, `<sha256>  <ruta>`.
 ///
-/// El separador son **dos espacios** (como `sha256sum`) ⇒ el formato se lee
+/// The separator is **two spaces** (like `sha256sum`) ⇒ the format is read
 /// with the usual tools.
 pub fn manifiesto(esperado: &BTreeMap<String, String>) -> String {
     let mut s = String::new();
@@ -143,7 +143,7 @@ pub fn manifiesto(esperado: &BTreeMap<String, String>) -> String {
 
 /// Lee un manifiesto en texto.
 ///
-/// Las líneas vacías y las que empiezan por `#` se saltan; una línea que no
+/// Empty lines and lines beginning with `#` are skipped; a line that does not
 /// have sha/path separation is skipped **too** (a broken manifest does not
 /// can knock down the entire verification: one line is lost, not the whole).
 pub fn leer_manifiesto(texto: &str) -> BTreeMap<String, String> {
@@ -172,7 +172,7 @@ pub fn leer_manifiesto(texto: &str) -> BTreeMap<String, String> {
 
 /// ¿Es una ruta relativa segura (sin `..` ni ruta absoluta)?
 ///
-/// Se usa al **restaurar** un árbol: un manifiesto con `../..` podría
+/// Used when **restoring** a tree: a manifest with `../..` could
 /// escribir fuera del destino ⇒ se rechaza.
 pub fn ruta_segura(rel: &str) -> bool {
     if rel.is_empty() || rel.starts_with('/') {

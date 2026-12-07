@@ -1,6 +1,6 @@
 //! Google Drive client **streaming** for absolute backup.
 //!
-//! El móvil tiene 225 GB con un 98 % usado y **5,7 GB libres**: un volcado
+//! The mobile has 225 GB with 98% used and **5.7 GB free**: a dump
 //! local es imposible (79 GB de `/data/media` + 84 GB de `/data/app` con fotos
 //! and user videos). Therefore **the entire backup goes to Drive in pieces**,
 //! reading the file from disk in blocks and uploading it without copying the entire file
@@ -12,7 +12,7 @@
 //!   código sirve desde el daemon (que tiene `root_exec`) y desde un script,
 //!   y **es comprobable sin red**.
 //! * **Summable upload**: a POST opens the session and returns a
-//!   `Location:`; después cada trozo va en un PUT con `Content-Range`.
+//! `Location:`; then each chunk goes into a PUT with `Content-Range`.
 //! Google requires that the chunk size be a multiple of 256 KiB (minus the
 //!   último) ⇒ `chunk_plan()` lo garantiza.
 //! * **Download with hash in the same step**: the file is written while
@@ -51,7 +51,7 @@ impl DriveCredentials {
 /// Destino en Drive.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DriveTarget {
-    /// Carpeta padre (`folder_id`). Si está vacía, va a "Mi Drive".
+    /// Parent folder (`folder_id`). If it is empty, it goes to "My Drive".
     pub folder_id: String,
 }
 
@@ -86,7 +86,7 @@ impl DriveChunkRange {
         self.end - self.start + 1
     }
 
-    /// `true` si el trozo está vacío (no debería pasar).
+    /// `true` if the chunk is empty (should not pass).
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
@@ -106,7 +106,7 @@ pub struct DriveRequest {
 }
 
 impl DriveRequest {
-    /// El comando `curl` que ejecuta esta petición.
+    /// The `curl` command that executes this request.
     ///
     /// `read_from` permite_pipear el cuerpo desde un fichero con `dd`
     /// (streaming upload) without ever writing the entire file somewhere else.
@@ -174,7 +174,7 @@ pub fn chunk_plan(file_size: u64, chunk_size: u64) -> Vec<DriveChunkRange> {
 /// JSON metadata to create the file in Drive.
 /// File metadata for the summarizable upload session.
 ///
-/// BUG REAL (medido el 2026-11-22 en el móvil): el JSON llevaba `"size"` ⇒
+/// REAL BUG (measured on 2026-11-22 on mobile): the JSON had `"size"` ⇒
 /// Google Drive respondía **HTTP 403 "The resource body includes fields
 /// which are not directly writable"** ⇒ **ninguna** subida nativa funcionaba
 /// (ni la del motor de backup ni la tool `drive_backup` del daemon).
@@ -186,7 +186,7 @@ pub fn file_metadata(name: &str, size: u64, target: &DriveTarget) -> String {
     if !target.folder_id.is_empty() {
         parents = format!(",\"parents\":[\"{}\"]", target.folder_id);
     }
-    // `size` se acepta en la firma por compatibilidad con las llamadas
+    // `size` is accepted in the signature for compatibility with calls
     // exist, but **not** written to the body (Drive rejects it).
     let _ = size;
     format!(
@@ -198,7 +198,7 @@ pub fn file_metadata(name: &str, size: u64, target: &DriveTarget) -> String {
 
 /// Request that opens a **summarizable upload session**.
 ///
-/// Devuelve la URL a la que hacer POST; la respuesta trae el `Location` de
+/// Returns the URL to POST to; the response brings the `Location` of
 /// the session, which is where the pieces go.
 pub fn open_upload_session(
     creds: &DriveCredentials,
@@ -245,7 +245,7 @@ pub fn upload_chunk_request(
     }
 }
 
-/// Petición de **descarga** (`alt=media`) de un fichero de Drive.
+/// Request to **download** (`alt=media`) a Drive file.
 pub fn download_request(creds: &DriveCredentials, file_id: &str) -> DriveRequest {
     let (ak, av) = creds.auth_header();
     DriveRequest {
@@ -336,7 +336,7 @@ pub struct DownloadResult {
 /// destino (`File::create` trunca) ⇒ una descarga interrumpida dejaba un
 /// file halfway in the final path and destroyed the one that was there.  Now
 /// escribe en `<dest>.part` y **publica** con un rename al terminar (el
-/// mismo patrón que usa `repo_updates` para los APK): el destino final
+/// same pattern that `repo_updates` uses for APKs): the final destination
 /// always contains a complete file.
 pub fn download_to_file<R: std::io::Read>(
     mut reader: R,
@@ -407,10 +407,10 @@ pub fn sha256_reader<R: std::io::Read>(mut reader: R) -> Result<(u64, String), S
 /// Request that **queries the status** of an upload session.
 ///
 /// Es la llamada oficial para reanudar: `PUT <session-uri>` con
-/// `Content-Range: bytes */<total>` ⇒ Drive responde con el rango que ya
+/// `Content-Range: bytes */<total>` ⇒ Drive responds with the range it already
 /// tiene guardado (`206` + `Range: bytes=0-<n>`).
 ///
-/// **Regla**: la URL de sesión (`Location:`) hay que **persistirla** (junto
+/// **Rule**: the session URL (`Location:`) must be **persisted** (along
 /// to the MANIFEST) as soon as it opens; Without it you cannot resume and you have to
 /// re-upload the entire file.
 pub fn query_session_status(
@@ -434,7 +434,7 @@ pub fn query_session_status(
 /// Range already stored in Drive from the response to
 /// `query_session_status()`.
 ///
-/// La cabecera `Range: bytes=0-<n>` ⇒ ya están `<n>+1` bytes ⇒ el siguiente
+/// The header `Range: bytes=0-<n>` ⇒ there are already `<n>+1` bytes ⇒ the following
 /// bloque empieza en `<n>+1`.
 pub fn resume_offset_from_range(range_header: &str) -> u64 {
     // "bytes=0-1048575" => 1048576

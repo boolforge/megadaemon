@@ -1,28 +1,28 @@
-//! W5 — Intel del cliente **Antigravity** (`com.agy`) y puente a MegaDaemon.
+//! W5 — **Antigravity** client Intel (`com.agy`) and bridge to MegaDaemon.
 //!
 //! WHAT IS THIS MODULE
 //! -----------------
 //! Antigravity (the Google IDE/agent that the user has installed on their
-//! propio móvil, paquete `com.agy`) es un **cliente MCP de pleno derecho**:
+//! mobile itself, package `com.agy`) is a **full-fledged MCP client**:
 //! its binary embeds the official MCP SDK into Google's Go
 //! (`google3/third_party/golang/github.com/modelcontextprotocol/go_sdk`).
-//! Su configuración (`~/.gemini/config/mcp_config.json`) tiene un mapa
+//! Your configuration (`~/.gemini/config/mcp_config.json`) has a map
 //! `mcpServers` con los **dos** transportes que documenta su propio SDK:
 //! `types.McpStdioServer(name, command, args)` y
 //! `types.McpStreamableHttpServer(name, url, headers)`.
 //!
 //! This module:
 //!
-//!   1. **Escanea** la instalación real (`.gemini/`) y devuelve un inventario
+//! 1. **Scans** the actual installation (`.gemini/`) and returns an inventory
 //! with types: MCP servers, plugins, skills, conversations, hooks
 //!      daemon, credenciales (**sólo estructura**) y hashes.
 //! 2. **Detects broken MCP servers** (they point to a binary that does not
 //!      existe) — el caso real de `megadaemon-minimax`.
 //! 3. **Maps** Antigravity models/vendors to the vendors that
-//!      MegaDaemon **ya tiene** (`minimax` → `minimax-m3.1-flash`, …) para no
+//! MegaDaemon **already has** (`minimax` → `minimax-m3.1-flash`, …) for no
 //!      duplicar nada.
 //!   4. **Genera** la entrada `mcpServers` que convierte a Antigravity en
-//!      cliente del `/mcp` de este móvil (Streamable HTTP directo, sin binario
+//! This mobile's `/mcp` client (Direct HTTP Streamable, no binary
 //!      duplicado) y la **receta** de cableado en texto.
 //! 5. **Projects** Antigravity's own tasks to the board format
 //!      (`state/mesh_board.json`) y al catálogo `service_bus` de W6.
@@ -31,17 +31,17 @@
 //! ------
 //! * **No secret leaves the module**: a credential is saved
 //! **field name**, its **length** and the **sha16**; never the value.
-//! * Todo es **puro y testeable**: `scan_gemini_root` recibe la raíz, no la
+//! * Everything is **pure and testable**: `scan_gemini_root` receives the root, not the
 //!   busca; nadie toca la red.
 //!
 //! REAL MEASUREMENTS (user's Samsung mobile, 2026-11-20)
 //! -------------------------------------------------------
 //! * `POST http://127.0.0.1:9090/mcp` → **403** sin cabecera, **403** con
-//!   sólo `X-API-Key`, **200** con sólo `X-Seere-Auth-Token` ⇒ el token de
+//! only `X-API-Key`, **200** with only `X-Seere-Auth-Token` ⇒ the token
 //! session is what opens the MCP; the API key is not enough (it is documented in
 //!   `bridge_recommendation`).
 //! * La respuesta es **JSON plano** (`Content-Type: application/json`), **sin**
-//!   cabecera `Mcp-Session-Id` ⇒ el servidor es **sin estado**.
+//! `Mcp-Session-Id` header ⇒ the server is **stateless**.
 //! * `custom_models.json` → `{provider:"minimax", modelId:"MiniMax-M3.1-Flash"}`
 //!   ⇒ mapeo directo al proveedor `minimax-m3.1-flash` de `providers.rs`.
 //! * `mcp_config.json` → `megadaemon-minimax` apunta a
@@ -55,7 +55,7 @@ use std::path::{Path, PathBuf};
 
 /// Raíz del sandbox POSIX de Antigravity en Android (`com.agy`).
 pub const AGY_SANDBOX: &str = "/data/user/0/com.agy/files";
-/// Raíz de la configuración `.gemini` de Antigravity.
+/// Root of the Antigravity `.gemini` configuration.
 pub const AGY_GEMINI: &str = "/data/user/0/com.agy/files/.gemini";
 /// MCP server configuration (the one read by the client).
 pub const AGY_MCP_CONFIG: &str = "/data/user/0/com.agy/files/.gemini/config/mcp_config.json";
@@ -72,7 +72,7 @@ pub const TRANSPORT_STDIO: &str = "stdio";
 /// Transporte Streamable HTTP (`url` + `headers`).
 pub const TRANSPORT_HTTP: &str = "http";
 
-/// Cabecera de token de sesión que el daemon acepta en `/mcp`.
+/// Session token header that the daemon accepts in `/mcp`.
 pub const AUTH_HEADER: &str = "X-Seere-Auth-Token";
 /// Cabecera de API key (acepta GETs y rutas de API, **no** abre `/mcp`).
 pub const API_KEY_HEADER: &str = "X-API-Key";
@@ -94,7 +94,7 @@ pub struct McpServerInfo {
     /// **Names** of the headers (never the values).
     pub header_names: Vec<String>,
     pub url: Option<String>,
-    /// ¿Existe el binario del `command` en disco?  `false` ⇒ servidor roto.
+    /// Does the `command` binary exist on disk?  `false` ⇒ server broken.
     pub command_exists: bool,
 }
 
@@ -366,7 +366,7 @@ pub fn parse_daemon_tasks(raw: &str) -> Vec<HookInfo> {
     out
 }
 
-/// Parsea `custom_models.json` → modelos BYOK del cliente.
+/// Parse `custom_models.json` → client BYOK models.
 pub fn parse_custom_models(raw: &str) -> Vec<AgyProvider> {
     let v: Value = match serde_json::from_str(raw) {
         Ok(v) => v,
@@ -464,7 +464,7 @@ fn credential_paths(root: &Path) -> Vec<String> {
     out
 }
 
-/// Escanea una instalación de Antigravity (raíz `.gemini`).
+/// Scans an Antigravity installation (root `.gemini`).
 pub fn scan_gemini_root(root: &Path) -> Result<Inventory, String> {
     if !root.is_dir() {
         return Err(format!(
@@ -504,8 +504,8 @@ pub fn scan_gemini_root(root: &Path) -> Result<Inventory, String> {
         }
     }
 
-    // Plugins: los directorios de `config/plugins`; si no hay, las claves de
-    // `config.json → plugins` (lo que el cliente declara).
+    // Plugins: the `config/plugins` directories; If there are none, the keys
+    // `config.json → plugins` (what the client declares).
     let mut plugins = dir_names(&root.join("config").join("plugins"));
     if plugins.is_empty() {
         if let Ok(v) = serde_json::from_str::<Value>(&cfg_raw) {
@@ -733,7 +733,7 @@ pub fn provider_model(id: &str) -> Option<&'static str> {
     })
 }
 
-/// Tabla completa de equivalencias (para la doc y el `service_bus`).
+/// Complete table of equivalences (for the doc and the `service_bus`).
 pub fn provider_map_table() -> Vec<(&'static str, &'static str, &'static str)> {
     vec![
         ("minimax", "MiniMax-M3.1-Flash", "minimax-m3.1-flash"),

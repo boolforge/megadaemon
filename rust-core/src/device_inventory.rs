@@ -10,12 +10,12 @@
 //!
 //! Design decisions (why):
 //!
-//! * **Todo pasa por ficheros de referencia.** El móvil va al 98 % de disco y
+//! * **Everything goes through reference files.** The mobile goes to 98% disk and
 //! with just enough RAM: capturing "in memory" and filtering it through the tunnel would be
 //!   lento y frágil. Se escriben ficheros pequeños en
 //!   `state/inventory/<sello>/` y se leen por trozos (base64) como en W3.
 //! * **Cuentas: presencia y estado, NUNCA tokens.** No se lee
-//!   `accounts_*.db` ni `auth_tokens`; sólo `dumpsys account`, y de él sólo
+//! `accounts_*.db` nor `auth_tokens`; only `dumpsys account`, and from it only
 //! the type, number and hash of the name. Furthermore, the JSON declares it
 //!   explícitamente (`accounts.tokens_included = false`) para que un lector
 //!   no tenga que)fiar.
@@ -25,9 +25,9 @@
 //!   Drive. `visibility` marca cada referencia como `privada` o `publica`.
 //! * **Sin secretos.** Ni tokens, ni claves privadas, ni material de firma.
 //!
-//! Autocontenido a propósito (sin `crate::`): se puede compilar como arnés
+//! Self-contained on purpose (without `crate::`): can be compiled as harness
 //! con `#[path = "../src/device_inventory.rs"]` para testearlo sin el resto
-//! del crate, que es lo que hace `tests/device_inventory_smoke.rs`.
+//! from the crate, which is what `tests/device_inventory_smoke.rs` does.
 
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
@@ -78,9 +78,9 @@ pub struct FileDigest {
 pub trait Source {
     /// Ejecuta un comando como root y devuelve su salida (o `None`).
     fn shell(&self, cmd: &str) -> Option<String>;
-    /// Contenido de un fichero de referencia ya capturado (o `None`).
+    /// Content of an already captured reference file (or `None`).
     fn file(&self, name: &str) -> Option<String>;
-    /// SHA-256 y tamaño de un fichero de referencia (o `None`).
+    /// SHA-256 and size of a reference file (or `None`).
     fn digest(&self, name: &str) -> Option<FileDigest>;
 }
 
@@ -510,7 +510,7 @@ pub fn parse_adb_keys(text: &str) -> Value {
 
 /// `ls -la` de un directorio → mapa nombre → {modo, owner, grupo, destino}.
 ///
-/// Robusto frente a las dos formas de la salida: con fecha (`ls -la` real:
+/// Robust against both forms of output: dated (`ls -la` real:
 /// `perm links owner group size fecha hora nombre -> destino`) y sin fecha.
 pub fn parse_ls_long(text: &str) -> Value {
     let mut m = Map::new();
@@ -545,7 +545,7 @@ pub fn parse_ls_long(text: &str) -> Value {
 /// `dumpsys package packages` → una entrada por paquete.
 ///
 /// Se parsea el volcado completo (8,4 MB en el S21) en vez de lanzar 1719
-/// `dumpsys package` sueltos: en un móvil con la RAM justa, 1719 procesos
+/// `dumpsys package` loose: on a mobile with just enough RAM, 1719 processes
 /// `app_process` son un riesgo real de OOM.
 ///
 /// Fields per package: name, versionCode/versionName, min/target SDK, el

@@ -5,12 +5,12 @@
 // ! The same writing policy is needed by THREE programs that **do not
 // ! they share process or binary**:
 //!
-//! 1. El **shim** del daemon (`rust-core/src/agyshim.rs`), que redacta los
+//! 1. The **shim** of the daemon (`rust-core/src/agyshim.rs`), which writes the
 // !    HTTP bodies before saving them to your NDJSON.
 //! 2. El **payload de hooks** (`crates/hooks-payload`), que se compila con
 // !    frida-gum and is loaded within a third party process (Antigravity):
 // !    writes an NDJSON with what it sees (SQL, network, files).
-//! 3. El **payload del inyector** (`crates/injector-payload`), la variante
+//! 3. The **injector payload** (`crates/injector-payload`), the variant
 //!    con `ptrace`.
 //!
 // ! If everyone had their own copy, the payload could leak a token
@@ -28,14 +28,14 @@
 //!
 //! MEASURED (2026-11-23, test rojo del payload `la_contrasena_y_la_cookie_no_salen`):
 //! el terminador del NOMBRE de la clave no incluía `=`, así que en texto
-//! plano (`password=hunter2 cookie=session-abc`) el nombre nunca terminaba
+//! flat (`password=hunter2 cookie=session-abc`) name never ended
 //! and the value **was not written**.  Corrected here (and therefore in the three
 //! consumers) along with the unification of employers.
 
 /// Patterns that give away a credential in plain text.
 ///
 /// `bearer ` acaba en espacio a propósito: el caso `Authorization: Bearer
-/// sk-cp-...` se captura por el valor que sigue al token.
+/// sk-cp-...` is captured by the value following the token.
 const PATRONES: &[&str] = &[
     "api_key",
     "apiKey",
@@ -92,9 +92,9 @@ fn redacta_patron(texto: &str, pat: &str, valor_siempre: bool) -> String {
     while let Some(rel) = out[desde..].find(pat) {
         let i = desde + rel;
         // The cursor advances in front of each wording: otherwise, the text
-        // redactado ("api_key=<REDACTADO>") volvería a casar con el patrón.
+        // redacted ("api_key=<REDACTED>") would match the pattern again.
         //
-        // MEASURED (2026-11-23): el terminador del nombre incluye `=`; sin él,
+        // MEASURED (2026-11-23): name terminator includes `=`; without him,
         // "password=hunter2" no tenía fin de nombre y el valor se quedaba
         // **en claro**.
         let fin_nombre = out[i..]
@@ -151,7 +151,7 @@ fn redacta_patron(texto: &str, pat: &str, valor_siempre: bool) -> String {
                 .map(|k| inicio_real + k)
                 .unwrap_or(out.len());
         } else if !valor_siempre {
-            // Patrón extra sin `=` ni `:` detrás: se deja el texto intacto.
+            // Extra pattern without `=` or `:` after it: leaves the text intact.
             desde = i + pat.len();
             if desde >= out.len() {
                 break;
@@ -247,7 +247,7 @@ mod tests {
 
     // ── Those who lived in the payload (MEASURED 2026-11-23: the one with the password
     // and the cookie was RED because the name terminator did not include
-    //    `=`; con la corrección, los tres consumidores los pasan).
+    // `=`; with the correction, all three consumers pass them).
 
     # [test]
     fn la_contrasena_y_la_cookie_no_salen() {

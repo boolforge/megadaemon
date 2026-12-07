@@ -1,6 +1,6 @@
 #!/bin/sh
 # Launch the actual backup test in the background (so it survives the
-# `root_exec`, que tiene tope de 300 s y la prueba tarda media hora).
+# `root_exec`, which is capped at 300 s and the test takes half an hour).
 #
 # Uso: sh md_backup_prueba_launch.sh [binario] [carpeta_drive] [subcarpeta]
 set -u

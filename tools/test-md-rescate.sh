@@ -62,7 +62,7 @@ cat > "$LAB/bin/curl" <<'FAKE'
 #!/bin/sh
 # Curl fake: imitates GitHub and Google.  The environment knobs decide.
 # OJO: `raw.githubusercontent.com/.../main/<ruta>` y `.../releases/latest/
-# download/<fichero>` se sirven desde $MD_BANCO_REPO si ahí están (para poder
+# download/<file>` are served from $MD_BANCO_REPO if they are there (to be able to
 # simulate a real installer or a crashing step).  If they are not there, there is NO
 # network: the bank measures the "no network" case.
 url=""
@@ -114,7 +114,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 [ $# -eq 0 ] && exit 1
-# Como el `su` de Magisk: el comando sale con uid 0 de verdad.
+# Like Magisk's `su`: the command exits with uid 0 actually.
 MEGADAEMON_ES_ROOT=1 exec /bin/sh -c "$*"
 FAKESU
 chmod 755 "$LAB/bin/su"
@@ -268,7 +268,7 @@ fi
 
 # ===========================================================================
 # MEASURED (2026-12-07): the renewal of Drive is done by the NATIVE binary
-# `md-drive-oauth` (crate crates/drive-oauth), NO el shell.  La revocada la
+# `md-drive-oauth` (crate crates/drive-oauth), NOT the shell.  The revoked
 # detects the tool and its bank is in RUST (crates/drive-oauth/tests/banco.rs:
 # "the_revoked_token_says_revoked" and "a_failed_redemption_does_not_touch_the_credential").
 # Here what is of the shell is measured: that it WARNS of what it has not verified and that

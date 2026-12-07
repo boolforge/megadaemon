@@ -4,7 +4,7 @@
 //! an agent. What was measured on 2026-11-27:
 //!
 //! * **42 agents** tested by the official registry; **41 initialize** and
-//!   **los 41 son `protocolVersion: 1`** ⇒ ACP v2 (el que habla Devin Desktop)
+//! **the 41 are `protocolVersion: 1`** ⇒ ACP v2 (the one Devin Desktop speaks)
 //!   todavía no se ha extendido.
 //! * `sessionStop` no lo implementa **nadie** (0/41).
 //! * Soporte: `loadSession` 39/41 · `sessionList` 35/41 · `sessionResume`
@@ -13,7 +13,7 @@
 //! Why the official crate and not writing the types by hand: it exists
 //! `agent-client-protocol-schema` **v1.22.0**, **Apache-2.0**, del repo
 //! canónico `agentclientprotocol/agent-client-protocol`, con `src/v1/` (13
-//! módulos) y `src/v2/`. Depender de él **baja el trabajo de `protocol.rs` de
+//! modules) and `src/v2/`. Relying on it **lowers the work of `protocol.rs`
 //! 2,200-3,150 lines at 1,500-2,200** (free canonical types; the
 //! transporte y nuestras extensiones) y nos ata al estándar de verdad.
 //!
@@ -24,7 +24,7 @@
 //!    `agent-client-protocol-schema` 1.22.0 (Apache-2.0) reimplementado sin
 //!    dependencias nuevas — ver `rust-core/src/acp_schema.rs` y
 //!    `docs/ACP_VENDOR.md`.
-//! 2. Define **nuestro espacio de extensiones** (`mdaemon/…`), que es donde
+//! 2. Define **our extension space** (`mdaemon/…`), which is where
 //! They live what ACP does not cover: the permit policy, the board, the
 //!    automatización y el RE.
 //! 3. State the **common minimum** that any ACP client should speak
@@ -51,14 +51,14 @@ pub mod sesion;
 /// Permisos: `mdaemon/policy/evaluate` y `mdaemon/sandbox/describe`.
 pub mod permisos;
 
-/// Dispatch de la notificación `session/update` (updates de la sesión).
+/// Dispatch notification `session/update` (session updates).
 pub mod updates;
 
 /// Crate version of the canonical schema we use.
 ///
 /// MEASURED (2026-11-27): el `pub use` de arriba renombra el modulo a `acp`,
 /// asi que aqui va `crate::acp_schema::` (con el `crate::` explicito): sin
-/// el, el compilador buscaba un modulo `acp_schema` en el ambito del
+/// the, the compiler looked for an `acp_schema` module in the scope of the
 /// fichero => E0433 "cannot find module or crate `acp_schema`".
 pub const ESQUEMA_CANONICO: &str = crate::acp_schema::ESQUEMA_CANONICO;
 
@@ -131,7 +131,7 @@ impl Extension {
 
 /// Our measured extensions (which the canonical ACP does not cover).
 ///
-/// Cada una está atada a un módulo del crate (`rust-core/src/…`).
+/// Each one is tied to a crate module (`rust-core/src/…`).
 pub fn extensiones_propias() -> Vec<Extension> {
     vec![
         Extension {

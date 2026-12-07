@@ -5,7 +5,7 @@
 //!
 //! * **An instance = an agent with a role.** The Samsung mobile is the
 //! instance **primary** (the master); the PC and any other node are
-//!   **worker**. El rol vive en `<state_dir>/instance.json` y se puede
+//! **worker**. The role lives in `<state_dir>/instance.json` and can be
 //! promote without rewriting anything.
 //! * **The board is the actual queue**, not the chat messages. Each task
 //! is claimed (read with expiration), it is reported in the 3 format
@@ -229,7 +229,7 @@ pub struct TaskBoard {
 }
 
 impl TaskBoard {
-    /// Abre (o crea) el tablero en `path`.
+    /// Open (or create) the board in `path`.
     pub fn open(path: &str) -> Result<TaskBoard, String> {
         if let Some(parent) = Path::new(path).parent() {
             fs::create_dir_all(parent).map_err(|e| format!("mkdir {:?}: {}", parent, e))?;
@@ -404,7 +404,7 @@ impl TaskBoard {
                 // MEASURED (2026-11-23, quality audit): the condition
                 // only accepted 'queued' or 'claimed' with expired lease ⇒
                 // a task that was left in 'running' when his agent
-                // murió NO se podía reclamar nunca (y `reclaim_expired`
+                // died could NOT ever be claimed (and `reclaim_expired`
                 // He didn't free her either) ⇒ she was left hanging forever.
                 // `board.rs` ya lo hacía bien ('claimed','running').
                 "UPDATE tasks
@@ -437,10 +437,10 @@ impl TaskBoard {
                 // MEASURED (2026-11-23, quality audit): just looking
                 // `status='claimed'` ⇒ una tarea que se quedó en 'running'
                 // When his agent died he was never released: the reclaim
-                // no la tocaba y el `claim_task` tampoco la podía reclamar
+                // It didn't touch it and the `claim_task` couldn't claim it either.
                 // (its condition was 'queued' or 'claimed') ⇒ the task
                 // It was left hanging forever and the work was lost.
-                // `board.rs` (el tablero v1) ya lo hacía bien:
+                // `board.rs` (the v1 board) already did it well:
                 // `state IN ('claimed','running')`.
                 "UPDATE tasks SET owner=NULL, status='queued', lease_expires_at=0, updated_at=?1
                   WHERE status IN ('claimed','running') AND lease_expires_at > 0 AND lease_expires_at < ?1",
@@ -671,7 +671,7 @@ impl TaskBoard {
     }
 
     /// Write an event to the audit.
-    /// Publica un evento en el tablón (queda en `events` y se sincroniza).
+    /// Post an event to the board (it stays in `events` and is synchronized).
     ///
     /// It is used by the voice (W0) to broadcast its action through the board channel.
     /// **The payload is without secrets**: the voice only publishes texts, ids and
@@ -820,7 +820,7 @@ impl MergeOutcome {
 }
 
 impl TaskBoard {
-    /// Instantánea para enviar a un peer (idéntica a `snapshot`, pero
+    /// Snapshot to send to a peer (identical to `snapshot`, but
     /// with explicit name for the sync protocol).
     pub fn export_for_sync(&self) -> Result<Value, String> {
         self.snapshot()
@@ -832,7 +832,7 @@ impl TaskBoard {
     /// **convergente** (dos instancias que se exchangean snapshots acaban
     /// with the same status):
     ///
-    /// * tareas: gana la más reciente por `updated_at`, pero un estado
+    /// * tasks: the most recent one by `updated_at` wins, but a state
     ///   terminal (`done`/`failed`) nunca se degrada a `queued`/`claimed`;
     /// * instancias: gana el `last_seen` mayor;
     /// * eventos: se deduplican por (ts, kind, actor, payload).
@@ -863,7 +863,7 @@ impl TaskBoard {
                 let caps_s = serde_json::to_string(&caps).unwrap_or_else(|_| "[]".into());
                 let remote_seen = inst.get("last_seen").and_then(|v| v.as_i64()).unwrap_or(0);
 
-                // El `last_seen` local se conserva si es mayor (la instancia
+                // The local `last_seen` is preserved if it is greater (the instance
                 // quevolatile already contacted cannot "age" a peer).
                 self.conn
                     .execute(
@@ -1040,7 +1040,7 @@ impl TaskBoard {
     /// local snapshot, the peer merges and returns its own, and merges
     /// de vuelta. El resultado es convergente en ambos sentidos.
     ///
-    /// `peer_base` es la base del servidor de coordenadas del peer, p. ej.
+    /// `peer_base` is the peer coordinate server base, e.g. e.g.
     /// `http://127.0.0.1:9099` (o `http://<ip-del-movil>:9099`).
     pub fn sync_with_peer(
         &self,
@@ -1235,10 +1235,10 @@ mod tests {
         a.report_task(&id, "pc", true, "hecho / nada / nada")
             .unwrap();
 
-        // `b` todavía la tiene en curso: al fusionar, gana el terminal.
+        // `b` still has it going: when merging, the terminal wins.
         b.add_task(&format!("tarea"), 1, None).ok();
         let mut remote = b.export_for_sync().unwrap();
-        // Forzamos el caso: en `b` la tarea está en curso y con fecha vieja.
+        // We force the case: in `b` the task is in progress and with an old date.
         remote["tasks"] = json!([{
             "id": id, "title": "tarea", "owner": "pc", "status": "claimed",
             "priority": 1, "created_at": 1, "updated_at": 1, "lease_expires_at": 0

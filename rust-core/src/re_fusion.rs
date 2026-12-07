@@ -6,7 +6,7 @@
 //! | método | qué aporta de verdad | límite |
 //! |---|---|---|
 //! | `motor` (re_engine) | formato, secciones, cadenas cifradas, predicados opacos, MBA, CFF | heurístico, no descompila |
-//! | `die` (DiE + Binwalk) | familia de formato, OS, compilador, mitigaciones, entropía, firmas embebidas | no ve la lógica |
+//! | `die` (DiE + Binwalk) | format family, OS, compiler, mitigations, entropy, embedded signatures | doesn't see the logic |
 //! | `rizin` (frida_dbi) | funciones, imports, exports, strings **con direcciones** | no pseudocódigo |
 //! | `ghidra` (ghidra.rs) | **pseudocódigo real** por función, con los símbolos Go aplicados | lento y pesado (JVM) |
 //! | `pclntab` (TSV de símbolos) | **nombre Go + fichero:línea original** de cada función | no código |
@@ -299,7 +299,7 @@ fn metodo_rizin(o: &OpcionesFusion) -> Metodo {
     let t = Instant::now();
     let ruta = o.binario.display().to_string();
 
-    // tres modos: funciones, imports y strings (con direccion) => son los
+    // three modes: functions, imports and strings (with address) => are the
     // that the fusion needs (the strings are crossed with the pseudocode).
     let funcs = crate::frida_dbi::run_rizin_analysis(&ruta, "functions", None);
     if funcs.get("status").and_then(|v| v.as_str()) == Some("error") {
@@ -313,7 +313,7 @@ fn metodo_rizin(o: &OpcionesFusion) -> Metodo {
     }
     let imports = crate::frida_dbi::run_rizin_analysis(&ruta, "imports", None);
     // OJO: el modo "strings" de rizin NO se usa: `izj`/`izzj` no existen en
-    // 0.9.1 y `rz-bin -zz` aborta con este ELF.  Las strings salen de
+    // 0.9.1 and `rz-bin -zz` aborts with this ELF.  The strings come from
     // `re_strings` (nativo), mas abajo.
     m.ok = true;
 
@@ -325,7 +325,7 @@ fn metodo_rizin(o: &OpcionesFusion) -> Metodo {
     }
     // Las strings NO salen de rizin: `izj`/`izzj` no existen en 0.9.1 y
     // `rz-bin -zz` aborta con este ELF ("search interval size exceeds max
-    // region size").  Se usan las del motor nativo `re_strings`, que además
+    // region size"). Those of the native `re_strings` engine are used, which also
     // It is what the repo already has.
     let mut lista_strings: Vec<Value> = Vec::new();
     match std::fs::read(&o.binario) {
@@ -552,7 +552,7 @@ pub fn leer_simbolos(tsv: &Path) -> Vec<Simbolo> {
 ///
 /// For each function decompiled by Ghidra, the following is attached:
 /// * el **pseudocódigo** (Ghidra),
-/// * el **nombre Go y el fichero:línea original** (pclntab / export de `unstrip`),
+/// * the **Go name and the original file:line** (pclntab / export of `unstrip`),
 /// * and the **Rizin string** if the function points to one.
 pub fn fusionar(o: &OpcionesFusion, metodos: &[Metodo]) -> Value {
     let mut simbolos: Vec<Simbolo> = Vec::new();

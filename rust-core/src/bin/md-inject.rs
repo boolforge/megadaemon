@@ -1,6 +1,6 @@
-//! `md-inject` — inyector `ptrace` para el móvil.
+//! `md-inject` — `ptrace` injector for mobile.
 //!
-//! Se ejecuta **en el móvil** y **como root** (`su -mm -c`): el proceso
+//! It runs **on the mobile** and **as root** (`su -mm -c`): the process
 //! target (Antigravity) belongs to another application, so without root no
 //! hay `ptrace`.
 //!
@@ -17,13 +17,13 @@
 //!
 //! ```text
 //! md-inject list [filtro]                     lista los procesos (JSON)
-//! md-inject status <pid>                      ¿está cargada la .so? ¿hay hooks?
+//! md-inject status <pid> is the .so loaded? Are there hooks?
 //! md-inject find-dlopen <pid>                 dirección de dlopen en el objetivo
 //! md-inject inject <pid|proceso> <ruta.so> [--mem=ptrace|mem]
 //! ```
 //!
 //! All output is **JSON per stdout** (the daemon parses it) and errors
-//! también salen en JSON (`{"ok":false,"error":"..."}`) con el `errno` cuando
+//! also output in JSON (`{"ok":false,"error":"..."}`) with the `errno` when
 //! lo hay.
 
 use megadaemon_core::inject;
@@ -89,7 +89,7 @@ fn listar(args: &[String]) -> i32 {
     0
 }
 
-/// `status <pid>`: ¿está la `.so` cargada? ¿qué hay en el NDJSON de hooks?
+/// `status <pid>`: is the `.so` loaded? what's in the NDJSON of hooks?
 fn estado(args: &[String]) -> i32 {
     let pid = match args.first().and_then(|s| s.parse::<i32>().ok()) {
         Some(p) => p,
@@ -128,7 +128,7 @@ fn estado(args: &[String]) -> i32 {
     0
 }
 
-/// `find-dlopen <pid>`: dónde está `dlopen` en el objetivo (diagnóstico).
+/// `find-dlopen <pid>`: where is `dlopen` on the target (diagnosis).
 fn buscar_dlopen(args: &[String]) -> i32 {
     let pid = match args.first().and_then(|s| s.parse::<i32>().ok()) {
         Some(p) => p,

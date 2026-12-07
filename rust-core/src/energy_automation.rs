@@ -6,7 +6,7 @@
 //!   un daemon (`XtremeBSd`) + un controlador (`XBSctl` con `start/stop/
 //!   pause/resume/safe`) + una WebUI en `127.0.0.1:8081`;
 //! * Android itself, with the *app lifecycle* and *protection of
-//!   batería* de Samsung (`mProtectionThreshold: 80` medido en el móvil).
+//! Samsung battery* (`mProtectionThreshold: 80` measured on mobile).
 //!
 //! This module **does not replace** XtremeBS: it *integrates* it. Read your real status,
 //! uses it as the source of the policy and decides on its own what the module
@@ -14,7 +14,7 @@
 //!
 //! ## Pureza
 //!
-//! No toca el dispositivo: recibe un [`Snapshot`] ya medido y devuelve una
+//! Does not touch the device: receives an already measured [`Snapshot`] and returns a
 //! [`Decision`]. El runtime (`crate::automation_runtime`) es quien mide y quien
 //! applies. Thus the policy is testable and auditable.
 
@@ -30,10 +30,10 @@ pub struct ThermalZone {
 /// What has been measured from the Xtreme Battery Saver module.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct XtremeBsInfo {
-    /// El módulo Magisk `XtremeBS` está instalado.
+    /// The Magisk `XtremeBS` module is installed.
     pub module_present: bool,
     pub version: Option<String>,
-    /// El daemon `XtremeBSd` está corriendo.
+    /// The `XtremeBSd` daemon is running.
     pub daemon_running: bool,
     /// Ruta del controlador `XBSctl` (si existe).
     pub ctl_path: Option<String>,
@@ -73,7 +73,7 @@ pub struct Snapshot {
 impl Snapshot {
     /// Maximum temperature of the zones (the one that governs the thermal veto).
     pub fn max_zone_temp(&self) -> Option<f32> {
-        // `f32` no es `Ord`: se usa `f32::max` (que además trata los NaN).
+        // `f32` is not `Ord`: `f32::max` is used (which also deals with NaNs).
         self.thermal_zones
             .iter()
             .map(|z| z.temp_c)
@@ -315,7 +315,7 @@ fn conservacion_bateria_pct() -> u8 {
 
 /// Choose the active profile based on the user's status and rules.
 ///
-/// `explicit` es el perfil pedido a mano (si existe y está activo, gana).
+/// `explicit` is the hand-requested profile (if it exists and is active, it wins).
 pub fn choose_profile(snap: &Snapshot, profiles: &[Profile], explicit: &str) -> Profile {
     if !explicit.is_empty() {
         if let Some(p) = profiles.iter().find(|p| p.name == explicit && p.enabled) {
@@ -323,7 +323,7 @@ pub fn choose_profile(snap: &Snapshot, profiles: &[Profile], explicit: &str) -> 
         }
     }
     let cap = snap.capacity_pct.unwrap_or(100);
-    // Conservación por debajo del 25 % de batería.
+    // Conservation below 25% battery.
     if cap < conservacion_bateria_pct() {
         if let Some(p) = profiles
             .iter()
@@ -734,7 +734,7 @@ mod tests {
     fn el_limite_de_carga_se_ajusta_al_perfil() {
         let ps = builtin_profiles();
         let d = decide(&snap(50, false, 30.0), &ps, "viaje");
-        // El dispositivo está en 80 % y el perfil "viaje" pide 85 %.
+        // The device is at 80% and the "travel" profile asks for 85%.
         assert!(d
             .actions
             .iter()

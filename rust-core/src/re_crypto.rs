@@ -17,7 +17,7 @@
 //!
 //! 2. **Encrypted string** (data level): blocks of bytes encrypted with a key
 //! periodic (XOR/ADD/SUB/ROL/ROR).  Detection is statistical: it is sought
-//!    la clave de periodo `k` que más bytes imprimibles produce; la prueba es
+//! the period key `k` that produces the most printable bytes; the test is
 //! that the resulting text is printable **and** that re-encrypting it returns the
 //!    bytes originales byte a byte.
 //!

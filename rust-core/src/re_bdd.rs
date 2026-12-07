@@ -2,7 +2,7 @@
 //!
 //! ## Por qué BDD y no polinomios
 //!
-//! La primera versión del motor MBA (`re_mba`, histórica) usaba polinomios entero
+//! The first version of the MBA engine (`re_mba`, historical) used integer polynomials
 //! on boolean variables.  It worked **halfway**: two expressions with the same
 //! function could give different polynomials, because carry arithmetic
 //! depende de **cómo** se descomponga la suma.  Concretamente, la identidad
@@ -28,7 +28,7 @@
 //!
 //! Las variables son los **bits de entrada** de cada operando: `(operando, bit)`.
 //! Se ordenan **por bit primero** (`bit * nº_operandos + índice_operando`) para que el
-//! bit `i` del resultado dependa sólo de variables con índice menor: así los BDDs
+//! bit `i` of the result depends only on variables with a lower index: thus BDDs
 //! del sumador salen lineales en `n` en vez de exponenciales.
 //!
 //! ## Límites
@@ -36,7 +36,7 @@
 //! * `re.bdd_max_nodes` acota el tamaño del BDD: si una función patológica lo revienta,
 //!   la canonicalización devuelve `None` y el motor lo declara en el informe
 //! (never "approves" without being able to verify).
-//! * `MUL` entre dos operandos **no constantes** no tiene descomposición por bits
+//! * `MUL` between two **non-constant** operands does not have bit decomposition
 //! polynomial: canonicalization fails and semantic verification falls.
 
 #![allow(dead_code)]
@@ -264,7 +264,7 @@ impl Bdd {
 
 /// Canonical form of an expression: one structural hash per bit.
 ///
-/// Dos expresiones con la **misma** `VarOrder` son equivalentes como vectores de
+/// Two expressions with the **same** `VarOrder` are equivalent as vectors of
 /// bits **if and only if** their bit hashes match (the ROBDD of a function
 /// booleana es único).
 pub use self::canonical::Canonical;
@@ -273,7 +273,7 @@ mod canonical {
 
     /// Canonical form of an expression: one structural hash per bit.
     ///
-    /// La igualdad **ignora** `nodes` a propósito: el número de nodos del BDD
+    /// Equality **ignores** `nodes` on purpose: the number of nodes in the BDD
     /// It depends on the manager (and the order in which it was built), not the function.
     /// Comparar por `nodes` daría "distintas" dos expresiones equivalentes.
     #[derive(Clone, Debug, Eq)]
@@ -321,7 +321,7 @@ mod canonical {
 
 /// Calculates the BDDs of the bits of an expression.
 ///
-/// `None` si la expresión no tiene descomposición por bits (multiplicación entre
+/// `None` if the expression does not have bit decomposition (multiplication by
 /// dos operandos no constantes) o si el BDD revienta el tope de nodos.
 pub fn bits_of(
     bdd: &mut Bdd,

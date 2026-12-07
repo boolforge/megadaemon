@@ -3,8 +3,8 @@
 //! PORT DE
 //! --------
 //! * `tools/recuperar-en-movil.sh` (607 líneas) — se ejecuta **EN el móvil**.
-//! * `tools/recuperar-movil-v2.sh` (276) — desde el PC, con cliente ADB propio.
-//! * `tools/recuperar-movil.sh` (261) — desde el PC, con el `adb` de Google.
+//! * `tools/recuperar-movil-v2.sh` (276) — from the PC, with its own ADB client.
+//! * `tools/recuperar-movil.sh` (261) — from the PC, with Google's `adb`.
 //!
 //! QUÉ CAMBIA RESPECTO AL SHELL
 //! -----------------------------
@@ -13,16 +13,16 @@
 //! 2. The criterion of "does the daemon run the new binary?" is the one of the
 //!    versión **MEDIDA** (2026-11-25): `/proc/<pid>/exe` con `(deleted)` NO
 //! enough, because by **overwriting the file on the site** (same inode)
-//!    el symlink NO queda `(deleted)` y el proceso sigue con el código viejo.
-//!    El criterio fiable es **mtime del binario > epoch de arranque**.
-//! 3. Las rutas son configurables ([`crate::pc::Entorno`]): los tests
-//!    corren contra un directorio temporal, nunca contra `/data`.
+//! The symlink is NOT `(deleted)` and the process continues with the old code.
+//! The reliable criterion is **mtime of binary > boot epoch**.
+//! 3. The routes are configurable ([`crate::pc::Entorno`]): the tests
+//! they run against a temporary directory, never against `/data`.
 //! 4. Todo lo que habla con el móvil va por el trait [`Movil`]: el móvil
-//!    no es accesible desde el sandbox (ADB bloqueado a nivel de `adbd`).
+//! it is not accessible from the sandbox (ADB blocked at the `adbd` level).
 //!
 //! WHAT CANNOT BE CARRIED (and why)
 //! -------------------------------------
-//! * La descarga de la release (`curl`/`wget` del móvil): el móvil no tiene
+//! * Release download (mobile's `curl`/`wget`): mobile doesn't have
 //!   `wget` de `toybox` (MEASURED 2026-11-25: "toybox: Unknown command
 //! wget") and the native daemon does not come with an HTTP download client.
 //! exported file*. Here the **gap** is left as a function of
@@ -74,7 +74,7 @@ pub const REPO_RAW: &str = "https://raw.githubusercontent.com/boolforge/megadaem
 /// case "$p" in ''|*[!0-9]*) ;; *) PORT="$p";; esac
 /// ```
 ///
-/// MEASURED: se coge **sólo la primera** línea que casa, se quitan los `\r` y
+/// MEASURED: **only the first** matching line is taken, the `\r` is removed and
 /// the quotes, and if the value is **not** purely numerical, the
 /// defecto (no se inventa un puerto).
 pub fn puerto_del_env(contenido: &str) -> u16 {
@@ -92,7 +92,7 @@ pub fn puerto_del_env(contenido: &str) -> u16 {
     PUERTO_COCKPIT_POR_DEFECTO
 }
 
-/// Lee el puerto del cockpit del entorno real (fichero `megadaemon.env`).
+/// Reads the cockpit port of the real environment (file `megadaemon.env`).
 pub fn puerto_del_entorno(e: &Entorno) -> u16 {
     match crate::pc::leer_si_existe(&e.env_file) {
         Some(c) => puerto_del_env(&c),
@@ -100,7 +100,7 @@ pub fn puerto_del_entorno(e: &Entorno) -> u16 {
     }
 }
 
-/// Lee los `cmdline` de todos los procesos de un `/proc` **sin forkejar**.
+/// Reads the `cmdline` of all processes in a `/proc` **without forking**.
 ///
 /// Se leen los ficheros directamente (`std::fs::read_dir` + `read`), así que
 /// there is no child due to PID (hard front rule).
@@ -148,12 +148,12 @@ pub fn daemon_vivo(proc_root: &Path) -> Option<i32> {
 /// MEASURED (2026-11-25, móvil): la app RE-EXTRAE `files/runtime/` en CADA
 /// arranque ⇒ el `.so` parcheado se pierde. Lo que funciona es MATAR el LS
 /// **after** the daemon re-applies the patch: the app relaunches it in
-/// ~1 s y el LS nuevo carga el `.so` ya parcheado.
+/// ~1 s and the new LS loads the already patched `.so`.
 pub fn ls_instrumentado_vivo(proc_root: &Path) -> Option<i32> {
     buscar_proceso(proc_root, "libloader.so")
 }
 
-/// `btime` de `/proc/stat` (epoch del arranque del sistema, en segundos).
+/// `btime` of `/proc/stat` (system boot epoch, in seconds).
 pub fn btime(proc_root: &Path) -> Option<u64> {
     let txt = std::fs::read_to_string(proc_root.join("stat")).ok()?;
     for linea in txt.lines() {
@@ -167,7 +167,7 @@ pub fn btime(proc_root: &Path) -> Option<u64> {
 /// Epoch (segundos) de arranque de un proceso, a partir de su `/proc/<pid>/stat`.
 ///
 /// Réplica de `arranque_epoch` del shell: `starttime` es el campo **22** de
-/// `/proc/<pid>/stat` (jiffies desde el boot) y se combina con `btime` de
+/// `/proc/<pid>/stat` (jiffies from boot) and combined with `btime` from
 /// `/proc/stat` asumiendo **HZ=100**.
 ///
 /// NOTE: the name of the process is in parentheses and may contain
@@ -183,7 +183,7 @@ pub fn arranque_epoch(stat: &str, btime: u64) -> Option<u64> {
 /// Does the daemon run the binary that is now on disk?
 ///
 /// MEASURED (2026-11-25, 23:19, móvil): `readlink /proc/<pid>/exe` **NO**
-/// marca `(deleted)` cuando el binario se SUSTITUYE sobrescribiendo el
+/// flag `(deleted)` when the binary is REPLACED overwriting the
 /// file in place (same inode): the process continues executing the code
 /// OLD in memory while the symlink points to the new binary. The script
 /// I thought the daemon was up to date and did NOT restart it ⇒ the mobile stayed
@@ -193,7 +193,7 @@ pub fn arranque_epoch(stat: &str, btime: u64) -> Option<u64> {
 /// start of the process, the process runs the old code ⇒ you have to
 /// reiniciarlo.
 ///
-/// `exe` vacío ⇒ no se puede saber ⇒ no se toca (el shell hacía lo mismo).
+/// Empty `exe` ⇒ can't tell ⇒ doesn't touch it (the shell did the same).
 pub fn daemon_usa_binario_nuevo(exe: &str, mtime_bin: Option<u64>, arranque: Option<u64>) -> bool {
     if exe.ends_with("(deleted)") {
         return false;
@@ -237,7 +237,7 @@ pub fn puerto_libre(proc_net: &str, puerto: u16) -> bool {
     true
 }
 
-/// Extrae la URL del túnel de un texto (log de `cloudflared`, etc.).
+/// Extracts the tunnel URL from a text (`cloudflared` log, etc.).
 ///
 /// Réplica de `grep -ao 'https://[a-z0-9-]*\.trycloudflare\.com'`.
 pub fn urls_de_tunel(texto: &str) -> Vec<String> {
@@ -265,7 +265,7 @@ pub fn urls_de_tunel(texto: &str) -> Vec<String> {
     out
 }
 
-/// La **última** URL del túnel del texto (la que usó `tail -1`).
+/// The **last** text tunnel URL (the one that used `tail -1`).
 pub fn url_de_tunel(texto: &str) -> Option<String> {
     urls_de_tunel(texto).pop()
 }
@@ -330,7 +330,7 @@ pub enum Supervisor {
 /// dentro de `service.d/`: Magisk ejecuta TODO lo ejecutable de ese
 /// directorio ⇒ el `.bak` era un SEGUNDO supervisor (medido:
 /// `99-megadaemon.sh.bak-50k` junto al canónico) ⇒ dos supervisores
-/// peleándose por el daemon y un túnel `mcp-legacy` relanzado en bucle.
+/// fighting over the daemon and a relaunched looping `mcp-legacy` tunnel.
 /// La copia va al ESTADO (fuera de `service.d`).
 pub fn instalar_supervisor(
     service_d: &Path,
@@ -410,7 +410,7 @@ pub struct InformeMovil {
     pub daemon_al_dia: bool,
 }
 
-/// Recoge el diagnóstico del móvil (equivale a `diagnostics()` del shell).
+/// Collects the mobile diagnostics (equivalent to `diagnostics()` of the shell).
 pub fn diagnostics(e: &Entorno, proc_root: &Path) -> InformeMovil {
     let mut inf = InformeMovil::default();
     let cmdlines = cmdlines_de(proc_root);
@@ -507,7 +507,7 @@ pub fn hay_que_reiniciar_daemon(e: &Entorno, proc_root: &Path) -> bool {
 /// The tunnel URL **responds**.
 ///
 /// MEASURED (2026-11-25, mobile): 200/401/403/502/503 mean "alive" (the
-/// 401/403 es la credencial, no la muerte). `000` es DNS caído.
+/// 401/403 is the credential, not death). `000` is DNS down.
 pub fn codigo_sano(code: u16) -> bool {
     matches!(code, 200 | 401 | 403 | 502 | 503)
 }
@@ -686,7 +686,7 @@ pub fn comandos_reparar_entorno(
 /// Root commands to **start the daemon** on the mobile.
 ///
 /// MEASURED (2026-11-22): the way that SURVIVES on Android is
-/// `cd dir && nohup sh -c ... &` (no `setsid`, que no existe en el shell del
+/// `cd dir && nohup sh -c ... &` (not `setsid`, which does not exist in the shell
 /// móvil).
 pub fn comandos_arrancar_daemon(prefijo: &Path, bin: &Path, puerto: u16) -> Vec<String> {
     let prefijo = prefijo.display();
@@ -710,7 +710,7 @@ pub fn comandos_levantar_tunel(prefijo: &Path, puerto: u16) -> Vec<String> {
     ]
 }
 
-/// Descarga de ficheros al móvil (inyectable: el móvil no tiene `wget`).
+/// Downloading files to the mobile (injectable: the mobile does not have `wget`).
 ///
 /// MEASURED (2026-11-25, móvil): `toybox wget` **NO EXISTE** en este móvil
 /// ("toybox: Unknown command wget"). The shell had to try curl, wget and
@@ -721,13 +721,13 @@ pub trait Descarga {
     fn descargar(&mut self, url: &str, destino: &Path) -> Result<(), String>;
 }
 
-/// Descarga de texto (para el `.sha256` y el supervisor).
+/// Text download (for `.sha256` and supervisor).
 pub trait DescargaTexto {
     /// Baja `url` y devuelve el texto.
     fn texto(&mut self, url: &str) -> Result<String, String>;
 }
 
-/// Parsea el `.sha256` de una release (la primera palabra es el hash).
+/// Parse the `.sha256` of a release (the first word is the hash).
 ///
 /// Réplica de `cut -d' ' -f1 | tr -d '\r\n'`.
 pub fn parsear_sha256(texto: &str) -> Option<String> {
@@ -760,7 +760,7 @@ pub struct DiagnosticoPc {
     pub tunnel_vivo: bool,
 }
 
-/// Diagnóstico desde el PC (equivalente a `diagnostics()` del shell v2).
+/// Diagnostics from the PC (equivalent to `diagnostics()` of the v2 shell).
 pub fn diagnostico_pc(
     kanal: &mut dyn Canal,
     ip_forzada: &str,
@@ -796,7 +796,7 @@ pub fn diagnostico_pc(
     d
 }
 
-/// La descarga de la release: URL del binario y del `.sha256`.
+/// The release download: Binary and `.sha256` URL.
 pub fn urls_release(asset: &str) -> (String, String) {
     (
         format!("{REPO_RELEASE}/{asset}"),
@@ -812,7 +812,7 @@ pub fn urls_supervisor(ref_git: &str) -> (String, String) {
     )
 }
 
-/// Log de una línea con marca de tiempo (el `log()` del shell).
+/// One-line log with timestamp (the shell's `log()`).
 pub fn log_linea(salida: &mut dyn Salida, prefijo: &str, texto: &str) {
     salida.linea(&format!("{prefijo}: {texto}"));
 }
@@ -913,7 +913,7 @@ mod tests {
             "https://graphical-subscriber-sys-oil.trycloudflare.com"
         );
         assert_eq!(url_de_tunel("nada que ver"), None);
-        // La última gana (el shell usaba `tail -1`).
+        // The last one wins (the shell used `tail -1`).
         let dos = "https://a.trycloudflare.com x https://b.trycloudflare.com";
         assert_eq!(url_de_tunel(dos).unwrap(), "https://b.trycloudflare.com");
     }

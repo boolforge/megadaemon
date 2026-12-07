@@ -1,4 +1,4 @@
-//! Arnés de prueba para `re_fusion.rs` con stubs de los motores pesados.
+//! Test harness for `re_fusion.rs` with heavy engine stubs.
 //! It allows you to run the real tests of the module and the real fusion with the
 //! artifacts, without linking the huge MegaDaemon lib (which doesn't fit in 3 GB).
 use serde_json::{json, Value};

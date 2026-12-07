@@ -44,7 +44,7 @@ pub struct ExynosNpuTelemetry {
     pub hybrid_routing_policy: String,
     /// Is there a REAL WAY from offload to the NPU?  (v13.1: honesty)
     /// In v13.0 the "hybrid routing policy" was a STRING that promised
-    /// "Prefill -> Exynos NPU (EDEN/NNAPI)" pero NINGÚN módulo del repo
+    /// "Prefill -> Exynos NPU (EDEN/NNAPI)" but NO modules from the repo
     /// invoked EDEN/VNNI/NNAPI: the NPU was telemetry only.  This flag
     /// It says explicitly so that the UI doesn't promise what isn't there.
     pub npu_offload_implemented: bool,
@@ -67,7 +67,7 @@ fn probe_elf_symbols(lib_path: &str, symbols: &[&str]) -> EdenLibraryProbe {
     if exists {
         // Symbol loading and resolution go through the secure API
         // `sys` (libloading): sin `dlopen` a mano, sin `transmute` y sin
-        // `dlclose` explícito (lo hace el `Drop` de la librería).
+        // Explicit `dlclose` (is done by the library's `Drop`).
         match crate::sys::DynLib::open(lib_path) {
             Ok(lib) => {
                 dlopen_ok = true;
@@ -123,8 +123,8 @@ fn check_kleidiai_dotprod() -> (bool, Vec<String>) {
         if !Path::new(&full).exists() {
             continue;
         }
-        // La librería se carga con la API segura de `sys`: el `dlopen` a
-        // mano, el `transmute` del símbolo y el `dlclose` desaparecen.
+        // The library is loaded with the secure `sys` API: the `dlopen` a
+        // hand, the `transmute` symbol and the `dlclose` disappear.
         let Ok(lib) = crate::sys::DynLib::open(&full) else {
             continue;
         };
@@ -149,7 +149,7 @@ fn check_kleidiai_dotprod() -> (bool, Vec<String>) {
 }
 
 pub fn read_cpu_and_thermal() -> (Vec<u32>, f32, f32, String, f32) {
-    // BUG v13.0: `freqs.push` sólo metía los núcleos que se podían leer, así
+    // BUG v13.0: `freqs.push` only put the cores that could be read, like this
     // that if core0 was offline (or did not have cpufreq) the vector was
     // moved and the UI attributed the frequency from one core to another.  Now
     // the index IS the core number (0 if it could not be read).
@@ -180,7 +180,7 @@ pub fn read_cpu_and_thermal() -> (Vec<u32>, f32, f32, String, f32) {
     }
 
     // v13.2 (HW-16): without sensor a temperature is NOT invented.  NaN se
-    // serializa como `null` en JSON y las comparaciones con NaN dan false
+    // serializes as `null` in JSON and comparisons with NaN return false
     // (the thermal policy is not triggered by an invented value).
     let mut bat_temp_c: f32 = f32::NAN;
     for bp in &[
@@ -348,7 +348,7 @@ pub fn probe_exynos_npu() -> ExynosNpuTelemetry {
     //     su -c "MEGADAEMON_NPU_RAW=1 <exe> npu-probe"
     // es decir, CONVOCABA OTRO PROCESO (con `su`, que puede pedir contrasena y
     // HANG (unlimited) on EVERY poll, and the UI polls every 20 s.  A
-    // `su` interactivo sin timeout puede tumbar el cockpit entero.
+    // `su` interactive without timeout can take down the entire cockpit.
     //
     // Now: direct probe (without root) + short cache.  Whatever you need root
     // se declara como no disponible en vez de colgarse.

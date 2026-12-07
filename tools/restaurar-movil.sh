@@ -71,7 +71,7 @@ if [ "$MD_LIB_ONLY" != "1" ] && [ "$(id -u)" != "0" ]; then
   exit 1
 fi
 
-# MEASURED (2026-11-28, movil): el one-liner imprime la hora en UTC (`date -u`)
+# MEASURED (2026-11-28, mobile): one-liner prints time in UTC (`date -u`)
 # y el restaurador en hora local => los dos seemed un desfase de 1 HORA que
 # It made me think of a 60-minute hang (there wasn't one).  Now both
 # usan UTC.
@@ -87,11 +87,11 @@ argv_de() { tr '\000' '\n' 2>/dev/null < "$PROC/$1/cmdline"; }
 
 # ¿algún elemento del argv de $1 TERMINA en $2? (p. ej. "cloudflared")
 #
-# MEASURED (2026-11-28, banco): esto era `grep -q "$2\$"` => el patrón
+# MEASURED (2026-11-28, bank): this was `grep -q "$2\$"` => the pattern
 # resultante era `99-megadaemon\.sh$$` (DOS anclas de fin) y GNU grep lo
 # trata como un `$` LITERAL => NO casa con NADA y NO dice error: el
 # restorer was BLIND (he could not find either the canonical supervisor or the
-# copia .bak) => paraba 0 procesos, no dejaba uno de cada y la verificación
+# copy .bak) => it stopped 0 processes, it did not leave one of each and the verification
 # reportaba "vivos: 0" para todos los roles.  Con ERE y UN solo `$` el
 # Behavior is correct: the canonical home and the .bak copy does not.
 argv_acaba_en() {
@@ -99,10 +99,10 @@ argv_acaba_en() {
 }
 
 pids_del_rol() {
-  # $1 = expresión regular ERE (los llamantes pasan el sufijo con `$`).
+  # $1 = ERE regular expression (callers pass the suffix with `$`).
   # Print the PIDs (one per line).
   # MEASURED (2026-11-30, movil): esto iba PID a PID (y `argv_acaba_en` lanzaba
-  # un `tr` por PID => ~4000 forks en el movil: la fase 2/5 tardaba 4
+  # a `tr` per PID => ~4000 forks on mobile: phase 2/5 took 4
   # minutos y quemaba un nucleo).  Ahora: UN `grep -lsa` da los candidatos
   # (few) and the END of the argv is checked only on those.
   _pat="$1"
@@ -146,7 +146,7 @@ dejar_un_supervisor() {
   # element): the .bak-50k copy has the canonical path as PREFIX.
   #
   # MEASURED (2026-11-30, movil): esto iba PID a PID (2 forks por PID: `cat` +
-  # `tr`) => ~3400 forks en cada pasada, y el movil se ahogaba (load1=26).
+  # `tr`) => ~3400 forks in each pass, and the phone was drowning (load1=26).
   # Ahora: UN `grep` da los candidatos y solo se lee el argv de esos.
   #
   # MEASURED (2026-11-30, mobile): in addition, MORE THAN ONE supervisor stayed: the
@@ -193,7 +193,7 @@ dejar_un_supervisor() {
   return 0
 }
 
-# --- descargar: el `curl` de Termux NO esta en el PATH de root -------------
+# --- download: Termux's `curl` is NOT in the root PATH -------------
 # MEASURED (2026-11-28, movil): con `su -mm -c` el PATH es el de root
 # (/system/bin) => "curl: inaccessible or not found" y el paso de instalar
 # it was skipped (the cell phone stayed with the old binary, without warning).
@@ -224,7 +224,7 @@ descargar() {
 
 # --- 0/5 ESPACIO (antes de instalar) ---------------------------------------
 # MEASURED (2026-11-28, movil): "quedan 0 MB libres en /data/adb/megadaemon" =>
-# el `tar` del bundle NO extrajo nada y la instalacion se quedo a medias (el
+# the `tar` of the bundle did NOT extract anything and the installation was left halfway (the
 # mobile is left with the old binary).  Without knowing WHAT the disk eats, there is no
 # possible arrangement, so here it is: (a) it says how much there is and who occupies it,
 # (b) prune OURs that are regenerable and (c) measure again.
@@ -292,7 +292,7 @@ fase_instalar() {
   # tuberia, si la descarga fallaba, `sh -s` recibia la entrada VACIA y salia
   # with rc=0 WITHOUT DOING ANYTHING: the installation was left halfway and without any
   # visible error (the phone stayed with the old binary in silence).
-  # Ademas `sh -s` deja $0="sh", que rompe el `--help` del one-liner (SELF).
+  # Additionally `sh -s` leaves $0="sh", which breaks the `--help` of the one-liner (SELF).
   # Now: it is downloaded to a FILE, it is checked that it is not empty or something else
   # thing, and is executed from the file (SELF = actual path) with its rc.
   if [ -z "$BUSCADOR" ] && [ -z "$LOCAL" ]; then
@@ -345,7 +345,7 @@ fase_instalar() {
   _extra=""
   [ -n "$LOCAL" ] && [ -d "$LOCAL/pkg" ] && _extra="--bundle-dir=$LOCAL/pkg"
   # MEASURED (2026-11-30, movil): el shell de Android (mksh) escribe "fc:
-  # history functions not available" en stderr al salir de cada subshell => el
+  # history functions not available" in stderr when exiting each subshell => the
   # The boss's log comes out stained with lines that are not from the script.  They filter
   # in the PIPING (the rc is collected in a separate file, because in POSIX the
   # rc of a pipe is that of the LAST command).
@@ -467,7 +467,7 @@ fase_arrancar() {
           sleep 60
           _vivo=0
           # MEASURED (2026-11-30, movil): esto iba PID a PID (un `tr` por PID =>
-          # ~850 forks cada minuto, en bucle) => el movil se ahogaba.  Ahora:
+          # ~850 forks every minute, in a loop) => the phone was drowning.  Now:
           # UN `grep` da los candidatos y solo se mira su argv.
           for _f in $(grep -lsa '99-megadaemon\.sh' "$PROC"/[0-9]*/cmdline 2>/dev/null); do
             _pid=${_f%/cmdline}

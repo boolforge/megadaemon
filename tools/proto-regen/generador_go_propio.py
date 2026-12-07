@@ -244,7 +244,7 @@ class Generador:
                 salida.append(f"\t{go_nombre(m.name)}(ctx interface{{}}, in *{go_nombre(m.input_type.rsplit('.', 1)[-1])}) (*{go_nombre(m.output_type.rsplit('.', 1)[-1])}, error)")
             salida.append("}")
             salida.append("")
-        # RawDesc: los bytes del descriptor tal cual
+        # RawDesc: the bytes of the descriptor as is
         datos = f.SerializeToString()
         salida.append(f"var file_{go_nombre(f.name)}_rawDesc = []byte{{")
         salida.append(f"\t// {len(datos)} bytes of a FileDescriptorProto")

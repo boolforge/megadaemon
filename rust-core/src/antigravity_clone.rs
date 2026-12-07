@@ -21,7 +21,7 @@
 //!   [`estado_runtime`]) y la **unificación** ([`unificar_runtime`]).
 //! Measuring duplicity is what allows it to be governed.
 //! * **Leaving**: the **second pull motor** that this module had (it lowered
-//!   el tarball de `main` y lo aplicaba sobre el clon).  Ahora
+//! the `main` tarball and applied it to the clone).  Now
 //!   [`sincronizar_codigo`] **delega** en el mecanismo canónico
 //!   (`deploy/instalador-megadaemon.sh --instalar`); el daemon ya tiene su
 //!   propio auto-update (`self_update`) y una segunda implementación del
@@ -30,10 +30,10 @@
 //!
 //! CORRECCIÓN DE UNA AFIRMACIÓN FALSA (MEASURED 2026-11-22)
 //! ----------------------------------------------------
-//! La versión anterior de este módulo decía *"el móvil **no** tiene `git`"*.
+//! The previous version of this module said *"mobile **doesn't** have `git`"*.
 //! It is **FALSE**: the Antigravity runtime brings a complete Termux userland
 //! con `git 2.56.0` (ver `antigravity_env.rs`, que lo cataloga).  Ninguna
-//! función de este módulo debe volver a suponer que no hay `git`.
+//! This module's function should again assume that there is no `git`.
 //!
 //! Everything is reversible: before touching anything, you make a copy of what you touched.
 //! va a sustituir.
@@ -60,7 +60,7 @@ pub const RUNTIME: &str = "/data/user/0/com.agy/files/runtime/bin";
 
 /// CLONE directory of the daemon within the app (NOT unpacked).
 ///
-/// `files/megadaemon/` es del daemon: la app no lo toca ⇒ aquí sí se puede
+/// `files/megadaemon/` is from the daemon: the app does not touch it ⇒ here you can
 /// leave a copy of the binary without breaking the unpack.
 pub const BIN_CLON: &str = "/data/user/0/com.agy/files/megadaemon/bin/megadaemon-core";
 /// Binario canónico del daemon (root).
@@ -82,20 +82,20 @@ pub const BIN_CANONICO: &str = "/data/adb/megadaemon/megadaemon-core";
 /// /data/user/0/com.agy/files/runtime/bin/megadaemon-core
 /// ```
 ///
-/// ⇒ **`runtime/` es de la app: no se escribe nada ahí**.  El binario
+/// ⇒ **`runtime/` is from the app: nothing is written there**.  The binary
 /// unified lives in the clone (which already exists and maintains the IDE itself), in
 /// `megadaemon/bin/`, y el intruso que nosotros metimos en `runtime/bin/`
 /// se borra (ver [`limpiar_runtime`]).
 pub const BIN_UNIFICADO: &str = "/data/user/0/com.agy/files/megadaemon/bin/megadaemon-core";
 
-/// Config MCP de Antigravity (la que declara el servidor `megadaemon-minimax`).
+/// Antigravity MCP Config (the one declared by the `megadaemon-minimax` server).
 pub const MCP_CONFIG: &str = "/data/user/0/com.agy/files/.gemini/config/mcp_config.json";
 
 /// Ficheros que **nosotros** metimos en `runtime/bin/` y que el
 /// App unpacker cannot delete (they break your startup).
 pub const INTRUSOS_RUNTIME: &[&str] = &["megadaemon-core", "megadaemon-core.prev"];
 
-/// Configuración de permisos del agente de Antigravity (`.gemini/config`).
+/// Antigravity agent permission settings (`.gemini/config`).
 ///
 /// MEASURED (2026-11-24, mobile): here live the *grants* of permits that the
 /// language server grants itself to execute commands.  If the shape is
@@ -202,7 +202,7 @@ pub fn devolver_al_dueno_de_la_app(ruta: &Path) -> bool {
         use std::os::unix::fs::chown;
         let _ = chown(ruta, Some(uid), None);
     }
-    // Contexto SELinux: `restorecon` (el daemon corre como root).
+    // SELinux context: `restorecon` (daemon runs as root).
     let _ = std::process::Command::new("restorecon")
         .arg(ruta)
         .stdout(std::process::Stdio::null())
@@ -236,7 +236,7 @@ pub struct EstadoClon {
 /// Estado del runtime de binarios de Antigravity.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct EstadoRuntime {
-    /// ¿Sigue algún intruso nuestro en `runtime/bin/`? (rompe el arranque
+    /// Are any of our intruders still in `runtime/bin/`? (breaks the boot
     /// of the app: measured 2026-11-23).
     pub intruso_en_runtime: bool,
     pub ruta: String,
@@ -298,7 +298,7 @@ pub fn estado() -> EstadoAntigravity {
     }
 }
 
-/// Estado del clon: `HEAD`, rama, remoto y tamaño.
+/// Clone status: `HEAD`, branch, remote and size.
 pub fn estado_clon() -> EstadoClon {
     let base = Path::new(CLON);
     let mut e = EstadoClon {
@@ -395,7 +395,7 @@ pub fn intrusos_presentes() -> bool {
 /// MCP server does not start even though its tools *schemas* are cached
 /// (por eso "parece" funcionar).
 ///
-/// Es **idempotente**: sólo reescribe los `command` que apuntan a un
+/// It is **idempotent**: it only rewrites the `command` that point to a
 /// `megadaemon-core` inexistente.  Devuelve `true` si cambió algo.
 pub fn arreglar_mcp_config() -> Result<bool, String> {
     let raw = std::fs::read_to_string(MCP_CONFIG).map_err(|e| format!("leer {MCP_CONFIG}: {e}"))?;
@@ -415,7 +415,7 @@ pub fn arreglar_mcp_config() -> Result<bool, String> {
             continue;
         }
         if Path::new(&cmd).exists() {
-            continue; // ya apunta a algo real: no se toca
+            continue; // it already points to something real: it is not touched
         }
         if let Some(o) = srv.as_object_mut() {
             o.insert(
@@ -435,7 +435,7 @@ pub fn arreglar_mcp_config() -> Result<bool, String> {
 
 /// Borra de `runtime/bin/` lo que **nosotros** metimos allí.
 ///
-/// Es la reparación del fallo medido el 2026-11-23 (`cannot unpack
+/// It is the repair of the bug measured on 2026-11-23 (`cannot unpack
 /// assets/runtime … cannot delete …/runtime/bin/megadaemon-core`): con esto
 /// outside, the app can unpack its runtime and its core starts again.
 ///
@@ -484,7 +484,7 @@ pub struct ReporteUnificar {
 ///
 /// **Truly Unify**: From here, the Antigravity session runs
 /// **the same binary** as the daemon, with the same version and the same
-/// auto-update.  Se hace copia del anterior (`.prev`) antes de sustituir.
+/// auto-update.  A copy of the previous one (`.prev`) is made before replacing.
 pub fn unificar_runtime() -> Result<ReporteUnificar, String> {
     let canonico = PathBuf::from(bin_canonico());
     if !canonico.exists() {
@@ -545,12 +545,12 @@ pub fn unificar_runtime() -> Result<ReporteUnificar, String> {
         rep.uid = uid_de(&dest);
     }
 
-    // Lo que dejamos antes en `runtime/bin/` fuera: es lo que rompía el
+    // What we left out before in `runtime/bin/`: this is what broke the
     // app startup (measured 2026-11-23).
     rep.intrusos_eliminados = limpiar_runtime();
 
     // And Antigravity's MCP points to the unified binary (if not, its
-    // servidor MCP no arranca: el `command` apunta a un build inexistente).
+    // MCP server does not start: the `command` points to a non-existent build).
     match arreglar_mcp_config() {
         Ok(true) => rep.detalle_mcp = Some("config MCP apuntada al binario unificado".into()),
         Ok(false) => rep.detalle_mcp = Some("config MCP ya correcta o sin servidores".into()),
@@ -678,7 +678,7 @@ fn instalador_canonico() -> Option<String> {
         "/data/local/tmp/megadaemon/instalador-megadaemon.sh",
         "/data/user/0/com.agy/files/megadaemon/deploy/instalador-megadaemon.sh",
         // MEASURED (2026-11-23): The daemon's canonical base directory (in the
-        // móvil, `/data/adb/megadaemon`, persistente) es donde se despliega
+        // mobile, `/data/adb/megadaemon`, persistent) is where it is deployed
         // el instalador.
         "/data/adb/megadaemon/instalador-megadaemon.sh",
     ] {
@@ -693,7 +693,7 @@ fn instalador_canonico() -> Option<String> {
 // Config MCP de Antigravity
 // ---------------------------------------------------------------------------
 
-/// `mcp_config.json` de Antigravity: donde se declara el servidor MCP
+/// Antigravity's `mcp_config.json`: where the MCP server is declared
 /// `megadaemon-minimax` que hace que Antigravity use a MegaDaemon.
 pub const AGY_MCP_CONFIG: &str = "/data/user/0/com.agy/files/.gemini/config/mcp_config.json";
 /// Name of the MCP server that declares MegaDaemon in Antigravity.
@@ -701,7 +701,7 @@ pub const SERVIDOR_MCP: &str = "megadaemon-minimax";
 /// Port of the daemon on the mobile (aka multi-port).
 pub const PUERTO_DAEMON: u16 = 9090;
 
-/// Qué cambió al sincronizar el `mcp_config.json`.
+/// What changed when synchronizing the `mcp_config.json`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ReporteMcpConfig {
     pub aplicado: bool,
@@ -725,7 +725,7 @@ pub struct ReporteMcpConfig {
 /// * `X-API-Key` => la API key de la instancia;
 /// * `X-Seere-Auth-Token` => el token de sesion vigente.
 ///
-/// **El resto del JSON se conserva** (por ejemplo el bloque `providers` con
+/// **The rest of the JSON is preserved** (for example the `providers` block with
 /// external model keys): this does NOT touch or rotate credentials
 /// ajenas.
 pub fn sincronizar_mcp_config() -> Result<ReporteMcpConfig, String> {
@@ -738,7 +738,7 @@ pub fn sincronizar_mcp_config() -> Result<ReporteMcpConfig, String> {
         serde_json::from_str(&texto).map_err(|e| format!("mcp_config no es JSON: {e}"))?;
 
     let sd = crate::cockpit_server::state_dir();
-    // MEASURED (2026-11-24, CI): el módulo de claves se llama `ApiKeyConfig`
+    // MEASURED (2026-11-24, CI): Key module is called `ApiKeyConfig`
     // y su carga es `ApiKeyConfig::load(state_dir)`.
     let cfg = crate::api_key::ApiKeyConfig::load(&sd);
     let api_key = cfg.key.clone();
@@ -857,7 +857,7 @@ mod tests {
     #[test]
     fn los_grants_solo_dejan_las_formas_que_el_ls_acepta() {
         // MEASURED (2026-11-24): el LS acepta `command(...)` y `n(...)`, y el
-        // comodín exacto `unsandboxed(*)`.  Cualquier otra forma la
+        // exact wildcard `unsandboxed(*)`.  Any other way
         // rejects (log flood + the error painted in the app's UI).
         let mut v: serde_json::Value = serde_json::from_str(
             r#"{"allow":["unsandboxed(python3 -c \"print(1)\")","command(ls)","unsandboxed(*)"],"otro":{"x":"unsandboxed(a b c)"}}"#,
@@ -892,7 +892,7 @@ mod tests {
 
     #[test]
     fn el_binario_unificado_no_vive_en_el_runtime_de_la_app() {
-        // MEASURED (2026-11-23): si el binario está en `runtime/bin/`, el
+        // MEASURED (2026-11-23): If the binary is in `runtime/bin/`, the
         // Antigravity unpacker cannot delete it and the core of the
         // app NO arranca (`cannot unpack assets/runtime ... cannot delete`).
         assert!(!BIN_UNIFICADO.starts_with(RUNTIME), "ruta: {BIN_UNIFICADO}");

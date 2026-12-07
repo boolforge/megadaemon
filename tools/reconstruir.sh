@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tools/reconstruir.sh — reconstruccion multi-motor de un binario, de punta a
-# punta.  Es el equivalente de shell de `md-re fusion` y del tool MCP
+# tip.  It is the shell equivalent of `md-re fusion` and the MCP tool
 # `re_fusion`: mismo pipeline, mismos artefactos.
 #
 #   Ghidra (pseudocodigo)  +  Rizin (funciones/imports)  +  DiE/Binwalk

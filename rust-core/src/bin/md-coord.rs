@@ -1,4 +1,4 @@
-//! `md-coord` — CLI del tablero de coordinación de MegaDaemon.
+//! `md-coord` — MegaDaemon coordination board CLI.
 //!
 //! It is used from the mobile phone and from the PC so that the coordination of the
 //! agents go through the devil (and not through the chats):
@@ -15,7 +15,7 @@
 //! md-coord snapshot
 //! ```
 //!
-//! El tablero vive en `<state_dir>/board.sqlite` por defecto.
+//! The board lives in `<state_dir>/board.sqlite` by default.
 
 use megadaemon_core::coordination::{Instance, InstanceRole, TaskBoard, TaskStatus};
 use std::process::ExitCode;

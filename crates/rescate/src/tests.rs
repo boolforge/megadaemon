@@ -437,7 +437,7 @@ fn una_prueba_que_falla_hace_rollback() {
     assert_eq!(decision.as_str(), "rollback");
 }
 
-/// Una prueba que no se pudo hacer también hace ROLLBACK (inconcluso =>
+/// A test that could not be done also ROLLBACK (unfinished =>
 /// no se toca nada).
 #[test]
 fn una_prueba_que_no_se_puede_hacer_hace_rollback() {

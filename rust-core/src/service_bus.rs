@@ -28,10 +28,10 @@
 //!
 //! * **Health is never invented.** A newly built entrance has
 //!   `health.available = false` y `reason = "sin comprobar"`.  Sólo una
-//!   comprobación real (un `connect()` TCP, un `last_seen` del mesh) puede
-//!   poner `available = true`, y el motivo del fallo se guarda siempre.
+//! actual checking (a TCP `connect()`, a mesh `last_seen`) can
+//! set `available = true`, and the failure reason is always saved.
 //! * **No secret travels in the catalog.** Only one credential is
-//!   publica el *cómo* (`auth_kind`) y *dónde* (`auth_ref` = ruta del fichero
+//! publishes the *how* (`auth_kind`) and *where* (`auth_ref` = file path
 //! of secrets).  Neither the key, nor its prefix, nor its hash.
 //! * **Budget rules.** If the call would cost more than what is left
 //! of the tick or of the day, the service is not chosen (not even if it is the only one).
@@ -143,7 +143,7 @@ pub enum ServiceKind {
     Model,
     /// Another swarm node (another MegaDaemon).
     Agent,
-    /// Un **cliente** MCP de otro IDE/agente (Antigravity `com.agy`): no
+    /// An MCP **client** from another IDE/agent (Antigravity `com.agy`): no
     /// receives work, but consumes our tools and talks to our
     /// proveedores.
     AgentClient,
@@ -801,7 +801,7 @@ impl ServiceBus {
 
     /// Advertise delegation accounts to the bus **without credentials**.
     ///
-    /// Cada cuenta se publica como un servicio de tipo `model`.  La salud es
+    /// Each account is published as a service of type `model`.  health is
     /// the **actual** (the last measured call): if the account was never called,
     /// `available=false` con motivo "sin comprobar" (no se inventa que esté
     /// fury).  Only the mode and file path come out of the credential.
@@ -927,7 +927,7 @@ impl ServiceBus {
     /// Valid candidates for a task type, **in order of preference**.
     /// They are left out (and it is noted why): the disabled, those who do not
     /// have the capacity, those who are known to have fallen (proven and with
-    /// `available = false`) y los que no caben en el presupuesto.
+    /// `available = false`) and those that do not fit in the budget.
     pub fn candidates(&self, task: TaskType) -> (Vec<&ServiceEntry>, Vec<(String, String)>) {
         let mut ok: Vec<&ServiceEntry> = Vec::new();
         let mut rejected: Vec<(String, String)> = Vec::new();
@@ -1054,7 +1054,7 @@ impl ServiceBus {
         self.route_with(SelectionPolicy::Cheapest, task, call)
     }
 
-    /// Igual que [`ServiceBus::route`] pero con política explícita.
+    /// Same as [`ServiceBus::route`] but with explicit policy.
     ///
     /// v16 (AUDIT-LLM-16-D): Budget check was a
     /// *check-then-act* (`allows()` y luego, tras la llamada, `spend()`).
@@ -1146,14 +1146,14 @@ impl ServiceBus {
         self.select_with(SelectionPolicy::Best, TaskType::Inference)
     }
 
-    /// Atajo: id del modelo para la voz (`None` si no hay ninguno).
+    /// Shortcut: model id for the voice (`None` if there is none).
     pub fn voice_model(&self) -> Option<String> {
         self.voice_plan().chosen
     }
 
     /// Complete catalog in JSON (for the UI and for the agents).
     ///
-    /// **No incluye secretos**: sólo `auth_kind` y `auth_ref` (la ruta del
+    /// **Does not include secrets**: only `auth_kind` and `auth_ref` (the path of the
     /// file).  Keys are never copied here.
     pub fn catalog_json(&self) -> Value {
         let entries: Vec<Value> = self
@@ -1259,9 +1259,9 @@ pub const DEFAULT_OUTPUT_TOKENS: u32 = 256;
 /// en entradas del catálogo.
 ///
 /// The list that already exists is reused (this way the catalog of items is not duplicated).
-/// proveedores ni se tocan las keys): de cada proveedor sale un `kind =
+/// suppliers and the keys are not touched): from each supplier a `kind = is output
 /// model` con su endpoint, su `auth_kind` y la **referencia** al fichero de
-/// secretos (`secrets_ref`), nunca la credencial.
+/// secrets (`secrets_ref`), never the credential.
 pub fn catalog_from_providers_json(redacted: &Value, secrets_ref: &str) -> Vec<ServiceEntry> {
     let mut out = Vec::new();
     let list = match redacted.get("providers").and_then(|v| v.as_array()) {
@@ -1386,7 +1386,7 @@ pub fn cost_for_model(model: &str, tier: &str) -> CostEstimate {
 
 /// Convierte una fecha ISO-8601 UTC (`2026-11-19T12:00:00Z`) a epoch.
 ///
-/// El tablón del mesh guarda `last_seen` como **ISO-8601** (no epoch), así
+/// The mesh board saves `last_seen` as **ISO-8601** (not epoch), like this
 /// that without this the health of the peers would always be "contactless".
 pub fn parse_iso_epoch(s: &str) -> Option<i64> {
     let s = s.trim();
@@ -1419,9 +1419,9 @@ fn last_seen_epoch(p: &Value) -> Option<i64> {
     v.as_str().and_then(parse_iso_epoch)
 }
 
-/// Convierte el *snapshot* del mesh (tablón) en entradas `kind = agent`.
+/// Converts the *snapshot* of the mesh (board) into `kind = agent` entries.
 ///
-/// La salud de un peer sale de su `last_seen` real: si está más viejo que el
+/// The health of a peer comes from its actual `last_seen`: if it is older than the
 /// TTL, service is **down** (with reason), not "available".
 pub fn catalog_from_mesh_snapshot(snapshot: &Value, stale_secs: i64) -> Vec<ServiceEntry> {
     let mut out = Vec::new();
@@ -1543,7 +1543,7 @@ pub fn seed_capacidades_propias() -> ServiceEntry {
 
 /// Entradas para los servidores MCP **REALES** (los del `mcp_config.json`).
 ///
-/// MEASURED (2026-11-28): el registro real de MCP es el `mcp_config.json` del
+/// MEASURED (2026-11-28): The actual MCP registry is the `mcp_config.json` of the
 /// mobile (the one used by Antigravity).  The bus classifies them as MCP servers
 /// from third parties, with their real endpoint (URL or command).
 pub fn seed_servidores_mcp(estado: &crate::mcp_control::McpState) -> Vec<ServiceEntry> {
@@ -1569,10 +1569,10 @@ pub fn seed_servidores_mcp(estado: &crate::mcp_control::McpState) -> Vec<Service
 /// Build the bus with the daemon's **real** catalog:
 ///
 /// * **modelos**: del listado redactado de `providers.rs` (13 proveedores);
-/// * **agentes**: de los peers del tablón (con su `last_seen` real);
+/// * **agents**: of the board's peers (with their real `last_seen`);
 /// * **cliente MCP**: Antigravity (`com.agy`), si se conoce su endpoint.
 ///
-/// `providers_secrets_ref` es la ruta del fichero de secretos: al catálogo
+/// `providers_secrets_ref` is the path of the secrets file: to the catalog
 /// Only that route arrives, never the credential.
 pub fn bus_from_runtime(
     providers_redacted: &Value,
@@ -1627,7 +1627,7 @@ pub fn seed_antigravity_client(mcp_endpoint: &str) -> ServiceEntry {
 
 /// MCP server name in Antigravity config.
 ///
-/// **No se cambia**: la skill `minimax-megadaemon` y el `config.json` de
+/// **Not changed**: the `minimax-megadaemon` skill and the `config.json` of
 /// Antigravity lo referencian por nombre (`mcp(megadaemon-minimax/minimax_chat)`).
 /// Changing it would leave the allow-lists pointing to a non-existent server.
 pub const ANTIGRAVITY_SERVER_NAME: &str = "megadaemon-minimax";
@@ -1678,7 +1678,7 @@ pub fn bridge_with_key(mut cfg: Value, api_key: &str) -> Value {
     cfg
 }
 
-/// Inyecta el token de sesión (`POST /api/session/exchange` en el móvil).
+/// Inject the session token (`POST /api/session/exchange` on mobile).
 pub fn bridge_with_token(mut cfg: Value, token: &str) -> Value {
     if let Some(server) = cfg
         .get_mut("mcpServers")
@@ -1694,7 +1694,7 @@ pub fn bridge_with_token(mut cfg: Value, token: &str) -> Value {
 /// **Merges** the bridge into the existing config **without losing anything**.
 ///
 /// `mcp_config.json` de Antigravity tiene dos claves raíz: `mcpServers` **y**
-/// `providers` (el BYOK `providers.minimax`).  Sobrescribir el fichero
+/// `providers` (the `providers.minimax` BYOK).  Overwrite the file
 /// entire would leave Antigravity without a model ⇒ here it is only replaced
 /// `mcpServers["megadaemon-minimax"]` y el resto se conserva byte a byte
 /// (semánticamente: se conserva cada clave y cada valor).
@@ -1796,7 +1796,7 @@ pub fn apply_bridge_file(path: &str, bridge: &Value) -> Result<Value, String> {
 /// Generic Adapter: Convert a JSON input made by another module
 /// (p.ej. `antigravity_intel::service_bus_entry`) en una [`ServiceEntry`].
 ///
-/// **No inventa salud**: si el JSON no trae `healthy`, la entrada nace
+/// **Does not create health**: if the JSON does not contain `healthy`, the entry is created
 /// "unverified"; If you bring it, it is respected as is (with its reason).
 pub fn entry_from_json(v: &Value) -> Option<ServiceEntry> {
     let id = v.get("id").and_then(|x| x.as_str())?.trim();
@@ -1922,7 +1922,7 @@ pub fn now_epoch() -> u64 {
 
 /// Fecha ISO-8601 (UTC) de un epoch en segundos (algoritmo de Hinnant).
 ///
-/// La conversión vive en `crate::delegate` (que la necesita para los intentos
+/// The conversion lives in `crate::delegate` (which needs it for attempts
 /// and health) and here it is only delegated: a single implementation.
 pub fn iso_from_epoch(secs: u64) -> String {
     crate::delegate::iso_from_epoch(secs)

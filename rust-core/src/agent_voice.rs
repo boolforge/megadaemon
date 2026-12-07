@@ -83,7 +83,7 @@ impl VoiceProfile {
         }
     }
 
-    /// El perfil tal y como se publica en el tablón (`agents[]` del board).
+    /// The profile as it is published on the board (`agents[]` of the board).
     pub fn to_json(&self) -> Value {
         json!({
             "agent": self.node_id,
@@ -223,7 +223,7 @@ impl Action {
         }
     }
 
-    /// `true` si la acción muta el estado (y por tanto necesita lock/auditoría).
+    /// `true` if the action mutates the state (and therefore needs lock/audit).
     pub fn mutates(&self) -> bool {
         !matches!(self, Action::Idle { .. })
     }
@@ -314,7 +314,7 @@ impl Brain for RuleBrain {
 
 /// LLM Brain: Asks a model what to do and **demands** strict JSON.
 ///
-/// Si el modelo no devuelve algo válido, se cae al [`RuleBrain`]: la voz nunca
+/// If the model does not return something valid, it falls to [`RuleBrain`]: the voice never
 /// she is left mute because of a model (and never executes something she doesn't understand).
 pub struct LlmBrain {
     /// Modelo a usar (`local-seere`, `minimax-m3.1-flash`, …).
@@ -418,7 +418,7 @@ impl LlmBrain {
         )
     }
 
-    /// Convierte la respuesta del modelo en una acción (o `None` si no vale).
+    /// Converts the model response to an action (or `None` if it doesn't work).
     pub fn parse_action(&self, reply: &str) -> Option<Action> {
         let start = reply.find('{')?;
         let end = reply.rfind('}')?;
@@ -553,7 +553,7 @@ pub fn plan_next(ctx: &VoiceContext, brain: &dyn Brain) -> Action {
     action
 }
 
-/// Mensaje normalizado para `swarm_chat` (queda en la memoria del enjambre).
+/// Normalized message for `swarm_chat` (remains in the swarm's memory).
 pub fn speak_to_peer(ctx: &VoiceContext, peer: &str, question: &str) -> String {
     format!("[{} -> {}] {}", ctx.profile.node_id, peer, question)
 }

@@ -11,7 +11,7 @@
 //!
 //! | Transformación | Descifrado | Nota |
 //! |---|---|---|
-//! | `XorByte(k)`     | `p[i] = c[i] ^ k` | la más común |
+//! | `XorByte(k)` | `p[i] = c[i] ^ k` | the most common |
 //! | `AddByte(k)`     | `p[i] = c[i] - k` | suma/resta constante |
 //! | `XorRolling(seed)` | `p[0] = c[0] ^ seed`, `p[i] = c[i] ^ p[i-1]` | rolling XOR |
 //! | `RolXor(rot,k)`  | `p[i] = ror(c[i] ^ k, rot)` | rotar + XOR |
@@ -235,7 +235,7 @@ pub fn looks_like_text(data: &[u8]) -> bool {
 
 /// Cuts a decrypted block to the longest section with **text appearance**.
 ///
-/// Sin este recorte, una tirada puede "`Z` de relleno + texto real" y la
+/// Without this clipping, a spread can "fill `Z` + real text" and the
 /// lowercase ratio is diluted ⇒ the decryption is rejected even though the
 /// texto sea correcto.  Devuelve `(desplazamiento, longitud)` dentro del
 /// bloque, o `None` si no hay ningun tramo con aspecto de texto.
@@ -416,7 +416,7 @@ pub struct ScanResult {
     pub found: Vec<DecryptedString>,
     /// Bytes realmente analizados.
     pub scanned_bytes: usize,
-    /// ¿Se cortó el bloque por `max_bytes`?
+    /// Was the block cut by `max_bytes`?
     pub truncated: bool,
 }
 
@@ -441,8 +441,8 @@ pub fn detect(data: &[u8], opts: &DetectOptions) -> ScanResult {
 
     // 1) Candidate keys: by byte frequency in the block.
     //
-    //    El byte mas frecuente del texto cifrado es `clave ^ (caracter mas
-    //    frecuente del texto plano)`.  Se prueban los caracteres typicalos.
+    // The most frequent byte of the ciphertext is `key ^ (most character
+    // frequent plain text)`.  Typical characters are tested.
     let mut frec = [0usize; 256];
     for &b in bloque {
         frec[b as usize] += 1;

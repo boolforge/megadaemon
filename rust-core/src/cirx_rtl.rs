@@ -1242,7 +1242,7 @@ pub fn run_reference_pipeline(
 // ---------------------------------------------------------------- tests
 //
 // MEASURED (2026-11-28): this module had 759 lines and **ZERO** tests (one of
-// los 48 módulos sin cobertura queّمite `docs/VERIFICACION_AGENTES.md`).
+// the 48 modules without coverage listed in `docs/VERIFICACION_AGENTES.md`).
 // Es `SOLO_STD` (sin dependencias del crate) ⇒ se testea **offline**.
 //
 // Expected values ​​are NOT invented: they come from normative formulas
@@ -1522,7 +1522,7 @@ mod tests {
 
     // ---------------------------------------------------------------- CFG / SSA
 
-    /// El CFG canonico del lazo (el mismo que usa `run_reference_pipeline`).
+    /// The canonical CFG of the loop (the same one used by `run_reference_pipeline`).
     fn cfg_del_lazo() -> Cfg {
         Cfg::new(vec![
             BlockDef {

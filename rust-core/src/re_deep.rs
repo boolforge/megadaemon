@@ -2,14 +2,14 @@
 //!
 //! POR QUÉ EXISTE
 //! -------------
-//! `dex_decompile` + `apk_deobfuscator` + `apk_inventory` ya cubren el
+//! `dex_decompile` + `apk_deobfuscator` + `apk_inventory` already cover the
 //! disassembly, the manifest, the signature and the obfuscation fingerprint.
 //! What they **do not** cover (and this module adds) are the five things that
 //! were needed to rebuild the data spending subsystem of a
 //! operador real:
 //!
 //! 1. **Xrefs**: what class and what method each string uses. Without this, a string
-//!    como `"consumption-api/subscriptions/{id}/summary"` no se puede ligar a
+//! as `"consumption-api/subscriptions/{id}/summary"` cannot be bound to
 //! the interface that serves it.
 //! 2. **Rutas REST**: `extract_endpoints` devuelve URLs *absolutas*; el
 //! endpoint inventory of a real backend are *relative* routes
@@ -18,7 +18,7 @@
 //! 3. **Entropía de assets**: un APK con un payload cifrado en `assets/` es
 //! a protected packaging/module signal that the current inventory does not see.
 //! 4. **Certificate Pin**: Carrier APKs store the SHA-256 of the
-//!    certificado del *servidor* en un asset (p. ej. `stamp-cert-sha256`).
+//! *server* certificate in an asset (e.g. `stamp-cert-sha256`).
 //! Comparing it with the APK signing certificates tells if a proxy with CA
 //! username will be accepted or rejected.
 //! 5. **Symbolic execution**: execute a DEX method **at runtime
@@ -35,8 +35,8 @@
 //! `apk_inventory`.
 //!
 //! ESTADO: registrado en `lib.rs` y usable desde la CLI
-//! (`megadaemon-core redeep <apk>`) y desde la tool MCP `re_profunda`.
-//! Ver `docs/RE_GASTO_DATOS_JAZZTEL.md` §C.13 para el mapa de qué parte ya
+//! (`megadaemon-core redeep <apk>`) and from the MCP tool `re_profunda`.
+//! See `docs/RE_GASTO_DATOS_JAZZTEL.md` §C.13 for the map of which part already
 //! existed and what part this module contributes.
 //!
 //! ARTIFACTS: APKs and their dumps **do not** go to the repo (it is public): they are
@@ -67,12 +67,12 @@ pub struct StringXref {
 
 /// Builds the xrefs index of a DEX.
 ///
-/// Escanea el `code_item` de cada método buscando `const-string` (0x1A) y
+/// Scans the `code_item` of each method looking for `const-string` (0x1A) and
 /// `const-string/jumbo` (0x1B), que son las únicas instrucciones que
 /// They materialize a constant from the pool of strings.
 ///
 /// The traversal respects the instruction widths (it is not read "raw"): yes
-/// no, un `const-string` que caiga dentro de los operandos de otra
+/// no, a `const-string` that falls within the operands of another
 /// instrucción daría falsos positivos.
 pub fn string_xrefs(dex: &DexFile, dex_name: &str) -> Vec<StringXref> {
     let mut out = Vec::new();
@@ -128,7 +128,7 @@ pub fn const_string_indexes(insns: &[u16]) -> Vec<u32> {
 
 /// Ancho en unidades de 16 bits de una instrucción Dalvik.
 ///
-/// Delega en [`dalvik_width`], que es la tabla **medida** de este módulo
+/// Delegates to [`dalvik_width`], which is the **measurement** table of this module
 /// (see the block of measured conventions below).
 ///
 /// Por qué NO se usa directamente `dex_decompile::instruction_width`: la tabla
@@ -136,7 +136,7 @@ pub fn const_string_indexes(insns: &[u16]) -> Vec<u32> {
 /// To this extent, the disassembly of this app is misaligned after each jump.
 /// MEASURED on the actual APK (5 DEX, 36,248 classes, 323,861 methods):
 ///
-/// | ancho del `goto` | opcodes reservados (nunca los emite un compilador) | métodos que terminan en `return`/`throw` |
+/// | `goto` width | reserved opcodes (never issued by a compiler) | methods ending in `return`/`throw` |
 /// |---|---|---|
 /// | 2 (como la tabla del repo) | 5.549 / 4.009.270 | 93,60 % |
 /// | 1 (el medido aquí) | **0 / 4.147.865** | **96,35 %** |
@@ -149,7 +149,7 @@ pub fn insn_width(op: u8) -> usize {
     dalvik_width(op)
 }
 
-/// Índice de la siguiente instrucción a partir de `i`.
+/// Index of the next statement starting with `i`.
 ///
 /// Respeta los *payloads* de Dalvik (packed-switch, sparse-switch y
 /// fill-array-data), which are **not** instructions: their data has to
@@ -196,7 +196,7 @@ fn siguiente_insn(insns: &[u16], i: usize) -> usize {
 ///
 /// Search by opcode **name** (the repo already has the canonical table in
 /// `dex_decompile::opcode_info`), no con una lista de números escrita a mano.
-/// La lista de antes tenía `0x98` (= `shl-int`) y `0xE0` (= `shl-int/lit8`)
+/// The list from before had `0x98` (= `shl-int`) and `0xE0` (= `shl-int/lit8`)
 /// como si fueran XOR, y se le pasaban `xor-long` (0xa2), `xor-long/2addr`
 /// (0xc2) y `xor-int/lit16` (0xd7).
 pub fn tiene_xor(insns: &[u16]) -> bool {
@@ -263,7 +263,7 @@ pub fn rest_paths(dex: &DexFile) -> Vec<RestPath> {
 ///
 /// Regla por segmento:
 ///
-/// * Un **parámetro** (`{subscriptionId}`) se acepta con camelCase: es el
+/// * A **parameter** (`{subscriptionId}`) is accepted with camelCase: it is the
 /// name of a Java variable, not a static segment. MEASURED in the app
 /// from operator: **all** your routes carry parameters in camelCase
 ///   (`{subscriptionId}`, `{accountId}`, `{productId}`), así que rechazar las
@@ -2085,7 +2085,7 @@ pub struct DecodeAudit {
     pub encaje_bloques: f64,
     /// `invokes_firma_ok / invokes`.
     pub encaje_firmas: f64,
-    /// `ok` si los tres ratios pasan el umbral; si no, el motivo.
+    /// `ok` if all three ratios pass the threshold; If not, the reason.
     pub veredicto: String,
 }
 
@@ -2308,7 +2308,7 @@ pub struct OpaqueBranch {
     pub kind: String,
     /// Constant value to which the condition is reduced (1 = taken, 0 = not).
     pub valor: i64,
-    /// `true` si la rama se toma siempre.
+    /// `true` if the branch is always taken.
     pub taken: bool,
     /// The two sides of the comparison, already evaluated.
     pub texto: String,
@@ -2465,7 +2465,7 @@ pub fn opaque_branches(insns: &[u16]) -> Vec<OpaqueBranch> {
 
 /// Evaluates a 2-operand integer operation with the Dalvik opcode table.
 ///
-/// `kind` sigue la numeración de `add-int` (0), `sub-int` (1), `mul-int` (2),
+/// `kind` follows the numbering of `add-int` (0), `sub-int` (1), `mul-int` (2),
 /// `div-int` (3), `rem-int` (4), `and-int` (5), `or-int` (6), `xor-int` (7),
 /// `shl-int` (8), `shr-int` (9), `ushr-int` (10).
 fn eval_2addr(kind: u8, x: i64, y: i64) -> Option<i64> {
@@ -2555,7 +2555,7 @@ mod tests {
         assert_eq!(insn_width(0x97), 2, "xor-int");
         assert_eq!(insn_width(0xB7), 1, "xor-int/2addr");
         // MEASURED sobre el APK real: el `goto` (0x28, formato 10t) ocupa UNA
-        // unidad.  La tabla del repo (`dex_decompile::instruction_width`) pone
+        // unit.  The repo table (`dex_decompile::instruction_width`) says
         // 2, and with 2 the disassembly is misaligned after each jump:
         // 5,549 reserved opcodes (which no compiler emits) and only the
         // 93,60 % de los métodos termina en `return` (con 1: **0** reservados
@@ -2638,7 +2638,7 @@ mod tests {
         assert_eq!(const_string_indexes(&[0x001B, 0x0001, 0x0000]), vec![1]);
         assert_eq!(const_string_indexes(&[0x0000, 0x001A, 0x0007]), vec![7]);
         assert!(const_string_indexes(&[]).is_empty());
-        // Un bloque con `invoke-virtual` (3 unidades) no debe perder el
+        // A block with `invoke-virtual` (3 units) should not lose the
         // `const-string` que va justo detrás.
         let insns = [0x006E, 0x0000, 0x0000, 0x001A, 0x000C];
         assert_eq!(const_string_indexes(&insns), vec![12]);
@@ -2879,7 +2879,7 @@ mod tests {
     #[test]
     fn el_indice_de_strings_por_clase_esta_ordenado_y_sin_repetidos() {
         let mut dex = dex_con_clase();
-        // Se añade un segundo `const-string` al mismo metodo.
+        // A second `const-string` is added to the same method.
         if let Some(c) = dex.classes.first_mut() {
             if let Some(m) = c.direct_methods.first_mut() {
                 if let Some(code) = m.code.as_mut() {
@@ -3015,7 +3015,7 @@ mod tests {
     // ---------------------------------------------------------------- //
 
     /// MEASURED: el `goto` (formato 10t) ocupa **una** unidad.  El repo lo
-    /// tiene en 2 y con 2 el 36,6 % de los destinos de salto caen fuera de
+    /// has at 2 and with 2 36.6% of jump destinations fall outside of
     /// una frontera de instrucción (con 1: 100 %).
     #[test]
     fn el_goto_ocupa_una_unidad() {
@@ -3050,11 +3050,11 @@ mod tests {
         assert_eq!(d[0].literal, 5);
     }
 
-    /// El `goto` lleva su offset con signo en el byte 1 del primer code unit.
+    /// The `goto` carries its signed offset in byte 1 of the first code unit.
     ///
     /// REAL BUG that this test caught: the unit code is **little-endian** and the
     /// opcode va en el **byte BAJO**.  El test usaba `0x28ff` (que es opcode
-    /// `0xff` = reservado) en vez de `0xff28`, así que el mnemonic salía otra
+    /// `0xff` = reserved) instead of `0xff28`, so the mnemonic output another
     /// thing and the test had been unable to pass since its creation.  It runs
     /// in the CI from the commit that integrated the module.
     #[test]
@@ -3064,8 +3064,8 @@ mod tests {
         let d = decode_code(&insns);
         assert_eq!(d.len(), 1);
         assert_eq!(d[0].mnemonic, "goto");
-        // Convencion medida: el destino es `offset + delta` (offset relativo
-        // a la propia instruccion; es la que da el 100 % de destinos en una
+        // Measured convention: destination is `offset + delta` (relative offset
+        // to the instruction itself; It is the one that gives 100% of destinations in a
         // frontera de instruccion).
         assert_eq!(d[0].branch_target, Some(16));
     }

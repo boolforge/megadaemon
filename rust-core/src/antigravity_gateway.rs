@@ -7,7 +7,7 @@
 //! MEASURED (2026-11-22/23, S21 Ultra):
 //!
 //! * Antigravity catalog is from Google/Anthropic/OpenAI and its binary
-//!   **no contiene** la cadena `minimax` ⇒ para usar otros modelos hay que
+//! **does not contain** the `minimax` string ⇒ to use other models you must
 //! put a gateway in between.
 //! * The LS binary brings the exact lever:
 //!   `[ModelConfig] Resolving models from Tier 3 (Gateway discovery at %s,
@@ -20,7 +20,7 @@
 //!
 //! ⇒ MegaDaemon's **cockpit server can be that gateway**: already speaking
 //! OpenAI *and* Gemini, already has the supplier vault, the budget and the
-//! bus.  Sólo faltaba el **descubrimiento de modelos** (`GET /v1/models`),
+//! bus.  Only **model discovery** was missing (`GET /v1/models`),
 //! which is what the app reads to paint the selector, and the **instrumentation**
 //! of each call (which is the goal: to see everything).
 //!
@@ -35,7 +35,7 @@
 //!
 //! WHAT REMAINS UNVERIFIED
 //! --------------------------
-//! Que el LS acepte de verdad `AGY_LLM_GATEWAY_URL` y pinte el catálogo del
+//! Let the LS really accept `AGY_LLM_GATEWAY_URL` and paint the catalog of the
 //! gateway: **NOT VERIFIED** (the mobile was without daemon when it was written
 //! this).  The architecture is prepared and reversible.
 
@@ -122,7 +122,7 @@ pub fn models_openai() -> Value {
 
 /// El catálogo en dialecto Gemini (`GET /v1internal:listModels`).
 ///
-/// Gemini nombra los modelos `models/<id>`; el `displayName` es lo que la
+/// Gemini names the models `models/<id>`; the `displayName` is what the
 /// UI enseña.
 pub fn models_gemini() -> Value {
     let models: Vec<Value> = proveedores_gateway()

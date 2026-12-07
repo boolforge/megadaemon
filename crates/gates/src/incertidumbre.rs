@@ -9,7 +9,7 @@
 // ! example, the count of programs that fail), the number alone is NOT valid: there are
 // ! than give the interval. And the interval is calculated **by Clusters (tasks)**:
 // ! each task is resampled with replacement, the proportion over
-//! las tareas re-muestreadas y se toman los cuantiles 2,5 % y 97,5 % de los
+//! the re-sampled tasks and the 2.5% and 97.5% quantiles of the
 // ! drawings.
 //!
 // ! COMPARISON between two groups uses **the SAME resampled tasks**
@@ -94,7 +94,7 @@ fn cuantiles(valores: &mut [f64]) -> Option<(f64, f64)> {
     Some((valores[bajo], valores[alto]))
 }
 
-/// Intervalo de confianza del 95 % de la proporcion de fallos.
+/// 95% confidence interval of the failure rate.
 ///
 // / Bootstrap by clusters: TASKS are re-sampled (with replacement) and
 // / recalculates the proportion on the chosen tasks.

@@ -15,20 +15,20 @@
 //!
 //! ## What each order does
 //!
-//! * `index` — la **tabla unificada**: qué hay instalado (APKs del
+//! * `index` — the **unified table**: what is installed (APKs from
 //!   inventario, binarios del `state_dir`, repos de `git_ops`) × qué hay
 //! available (the manifests already known) × **what is outdated and why
 //! that**. **Does not use the network**: reads what is cached.
-//! * `check` — refresca los proveedores (respetando el **cursor** de cada uno
+//! * `check` — refreshes the providers (respecting the **cursor** of each one
 //! and the **quarantine** of those that fail) and tells what needs to be updated.
-//! * `update` — descarga (reanudable, por rango HTTP), verifica el SHA-256 e
+//! * `update` — download (resumable, by HTTP range), check SHA-256 and
 //!   instala **de forma atómica** con **rollback**.
-//! * `manifest validate` — valida un manifiesto contra el **esquema único**.
+//! * `manifest validate` — validates a manifest against the **single schema**.
 //!
 //! ## The sandbox (without mobile)
 //!
 //! On a PC without Android the APK inventory returns **zero** apps and the
-//! `git_ops` no encuentra repo ⇒ la tabla sale vacía y la CLI lo dice
+//! `git_ops` does not find repo ⇒ the table comes out empty and the CLI says so
 //! honestly ("nothing is installed"). **He doesn't invent anything** nor does he fail.
 
 use megadaemon_core::pkgmgr::{self, IndicePaquetes, Instalado, Manifest, TipoAsset};

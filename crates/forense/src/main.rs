@@ -13,14 +13,14 @@
 //!
 //! CERO `unsafe` EN EL RESTO DEL CRATE
 //! ----------------------------------
-//! Los argumentos NO se leen del `argv` crudo (eso obligaba a
+//! The arguments are NOT read from the raw `argv` (that forced
 //! `CStr::from_ptr` + `transmute`): se leen de `/proc/self/cmdline`,
-//! que es 100 % seguro y da exactamente las mismas cadenas.  El gestor de
-//! pánicos usa la frontera segura ([`mddoctor_forense::sys`]).  El único
+//! which is 100% safe and gives exactly the same strings.  The manager of
+//! panics uses the secure border ([`mddoctor_forense::sys`]).  The only one
 //! `unsafe` que queda aquí es el que Rust EXIGE: el asignador global.
 //!
 //! MEASURED: el arranque con `__libc_start_main` (y no con un `_start` propio)
-//! es lo que deja la TLS lista ⇒ `errno` funciona ⇒ `getaddrinfo` y
+//! is what leaves the TLS ready ⇒ `errno` works ⇒ `getaddrinfo` and
 //! `connect` (que comprueban `errno`) funcionan.
 
 #![no_std]
@@ -32,17 +32,17 @@ extern crate alloc;
 use core::alloc::{GlobalAlloc, Layout};
 use core::panic::PanicInfo;
 
-/// El asignador global: el `malloc` de la libc del sistema.
+/// The global allocator: the `malloc` of the system libc.
 ///
 /// Se implementan SÓLO [`GlobalAlloc::alloc`] y [`GlobalAlloc::dealloc`]:
-/// los otros dos métodos tienen en `alloc` una implementación por defecto
+/// the other two methods have a default implementation in `alloc`
 /// correcta (`realloc` = alloc + copia + free; `alloc_zeroed` = alloc +
-/// memset), así que no hacen falta más bloques `unsafe` (y el forense
+/// memset), so no more `unsafe` blocks are needed (and the forensic
 /// asigna muy poco: unos cuantos `String` por informe).
 struct CAlloc;
 
-// SAFETY: `alloc` delega en el `malloc` de la libc y `dealloc` en su
-// `free`, que cumplen el contrato de `GlobalAlloc` (bloques del tamaño
+// SAFETY: `alloc` delegates to the libc's `malloc` and `dealloc` to its
+// `free`, which fulfill the `GlobalAlloc` contract (blocks of the size
 // pedido, `free` liberable por `malloc`, alineación del allocator).
 unsafe impl GlobalAlloc for CAlloc {
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
@@ -51,7 +51,7 @@ unsafe impl GlobalAlloc for CAlloc {
         unsafe { libc::malloc(l.size()) as *mut u8 }
     }
     unsafe fn dealloc(&self, p: *mut u8, _l: Layout) {
-        // SAFETY: `p` salió de `malloc` con el mismo tamaño (el contrato
+        // SAFETY: `p` left `malloc` with the same size (the contract
         // de `GlobalAlloc` garantiza el emparejamiento alloc/dealloc).
         unsafe { libc::free(p as *mut libc::c_void) };
     }
@@ -66,7 +66,7 @@ static ASIGNADOR: CAlloc = CAlloc;
 /// mensaje claro en `stderr` y un código de salida, no una pantalla
 /// deforme ni un `abort` del runtime.
 ///
-/// MEASURED: se usa `_exit` (y no `exit`) para no depender del estado de las
+/// MEASURED: `_exit` is used (and not `exit`) to not depend on the state of the
 // /I/O libraries at abort time.
 #[panic_handler]
 fn panic(info: &PanicInfo) -> ! {
@@ -93,12 +93,12 @@ pub extern "C" fn mddoctor_main(_argc: i32, _argv: *const *const u8) -> i32 {
     mddoctor_forense::sys::salir(rc)
 }
 
-/// Los argumentos del programa, desde `/proc/self/cmdline`.
+/// The program arguments, from `/proc/self/cmdline`.
 ///
 /// El `cmdline` del kernel es la MISMA lista de cadenas que el `argv` del
 /// runtime (NUL-separada).  Se usa en vez de `argv` para no tener que
 /// tocar punteros crudos (`CStr::from_ptr` + `transmute`): CERO
-/// `unsafe` y el mismo comportamiento.
+/// `unsafe` and the same behavior.
 ///
 /// `argv[0]` es el primero, así que se devuelve tal cual (el CLI lo
 /// salta, como hacía el C con `argv[1]`).

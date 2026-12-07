@@ -1,4 +1,4 @@
-//! **"MegaDaemon en medio"**: intercepción de las llamadas del `.so` de
+//! **"MegaDaemon in the middle"**: Interception of `.so` calls from
 //! Antigravity (language server) from the daemon itself.
 //!
 //! WHAT IS THIS (and why isn't it the environment variables thing)
@@ -7,7 +7,7 @@
 //! 558 dynamic symbols (runtime only) ⇒ **there is no PLT/GOT to
 //! parchear** y sus llamadas internas son `BL` directos.  Además Go hace
 //! network I/O with raw syscalls, so libc hooks
-//! (`connect`, `sendto`) del payload **no disparan** contra él.
+//! (`connect`, `sendto`) of the payload **does not fire** at it.
 //!
 //! ⇒ Para interceptar el `.so` de verdad hay que hookear **funciones Go**,
 //! y para eso está el `pclntab`: el motor RE del repo (`go-retool`, ya
@@ -16,16 +16,16 @@
 //! MEASURED (2026-11-23, `/workspace/agy-re/liblanguage_server.so`):
 //!
 //! * `pclntab` en `0x1449ff0`, 161.682 funciones, **161.682 nombres
-//!   resueltos**; el módulo carga con `p_vaddr 0` ⇒ **dirección en runtime
+//! resolved**; the module loads with `p_vaddr 0` ⇒ **address in runtime
 //!   = bias + VA del ELF** (el bias lo da `inject::bias_de_carga` leyendo
 //!   `/proc/<pid>/maps`).
 //! * Features that matter (extracted from symbol map):
 //!
 //! | function | VA | for what |
 //!   |---|---|---|
-//!   | `codeassistclient.(*CodeAssistClient).GenerateContentFromAICode` | `0x66a2f78` | **la petición del modelo** |
+//! | `codeassistclient.(*CodeAssistClient).GenerateContentFromAICode` | `0x66a2f78` | **model request** |
 //!   | `codeassistclient.(*CodeAssistClient).StreamGenerateContentFromAICode` | `0x66a27f8` | la petición en streaming |
-//!   | `codeassistclient.getAICodeURL` | (ver plan) | **la URL** que se va a usar |
+//! | `codeassistclient.getAICodeURL` | (see plan) | **the URL** to use |
 //!   | `gateway.ParseEnvOverrides` | `0x6d92c28` | `AGY_LLM_GATEWAY_*` |
 //!   | `gateway.LoadEffectiveSettings` | `0x6d938e8` | `admin_settings.json` |
 //!   | `gateway.(*AuthProvider).getLastDiscoveredCatalog` | `0x6d94448` | **el catálogo descubierto** (Tier 3) |
@@ -42,7 +42,7 @@
 //!    el retorno).
 //! 4. The **substitution** is done in two places:
 //!    * `tarea = "sustituir_url"` ⇒ el retorno de `getAICodeURL` (una
-//!      `string` de Go: puntero + longitud) se sustituye por la URL del
+//! Go's `string`: pointer + length) is replaced by the URL of the
 //! gateway ⇒ **the LS talks to MegaDaemon**, and MegaDaemon decides what
 //!      modelo real responde (MiniMax, por ejemplo).
 //! * the **body** of the request is rewritten at the gateway (level
@@ -51,7 +51,7 @@
 //! WHAT REMAINS UNVERIFIED
 //! --------------------------
 //! That the frida-gum payload can **change the return value** of a
-//! función Go (el `string` de `getAICodeURL`): **NO VERIFICADO** (el móvil
+//! Go function (the `string` of `getAICodeURL`): **NOT VERIFIED** (the mobile
 //! I had been without a daemon for days).  The rest of the mechanism (resolution of
 //! addresses, plan, payload load) is measurable without a device.
 
@@ -66,7 +66,7 @@ pub const SUSTITUIR_URL: &str = "sustituir_url";
 /// Interception objectives and their task.
 ///
 /// The names are those of Go (with Google's internal package prefix)
-/// ⇒ los que devuelve el `pclntab`.
+/// ⇒ those returned by `pclntab`.
 pub const OBJETIVOS: &[(&str, &str)] = &[
     (
         "google3/third_party/jetski/language_server/code_assist_client/codeassistclient.(*CodeAssistClient).GenerateContentFromAICode",
@@ -94,7 +94,7 @@ pub const OBJETIVOS: &[(&str, &str)] = &[
     ),
 ];
 
-/// Un hook del plan: una función Go del `.so` + qué se le hace.
+/// A plan hook: a `.so` Go function + what to do with it.
 #[derive(Debug, Clone)]
 pub struct Objetivo {
     /// Go name of the function.
@@ -448,9 +448,9 @@ pub fn escribir_plan(plan: &Value, ruta: &PathBuf) -> Result<(), String> {
     std::fs::write(ruta, texto.as_bytes()).map_err(|e| format!("{ruta:?}: {e}"))
 }
 
-/// Calcula el **bias de carga** del `.so` en un proceso vivo.
+/// Calculates the **load bias** of the `.so` in a live process.
 ///
-/// Lee `/proc/<pid>/maps` y usa el primer mapeo del fichero (el `offset`
+/// Read `/proc/<pid>/maps` and use the first mapping in the file (the `offset`
 /// del primer segmento es 0 en este módulo ⇒ `bias = inicio - offset`).
 pub fn bias_del_proceso(pid: i32, ruta: &str) -> Option<u64> {
     let maps = std::fs::read_to_string(format!("/proc/{pid}/maps")).ok()?;
@@ -579,7 +579,7 @@ mod tests {
     }
 
     /// MEASURED (2026-11-26): the daemon ALWAYS wrote its 6 hooks plan
-    /// sobre `/data/local/tmp/megadaemon/hooks-plan.txt` ⇒ machacaba el
+    /// about `/data/local/tmp/megadaemon/hooks-plan.txt` ⇒ I crushed the
     /// plan masivo de 396 sondas.  Con un plan EXTERNO en el state dir, el
     /// daemon copies that plan as is.
     #[test]

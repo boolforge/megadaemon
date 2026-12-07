@@ -10,15 +10,15 @@
 //! "legacy" (cuota mensual con cubos separados de uso automatico y de API) o
 //! in a unified subscription regime (single bucket, with short cycle).
 //! Medir el % gastado de una cuenta sin saber su regimen da numeros que no
-//! significan nada: el 90 % de un ciclo semanal no es el 90 % de uno mensual.
+//! They mean nothing: 90% of a weekly cycle is not 90% of a monthly cycle.
 //!
 //! El regimen se deduce de:
 //!
 //! * if the account entered by API key: UNKNOWN regime (no cycle);
 //! * si tiene cubos automatico/API separados: LEGACY;
-//! * si el nombre del plan es de los antiguos (`pro`, `hobby`, `start`...):
+//! * if the plan name is one of the old ones (`pro`, `hobby`, `start`...):
 //!   LEGACY;
-//! * si el nombre del plan es de los nuevos (`plus`, `premium`, `super`) o
+//! * if the plan name is one of the new ones (`plus`, `premium`, `super`) or
 //!   empieza por `x_`/`grok_`: suscripcion unificada;
 //! * si el nombre es compartido (`ultra`, `enterprise`, `team`): se decide por
 //! the DURATION of the cycle (10 days or less = unified, 20 or more = legacy).

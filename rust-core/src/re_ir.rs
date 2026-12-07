@@ -2,7 +2,7 @@
 //!
 //! ## WHY A GO OF YOUR OWN
 //!
-//! Los módulos de desensamblado del repo (`re_disasm`) devuelven texto con
+//! The repo disassembly modules (`re_disasm`) return text with
 //! direcciones; para detectar *control-flow flattening* o *predicados opacos*
 //! you need to know **which block ends in what** and **what value each has
 //! record**.  Instead of tying the engine to Capstone (whose text changes between
@@ -11,7 +11,7 @@
 //! * [`Ins`]: una instrucción (dirección, mnemónico, operandos en texto).
 //! * [`Flow`]: cómo termina un bloque (salto directo, condicional, indirecto…).
 //! * [`Block`]: bloque básico con su terminador.
-//! * [`Cfg`]: el grafo de control completo, con los sucesores ya calculados.
+//! * [`Cfg`]: The complete control graph, with successors already calculated.
 //!
 //! The IR is **ISA agnostic**: the text of the operands is normalized
 //! (lowercase, without spaces) so that the heuristics work the same with
@@ -206,7 +206,7 @@ pub enum Flow {
     Cond {
         /// True branch destination address.
         target: u64,
-        /// Mnemónico de la condición (`je`, `jne`, `cbz`…).
+        /// Condition mnemonic (`je`, `jne`, `cbz`…).
         cc: String,
     },
     /// Salto indirecto (tabla de saltos, `jmp rax`, `br x3`…).
@@ -423,7 +423,7 @@ pub struct DispatcherCfg {
 ///
 /// Heuristic: the dispatcher is the block with the highest degree of input; the
 /// "setters" son los bloques que le asignan un estado (un `mov reg, inm`
-/// justo antes del salto) y los casos se emparejan estado -> bloque.
+/// just before the jump) and the cases are paired state -> block.
 pub fn detectar_dispatcher_cfg(cfg: &Cfg) -> Option<DispatcherCfg> {
     let in_deg = cfg.in_degree();
     let mut mejor: Option<(u64, usize)> = None;
@@ -472,7 +472,7 @@ pub fn detectar_dispatcher_cfg(cfg: &Cfg) -> Option<DispatcherCfg> {
     })
 }
 
-/// Estado (`mov reg, inm`) asignado justo antes del salto final del bloque.
+/// State (`mov reg, inm`) assigned just before the final jump of the block.
 pub fn estado_antes_del_salto(b: &Block) -> Option<(String, i64)> {
     let n = b.ins.len();
     if n < 2 {

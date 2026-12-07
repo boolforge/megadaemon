@@ -27,7 +27,7 @@ fichero original y línea.  Es la misma fuente que usa
 ## Uso
 
 ```sh
-# 180 hooks en el proveedor de autenticación del LS
+# 180 hooks in LS authentication provider
 python3 tools/agy-probes/generar_plan_hooks.py /ruta/go.funcs.tsv \
     --fichero "jetski/language_server/code_assist_client/auth_provider.go" \
     --listar

@@ -7,7 +7,7 @@
 //! |---|---|---|
 //! | `yyjeqhc/webcodex` | `apps/desktop/src-tauri/src/runner_capability_grant.rs` | `GrantRequest` / `AuthorizationSnapshot` / `observe` / `read_user_token` |
 //!
-//! La atribucion esta en `docs/PORTES-TANDA6-LICENCIAS.md`.
+//! The attribution is in `docs/PORTES-TANDA6-LICENCIAS.md`.
 //!
 //! # THAT IS TRANSPLANT (the idea, not the file)
 //!
@@ -21,7 +21,7 @@
 //! 3. The token is read from the user's FILE and with a hard limit (16 KB + 1
 //! to notice the overflow), and it releases as soon as it is used. I never know
 //! They interpolate values ​​from an operator environment file.
-//! 4. El servidor tiene que ser LOCAL: `http`/`https`, host literal de bucle
+//! 4. Server has to be LOCAL: `http`/`https`, loop literal host
 //!    (`127.0.0.1` o `[::1]`), puerto obligatorio, sin usuario ni contrasena en
 //! the URL, without path, without query and without fragment. And without redirects: a
 //! redirection can take the request to another site.
@@ -162,7 +162,7 @@ pub fn lee_token(contenido: &str) -> Result<String, ErrorConcesion> {
 
 /// Read the body of the response, with the size cap.
 ///
-/// El `content_length` se mira antes (si lo dice y es demasiado, se corta
+/// The `content_length` is looked at before (if it says it and it is too much, it is cut
 /// unread) and the pieces are counted as they arrive.
 pub fn valida_cuerpo<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, ErrorConcesion> {
     if bytes.len() > MAX_CUERPO {

@@ -24,7 +24,7 @@
 //! Reglas:
 //! * Nothing is **deleted** or **formatted**: the raw is read-only.
 //! * The raw **notices the size** before starting (225 GB does not fit in 10 GB).
-//! * `--simulate` no toca la red: escribe los tramos en local.
+//! * `--simulate` does not touch the network: it writes the legs locally.
 
 use megadaemon_core::backup_profile as bp;
 use megadaemon_core::backup_raw as br;

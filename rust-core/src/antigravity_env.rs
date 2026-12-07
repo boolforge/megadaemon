@@ -9,11 +9,11 @@
 //! |---|---|---|
 //! | Lanzadores (stubs ELF de 781–814 B) | `/data/user/0/com.agy/files/runtime/bin/` | **862 entradas**, 849 sha256 distintos, 197 MB |
 //! | Binarios reales | `/data/user/0/com.agy/files/usr/bin/` | **849 entradas**, 45 ficheros > 500 KB |
-//! | Manifiesto del runtime | `/data/user/0/com.agy/files/runtime/manifest.json` | sha256 de cada fichero |
+//! | Runtime Manifesto | `/data/user/0/com.agy/files/runtime/manifest.json` | sha256 of each file |
 //! | Loader + libc | `/data/user/0/com.agy/files/runtime/lib/` | 4,8 MB |
 //!
 //! The stubs are **not** the program: they are tiny launchers that run the
-//! binario real de `usr/bin`.  Probado en el móvil (mediante `root_exec`):
+//! actual binary of `usr/bin`.  Tested on mobile (using `root_exec`):
 //!
 //! | Comando | Versión real |
 //! |---|---|
@@ -29,7 +29,7 @@
 //!
 //! CORRECCIÓN IMPORTANTE
 //! ---------------------
-//! `antigravity_clone.rs` afirmaba que *"el móvil **no** tiene `git`"*
+//! `antigravity_clone.rs` claimed that *"mobile **doesn't** have `git`"*
 //! (MEASURED 2026-11-22: es **FALSO**; hay `git 2.56.0` en el runtime de
 //! Antigravity).  This module leaves the data **measured**, not the assumption.
 //!
@@ -40,14 +40,14 @@
 //!   para firmar, `aapt`/`zipalign` para preparar APKs, `curl` para hablar
 //! with the IDE.
 //! * And you can **catalog it** (which is what this module does) to know
-//!   qué tiene delante sin adivinar: el `AGENTS.md` de la app y el tablón
+//! what is in front of you without guessing: the `AGENTS.md` of the app and the board
 //! They talk about "the environment" as if it were a black box.
 //!
 //! REGLAS
 //! ------
 //! * Everything is **local to the device**: if the paths do not exist, it is returned
 //! an empty catalog (never a panic).
-//! * Las versiones se obtienen **ejecutando** el lanzador (`--version`), con
+//! * Versions are obtained by **running** the launcher (`--version`), with
 //! timeout: the mobile uses only RAM and no hung processes are opened.
 
 use serde_json::{json, Value};
@@ -127,7 +127,7 @@ pub fn timeout_defecto_ms() -> u64 {
 /// El orden es el de utilidad, no el alfabético.
 pub const KEY_TOOLS: &[&str] = &[
     "git",       // control de versiones (el clon de Antigravity)
-    "python3",   // los scripts de RE del usuario
+    "python3",   // user's RE scripts
     "java",      // runtime de apksigner
     "apksigner", // firma de APK
     "aapt",      // inspection de APK
@@ -137,7 +137,7 @@ pub const KEY_TOOLS: &[&str] = &[
     "cmake",     // build
     "make",      // build
     "node",      // runtime JS
-    "curl",      // cliente HTTP (habla con la IDE)
+    "curl",      // HTTP client (talks to the IDE)
     "bash",      // shell
     "rish",      // shell "real" de Android
 ];
@@ -239,7 +239,7 @@ pub fn catalog(limit: usize) -> Vec<RuntimeTool> {
         .collect()
 }
 
-/// Las herramientas clave del entorno (las de [`KEY_TOOLS`] que existen).
+/// The key tools of the environment (those from [`KEY_TOOLS`] that exist).
 pub fn key_tools() -> Vec<RuntimeTool> {
     herramientas_clave()
         .iter()
@@ -247,10 +247,10 @@ pub fn key_tools() -> Vec<RuntimeTool> {
         .collect()
 }
 
-/// Ejecuta `<runtime/bin/<name>> --version` y devuelve la **primera línea**.
+/// Run `<runtime/bin/<name>> --version` and return the **first line**.
 ///
 /// It runs on the mobile (root) because the runtime only exists there.  If he
-/// binario no está o falla, se devuelve `None` (nunca un error fatal).
+/// binary is missing or fails, `None` is returned (never a fatal error).
 pub fn version_of(name: &str, timeout_ms: u64) -> Option<String> {
     let t = resolve(name)?;
     let ruta = if t.completa() {
@@ -385,7 +385,7 @@ fn wrap(v: Value) -> Value {
     v
 }
 
-/// Despacha la tool MCP.  `None` = el nombre no es de este módulo.
+/// Dispatch the MCP tool.  `None` = the name is not of this module.
 pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     if name != "antigravity_env" {
         return None;

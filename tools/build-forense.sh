@@ -16,7 +16,7 @@
 # (static ARM64) compared to the 43,384 B of the binary in C ⇒ there is
 # Plenty of CLEARANCE for the 100 KB gate.
 #   3. COMPILA SIN RAM: el crate tiene una única dependencia (`libc`) y
-#      `no_std`: el enlazado pide unos pocos MB, no los 2,2 GB que pedía
+# `no_std`: the link asks for a few MB, not the 2.2 GB it asked for
 #      `rust-core` (que MORÍA por OOM en este sandbox: 2 CPU, 3 GB sin
 #      swap).
 #
@@ -57,8 +57,8 @@ CRATE="$RAIZ/crates/forense"
 #     tables                     unwind-tables
 # -Wl,-z,noseparate-code -C link-arg=-Wl,-z,noseparate-code without padding between segments
 #
-# `-C link-arg=-lc` NO está en la lista del C: es NECESARIO en Rust porque
-# `no_std` + `-nodefaultlibs` deja la libc fuera (y sin ella no hay ni
+# `-C link-arg=-lc` is NOT in the C list: it is REQUIRED in Rust because
+# `no_std` + `-nodefaultlibs` leaves the libc out (and without it there is no
 # `malloc` ni `getaddrinfo` ni `errno`).
 RUSTFLAGS_COMUN=(
   "-C opt-level=2"
@@ -77,9 +77,9 @@ TOPE="${MDDOCTOR_TOPE:-102400}"
 SALIDA_DIR="$RAIZ/dist"
 OBJETIVO="mddoctor"
 # El binario RUST sale con prefijo PROPIO: `dist/mddoctor-android-arm64`
-# (y `dist/mddoctor`) son del binario en C que publica el CI
-# (`.github/workflows/build.yml`) => si el forense escribiera ahí, pisaría
-# el artefacto del CI y su `.sha256` dejaría de cuadrar.
+# (and `dist/mddoctor`) are from the C binary published by the CI
+# (`.github/workflows/build.yml`) => if the forensics wrote there, it would step
+# the CI artifact and its `.sha256` would no longer match.
 PREFIX="mddoctor-rust"
 
 # -----------------------------------------------------------------------------

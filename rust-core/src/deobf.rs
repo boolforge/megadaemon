@@ -2,7 +2,7 @@
 //!
 //! Qué resuelve (encargo del Root, punto 2 del bloque de RE):
 //!
-//! El motor de las capas 4-7 (`crate::re_obf`) sabe *descifrar* y *ejecutar*
+//! The layer 4-7 engine (`crate::re_obf`) knows *decrypt* and *execute*
 //! The code is obfuscated, but its output is a report.  This module is the
 //! Next step: convert that knowledge into **source** that compiles.
 //!
@@ -14,11 +14,11 @@
 //! 2. **Control de flujo legible**: se dobla el predicado opaco (capa 4),
 //! dead code is pruned and the flow is structured; the blobs
 //! Ciphers appear as their plaintext.
-//! 3. **Emisión de Rust**: el resultado es un módulo `.rs` que compila y
+//! 3. **Rust issue**: The result is a `.rs` module that compiles and
 //! which reproduces the behavior of the original.
 //!
 //! La equivalencia de comportamiento (no de texto) la comprueba
-//! `rust-core/tests/deobf_equivalence.rs`: el mismo blob, descifrado por el
+//! `rust-core/tests/deobf_equivalence.rs`: same blob, decrypted by
 //! interpreter over the obfuscated DEX and by the compiled readable Rust, gives the
 //! mismo texto.
 
@@ -31,7 +31,7 @@ use crate::re_obf::{StringTable, Stub};
 
 /// Symbolic name of a decipherer, deduced from his EVIDENCE.
 ///
-/// No se parece al nombre original (`LQfgSZK/HZWRvS;->fsw`) porque el
+/// It does not look like the original name (`LQfgSZK/HZWRvS;->fsw`) because the
 /// The goal is for the generated code to read like the one written by a
 /// persona: `descifrador_chars_xor`.
 pub fn simbolo_de_stub(stub: &Stub) -> String {
@@ -112,7 +112,7 @@ pub fn identificador(texto: &str) -> String {
 /// Readable text of an instruction (with the blobs already clear).
 ///
 /// Class and method names are translated to symbolic names when
-/// son conocidos, de modo que el volcado nosale con `LQfgSZK/...` sino con
+/// are known, so the dump does not output with `LQfgSZK/...` but with
 /// `descifrador_1_chars_xor`.
 pub fn instruccion_legible(
     ins: &DecodedInsn,

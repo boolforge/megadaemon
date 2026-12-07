@@ -111,8 +111,8 @@ def _resolve() -> tuple[str, str, str, list[str]]:
     if not token:
         token = os.environ.get("MEGADAEMON_TOKEN", "").strip()
 
-    # Estado explícito del entorno: "avisa y sigue" no basta si el usuario
-    # sólo lee la última línea ⇒ se dice QUÉ se mandó y QUÉ se ignoró.
+    # Explicit state of the environment: "warn and follow" is not enough if the user
+    # just read the last line ⇒ it says WHAT was sent and WHAT was ignored.
     shell_key = os.environ.get("MEGADAEMON_API_KEY", "")
     shell_tok = os.environ.get("MEGADAEMON_TOKEN", "")
     conflict = []

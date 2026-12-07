@@ -14,7 +14,7 @@
 //! * The token is **never** written to the output or state: the state
 //! it only saves the **last result** and the timestamp.
 //! * The module is **tolerant**: if the token is missing, if the network fails or the
-//!   fichero de estado está corrupto, devuelve `ok:false` con el motivo y
+//! status file is corrupt, returns `ok:false` with the reason and
 //!   **no rompe nada**.
 //!
 //! Typical usage on mobile (master instance):
@@ -101,7 +101,7 @@ fn state_path(explicit: Option<&str>) -> PathBuf {
     }
 }
 
-/// Lee el token de un fichero 0600. **Devuelve `None` si no existe, si está
+/// Reads the token from a 0600 file. **Returns `None` if it does not exist, if it is
 /// empty or if the permissions are not restrictive** (600 or 400).
 pub fn read_token(path: &Path) -> Option<String> {
     let meta = fs::metadata(path).ok()?;
@@ -109,7 +109,7 @@ pub fn read_token(path: &Path) -> Option<String> {
     {
         use std::os::unix::fs::PermissionsExt;
         let mode = meta.permissions().mode() & 0o777;
-        // 0600 o 0400: nada más wide. 0640/0644 => no lo leemos (el token
+        // 0600 or 0400: nothing wider. 0640/0644 => we do not read it (the token
         // would be readable by other users of the device).
         //
         // MEASURED (2026-12-04): the ceiling of the bits of the group and
@@ -153,7 +153,7 @@ pub fn domain_from_instance(instance_json: &str) -> Option<String> {
 /// el DNS** despues (DoH: `Status 0` + Answer = existe; `Status 3` = no
 /// existe, y el mensaje de "OK" sale igual).
 /// Hence the rule: **ONE SINGLE writer** of the canonical A record = the relay
-/// del PC (`deploy/relay-pc.sh`, que se ejecuta en casa).  El móvil (o el
+/// from the PC (`deploy/relay-pc.sh`, which runs at home).  The mobile (or
 /// sandbox) no lo tocan salvo que se pida explícitamente.
 pub fn es_canonico(domain: &str) -> bool {
     // MEASURED (2026-12-04): the canonical domain was a constant; now the
@@ -179,7 +179,7 @@ pub fn update_url(domain: &str, token: &str, ip: &str) -> String {
     format!("{base}?domains={domain}&token={token}&ip={ip}")
 }
 
-/// Descubre la IP pública. Usa un servicio de eco; si falla, devuelve `None`.
+/// Find out the public IP. Use an echo service; if it fails, it returns `None`.
 pub fn public_ip() -> Option<String> {
     let agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(crate::effective_config::u64_de(
@@ -299,18 +299,18 @@ pub fn write_state(state_file: Option<&str>, state: &Value) -> std::io::Result<(
     Ok(())
 }
 
-/// Lee el estado previo (tolerante: si no existe o está corrupto, `None`).
+/// Reads the previous state (tolerant: if it does not exist or is corrupted, `None`).
 pub fn read_state(state_file: Option<&str>) -> Option<Value> {
     let path = state_path(state_file);
     let raw = fs::read_to_string(path).ok()?;
     serde_json::from_str(&raw).ok()
 }
 
-/// Escribe la **URL viva del canal estable** en `<state_dir>/channel.url`
+/// Write the **live URL of the stable channel** to `<state_dir>/channel.url`
 /// (y en `duckdns.url` como alias), para que **ningún agente hardcodee una
 /// URL**: read from the file.
 ///
-/// ⚠️ **No** se escribe en `tunnel.url`: ese fichero es del *quick tunnel* de
+/// ⚠️ **No** it is written in `tunnel.url`: that file is from the *quick tunnel* of
 /// Cloudflare y lo lee `deploy/tunnel-watchdog.sh`; mezclar los dos canales
 /// would cause the watchdog to poll the wrong URL.
 pub fn write_channel_url(state_dir: Option<&str>, url: &str) -> std::io::Result<()> {

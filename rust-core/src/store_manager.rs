@@ -4,7 +4,7 @@
 //! *stores* de cualquier tipo (repos deRecovery, módulos Magisk, APKs, payloads
 //! de firmware, herramientas) **sin SDK de terceros, sin binarios externos y sin
 //! shell scripts**: todo en Rust, con `sha2` para integridad y RSA-PKCS#1-v1.5
-//! (PKCS#8/PEM vía la crate `rsa`) para firma de índices.
+//! (PKCS#8/PEM via `rsa` crate) for index signing.
 //!
 //! Principios:
 //! * A store descriptor is a flat, versionable JSON.
@@ -445,7 +445,7 @@ pub fn rsa_pkcs1v15_sha256_verify(
     if n.bits() < 1024 {
         return Err("clave publica demasiado pequena".to_string());
     }
-    let k = n.to_bytes_be().len(); // longitud del módulo en bytes
+    let k = n.to_bytes_be().len(); // module length in bytes
     if sig.len() != k {
         return Ok(false);
     }

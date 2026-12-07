@@ -55,7 +55,7 @@ from elfseg import Elf  # noqa: E402
 # Especificacion de `FileDescriptorProto` (google/protobuf/descriptor.proto)
 # numero de campo -> (wire-type, repetido?)
 # El wire-type 0 es varint, el 2 es length-delimited.
-# MEASURED contra la libreria protobuf instalada (descriptor_pb2), no de memoria.
+# MEASURED against the installed protobuf library (descriptor_pb2), not memory.
 # ---------------------------------------------------------------------------
 ESPECIFICACION = {
     1: (2, False),   # name
@@ -119,8 +119,8 @@ def parse_fdp(buf, inicio):
         # protoc serializa en orden ASCENDENTE de numero de campo.
         if num < ultimo_num:
             return antes, vistos
-        # Los campos singulares no pueden repetirse: si se repite, el
-        # descriptor anterior ha terminado y empieza otro.
+        # Singular fields cannot be repeated: if they are repeated, the
+        # previous descriptor has ended and another begins.
         if not repetido and num in vistos:
             return antes, vistos
         if wt == 2:
@@ -169,11 +169,11 @@ class Resultado:
         return self.fin - self.offset
 
 
-# Un `FileDescriptorProto` real tiene un `name` con forma de ruta de fichero.
+# A real `FileDescriptorProto` has a `name` in the form of a file path.
 # MEASURED: los falsos positivos son sub-mensajes de Opciones personalizadas
 # (p.ej. la extension `proto_file`/`package` de `google/api/service.proto`),
 # cuyo payload empieza igual que un descriptor: tag 0x0A + longitud + texto.
-# Esos tienen ':' o mayusculas en el nombre, asi que se filtran aqui.
+# Those have ':' or capital letters in the name, so they are filtered here.
 RE_NOMBRE_PROTO = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_./\-]*\.proto$")
 SINTAXIS_VALIDOS = ("proto2", "proto3", "editions")
 
@@ -185,7 +185,7 @@ def es_descriptor_valido(fd, nombre):
         return False
     if fd.name != nombre:
         return False
-    # Un .proto real siempre tiene algo mas que el nombre.
+    # A real .proto always has more than just the name.
     if not (fd.package or fd.dependency or fd.message_type or fd.enum_type
             or fd.service or fd.extension or fd.options or fd.syntax
             or fd.HasField("edition")):
@@ -242,9 +242,9 @@ def extraer(bin_path, verbose=False):
         print(f"[validados] {ok}  [descartados] {len(fallidos)}")
         print(f"[nombres unicos] {len(por_nombre)}")
 
-    # Un mismo .proto puede aparecer varias veces (versiones distintas
-    # del mismo fichero).  Nos quedamos con la variante mas grande (la mas
-    # completa) y registramos las demas como duplicados.
+    # The same .proto can appear several times (different versions
+    # from the same file).  We are left with the largest variant (the most
+    # complete) and we register the rest as duplicates.
     final = {}
     duplicados = []
     for nombre, lst in por_nombre.items():
@@ -307,7 +307,7 @@ def main(argv=None):
         with open(os.path.join(dir_raw, seguro + ".fdp"), "wb") as fh:
             fh.write(elf.data[r.offset:r.fin])
 
-    # --- duplicados.tsv (mismo nombre, otra variante) ----------------------
+    # --- duplicates.tsv (same name, other variant) ----------------------
     with open(os.path.join(args.out, "duplicados.tsv"), "w", encoding="utf-8") as fh:
         fh.write("nombre\toffset\tbytes\tmensajes\tenums\tservicios\n")
         for nombre, extra in sorted(duplicados, key=lambda t: (t[0], t[1].offset)):

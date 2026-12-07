@@ -1012,7 +1012,7 @@ const PATRONES_TOKEN: [&str; 6] = [
 ///
 /// MEASURED (2026-12-07, revision): the description de Google se imprimia
 /// AS IS and is free text: it can carry the value of a parameter of the
-/// peticion (el `client_secret`, un token).  Ahora se filtra.
+/// request (the `client_secret`, a token).  Now it leaks.
 pub fn redact(texto: &str, secretos: &[&str]) -> String {
     let mut out = texto.to_string();
     for secreto in secretos {

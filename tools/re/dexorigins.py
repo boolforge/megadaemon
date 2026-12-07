@@ -65,15 +65,15 @@ class Dex:
         out = []
         nstr = len(self.strs)
         # OJO 1: en un DEX los code units se guardan en LITTLE-ENDIAN y el
-        #        primer BYTE de la instruccion es el opcode => con el halfword
+        # first BYTE of the instruction is the opcode => with the halfword
         #        leido como u16 el opcode esta en el byte BAJO (`op | AA<<8`),
         #        igual que ART (`inst & 0xff`).  Tomar el byte ALTO escanea
-        #        basura (el comentario anterior decia lo contrario: estaba
+        # garbage (the previous comment said the opposite: it was
         #        equivocado y hacia que este tool no encontrara NADA).
         # OJO 2: el INDICE de la cadena NO esta en la unidad del opcode: en
         #        const-string (21c) esta en la UNIDAD SIGUIENTE; en
         #        const-string/jumbo (31c) en las DOS siguientes.
-        #        (Antes se leia el propio halfword del opcode => indices basura
+        # (Before, the opcode halfword itself was read => garbage indices
         #         => 0 coincidencias en TODO el DEX.)
         for i in range(len(units) - 1):
             op = units[i] & 0xFF
@@ -222,7 +222,7 @@ def main():
                 s = d.strs[i]
                 if filt in s.lower():
                     hits.setdefault(cls, {}).setdefault(mname, set()).add(s)
-        # (b) cadenas que estan en la tabla pero NO referenciadas por ningun
+        # (b) strings that are in the table but NOT referenced by any
         #     metodo: utiles para saber "de donde sale" un literal estatico.
         pool_only = [x for i, x in enumerate(d.strs)
                      if filt in x.lower() and i not in referenced]

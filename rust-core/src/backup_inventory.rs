@@ -8,14 +8,14 @@
 //!
 //! ## La regla de oro
 //!
-//! **De los secretos sólo sale su `sha16` y su tamaño.** Ni al repo, ni al
+//! **From the secrets only its `sha16` and its size come out.** Neither to the repo, nor to the
 //! chat, nor to the board. The value travels **within the encrypted container** and the
 //! clave se entrega por un canal `0600` (ver [`KeyMaterial`]).
 //!
 //! ## Anti-freeze (user requirement)
 //!
 //! El escaneo del móvil entero (`/data/user/0` con 1.721 paquetes) **no cabe**
-//! en una sola pasada razonable: medido en el S21 Ultra, un `du -sk` completo
+//! in a single reasonable pass - measured on the S21 Ultra, a full `du -sk`
 //! de `/data/user/0` tarda **~19 s** y un `find` de ficheros a profundidad 4
 //! tarda **>12 s**. Por eso el motor:
 //!
@@ -38,7 +38,7 @@
 //! +------------------+
 //! ```
 //!
-//! El manifiesto (`manifest.json`) lleva **sha256 por fichero**, ruta,
+//! The manifest (`manifest.json`) has **sha256 per file**, path,
 //! size and mtime: **no value**.
 
 use crate::backup_crypto::{
@@ -724,7 +724,7 @@ pub trait Device {
 
 /// Real implementation: the mobile file system (the daemon is root).
 pub struct RealDevice {
-    /// Raíz del dispositivo (`/` en el móvil; útil en tests).
+    /// Device root (`/` on mobile; useful in testing).
     pub root: String,
 }
 
@@ -859,9 +859,9 @@ fn run_capture(root: &str, cmd: &[&str]) -> Option<String> {
 // Anti-congelación: límites de I/O
 // ========================================================================= //
 
-// Las tres utilidades de I/O viven en `crate::backup_io` (módulo sin
+// The three I/O utilities live in `crate::backup_io` (module without
 // dependencies) ⇒ here they are re-exported so that the public API of this module
-// NO cambie. Ver `backup_io.rs` para el porqué (el binario ARM64 del motor de
+// DO NOT change. See `backup_io.rs` for why (the ARM64 backup engine binary
 // backup did not compile with the entire crate in a 3 GB container).
 pub use crate::backup_io::{apply_io_limits, loadavg_tuple, random_bytes};
 
@@ -930,7 +930,7 @@ pub struct InventoryEntry {
     pub is_dir: bool,
     /// ¿Es sensible (clave aparte)?
     pub sensitive: bool,
-    /// `sha16` del contenido (sólo si se hasheó).
+    /// `sha16` of the content (only if hashed).
     pub sha16: Option<String>,
     /// Paquete al que pertenece (si aplica).
     pub package: Option<String>,
@@ -953,7 +953,7 @@ pub struct CategoryReport {
     pub dirs: usize,
     /// Bytes totales.
     pub total_bytes: u64,
-    /// `sha16` del manifiesto de la categoría.
+    /// `sha16` from the category manifest.
     pub manifest_sha16: String,
     /// Detalle legible.
     pub detail: String,
@@ -1472,7 +1472,7 @@ pub struct KeyMaterial {
     pub sensitive_key: String,
     /// KDF usado para la clave principal (`argon2id` o `raw`).
     pub main_kdf: String,
-    /// `true` si la clave principal se derivó de una contraseña.
+    /// `true` if the primary key was derived from a password.
     pub main_from_passphrase: bool,
 }
 
@@ -1487,13 +1487,13 @@ impl KeyMaterial {
         unhex(&self.sensitive_key)
     }
 
-    /// Escribe el fichero de claves con permisos `0600`.
+    /// Write the key file with permissions `0600`.
     ///
     /// MEASURED (2026-11-23, auditoría de quality): antes usaba
-    /// `fs::write` + `set_permissions(0o600)` ⇒ el fichero (que contiene la
+    /// `fs::write` + `set_permissions(0o600)` ⇒ the file (which contains the
     /// MASTER key and SENSITIVE key in hexadecimal) was created with the mode of the
     /// umask (0644) and only then be restrictive: there is a window in the
-    /// que la credencial está legible por cualquiera.  `util_fs::write_atomic`
+    /// that the credential is readable by anyone.  `util_fs::write_atomic`
     /// creates the temporary **with** mode 0600 at the time of creation and
     /// renombra encima del destino.
     pub fn write_secure(&self, path: &Path) -> Result<(), String> {
@@ -1534,7 +1534,7 @@ pub struct ExportOptions {
     pub out_dir: PathBuf,
     /// Password (optional): the primary key is derived from it.
     pub passphrase: Option<String>,
-    /// Dónde escribir el fichero de claves `0600`.
+    /// Where to write the key file `0600`.
     pub key_out: Option<PathBuf>,
     /// Size of the encrypted chunk.
     pub chunk_size: usize,
@@ -1577,7 +1577,7 @@ pub struct ExportResult {
     pub container: String,
     /// Loose manifest path (JSON, no values).
     pub manifest_path: String,
-    /// Ruta del fichero de claves `0600`.
+    /// Path to key file `0600`.
     pub key_path: String,
     /// Bytes del contenedor.
     pub bytes: u64,
@@ -1788,7 +1788,7 @@ pub fn export(
             &main_cipher,
             &main_key,
             // MEASURED 2026-11-22: el array de flujos mezclaba `&String` (main_kdf)
-            // y `&str` ("raw") en la misma posicion => E0308.  Ahora los dos
+            // and `&str` ("raw") in the same position => E0308.  Now both
             // son &str.
             main_kdf.as_str(),
             LABEL_MAIN_KEY_CHECK,
@@ -1854,14 +1854,14 @@ pub fn export(
         .map_err(|e| format!("no se puede publicar {}: {e}", container_path.display()))?;
 
     // 5) Loose manifest (JSON, without values): this is what is uploaded to Drive
-    //    junto al contenedor y lo que `verify` usa como referencia.
+    // next to the container and what `verify` uses as a reference.
     let manifest_path = opts
         .out_dir
         .join(format!("{}.manifest.json", opts.level.profile()));
     // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de quality): con
     // `fs::write` el manifiesto se TRUNCABA antes de escribir ⇒ un corte a
     // half left a corrupt JSON, and the manifest is the REFERENCE that
-    // usa `verify` y el restore ("el manifiesto manda"): un manifiesto a
+    // use `verify` and restore ("manifest commands"): a manifest to
     // medias makes the entire backup appear corrupt.
     crate::util_fs::write_atomic(
         &manifest_path,
@@ -2085,7 +2085,7 @@ pub fn verify_container(path: &Path, keys: &KeyMaterial) -> Result<VerifyReport,
         }
     }
 
-    // 2) El manifiesto (del flujo `payload`) manda: se compara fichero a fichero.
+    // 2) The manifest (of the `payload` flow) commands: compare file by file.
     let manifest = read_manifest_from_container(path, keys)?;
     for f in &manifest.files {
         match rehashed.get(&f.path) {
@@ -2103,7 +2103,7 @@ pub fn verify_container(path: &Path, keys: &KeyMaterial) -> Result<VerifyReport,
     // usaba `.len()` => borrow of moved value.  Se cuenta antes.
     let files_bad_count = files_bad.len();
     // MEASURED 2026-11-22: the report detail needs the NAMES of the
-    // fallos, pero `files_bad` se mueve al struct => se copia el resumen
+    // crashes, but `files_bad` is moved to struct => summary is copied
     // BEFORE the move.
     let files_bad_preview = files_bad
         .iter()
@@ -2187,7 +2187,7 @@ fn open_stream(cipher: &ChunkCipher, name: &str, frames: &[u8]) -> Result<Vec<u8
     Ok(out)
 }
 
-/// Extrae el manifiesto del contenedor (del flujo `payload`).
+/// Extract the container manifest (from the `payload` flow).
 pub fn read_manifest_from_container(
     path: &Path,
     keys: &KeyMaterial,
@@ -2315,7 +2315,7 @@ pub struct RestoreReport {
 
 /// Restores from a container.
 ///
-/// **Sin `--confirm` no se escribe nada**: el informe dice qué se escribiría.
+/// **Without `--confirm` nothing is written**: the report says what would be written.
 pub fn restore(
     container: &Path,
     keys: &KeyMaterial,
@@ -2426,7 +2426,7 @@ pub fn restore(
                 }
             }
             // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de quality):
-            // `fs::write` TRUNCA el destino antes de escribir ⇒ con
+            // `fs::write` TRUNCATE destination before writing ⇒ with
             // `--overwrite`, un fallo a mitad dejaba un fichero PARCIAL y
             // the good one was already destroyed.  With tmp + rename, the destination
             // remains complete or is not touched.  The file starts with 0600: it is
@@ -2728,7 +2728,7 @@ pub fn is_commercial(package: &str) -> bool {
 }
 
 /// Detects the family of a package.
-/// MEASURED 2026-11-22: la version anterior devolvia `Option<&'static Family>`
+/// MEASURED 2026-11-22: previous version returned `Option<&'static Family>`
 /// PERO `families()` construye el Vec en el HEAP en cada llamada => era
 /// impossible to return a reference to that temporary (E0515).  Now I know
 /// devuelve una COPIA (`Option<Family>`).

@@ -135,8 +135,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             via = "wrapper-reconstruido"
             detalle = wrappers[addr]
         elif fichero.endswith(".pb.go") and _proto_de(fichero, protos):
-            # el .proto equivalente se reconstruye desde los descriptores
-            # embebidos (la forma legible de verdad del Go generado).
+            # the equivalent .proto is reconstructed from the descriptors
+            # embedded (the truly readable form of the generated Go).
             # OJO: los stubs de gRPC (`X_grpc.pb.go`) salen del MISMO
             # descriptor que los mensajes (`X.pb.go`).
             via = "proto-reconstruido"

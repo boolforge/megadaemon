@@ -7,27 +7,27 @@
 //! ```
 //!
 //! ⚠️ **Single source of truth**: This binary **does not implement** the
-//! verificación; delega en `crate::swift_archive` (el mismo módulo que
+//! verification; delegates to `crate::swift_archive` (the same module as
 //! they use the rest of the repo and the tests) ⇒ the CLI and the library cannot
 //! divergir.
 //!
 //! Qué hace, exactamente:
-//! 1. Detecta el magic `SBA1` y **elige la variante de cabecera** (96 B ó
+//! 1. Detect the magic `SBA1` and **choose the header variant** (96 B or
 //!    144 B) leyendo el campo `formato`.
 //! 2. Parse the header with the **measured** layout in the native writer
 //!    ARM64 de `libsba_archive.so`.
 //! 3. **Derives the key** with the Argon2id **verified from the repo**
 //!    (`crate::argon2::derive_key`: una sola implementación del KDF).
-//! 4. **Verifica el key-check**: `SHA-256(etiqueta || salt || nonce2 ||
-//!    clave)[:16]`. Como el orden de los tres bloques de la cabecera no
+//! 4. **Verify key-check**: `SHA-256(tag || salt || nonce2 ||
+//! key)[:16]`. Since the order of the three header blocks is not
 //! is closed in the native binary, try the 6 permutations: the
 //! which fits **proves that the passphrase is correct** and also
 //! **reveals the real order** of the blocks.
 //!
 //! Salida: **JSON por stdout**. `status`:
-//! · `ok` ⇒ la passphrase es correcta y la cabecera no está manipulada;
+//! · `ok` ⇒ the passphrase is correct and the header is not manipulated;
 //! · `key_check_mismatch` ⇒ passphrase incorrecta o fichero manipulado;
-//! · `kdf_error` ⇒ parámetros del KDF fuera de los que acepta la app;
+//! · `kdf_error` ⇒ KDF parameters outside those accepted by the app;
 //! · `layout_no_verificado` ⇒ el fichero no encaja con el layout medido.
 //!
 //! ⚠️ The **content** (piecewise AEAD) is **not** extracted: the derivation of the

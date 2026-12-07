@@ -7,7 +7,7 @@
 //!
 //! Rules of this module:
 //! * **does not invent**: if there is no healthy service for the request, he says it;
-//! * **no filtra secretos**: el plan sólo lleva `id`, `kind`, capacidades y
+//! * **does not leak secrets**: the plan only has `id`, `kind`, capacities and
 //! cost; the keys are still in their files;
 //! * **does not execute**: returns the plan and the caller decides (thus the MCP and the
 //! website can ask for *preview* before acting).
@@ -17,7 +17,7 @@ use serde_json::{json, Value};
 use crate::service_bus::{ServiceBus, TaskType};
 
 /// Lexical clues by type of task (ES + EN). Order: first wins
-/// categoría con más coincidencias; a igualdad, `analysis` (el más conservador).
+/// category with the most matches; equal, `analysis` (the most conservative).
 const HINTS: &[(&str, &[&str])] = &[
     (
         "build",
@@ -293,7 +293,7 @@ pub fn handle(request: &str, execute: bool) -> Value {
         .unwrap_or("")
         .to_string();
     if tool == "minimax_chat" {
-        // Misma ruta que la tool `minimax_chat` del MCP (mismo provider, mismo
+        // Same route as the MCP `minimax_chat` tool (same provider, same
         // modelo por defecto) => la respuesta es **real**, no un plan.
         let res = crate::providers::execute_chat(request, Some("local-seere"), None, None, 1024);
         plan["executed"] = json!(true);
@@ -347,7 +347,7 @@ mod tests {
             TaskType::Writing
         );
         assert_eq!(classify("dime hola").0, TaskType::Inference);
-        // Sin pistas => inference (el tipo por defecto del bus).
+        // No hints => inference (the default type of the bus).
         assert_eq!(classify("").0, TaskType::Inference);
     }
 
@@ -377,7 +377,7 @@ mod tests {
     #[test]
     fn test_plan_con_servicio_caido_no_dispacha() {
         // A service **checked and down** is discarded by the bus itself
-        // (`candidates` lo rechaza con el motivo) => el plan no puede
+        // (`candidates` rejects it with the reason) => the plan cannot
         // .dispatch it and also says WHY.
         let mut e = ServiceEntry::new("mcp", ServiceKind::McpServer);
         e.health = crate::service_bus::Health::down("sin tunnel", "530");

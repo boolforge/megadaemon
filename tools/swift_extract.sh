@@ -51,7 +51,7 @@ call() { # call <tool> <json-args>
         -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$1\",\"arguments\":$2}}"
 }
 
-root_out() { # root_out <comando>  -> stdout del móvil
+root_out() { # root_out <command> -> mobile stdout
     call root_exec "{\"command\":$(python3 -c 'import json,sys;print(json.dumps(sys.argv[1]))' "$1"),\"max_chars\":524288}" \
       | python3 -c "
 import sys,json

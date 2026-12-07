@@ -33,7 +33,7 @@
 //!
 //! Rebuilt all **seven** vendor itabs of the binary (streaks
 //! consecutivas de punteros a `.text` con *addends* de `R_AARCH64_RELATIVE`)
-//! y en **los siete** `itab + 24 + 8*2` apunta a la implementación de
+//! and in **all seven** `itab + 24 + 8*2` points to the implementation of
 //! `GetEndpointURL`:
 //!
 //! | itab base (VA) | proveedor                    | fun[2] |
@@ -54,7 +54,7 @@
 //! Go** (dos palabras) en **0x799ff50**:
 //!
 //! * longitud en `0x799ff58` = **10**;
-//! * relocación `R_AARCH64_RELATIVE` con *addend* `0x42a68b1`, donde los
+//! * relocation `R_AARCH64_RELATIVE` with *addend* `0x42a68b1`, where the
 //!   bytes son `"v1internal"` (fusionados con el literal mayor
 //!   `"v1internalos_type=%s%s/%s (%s)User-Agent"`).
 //!
@@ -77,7 +77,7 @@
 //!
 //! METHOD NAMES ARE GO CONSTANTS
 //! ---------------------------------------
-//! Cada llamada pasa el nombre del método como literal `.rodata`; las
+//! Each call passes the method name as a literal `.rodata`; the
 //! Go chains are merged into blobs, so the VA points to the start of the
 //! name within a larger blob and the length is that of the name.
 

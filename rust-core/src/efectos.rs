@@ -32,13 +32,13 @@
 //! * The same loop is used for the **interactive** agent, the **programmatic** agent
 //!   y el **subagente**: lo único que cambia es el [`Perfil`] (el "modo").
 //! * La E/S del diario de fallos la hace el **driver** ([`bucle`]) a través
-//!   del [`Diario`], nunca el reductor.
+//! of [`Diario`], never the reducer.
 //!
 //! **Dependencies**: this module uses **only** types from the crate itself
 //! (`crate::`), concretamente de `crate::agent_loop` ([`Action`], [`Cost`],
 //! [`PriceBook`], [`ChatBackend`], [`ToolExecutor`], [`Router`], …): son los
 //! data that the loop already handled before the refactor.  **It doesn't** matter at all
-//! de `providers.rs` ni de ninguna tool: el modelo y las tools entran por los
+//! of `providers.rs` nor of any tool: the model and the tools enter through the
 //! traits injected, so the module can be tested alone.
 //!
 //! **Punto de cableado** (medido 2026-11-28, refactor aplicado):
@@ -294,7 +294,7 @@ pub struct Estado {
     pub now: u64,
     /// Tarea/prompt activo.
     pub tarea: String,
-    /// ¿Queda trabajo pendiente (para el latido `Tick`)?
+    /// Is there any work left (for the `Tick` beat)?
     pub trabajo_pendiente: bool,
     /// Llamadas al modelo en este tick.
     pub llamadas: u32,
@@ -312,7 +312,7 @@ pub struct Estado {
     pub degradado: bool,
     /// Motivo de parada (si lo hay).
     pub detenido: Option<String>,
-    /// Último error del tick (se usa como `stopped_reason` si no hay otro).
+    /// Last error of the tick (used as `stopped_reason` if there is no other one).
     pub ultimo_error: Option<String>,
     /// Providers already tried in this tick (they are not repeated).
     pub probados: Vec<String>,
@@ -328,7 +328,7 @@ pub struct Estado {
 
 impl Estado {
     /// New condition.  The diary is seeded with the entries already known
-    /// (las lee el driver del [`Diario`]).
+    /// (they are read by the [`Diario`] driver).
     pub fn nuevo(
         perfil: Perfil,
         presupuesto: HourBudget,
@@ -454,7 +454,7 @@ pub struct Deps<'a> {
     pub executor: &'a mut dyn ToolExecutor,
     /// Router del meta-agente.  Lo invoca **sólo** [`manejar_tareas`].
     pub router: &'a mut dyn Router,
-    /// Sumidero del diario de fallos (`None` = sólo memoria).
+    /// Crash log sink (`None` = memory only).
     pub diario: Option<&'a mut dyn Diario>,
 }
 

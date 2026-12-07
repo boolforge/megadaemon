@@ -57,7 +57,7 @@ static EFECTIVA: Mutex<Option<((u64, u64), Arc<Value>)>> = Mutex::new(None);
 /// **Factory defaults** (the documented configuration).
 ///
 /// Everything the daemon can adjust is here.  If something can be touched,
-/// se toca desde aquí: no hay ajustes escondidos en `env::var` sueltos para
+/// is touched from here: there are no hidden settings in `env::var` loose for
 /// what the user may need to change.
 /// The factory values (a clone: the caller owns it).
 pub fn por_defecto() -> Value {
@@ -1486,17 +1486,17 @@ crate::seccion_knobs! {
         /// `aplicado_ahora` (just done), `omitido` (the config turns it off) or
         /// `fallo` (with the reason).  It never gives up: if one part fails, the others go on.
         mitm_db: bool = false;
-        // MEASURED (2026-11-23): tras re-parchear el `.so` hay que
+        // MEASURED (2026-11-23): after re-patching the `.so` you must
         // restart the app so that the language server loads the
         /// new binary (it has it in memory).  With 5 min cooldown.
         reiniciar_app: bool = true;
         // MEASURED (2026-11-24): the app re-extracts its runtime at each
-        // arranque ⇒ reiniciarla se come el parche del `.so`.  En vez de
+        // boot ⇒ restarting it eats the `.so` patch.  Instead of
         // that kills the LS (which the app relaunches itself) so that it loads the
         /// Patched binary without crashing the UI.
         relanzar_ls: bool = true;
         // Clean up Antigravity permission grants: LS only
-        // acepta `command(...)` y `n(...)`; si no, la app pinta el
+        // accepts `command(...)` and `n(...)`; If not, the app paints the
         // UI bug (measured 2026-11-24).
         /// **Applies** the instrumentation according to the configuration.
         ///
@@ -1508,7 +1508,7 @@ crate::seccion_knobs! {
         /// El payload de frida-gum va EMBEBIDO en el daemon: se instala
         payload_frida: bool = true;
         // The hooks plan (pclntab addresses) that reads the payload
-        // de frida-gum: se reescribe cada vez que cambia el `.so`.
+        // from frida-gum: rewritten every time the `.so` changes.
         /// **Applies** the instrumentation according to the configuration.
         ///
         /// Returns a report per piece: `aplicado` (it was already applied),

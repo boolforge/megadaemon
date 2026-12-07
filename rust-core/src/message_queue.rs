@@ -16,12 +16,12 @@
 //! | la cola de envío se lee de `messages_in_queued` (`cognition.ai/queuedMessages` en `_meta`) | `docs/RE_ACP.md:331` (fila 5 de la tabla §6.1) |
 //! | convergencia `mcode/session/queue/{list,enqueue,update,delete,steer}` ≈ `cognition.ai/queuedMessagesInfoUpdate` | `docs/RE_ACP_COMPARADO.md:307` y `docs/EXTENSIONES_PROPIETARIAS.md:39` |
 //! | "la cola ES el protocolo" (no es un añadido nuestro) | `docs/EXTENSIONES_PROPIETARIAS.md:39` |
-//! | las capacidades `cognition.ai/*` son **opt-in**: el agente sólo anuncia la que el cliente pide | `docs/RE_ACP.md:320` |
+//! | `cognition.ai/*` capabilities are **opt-in**: the agent only announces what the client requests | `docs/RE_ACP.md:320` |
 //!
 //! ## Implementación NUESTRA
 //!
 //! This is **OUR Rust**, with the AST → Rust procedure from the repo
-//! (`docs/EXTENSIONES_PROPIETARIAS.md` §4, líneas 51-78): los nombres, la
+//! (`docs/EXTENSIONES_PROPIETARIAS.md` §4, lines 51-78): the names, the
 //! structure, state machine, errors and JSON format are
 //! **our**.  Of the reference, only **behavior has been measured
 //! observable** (mismas entradas aceptadas y rechazadas, misma salida, mismos
@@ -48,7 +48,7 @@
 //! It is decided here and can be tested without I/O;
 //! * la E/S es **fina**: [`Cola::guarda`]/[`Cola::carga`] (un fichero JSON)
 //!   y [`BusEventos`], un *trait* de un solo método que el root implementa
-//!   sobre el bus que ya hay (el `service_bus` o los eventos del tablón
+//! about the bus that already exists (the `service_bus` or the board events
 //!   `board.rs`).  Trae dos implementaciones de serie: [`BusEnMemoria`] (para
 //!   tests) y [`BusNdjson`] (un journal por línea, como los del repo);
 //! * [`opera`] es el **despachador** fino: recibe la acción y sus parámetros
@@ -58,7 +58,7 @@
 //! ### The hitch that the root has to deal with
 //!
 //! ```ignore
-//! // 1) El bus real se suscribe a los eventos de la cola (en `service_bus.rs`):
+//! // 1) The actual bus subscribes to queue events (in `service_bus.rs`):
 //! impl message_queue::BusEventos for ServiceBus {
 //!     fn registra(&mut self, ev: &message_queue::Evento) -> Result<(), String> {
 //!         self.publica_en_el_tablon("cola", &ev.a_json()); // nombre ilustrativo
@@ -107,20 +107,20 @@
 //! * `create_new` = `O_CREAT|O_EXCL`: atómico y **no sigue enlaces**
 //!   (POSIX lo exige): <https://doc.rust-lang.org/std/fs/struct.OpenOptions.html>
 //!   y <https://www.man7.org/linux/man-pages/man3/open.3p.html>.
-//! * `rename(2)` es atómico y reemplaza el destino; a través de un `rename`
+//! * `rename(2)` is atomic and replaces the target; via a `rename`
 //! symbolic link is **replaced**, not followed
 //!   (<https://doc.rust-lang.org/std/fs/fn.rename.html>).
 //! * El patrón correcto es *staging en el MISMO directorio* → `fsync` →
-//!   `rename` → `fsync` del directorio; sin el último paso, un corte de luz
+//! `rename` → directory `fsync`; without the last step, a power outage
 //! you can lose the replacement
 //!   (<https://docs.rs/craft-atomic/latest/craft_atomic/>,
 //!   <https://docs.rs/nanofts/latest/nanofts/persist/index.html>).
-//! * `O_CLOEXEC` **ya lo pone la std** en todos los ficheros que abre
+//! * `O_CLOEXEC` **the std already puts it** in all the files it opens
 //!   (<https://doc.rust-lang.org/src/std/sys/fs/unix.rs.html>): por eso este
 //! module does not add it by hand.
 //! * `ErrorKind::FilesystemLoop` **sigue inestable**
 //!   (<https://github.com/rust-lang/rust/issues/130188>) ⇒ el `ELOOP` se
-//!   detecta con el error crudo del sistema (`libc::ELOOP`).
+//! detected with raw system error (`libc::ELOOP`).
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -134,7 +134,7 @@ use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
 /// Capacity that the client declares to be able to use the queue.
 ///
 /// MEASURED: Proprietary dialect capabilities are **opt-in** (the agent
-/// sólo anuncia la que el cliente pide) — `docs/RE_ACP.md:320`.
+/// it only announces the one that the client requests) — `docs/RE_ACP.md:320`.
 pub const CAPACIDAD_COLA: &str = "mdaemon/queue";
 
 // ── Estados ───────────────────────────────────────────────────────────────
@@ -326,9 +326,9 @@ impl std::error::Error for ErrorCola {}
 /// Queue **I/O** errors, typed (C-GOOD-ERR from the Rust APIs
 /// Guidelines: un tipo de error debe implementar [`std::error::Error`]).
 ///
-/// Antes esto devolvía `String`, que no distingue "no se pudo crear" de "no
+/// Previously this returned `String`, which does not distinguish "could not be created" from "could not
 /// "could be written" nor does it allow the original cause to be uploaded. Now each failure takes
-/// su variante, su código estable y la [`std::io::Error`] que lo provocó.
+/// its variant, its stable code and the [`std::io::Error`] that caused it.
 #[derive(Debug)]
 pub enum ErrorEcs {
     /// The directory where the file lives could not be prepared.
@@ -450,7 +450,7 @@ impl std::fmt::Display for ErrorEcs {
 }
 
 impl std::error::Error for ErrorEcs {
-    /// La causa original (el [`std::io::Error`]), cuando la hay.
+    /// The original cause (the [`std::io::Error`]), when there is one.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             ErrorEcs::Directorio { causa, .. }
@@ -1113,7 +1113,7 @@ impl Cola {
     /// The **information update** of the queue.
     ///
     /// MEASURED: la cola de envío se lee de `messages_in_queued`
-    /// (`docs/RE_ACP.md:331`), así que ese es el campo que lleva la lista.
+    /// (`docs/RE_ACP.md:331`), so that is the field that carries the list.
     pub fn info(&self) -> Value {
         let encolados: Vec<Value> = self
             .mensajes
@@ -1136,7 +1136,7 @@ impl Cola {
     ///
     /// The pattern is correct for a state file: you write a
     /// **staging** en el MISMO directorio, se volca a disco (`fsync`) y se
-    /// renombra sobre el destino.  El `rename` es atómico (POSIX) ⇒ un
+    /// renown about destiny.  The `rename` is atomic (POSIX) ⇒ a
     /// The reader sees the old file or the new one, never one halfway; and if something
     /// fails before renaming, destination retains its contents
     /// anterior.
@@ -1156,7 +1156,7 @@ impl Cola {
     /// Load the queue of a JSON file.  If the file does not exist, queue
     /// empty (not an error: the queue starts empty).
     ///
-    /// Endurecimiento: en Unix el fichero se abre con `O_NOFOLLOW`, así que
+    /// Hardening: on Unix the file is opened with `O_NOFOLLOW`, so
     /// un enlace simbólico en la ruta da [`ErrorEcs::Simbolo`] en vez de
     /// read the file it points to.
     ///
@@ -1201,7 +1201,7 @@ impl Cola {
         })
     }
 
-    /// Publica en el bus los eventos **nuevos** (los de `seq` mayor que
+    /// Publish **new** events to the bus (those with `seq` greater than
     /// `desde_seq`) y devuelve cuántos publicó.
     ///
     /// # Errors
@@ -1224,9 +1224,9 @@ impl Cola {
 // ── E/S a disco (endurecida, sin `unsafe`) ────────────────────────────────
 
 /// Queue file permissions: only its owner reads and writes it
-/// (`0600`).  La cola puede llevar texto de mensajes.
+/// (`0600`).  The queue can carry message text.
 ///
-/// Fuera de Unix no se usan (los permisos los pone el `umask`), así que
+/// Outside of Unix they are not used (the permissions are set by the `umask`), so
 /// there the constant is not used.
 #[cfg_attr(not(unix), allow(dead_code))]
 const PERMISOS_COLA: u32 = 0o600;
@@ -1236,11 +1236,11 @@ static CONTADOR_STAGING: AtomicU64 = AtomicU64::new(0);
 
 /// Does this I/O error mean "the path is a symbolic link"?
 ///
-/// MEASURED: con `O_NOFOLLOW`, `open(2)` falla con `ELOOP` cuando el último
+/// MEASURED: with `O_NOFOLLOW`, `open(2)` fails with `ELOOP` when last
 /// path component is a symbolic link
 /// (<https://www.man7.org/linux/man-pages/man2/open.2.html>).
 ///
-/// `ErrorKind::FilesystemLoop` **no** sirve aquí: sigue siendo una API
+/// `ErrorKind::FilesystemLoop` **does not** work here: it is still an API
 /// inestable (`io_error_more`, <https://github.com/rust-lang/rust/issues/130188>),
 /// so the raw system error is compared.
 #[cfg(unix)]
@@ -1332,9 +1332,9 @@ fn escribe_atomico(ruta: &Path, contenido: &[u8]) -> Result<(), ErrorEcs> {
         let _ = fs::remove_file(&staging);
         return resultado;
     }
-    // Durabilidad: el `rename` es una actualización del *directorio*; sin
+    // Durability: the `rename` is an update to the *directory*; without
     // overturn it, a power outage can lose the replacement (the file
-    // viejo reaparece).  Es mejor esfuerzo: el `rename` ya está hecho y no
+    // old man reappears).  It's a better effort: the `rename` is already done and not
     // se puede deshacer.
     #[cfg(unix)]
     {
@@ -1350,7 +1350,7 @@ fn escribe_atomico(ruta: &Path, contenido: &[u8]) -> Result<(), ErrorEcs> {
 /// Event port: where changes come out of the queue.
 ///
 /// It is **a single method** on purpose: root implements it on the bus that
-/// ya hay (`service_bus.rs` o los eventos del tablón `board.rs`) sin tocar
+/// there are already (`service_bus.rs` or the board events `board.rs`) untouched
 /// this module.
 pub trait BusEventos {
     /// Registers an event from the queue.
@@ -1442,9 +1442,9 @@ impl BusEventos for BusNdjson {
 /// What the client has stated it extends.
 ///
 /// MEASURED: capabilities are **opt-in**; the agent only announces what the
-/// cliente pide (`docs/RE_ACP.md:320`).  Este módulo lleva **su propio** juego
+/// client requests (`docs/RE_ACP.md:320`).  This module has **its own** game
 /// de capacidades para no depender de `subagentes.rs`: el root construye las
-/// dos desde el mismo `_meta` del `initialize`.
+/// two from the same `_meta` of the `initialize`.
 #[derive(Clone, Debug, Default)]
 pub struct Capacidades {
     declaradas: BTreeSet<String>,
@@ -1507,7 +1507,7 @@ impl Capacidades {
 impl Cola {
     /// The **COMPLETE** status of the queue in JSON (what is persisted).
     ///
-    /// MEASURED (2026-11-28): el `a_json` de cada mensaje es el formato de la
+    /// MEASURED (2026-11-28): the `a_json` of each message is the format of the
     /// API (no lleva `dirigido` ni `llegada`, que son internos), asi que
     /// To persist, the entire state is serialized with serde, which if the
     /// carry.  Without this, reloading the queue would lose the redirection and
@@ -1971,7 +1971,7 @@ mod tests {
         let err = Cola::carga(&enlace).unwrap_err();
         assert_eq!(err.code(), "simbolo");
 
-        // 2) Guardar sobre el enlace: el `rename` REEMPLAZA el enlace (no
+        // 2) Save over the link: the `rename` REPLACES the link (not
         // write through it) ⇒ the victim remains intact.
         let cola = cola_de_prueba();
         cola.guarda(&enlace).unwrap();
@@ -2019,7 +2019,7 @@ mod tests {
         assert_eq!(ecs.code(), "lectura");
         assert!(!ecs.to_string().is_empty());
         // `source` es un método del trait: se llama cualificado para no
-        // necesitar el `use` del trait en el test.
+        // need the `use` of the trait in the test.
         assert!(std::error::Error::source(&ecs).is_some());
     }
 

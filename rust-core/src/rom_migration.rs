@@ -2,7 +2,7 @@
 //!
 //! This module **never flashes anything**: it produces *plans* (what would be done, with what
 //! commands and with what verification) and decides whether a plan is executable. The
-//! ejecución la hace `deploy/rom_migrate.sh`, que además **por defecto sólo
+//! execution is done by `deploy/rom_migrate.sh`, which also **by default only
 //!dry-run** y exige `--confirm` **y** un terminal humano delante.
 //!
 //! The reason is what was measured on the mobile (Samsung S21 Ultra, Android 14):
@@ -11,11 +11,11 @@
 //! With FMM Lock the unlock goes through manual + warranty; the only alternative way
 //!   es la de servicio (`try jtag unlock`). Por eso el pre-flight **no** da por
 //! fact that it can be flashed: first ask if unlocking is viable.
-//! - La cadena AVB de este firmware tiene **2 niveles**, no 3: `init_boot`,
+//! - The AVB chain of this firmware has **2 levels**, not 3: `init_boot`,
 //!   `vbmeta_vendor` y `sec` **no existen** en este dispositivo. Pedirlos sería
 //!   inventar particiones.
 //! - La `boot.img` reempaquetada de la VN-ROM con
-//!   `androidboot.selinux=permissive` **no es stock**: el pre-flight la aborta.
+//! `androidboot.selinux=permissive` **not stock**: pre-flight aborts it.
 //! - The real CSC of the mobile is **AMO** (patch 2024-06-01, Android 14). He
 //!   "latest" que ofrece Samsung no vale si cambia de CSC.
 //!
@@ -94,15 +94,15 @@ impl UnlockState {
 pub struct DeviceFacts {
     /// Modelo (p. ej. `SM-G998B`).
     pub model: String,
-    /// CSC real del móvil (p. ej. `AMO`). **No** se sustituye por el de la ROM.
+    /// Actual CSC of the mobile (e.g. `AMO`). **No** it is replaced by the one from the ROM.
     pub csc: String,
-    /// Fecha del parche de seguridad del móvil (ISO `YYYY-MM-DD`).
+    /// Mobile security patch date (ISO `YYYY-MM-DD`).
     pub patch_date: String,
     /// Android version of the mobile.
     pub android_version: String,
     /// Versión de bootloader instalada.
     pub bootloader_version: String,
-    /// Región del módem del móvil (`SM`, `EU`, `US`…).
+    /// Mobile modem region (`SM`, `EU`, `US`…).
     pub modem_region: String,
     /// Estado de la cadena AVB.
     pub avb_state: AvbState,
@@ -126,7 +126,7 @@ pub struct DeviceFacts {
     pub odin_version: Option<String>,
     /// Versión mínima de Odin aceptada.
     pub odin_min_version: Option<String>,
-    /// `true` si la `boot.img` **actual** del móvil es la de fábrica.
+    /// `true` if the **current** `boot.img` of the mobile is the factory one.
     pub stock_bootimg: bool,
     /// "Safe world" partitions present on the mobile.
     pub efs_partitions: Vec<String>,
@@ -198,7 +198,7 @@ pub struct Artifact {
 }
 
 impl Artifact {
-    /// `true` si el hash declarado tiene forma de SHA-256 (64 hex).
+    /// `true` if the declared hash is in the form of SHA-256 (64 hex).
     pub fn has_valid_sha256(&self) -> bool {
         self.sha256.len() == 64 && self.sha256.chars().all(|c| c.is_ascii_hexdigit())
     }
@@ -215,15 +215,15 @@ pub struct RomPackage {
     pub patch_date: String,
     /// Versión de Android de la ROM.
     pub android_version: String,
-    /// Región del módem (`EU`, `SA`, `SM`…).
+    /// Modem region (`EU`, `SA`, `SM`…).
     pub modem_region: String,
     /// Bootloader version that comes with the ROM.
     pub bootloader_version: String,
     /// `true` si la `boot.img` de la ROM es **la de fábrica**.
     pub stock_bootimg: bool,
-    /// Motivo por el que la `boot.img` no es stock (si no lo es).
+    /// Reason why the `boot.img` is not stock (if it is not).
     pub bootimg_note: Option<String>,
-    /// `true` si el PIT de la ROM corresponde a este modelo/variant.
+    /// `true` if the ROM PIT corresponds to this model/variant.
     pub pit_match: bool,
     /// Artifacts with their declared hash.
     pub artifacts: Vec<Artifact>,
@@ -1045,7 +1045,7 @@ pub struct ArtifactCheck {
     pub name: String,
     /// Hash esperado.
     pub sha256: String,
-    /// `true` si la verificación pasó.
+    /// `true` if the verification passed.
     pub verified: bool,
 }
 
@@ -1060,7 +1060,7 @@ pub struct FlashStep {
     pub writes: Vec<String>,
     /// `true` si el paso es el "Erase Download" (prohibido sin EFS verificada).
     pub erase_download: bool,
-    /// `true` si el paso exige la copia de EFS verificada.
+    /// `true` if the step requires the verified EFS copy.
     pub requires_efs_backup: bool,
     /// Verificaciones *antes* de escribir.
     pub pre_verify: Vec<ArtifactCheck>,
@@ -1077,7 +1077,7 @@ pub struct FlashPlan {
     pub steps: Vec<FlashStep>,
     /// The EFS plan that supports step 1.
     pub efs: EfsBackupPlan,
-    /// `true` si el plan **no** se puede ejecutar.
+    /// `true` if the plan **cannot** be executed.
     pub abort: bool,
     /// Motivos del aborto.
     pub blockers: Vec<String>,
@@ -1550,7 +1550,7 @@ pub struct CscStep {
     pub command: String,
     /// `true` si necesita remontar `/prism` en rw.
     pub needs_remount_rw: bool,
-    /// `true` si se puede deshacer con el paso de reversión.
+    /// `true` if it can be undone by the rollback step.
     pub reversible: bool,
 }
 
@@ -1603,7 +1603,7 @@ pub const MPS_CODE_PATH: &str = "/mnt/vendor/efs/mps_code.dat";
 /// CSC codes that enable **native recording** of calls.
 ///
 /// With a CSC from America (the one on this mobile is AMO) the native recording is
-/// desactivada por el flag `CscFeature_VoiceCall_ConfigRecording` del
+/// disabled by the `CscFeature_VoiceCall_ConfigRecording` flag of the
 /// `cscfeature.xml`. Con un CSC de Asia (THL, INS) el sistema graba solo, sin
 /// hook ni AudioFlinger parcheado: es la vía preferente.
 pub const CALL_RECORDING_CSC_CODES: [&str; 4] = ["THL", "INS", "ILO", "XXV"];
@@ -1623,7 +1623,7 @@ pub fn csc_allows_native_recording(csc: &str) -> bool {
 /// * The target bootloader version **cannot be lower** than the
 /// current: if it were, the anti-rollback file (FRL/FLL) blocks the
 /// It starts and the phone remains bricked.
-/// * La partición `prism` (donde vive el CSC) es una de las 7 del mundo
+/// * The `prism` partition (where the CSC lives) is one of 7 in the world
 ///   seguro: **sin copia verificada, no se toca**.
 /// * Con el bootloader cerrado y AVB `green`, el cambio **no es permanente**:
 ///   `/system/priv-app/CSC/CSC.apk` y `/optics` están protegidos por
@@ -1738,7 +1738,7 @@ pub enum CscSwapMethod {
     /// Comando AT al módem (`AT+PRECONFG=2,<CSC>`) por el puerto de
     /// diagnosis: **without root**, but you need a PC with USB.
     AtCommand,
-    /// Copiar el directorio del CSC en `/prism` (más invasivo).
+    /// Copy the CSC directory to `/prism` (more invasive).
     PrismCopy,
 }
 
@@ -2560,13 +2560,13 @@ pub struct CscModuleFile {
 /// The **Magisk systemless module** files that activate recording
 /// native in the current CSC, without changing CSC.
 ///
-/// El módulo hace bind-mount del `cscfeature.xml` parcheado sobre el original
-/// (`/optics` es de sólo lectura ⇒ tocar la partición sería peor) y del
+/// The module bind-mounts the patched `cscfeature.xml` onto the original
+/// (`/optics` is read-only ⇒ touching the partition would be worse) and
 /// `contents.db` parcheado (su `fileSize` tiene que_quadrar con el fichero).
-/// Magisk ejecuta `post-fs-data.sh` antes de zygote ⇒ el framework
-/// (`com.samsung.android.feature.SemCscFeature`) lee el fichero ya parcheado.
+/// Magisk runs `post-fs-data.sh` before zygote ⇒ the framework
+/// (`com.samsung.android.feature.SemCscFeature`) reads the already patched file.
 ///
-/// **Revertir**: desactivar el módulo (fichero `disable`) y reiniciar.
+/// **Revert**: deactivate the module (`disable` file) and restart.
 pub fn csc_recording_module_files(csc: &str) -> Vec<CscModuleFile> {
     let target = format!(
         "/optics/configs/carriers/single/{csc}/conf/system/cscfeature.xml",
@@ -2620,7 +2620,7 @@ pub fn csc_recording_module_files(csc: &str) -> Vec<CscModuleFile> {
 
 /// Paquete de la app de preconfiguración de Samsung.
 ///
-/// En los firmwares antiguos venía como `/system/app/Preconfig/Preconfig.apk`.
+/// In old firmwares it came as `/system/app/Preconfig/Preconfig.apk`.
 /// **In this firmware (One UI 6, SM-G998B) it does not exist**: neither installed, nor in the
 /// imagen de sistema, ni en la lista de APKs OMC de `/prism/etc`.
 pub const PRECONFIG_PACKAGE: &str = "com.sec.android.Preconfig";
@@ -2674,7 +2674,7 @@ pub fn preconfig_state(installed: bool, in_system_image: bool) -> PreconfigState
 ///    permisos de plataforma.
 /// 3. If neither of the two: **reimplement your function** (read the CSC carefully
 ///    `AT+PRECONFG=1,0` y escribirlo con `AT+PRECONFG=2,<CSC>`, o editar
-///    `mps_code.dat` con root), que es lo que ya hace `csc_swap_via_mps_code`.
+/// `mps_code.dat` with root), which is what `csc_swap_via_mps_code` already does.
 pub fn preconfig_install_plan(state: &PreconfigState) -> Vec<String> {
     let mut plan = Vec::new();
     if state.installed {

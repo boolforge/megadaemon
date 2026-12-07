@@ -3,12 +3,12 @@
 # from Google, with a local forwarder that imposes cadence, stop and stop.
 #
 # DIFERENCIA CON launch_ls.sh (que es 100% local y no toca la red):
-#   - el servidor local es `online_forwarder.mjs`, que reenvía a
+# - the local server is `online_forwarder.mjs`, which forwards to
 # cloudcode-pa.googleapis.com with human rhythm and only for routes
 #     /v1internal:* ;
 # - the rest of the LS destinations are pointed to CLOSED loopback ports
 # (analytics, inference) or to loopback with the prefix blade:
-#     => **la única vía de salida del proceso es el forwarder**.
+# => **the only way out of the process is the forwarder**.
 # - the actual OAuth token is installed on an isolated HOME.
 #
 # USO

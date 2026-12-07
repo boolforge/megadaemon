@@ -2,17 +2,17 @@
 //
 // # Alcance honesto
 //
-// Este módulo **no adivina el formato**. El layout de la cabecera `SBA1` se
+// This module **does not guess the format**. The layout of the `SBA1` header is
 // describe en una **tabla versionada** (`HeaderLayout`) que se rellena con lo
 // measured (today: ARM64 writer RE + Kotlin marshalling). While
 // the table is incomplete, the reader **refuses to parse** and says so:
 //
 // * `status: "layout_no_verificado"` — falta el layout ⇒ no se inventa nada.
-// * `status: "kdf_error"`             — el KDF falló (parámetros fuera de
+// * `status: "kdf_error"` — KDF failed (parameters out of
 // range). The KDF is **no longer missing**: the default value is
-//   `crate::argon2::derive_key` (Argon2id, verificado contra la RFC 9106 y
+// `crate::argon2::derive_key` (Argon2id, checked against RFC 9106 and
 // the oracle C 36/36) ⇒ **a single implementation of the KDF in the repo**.
-//   Se puede seguir **inyectando** otro KDF (`KdfFn`) para el arnés
+// You can continue to **inject** another KDF (`KdfFn`) for the harness
 //   aislado, pero entonces el informe lo dice (`kdf.verificada = false`).
 // * `status: "aead_no_replicado"`    — la derivación de nonce/AAD por trozo es
 //   **nativa** (`SBA1-AEGIS256-entry-chunk-nonce-v1`): **no se replica**.
@@ -23,14 +23,14 @@
 
 use serde::{Deserialize, Serialize};
 
-/// KDF inyectado (Argon2id). La implementación es del módulo `argon2` del repo.
+/// Injected KDF (Argon2id). The implementation is from the `argon2` module of the repo.
 pub type KdfFn = fn(&str, &[u8], u32, u32, u32, usize) -> Result<Vec<u8>, String>;
 
 /// **The default KDF**: the **single** implementation of the repo.
 ///
 /// `crate::argon2::derive_key` = Argon2id (RFC 9106) verificado por el
 /// signer agent against official vectors **and** against oracle C
-/// `phc-winner-argon2` (36/36 en el rango de parámetros de Swift:
+/// `phc-winner-argon2` (36/36 in Swift parameter range:
 /// iter 1..100, memoria 16384..65536 KiB, paralelismo 1..8, salida 16..128 B).
 ///
 /// ⇒ **una sola implementación del KDF en el repo** (el crate `argon2` de
@@ -43,9 +43,9 @@ pub fn kdf_argon2id(
     parallelism: u32,
     out_len: usize,
 ) -> Result<Vec<u8>, String> {
-    // La implementacion local `crate::argon2` se perdio en un merge; se usa
-    // el crate `argon2` (mismo Argon2id, RFC 9106, `default-features = false`
-    // + `alloc`, que es lo que ya usa `crate::backup_crypto`).
+    // The local implementation `crate::argon2` was lost in a merge; is used
+    // the `argon2` crate (same Argon2id, RFC 9106, `default-features = false`
+    // + `alloc`, which is what `crate::backup_crypto` already uses).
     use argon2::{Algorithm, Argon2, Params, Version};
     let params = Params::new(memory_kib, iterations, parallelism, Some(out_len))
         .map_err(|e| e.to_string())?;
@@ -110,7 +110,7 @@ impl KdfParams {
 
 /// How the **key-check** (the header self-check) is composed.
 ///
-/// **Medido** en el DEX de Swift Backup (clase `Ly87;.d(sc7;[B[B[B)[B`):
+/// **Measured** in the Swift Backup DEX (class `Ly87;.d(sc7;[B[B[B)[B`):
 /// ```text
 /// MessageDigest md = MessageDigest.getInstance("SHA-256");
 /// md.update(etiqueta);   // "SBA1-<cipher>-key-check-v1"
@@ -130,12 +130,12 @@ pub enum KeyCheckComposition {
 
 /// Domain label of the **payload HMAC key**.
 ///
-/// Medida en el DEX (`Ly87;.c([B[B[B)[B`, y el `static final byte[] f` de
+/// Measure in the DEX (`Ly87;.c([B[B[B)[B`, and the `static final byte[] f` of
 /// `Ly87;`): `SHA-256("SBA1-payload-hmac-key-v1" || salt || nonce2 ||
-/// clave)` — **la misma forma que el key-check**, pero con **otra etiqueta**
+/// key)` — **the same form as key-check**, but with **another label**
 /// y **sin truncar** (32 bytes).
 ///
-/// ⇒ el campo `e` del modelo (`Lg87;`) es exactamente esta clave:
+/// ⇒ the `e` field of the model (`Lg87;`) is exactly this key:
 /// `e = Ly87;.c(a, c, d)` = `SHA-256(tag || salt || nonce2 || clave)`.
 pub const PAYLOAD_HMAC_TAG: &str = "SBA1-payload-hmac-key-v1";
 
@@ -145,7 +145,7 @@ pub const PAYLOAD_HMAC_TAG: &str = "SBA1-payload-hmac-key-v1";
 /// `a`=7zAES, `b`=AES256GCM, `c`=AES256GCMSIV, `d`=AEGIS256,
 /// `e`=AEGIS128X2.  El enum `sc7` (métodos de cifrado) es:
 /// `None`, `SevenZipAes`, `Aes256Gcm`, `Aes256GcmSiv`, `Aegis256`,
-/// `Aegis128X2` ⇒ el ordinal del enum elige la etiqueta.
+/// `Aegis128X2` ⇒ enum ordinal chooses the label.
 pub fn key_check_tag(encryption_method: &str) -> Option<&'static str> {
     match encryption_method {
         "sevenzip_aes" | "SevenZipAes" => Some("SBA1-7zAES-key-check-v1"),
@@ -211,7 +211,7 @@ pub struct KeyCheckSpec {
     /// the one that fits.
     ///
     /// It is necessary because the **order of the 3 blocks** within the header
-    /// no se pudo cerrar en el `.so` (los tres `byte[]` llegan por orden JNI
+    /// could not be closed in the `.so` (the three `byte[]` arrive in JNI order
     /// and the writer dumps them in the order of the struct).  testing
     /// **discovers** the order, which is exactly what needs to be documented.
     #[serde(default)]
@@ -238,7 +238,7 @@ impl Default for KeyCheckSpec {
 /// measurement changes, the table is changed, not the reader.
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 pub struct HeaderLayout {
-    /// Magic del fichero (p.ej. `"SBA1"`).
+    /// Magic of the file (e.g. `"SBA1"`).
     pub magic: Option<String>,
     /// Header size in bytes (0x60 = 96 in the measured layout).
     pub header_size: Option<u64>,
@@ -507,7 +507,7 @@ pub struct BlockValue {
     pub len_offset: u64,
     pub data_offset: u64,
     pub len: u64,
-    /// `true` si el bloque va cifrado (los tres bloques del layout medido).
+    /// `true` if the block is encrypted (the three blocks of the measured layout).
     pub encrypted: bool,
 }
 
@@ -541,7 +541,7 @@ pub struct KeyCheckReport {
 pub struct KdfInfo {
     /// `"argon2id"` (la del repo) o `"inyectado"` (arnés/tests).
     pub algoritmo: String,
-    /// `true` ⇒ se ha usado la implementación **verificada** del repo.
+    /// `true` ⇒ the **verified** implementation of the repo has been used.
     pub verificada: bool,
     /// Where it comes from (code path).
     pub source: String,
@@ -601,7 +601,7 @@ pub fn campo_named_bytes(header: &HeaderReport, bytes: &[u8], name: &str) -> Opt
     Some(bytes[off..end].to_vec())
 }
 
-/// Devuelve los bytes de un bloque de la cabecera por su nombre (`salt`,
+/// Returns the bytes of a header block by name (`salt`,
 /// `keyCheck`, `nonce2`…), o `None` si la tabla no lo describe.
 pub fn bloque_named(header: &HeaderReport, bytes: &[u8], name: &str) -> Option<Vec<u8>> {
     let b = header
@@ -697,10 +697,10 @@ pub fn parse_header(bytes: &[u8], layout: &HeaderLayout) -> Result<HeaderReport,
 /// Verify the key-check with the derived key.
 ///
 /// `kdf` es **inyectable** (arnés aislado / tests). Si se pasa `None` se usa
-/// **la implementación verificada del repo** (`crate::argon2::derive_key`,
+/// **the verified repo implementation** (`crate::argon2::derive_key`,
 /// Argon2id: RFC 9106 + oracle C 36/36) ⇒ ⇒ **a single implementation of the
 /// KDF** ⇒ ⇒ el estado `kdf_no_verificado` **ya no existe**: el KDF siempre
-/// está; si falla (parámetros fuera de rango) ⇒ `kdf_error`.
+/// this; if fails (parameters out of range) ⇒ `kdf_error`.
 pub fn verify_key_check(
     bytes: &[u8],
     layout: &HeaderLayout,
@@ -753,7 +753,7 @@ pub fn verify_key_check(
     // ---- Candidatos (key-check, salt, nonce2) ------------------------------
     //
     // The order of the 3 byte blocks within the header **could not** be
-    // cerrar en el `.so` (los tres arrays llegan por orden JNI y el escritor
+    // close in the `.so` (the three arrays arrive in JNI order and the writer
     // dumps them in the order of the struct).  That's why the reader can try
     // all the permutations**: the one that fits is the good one, and by the way
     // **discovers** the real order (which is what needs to be documented).
@@ -865,8 +865,8 @@ pub fn verify_key_check(
         let expected = sha256(&buf);
 
         // The HMAC key of the payload has the **same form** as the key-check
-        // (medido en el DEX: `Ly87;.c([B[B[B)[B` = SHA-256(etiqueta || salt
-        // || nonce2 || clave)) pero con **otra etiqueta** y **sin truncar**.
+        // (measured on the DEX: `Ly87;.c([B[B[B)[B` = SHA-256(tag || salt
+        // || nonce2 || key)) but with **another tag** and **without truncating**.
         let payload_hmac_key: Option<String> = match spec.composition {
             KeyCheckComposition::SwiftTagged => {
                 let mut b = Vec::new();
@@ -907,7 +907,7 @@ pub fn verify_key_check(
             payload_hmac_key.as_ref(),
             campo_named_bytes(&header, bytes, "payloadHmac"),
         ) {
-            // `calc` es el hex del HMAC calculado; lo pasamos a bytes crudos
+            // `calc` is the calculated HMAC hex; we convert it to raw bytes
             // to compare it with the 32 B of the header.
             let calc_bytes: Vec<u8> = calc
                 .as_bytes()
@@ -1080,11 +1080,11 @@ pub fn verificar_y_desempaquetar(
     rep
 }
 
-/// SHA-256 mínimo (el repo ya tiene `sha2`; aquí se evita depender de el para
+/// SHA-256 minimum (the repo already has `sha2`; this avoids depending on it to
 /// so that this module can be compiled and tested in isolation).
 fn sha256(data: &[u8]) -> Vec<u8> {
-    // Implementación recortada: delegamos en `sha2` si está disponible.
-    // (El crate real usa `sha2::Sha256`; esta copia es para el arnés aislado.)
+    // Trimmed implementation: we delegate to `sha2` if available.
+    // (The actual crate uses `sha2::Sha256`; this copy is for the isolated harness.)
     sha256_impl(data)
 }
 
@@ -1175,35 +1175,35 @@ fn sha256_impl(data: &[u8]) -> Vec<u8> {
 //
 // ## Qué se midió y cómo
 //
-// 1. **El helper de enteros es SHA-256**: los valores iniciales en `.rodata`
+// 1. **The integer helper is SHA-256**: the initial values ​​in `.rodata`
 //    (`0x150c0` y `0x14fa0` del `.so` de x86_64) son exactamente
 //    `6a09e667 bb67ae85 3c6ef372 a54ff53a` y
 //    `510e527f 9b05688c 1f83d9ab 5be0cd19` ⇒ **H0..H7 de SHA-256**, y el
 //    relleno final (`0x1c` = 28 bytes + longitud en bits **big-endian**)
 //    es el de SHA-256.
 //
-// 2. **El nonce por trozo** (función `0x77190`):
+// 2. **The nonce per chunk** (function `0x77190`):
 //    `nonce = SHA-256(etiqueta_nonce || D)`   con 32 bytes de salida.
 //    La etiqueta es la literal de `.rodata`
 //    `"SBA1-AEGIS256-entry-chunk-nonce-v1"`.
 //
-// 3. **El AAD por trozo** (función `0x77770`):
+// 3. **The AAD per chunk** (function `0x77770`):
 //    `aad = SHA-256(etiqueta_aad || D)`       con 32 bytes de salida.
 //    Etiqueta: `"SBA1-AEGIS256-entry-chunk-aad-v1"`.
 //    ⇒ **el nonce y el AAD se derivan del MISMO bloque `D`** con
 //    etiquetas distintas (separación de dominio).
 //
-// 4. **`D` es un bloque de 16 bytes** (el constructor del contexto copia
+// 4. **`D` is a 16-byte block** (the context constructor copies
 //    exactamente 16 bytes en `ctx+0x48`: `mov $0x10,%ecx` + `memcpy`).
 //    Por el key-check medido (`SHA-256(etiqueta || salt || nonce2 || clave)`)
-//    y por los 3 bloques de 16 B de la cabecera, `D` es el **salt**
+// and for the 3 blocks of 16 B in the header, `D` is the **salt**
 //    (`bloque1`).
 //
 // 5. **Maximum chunk size is 64 KiB**: Validation compares the
 //    longitud con `0x10001` ⇒ el rango válido es `1..=0x10000`
 //    (error *"AEGIS-256 chunk size is out of range"*).
 //
-// 6. **La etiqueta del AEAD es de 16 bytes**: `mov $0x10,%edx` justo antes
+// 6. **AEAD tag is 16 bytes**: `mov $0x10,%edx` just before
 //    de la llamada al callback de AEGIS.
 //
 // 7. **The AEAD is a continuous stream per input**, not one AEAD per chunk:
@@ -1224,14 +1224,14 @@ pub const CHUNK_AAD_TAG_AEGIS128X2: &str = "SBA1-AEGIS128X2-entry-chunk-aad-v1";
 
 /// **Maximum** size of a chunk: 0x10000 = 64 KiB (measured).
 pub const CHUNK_SIZE_MAX: usize = 0x1_0000;
-/// Tamaño **mínimo** de un trozo: 1 (medido: el rango es `1..=0x10000`).
+/// **Minimum** size of a chunk: 1 (measured: range is `1..=0x10000`).
 pub const CHUNK_SIZE_MIN: usize = 1;
 /// Length of **AEAD tag** (GCM-style): 16 bytes (measured).
 pub const AEGIS_TAG_LEN: usize = 16;
 
 /// The two domain labels of an encryption method.
 ///
-/// `None` si el método no usa el AEAD por trozos.
+/// `None` if the method does not use piecewise AEAD.
 pub fn chunk_domain_tags(metodo: &str) -> Option<(&'static str, &'static str)> {
     match metodo {
         "aegis256" => Some((CHUNK_NONCE_TAG_AEGIS256, CHUNK_AAD_TAG_AEGIS256)),
@@ -1307,7 +1307,7 @@ pub fn aead_cifrar(
 /// Decrypt a message with the AEAD piecewise and **verify** the label.
 ///
 /// Returns plain text; if the label does not match, error (the message goes
-/// autenticado: es `aead_no_replicado` lo que ya no queda).
+/// authenticated: it is `aead_no_replicado` that is no longer left).
 pub fn aead_descifrar(
     metodo: &str,
     clave: &[u8; 32],
@@ -1394,7 +1394,7 @@ pub fn index_mac(indice: &[u8], clave_mac: &[u8; 32]) -> Vec<u8> {
 // Container reader: discover the frame and decipher the content
 // ========================================================================= //
 
-/// Geometría de un contenedor `SBA1`: dónde está cada parte.
+/// Geometry of a container `SBA1`: where each part is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Geometria {
     /// Bytes de la cabecera (96 ó 144).
@@ -1790,7 +1790,7 @@ mod tests {
         assert_eq!(k.algoritmo, "argon2id");
         assert!(k.source.contains("argon2::derive_key"), "{}", k.source);
         assert_eq!(k.salt_len, 16);
-        // El key-check del fixture no cuadra con la clave real => mismatch.
+        // The key-check of the fixture does not match the real key => mismatch.
         assert_eq!(r.status, "key_check_mismatch");
     }
 
@@ -1836,7 +1836,7 @@ mod tests {
 
     #[test]
     fn kdf_roto_da_kdf_error() {
-        // iterations = 0 => el KDF del repo lo rechaza => "kdf_error"
+        // iterations = 0 => the repo's KDF rejects it => "kdf_error"
         // (and NOT "kdf_not_verified", which no longer exists).
         let r = verificar(
             &cabecera_demo(),
@@ -2000,7 +2000,7 @@ mod tests {
         assert_eq!(r.status, "kdf_error");
     }
 
-    /// Construye una cabecera **con el layout medido** (`sba1_layout`) y
+    /// Build a header **with the measured layout** (`sba1_layout`) and
     /// checks that the reader parses it and **discovers the order of the
     /// bloques** probando permutaciones.
     #[test]
@@ -2051,7 +2051,7 @@ mod tests {
         let detectada = sba1_detectar(&cab).expect("debe detectar el magic SBA1");
         assert_eq!(detectada.header_size, Some(96));
 
-        // El key-check lleva su propia etiqueta => se la ponemos al layout.
+        // The key-check has its own label => we put it in the layout.
         let mut layout = layout;
         layout.key_check.as_mut().unwrap().tag = "SBA1-AEGIS256-key-check-v1".into();
         let r = verificar(&cab, &layout, "secreto", params);
@@ -2063,8 +2063,8 @@ mod tests {
         );
 
         // The HMAC key of the payload: SAME form as the key-check (SHA-256 of
-        // etiqueta||salt||nonce2||clave) pero con la etiqueta del payload y
-        // **sin truncar** (medido en el DEX: `Ly87;.c`).
+        // tag||salt||nonce2||key) but with the payload tag and
+        // **untruncated** (measured on DEX: `Ly87;.c`).
         let mut hbuf = Vec::new();
         hbuf.extend_from_slice(PAYLOAD_HMAC_TAG.as_bytes());
         hbuf.extend_from_slice(&salt);

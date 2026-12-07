@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # md-telecom — telephony CLI launcher for the user's PC.
 #
-# Qué hace: compila (si hace falta) y ejecuta el binario `md-telecom` del
+# What it does: compiles (if necessary) and runs the `md-telecom` binary of the
 # MegaDaemon crate ⇒ **single source of truth**: CLI delegates to
-# módulos `telecom`/`otp`/`antispam` del crate, no hay una reimplementación en
+# `telecom`/`otp`/`antispam` modules from the crate, there is no reimplementation in
 # shell.
 #
 # Uso:

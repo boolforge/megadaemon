@@ -141,7 +141,7 @@ pub fn segmentos(comando: &str) -> Vec<Segmento> {
 /// Los ficheros que un comando imprime entero con un `cat` a secas.
 ///
 /// Un `cat` con opcion, con tuberia, con redireccion o con expansion no se
-/// juzga; y tras un `cd` que no se puede seguir, tampoco.
+/// judge; and after a `cd` that cannot be followed, either.
 pub fn objetivos_cat(comando: &str) -> Vec<PathBuf> {
     let partes = segmentos(comando);
     let mut directorio = PathBuf::new();

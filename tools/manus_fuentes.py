@@ -42,7 +42,7 @@ sys.path.insert(0, "/workspace/md-resc")
 try:
     from drive_tube import asegurar_carpeta, subir_fichero, token as tubo_token, tarcar
     HAY_TUBO = True
-except Exception:  # noqa: BLE001 - sin tubo se sigue, pero sin subir
+except Exception:  # noqa: BLE001 - without tube it follows, but without uploading
     HAY_TUBO = False
 
 DEST = os.environ.get("MANUS_DEST", "/workspace/md-re-productos/artifacts/manus")
@@ -61,7 +61,7 @@ DESCARGAS = [
     },
 ]
 
-# Lo que NO es un fichero descargable pero hay que dejar fichado.
+# What is NOT a downloadable file but it must be signed in.
 CONTRATOS = [
     {
         "id": "manus-desktop-windows",

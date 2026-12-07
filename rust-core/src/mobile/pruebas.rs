@@ -1,6 +1,6 @@
 //! **Test** utilities shared by the frontalitos of front 3.
 //!
-//! No forman parte del binario: sólo se compilan con `cfg(test)`.
+//! They are not part of the binary: they are only compiled with `cfg(test)`.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

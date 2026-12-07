@@ -1,15 +1,15 @@
-//! Formato contenedor **`v1:::`** de Swift Backup (medido el 2026-11-21).
+//! Swift Backup Container Format **`v1:::`** (measured 2026-11-21).
 //!
 //! # Qué es
 //!
-//! Swift Backup (`org.swiftapps.swiftbackup`) guarda cada pieza de una copia
+//! Swift Backup (`org.swiftapps.swiftbackup`) saves each piece of a copy
 //! security as a text file with this form:
 //!
 //! ```text
 //! v1:::<base64 bloque 1>:::<base64 bloque 2>
 //! ```
 //!
-//! Medido en el móvil (cuenta `fcf724b2ae9147c8`), en
+//! Measured on mobile (account `fcf724b2ae9147c8`), in
 //! `apps/cloud/com.samsung.android.mtp/20261119-063712-BY/`:
 //!
 //! | Fichero | Bytes | Contenido |
@@ -35,7 +35,7 @@
 //!
 //! * Qué significan exactamente `01 02` (versión + tipo, o flags).
 //! * What encryption is used (not even if there is one: it could just be compression).
-//! * Cómo se relacionan `01 02` con el `SBA1` del export.
+//! * How `01 02` is related to the `SBA1` of the export.
 //!
 //! That's why this module **does not decipher anything**: **parses, separates, measures and
 //! reports**. When the complete file (or the APK) is brought, you can
@@ -57,7 +57,7 @@ pub const PREFIJO: &str = "v1:::";
 /// Separador entre bloques.
 pub const SEPARADOR: &str = ":::";
 
-/// Bytes que preceden al contenido en cada bloque (medido: `01 02`).
+/// Bytes preceding the content in each block (measured: `01 02`).
 pub const CABECERA_COMUN: [u8; 2] = [0x01, 0x02];
 
 /// A binary block inside the container.
@@ -80,7 +80,7 @@ impl Bloque {
         self.datos.is_empty()
     }
 
-    /// ¿Empieza por la cabecera común `01 02`?
+    /// Does it start with the common header `01 02`?
     pub fn empieza_con_0102(&self) -> bool {
         self.datos.len() >= 2
             && self.datos[0] == CABECERA_COMUN[0]
@@ -153,7 +153,7 @@ pub struct Contenedor {
 }
 
 impl Contenedor {
-    /// ¿Todos los bloques empiezan por `01 02`?
+    /// Do all blocks start with `01 02`?
     pub fn cabecera_consistente(&self) -> bool {
         !self.bloques.is_empty() && self.bloques.iter().all(|b| b.empieza_con_0102())
     }

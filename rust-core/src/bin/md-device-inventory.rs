@@ -26,7 +26,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 // El módulo YA está registrado en `lib.rs` (v15) ⇒ se usa el de la librería.
 // MEASURED el 2026-11-21: la copia con `#[path]` se quedaba VIEJA respecto a la
-// librería (mismo fallo que `md-recordings`, que sí rompía la compilación:
+// library (same bug as `md-recordings`, which did break the compilation:
 // una copia con `use crate::<mod>` no resuelve dentro de un binario).
 use megadaemon_core::device_inventory;
 use megadaemon_core::device_inventory::{
@@ -71,7 +71,7 @@ impl Mcp {
             }
             std::env::var(name).unwrap_or_default()
         };
-        // El endpoint MCP NO es la raíz del cockpit: es `<url>/mcp`. Si se
+        // The MCP endpoint is NOT the root of the cockpit: it is `<url>/mcp`. If
         // post to the root, the daemon responds something else and it seems like a bug
         // of the mobile when what fails is the route.
         let mut url = get("MEGADAEMON_MCP");
@@ -147,7 +147,7 @@ impl Mcp {
         Ok(result)
     }
 
-    /// Handshake MCP: el daemon espera `initialize` antes de `tools/call`.
+    /// Handshake MCP: daemon waits for `initialize` before `tools/call`.
     fn initialize(&mut self) -> Result<(), String> {
         self.rpc(
             "initialize",
@@ -228,7 +228,7 @@ impl Source for DeviceSource {
     }
 }
 
-/// Base64 estándar (el móvil usa `base64 -w 0`).
+/// Standard Base64 (mobile uses `base64 -w 0`).
 fn decode_b64(s: &str) -> Vec<u8> {
     const TAB: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut rev = [255u8; 256];

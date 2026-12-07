@@ -32,7 +32,7 @@ pub fn ruta_db_propia() -> PathBuf {
 /// Directorio de datos de Antigravity.
 ///
 /// Accepts the **two** variable names used by the repo modules
-/// (`MEGADAEMON_AGY_DIR` y `MEGADAEMON_ANTIGRAVITY_DIR`): antes cada módulo
+/// (`MEGADAEMON_AGY_DIR` and `MEGADAEMON_ANTIGRAVITY_DIR`): before each module
 /// leía el suyo y apuntaban a sitios distintos.
 pub fn dir_antigravity() -> PathBuf {
     for var in ["MEGADAEMON_AGY_DIR", "MEGADAEMON_ANTIGRAVITY_DIR"] {
@@ -72,7 +72,7 @@ pub fn ruta_db_antigravity() -> PathBuf {
 
 /// Path to the MITM **helper** (the script that does the bind-mount).
 ///
-/// En el móvil: el módulo Magisk (`/data/adb/modules/megadaemon_mitm_sqlite/`).
+/// On mobile: the Magisk module (`/data/adb/modules/megadaemon_mitm_sqlite/`).
 /// En el repo: `deploy/magisk-mitm-sqlite/mitm-sqlite.sh` (desarrollo).
 pub fn ruta_helper_mitm() -> Option<PathBuf> {
     if let Ok(v) = std::env::var("MEGADAEMON_MITM_HELPER") {
@@ -244,7 +244,7 @@ pub struct Conversacion {
     pub pasos: i64,
     /// Copia **fiel** de la fila de origen (mismas claves y valores).
     ///
-    /// NO se le añaden claves sintéticas: el `meta` se usa también como
+    /// NO synthetic keys are added: the `meta` is also used as
     /// column list when writing the served DB and when re-merging, and a
     /// key that does not exist in the real table causes the INSERT to fail
     /// (`table conversation_summaries has no column named battle_id`).
@@ -257,7 +257,7 @@ pub struct Conversacion {
 
 /// Columnas **reales** de una tabla (MEASURED: `PRAGMA table_info`).
 ///
-/// Es la lista de verdad: el `meta` de una fila puede traer claves
+/// It's the real list: the `meta` of a row can bring keys
 /// synthetics, but the destination table only accepts yours.
 fn columnas_reales(con: &Connection, tabla: &str) -> Vec<String> {
     let t = tabla.replace('"', "");
@@ -282,7 +282,7 @@ pub fn tabla_antigravity() -> String {
 /// Footprint (hash) of a row: FNV-1a of your JSON.
 ///
 /// MEASURED (2026-11-30): without this, each capture re-wrote ALL rows
-/// de nuestra DB (serializar el `meta_json` + upsert + tres índices).  Con
+/// from our DB (serialize the `meta_json` + upsert + three indexes).  With
 /// the fingerprint, only what **changed** is written.
 pub fn huella(s: &str) -> String {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -293,7 +293,7 @@ pub fn huella(s: &str) -> String {
     format!("{h:016x}")
 }
 
-/// El esquema de **todas** las tablas del origen (`sqlite_master`).
+/// The schema of **all** tables in the source (`sqlite_master`).
 ///
 /// MEASURED (2026-11-30): Previously the schema of **a** table was copied.  The
 /// DB servida se montaba encima de la original con `mount --bind`: si la

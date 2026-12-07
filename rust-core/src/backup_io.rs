@@ -2,7 +2,7 @@
 //!
 //! WHY THIS MODULE EXISTS
 //! --------------------------
-//! `backup_inventory` (el motor de inventario) arrastra ~25 módulos del crate
+//! `backup_inventory` (the inventory engine) drags ~25 modules from the crate
 //! (adb, DEX, kiosk, llamadas, portapapeles…). `backup_apps` (el motor de
 //! backup) only needs **three** things from it: lower the I/O priority,
 //! read the loadavg and extract bytes from the CSPRNG.
@@ -14,7 +14,7 @@
 //! with a peak of ~400 MB.
 //!
 //! ⇒ **Single source of truth**: functions live here and
-//! `backup_inventory` las re-exporta (`pub use`), así que su API pública no
+//! `backup_inventory` re-exports them (`pub use`), so your public API does not
 //! cambia y nadie se rompe.
 
 /// Lowers the I/O priority of the current process.
@@ -25,8 +25,8 @@
 /// It applies to the **process itself**: scanning never competes with the user.
 pub fn apply_io_limits(nice: i32, ionice_class: u8) -> String {
     let mut notes = Vec::new();
-    // Las dos prioridades las aplica la frontera común del crate (`crate::sys`):
-    // allí vive el único `unsafe` y el detalle de la syscall de I/O.
+    // The two priorities are applied by the common crate border (`crate::sys`):
+    // there lives the only `unsafe` and the detail of the I/O syscall.
     let p = crate::sys::bajar_prioridad(nice, ionice_class).unwrap_or(crate::sys::Prioridad {
         nice_ok: false,
         ionice_ok: false,

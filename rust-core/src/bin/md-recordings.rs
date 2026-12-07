@@ -10,17 +10,17 @@
 //! md-recordings verify --dest <dir> [--json]
 //! ```
 //!
-//! * `--root`  : la raíz de audio donde vive todo (en el móvil, algo como
+//! * `--root` - the audio root where everything lives (on mobile, something like
 //!   `/sdcard/MegaDaemon/recordings` o `/sdcard`).
-//! * `--app`   : la lista de un grabador. Puede ser un **fichero JSON** (la
+//! * `--app`: the list of a recorder. It can be a **JSON file** (the
 //! list that the app publishes) or a **directory** (it would be invented with the
 //!   mismo criterio que `call_recorder::list_recordings`). Se puede repetir.
-//! * `--dest`  : la raíz del área de backup (dentro va `MANIFEST.ndjson`,
+//! * `--dest`: the root of the backup area (inside is `MANIFEST.ndjson`,
 //!   `manifest.json` y la carga en `<dest>/<AAAA-MM-DD>/<app>/<fichero>`).
 //!
 //! Códigos de salida:
 //! * `0` — sin problemas (puede haber huérfanos o duplicados: son datos).
-//! * `1` — hay ausentes, sin audio o corruptos (o falló el backup/verificación).
+//! * `1` — there are missing, no audio or corrupted (or backup/verification failed).
 //! * `2` — uso incorrecto.
 //!
 //! This binary **does not record anything**: it only indexes, unifies and backups what is already
@@ -36,7 +36,7 @@
 // Los módulos YA están registrados en `lib.rs` (v15), así que se usan los de
 // la librería en vez de copiarlos con `#[path]`.
 //
-// MEASURED el 2026-11-21: la copia con `#[path]` rompía la compilación de los
+// MEASURED on 2026-11-21: copying with `#[path]` broke the compilation of the
 // binarios: `call_recorder.rs` hace `use crate::util_fs::walk_files` y, dentro
 // de un binario, `crate::` es la raíz del BINARIO (que no tiene `util_fs`)
 // => `error[E0432]: unresolved import crate::util_fs` y el binario

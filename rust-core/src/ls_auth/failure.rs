@@ -1,9 +1,9 @@
-//! Las 7 variantes del `oneof` `failure_details` del `AuthResult`.
+//! The 7 variants of the `oneof` `failure_details` of the `AuthResult`.
 //!
 //! VERIFICACIÓN POR ITAB
 //! ---------------------
 //! Each variant is a concrete implementation of the interface
-//! `failure_details`, y cada una tiene su **itab** (tabla de métodos) en una
+//! `failure_details`, and each one has its **itab** (method table) in a
 //! VA distinta del binario:
 //!
 //! | Variant | Itab | Does the LS build it? |
@@ -30,7 +30,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FailureKind {
-    /// `ineligible`: el tier del usuario no da derecho al servicio.
+    /// `ineligible`: the user's tier does not entitle the service.
     Ineligible,
     /// `verification_required`: falta verificación de identidad.
     VerificationRequired,
@@ -40,7 +40,7 @@ pub enum FailureKind {
     GeneralError,
     /// `project_required`: falta elegir o crear proyecto.
     ProjectRequired,
-    /// `headless_auth_required`: hace falta autenticación en navegador.
+    /// `headless_auth_required`: Browser authentication is required.
     HeadlessAuthRequired,
     /// `license_required`: falta licencia.
     LicenseRequired,
@@ -70,7 +70,7 @@ pub struct FailureVariant {
     pub itab: u64,
     /// Name of the concrete type in Google Go.
     pub concrete_type: &'static str,
-    /// `true` si el LS **nunca** construye esta variante.
+    /// `true` if the LS **never** builds this variant.
     pub never_built: bool,
 }
 
@@ -144,7 +144,7 @@ pub enum FailureDetails {
     /// Sin campos ⇒ el motivo va en `ui_message` o en el `reason` de un
     /// `general_error`. (NO VERIFICADO: el texto exacto que pone el LS.)
     ProjectRequired,
-    /// Hace falta autenticación en navegador; `auth_url` es la URL.
+    /// Browser authentication is required; `auth_url` is the URL.
     HeadlessAuthRequired {
         /// URL to which the user should go.
         auth_url: String,
@@ -171,7 +171,7 @@ impl FailureDetails {
 
     /// Readable reason for the variant, or empty string if it does not have one.
     ///
-    /// Es el equivalente de los getters generados (`GetReason`, `GetAuthURL`).
+    /// It is the equivalent of the generated getters (`GetReason`, `GetAuthURL`).
     pub fn reason(&self) -> &str {
         match self {
             FailureDetails::GeneralError { reason } => reason.as_str(),

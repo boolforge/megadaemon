@@ -24,7 +24,7 @@
 //! - The **core of the chain** is transplanted: the canonical hash, the link
 //! with the previous entry, the verification and the pruning with its limit.
 //! - SQLite storage and queries are NOT transplanted: that's what
-//!   aporta `rust-core/src/recordings.rs`, que ya tiene su base.
+//! contributes `rust-core/src/recordings.rs`, which already has its base.
 //! - The canonical encoding is its own: the length of each is prefixed
 //! field to its bytes, so that two fields are never confused with each other
 //! (the upstream uses the JSON of a tuple).

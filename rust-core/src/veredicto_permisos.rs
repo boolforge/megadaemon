@@ -3,7 +3,7 @@
 //!
 //! REAL PROBLEM: a hook that "optimizes" the order that the agent is going to execute
 //! It can **degrade** the decision that the agent himself had. If the agent
-//! deniega `git push` pero la regla de denegar no encaja con la orden
+//! denies `git push` but the deny rule doesn't fit the command
 //! reescrita (`distill run -- 'git push'`), el hook convierte un **no** en un
 //! "question" or, in automatic mode, in a **yes**. The order comes out with less
 //! permissions that it had, and no one found out: the gate did not fail, the gate
@@ -24,7 +24,7 @@
 //! - Se trasplanta el **nucleo de decision**: veredicto, reglas, glob,
 //!   `mismo_veredicto` y `decidir`.
 //! - The rules load is NOT transplanted per agent (Claude, Codex,
-//!   Cursor, Gemini, Droid): eso vive en el `tool_policy.rs` del daemon, que
+//! Cursor, Gemini, Droid): that lives in the daemon's `tool_policy.rs`, which
 //! It already has its own policy store.
 //! - Sin dependencias externas: solo `std`.
 //!
@@ -121,7 +121,7 @@ impl Reglas {
     }
 }
 
-/// True cuando reescribir `original` deja la decision del agente intacta.
+/// True when rewriting `original` leaves the agent's decision intact.
 ///
 /// If the rules cannot be read, the response is **false**: the hook does not
 /// never rewrites when it doesn't know (default shutdown).
@@ -131,7 +131,7 @@ pub fn mismo_veredicto(reglas: &Reglas, original: &str, reescrito: &str) -> bool
 
 /// Que puede hacer un hook con la reescritura `original` -> `reescrito`.
 ///
-/// `relevar_permiso` permite propagar un "permitido" del usuario, y solo en
+/// `relevar_permiso` allows propagating an "allowed" of the user, and only in
 /// el caso concreto de pasar de `Permitir` a `PorDefecto`: si el original
 /// era `Preguntar` o `Denegar`, propagar seria aprobar por su cuenta.
 pub fn decidir(

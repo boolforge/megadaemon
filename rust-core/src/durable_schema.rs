@@ -8,10 +8,10 @@
 //!
 //! De donde sale (puerto): `MarsLuay/chatgpt-queue-optimizer`,
 //! `rust/queue_schema.rs` (`ABI`, `DurableField`, `DURABLE_FIELDS`). Alli
-//! cada campo lleva dos identificadores: donde se escribe (`project`) y de
+//! each field has two identifiers: where it is written (`project`) and
 //! donde se restaura (`restore`); si difieren, hay una conversion pendiente.
 //!
-//! Donde se usa en el daemon: `crate::task_scheduler` (el journal de tareas
+//! Where used in the daemon: `crate::task_scheduler` (the task journal
 //! es un esquema durable con version) y `crate::acp_session_store` (las filas
 //! de sesion sobreviven a un reinicio).
 //!
@@ -47,10 +47,10 @@ pub struct DurableField {
 
 /// The durable fields of a task, in alphabetical order.
 ///
-/// `since_abi` marca cuando aparece cada uno; `restore` marca de donde sale
+/// `since_abi` marks when each appears; `restore` marks where it comes from
 /// el valor al restaurar. `lease_owner` se recalcula (no se restaura: un
 /// lease que sobrevivio a un reinicio es un lease zombi) y `state` se
-/// restaura desde `prev_state`, que es donde el scheduler deja el estado
+/// restores from `prev_state`, which is where the scheduler leaves the state
 /// above before changing it.
 pub const DURABLE_FIELDS: &[DurableField] = &[
     DurableField {
@@ -162,7 +162,7 @@ impl SchemaError {
     }
 }
 
-/// Comprueba que la tabla de campos sea coherente: todo `Restore::From` tiene
+/// Check that the field table is consistent: all `Restore::From` have
 /// You have to point to a field that exists, and no field can disappear.
 pub fn validate() -> Result<(), SchemaError> {
     for field in DURABLE_FIELDS {

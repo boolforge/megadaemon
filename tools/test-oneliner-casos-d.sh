@@ -9,9 +9,9 @@
 # los bloques A/B/C:
 #
 # * D01-D02 (a) tunnel URL: installer regex also home
-#              `https://api.trycloudflare.com` (la URL de la API que el
+# `https://api.trycloudflare.com` (the URL of the API that the
 #              propio cloudflared escribe en su log) => `tunnel.url` guardaba
-#              una URL que NO es el túnel => la sonda de salud decía "el
+# a URL that is NOT the tunnel => the health probe said "the
 # tunnel NOT responding" with LIVE tunnel (HTTP 403 on host
 # real) and the installer's verdict ended in "ko".
 #              D01 mira el sitio principal (el health-check) y D02 el
@@ -30,7 +30,7 @@
 # matter, MEASURED/NOT MEASURED) and use the bank's fake lab
 #     (`tools/test-oneliner.sh`): NADA de red real, NADA de procesos reales.
 # * The uid of each invocation of the lie daemon and the ORDER of the
-#     muertes quedan registrados por el banco (`MD_KILLS`), así que aquí se
+# deaths are recorded by the bank (`MD_KILLS`), so here
 # they check BY EFFECT, not by reading the installer source.
 #
 # CÓMO SE EJECUTA
@@ -108,19 +108,19 @@ PY
 # =============================================================================
 
 # --- D01: the health-check URL is not that of the API ------------------------
-# Qué prueba: el instalador NO guarda `https://api.trycloudflare.com` en
-#   `tunnel.url` (ni en el estado ni en el prefijo): se guarda el host
+# What proof: the installer does NOT save `https://api.trycloudflare.com` in
+# `tunnel.url` (neither in state nor prefix): host is saved
 #   REAL del quick tunnel.
 # Why it matters: MEASURED (2026-11-28, mobile SM-G998B): The API URL
-#   la escribe el propio cloudflared en su log y el regex la cogía => el
+# Cloudflared himself wrote it in his log and the regex caught it =>
 # The installer's verdict ended in "ko" with the VIVO tunnel (HTTP 403),
-#   y el `quick` publicado en el canal era una URL muerta para la flota.
+# and the `quick` posted in the channel was a dead URL for the fleet.
 # MEASURED: 2026-11-28 (fake bank laboratory; the log simulates the real one).
 caso_d_01_la_url_del_tunel_no_es_la_de_la_api() {
   TUNEL=sin-url
   preparar_lab
   # The REAL cloudflared log: the API warning and the tunnel warning.  The URL
-  # de la API es la ÚLTIMA del log => un `tail -1` sin filtro se la queda.
+  # of the API is the LAST one in the log => a `tail -1` without a filter keeps it.
   rm -f "$ST/tunnel.url"
   {
     printf '2024-01-01T00:00:00Z INF |  https://publisher-applying-attitude-wonder.trycloudflare.com  |\n'
@@ -149,7 +149,7 @@ caso_d_01_la_url_del_tunel_no_es_la_de_la_api() {
 # the installer has to repair it.
 # MEASURED: 2026-11-28 (laboratorio falso del banco).
 caso_d_02_la_autorreparacion_no_coge_la_url_de_la_api() {
-  TUNEL=sin-url     # el túnel no aparece: el log lo escribe la reconexión
+  TUNEL=sin-url     # the tunnel does not appear: the log is written by the reconnection
   HEALTH=ko         # y el túnel no responde => el instalador repara
   preparar_lab
   # The fake forensic core "reconnects" the tunnel: its log brings the URL
@@ -176,7 +176,7 @@ caso_d_02_la_autorreparacion_no_coge_la_url_de_la_api() {
 #   y `telemetria conexion` CON uid 0.
 # Why it matters: MEASURED (2026-11-28, mobile SM-G998B): those calls were
 #   sin root => "sh: 1167: /data/adb/megadaemon/megadaemon-core: Permission
-#   denied" => la telemetría NO se publicaba desde el script y la flota no
+# denied" => the telemetry was NOT published from the script and the fleet was not
 # I saw the cell phone.
 # MEASURED: 2026-11-28 (laboratorio falso del banco; escalada real con `su`).
 caso_d_03_la_telemetria_se_publica_como_root() {

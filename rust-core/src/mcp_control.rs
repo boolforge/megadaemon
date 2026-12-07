@@ -15,7 +15,7 @@
 //!   `initialize.params._meta` y son **opt-in**: "el agente sólo anuncia la
 //! corresponding capacity if the customer requests it" (and the customer, for
 //! part, only asks for what he knows how to do ⇒ hence the "mutual").
-//! * `docs/RE_ACP_COMPARADO.md:305` — §5: Devin y los demás productos tienen
+//! * `docs/RE_ACP_COMPARADO.md:305` — §5: Devin and the other products have
 //!   extensiones propias (`cognition.ai/*`); `docs/RE_ACP_COMPARADO.md:358-362`
 //!   — §6.5: las extensiones van en `_meta` con prefijo de producto ⇒ las
 //!   **nuestras** van en el namespace `mdaemon`
@@ -32,7 +32,7 @@
 //! ## Dónde cuelga (el registro REAL)
 //!
 //! The actual catalog and dispatch of the MCP tools are in
-//! `rust-core/src/mcp_ext.rs` (definiciones en la línea 15, dispatch en la
+//! `rust-core/src/mcp_ext.rs` (definitions on line 15, dispatch on
 //! line 1180).  This module **does not invent another registry**: access to the
 //! registro real va detrás del rasgo [`McpRegistry`], que el root implementa
 //! sobre el `mcp_config.json` de verdad.
@@ -42,7 +42,7 @@
 //! * `rust-core/src/service_bus.rs:1568` — los servidores MCP que el daemon
 //!   configura viven en la clave `mcpServers` del `mcp_config.json`.
 //! * `rust-core/src/service_bus.rs:1564-1566` — la whitelist de tools por
-//!   servidor (`enabled_tools`) **ya se escribe** en la entrada del servidor
+//! server (`enabled_tools`) **already written** in server entry
 //! ⇒ the "tool toggle" has a place to really persist.
 //!
 //! ## Later integration (done by root, NOT this file)
@@ -51,23 +51,23 @@
 //! 2. `mcp_ext::dispatch()` ⇒ `if let Some(r) = crate::mcp_control::dispatch_mcp(name, args, &mut registro, &declaracion) { return Some(r); }`.
 //! 3. `protocol_acp::extensiones_propias()` ⇒ registrar `mcp_control::extensiones()`
 //!    con el namespace `mdaemon`.
-//! 4. Implementar `McpRegistry` sobre el `mcp_config.json` real (leer
+//! 4. Implement `McpRegistry` over the actual `mcp_config.json` (read
 //!    `mcpServers`, escribir `enabled` + `enabled_tools`).
 
 // ---------------------------------------------------------------------------
-// Lints de este módulo (directiva del jefe: `unsafe` al MÍNIMO, quality al MÁXIMO)
+// Lints of this module (boss directive: `unsafe` at MINIMUM, quality at MAXIMUM)
 // ---------------------------------------------------------------------------
-// `forbid(unsafe_code)`: este módulo es **100 % seguro** por construcción
+// `forbid(unsafe_code)`: This module is **100% safe** by construction
 // (no toca el sistema: ni ficheros, ni sockets, ni `libc`; el acceso al
 // registro real va por el rasgo `McpRegistry`, que es seguro).  Es `forbid`
-// y no `deny` a propósito: así ni una línea de `unsafe` puede entrar aquí
+// and not `deny` on purpose: so not a line of `unsafe` can enter here
 // without breaking the build.
-// `warn(missing_docs)`: todo lo público está documentado; si mañana se añade
+// `warn(missing_docs)`: everything public is documented; if tomorrow it is added
 // something undocumented, the compiler warns.
 // `deny(clippy::unwrap_used)` / `deny(clippy::expect_used)` /
 // `deny(clippy::panic)`: en **producción** ni un `unwrap()`, ni un `expect()`,
 // ni un `panic!` — los errores son TIPADOS (`McpControlError`).  Los tests sí
-// los pueden usar (para afirmar), y lo dicen con un `allow` explícito.
+// They can use them (to affirm), and they say it with an explicit `allow`.
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 #![deny(clippy::unwrap_used)]
@@ -147,7 +147,7 @@ impl McpServer {
 
 /// The complete status of the MCP record.
 ///
-/// Un `BTreeMap` por nombre ⇒ el listado sale siempre en el mismo orden
+/// One `BTreeMap` per name ⇒ the list always appears in the same order
 /// (comparable output between calls, which is what is tested).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct McpState {
@@ -177,7 +177,7 @@ impl McpState {
 
 /// Las capacidades MCP: las tres operaciones medidas.
 ///
-/// Los identificadores son **nuestros** (el namespace `mdaemon` es nuestro);
+/// The identifiers are **ours** (the namespace `mdaemon` is ours);
 /// that of the client goes in his own statement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum McpCapability {
@@ -331,12 +331,12 @@ pub enum McpControlError {
         /// Por qué.
         reason: String,
     },
-    /// El estado (el `mcp_config.json` real) está mal formado.
+    /// The state (the actual `mcp_config.json`) is malformed.
     MalformedState {
         /// Por qué.
         reason: String,
     },
-    /// La ruta es un **enlace simbólico** y no se sigue (`O_NOFOLLOW`).
+    /// The path is a **symbolic link** and is not followed (`O_NOFOLLOW`).
     ///
     /// MEASURED (chief directive, 2026-11-30): the same criteria as
     /// `message_queue::ErrorEcs::Simbolo` y `acp_session_store::ErrorStore::RutaNoSegura`.
@@ -730,7 +730,7 @@ impl McpRegistry for FileRegistry {
         let texto = self.leer_texto()?;
         let salida = aplicar_estado_a_mcp_config(&texto, state)?;
         // MEASURED (2026-11-28): it is written **on the site** (truncate) and not with
-        // rename: el fichero pertenece a la app (`u0_a1573`) y con `rename`
+        // rename: the file belongs to the app (`u0_a1573`) and with `rename`
         // the owner would change (mobile permissions matter).  It is what
         // mismo que hace `antigravity_clone::sincronizar_mcp_config`.
         escribir_en_sitio(&self.ruta, salida.as_bytes())
@@ -753,7 +753,7 @@ impl FileRegistry {
     /// The TYPE error of a disk operation on the config.
     ///
     /// Un enlace simbólico da [`McpControlError::RutaNoSegura`] (no se
-    /// sigue); cualquier otro fallo da [`McpControlError::Registry`] con el
+    /// go on); any other failure gives [`McpControlError::Registry`] with the
     /// detalle del sistema.
     fn error_de_io(&self, operacion: &str, causa: std::io::Error) -> McpControlError {
         if es_enlace_simbolico(&causa) {
@@ -767,7 +767,7 @@ impl FileRegistry {
     }
 }
 
-/// ¿El fallo fue porque la ruta es un enlace simbólico? (`ELOOP` con
+/// Was the failure because the path is a symbolic link? (`ELOOP` with
 /// `O_NOFOLLOW`).
 #[cfg(unix)]
 fn es_enlace_simbolico(causa: &std::io::Error) -> bool {
@@ -783,7 +783,7 @@ fn es_enlace_simbolico(_causa: &std::io::Error) -> bool {
 /// Open the config to **read it** without following symbolic links.
 ///
 /// MEASURED (directiva del jefe, 2026-11-30): al tocar disco, `O_NOFOLLOW` +
-/// `O_CLOEXEC` (std ya pone `O_CLOEXEC` en todo lo que abre).  Es el mismo
+/// `O_CLOEXEC` (std already puts `O_CLOEXEC` on everything it opens).  It's the same
 /// patrón que `message_queue::carga` y `acp_sesion_store`: un enlace
 /// symbolic gives a TYPE error, it is not followed silently.
 fn abrir_config_para_leer(ruta: &Path) -> std::io::Result<std::fs::File> {
@@ -798,10 +798,10 @@ fn abrir_config_para_leer(ruta: &Path) -> std::io::Result<std::fs::File> {
 }
 
 /// Write the file **on the site** (truncating), without following links and with
-/// `fsync` (que la escritura quede en disco antes de dar el visto bueno).
+/// `fsync` (that the writing remains on disk before giving the go-ahead).
 ///
 /// MEASURED (directiva del jefe, 2026-11-30): `O_NOFOLLOW` + `O_CLOEXEC` (std
-/// ya pone `O_CLOEXEC`), y `sync_all()` ⇒ si se corta la luz a mitad, el
+/// already says `O_CLOEXEC`), and `sync_all()` ⇒ if the power is cut in half, the
 /// file is not truncated halfway without warning.
 fn escribir_en_sitio(ruta: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let mut opciones = std::fs::OpenOptions::new();
@@ -820,7 +820,7 @@ fn escribir_en_sitio(ruta: &Path, bytes: &[u8]) -> std::io::Result<()> {
 /// Decides whether to turn a server on or off (pure: nothing mutates).
 ///
 /// * servidor desconocido ⇒ [`McpControlError::UnknownServer`];
-/// * el servidor **ya está** en ese estado ⇒ decisión con `changed: false`
+/// * the server is **already** in that state ⇒ decision with `changed: false`
 ///   (idempotencia: **no** es un error).
 pub fn plan_server_toggle(
     state: &McpState,
@@ -845,12 +845,12 @@ pub fn plan_server_toggle(
 /// The order of the checks is deliberate:
 ///
 /// 1. servidor desconocido ⇒ [`McpControlError::UnknownServer`];
-/// 2. tool desconocida ⇒ [`McpControlError::UnknownTool`] (la petición del
+/// 2. unknown tool ⇒ [`McpControlError::UnknownTool`] (the request
 /// client is incorrect ⇒ that is said, not something else);
 /// 3. servidor apagado ⇒ [`McpControlError::ServerDisabled`] (cambiar una tool
 /// of a server being turned off is **not** an effective change: the whitelist is
 /// would write without the server using it);
-/// 4. la tool ya está en ese estado ⇒ `changed: false` (idempotencia).
+/// 4. the tool is already in that state ⇒ `changed: false` (idempotence).
 pub fn plan_tool_toggle(
     state: &McpState,
     server: &str,
@@ -967,9 +967,9 @@ pub fn execute(
     Ok(decision)
 }
 
-/// El estado en el formato del `mcp_config.json` real (clave `mcpServers`).
+/// The state in the format of the actual `mcp_config.json` (key `mcpServers`).
 ///
-/// La whitelist de tools (`enabled_tools`) es la que ya escribe
+/// The tools whitelist (`enabled_tools`) is the one that already writes
 /// `service_bus::antigravity_bridge_config` (`rust-core/src/service_bus.rs:1564`).
 pub fn state_to_json(state: &McpState) -> Value {
     let mut servers = serde_json::Map::new();
@@ -999,14 +999,14 @@ pub fn state_to_json(state: &McpState) -> Value {
     json!({ "mcpServers": Value::Object(servers) })
 }
 
-/// Lee el estado del formato `mcpServers`.
+/// Reads the status of the `mcpServers` format.
 ///
 /// Acepta dos formas de lista de tools:
 ///
 /// * `enabled_tools`: la whitelist (sólo dice cuáles están **habilitadas**;
 ///   el resto de tools del servidor las aporta el `tools/list` real, que es
 /// which implements root logging);
-/// * `tools`: la lista completa con su estado (forma completa, la que usa
+/// * `tools`: the complete list with its state (full form, the one that uses
 ///   [`state_to_json`] al perder la whitelist).
 pub fn state_from_json(value: &Value) -> Result<McpState, McpControlError> {
     let servers_obj = value
@@ -1082,7 +1082,7 @@ pub fn state_from_json(value: &Value) -> Result<McpState, McpControlError> {
     Ok(state)
 }
 
-/// El catálogo de la tool MCP de control (la añade `mcp_ext`).
+/// The catalog of the MCP control tool (added by `mcp_ext`).
 pub fn tool_definitions() -> Value {
     json!([
         {
@@ -1107,7 +1107,7 @@ pub fn tool_definitions() -> Value {
     ])
 }
 
-/// Las extensiones propias que el root registra con el namespace `mdaemon`.
+/// The own extensions that root registers with the `mdaemon` namespace.
 pub fn extensiones() -> Vec<(&'static str, &'static str)> {
     vec![
         (
@@ -1209,7 +1209,7 @@ fn error_envelope(msg: &str) -> Value {
 #[cfg(test)]
 mod tests {
     // In the tests you can affirm (unwrap/expect/panic): what is
-    // prohíbe es el `unwrap()` en PRODUCCIÓN (ver los lints del módulo).
+    // prohibits is the `unwrap()` in PRODUCTION (see module lints).
     #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
     use super::*;
@@ -1556,7 +1556,7 @@ mod tests {
     }
 
     // -----------------------------------------------------------------------
-    // El registro REAL (el `mcp_config.json` del móvil)
+    // The REAL registry (the mobile's `mcp_config.json`)
     // -----------------------------------------------------------------------
 
     /// Un `mcp_config.json` de ejemplo (MEASURED: el formato de Gemini).
@@ -1620,7 +1620,7 @@ mod tests {
 
     #[test]
     fn escribir_el_estado_no_pierde_lo_que_no_se_toca() {
-        // MEASURED (2026-11-28): el config tiene cabeceras, `env` y compañía:
+        // MEASURED (2026-11-28): config has headers, `env` and company:
         // Writing only changes the state of the server, NOTHING else.
         let mut estado = estado_desde_mcp_config(CONFIG_EJEMPLO).expect("lee");
         let apagado = estado.server("apagado").expect("el apagado").clone();
@@ -1634,7 +1634,7 @@ mod tests {
             v["mcpServers"]["megadaemon-minimax"]["headers"]["X-API-Key"],
             json!("secreto")
         );
-        // El `env` del local sigue ahí.
+        // The local `env` is still there.
         assert_eq!(v["mcpServers"]["otro"]["env"]["CLAVE"], json!("secreto"));
         // And the server that has been turned on is no longer turned off.
         assert_eq!(v["mcpServers"]["apagado"]["enabled"], json!(true));

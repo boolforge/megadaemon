@@ -11,7 +11,7 @@
 //! input budget among agents who have finished.
 //!
 //! Donde se usa en el daemon: `crate::agent_mejora` (la nota de aprendizaje
-//! se propone en esta misma forma) y `crate::agent_digest` (el presupuesto de
+//! is proposed in this same form) and `crate::agent_digest` (the budget of
 //! entrada se reparte con `per_agent_char_budget`).
 //!
 //! Convenciones: nada de `panic` ni de `unwrap` fuera de los tests; la API
@@ -54,13 +54,13 @@ pub fn parse_gap_review(text: &str) -> Option<GapReview> {
     parse_gap_review_value(&value)
 }
 
-/// Parsea la ronda de huecos desde un `serde_json::Value` ya deserializado.
+/// Parse the gap round from an already deserialized `serde_json::Value`.
 ///
 /// Es la misma regla que `parse_gap_review`, pero sin volver a pasar por texto:
 /// el daemon ya habla en `Value` de punta a punta.
 #[must_use]
 pub fn parse_gap_review_value(value: &Value) -> Option<GapReview> {
-    // El array `gaps` es obligatorio: sin el, la salida no es la esperada.
+    // The `gaps` array is mandatory: without it, the output is not as expected.
     let items = value.get("gaps")?.as_array()?;
 
     let mut gaps: Vec<Gap> = Vec::new();
@@ -132,11 +132,11 @@ pub fn gap_review_json(text: &str) -> Value {
 /// Distribution of the entry budget among the agents who have finished.
 ///
 /// It is the budget in characters of each report when summarized: the
-/// presupuesto total de entrada dividido entre los agentes `done`, con un
+/// total input budget divided between the `done` agents, with a
 /// 4 character margin per token. If there is no finished agent,
 /// Divide by 1 (never by zero) to avoid overflowing.
 ///
-/// `total_input_tokens` es el presupuesto de entrada de la ronda.
+/// `total_input_tokens` is the input budget for the round.
 #[must_use]
 pub fn per_agent_char_budget(total_input_tokens: u64, done_agents: usize) -> usize {
     let done = u64::try_from(done_agents).unwrap_or(0).max(1);

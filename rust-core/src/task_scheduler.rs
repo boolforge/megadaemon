@@ -8,7 +8,7 @@
 //!   dependencias, qué recursos consume).
 //! * The scheduler decides **what is executed now** taking into account:
 //!   prioridad, dependencias satisfechas, presupuesto de CPU/red y la
-//!   **política de energía** del dispositivo (`crate::power_policy`): sin
+//! device **power policy** (`crate::power_policy`): no
 //!   cargador y con batería baja no se lanzan tareas pesadas.
 //! * The state is **persisted** to disk, so a reboot does not lose the
 //!   trabajo en curso.
@@ -138,7 +138,7 @@ fn queue() -> &'static Mutex<Vec<Task>> {
         .or_insert_with(|| Box::leak(Box::new(Mutex::new(Vec::new()))))
 }
 
-/// La bitácora, aislada por `state_dir` (mismo motivo que [`queue`]).
+/// The log, isolated by `state_dir` (same reason as [`queue`]).
 fn journal() -> &'static Mutex<Vec<Value>> {
     type Mapa = std::collections::HashMap<String, &'static Mutex<Vec<Value>>>;
     static MAP: OnceLock<Mutex<Mapa>> = OnceLock::new();
@@ -370,7 +370,7 @@ pub fn run_due(max: usize) -> Vec<Value> {
 /// Executes ONE specific task and saves its result.
 ///
 /// MEASURED (2026-12-03): the boss wants to BE ABLE TO PASS JOBS TO THE AGENT AND
-/// leer el resultado.  `run_due` elige la de mayor prioridad de la cola,
+/// read the result.  `run_due` chooses the highest priority in the queue,
 /// so it doesn't work for "execute THIS".  This is the same path you use
 /// the queue (same execution, same journal, same persistence): there are not two
 /// formas de ejecutar una tarea.
@@ -452,7 +452,7 @@ fn ejecutar_tarea(id: &str) -> Value {
 
 /// NOW executes the task requested and returns its result.
 ///
-/// `None` si no existe (o si ya la tiene otro nodo).
+/// `None` if it does not exist (or if another node already has it).
 pub fn run_task(id: &str) -> Option<Value> {
     let t = get(id)?;
     if t.state == State::Running {
@@ -522,7 +522,7 @@ pub fn persist() {
     // MEASURED (2026-11-23, quality audit): queue was saved with
     // `fs::write`, que **trunca** el destino.  Si el proceso moría a mitad de
     // la escritura, `task_queue.json` quedaba corrupto y `restore()` devolvía
-    // 0 tareas sin explicar por qué => el trabajo en curso se perdía en
+    // 0 tasks without explaining why => work in progress was lost in
     // silence.  Now it is written ATOMICLY (tmp + rename): the
     // The file on disk is always the one with the last COMPLETE queue.
     let datos = serde_json::to_string_pretty(&json!({ "tasks": items })).unwrap_or_default();
@@ -535,7 +535,7 @@ pub fn persist() {
 
 /// Restore the queue from disk.
 ///
-/// MEASURED (2026-11-23, auditoría de quality): antes `restore()` devolvía 0
+/// MEASURED (2026-11-23, quality audit): before `restore()` returned 0
 /// whether there was no queue or the queue was CORRUPT (invalid JSON) ⇒
 /// the caller could not distinguish "there is nothing to restore" from "the
 /// work was lost" (bug class #4 of the 4 real engine bugs
@@ -659,7 +659,7 @@ pub fn export_tasks(node: &str) -> Value {
 
 /// Exports **all** tasks with their state (to synchronize nodes).
 ///
-/// `export_tasks` sólo saca las `pending`: para sincronizar hace falta el
+/// `export_tasks` only outputs the `pending`: to synchronize you need the
 /// estado completo (running, paused, done...).
 pub fn export_all_tasks(node: &str) -> Value {
     let q = queue().lock().unwrap_or_else(|p| p.into_inner());
@@ -698,7 +698,7 @@ fn rango_estado(s: State) -> u8 {
 
 /// Merge tasks from another node with local ones **by id**.
 ///
-/// Regla: gana el estado más avanzado (done > running > paused > pending).
+/// Rule: the most advanced state wins (done > running > paused > pending).
 /// Thus, a node that has just finished a task is not re-executed by another, and
 /// a task that the other node has in progress is not duplicated here.
 /// Devuelve (insertadas, actualizadas).
@@ -1041,7 +1041,7 @@ mod tests {
 
 /// Pauses a node's tasks because the quota has been exhausted.
 ///
-/// Devuelve cuántas quedaron en pausa.  `reset_at` es el epoch del reset;
+/// Returns how many were paused.  `reset_at` is the epoch of the reset;
 /// si es `None`, la pausa es de 15 minutos por defecto.
 pub fn pausar_por_cuota(node: &str, reset_at: Option<u64>, motivo: &str) -> usize {
     let mut q = queue().lock().unwrap_or_else(|p| p.into_inner());
@@ -1144,7 +1144,7 @@ pub fn renovar_lease(nodo: &str, segundos: u64) -> usize {
     n
 }
 
-/// Reparte el trabajo entre nodos: cada nodo coge hasta `max` tareas
+/// Distribute the work between nodes: each node takes up to `max` tasks
 /// earrings.  Returns the ids that have been assigned.
 pub fn repartir_por_nodo(nodo: &str, max: usize, lease_segundos: u64) -> Vec<String> {
     let mut q = queue().lock().unwrap_or_else(|p| p.into_inner());

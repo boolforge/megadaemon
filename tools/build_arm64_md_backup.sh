@@ -8,7 +8,7 @@
 # integer for ARM64 asked for ~2.2 GB from rustc ⇒ the OOM killer killed it (6
 # SIGKILL). With the slim crate the peak is ~400 MB.
 #
-# Los knobs del perfil son los del CI (`.github/workflows/build.yml`).
+# The profile knobs are those of the CI (`.github/workflows/build.yml`).
 set -eu
 
 NDK=/workspace/ndk/android-ndk-r26c

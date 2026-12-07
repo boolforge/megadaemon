@@ -13,7 +13,7 @@
 //! | `.github/workflows/build.yml` → `dist/state/latest.json` | `{"version","short","assets":{…},"assets_versioned":{…}}` | estado de la release | **NO** (va en ficheros `.sha256` sueltos) |
 //! | `rust-core/src/channel.rs` → `state/channel.json` | `{"quick","duckdns","canonical","ts"}` | estado del canal | NO |
 //! | `rust-core/src/repo_updates.rs` | índice F-Droid/Obtainium | apps con `versionCode` | SÍ |
-//! | `deploy/99-megadaemon.sh` + `deploy/install-phone.sh` | shell | actualización del binario | sí, pero **fuera del manifiesto** |
+//! | `deploy/99-megadaemon.sh` + `deploy/install-phone.sh` | shell | binary update | yes, but **outside the manifest** |
 //!
 //! Y el camino de instalación es **peligroso**: `install-phone.sh` y
 //! `repo_updates::deploy_binary()` hacen `cp -f` **sobre el binario en
@@ -34,7 +34,7 @@
 //! the SHA-256**, not the version: if the content is identical, it is not downloaded
 //!   **ni un byte**.
 //! * [`descargar_resumible`] — descarga **reanudable por rango HTTP**
-//!   (`Range: bytes=N-`), verifica el SHA-256 **antes** de instalar y hace el
+//! (`Range: bytes=N-`), checks SHA-256 **before** installing and does the
 //!   cambio **atómico** (`rename`, nunca `cp`).
 //! * [`instalar_con_rollback`] — guarda el anterior como `.prev` y devuelve un
 //!   [`Rollback`] si algo falla.
@@ -77,7 +77,7 @@ pub const MANIFEST_FILE: &str = "pkg-manifest.json";
 /// Accepted alternative name (for compatibility with old repos).
 pub const MANIFEST_FILE_ALT: &str = "manifest.json";
 
-/// Subdirectorio del `state_dir` donde vive el estado de `pkgmgr`.
+/// Subdirectory of `state_dir` where the state of `pkgmgr` lives.
 pub const ESTADO_DIR: &str = "pkgmgr";
 
 /// File with cursors (ETag / Last-Modified) by supplier.
@@ -114,7 +114,7 @@ pub const BACKOFF_MAX_SECS: u64 = 6 * 3600;
 
 /// Tipo de artefacto que puede viajar en un [`Manifest`].
 ///
-/// **Un solo formato para todos los proveedores**: el `kind` describe *qué*
+/// **One format for all providers**: the `kind` describes *what*
 /// es el fichero, no *de dónde* viene (eso lo dice la [`Fuente`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -415,7 +415,7 @@ impl Manifest {
 
     /// Find the asset that corresponds to an installed artifact.
     ///
-    /// `os`/`arch` pueden ser `"any"` para no filtrar. Entre los candidatos
+    /// `os`/`arch` can be `"any"` to not filter. Among the candidates
     /// the one who exactly matches the platform wins; later, the
     /// "any"; then the first.
     pub fn asset_para(&self, kind: TipoAsset, name: &str, os: &str, arch: &str) -> Option<&Asset> {
@@ -674,7 +674,7 @@ pub fn evaluar(
         (Some(_), None) => (Accion::Desconocido, Motivo::SinFuente),
         (Some(i), Some(a)) => {
             // A repo is identified by its **commit**, not by the hash of a
-            // fichero: el commit va en el campo `signature`.
+            // file: the commit goes in the `signature` field.
             if a.kind == TipoAsset::Repo {
                 let ai = a.signature.clone().unwrap_or_default();
                 let ii = i.signature.clone().unwrap_or_default();
@@ -711,7 +711,7 @@ pub fn evaluar(
 
 /// Decide whether to upgrade by comparing **SHA-256**.
 ///
-/// Devuelve `None` ⇒ **no hay nada que hacer** (o no hay nada que descargar):
+/// Returns `None` ⇒ **nothing to do** (or nothing to download):
 /// * el asset no existe en el manifiesto;
 /// * the installed SHA-256 **is** the one in the asset (identical content ⇒ zero
 /// download, no matter how different the version number may be);
@@ -766,9 +766,9 @@ pub struct RespuestaHttp {
     pub status: u16,
     /// Cuerpo.
     pub cuerpo: Vec<u8>,
-    /// `ETag` (para el cursor del proveedor).
+    /// `ETag` (for the provider cursor).
     pub etag: Option<String>,
-    /// `Last-Modified` (para el cursor del proveedor).
+    /// `Last-Modified` (for the vendor cursor).
     pub last_modified: Option<String>,
     /// `Content-Length` declarado.
     pub content_length: Option<u64>,
@@ -780,13 +780,13 @@ impl RespuestaHttp {
         String::from_utf8_lossy(&self.cuerpo).to_string()
     }
 
-    /// `true` si el servidor dice "no ha cambiado".
+    /// `true` if the server says "not changed".
     pub fn no_modificado(&self) -> bool {
         self.status == 304
     }
 }
 
-/// Descarga **en streaming**: el cuerpo llega como `Read`.
+/// Download **streaming**: the body arrives as `Read`.
 ///
 /// This is what allows you to download a 200 MiB binary without putting it in memory
 /// (the mobile phone has just enough RAM) and calculate the SHA-256 in the same pass.
@@ -978,9 +978,9 @@ impl GitHubRelease {
 
     /// Convierte la respuesta de la API de GitHub en un [`Manifest`].
     ///
-    /// La API da `name`, `browser_download_url`, `size` y (en las releases
+    /// The API gives `name`, `browser_download_url`, `size` and (in current releases
     /// nuevas) `digest` (`"sha256:abcd…"`). Si no hay `digest`, se puede
-    /// rellenar con el mapa `digests` (por ejemplo, los ficheros `.sha256`
+    /// fill with the `digests` map (for example, the `.sha256` files
     /// published by the CI).
     pub fn manifest_desde_json(
         doc: &Value,
@@ -1173,7 +1173,7 @@ pub struct ListadoConMeta {
     pub etag: Option<String>,
     /// `Last-Modified` de la respuesta.
     pub last_modified: Option<String>,
-    /// `true` si el servidor respondió `304 Not Modified` (no hay nada nuevo).
+    /// `true` if the server responded `304 Not Modified` (nothing new).
     pub not_modified: bool,
 }
 
@@ -1508,7 +1508,7 @@ fn adivinar_tipo(nombre: &str) -> TipoAsset {
 // Adaptador del `latest.json` heredado
 // ========================================================================= //
 
-/// Convierte el `latest.json` **heredado** del CI en un [`Manifest`].
+/// Converts the CI's **inherited** `latest.json` to a [`Manifest`].
 ///
 /// El formato viejo (`{"version","assets":{…},"assets_versioned":{…}}`) NO
 /// lleva SHA-256 ni tamaño: viven en ficheros `.sha256` sueltos. Este
@@ -1668,7 +1668,7 @@ fn hasher_de_fichero(path: &Path) -> Result<HasherParcial, String> {
 /// it gets into the hash before continuing) ⇒ not an extra copy on disk.
 /// * The SHA-256 is checked **before** installing: if it doesn't match, the partial is
 /// erases and returns the error (nothing broken is installed).
-/// * El cambio es **atómico**: `rename` (nunca `cp`) ⇒ no hay "Text file busy"
+/// * The change is **atomic**: `rename` (never `cp`) ⇒ there is no "Text file busy"
 /// when replacing a running binary, and there is no half-finished file left.
 ///
 /// Devuelve la ficha de lo instalado.
@@ -1814,7 +1814,7 @@ pub fn descargar_resumible_con<T: Transportador>(
         ));
     }
 
-    // 5) Instalación atómica: el anterior a `.prev`, el nuevo encima.
+    // 5) Atomic installation: the one before `.prev`, the new one on top.
     instalar_atomicamente(&parcial, destino)?;
 
     Ok(Instalado {
@@ -1847,7 +1847,7 @@ fn nombre_de_fichero(destino: &Path) -> String {
 /// mélange.
 ///
 /// Se intenta primero un **enlace duro** al anterior (`hard_link`): es gratis
-/// y deja el `.prev` apuntando al inode viejo **sin ventana** en la que el
+/// and leave the `.prev` pointing to the old **windowless** inode in which the
 /// destiny does not exist. If hard linking is not possible, it is copied; and only if
 /// tampoco, se renombra (dejando una ventana mínima).
 pub fn instalar_atomicamente(origen: &Path, destino: &Path) -> Result<(), String> {
@@ -1856,7 +1856,7 @@ pub fn instalar_atomicamente(origen: &Path, destino: &Path) -> Result<(), String
     let habia_destino = destino.exists();
     if habia_destino {
         if fs::hard_link(destino, &previo).is_err() && fs::copy(destino, &previo).is_err() {
-            // Último recurso: renombrar (deja el `.prev` y una ventana mínima).
+            // Last resort: rename (leave the `.prev` and a minimal window).
             fs::rename(destino, &previo)
                 .map_err(|e| format!("no se pudo apartar {}: {e}", destino.display()))?;
         }
@@ -1866,7 +1866,7 @@ pub fn instalar_atomicamente(origen: &Path, destino: &Path) -> Result<(), String
             let _ = fs::create_dir_all(dir);
         }
     }
-    // `rename` sustituye el destino de forma atómica (mismo sistema de
+    // `rename` replaces the destination atomically (same system
     // ficheros ⇒ nunca "Text file busy").
     fs::rename(origen, destino).map_err(|e| {
         // If the rename fails, an attempt is made to rename the previous one.
@@ -1897,9 +1897,9 @@ pub fn instalar_atomicamente(origen: &Path, destino: &Path) -> Result<(), String
 pub struct Rollback {
     /// Ruta del destino instalado.
     pub destino: String,
-    /// Ruta del fichero con la versión anterior (`.prev`).
+    /// Path of the file with the previous version (`.prev`).
     pub previo: String,
-    /// `true` si ya se restauró el anterior.
+    /// `true` if the previous one has already been restored.
     pub restaurado: bool,
     /// Por qué se ha revertido.
     pub motivo: String,
@@ -2581,7 +2581,7 @@ pub struct ManifiestoCacheado {
     pub manifiestos: Vec<Manifest>,
     /// El cursor actualizado.
     pub cursor: CursorProveedor,
-    /// `true` si el servidor dijo "sin cambios" (no se releyó nada).
+    /// `true` if the server said "no changes" (nothing was read back).
     pub sin_cambios: bool,
     /// Provider error, if any (cache copy is served).
     pub error: Option<String>,
@@ -2607,9 +2607,9 @@ pub fn leer_manifiesto_cache(state_dir: &str, proveedor_id: &str) -> Option<Vec<
 
 /// Refresh a provider **using the cursor** (ETag / Last-Modified).
 ///
-/// * Si el cursor tiene ETag, se manda `If-None-Match`; si tiene
+/// * If the cursor has ETag, `If-None-Match` is sent; if you have
 ///   `Last-Modified`, `If-Modified-Since`.
-/// * Si el servidor responde `304 Not Modified`, se devuelve el manifiesto
+/// * If the server responds `304 Not Modified`, the manifest is returned
 /// **from the cache** ⇒ the entire manifest is not reread (or reviewed).
 /// * If the provider is in **quarantine** (recently failed), this is not attempted.
 pub fn refrescar_proveedor<T: Transportador>(
@@ -2802,7 +2802,7 @@ pub fn instalados_desde_directorio(dir: &Path) -> Vec<Instalado> {
 
 /// Repos git instalados (del estado de `git_ops`).
 ///
-/// Si `git_ops` no puede leer el repo (no hay Android, no hay repo, no hay
+/// If `git_ops` cannot read the repo (no Android, no repo, no
 /// `git`), se devuelve una lista **vacía**: no se inventa un repo que no
 /// está.
 pub fn instalados_desde_git() -> Vec<Instalado> {
@@ -3203,7 +3203,7 @@ mod tests {
         assert!(m.version.starts_with("0.0.0+"), "{}", m.version);
     }
 
-    // ── (d) La instalación atómica deja el `.prev` ───────────────────────
+    // ── (d) Atomic installation leaves the `.prev` ───────────────────────
 
     /// Transporte de mentira: sirve un cuerpo fijo.
     struct TransporteFalso {

@@ -2,7 +2,7 @@
 //!
 //! QUÉ ES
 //!   Hasta ahora el entorno se reparaba desde FUERA (`tools/recuperar-movil.sh`,
-//!   `deploy/bootstrap-movil.sh`, `tools/md-repair-entorno.sh`) ⇒ si el móvil
+//! `deploy/bootstrap-movil.sh`, `tools/md-repair-entorno.sh`) ⇒ if the mobile
 //! It broke and there was no PC, no one fixed it.  This module puts the
 //! repair INSIDE the daemon: the process itself that is broken is the
 //! who knows how to do it.
@@ -12,7 +12,7 @@
 //!     * `que`   — qué pasa (o qué pasaba antes de reparar);
 //!     * `toca`  — qué se ha hecho (o qué hay que hacer a mano);
 //!     * `bloquea` — si esto deja al nodo inservible.
-//!   Un `ok: true` sin detalles no sirve de nada cuando falla a medias.
+//! An `ok: true` without details is of no use when it half fails.
 //!
 //! DISEÑO (puro y testeable)
 //!   Toda la lógica pasa por el trait [`Entorno`], así que el mismo código
@@ -25,7 +25,7 @@
 //!
 //! MEASURED (2026-11-23, S21 Ultra): the 4 causes why the mobile phone crashes
 //! left without daemon were, in order of frequency:
-//!   1. el binario vivía en `/data/local/tmp` (volátil) y el reinicio lo
+//! 1. the binary lived in `/data/local/tmp` (volatile) and the reboot
 //!      borraba ⇒ el supervisor entraba en bucle;
 //! 2. the supervisor was not installed (or was from an older version);
 //! 3. API key was missing ⇒ EVERYTHING responded 403;
@@ -41,7 +41,7 @@ use std::path::Path;
 /// **Persistent** installation prefix on Android.
 ///
 /// MEASURED (2026-11-23): `/data/local/tmp` es VOLÁTIL (lo limpia el sistema) ⇒
-/// el binario y el estado NO pueden vivir ahí.  `/data/adb` sobrevive a los
+/// the binary and the state CANNOT live there.  `/data/adb` survives
 /// reboots and is the directory that Magisk uses.
 pub const PREFIJO_PERSISTENTE: &str = "/data/adb/megadaemon";
 

@@ -36,7 +36,7 @@ pub const DAEMON_LOG: &str = "/data/user/0/com.agy/files/.gemini/antigravity-app
 /// DB al arrancar ("summary store: starting background reconciliation
 /// (trigger=startup)" ⇒ "reconciliation complete, synced 32 records"), así
 /// that **deleting rows in the DB is not enough**: when restarting the app the
-/// huérfanas volvían (medido: las 5 con `project_id` vacío reaparecieron).
+/// orphans were returning (measured: the 5 with empty `project_id` reappeared).
 ///
 /// That's why the repair has to touch **both** things: the store (which
 /// commands) and the DB (which is its reflection).
@@ -243,7 +243,7 @@ pub fn limpiar_store_en(
 /// found appears again in the summary index, and the 5 orphans
 /// tenían la suya (`conversations/bbb5b5a9-….db`, 393 KB).
 ///
-/// El `project_id` de verdad vive dentro del blob `trajectory_metadata_blob`
+/// The `project_id` actually lives inside the `trajectory_metadata_blob` blob
 /// of that DB (measured: that of a healthy one contains the UUID of the project; that of a
 /// orphan, no).  That's why you have to set aside the file, not just delete rows.
 ///
@@ -704,7 +704,7 @@ pub fn reparar_proyectos_en(app_dir: &Path, confirmar: bool) -> Value {
     // it created an orphan again when booting.  Reason: the app **reindexes the
     // directorio `conversations/`** (86 ficheros `<id>.db`): cada DB de
     // conversation it finds returns to the summary index, and the 5
-    // huérfanas tenían la suya.  El `project_id` de verdad vive en el blob
+    // orphans had theirs.  The `project_id` actually lives in the blob
     // `trajectory_metadata_blob` de esa DB, así que hay que **apartar** el
     // file (it is reversible: it is renamed with a suffix).
     let apartadas = apartar_conversaciones_en(app_dir, &ids_huerfanas, stamp);
@@ -745,7 +745,7 @@ pub fn reparar_proyectos_en(app_dir: &Path, confirmar: bool) -> Value {
     };
     // MEASURED (2026-11-26, mobile): without this the deletion **was undone**: the
     // 5 orphans returned when the app was restarted.  The reason is the WAL: the
-    // filas borradas siguen en el `-wal` y el store de la app las vuelve a
+    // deleted rows remain in the `-wal` and the app store restores them
     // apply.  You have to do CHECKPOINT and empty the WAL.
     let checkpoint = con
         .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| {
@@ -892,7 +892,7 @@ fn build_tree_node(
     }
 }
 
-/// Construye el árbol padre -> sub-agentes (todas las raíces o una conversación concreta).
+/// Build the parent tree -> sub-agents (all roots or a specific conversation).
 pub fn arbol_en(app_dir: &Path, root_id: Option<&str>) -> Result<Value, String> {
     let lista = sesiones_en(app_dir)?;
     let by_id: HashMap<&str, &ResumenSesion> = lista
@@ -975,7 +975,7 @@ fn read_transcript_tail(path: &Path, tail: usize) -> (usize, Vec<Value>) {
     (total, ring.into_iter().collect())
 }
 
-/// Detalle completo de una sesión: resumen, sub-agentes hijos, `conversations/<id>.db` y cola del transcript.
+/// Complete details of a session: summary, child sub-agents, `conversations/<id>.db` and transcript queue.
 pub fn detalle_sesion_en(
     app_dir: &Path,
     conversation_id: &str,
@@ -1016,7 +1016,7 @@ pub fn detalle_sesion_en(
             "tail": transcript_tail,
         },
         // v16 (2026-11-23): tokens and model in use.  The DB scheme
-        // de la conversacion NO esta medido (movil caido) => el lector es
+        // of the conversation is NOT measured (mobile phone down) => the reader is
         // defensivo y lo dice.
         "tokens_y_modelo": tokens_y_modelo_en(app_dir, id),
         // The trace of the shim that falls within the life of conversion.
@@ -1038,7 +1038,7 @@ pub fn detalle_sesion(conversation_id: &str, tail: usize) -> Result<Value, Strin
 // **what model** are you answering, which is just what is needed to
 // "read the real state of Antigravity without blocking it."
 //
-// El esquema de `conversations/<id>.db` **NO se ha podido medir** (el móvil
+// The schema of `conversations/<id>.db` **could NOT be measured** (the mobile
 // is down since 2026-11-23) ⇒ the reader is **defensive**: list what
 // finds, adds what looks like tokens and does NOT fail if the scheme is different.
 // What could not be read is marked and the exact command is said.
@@ -1165,7 +1165,7 @@ pub fn tokens_y_modelo(conversation_id: &str) -> Value {
 
 /// Correlation between Antigravity sessions and the NDJSON of the shim.
 ///
-/// El NDJSON del shim tiene `ts` (unix) y el modelo pedido/real; las
+/// The NDJSON of the shim has `ts` (unix) and the requested/actual model; the
 /// sesiones tienen `last_user_input_time` y `last_modified_time` (RFC3339).
 /// They are crossed by **time window**: the shim entries that fall within
 /// de la vida de la conversación.
@@ -1283,7 +1283,7 @@ pub fn daemon_log_en(app_dir: &Path, tail: usize) -> Result<Vec<String>, String>
     Ok(ring.into_iter().collect())
 }
 
-/// Últimas `tail` líneas de `daemon/daemon.log` en el directorio por defecto.
+/// Last `tail` lines of `daemon/daemon.log` in the default directory.
 pub fn daemon_log(tail: usize) -> Result<Vec<String>, String> {
     daemon_log_en(&default_app_dir(), tail)
 }
@@ -1345,7 +1345,7 @@ mod tests {
             rusqlite::params!["child-dead", "Subagente colgado", 180, "2020-01-01 00:00:00+00:00", "CASCADE_RUN_STATUS_IDLE", "self", "root-1"],
         )
         .unwrap();
-        // Sesión antigua >24h marcada como IDLE pero con not_fully_idle=1.
+        // Old session >24h marked as IDLE but with not_fully_idle=1.
         con.execute(
             "INSERT INTO conversation_summaries (conversation_id, title, step_count, last_modified_time, status, agent_name, parent_conversation_id, nesting_depth, not_fully_idle, killed)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, '', 0, 1, 0)",
@@ -1388,7 +1388,7 @@ mod tests {
         assert_eq!(v["ok"], json!(true));
         assert_eq!(v["conversaciones"], json!(6)); // 3 del seed + 3 de aqui
                                                    // The 3 of the seed DO NOT have project_id (they put it empty by default) +
-                                                   // la huerfana de este test => 4 sin project_id.
+                                                   // the orphan of this test => 4 without project_id.
         assert_eq!(v["sin_project_id"], json!(4));
         assert_eq!(v["huerfanas"].as_array().unwrap().len(), 4);
         assert_eq!(v["proyectos"][0]["id"], json!("proj-1"));
@@ -1428,11 +1428,11 @@ mod tests {
         }
         std::fs::write(dir.join("agyhub_summaries_proto.pb"), &store).unwrap();
 
-        // Sin la huérfana en el conjunto => no se toca nada.
+        // Without the orphan in the set => nothing is touched.
         let vacio: HashSet<String> = HashSet::new();
         assert_eq!(limpiar_store_en(&dir, &vacio).unwrap(), (0, 3));
 
-        // Con la huérfana => se borra SÓLO ese registro.
+        // With the orphan => ONLY that record is deleted.
         let ids: HashSet<String> = ["huerfana".to_string()].into_iter().collect();
         let (borrados, total) = limpiar_store_en(&dir, &ids).unwrap();
         assert_eq!(borrados, 1);
@@ -1462,7 +1462,7 @@ mod tests {
             "debe haber copia de seguridad: {backups:?}"
         );
 
-        // MEASURED (2026-11-26, móvil): la app reindexa `conversations/`, así
+        // MEASURED (2026-11-26, mobile): the app reindexes `conversations/`, like this
         // that orphaned conversation DBs are decommissioned (renamed).
         let cd = dir.join("conversations");
         std::fs::create_dir_all(&cd).unwrap();

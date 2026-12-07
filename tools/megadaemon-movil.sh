@@ -29,7 +29,7 @@
 # EXIT CODE: 0 = everything PASS · 1 = there are FAULTS · 2 = could not be installed.
 #
 # WHY THIS SCRIPT IS RELIABLE (what the mobile phone uncovered):
-#   * el `df` se parsea por la LÍNEA (último campo = punto de montaje), nunca
+# * the `df` is parsed along the LINE (last field = mount point), never
 # for "the last line": with the shell noise it came out "0 MB free" with
 # 26 GB really and the installer refused to install;
 # * stderr is NOT merged with stdout in anything that is parsed;
@@ -37,7 +37,7 @@
 # cannot fail silently;
 #   * un envoltorio (`setsid nohup sh …`, `sh -c …`) NO cuenta como el rol;
 #   * el PID se lee del PRIMER campo del fichero de PID ("<pid> <starttime>");
-#   * el % de CPU es REAL (utime+stime sobre el tiempo de vida), no el `top`
+# * CPU % is REAL (utime+stime over lifetime), not `top`
 # of a single moment;
 # * the load is ATTRIBUTED: if the stack is going smoothly, the load belongs to someone else.
 # ===========================================================================
@@ -45,7 +45,7 @@ set -u
 # The Android shell (mksh) writes "fc: history functions not available" in
 # stderr when exiting a script: it's noise, but if merged with stdout
 # contamina lo que se parsea.  HISTFILE= lo calla.  (NUNCA `set +H`: en dash
-# una opción inválida de `set` es un error FATAL que mata el script.)
+# an invalid `set` option is a FATAL error that kills the script.)
 HISTFILE=
 
 PREFIX="${MD_PREFIX:-/data/adb/megadaemon}"
@@ -129,11 +129,11 @@ argv_de() { tr '\000' '\n' 2>/dev/null < "$PROC/$1/cmdline"; }
 
 # ¿algún elemento del argv de $1 TERMINA en $2? (p. ej. "cloudflared")
 #
-# MEASURED (2026-11-28, banco): esto era `grep -q "$2\$"` => el patrón
+# MEASURED (2026-11-28, bank): this was `grep -q "$2\$"` => the pattern
 # resultante era `99-megadaemon\.sh$$` (DOS anclas de fin) y GNU grep lo
 # trata como un `$` LITERAL => NO casa con NADA y NO dice error: el
 # restorer was BLIND (he could not find either the canonical supervisor or the
-# copia .bak) => paraba 0 procesos, no dejaba uno de cada y la verificación
+# copy .bak) => it stopped 0 processes, it did not leave one of each and the verification
 # reportaba "vivos: 0" para todos los roles.  Con ERE y UN solo `$` el
 # Behavior is correct: the canonical home and the .bak copy does not.
 argv_acaba_en() {
@@ -141,10 +141,10 @@ argv_acaba_en() {
 }
 
 pids_del_rol() {
-  # $1 = expresión regular ERE (los llamantes pasan el sufijo con `$`).
+  # $1 = ERE regular expression (callers pass the suffix with `$`).
   # Print the PIDs (one per line).
   # MEASURED (2026-11-30, movil): esto iba PID a PID (y `argv_acaba_en` lanzaba
-  # un `tr` por PID => ~4000 forks en el movil: la fase 2/5 tardaba 4
+  # a `tr` per PID => ~4000 forks on mobile: phase 2/5 took 4
   # minutos y quemaba un nucleo).  Ahora: UN `grep -lsa` da los candidatos
   # (few) and the END of the argv is checked only on those.
   _pat="$1"
@@ -188,7 +188,7 @@ dejar_un_supervisor() {
   # element): the .bak-50k copy has the canonical path as PREFIX.
   #
   # MEASURED (2026-11-30, movil): esto iba PID a PID (2 forks por PID: `cat` +
-  # `tr`) => ~3400 forks en cada pasada, y el movil se ahogaba (load1=26).
+  # `tr`) => ~3400 forks in each pass, and the phone was drowning (load1=26).
   # Ahora: UN `grep` da los candidatos y solo se lee el argv de esos.
   #
   # MEASURED (2026-11-30, mobile): in addition, MORE THAN ONE supervisor stayed: the
@@ -235,7 +235,7 @@ dejar_un_supervisor() {
   return 0
 }
 
-# --- descargar: el `curl` de Termux NO esta en el PATH de root -------------
+# --- download: Termux's `curl` is NOT in the root PATH -------------
 # MEASURED (2026-11-28, movil): con `su -mm -c` el PATH es el de root
 # (/system/bin) => "curl: inaccessible or not found" y el paso de instalar
 # it was skipped (the cell phone stayed with the old binary, without warning).
@@ -269,7 +269,7 @@ descargar() {
 # ===========================================================================
 # --- 0/5 ESPACIO (antes de instalar) ---------------------------------------
 # MEASURED (2026-11-28, movil): "quedan 0 MB libres en /data/adb/megadaemon" =>
-# el `tar` del bundle NO extrajo nada y la instalacion se quedo a medias (el
+# the `tar` of the bundle did NOT extract anything and the installation was left halfway (the
 # mobile is left with the old binary).  Without knowing WHAT the disk eats, there is no
 # possible arrangement, so here it is: (a) it says how much there is and who occupies it,
 # (b) prune OURs that are regenerable and (c) measure again.
@@ -337,7 +337,7 @@ fase_instalar() {
   # tuberia, si la descarga fallaba, `sh -s` recibia la entrada VACIA y salia
   # with rc=0 WITHOUT DOING ANYTHING: the installation was left halfway and without any
   # visible error (the phone stayed with the old binary in silence).
-  # Ademas `sh -s` deja $0="sh", que rompe el `--help` del one-liner (SELF).
+  # Additionally `sh -s` leaves $0="sh", which breaks the `--help` of the one-liner (SELF).
   # Now: it is downloaded to a FILE, it is checked that it is not empty or something else
   # thing, and is executed from the file (SELF = actual path) with its rc.
   if [ -z "$BUSCADOR" ] && [ -z "$LOCAL" ]; then
@@ -390,7 +390,7 @@ fase_instalar() {
   _extra=""
   [ -n "$LOCAL" ] && [ -d "$LOCAL/pkg" ] && _extra="--bundle-dir=$LOCAL/pkg"
   # MEASURED (2026-11-30, movil): el shell de Android (mksh) escribe "fc:
-  # history functions not available" en stderr al salir de cada subshell => el
+  # history functions not available" in stderr when exiting each subshell => the
   # The boss's log comes out stained with lines that are not from the script.  They filter
   # in the PIPING (the rc is collected in a separate file, because in POSIX the
   # rc of a pipe is that of the LAST command).
@@ -512,7 +512,7 @@ fase_arrancar() {
           sleep 60
           _vivo=0
           # MEASURED (2026-11-30, movil): esto iba PID a PID (un `tr` por PID =>
-          # ~850 forks cada minuto, en bucle) => el movil se ahogaba.  Ahora:
+          # ~850 forks every minute, in a loop) => the phone was drowning.  Now:
           # UN `grep` da los candidatos y solo se mira su argv.
           for _f in $(grep -lsa '99-megadaemon\.sh' "$PROC"/[0-9]*/cmdline 2>/dev/null); do
             _pid=${_f%/cmdline}
@@ -562,7 +562,7 @@ cpu_de() {
   [ $# -ge 20 ] || return 0
   # MEASURED: en POSIX sh `$12` es `${1}2` => los campos >= 10 van con LLAVES.
   _u=${12}; _t=${13}; _ini=${20}
-  # MEASURED (2026-11-29): se lee del $PROC (parametrizable => se puede probar
+  # MEASURED (2026-11-29): read from $PROC (parameterizable => can be tested
   # in a fake laboratory); If it is not there, it falls out of the system.
   _up=$(cut -d' ' -f1 "$PROC/uptime" 2>/dev/null)
   [ -n "$_up" ] || _up=$(cut -d' ' -f1 /proc/uptime 2>/dev/null)
@@ -581,7 +581,7 @@ contar_roles() {
   # un `tr` POR CADA UNO => ~1700 forks, un `tr` al 109% de CPU quemando un
   # nucleo del movil y la fase 5 tardaba 4 minutos.  Ahora: UN `grep -lsa`
   # by pattern (5 forks) gives the CANDIDATES, and the detailed analysis (with its
-  # `tr`) solo se hace con los que de verdad pueden ser un rol (unos pocos).
+  # `tr`) is only done with those that can really be a role (a few).
   _cands=""
   for _pat in 99-megadaemon.sh 97-megadaemon-keeper.sh tunnel-watchdog.sh cloudflared megadaemon-core; do
     for _f in $(grep -lsa "$_pat" "$PROC"/[0-9]*/cmdline 2>/dev/null); do
@@ -645,7 +645,7 @@ contar_roles() {
   done
 }
 
-# ¿El puerto $1 (decimal) tiene un listener?  Se lee /proc/net/tcp{,6}.
+# Does port $1 (decimal) have a listener?  /proc/net/tcp{,6} is read.
 puerto_escucha() {
   _hex=$(printf '%04X' "$1")
   for _f in "$PROC/net/tcp" "$PROC/net/tcp6"; do
@@ -745,7 +745,7 @@ _pidfile_estado() {
     echo "    $1: sin fichero de PID ($_f)"
     return
   fi
-  # MEASURED (2026-11-28, movil): el fichero es "<pid> <starttime>" (ver
+  # MEASURED (2026-11-28, mobile): the file is "<pid> <starttime>" (see
   # `pid_escribe` en el supervisor) => leer TODOS los digitos pegaba los dos
   # numeros y daba "pid=32365853985 MUERTO" (mentira: el vivo era el 32365).
   # El PID es el PRIMER campo.
@@ -825,7 +825,7 @@ fi
 
 # --- 12/13) la base de la instancia ----------------------------------------
 # MEASURED (2026-11-28, mobile): the scheme is applied WHEN OPEN the ACP store or when
-# escribir en el tablón ⇒ en un móvil recién instalado el `board.sqlite` puede
+# write to the board ⇒ on a newly installed mobile the `board.sqlite` can
 # exist EMPTY (without tables) and that is NOT a failure: it is that it has not yet been
 # created no session (doc §7.3).  FAILS only if there are SOME tables but no
 # todas (esquema a medias = problema de verdad).
@@ -937,7 +937,7 @@ fi
 # The stack is going smoothly, the load belongs to someone else and it is NOT a FAILURE of the stack.
 _load=$(cut -d' ' -f1 "$PROC/loadavg" 2>/dev/null)
 [ -n "$_load" ] || _load=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null)
-# El % de CPU REAL de nuestro stack: la suma de las medias por proceso que
+# The % of REAL CPU of our stack: the sum of the averages per process that
 # calculo `contar_roles` (el campo "media=NN%" de cada linea de DETALLE).
 _stack_cpu=$(printf '%s\n' "$DETALLE" | awk '
   { for (i = 1; i <= NF; i++) if ($i ~ /^media=/) {
@@ -966,7 +966,7 @@ fi
 
 # --- 19) THE DISK (measured 2026-11-28: 0 MB free and the bundle NO installs) --
 # MEASURED (2026-11-28, móvil): `quedan 0 MB libres en /data/adb/megadaemon` =>
-# el `tar` del bundle no extrajo nada y la instalación se quedó a medias.  Sin
+# The `tar` of the bundle did not extract anything and the installation was left halfway.  Without
 # knowing WHAT eats the disk there is no possible fix, so here it is said.
 # MEASURED (2026-11-29, mobile): df is parsed by the FIRST line of DATA (4+
 # campos y $4 numerico) y NUNCA por "la ultima linea": el shell de Android

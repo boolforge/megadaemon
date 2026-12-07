@@ -1,4 +1,4 @@
-//! `md-telecom` — CLI de telefonía del propio usuario: **OTP del buzón**,
+//! `md-telecom` — User's own telephony CLI: **Mailbox OTP**,
 //! **anti-spam filter** and **retry policy simulation**.
 //!
 //! ```text
@@ -19,7 +19,7 @@
 //! su -mm -c 'content query --uri content://sms/inbox --projection _id:address:body:date' > inbox.txt
 //! ```
 //!
-//! Después, en el PC: `md-telecom otp --file inbox.txt`.
+//! Then, on the PC: `md-telecom otp --file inbox.txt`.
 //!
 //! ## Privacidad
 //!
@@ -28,7 +28,7 @@
 //! you see them on your screen and use them.
 //!
 //! Formato de entrada aceptado:
-//! * **dump de `content query`** (el de arriba), una fila por línea;
+//! * **dump of `content query`** (the one above), one row per line;
 //! * **JSON**: un array de `{id, sender, body, timestamp}`.
 
 use megadaemon_core::antispam::{classify_sms, InboundSms, ScanContext, SpamLists, SpamVerdict};
@@ -113,12 +113,12 @@ fn parse_opts(args: &[String]) -> HashMap<String, String> {
     out
 }
 
-/// ¿Está puesta la bandera `--json`?
+/// Is the `--json` flag set?
 fn flag_json(args: &[String]) -> bool {
     args.iter().any(|a| a == "--json")
 }
 
-/// Lee el fichero de entrada (o stdin si es `-`).
+/// Reads the input file (or stdin if it is `-`).
 fn leer_entrada(opts: &HashMap<String, String>) -> Result<String, String> {
     match opts.get("file").map(|s| s.as_str()) {
         None | Some("-") => {
@@ -320,7 +320,7 @@ fn cmd_antispam(opts: &HashMap<String, String>) -> i32 {
     0
 }
 
-/// `md-telecom call` — simulación de la política de reintento (NO marca).
+/// `md-telecom call` — simulation of retry policy (NOT flag).
 fn cmd_call(opts: &HashMap<String, String>) -> i32 {
     let numero = match opts.get("number") {
         Some(n) if !n.is_empty() => n.clone(),

@@ -400,7 +400,7 @@ pub fn identify(data: &[u8]) -> Vec<FormatMatch> {
 /// Recognizes magics **embedded** within a file (carving).
 ///
 /// Returns the main format (offset 0) plus the magics found at
-/// partir de `min_offset`.  El escaneo está acotado a [`CARVE_SCAN_LIMIT`]
+/// from `min_offset`.  The scan is limited to [`CARVE_SCAN_LIMIT`]
 /// so as not to crash with huge files.
 pub fn carve(data: &[u8], min_offset: usize, max_results: usize) -> Vec<FormatMatch> {
     let mut out = identify(data);
@@ -1046,7 +1046,7 @@ pub struct AxmlComponent {
 }
 
 impl AxmlComponent {
-    /// `exported` **efectivo** (tal como lo calcula el sistema).
+    /// `exported` **effective** (as calculated by the system).
     ///
     /// Regla de Android: si `exported` no se declara, un componente con
     /// filtro de intención se exporta cuando `targetSdk < 31`; a partir de
@@ -1059,7 +1059,7 @@ impl AxmlComponent {
         if self.intent_filters.is_empty() {
             return false;
         }
-        // targetSdk >= 31 obliga a declararlo; si no está declarado, el
+        // targetSdk >= 31 force to declare it; If it is not declared, the
         // componente NO se exporta.
         match target_sdk {
             Some(t) if t >= 31 => false,
@@ -1067,7 +1067,7 @@ impl AxmlComponent {
         }
     }
 
-    /// `true` si el componente está protegido por algún permiso.
+    /// `true` if the component is protected by some permission.
     pub fn is_permission_protected(&self) -> bool {
         self.permission.is_some()
             || self.permission_group.is_some()
@@ -1079,7 +1079,7 @@ impl AxmlComponent {
 /// Atributos de `<application>`.
 #[derive(Debug, Clone, Default)]
 pub struct AxmlApplication {
-    /// Clase `Application` (puede ser una ofuscada).
+    /// `Application` class (may be obfuscated).
     pub name: Option<String>,
     /// `android:debuggable`.
     pub debuggable: Option<bool>,

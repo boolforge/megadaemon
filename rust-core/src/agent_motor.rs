@@ -15,7 +15,7 @@
 //! * the chat returned the text ERR_LLM_UNREACHABLE **as if it were the
 //! model response** (the "answer" field), with the trace
 //!   "local-seere => OK (offline)" al lado => el jefe veía "OK" y un error;
-//! * el planificador "agent_core::llm_plan" leía ese error como si fuera un
+//! * the "agent_core::llm_plan" scheduler read that error as if it were a
 //! LLM plan and discarded it by chance (not by design);
 //! * "agent_core::status()" declaraba primary=local-seere **sin comprobar
 //! that existed**, so the UI promised an engine that wasn't there.

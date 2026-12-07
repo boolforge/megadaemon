@@ -17,7 +17,7 @@
 //! DÓNDE VIVE:
 //!   <state_dir>/vault/public/<nombre>     <- zona replicable
 //!   <state_dir>/vault/private/<nombre>    <- zona local, no se replica
-//!   <state_dir>/vault/manifest.ndjson     <- índice (una línea por fichero)
+//! <state_dir>/vault/manifest.ndjson <- index (one line per file)
 //!
 //! POR QUÉ ES AUTOCONTENIDO:
 //! This module is also compiled as a test harness with
@@ -28,7 +28,7 @@
 //!
 //! HONEST LIMIT: This vault does NOT implement cryptographic signing (CMS/PAdES
 //! las hace `signing.rs`); mueve, indexa y VERIFICA material ya firmado.
-//! Si algún día se le pide firmar, el signer va en `signing.rs` y aquí sólo
+//! If one day you are asked to sign, the signer goes in `signing.rs` and here only
 //! the result is saved.
 
 pub use crate::util_text::hex;
@@ -41,7 +41,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// Nombre del directorio de la bóveda dentro del `state_dir`.
+/// Name of the vault directory inside the `state_dir`.
 pub const VAULT_DIR: &str = "vault";
 /// Nombre del manifiesto NDJSON.
 pub const MANIFEST_NAME: &str = "manifest.ndjson";
@@ -144,10 +144,10 @@ pub fn now() -> u64 {
         .unwrap_or(0)
 }
 
-/// Valida el nombre de un fichero: sin rutas, sin `..`, sin separadores.
+/// Validates the name of a file: without paths, without `..`, without separators.
 ///
 /// It is the only barrier against the traversal path: everything that enters through
-/// `put`/`get` pasa por aquí antes de tocar el disco.
+/// `put`/`get` goes through here before touching the disk.
 pub fn sanitize_name(name: &str) -> Result<String, String> {
     let n = name.trim();
     if n.is_empty() {
@@ -178,7 +178,7 @@ pub struct SigningVault {
 }
 
 impl SigningVault {
-    /// Abre (o crea) la bóveda bajo `state_dir`.
+    /// Open (or create) the vault under `state_dir`.
     pub fn new(state_dir: &Path) -> Result<Self, String> {
         let root = state_dir.join(VAULT_DIR);
         fs::create_dir_all(root.join(Zone::Public.dir())).map_err(|e| e.to_string())?;
@@ -481,7 +481,7 @@ impl SigningVault {
 /// Devuelve siempre JSON: `{"ok": true, ...}` o `{"ok": false, "error": ...}`.
 /// Un error es un dato, no un panic.
 ///
-/// La zona es OBLIGATORIA en `put`: la zona pública es la que se replica, así
+/// The zone is MANDATORY in `put`: the public zone is the one that is replicated, so
 /// that accepting it when in doubt could extract private material from the
 /// dispositivo. Si no viene, se rechaza.
 pub fn handle_action(action: &str, args: &Value, state_dir: &Path) -> Value {
@@ -656,7 +656,7 @@ mod tests {
             .unwrap();
         let bundle = src.export_public().unwrap();
 
-        // Destino: el mismo bundle (sha-256 correcto) -> se acepta.
+        // Destination: the same bundle (sha-256 correct) -> accepted.
         let dst_dir = temp_dir("import_dst");
         let dst = SigningVault::new(&dst_dir).unwrap();
         let report = dst.import_public(&bundle).unwrap();
@@ -706,7 +706,7 @@ mod tests {
         vault.put("b.txt", Zone::Public, b"b", "", "").unwrap();
         vault.put("a.txt", Zone::Public, b"a", "", "").unwrap();
         let first = fs::read(vault.manifest_path()).unwrap();
-        // Mismo contenido, otro orden de escritura -> mismo manifiesto.
+        // Same content, different writing order -> same manifest.
         let dir2 = temp_dir("manifest2");
         let vault2 = SigningVault::new(&dir2).unwrap();
         vault2.put("a.txt", Zone::Public, b"a", "", "").unwrap();
@@ -739,7 +739,7 @@ mod tests {
             "el manifiesto debe ser determinista (mismo contenido y mismo orden)"
         );
 
-        // Re-put del mismo nombre -> una sola entrada (idempotente).
+        // Re-put of the same name -> a single entry (idempotent).
         vault.put("a.txt", Zone::Public, b"a2", "", "").unwrap();
         let entries = vault.list(None).unwrap();
         let count = entries.iter().filter(|e| e.name == "a.txt").count();

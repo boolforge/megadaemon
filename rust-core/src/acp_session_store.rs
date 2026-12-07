@@ -2290,7 +2290,7 @@ mod tests {
     #[test]
     fn el_bosque_se_guarda_y_vuelve_igual() {
         // MEASURED (3 + 10 pattern): the forest lives in the measured table
-        // `message_nodes` y al reabrir la base vuelve **igual** (la
+        // `message_nodes` and when you reopen the database it returns **the same** (the
         // topology, the history of each node and the live head).
         let store = store("bosque");
         let b = bosque_con_rama("ses-bosque");

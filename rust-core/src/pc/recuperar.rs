@@ -8,13 +8,13 @@
 //! live tunnel, published channel, LAN beacon) **without restarting the mobile** and without
 //! tocar el binario salvo que se le pase `--install`.
 //!
-//! `phone-recover-from-pc.sh` se ejecuta **en el PC** y hace lo mismo por
+//! `phone-recover-from-pc.sh` runs **on the PC** and does the same for
 //! ADB: detect the mobile, upload the DuckDNS installer and token, run the
 //! installer as root and **verify from PC** (A record by DoH,
-//! `/health` por el dominio y el túnel rápido).
+//! `/health` for the domain and the fast tunnel).
 //!
 //! Here the two have been **joined** into a single native path: the PC leads to the
-//! móvil por ADB (cliente nativo, sin el binario `adb`) y verifica por red
+//! mobile by ADB (native client, without the `adb` binary) and verify by network
 //! (native HTTP client, with double testing).
 //!
 //! Modos
@@ -22,7 +22,7 @@
 //! * [`Modo::Recuperar`] — la recuperación completa (el guion por defecto).
 //! * [`Modo::Diagnostico`] — sólo informa: **no toca nada**.
 //! * [`Modo::SoloDaemon`] — el "modo rápido" del guion: relanza **sólo** el
-//!   daemon (sin tocar `cloudflared` ⇒ el hostname del túnel NO cambia, que es
+//! daemon (without touching `cloudflared` ⇒ the tunnel hostname does NOT change, which is
 //! which makes the fleet URL still valid).
 //!
 //! Fidelity (bugs in the script that are corrected and documented here)
@@ -34,7 +34,7 @@
 //!    siempre existe.
 //! 2. `phone-recover-from-pc.sh` usaba `pgrep -f` para saber si el daemon
 //!    vivía: MEASURED (2026-11-27) `pgrep -f` no es de fiar en `toybox` (el
-//!    guardian duplicaba el stack).  Aquí se usa `pidof`/`ps` por PID, que es
+//! guardian doubled the stack).  Here we use `pidof`/`ps` for PID, which is
 //!    lo que no confunde.
 //! 3. El guion leía la RAM libre con `awk` sobre `/proc/meminfo` dentro de un
 //!    `sh -s` por ADB; aquí se lee con el mismo criterio pero **con el código
@@ -66,7 +66,7 @@ pub enum Modo {
 pub enum Fuente {
     /// A file from the PC.
     Local(PathBuf),
-    /// Una ruta dentro del repo (`deploy/99-megadaemon.sh`): se descarga.
+    /// A path within the repo (`deploy/99-megadaemon.sh`): is downloaded.
     Repo(String),
 }
 
@@ -87,9 +87,9 @@ pub struct Opciones {
     pub keeper: Option<Fuente>,
     /// Ficheros de `service.d` a desplegar (origen → nombre en `service.d`).
     pub servicio_d: Vec<(Fuente, String)>,
-    /// Watchdog del túnel a desplegar en el `PREFIX`.
+    /// Watchdog of the tunnel to be deployed in the `PREFIX`.
     pub watchdog: Option<Fuente>,
-    /// Binario a instalar en el móvil (`--install`).
+    /// Binary to install on the mobile (`--install`).
     pub instalar_binario: Option<PathBuf>,
     /// URL of the tunnel with which it is verified (if not, it is read from the mobile).
     pub tunel: Option<String>,
@@ -144,7 +144,7 @@ pub struct EstadoMovil {
     pub rss_daemon_kb: u64,
     /// Ruta del `channel.json` (si existe).
     pub channel_json: Option<String>,
-    /// URL rápida del canal (el `quick`).
+    /// Quick channel URL (the `quick`).
     pub quick: Option<String>,
     /// Ruta del `tunnel.url`.
     pub tunnel_url: Option<String>,
@@ -251,7 +251,7 @@ pub fn leer_estado(movil: &mut dyn Movil) -> EstadoMovil {
     st
 }
 
-/// Extrae el `quick` (la URL del túnel rápido) de un `channel.json`.
+/// Extracts the `quick` (the quick tunnel URL) from a `channel.json`.
 pub fn extraer_quick(channel_json: &str) -> Option<String> {
     let v: serde_json::Value = serde_json::from_str(channel_json).ok()?;
     let q = v.get("quick")?.as_str()?.to_string();
@@ -262,10 +262,10 @@ pub fn extraer_quick(channel_json: &str) -> Option<String> {
     }
 }
 
-/// Extrae la URL de un `channel.json` que viene como `{"quick":"https://..."}`.
+/// Extracts the URL from a `channel.json` that comes as `{"quick":"https://..."}`.
 pub fn extraer_url_quick(canal: &str) -> Option<String> {
     let q = extraer_quick(canal)?;
-    // A veces el `quick` viene como `quick: https://...` (el guion lo parseaba
+    // Sometimes the `quick` comes as `quick: https://...` (the script parsed it
     // con `sed`); se admiten las dos formas.
     let limpio = if let Some(rest) = q.split_once(':').map(|(_, r)| r) {
         if rest.contains("://") {
@@ -328,16 +328,16 @@ pub fn subir_bytes(movil: &mut dyn Movil, remoto: &str, datos: &[u8]) -> Resulta
     Ok(n)
 }
 
-/// ¿Está el daemon sano? (proceso + `/health` que conteste).
+/// Is the daemon healthy? (process + `/health` that answers).
 ///
-/// El guion `phone-recover.sh` sondaba los puertos 9090, 3030, 8090 y 3000 y
+/// The `phone-recover.sh` script probed ports 9090, 3030, 8090 and 3000 and
 /// I considered the daemon healthy with a 200 **or a 401/403** (the daemon behind
 /// credential is still a live daemon).
 pub fn daemon_sano(movil: &mut dyn Movil, puertos: &[u16]) -> Option<u16> {
     for p in puertos {
         // MEASURED (2026-12-01): the ROOT of the port was probed; the daemon
-        // sirve el estado en `/health` (como hace el shell: `probe_path
-        // "$port" /health`) ⇒ la raíz puede contestar 404 y el daemon se
+        // serves the status in `/health` (as the shell does: `probe_path
+        // "$port" /health`) ⇒ the root can reply 404 and the daemon will
         // daba por MUERTO.
         let code = movil.http_code(&format!("http://127.0.0.1:{p}/health"));
         if matches!(code, 200 | 401 | 403) {
@@ -359,9 +359,9 @@ pub fn tunel_vivo(movil: &mut dyn Movil, url: &str) -> bool {
 }
 
 /// Asegura el `megadaemon.env`: declara `MEGADAEMON_STATE_DIR` y
-/// `MEGADAEMON_LISTEN` **sin tocar los secretos que ya estén**.
+/// `MEGADAEMON_LISTEN` **without touching existing secrets**.
 ///
-/// El guion lo hacía con `grep` + `>>`; aquí se lee el fichero entero, se
+/// The script did it with `grep` + `>>`; here the entire file is read,
 /// comprueba y se reescribe **atómicamente** ( [`crate::util_fs::write_atomic`] ).
 pub fn asegurar_env(movil: &mut dyn Movil) -> Resultado<bool> {
     let actual = movil.leer(ENV_MOVIL).unwrap_or_default();
@@ -395,7 +395,7 @@ pub fn asegurar_env(movil: &mut dyn Movil) -> Resultado<bool> {
     Ok(true)
 }
 
-/// Fija el tope de RSS del daemon en el `megadaemon.env` del móvil.
+/// Set the daemon's RSS cap to the mobile's `megadaemon.env`.
 ///
 /// Devuelve el tope aplicado.
 pub fn fijar_tope_rss(movil: &mut dyn Movil, tope_kb: u64) -> Resultado<u64> {
@@ -451,7 +451,7 @@ pub fn resolver_a_doh(web: &mut dyn Web, dominio: &str) -> Option<String> {
     None
 }
 
-/// La IP pública del PC (`api.ipify.org`).
+/// The public IP of the PC (`api.ipify.org`).
 pub fn ip_publica(web: &mut dyn Web) -> Option<String> {
     let r = web.get("https://api.ipify.org", &[]).ok()?;
     if !r.ok() {
@@ -465,7 +465,7 @@ pub fn ip_publica(web: &mut dyn Web) -> Option<String> {
     }
 }
 
-/// La URL canónica del canal (`https://<ddns>/channel.json`).
+/// The canonical URL of the channel (`https://<ddns>/channel.json`).
 pub fn url_canonica(ddns: &str) -> String {
     format!("https://{ddns}.duckdns.org/channel.json")
 }
@@ -918,9 +918,9 @@ mod tests {
 
     #[test]
     fn el_tope_de_rss_es_un_octavo_acotado() {
-        // 8 GB libres => 1 GB, pero el tope es 512000 kB.
+        // 8 GB free => 1 GB, but the limit is 512000 kB.
         assert_eq!(tope_rss(8_000_000), RSS_MAX_KB);
-        // 1 GB libre => 128000 kB, pero el mínimo es 204800.
+        // 1 GB free => 128000 kB, but the minimum is 204800.
         assert_eq!(tope_rss(1_000_000), RSS_MIN_KB);
         // 4 GB libres (4 GiB = 4.194.304 kB) => 512000 kB (justo el máximo).
         assert_eq!(tope_rss(4_194_304), RSS_MAX_KB);

@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 import sys
 
-# (regex sobre el nombre legible, peso) - el peso ordena por interes
+# (regex on readable name, weight) - weight sorts by interest
 REGLAS = [
     (r"sandbox", 100),
     (r"approval|permission", 95),
@@ -40,7 +40,7 @@ MIN_BYTES = 16
 MAX_FUNCS = int(sys.argv[3]) if len(sys.argv) > 3 else 400
 # Tope de tamano: MEASURED 2026-11-27, el decompilador de Ghidra tarda ~1 min en
 # una funcion de 30 KB (Rust genera funciones enormes) => para una tanda util
-# se acota el cuerpo. Las funciones grandes se pueden pedir aparte.
+# the body is limited. Large functions can be ordered separately.
 MAX_BYTES = int(sys.argv[4]) if len(sys.argv) > 4 else 4096
 
 

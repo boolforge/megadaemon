@@ -31,9 +31,9 @@ pub struct ContainerReport{
  ///
  /// The actual value is **0x4d0f0b0**.  The estimate by sections (the smallest
  /// direccion ".text*") daba 0x4d06cb8 = `.text.hot`, una seccion de TAMANO
- /// 0 => **error de 0x83F8 bytes en todas las direcciones**.
+ /// 0 => **0x83F8 byte error in all addresses**.
  ///
- /// `text_base_source` dice de donde sale el valor; si dice "estimated" no
+ /// `text_base_source` tells where the value comes from; If it says "estimated" no
  /// It is verified and should not be trusted.
  pub text_base_hint:Option<String>,
  /// De donde sale `text_base_hint` (ver `crate::moduledata`).
@@ -46,7 +46,7 @@ pub struct ContainerReport{
 /// MEASURED 2026-11-23 in the actual Antigravity binary: this estimate is
 /// **INCORRECTA** (da 0x4d06cb8 en vez de 0x4d0f0b0) porque `.text.hot` es
 /// una seccion de TAMANO 0 que va antes que `.text`.  Se conserva SOLO como
-/// respaldo cuando el binario no tiene `.go.module`; el valor bueno sale de
+/// fallback when binary does not have `.go.module`; good value comes from
 /// `crate::moduledata::read_moduledata`.
 ///
 /// NOTICE: two implementations that share this CON heuristic agree

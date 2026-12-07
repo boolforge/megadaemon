@@ -1,6 +1,6 @@
 //! MegaDaemon v13.4 — Extracting one-time codes (OTP) from your own mailbox.
 //!
-//! Lee el **buzón del propio usuario** (vía `telecom::ContentTelecom`) y saca
+//! Reads **user's own mailbox** (via `telecom::ContentTelecom`) and outputs
 //! single-use codes for your own accounts (2FA, verification by
 //! SMS, order codes). None of this touches other people's accounts: it is a reading of the
 //! buzón propio.
@@ -10,7 +10,7 @@
 //! * Números de **4 a 8 dígitos**, con o sin separador (`123456`, `123 456`,
 //!   `483-921`).
 //! * Con **palabra clave** cerca: "código", "code", "verification", "OTP",
-//!   "2FA"… (la lista completa está en [`KEYWORDS`]).
+//! "2FA"... (the full list is in [`KEYWORDS`]).
 //!
 //! ## Lo que NO se extrae (falsos positivos)
 //!
@@ -23,9 +23,9 @@
 //!
 //! ## Confianza explicable
 //!
-//! Cada candidato lleva **por qué** se ha extraído (`reason`): qué palabra
+//! Each candidate has **why** it has been extracted (`reason`): what word
 //! key has been found, how many characters and on which side. Trust is
-//! un número en `0..=1`, pero **el motivo es la parte importante**: no es una
+//! a number in `0..=1`, but **the reason is the important part**: it is not a
 //! caja negra.
 //!
 //! ## Normalización sin dependencias

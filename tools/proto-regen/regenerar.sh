@@ -11,13 +11,13 @@
 # SALIDAS (todas medidas, ninguna inventada):
 #   <out>/descriptor_set.pb        FileDescriptorSet con los 557 descriptores
 #   <out>/manifiesto.tsv           descriptor -> vaddr, bytes, sha256, cuentas
-#   <out>/duplicados.tsv           el mismo .proto con otra variante
+# <out>/duplicados.tsv the same .proto with another variant
 #   <out>/descartados.tsv         candidatos que no pasaron el filtro
 #   <out>/protos/                  los .proto reconstruidos
 #   <out>/informe_validacion.json  protoc OK + fidelidad vs. el original
 #   <out>/go/                      el Go regenerado con protoc-gen-go
 #   <out>/informe_go.json          validacion lexica del Go
-#   <out>/resumen.json             todas las cifras
+# <out>/summary.json all figures
 set -uo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -27,7 +27,7 @@ BIN="${1:-/workspace/agy-re/liblanguage_server.so}"
 OUT="${2:-/tmp/proto-regen}"
 
 # --- interprete Python ----------------------------------------------------
-# El venv del sandbox trae `protobuf` y `grpcio-tools` (con `protoc`).
+# The sandbox venv brings `protobuf` and `grpcio-tools` (with `protoc`).
 # The system's Python is PEP 668: nothing is installed there.
 PY="${PY:-}"
 if [ -z "$PY" ]; then

@@ -93,7 +93,7 @@ pub enum Poste {
     Ninguno,
     /// The frame has to be alive when the response arrives.
     Frame(String),
-    /// El `objectId` devuelto pasa a ser utilizable en esta sesion.
+    /// The returned `objectId` becomes usable in this session.
     Resolver(String),
     /// You have to check the frame where the user clicked.
     Impacto,

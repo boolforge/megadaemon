@@ -4,7 +4,7 @@
 //!
 //! Today the swarm's stable channel depends on the **home PC** being
 //! on: if it is not, the mobile is blind (the canonical
-//! `mdtmfnc.duckdns.org` lo publica ese PC).  Este módulo da la pieza que
+//! `mdtmfnc.duckdns.org` is published by that PC).  This module gives the piece that
 //! missing: a **discovery + identity + matching protocol** that
 //! works on LAN, without internet and without third parties, with encryption and with a
 //! frontera de seguridad explícita (el PIN).
@@ -24,7 +24,7 @@
 //! # Descubrimiento
 //!
 //! * **UDP broadcast** to port **1716** (the official one for KDE Connect) with
-//!   un paquete `kdeconnect.identity`, y al puerto **1776** (el del enjambre
+//! a `kdeconnect.identity` package, and to port **1776** (the one of the swarm
 //!   MegaDaemon) con un paquete `kdeconnect.discovery` de cuerpo idéntico.
 //!   Los dos cuerpos llevan `deviceId`, `deviceName`, `deviceType`,
 //!   `protocolVersion`, `incomingCapabilities`, `outgoingCapabilities`,
@@ -56,7 +56,7 @@
 //! igual que en KDE Connect (`protocol.md`, sección "Device Connection").
 //!
 //! Each node presents its own **self-signed certificate** (CN =
-//! `deviceId`, clave Ed25519) y la confianza se hace por **pinning**: al
+//! `deviceId`, key Ed25519) and trust is done by **pinning**:
 //! pair, each side stores the SHA-256 fingerprint of the certificate of the
 //! another and from there it demands that it be **exactly** the same.  It is the
 //! modelo de SSH (`known_hosts`), no el de una CA.
@@ -127,10 +127,10 @@ pub const PAIR_REQUEST_TTL_S: u64 = 1_800;
 /// Life of a **pending** sandwich request in the warehouse.
 pub const PENDING_PAIR_TTL_S: u64 = 300;
 
-/// Tamaño máximo del cuerpo de un `md.request`.
+/// Maximum body size of a `md.request`.
 pub const MD_REQUEST_MAX_BODY: usize = 1024 * 1024;
 
-/// Tamaño máximo de la respuesta de un `md.request` que vuelve por el cable.
+/// Maximum response size of a `md.request` returning over the wire.
 pub const MD_RESPONSE_MAX_BODY: usize = 256 * 1024;
 
 /// Name of the application that is advertised in discovery.
@@ -140,7 +140,7 @@ pub const APP_NAME: &str = "MegaDaemon KDE Connect";
 pub mod ptype {
     /// Identidad (oficial).  En UDP = descubrimiento; en TCP = conexión.
     pub const IDENTITY: &str = "kdeconnect.identity";
-    /// Descubrimiento del enjambre (alias de `identity` con otro tipo).
+    /// Swarm discovery (aliasing `identity` with another type).
     pub const DISCOVERY: &str = "kdeconnect.discovery";
     /// Empareado (oficial, extendido con `pin`).
     pub const PAIR: &str = "kdeconnect.pair";
@@ -148,7 +148,7 @@ pub mod ptype {
     pub const PING: &str = "kdeconnect.ping";
     /// Pong (respuesta al ping).
     pub const PONG: &str = "kdeconnect.pong";
-    /// Eco (el plugin `mock.echo` del oficial).
+    /// Echo (the official `mock.echo` plugin).
     pub const ECHO: &str = "kdeconnect.mock.echo";
     /// Own request: "forward this to your local daemon."
     pub const MD_REQUEST: &str = "md.request";
@@ -160,7 +160,7 @@ pub mod ptype {
 // Aleatoriedad
 // ═══════════════════════════════════════════════════════════════════════════
 
-/// Bytes aleatorios criptográficos (usa `ring`, que ya está en el árbol).
+/// Cryptographic random bytes (uses `ring`, which is already in the tree).
 pub fn random_bytes(n: usize) -> Vec<u8> {
     use ring::rand::SecureRandom;
     let mut out = vec![0u8; n];
@@ -260,7 +260,7 @@ impl Packet {
         }
     }
 
-    /// Serializa a JSON (el `body` siempre es un objeto).
+    /// Serializes to JSON (the `body` is always an object).
     pub fn to_json(&self) -> Value {
         let body = if self.body.is_object() {
             self.body.clone()
@@ -277,7 +277,7 @@ impl Packet {
 
     /// Parse a package from JSON.
     ///
-    /// El `id` puede ser string (el nuestro) o número (el oficial lo manda
+    /// The `id` can be a string (ours) or number (the officer sends it
     /// como timestamp en ms): se normaliza a string.
     pub fn from_json(v: &Value) -> Option<Packet> {
         let ptype = v.get("type").and_then(|t| t.as_str())?.to_string();
@@ -307,17 +307,17 @@ impl Packet {
         Packet::from_json(&v)
     }
 
-    /// Campo del cuerpo como `&str`.
+    /// Body field as `&str`.
     pub fn str_field(&self, key: &str) -> Option<&str> {
         self.body.get(key).and_then(|v| v.as_str())
     }
 
-    /// Campo del cuerpo como `u64`.
+    /// Body field as `u64`.
     pub fn u64_field(&self, key: &str) -> Option<u64> {
         self.body.get(key).and_then(|v| v.as_u64())
     }
 
-    /// Campo del cuerpo como `bool`.
+    /// Body field as `bool`.
     pub fn bool_field(&self, key: &str) -> Option<bool> {
         self.body.get(key).and_then(|v| v.as_bool())
     }
@@ -566,7 +566,7 @@ pub fn default_capabilities() -> Vec<String> {
 }
 
 impl Identity {
-    /// ¿Es válido un `deviceId` según el patrón del oficial?
+    /// Is a `deviceId` valid according to the official's pattern?
     pub fn is_valid_device_id(id: &str) -> bool {
         let n = id.chars().count();
         (32..=38).contains(&n)
@@ -685,7 +685,7 @@ impl Identity {
     }
 }
 
-/// Identidad **persistente** de este nodo (vive en el `state_dir`).
+/// **Persistent** identity of this node (lives in the `state_dir`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DeviceIdentity {
     /// Node ID (never changes).
@@ -882,7 +882,7 @@ pub struct PairPolicy {
     /// PIN esperado (si se conoce; si es `None` y `require_pin`, el PIN
     /// It has to come in the request and it is enough for the user to confirm).
     pub expected_pin: Option<String>,
-    /// ¿Se exige confirmación explícita del usuario?  **Siempre `true`**.
+    /// Is explicit user confirmation required?  **Always `true`**.
     pub require_user_confirmation: bool,
 }
 
@@ -1083,12 +1083,12 @@ impl PeerStore {
 // Daemon local (destino del `md.request`)
 // ═══════════════════════════════════════════════════════════════════════════
 
-/// Configuración del daemon local al que se reenvían las peticiones `md.request`.
+/// Configuration of the local daemon to which `md.request` requests are forwarded.
 #[derive(Debug, Clone)]
 pub struct LocalDaemon {
     /// Base URL local (por defecto `http://127.0.0.1:9090`).
     pub base_url: String,
-    /// API key local (se lee del `state_dir`; **nunca** sale del nodo).
+    /// Local API key (read from `state_dir`; **never** leaves the node).
     pub api_key: Option<String>,
     /// Timeout de la petición local.
     pub timeout: Duration,
@@ -1105,7 +1105,7 @@ impl Default for LocalDaemon {
 }
 
 impl LocalDaemon {
-    /// Construye el descriptor leyendo la API key del `state_dir`.
+    /// Build the descriptor by reading the API key from `state_dir`.
     pub fn from_state_dir(state_dir: &str) -> LocalDaemon {
         let mut d = LocalDaemon::default();
         // The API key stays on the node: it is only used to call the
@@ -1121,7 +1121,7 @@ impl LocalDaemon {
 
     /// Forwards an HTTP request to the local daemon and returns the response.
     ///
-    /// `path` debe ser una ruta **relativa** (empieza por `/`): el host es
+    /// `path` must be a **relative** path (starts with `/`): the host is
     /// always that of the local daemon, so a peer cannot do SSRF.
     pub fn forward(
         &self,
@@ -1194,7 +1194,7 @@ impl LocalDaemon {
 
 /// Adds authentication and channel headers to a request.
 ///
-/// Genérico a propósito: `ureq` tiene dos tipos de `RequestBuilder`
+/// Generic on purpose: `ureq` has two types of `RequestBuilder`
 /// (con cuerpo y sin cuerpo) y los dos implementan `header`.
 fn with_headers<B>(
     mut req: ureq::RequestBuilder<B>,
@@ -1317,7 +1317,7 @@ pub fn handle_control(packet: &Packet, ctx: &ControlContext<'_>) -> Option<Packe
 // TLS
 // ═══════════════════════════════════════════════════════════════════════════
 
-/// Material TLS del nodo (certificado + clave), persistido en el `state_dir`.
+/// TLS material from the node (certificate + key), persisted in the `state_dir`.
 #[derive(Clone)]
 pub struct TlsMaterial {
     /// Certificado DER.
@@ -1576,7 +1576,7 @@ impl rustls::server::danger::ClientCertVerifier for AcceptAnyClientCert {
     }
 }
 
-/// Flujo TLS (cliente o servidor) sobre un `TcpStream`.
+/// TLS flow (client or server) over a `TcpStream`.
 enum Secure {
     /// We are the TLS client (we accept TCP connection).
     Client(rustls::StreamOwned<rustls::ClientConnection, TcpStream>),
@@ -1584,7 +1584,7 @@ enum Secure {
     Server(rustls::StreamOwned<rustls::ServerConnection, TcpStream>),
 }
 
-/// Termina el handshake TLS sobre el `TcpStream` (que todavía está fuera del
+/// Terminate the TLS handshake on the `TcpStream` (which is still outside the
 /// `StreamOwned`).
 ///
 /// The socket has a read timeout: if the peer does not respond, the error is
@@ -1642,7 +1642,7 @@ impl Secure {
 /// Setting up a session.
 #[derive(Debug, Clone)]
 pub struct SessionConfig {
-    /// Framing preferido (si es `None`, se usa el que indique el peer).
+    /// Preferred framing (if `None`, the one indicated by the peer is used).
     pub framing: Option<Framing>,
     /// Timeout de las operaciones de red.
     pub timeout: Duration,
@@ -1850,7 +1850,7 @@ impl Session {
         Packet::from_slice(&raw).ok_or_else(|| "el peer mandó un paquete inválido".to_string())
     }
 
-    /// Hace un `ping` y devuelve el RTT (mide sólo el ida y vuelta del ping).
+    /// It does a `ping` and returns the RTT (measures only the round trip of the ping).
     pub fn ping(&mut self) -> Result<Duration, String> {
         let t0 = std::time::Instant::now();
         self.send(&Packet::new(ptype::PING, json!({ "message": "ping" })))?;
@@ -1866,7 +1866,7 @@ impl Session {
 
     /// Send the peer a **pairing request** with PIN.
     ///
-    /// El par la responde con `kdeconnect.pair` (accepted / denied).  El
+    /// The peer responds with `kdeconnect.pair` (accepted / denied).  He
     /// PIN is the one that the user has to verify on the other screen.
     pub fn request_pairing(&mut self, pin: &str) -> Result<(), String> {
         let req = PairRequest {
@@ -1944,7 +1944,7 @@ impl Session {
 
     /// Envía un `md.request` y espera su `md.response`.
     ///
-    /// Devuelve `Err` si el peer no responde (p. ej. porque no está
+    /// Returns `Err` if the peer is not responding (e.g. because it is not
     /// emparejado y descarta la petición).
     pub fn request(
         &mut self,
@@ -2029,7 +2029,7 @@ fn read_packet(secure: &mut Secure, decoder: &mut FrameDecoder) -> Result<Vec<u8
     }
 }
 
-/// Lee una línea terminada en `\n` (byte a byte, como hace el oficial).
+/// Reads a line ending in `\n` (byte by byte, like the official one does).
 ///
 /// Byte by byte on purpose: it is the only way to not leave bytes in a buffer
 /// intermediate, because right after the same socket goes to TLS.
@@ -2077,7 +2077,7 @@ pub struct DiscoveredPeer {
 /// Type of packet sent on each discovery port.
 ///
 /// En 1716 (oficial) va `kdeconnect.identity`; en 1776 (enjambre) va
-/// `kdeconnect.discovery`.  El cuerpo es idéntico en los dos casos.
+/// `kdeconnect.discovery`.  The body is identical in both cases.
 pub fn discovery_type_for_port(port: u16) -> &'static str {
     if port == UDP_PORT_OFFICIAL {
         ptype::IDENTITY
@@ -2636,7 +2636,7 @@ mod tests {
         // b) the session timeout was 5 s, too fair with the CI loaded
         //      (handshake TLS + ping) ⇒ `expect("ping")` reventaba.
         // Now the directory is unique per execution and the timeout is long
-        // (el RTT medido sigue teniendo que ser < 5 s).
+        // (the measured RTT still needs to be < 5 s).
         let unico = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_nanos())
@@ -2683,7 +2683,7 @@ mod tests {
             framing: Some(Framing::LengthPrefixed),
             // MEASURED (2026-11-26, CI): 5s was too fair with the CI
             // charged (the test sometimes failed).  The measured RTT follows
-            // teniendo que ser < 5 s (eso lo comprueba el assert de abajo).
+            // having to be < 5 s (this is checked by the assert below).
             timeout: Duration::from_secs(20),
         };
 
@@ -2701,7 +2701,7 @@ mod tests {
             assert_eq!(sess.framing, Framing::LengthPrefixed);
             // Contesta al ping y al md.request.
             loop {
-                // Cuando B cierra la sesión, `recv` falla y el hilo sale.
+                // When B logs out, `recv` fails and the thread exits.
                 let Ok(p) = sess.recv() else { break };
                 match p.ptype.as_str() {
                     ptype::PING => {

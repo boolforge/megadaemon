@@ -35,14 +35,14 @@ use std::path::{Path, PathBuf};
 pub const RUTA_SERVICE_D: &str = "/data/adb/service.d/99-megadaemon.sh";
 
 /// The watchdog, in shell. **Single source**: the actual repo file
-/// `deploy/99-megadaemon.sh` se incrusta tal cual con `include_str!`.
+/// `deploy/99-megadaemon.sh` is embedded as is with `include_str!`.
 ///
 /// MEASURED (2026-11-23): previously the module had an ONLINE copy of 1.6 KB
 /// which **was not** the supervisor that was already running on the mobile (50 KB, with
 /// auto-rollback, politica de energia, sondeo de `/health` y gestion del
 /// tunnel). Upon startup, the daemon installed its ONLINE copy and **overwrote
 /// el supervisor bueno**, ademas de arrancar el daemon sin `cockpit 9090` y
-/// sin leer `megadaemon.env` (el bug medido el 2026-11-21: el estado y la
+/// without reading `megadaemon.env` (the bug measured on 2026-11-21: status and
 /// key were dispersed and the entire swarm received 403).
 ///
 /// Con `include_str!` es imposible que vuelvan a divergir: lo que instala el
@@ -54,7 +54,7 @@ pub const WATCHDOG_SH: &str = include_str!("../../deploy/99-megadaemon.sh");
 /// MEASURED (2026-11-23, mobile): the supervisor is the only thing that relaunches the
 /// daemon, and if the ALSO supervisor dies the mobile is left without a daemon AND without
 /// supervisor (the tunnel is still alive but responds 502 forever, without
-/// nadie reinstale nada).  Este script, hermano de `service.d`, comprueba
+/// no one reinstall anything).  This script, brother of `service.d`, checks
 /// every 60 seconds that the supervisor is still alive and relaunches it if not.
 pub const KEEPER_SH: &str = include_str!("../../deploy/97-megadaemon-keeper.sh");
 
@@ -189,7 +189,7 @@ pub fn instalar_keeper() -> Value {
         return json!({"ok": false, "motivo": format!("renombrar {}: {e}", ruta.display())});
     }
     // MEASURED (2026-11-23, mobile): the guardian was INSTALLED but not installed
-    // ARRANCABA hasta el siguiente boot (Magisk `service.d` solo corre al
+    // BOOT until the next boot (Magisk `service.d` only runs at
     // arrancar) => entre medias, si el supervisor se caia, NADIE lo
     // relaunched: the mobile was left without a daemon and without a supervisor.
     // Now, when you install it, it starts NOW (detached from the daemon).
@@ -204,7 +204,7 @@ pub fn instalar_keeper() -> Value {
 
 /// Starts the supervisor's guardian if it is not running.
 ///
-/// Se hace con `setsid nohup` para que sobreviva a la salida del daemon.
+/// It is done with `setsid nohup` so that it survives the daemon's exit.
 fn arrancar_keeper() -> bool {
     // MEASURED (2026-11-23): The keeper pattern on the command line.
     if ya_corre_keeper() {

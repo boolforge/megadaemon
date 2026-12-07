@@ -21,16 +21,16 @@
 //! DESTINO: `crates/gates/src/plan_gate.rs` (pieza nueva propia; este modulo
 // ! DOES NOT edit any shared module).
 //!
-//! ADAPTACIONES: el upstream usa `tokio` (canales `oneshot`), `axum`,
+//! ADAPTATIONS: upstream uses `tokio` (`oneshot` channels), `axum`,
 //! `serde_json` y `chrono`. Aqui la pieza se trasplanta **sin dependencias**
-//! (el crate `megadaemon-gates` no tiene ninguna a proposito): las
+//! (the `megadaemon-gates` crate does not have any on purpose): the
 // ! decisions are represented with their own types, the body of the response is
 // ! builds by hand and timestamps are milliseconds from epoch. The
 // ! asynchronous part (wait for human) stays with the caller; here lives the
 // ! part that decides: **what is answered, what is retained and when is released**.
 //!
 // ! DAEMON CONVENTIONS: names and documentation in Spanish, without
-//! `panic!` en la biblioteca y test propio en el fichero.
+//! `panic!` in the library and own test in the file.
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -134,9 +134,9 @@ pub fn hold_efectivo(segundos_configurados: u64) -> u64 {
     }
 }
 
-/// Decide si un `Origin` viene del propio daemon.
+/// Decides if an `Origin` comes from the daemon itself.
 ///
-/// `None` (el cliente no manda `Origin`) se acepta: el hook del cliente no
+/// `None` (the client does not send `Origin`) is accepted: the client hook does not
 // / sends it, but a browser always sends it in a cross POST. A
 /// `Origin` que no sea local se rechaza, para que un formulario de otro
 // / site cannot approve a plan.
@@ -156,7 +156,7 @@ pub fn origen_es_local(origen: Option<&str>) -> bool {
 pub struct TextoPlan {
     // / The text of the plan (empty if it could not be read).
     pub texto: String,
-    /// De donde salio: `tool_input.plan`, la ruta del fichero, o
+    /// Where it came from: `tool_input.plan`, the file path, or
     /// `none`.
     pub origen: String,
 }
@@ -165,7 +165,7 @@ pub struct TextoPlan {
 ///
 /// Primero se mira el campo `plan`; si no hay, se busca un campo cuyo
 /// nombre parezca una ruta (`*path*` o `*file*`) que apunte a un
-/// fichero `.md` legible: las versiones nuevas del cliente mandan el plan
+/// readable `.md` file: new client versions send the plan
 /// in a file, not in the JSON.
 ///
 /// `campos` son los pares (clave, valor) del objeto de entrada, en el orden

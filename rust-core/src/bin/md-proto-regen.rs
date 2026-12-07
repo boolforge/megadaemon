@@ -9,7 +9,7 @@
 //! `PT_LOAD` de sólo lectura buscando los `FileDescriptorProto` que
 //! `protoc-gen-go` guarda como constantes de cadena en `.rodata`.
 //!
-//! Ver `rust-core/src/proto_regen.rs` para el algoritmo y las medidas.
+//! See `rust-core/src/proto_regen.rs` for the algorithm and measurements.
 //!
 //! ⚠️ This binary **has not been compiled** in the sandbox where it was written
 //! (the crate weighs +200 modules and linking it in 3 GB is an OOM). compiles it

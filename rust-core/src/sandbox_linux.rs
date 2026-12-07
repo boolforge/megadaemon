@@ -15,11 +15,11 @@
 //! They are the same object, not two layers. Here that idea is replicated with our
 //! `PolicyDecision`.
 //!
-//! Precedencia de permisos: **deny > ask > allow** (medido en el motor de
+//! Permission precedence: **deny > ask > allow** (measured in the
 //! Cursor 3.32.4: 22 eventos de hook y tres niveles de decisión).
 //!
 //! This module **does not execute anything**: it builds the command and the profile. Who
-//! lo lanza es `tool_policy.rs` (o el `mcp-server`), que ya tiene el
+//! launches it is `tool_policy.rs` (or the `mcp-server`), which already has the
 //! veredicto.
 
 use std::collections::BTreeSet;
@@ -53,7 +53,7 @@ pub enum Montaje {
 pub struct Regla {
     /// `true` = permitido, `false` = prohibido.
     permitido: bool,
-    /// Patrón de ruta (`**`, `*`, `?`). Vacío = la raíz del workspace.
+    /// Route pattern (`**`, `*`, `?`). Empty = the root of the workspace.
     patron: String,
     /// Path to which it applies (workspace root).
     base: PathBuf,
@@ -115,7 +115,7 @@ fn coincide(p: &[char], t: &[char]) -> bool {
             // `**` (doble) atraviesa separadores; `*` no.
             let doble = p.len() > 1 && p[1] == '*';
             let resto_p = if doble {
-                // se come el segundo `*` y, si sigue un `/`, también el `/`
+                // eats the second `*` and, if it follows a `/`, also the `/`
                 let mut i = 2;
                 if i < p.len() && p[i] == '/' {
                     i += 1;
@@ -157,7 +157,7 @@ pub struct Perfil {
     pub escapable: bool,
     /// Binarios extra que se dejan visibles (bwrap, socat, sh, …).
     pub binarios_extra: Vec<PathBuf>,
-    /// Fichero de filtro seccomp (BPF ya compilado). `None` = sin seccomp.
+    /// Seccomp filter file (BPF already compiled). `None` = no seccomp.
     pub filtro_seccomp: Option<PathBuf>,
 }
 
@@ -207,10 +207,10 @@ impl Perfil {
         self
     }
 
-    /// Veredicto de una ruta concreta según las reglas (deny > allow).
+    /// Verdict of a specific route according to the rules (deny > allow).
     ///
     /// The **last** matching rule wins if they are all the same type; if there is
-    /// una prohibición y un permiso, **gana la prohibición** (deny > allow).
+    /// a ban and a permit, **the ban wins** (deny > allow).
     pub fn verdict(&self, ruta: &Path) -> bool {
         // deny > allow: si alguna regla que coincide prohibe, se prohibe.
         let mut hay_permiso = false;
@@ -241,9 +241,9 @@ impl Perfil {
         out
     }
 
-    /// Construye el `argv` de **bubblewrap** (`bwrap`) para este perfil.
+    /// Build the **bubblewrap** (`bwrap`) `argv` for this profile.
     ///
-    /// La forma es la que documenta el agente de Devin: `--die-with-parent`,
+    /// The form is as documented by Devin's agent: `--die-with-parent`,
     /// `--new-session`, `--unshare-*` y los montajes uno a uno. Con
     /// `Red::Ninguna` se añade `--unshare-net`.
     pub fn argv_bwrap(&self, programa: &[String], args: &[String]) -> Vec<String> {
@@ -529,7 +529,7 @@ mod tests {
     fn argv_de_bwrap_lleva_los_montajes_y_el_guion() {
         // MEASURED (2026-11-27): `con_escritura` SUSTITUYE el montaje de
         // reading from the same path (you cannot mount the same path twice
-        // sitio), asi que con "/w" no queda ningun `--ro-bind`.  El test
+        // site), so with "/w" there is no `--ro-bind` left.  The test
         // wants to check that the argv has BOTH mounts: it is written
         // en un path distinto.
         let p = Perfil::minimo(Path::new("/w")).con_escritura(Path::new("/w/salida"));

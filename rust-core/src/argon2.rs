@@ -2,12 +2,12 @@
 //!
 //! Swift Backup derives the key from its backups with **Argon2id** (measured in
 //! `libsba_archive.so`: `SbaNativeCrypto_deriveArgon2id`), así que sin esto
-//! no se puede abrir un `.dat` suyo.
+//! You cannot open a `.dat` of yours.
 //!
 //! **Exact implementation of RFC 9106**, without new crates (crates.io does not
 //! is accessible from the repo build):
 //! * Complete BLAKE2b (IV, parameter block, 12 rounds with σ, flags).
-//! * `H'` (hash de longitud variable) tal y como la define §3.3.
+//! * `H'` (variable length hash) as defined in §3.3.
 //! * `H_0` (§3.2), `m' = 4p·⌊m/4p⌋`, `q = m'/p`, bloques de 1024 B.
 //! * `G(X,Y)` = `R = X⊕Y` → `P` por filas → `P` por columnas → `Z⊕R` (§3.5/3.6).
 //! * Índice: `J_1`/`J_2` de Argon2d, de Argon2i (cadena de bloques) y la
@@ -17,14 +17,14 @@
 //! oficiales es `blake2b` (RFC 7693), `h_prime` (H') y `h0` (el *pre-hashing
 //! digest* from RFC 9106 §5.3) ⇒ **the first block of each lane exits
 //! byte by byte like the RFC** (B[0][0] = 6b2e09f1…).
-//! El **llenado** (`argon2_hash`) todavía **no** reproduce la etiqueta de la
+//! The **fill** (`argon2_hash`) still **doesn't** reproduce the tag of the
 //! RFC ⇒ the deviation is in the reference block calculation
-//! (J1/J2 y el área de referencia) ⇒ **no uses `argon2_hash` todavía**: está
+//! (J1/J2 and the reference area) ⇒ **don't use `argon2_hash` yet**: it is
 //! marcado con `#[ignore]` en sus pruebas y no se registra en `lib.rs`
-//! mientras no cuadre. Se deja el módulo porque el 90 % (BLAKE2b, H', H0) ya
+//! as long as it doesn't fit. The module is left because 90% (BLAKE2b, H', H0) is already
 //! es correcto y reutilizable.
 
-/// Tipo de Argon2 (el valor `y` de la RFC).
+/// Argon2 type (the RFC `y` value).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Argon2Type {
     /// Argon2d (0).
@@ -245,9 +245,9 @@ pub fn h0(
 /// is the passphrase itself in UTF-8 and the associated data is empty, which
 /// is the convention that Swift Backup uses.
 ///
-/// `iterations` son los pases (`t_cost`), `memory_kib` la memoria en KiB
+/// `iterations` are the passes (`t_cost`), `memory_kib` the memory in KiB
 /// (`m_cost`, múltiplo de 8·`parallelism`), `parallelism` los carriles y
-/// `out_len` el tamaño de la clave derivada (16..=128 bytes en Swift).
+/// `out_len` the size of the derived key (16..=128 bytes in Swift).
 pub fn derive_key(
     passphrase: &str,
     salt: &[u8],
@@ -280,7 +280,7 @@ pub fn derive_key(
 
 /// Calcula el hash Argon2 (d/i/id).
 ///
-/// `m_cost` es la memoria en KiB (mínimo 8·p), `t_cost` los pases y
+/// `m_cost` is the memory in KiB (minimum 8 p), `t_cost` is the passes and
 /// `parallelism` los carriles.
 pub fn argon2_hash(
     ty: Argon2Type,
@@ -431,7 +431,7 @@ pub fn argon2_hash_inner(
                     };
                     let mut rel = (pseudo_rand & 0xFFFF_FFFF) as u64;
                     rel = (rel * rel) >> 32;
-                    // `area - 1` envuelve en u32 (como en el C de referencia) y
+                    // `area - 1` wraps in u32 (as in the C reference) and
                     // the final subtraction too (u64 arithmetic).
                     rel = ((area.wrapping_sub(1)) as u64)
                         .wrapping_sub((area as u64).wrapping_mul(rel) >> 32);

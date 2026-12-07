@@ -3,7 +3,7 @@
 //! MEASURED (2026-12-07): `tools/renovar-drive.sh` (429 líneas de shell)
 //! ya está BORRADO: el tool nativo standalone es el crate `crates/drive-oauth`
 //! (binario `md-drive-oauth`), que imprime UNA sola url de autorización (este
-//! módulo sigue con las 5 candidatas, `REDIRECT_CANDIDATAS`).
+//! module continues with the 5 candidates, `REDIRECT_CANDIDATAS`).
 //!
 //! Sustituye a `tools/renovar-drive.sh` (429 líneas de shell): mismo
 //! contract, same text, but in pure Rust and **without a single external binary**
@@ -12,9 +12,9 @@
 //!
 //! POR QUÉ existe (MEASURED 2026-11-30):
 //! * el `refresh_token` de Drive está **REVOCADO** en los dos lados (el del
-//!   móvil y el de `/workspace/md-secrets`): Google responde `invalid_grant`
+//! mobile and `/workspace/md-secrets`): Google responds `invalid_grant`
 //!   ("Token has been expired or revoked.");
-//! * ADB está bloqueado a nivel de `adbd` ⇒ el jefe NO puede empujar un
+//! * ADB is blocked at the `adbd` level ⇒ the boss CANNOT push a
 //! new file to the mobile from outside.  This module renews the token THERE
 //! SAME: the cell phone asks Google for the authorization code, the boss
 //! approves in the browser (with the account he wants) and the new token
@@ -39,7 +39,7 @@
 //!
 //! SECRETOS: el `refresh_token`, el `client_secret` y el token de acceso
 //! They are NEVER printed (only their sha16 footprint), they NEVER go in the line
-//! comandos (quedarían en `/proc/*/cmdline`) y sólo viven en ficheros 0600.
+//! commands (they would remain in `/proc/*/cmdline`) and only live in files 0600.
 //!
 //! Lo que `google_auth::start_device_flow()` (código muerto: nadie lo llama)
 //! ago is **reimplemented here** on purpose: its URL is fixed (not
@@ -67,7 +67,7 @@ pub const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/auth";
 /// Endpoint de listado de ficheros de Drive.
 pub const DRIVE_FILES_URL: &str = "https://www.googleapis.com/drive/v3/files";
 
-/// Candidatas de `redirect_uri` (MEASURED 2026-11-30: son las que el cliente
+/// `redirect_uri` candidates (MEASURED 2026-11-30: are those that the client
 /// This project's OAuth has authorized; Google warns with
 /// `redirect_uri_mismatch` ANTES del login si la que se le pasa no vale).
 pub const REDIRECT_CANDIDATAS: [&str; 5] = [
@@ -85,7 +85,7 @@ pub enum Modo {
     /// only one that works with our WEB client.**
     Pega,
     /// Google automatic flow (device code).  Only with clients of type
-    /// escritorio/TV; con el nuestro responde `invalid_client` y se cae al
+    /// desk/TV; with ours it responds `invalid_client` and crashes
     /// modo `Pega`.
     Dispositivo,
 }
@@ -123,21 +123,21 @@ impl Default for Endpoints {
 /// Renewal options (equivalent to script options).
 #[derive(Debug, Clone)]
 pub struct Opciones {
-    /// `--cred`: dónde está (y queda) la credencial.
+    /// `--cred`: where the credential is (and remains).
     pub cred: Option<PathBuf>,
-    /// `--client-id`: si no, se lee del propio fichero de credenciales.
+    /// `--client-id`: if not, it is read from the credentials file itself.
     pub client_id: Option<String>,
-    /// `--client-secret`: si no, se lee del propio fichero de credenciales.
+    /// `--client-secret`: if not, it is read from the credentials file itself.
     ///
     /// MEASURED (2026-11-30): the secret is **not** passed over the line
-    /// comandos en la versión nativa (quedaría en `/proc/*/cmdline`); se lee
+    /// commands in the native version (it would be in `/proc/*/cmdline`); it is read
     /// del fichero 0600 de credenciales o de `--client-secret-fichero=`.
     pub client_secret: Option<String>,
     /// `--scope`.
     pub scope: String,
     /// `--modo`.
     pub modo: Modo,
-    /// `--redirect-uri`: la que el jefe indique (se prueba la primera).
+    /// `--redirect-uri`: the one indicated by the boss (the first one is tried).
     pub redirect_uri: Option<String>,
     /// State dir of the daemon (where the default credential comes from).
     pub state_dir: Option<String>,
@@ -176,9 +176,9 @@ impl Default for Opciones {
 pub enum Motivo {
     /// There is no credential on any of the canonical sites.
     CredencialAusente,
-    /// La credencial indicada con `--cred` no existe.
+    /// The credential indicated with `--cred` does not exist.
     CredencialInexistente,
-    /// La credencial no trae `client_id` y no se pasó por `--client-id`.
+    /// The credential does not have `client_id` and was not passed through `--client-id`.
     SinClientId,
     /// The credential is not valid JSON.
     CredencialInvalida,
@@ -192,7 +192,7 @@ pub enum Motivo {
     OAuth,
     /// El `refresh_token` nuevo no sirve.
     TokenInvalido,
-    /// El `redirect_uri` no está autorizado en el cliente OAuth.
+    /// The `redirect_uri` is not authorized in the OAuth client.
     RedirMismatch,
     /// Error de sistema de ficheros.
     Io,
@@ -1068,7 +1068,7 @@ fn flujo_pega(
 // Verificar, escribir y comprobar
 // ===========================================================================
 
-/// Comprueba el `refresh_token` **nuevo** antes de tocar el fichero.
+/// Check the **new** `refresh_token` before touching the file.
 ///
 /// MEASURED (2026-11-30): If written first and checked later, a
 /// `refresh_token` MUERTO deja el móvil peor que antes (el fichero bueno, con
@@ -1127,7 +1127,7 @@ fn verificar_refresh(
 
 /// Write the new credential (0600, atomically).
 ///
-/// REUTILIZACIÓN: `util_fs::write_atomic` es la **única** forma canónica de
+/// REUSE: `util_fs::write_atomic` is the **only** canonical way to
 /// escribir estado en este repo (temporal + `fsync` + `rename` + modo): si
 /// the process is cut in half, the old file (with the dead token)
 /// sigue intacto.
@@ -1591,7 +1591,7 @@ fn parse_args(
 /// Opciones de la aceptación F1.
 #[derive(Debug, Clone)]
 pub struct AceptacionOpciones {
-    /// Fichero de origen (si es `None`, se busca el más grande).
+    /// Source file (if `None`, the largest is searched).
     pub fuente: Option<PathBuf>,
     /// Carpeta de destino en Drive (id).  Vacía = "Mi Drive".
     pub carpeta: String,
@@ -1645,14 +1645,14 @@ pub trait DriveF1 {
         carpeta: &str,
         chunk: u64,
     ) -> Result<(String, u64), String>;
-    /// Descarga el fichero a `dest` y devuelve (bytes, sha256).
+    /// Download the file to `dest` and return (bytes, sha256).
     fn bajar(&self, id: &str, dest: &Path) -> Result<(u64, String), String>;
 }
 
 /// The actual backend: the repo's **native** Drive client.
 ///
 /// REUTILIZACIÓN: `drive_native::upload_file` (subida resumible en trozos,
-/// nunca el fichero entero en memoria), `drive_native::download_file`
+/// never the entire file in memory), `drive_native::download_file`
 /// (descarga atómica a `<dest>.part` + `rename`) y `drive_native::sha256_file`
 /// (hash en streaming).
 pub struct DriveNativo {
@@ -1836,15 +1836,15 @@ pub fn fichero_grande(dir: &Path, minimo: u64) -> Option<(u64, PathBuf)> {
 // ===========================================================================
 //
 // MEASURED (2026-11-30): el `refresh_token` de Drive está REVOCADO en los dos
-// lados (el del móvil y el de `/workspace/md-secrets`); Google responde
+// sides (the mobile one and the `/workspace/md-secrets` one); Google responds
 // `invalid_grant` ("Token has been expired or revoked.").  Un "arreglo" a lo
 // raw leaves the mobile WORSE than before (half-finished file, mode 644, JSON
 // corrupt).  This function:
 //
 // 1. TEST the credential (without touching anything);
-//   2. si el `refresh_token` sirve -> deja el fichero como debe estar (JSON
+// 2. if the `refresh_token` works -> leave the file as it should be (JSON
 // valid, 0600, atomic write) and says "READY";
-//   3. si Google dice `invalid_grant` -> NO toca la credencial (queda
+// 3. if Google says `invalid_grant` -> DO NOT touch the credential (it remains
 // INTACT), writes a state file (0600, atomic) with the
 // LITERAL diagnosis and fix ("paste" mode), and it says so;
 // 4. If the boss pasted an authorization code, RENEW the credential
@@ -1859,17 +1859,17 @@ pub fn fichero_grande(dir: &Path, minimo: u64) -> Option<(u64, PathBuf)> {
 /// State in which the credential remains after self-repair.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EstadoCredencial {
-    /// El `refresh_token` refresca bien: la credencial está sana.
+    /// The `refresh_token` refreshes fine: the credential is healthy.
     Sana,
     /// It did NOT work and has been repaired with an authorization code attached.
     Reparada,
-    /// El `refresh_token` está revocado o caducado (`invalid_grant`).
+    /// The `refresh_token` is revoked or expired (`invalid_grant`).
     Revocado,
-    /// La credencial no trae lo mínimo (`client_id` o `refresh_token`).
+    /// The credential does not include the minimum (`client_id` or `refresh_token`).
     Incompleta,
 }
 
-/// Lo que hay que hacer cuando el `refresh_token` está revocado (modo "pega").
+/// What to do when `refresh_token` is revoked ("paste" mode).
 pub const INSTRUCCION_PEGA: &str = "\
 el refresh_token de Drive está REVOCADO (Google dice invalid_grant): hay que
 autorizar de cero con el modo \"pega\".
@@ -1898,7 +1898,7 @@ pub struct Informe {
     pub huella_refresh: String,
     /// Sha16 fingerprint of the credential (after repair).
     pub huella_credencial: String,
-    /// `true` si se ha (re)escrito la credencial (atómicamente, 0600).
+    /// `true` if the credential has been (re)written (atomically, 0600).
     pub credencial_escrita: bool,
     /// Fichero de estado escrito (atómicamente, 0600) o `None`.
     pub estado_escrito: Option<PathBuf>,
@@ -1922,9 +1922,9 @@ pub struct ConfigAutorreparacion {
     /// What the boss pastes (the code or the entire URL).  If it comes and the token
     /// is revoked, self-repair RENEWS the credential altogether.
     pub entrada: Option<String>,
-    /// Cómo se prueba el `refresh_token` guardado.
+    /// How to test the saved `refresh_token`.
     ///
-    /// Por defecto: `google_auth::refresh_from_file` (el cliente OAuth del
+    /// Default: `google_auth::refresh_from_file` (the OAuth client of the
     /// repo; NOT reimplemented here).  The tests inject their own because the
     /// Google endpoint is a constant and cannot be pointed to a
     /// servidor de mentira.
@@ -1950,7 +1950,7 @@ impl Default for ConfigAutorreparacion {
 
 /// Prueba el `refresh_token` guardado con el cliente OAuth DEL REPO.
 ///
-/// REUTILIZACIÓN: `google_auth::refresh_from_file` (el mismo que usa el
+/// REUSE: `google_auth::refresh_from_file` (the same one used by
 /// daemon).  The OAuth client is NOT reimplemented here.
 fn refresh_por_defecto(path: &Path) -> Result<String, String> {
     let t = google_auth::refresh_from_file(path)?;
@@ -1997,7 +1997,7 @@ fn extraer_error_oauth(msg: &str) -> Option<(String, String)> {
 /// Leave the credential as it should be (valid JSON, 0600) WITHOUT touching the
 /// `refresh_token`.
 ///
-/// Devuelve `true` si ha escrito algo (si ya estaba bien, no toca nada:
+/// Returns `true` if you typed something (if it was already fine, it doesn't touch anything:
 /// that's what makes the call idempotent).
 fn sanear_credencial(
     cred: &Path,
@@ -2029,7 +2029,7 @@ fn sanear_credencial(
 
 /// Write the status file (diagnosis) in ATOMIC form and 0600.
 ///
-/// No contiene ningún secreto: sólo la huella del `refresh_token` y el
+/// It does not contain any secrets: only the fingerprint of the `refresh_token` and the
 /// error literal de la API.
 fn escribir_estado(path: &Path, informe: &Informe) -> Result<(), String> {
     let estado = match informe.estado {
@@ -2053,7 +2053,7 @@ fn escribir_estado(path: &Path, informe: &Informe) -> Result<(), String> {
         .map_err(|e| format!("no se pudo escribir el estado {}: {}", path.display(), e))
 }
 
-/// Informe de una credencial incompleta (falta `client_id` o `refresh_token`).
+/// Report an incomplete credential (missing `client_id` or `refresh_token`).
 fn informe_incompleta(
     cred: &Path,
     fichero_estado: &Path,
@@ -2091,7 +2091,7 @@ fn informe_incompleta(
 /// * `drive_native` -> lo que ve el daemon (`status`);
 /// * `util_fs::write_atomic` -> la escritura atómica con modo 0600.
 ///
-/// Devuelve `Err` sólo cuando NO se puede ni DIAGNOSTICAR (no hay
+/// Returns `Err` only when it CANNOT even be DIAGNOSE (there is no
 /// credential, the file is not JSON, the NETWORK is down).  In that case it is NOT
 /// NOTHING has been touched: the credential remains as it was.
 pub fn autoreparar_credencial(cfg: &ConfigAutorreparacion) -> Result<Informe, String> {
@@ -2612,7 +2612,7 @@ mod tests {
     // THE 13 SHELL BANK SCENARIOS, one by one
     // =====================================================================
 
-    /// caso 1: sin credencial en ningún sitio -> dice DÓNDE la espera.
+    /// case 1: no credential anywhere -> it says WHERE to wait.
     #[test]
     fn caso01_sin_credencial_dice_donde_la_espera() {
         let srv = Servidor::nuevo();
@@ -2755,7 +2755,7 @@ mod tests {
         }
     }
 
-    /// caso 8: --cred a un fichero que NO existe -> lo dice.
+    /// case 8: --cred to a file that does NOT exist -> it says so.
     #[test]
     fn caso08_cred_inexistente_lo_dice() {
         let srv = Servidor::nuevo();
@@ -2771,7 +2771,7 @@ mod tests {
         assert!(e.msg.contains("no existe"), "{}", e.msg);
     }
 
-    /// caso 9: hay otra credencial en otro sitio -> avisa.
+    /// case 9: there is another credential on another site -> warn.
     #[test]
     fn caso09_otra_credencial_en_otro_sitio_avisa() {
         let srv = Servidor::nuevo();
@@ -2941,7 +2941,7 @@ mod tests {
         assert!(e.msg.contains("no se pegó nada"), "{}", e.msg);
     }
 
-    /// La credencial sin `client_id` -> lo dice (y sugiere `--client-id`).
+    /// The credential without `client_id` -> says so (and suggests `--client-id`).
     #[test]
     fn sin_client_id_lo_dice() {
         let srv = Servidor::nuevo();
@@ -2961,7 +2961,7 @@ mod tests {
     fn el_modulo_no_llama_a_binarios_externos() {
         let src = include_str!("drive_renovar.rs");
         // MEASURED (2026-12-01): the guard looked at the ENTIRE file (with this
-        // test dentro) y se encontraba a sí mismo => rojo siempre.  Sólo el
+        // test inside) and found himself => always red.  Only the
         // production code (the same cut used by the guard next door).
         let codigo = src.split("#[cfg(test)]").next().unwrap_or(src);
         for prohibido in [
@@ -2977,7 +2977,7 @@ mod tests {
         }
     }
 
-    /// En producción no hay `unwrap()` (un panic mataría el daemon).
+    /// In production there is no `unwrap()` (a panic would kill the daemon).
     #[test]
     fn sin_unwrap_en_produccion() {
         let src = include_str!("drive_renovar.rs");
@@ -3033,7 +3033,7 @@ mod tests {
         let mut err: Vec<u8> = Vec::new();
         let rc = ejecutar_con(base.clone(), &args, Some(CODIGO), &mut out, &mut err);
         assert_eq!(rc, 0, "{}", String::from_utf8_lossy(&err));
-        // Sin credencial -> rc=1 y el error va a stderr.
+        // No credential -> rc=1 and the error goes to stderr.
         let args2 = vec!["renovar".to_string(), "--cred=/no/existe.json".to_string()];
         let mut out2: Vec<u8> = Vec::new();
         let mut err2: Vec<u8> = Vec::new();
@@ -3170,7 +3170,7 @@ mod tests {
     // SELF-REPAIR credential (fake OAuth server)
     // =====================================================================
 
-    /// Probador de `refresh_token` contra el servidor de mentira.
+    /// Tester of `refresh_token` against lying server.
     ///
     /// Reproduce el formato del error de `google_auth::refresh_from_file`
     /// ("oauth2 devolvió 400: <cuerpo crudo>"), así que la detección de

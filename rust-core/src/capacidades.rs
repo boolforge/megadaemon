@@ -4,7 +4,7 @@
 //! AST → Rust de `docs/EXTENSIONES_PROPIETARIAS.md` §4 y los patrones
 //! CLI/Rust cerrados tienen **módulo propio** (`cola_mensajes.rs`,
 //! `subagentes.rs`, `mcp_control.rs`, `model_options.rs`, `contexto.rs`,
-//! `message_tree.rs`), pero sin un punto donde llamarlos: eran código
+//! `message_tree.rs`), but without a point to call them: they were code
 //! unattainable.  This module is that point.
 //!
 //! QUÉ HACE
@@ -17,14 +17,14 @@
 //! so they survive a daemon reboot.
 //! * What is **pure** (model options, context construction)
 //!   no toca disco.
-//! * Cada respuesta dice de dónde sale el estado (`persisted: true/false`)
+//! * Each response tells where the state comes from (`persisted: true/false`)
 //! and what part is **not** persisted yet, so as not to pretend.
 //!
 //! WHAT IS NOT MEASURED
 //! ---------------------
 //!
 //! * The **mutual opt-in** of subagents is applied by the ACP client to the
-//!   declarar sus capacidades en el `initialize`; aquí se usan las que
+//! declare its capabilities in `initialize`; here the ones that are used
 //!   llegan en `params.capacidades` y, si no llegan, se suppose que el
 //!   llamador las tiene todas (la respuesta lo dice: `opt_in_supuesto`).
 //! * Queue and subagent status is **not** shared with the
@@ -71,7 +71,7 @@ pub fn cargar() -> Result<(Cola, Subagentes), String> {
     Ok((cola, subs))
 }
 
-/// Guarda el estado (escritura **atómica**: `.tmp` + `rename`).
+/// Save the state (**atomic** write: `.tmp` + `rename`).
 pub fn guardar(cola: &Cola, subs: &Subagentes) -> Result<(), String> {
     let ruta = ruta_estado();
     let dir = crate::state_dir::state_dir();

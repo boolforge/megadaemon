@@ -1,16 +1,16 @@
 //! MegaDaemon v13.3 — Capa de sincronización **servidor**.
 //!
-//! Lo que hace [`crate::sync`] es la copia *local* (cachés y bases de datos
+//! What [`crate::sync`] does is *local* copy (caches and databases
 //! private of each app).  This layer brings the rest: the history that lives in
 //! la nube.
 //!
 //! Tres mecanismos, complementarios y automáticos:
 //!
-//! 1. **Cosecha de sesión** (`harvest_sessions`): se leen las cookies en
+//! 1. **Session harvest** (`harvest_sessions`): Cookies are read in
 //! clear of the apps' WebView, the DeepSeek app token, and the
-//!    `last_app_key` de Kimi.  Lo que esté en claro se usa; lo que esté
+//! `last_app_key` by Kimi.  Whatever is clear is used; whatever is
 //! encryption by the keystore is documented as pending.
-//! 2. **Pull por API** (`web_pull`): con esa sesión se consulta el endpoint
+//! 2. **Pull by API** (`web_pull`): with this session the endpoint is consulted
 //! real that each website uses (the same ones that consume the apps) and is
 //!    normaliza al esquema común.
 //! 3. **Ingesta de exportación oficial** (`ingest_export`): los ficheros que
@@ -119,7 +119,7 @@ const ANALYTICS_COOKIES: &[&str] = &[
 /// Criterion: **everything that is analytics/ads** is discarded and the
 /// rest.  The "white list" rule was too strict: the services
 /// anti-bot (Cloudflare) exigen cookies de estado (`__cf_bm`, `__cflb`) y de
-/// cliente (`oai-did`, `_dd_s`) que no contienen nada identificable por sí
+/// client (`oai-did`, `_dd_s`) that do not contain anything identifiable per se
 /// alone but without which the API responds 401.
 fn is_interesting_cookie(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
@@ -544,9 +544,9 @@ pub(crate) fn load_vault() -> Vec<Session> {
         .unwrap_or_default()
 }
 
-/// Petición HTTP GET con el `curl` del dispositivo.
+/// HTTP GET request with the device's `curl`.
 ///
-/// Devuelve (status, cuerpo).  Se usa `curl` en vez de un cliente TLS de Rust
+/// Returns (status, body).  Using `curl` instead of a Rust TLS client
 /// because Cloudflare rejects (401/403) requests with a different TLS fingerprint
 /// to that of a browser, even if the cookie is valid.
 fn http_get(url: &str, cookie: &str, bearer: &str, ua: &str) -> (u16, String) {

@@ -7,7 +7,7 @@ su estado completo en `MegaDaemon/diagnostico/<nodo>/` y este script lo lee
 desde el sandbox (sin ADB, sin túnel, sin que nadie pegue nada).
 
 Uso:
-    tools/leer-diagnostico.py                # el nodo más reciente
+    tools/leer-diagnostico.py                # the most recent node
     tools/leer-diagnostico.py --nodo samsung
     tools/leer-diagnostico.py --raw          # el JSON crudo (para parsear)
     tools/leer-diagnostico.py --listar       # sólo listar

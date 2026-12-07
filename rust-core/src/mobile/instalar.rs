@@ -7,7 +7,7 @@
 //! verificado.  Sus ocho pasos:
 //!
 //! 1. **Unified Credential**: The daemon key lives in **one** place
-//!    (`<state_dir>/megadaemon_api.key`).  Si ese directorio está vacío el
+//! (`<state_dir>/megadaemon_api.key`).  If that directory is empty the
 //! daemon rejects ANY key ⇒ 403 to the entire fleet (it is not expiration).
 //! 2. **Verified ARM64 binary** from actual release: sha256 + header
 //! ELF aarch64 + atomic install + rollback.
@@ -22,16 +22,16 @@
 //!
 //! QUÉ CAMBIA AL PORTARLO
 //! ----------------------
-//! * El stack se instala desde [`crate::stack::STACK`] (fuente única), no desde
+//! * The stack is installed from [`crate::stack::STACK`] (single source), not from
 //! a list of its own: if the stack changes, the installer changes with it.
 //! * Binary download and verification **NOT reimplemented**:
 //!   delega en [`crate::self_update::aplicar`], que ya descarga, verifica el
-//!   SHA-256, **ejecuta `self-test` antes de instalar**, deja el `.prev` y
+//! SHA-256, **run `self-test` before installing**, leave the `.prev` and
 //!   anota `binario_malo.sha256` para no entrar en bucle.
 //! * El CSC ya es nativo (`csc-patch` / `csc-verify`): se invoca al binario,
 //!   no se reimplementa el parche OMC.
 //! * El inventario de procesos **no forkea por PID** ([`crate::procs`]).
-//! * Los secretos **no se imprimen**: sólo su `sha16`.
+//! * Secrets **are not printed**: only their `sha16`.
 //!
 //! Autor: sesión root de MegaDaemon (2026-11-30).
 
@@ -72,7 +72,7 @@ pub struct Opciones {
     pub destino: Destino,
     /// Valor de la feature CSC de grabación.
     ///
-    /// MEASURED: el valor por defecto del shell (`RecordingAllowed`) deja la
+    /// MEASURED: The shell default (`RecordingAllowed`) leaves the
     /// grabación **automática y silenciosa** ⇒ en España es delito (art. 197
     /// CP) and violates the GDPR.  The correct value carries a voice prompt:
     /// `RecordingAllowedByMenu,disclaimer_latin`.
@@ -89,7 +89,7 @@ pub struct Opciones {
     pub actualizar_binario: bool,
     /// Does the supervisor restart?  (false = tests)
     pub reiniciar: bool,
-    /// Modo simulación (`--dry-run`): se dice qué se haría, pero **no se
+    /// Simulation mode (`--dry-run`): it says what would be done, but **it is not
     /// mata ningún proceso ni se reinicia nada**.
     pub simular: bool,
 }
@@ -481,7 +481,7 @@ fn candidatos_de_key(cfg: &super::Config) -> Vec<std::path::PathBuf> {
     v
 }
 
-/// Paso 2: instala el stack desde [`crate::stack::STACK`].
+/// Step 2: Install the stack from [`crate::stack::STACK`].
 fn paso_stack(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let inf = instalar_stack(cfg);
     if inf.ok() {
@@ -515,7 +515,7 @@ fn paso_stack(cfg: &super::Config) -> crate::repair_environment::Eslabon {
 /// Install the mobile stack **from the embedded list**.
 ///
 /// This is the **sole source**: there is no copy of the file list on
-/// este módulo.  `STACK` es la que se reconcilia.
+/// this module.  `STACK` is the one that is reconciled.
 pub fn instalar_stack(cfg: &super::Config) -> crate::stack::Informe {
     let sc = crate::stack::Config {
         prefijo: cfg.prefijo.clone(),
@@ -524,7 +524,7 @@ pub fn instalar_stack(cfg: &super::Config) -> crate::stack::Informe {
     crate::stack::reconciliar(&sc)
 }
 
-/// Paso 3: el binario (delegado en `self_update`, que ya verifica el sha256
+/// Step 3: the binary (delegated to `self_update`, which already checks the sha256
 /// y ejecuta `self-test` **antes** de instalar).
 fn paso_binario(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let bin = cfg.binario();
@@ -562,7 +562,7 @@ fn paso_tunel(cfg: &super::Config) -> crate::repair_environment::Eslabon {
         );
     };
     // MEASURED (2026-11-21): the watchdog published the URL in
-    // `/data/local/tmp/megadaemon/tunnel.url`, pero el daemon (y la flota)
+    // `/data/local/tmp/megadaemon/tunnel.url`, but the daemon (and fleet)
     // leen `<state_dir>/tunnel.url` ⇒ el "quick" salía VACÍO.  Se escribe en
     // LOS DOS sitios (y en `/sdcard`, que es lo que lee el PC).
     let mut errores: Vec<String> = Vec::new();
@@ -605,7 +605,7 @@ fn paso_tunel(cfg: &super::Config) -> crate::repair_environment::Eslabon {
 
 /// Step 7: Publish the channel to the repo (so the fleet doesn't go blind).
 ///
-/// Se delega en el binario (`megadaemon-core channel publish`): la lógica de
+/// It is delegated to the binary (`megadaemon-core channel publish`): the logic of
 /// publicación YA es nativa ([`crate::channel`]) y no se reimplementa aquí.
 fn paso_canal(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let bin = cfg.binario();
@@ -656,7 +656,7 @@ fn paso_canal(cfg: &super::Config) -> crate::repair_environment::Eslabon {
 ///
 /// MEASURED: con `RecordingAllowed` a secas la grabación de llamadas es
 /// AUTOMÁTICA y SILENCIOSA (delito en España, art. 197 CP, y vulnera el
-/// GDPR).  El motor del parche ya es nativo (`csc-patch`/`csc-verify`): aquí
+/// GDPR).  The patch engine is already native (`csc-patch`/`csc-verify`): here
 /// only the binary is invoked with the requested value.
 fn paso_csc(cfg: &super::Config, valor: &str) -> crate::repair_environment::Eslabon {
     let bin = cfg.binario();
@@ -732,21 +732,21 @@ fn paso_verificacion(cfg: &super::Config) -> crate::repair_environment::Eslabon 
 /// process (killing the father leaves the installation half done and can knock down the
 /// sesión de Termux).
 ///
-/// Y **nunca se forkea por PID** al recorrer `/proc`: todo el inventario sale
+/// And **never forks by PID** when traversing `/proc`: all inventory exits
 /// de [`crate::procs::procesos`].
 ///
 /// And only what is **demonstrably from this installation** is touched on:
 /// * el daemon: su `argv` lleva el prefijo (`$PREFIX/megadaemon-core`);
-/// * las herramientas de una sola ejecución: su `argv` lleva el prefijo o la
+/// * single-run tools: their `argv` is prefixed or
 ///   ruta de Termux (`/data/data/com.termux/`);
-/// * cloudflared: su `argv` lleva el prefijo o la ruta de Termux.
+/// * cloudflared: Your `argv` takes the Termux prefix or path.
 ///
 /// MEASURED (2026-11-30): sin este filtro, un `instalar` en un host que tenga
 /// OTROS `megadaemon-core` (otro nodo, otro agente) los mataría: el proceso
 /// You cannot touch someone else's name just because you have the same name.
 ///
 /// `simular = true` ⇒ **no se mata nada**, sólo se dice qué se mataría
-/// (modo `--dry-run`: es lo que se usa en las pruebas y en el diagnóstico).
+/// (`--dry-run` mode: this is what is used in testing and diagnosis).
 pub fn limpiar_procesos(cfg: &super::Config, purgar_antigravity: bool, simular: bool) -> Limpieza {
     let mut out = Limpieza::default();
     let nuestros = super::ancestros();
@@ -866,7 +866,7 @@ mod tests {
     /// GOLDEN RULE (the one in the statement): **installing twice leaves EXACTLY
     /// the same state**.
     ///
-    /// Con el shell esto NO pasaba: `install_service` escribía el fichero
+    /// With the shell this did NOT happen: `install_service` wrote the file
     /// siempre (`cp -f`) y `grep -q … || echo … >> env` the key was
     /// duplicaba; además el shell dejaba copias `.bak` en `service.d` ⇒
     /// Magisk executed them as if they were a second supervisor.
@@ -945,7 +945,7 @@ mod tests {
     // LA RUTA CANÓNICA NO SE DUPLICA
     // ------------------------------------------------------------------
 
-    /// MEASURED (2026-11-28, móvil): una copia `.bak-50k` del supervisor se
+    /// MEASURED (2026-11-28, mobile): A `.bak-50k` copy of the supervisor was
     /// quedaba en `/data/adb/service.d/` ⇒ **Magisk la ejecutaba igual** que
     /// to canonical ⇒ two overseers fighting over the daemon and a tunnel
     /// `mcp-legacy` relanzado en bucle (12 reinicios/15 min medidos).

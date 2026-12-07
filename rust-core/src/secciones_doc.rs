@@ -7,14 +7,14 @@
 //! |---|---|---|
 //! | `getployz/ployz` | `core/crates/ployz-agent-tools/src/docs/split.rs` | `Section` / `split` / `front` / `slug` / `plain` / `resolve_links` |
 //!
-//! La atribucion esta en `docs/PORTES-TANDA6-LICENCIAS.md`.
+//! The attribution is in `docs/PORTES-TANDA6-LICENCIAS.md`.
 //!
 //! # THAT IS TRANSPLANT (the idea, not the file)
 //!
 //! 1. Un documento se trocea en sus `##` y `###`, y cada trozo lleva su
 //!    ENCABEZADO ("Add a custom domain > Use Cloudflare") y su ANCLA de GitHub
 //!    (`add-a-custom-domain`), que es como se cita una seccion.
-//! 2. Un titulo repetido no pisa al anterior: el segundo es `faq-1`, el
+//! 2. A repeated title does not step on the previous one: the second is `faq-1`, the
 //!    tercero `faq-2`.
 //! 3. Un bloque de codigo NO se trocea: un `##` dentro de una valla es texto,
 //!    no un encabezado.
@@ -28,9 +28,9 @@
 //!
 //! # ADAPTATIONS (because it is not a copy)
 //!
-//! * Sin `regex`: el troceado y la reescritura de enlaces son scanners
+//! * No `regex`: link hashing and rewriting are scanners
 //! explicit (this module cannot depend on anything).
-//! * Los `&'static str` del upstream son `String` aqui.
+//! * The upstream `&'static str` are `String` here.
 //! * The names are in Spanish, like the rest of the daemon.
 
 /// The serious accent, without writing it by hand in the code.
@@ -43,7 +43,7 @@ const VALLA: &str = "\u{60}\u{60}\u{60}";
 pub struct Seccion {
     /// The title of the document (that of the front matter).
     pub titulo: String,
-    /// El encabezado de la seccion ("H2" o "H2 > H3").
+    /// The section header ("H2" or "H2 > H3").
     pub encabezado: String,
     /// The anchor of the section (the GitHub one).
     pub ancla: String,
@@ -144,7 +144,7 @@ pub fn es_fila_de_tabla(linea: &str) -> bool {
 /// The GitHub anchor of a header.
 ///
 /// Minusculas, digitos, `-` y `_`; los espacios son guiones. Un encabezado
-/// repetido en la misma pagina anade `-1`, `-2`, ...
+/// repeated on the same page add `-1`, `-2`, ...
 #[must_use]
 pub fn ancla(encabezado: &str) -> String {
     encabezado

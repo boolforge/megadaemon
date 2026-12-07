@@ -61,7 +61,7 @@ def comprobar(nombre: str, ok: bool, detalle: str = "") -> None:
 
 
 # ---------------------------------------------------------------------------
-# El modelo del bus, tal y como está en el código Rust.
+# The model of the bus, as it is in the Rust code.
 # ---------------------------------------------------------------------------
 
 
@@ -166,7 +166,7 @@ class Tablon:
 
 
 # ---------------------------------------------------------------------------
-# Los CÓDIGO REAL: el bug de la persistencia tiene que estar arreglado.
+# The REAL CODE: the persistence bug has to be fixed.
 # ---------------------------------------------------------------------------
 
 
@@ -246,7 +246,7 @@ def test_ciclo_completo() -> None:
         emisor_dir = tmp / "emisor" / "tablón"
         nodo_dir = tmp / "nodo" / "tablón"
 
-        # 1) El emisor publica la orden.
+        # 1) The issuer publishes the order.
         emisor = Tablon(emisor_dir, "root")
         orden = emisor.publicar(
             "orden",
@@ -273,7 +273,7 @@ def test_ciclo_completo() -> None:
             "la carta se perdió ⇒ el bus nunca ejecuta nada",
         )
 
-        # 4) El ejecutor la selecciona y la ejecuta.
+        # 4) The executor selects it and executes it.
         candidatas = [c for c in ejecutor.cartas if es_para(c, "samsung")]
         comprobar("la orden se selecciona para el nodo", len(candidatas) == 1)
         if candidatas:
@@ -289,7 +289,7 @@ def test_ciclo_completo() -> None:
                 "una orden destructiva sin confirm debe quedar sin confirmar",
             )
 
-        # 5) La respuesta vuelve al tablón.
+        # 5) The answer goes back to the board.
         ejecutor.publicar(
             "respuesta",
             {"destino": "root", "idem_key": idem_key(orden), "resultado": {"ok": True}},

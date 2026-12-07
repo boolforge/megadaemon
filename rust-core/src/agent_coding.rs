@@ -1805,12 +1805,12 @@ pub fn call_provider_messages(
     )
 }
 
-/// Igual que [`call_provider_messages`] pero con el **transporte
+/// Same as [`call_provider_messages`] but with **transport
 /// injected** (for the deterministic and networkless suite) and with the policy
 /// reintentos del daemon.
 ///
 /// v16 (AUDIT-LLM-16-B): This feature had its **own** implementation
-/// del POST y su **propio** parseo, distintos de los de `providers.rs`:
+/// of the POST and its **own** parsing, other than those of `providers.rs`:
 /// * did not write the API key ⇒ an error body from the provider that wrote it
 /// ecoaba ended in the report of the session (which is published in the
 ///     tablón del bus);
@@ -1955,7 +1955,7 @@ pub fn call_provider_messages_with(
 
     // MEASURED (2026-11-27, CI 46073417966): este bloque usaba `parsed`,
     // `final_content` y `tool_calls` SIN DEFINIR ⇒ E0425 ×9.  La v16 movió
-    // el parseo de la respuesta a `providers::parse_provider_reply` (función
+    // parsing the response to `providers::parse_provider_reply` (function
     // pure and tested) and this module was left half done.
     //
     // THAT parse is now used: it is the same one used by the daemon chat ⇒ the
@@ -2031,7 +2031,7 @@ fn resolve_provider_key(provider: &ProviderEntry) -> Result<String, String> {
 /// Tool calls nativas de OpenAI.
 ///
 /// v16: delegamos en `providers::parse_native_tool_calls` para que el
-/// motor de codificación y el chat del daemon interpreten las `tool_calls`
+/// coding engine and chat daemon interpret `tool_calls`
 /// **exactamente igual** (paridad).
 fn parse_native_tool_calls(msg_node: &Value) -> Vec<ToolCall> {
     providers::parse_native_tool_calls(msg_node)
@@ -2122,8 +2122,8 @@ fn try_parse_tool_json(raw: &str, id_offset: usize) -> Option<Vec<ToolCall>> {
 
 fn split_think_tags(raw: &str) -> (String, String) {
     // v16: delegamos en `providers::split_think_tags` (paridad con el chat
-    // del daemon): el código local buscaba el **primer** `</think>` de todo
-    // el texto, así que un `</think>` huérfano al principio hacía que el
+    // from the daemon): the local code looked for the **first** `</think>` of everything
+    // the text, so an orphaned `</think>` at the beginning made the
     // razonamiento se colara en la respuesta final.
     providers::split_think_tags(raw)
 }
@@ -2343,7 +2343,7 @@ pub struct CodingSessionReport {
     pub total_tokens: u64,
     pub tool_calls_executed: usize,
     /// v16 (AUDIT-LLM-16-B): the tools that were actually RUN (for
-    /// nombre, en orden).  Antes sólo había un contador (`tool_calls_executed`)
+    /// name, in order).  Before there was only one counter (`tool_calls_executed`)
     /// and the trace in turn: you couldn't say "what tools were used" without
     /// traverse the trace, and nothing prevented declaring tools that were not reached
     /// to execute.  This list is populated **when shipping** each tool.

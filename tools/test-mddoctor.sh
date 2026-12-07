@@ -8,7 +8,7 @@
 #   `mddoctor` se publica en el móvil y se usa CUANDO el daemon está roto.
 # If your SHA-256 or HTTP client were wrong, the
 # build in service is the new" would give false confidence: WORSE than not
-#   verificar.  Por eso el banco contrasta el hash contra `sha256sum`, el
+# verify.  That's why the bank checks the hash against `sha256sum`, the
 # HTTP client against a real server and the tunnel parser against a log
 # with traps (api.trycloudflare.com is NOT a tunnel).
 #
@@ -36,7 +36,7 @@ i=1
 while [ "$i" -le 20 ]; do echo "linea$i" >> "$TMP/lineas"; i=$((i + 1)); done
 
 # A trapped tunnel.log - Cloudflare API is NOT a tunnel and there are two
-# candidatos buenos (el que vale es el ÚLTIMO, como el `tail -1` del script).
+# good candidates (the one that counts is the LAST one, like the `tail -1` of the script).
 mkdir -p "$TMP/prefix/state" "$TMP/service"
 cat > "$TMP/prefix/tunnel.log" <<'EOF'
 2026-11-20T10:00:00Z | url: https://api.trycloudflare.com/tunnel
@@ -84,7 +84,7 @@ MDDOCTOR_TEST_FIX="$TMP" MDDOCTOR_TEST_PORT="$PUERTO" "$TMP/test"
 
 # --- GATE DE TAMAÑO -------------------------------------------------------
 # The user set a STRICT limit of 100 KB for the forensic binary (goes to
-# movil con un `cat`, y el movil es el que tiene la RAM justa).
+# cell phone with a `cat`, and the cell phone is the one that has just the right amount of RAM).
 # MEASURED 2026-11-27: 43,576 B with optimized flags.
 # The SAME flags as tools/build-mddoctor.sh: if the gate measured with others,
 # It would measure a binary that does not exist.

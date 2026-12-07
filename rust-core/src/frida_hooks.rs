@@ -3,7 +3,7 @@
 //!
 //! Se inyectan con `frida_dbi.rs` (`generate_frida_script` genera el
 //! charger; these are the specific hooks).  Everything that comes out of here
-//! pasa por el shim (`agyshim.rs`), que **redacta credenciales** antes de
+//! goes through the shim (`agyshim.rs`), which **writes credentials** before
 //! escribirlo en el NDJSON.
 //!
 //! Reglas:
@@ -71,7 +71,7 @@ hook('sqlite3_finalize', function () { return {}; }, function () {
 /// **network** hook: which hosts the process contacts and with which URL.
 ///
 /// It is used to VERIFY the endpoint patch: if after patching it is still
-/// apareciendo `daily-cloudcode-pa.googleapis.com`, el parche no está aplicado.
+/// showing `daily-cloudcode-pa.googleapis.com`, the patch is not applied.
 pub const HOOK_RED_JS: &str = r#"
 // hook_red.js — observador de red (solo lectura)
 'use strict';

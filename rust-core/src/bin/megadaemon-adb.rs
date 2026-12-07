@@ -1,10 +1,10 @@
-//! MegaDaemon v13.4 — `megadaemon-adb`: el despliegue y el diagnóstico del
+//! MegaDaemon v13.4 — `megadaemon-adb`: deployment and diagnosis of
 //! Samsung mobile within the daemon itself.
 //!
 //! Por qué existe: el usuario estaba viendo `ERR_CONNECTION_REFUSED` en
 //! `localhost:8080/8090/3000/9090` desde el móvil.  La causa no era la web:
 //! was that **the daemon was not installed or running on the device**.
-//! `deploy/install-phone.sh` ya sabía hacer el `adb push`, pero era un script
+//! `deploy/install-phone.sh` already knew how to do the `adb push`, but it was a script
 //! apart, without diagnosis and without verifying that the service was alive.
 //!
 //! This binary does all three, in one place and with readable output:
@@ -17,7 +17,7 @@
 //!   5. `logs`     — el log del supervisor (con rotación) del móvil.
 //!
 //! Project rules that this binary respects:
-//!   * no reimplementa nada: habla con el `adb` real (platform-tools) y con
+//! * doesn't reimplement anything: talks to the real `adb` (platform-tools) and to
 //!     `curl`/`sh` del propio dispositivo;
 //! * does not write credentials in the repo or in the logs: the token of the
 //! cockpit is read from the state, never printed;
@@ -123,12 +123,12 @@ pub fn parse_devices(out: &str) -> Vec<Device> {
     devs
 }
 
-/// Extrae el código HTTP de la salida de `curl -w '%{http_code}'`.
+/// Extracts the HTTP code from the output of `curl -w '%{http_code}'`.
 ///
-/// Devuelve `None` si la salida no es un código (p. ej. "000" cuando no hay
+/// Returns `None` if the output is not a code (e.g. "000" when there is no
 /// red, o un mensaje de error de curl).
 pub fn parse_health_code(out: &str) -> Option<u16> {
-    // Sólo se acepta una salida que sea EXACTAMENTE el código: si `curl`
+    // Only output that is EXACTLY the code is accepted: if `curl`
     // wrote an error ("curl: (7) Failed to connect"), its digits did not
     // they mean nothing and extracting them would give a false code.
     let t = out.trim();
@@ -141,7 +141,7 @@ pub fn parse_health_code(out: &str) -> Option<u16> {
 
 /// Rutas candidatas del binario ARM64, en orden de preferencia.
 ///
-/// Se mirroriza `deploy/install-phone.sh` para que el script y este binario
+/// `deploy/install-phone.sh` is mirrored so that the script and this binary
 /// miren en los mismos sitios.
 pub fn candidate_binaries(repo: &str) -> Vec<String> {
     let mut v = vec![
@@ -195,7 +195,7 @@ fn run_adb(adb: &str, args: &[&str]) -> (bool, String) {
     (out.status.success(), text)
 }
 
-/// Ejecuta una orden en el móvil (vía `adb shell`).
+/// Execute a command on the mobile (via `adb shell`).
 pub fn shell(adb: &str, serial: Option<&str>, cmd: &str) -> (bool, String) {
     let mut args: Vec<&str> = Vec::new();
     if let Some(s) = serial {
@@ -263,7 +263,7 @@ pub fn diagnose(adb_path: Option<String>, repo: &str, port: u16) -> Diagnosis {
     let mut devices = Vec::new();
     let mut health_code = None;
     if adb_found {
-        // `devices` (el Vec local) sombrea a la fn `devices()` de este binario:
+        // `devices` (the local Vec) shadows the `devices()` fn of this binary:
         // You have to qualify the route to call the function.
         devices = crate::devices(&adb_path);
         if let Some(d) = devices.iter().find(|d| d.state == "device") {
@@ -336,7 +336,7 @@ pub struct DeployResult {
 
 /// Deploy the daemon on the mobile and verify that it is LIVE.
 ///
-/// La regla que se cumple: **no se da por bueno hasta que `/health` devuelve
+/// The rule that holds: **is not considered good until `/health` returns
 /// 200**.  A process that exists but does not work is not a service.
 #[allow(clippy::too_many_arguments)]
 pub fn deploy(
