@@ -32,7 +32,7 @@ path = "src/main.rs"
 #   * ureq: the HTTPS client (rustls, no OpenSSL on the phone).
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-sha2 = "0.10"
+sha2 = "0.11"
 # EXACTLY on purpose: the .gitignore of the repo ignores the *.lock (".gitignore:8"),
 # so this crate is built WITHOUT lock in a new clone.  With "3.5.2" charge
 # would resolve 3.6 (the newest in the series), which the provider uses
