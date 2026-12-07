@@ -219,11 +219,16 @@ pub fn todos(real: &Path) -> Vec<(&'static str, bool)> {
         let en = lang::detectar("/// this is the file that we read every day");
         out.push(("lang-espanol", es == lang::Idioma::Es && en == lang::Idioma::En));
 
-        let br = lang::britanismos("/// The color of the behavior is analyzed.");
+        // MEASURED (2026-12-07): the two texts were THE SAME STRING, so the
+        // test could never pass (`br.len() == 3 && us.is_empty()` is a
+        // contradiction) and the British word it looked for was the American
+        // one.  The British text has colour + behaviour + analysed (3) and the
+        // American one has none.
+        let br = lang::britanismos("/// The colour of the behaviour is analysed.");
         let us = lang::britanismos("/// The color of the behavior is analyzed.");
         out.push((
             "lang-britanico",
-            br.len() == 3 && us.is_empty() && br.iter().any(|(_, b, _)| *b == "color"),
+            br.len() == 3 && us.is_empty() && br.iter().any(|(_, b, _)| *b == "colour"),
         ));
 
         // A word that CONTAINS the British one is not a finding (the
