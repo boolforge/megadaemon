@@ -361,7 +361,7 @@ pub fn rotar_audit() -> Value {
 /// can be tested without the state directory of the daemon).
 pub fn rotar_audit_en(dir: &std::path::Path, max_bytes: u64, keep: usize, dias: u64) -> Value {
     // MEASURED (2026-12-07, CI): the tests passed a `PathBuf` and the
-    // function wanted a `&str`: the target de test no compilaba (E0308 x3).
+    // function wanted a `&str`: the test target did not compile (E0308 x3).
     // The function takes a PATH (that is what it is) and the tests go as
     // they are.
     let dir = dir.to_string_lossy().to_string();
@@ -464,6 +464,11 @@ pub fn audit(event: &str, detail: &Value) {
     }
 }
 
+/// The value that replaces a secret in the audit: a CONSTANT, with
+/// nothing derived from the secret (not the value, not a prefix, not a
+/// length and NOT a hash: a hash would be an oracle).
+const VALOR_REDACTADO: &str = "[redactado]";
+
 /// The names of the fields that NEVER reach the audit log.
 const CAMPOS_SECRETOS: &[&str] = &[
     "api_key",
@@ -488,11 +493,22 @@ const CAMPOS_SECRETOS: &[&str] = &[
 /// Removes the secrets of a detail before it is written in the audit.
 ///
 /// MEASURED (2026-12-06): the audit is a file that anybody with the
-/// permissions of the daemon can read.  The keys of the owner live in the
-/// encrypted store and must NOT end up here.
+/// permissions of the daemon can read, it is rotated, it is copied and it
+/// is uploaded to Drive.  The keys of the owner live in the encrypted store
+/// and must NOT end up here.
 ///
-/// The value is replaced by its sha16 (so the trail is still useful: the
-/// same key always gives the same fingerprint) and never by the secret.
+/// THE RULE (of the fleet, verbatim): *"Del catalogo/tablon/journal solo sale
+/// `auth_kind` + la RUTA del fichero de secretos (0600). NUNCA la
+/// credencial, ni su prefijo, NI SU HASH."*
+///
+/// So the value is replaced by a CONSTANT: **nothing derived from the
+/// secret** goes out (not the value, not a prefix, not a length and **not a
+/// hash**).  A hash would be an ORACLE: whoever has a candidate credential
+/// could check it against the log and find out if it is the right one (with
+/// a weak key, a truncated hash is searched by brute force in seconds).
+///
+/// What IS kept is the NAME of the field: that is the useful part (one
+/// knows WHICH credential was used) and it says nothing about its value.
 fn sin_secretos(detail: &Value) -> Value {
     match detail {
         Value::Object(mapa) => {
@@ -500,16 +516,7 @@ fn sin_secretos(detail: &Value) -> Value {
             for (k, v) in mapa {
                 let es_secreto = CAMPOS_SECRETOS.iter().any(|c| c.eq_ignore_ascii_case(k));
                 if es_secreto {
-                    let huella = match v {
-                        Value::String(s) if !s.trim().is_empty() => {
-                            crate::antigravity_intel::sha256_hex(s.as_bytes())[..16].to_string()
-                        }
-                        Value::Null => String::new(),
-                        otro => crate::antigravity_intel::sha256_hex(otro.to_string().as_bytes())
-                            [..16]
-                            .to_string(),
-                    };
-                    out.insert(k.clone(), json!(format!("[redactado:{}]", huella)));
+                    out.insert(k.clone(), json!(VALOR_REDACTADO));
                 } else {
                     out.insert(k.clone(), sin_secretos(v));
                 }
@@ -1979,8 +1986,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// The keys NEVER reach the audit log: they are replaced by their
-    /// sha16 (so the trail is still useful) and never by the secret.
+    /// The keys NEVER reach the audit log: the value is replaced by a
+    /// CONSTANT and **nothing derived from the secret** goes out (not the
+    /// value, not a prefix, not a length and NOT a hash: a hash would be
+    /// an oracle to check a candidate credential against).
     #[test]
     fn la_auditoria_no_guarda_secretos() {
         let d = json!({
@@ -1994,26 +2003,27 @@ mod tests {
         let limpio = sin_secretos(&d);
         assert_eq!(limpio["path"], json!("/data/x"), "the normal fields stay");
         assert_eq!(limpio["normal"], json!("esto si puede ir"));
-        let ak = limpio["api_key"].as_str().unwrap();
-        assert!(ak.starts_with("[redactado:"), "the key is redacted: {}", ak);
-        assert!(!ak.contains("mdaemon_sk_live"), "the secret is NOT there");
-        assert!(
-            !limpio["token"].as_str().unwrap().contains("otro_secreto"),
-            "the token is NOT there"
-        );
-        assert!(
-            !limpio["nested"]["client_secret"]
-                .as_str()
-                .unwrap()
-                .contains("secreto"),
-            "the nested secret is NOT there"
-        );
-        assert!(
-            !limpio["lista"][0]["password"]
-                .as_str()
-                .unwrap()
-                .contains("secreto"),
-            "the secret of the list is NOT there"
-        );
+        // The NAME of the field stays (that is the useful part) and the
+        // value is the constant.
+        assert_eq!(limpio["api_key"], json!("[redactado]"));
+        assert_eq!(limpio["token"], json!("[redactado]"));
+        assert_eq!(limpio["nested"]["client_secret"], json!("[redactado]"));
+        assert_eq!(limpio["lista"][0]["password"], json!("[redactado]"));
+        // NOTHING derived from the secret: not the value, not a prefix, not
+        // the length and not a hash.
+        for (nombre, valor) in [("api_key", &limpio["api_key"]), ("token", &limpio["token"])] {
+            let s = valor.as_str().unwrap();
+            assert_eq!(s, VALOR_REDACTADO, "{} is the constant", nombre);
+            assert!(
+                !s.contains("mdaemon_sk_live") && !s.contains("otro_secreto"),
+                "{} does not carry the secret",
+                nombre
+            );
+            assert!(
+                !s.contains("276f24ff") && !s.chars().any(|c| c.is_ascii_hexdigit()),
+                "{} does not carry a hash either",
+                nombre
+            );
+        }
     }
 }

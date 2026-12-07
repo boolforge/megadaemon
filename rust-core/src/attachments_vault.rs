@@ -98,6 +98,23 @@ pub fn maximo_por_poda() -> usize {
     crate::effective_config::u64_de("boveda.poda_maximo", 500) as usize
 }
 
+/// How long a prune may last (seconds).
+///
+/// MEASURED (2026-12-06): the prune is called from the extractors, which are
+/// the ones that copy.  A big prune must NOT lengthen the extraction of the
+/// phone, so the prune also has a **budget of time**: when it is spent, the
+/// prune stops and says how much is left (the next call continues).
+///
+/// The knob is `boveda.poda_segundos` (0 = the prune does nothing: it is
+/// the way to disable the time budget without touching the days).
+/// The environment variable `MEGADAEMON_BOVEDA_PODA_SEGUNDOS` wins over it.
+pub fn segundos_de_poda() -> u64 {
+    if let Some(n) = crate::mobile::numero_de_entorno("MEGADAEMON_BOVEDA_PODA_SEGUNDOS") {
+        return n;
+    }
+    crate::effective_config::u64_de("boveda.poda_segundos", 30)
+}
+
 /// The directory of the vault (inside the state directory of the daemon).
 ///
 /// The environment variable exists so the tests can point the vault at a
@@ -785,11 +802,16 @@ pub fn ingesta_fuente(
                 ficha.origen = origen.display().to_string();
             }
             ficha.escribir()?;
-            // The copy was NOT made (there is no room in the vault): this
-            // function returns the SHA-256, so it cannot return the
-            // attachment.  An ERROR with the reason is returned: the caller
-            // does not index it as copied and the attachment stays on the
-            // device.
+            // The copy has NOT been made (there is no room in the vault): this
+            // function returns the SHA-256, so it can NOT return the attachment.
+            // An ERROR with the reason is returned: the caller does not index
+            // it as copied and the attachment stays on the device.
+            //
+            // MEASURED (2026-12-07): this was a type error (E0308, "expected
+            // String, found Value") caught by the type-check of the
+            // integrated branch: the branch of `ingesta_fichero()` (which
+            // returns the attachment, a `Value`) had been copied here (which
+            // returns the SHA-256, a `String`).
             return Err(format!(
                 "the vault has no room ({} bytes): {}",
                 bytes,
@@ -1098,6 +1120,39 @@ pub struct Poda {
     pub respetados: Vec<(String, String)>,
     /// The prune was NOT run and this is why.
     pub omitida: Option<String>,
+    /// The candidates that were left for the next call (the prune stopped:
+    /// it ran out of time or of items).
+    pub pendientes: usize,
+    /// Why the prune stopped early ("tiempo", "maximo" or empty).
+    pub corte: String,
+}
+
+/// The contents that the owner deleted, reading ONLY the index file.
+///
+/// MEASURED (2026-12-06): `borrados()` REBUILDS the index from the sidecars
+/// when the file is not there (`attachments_vault.rs:704`) and that sweep
+/// reads **every** sidecar of the vault into memory (`fichas()`): with
+/// ~1.000 sidecars of the phone that is a peak of RAM that the mobile (which
+/// is already at the edge) does not need.  The prune only needs to KNOW
+/// which contents are marked, so it reads the index and nothing else.
+///
+/// It returns `None` when the index is NOT there: the prune then does NOT
+/// run (it is not known what is marked and it must not delete anything).
+fn borrados_del_indice() -> Option<BTreeMap<String, Borrado>> {
+    let texto = fs::read_to_string(ruta_indice_borrados()).ok()?;
+    let v: Value = serde_json::from_str(&texto).ok()?;
+    let mapa = v.as_object()?;
+    let mut out: BTreeMap<String, Borrado> = BTreeMap::new();
+    for (sha, dato) in mapa {
+        out.insert(
+            sha.clone(),
+            Borrado {
+                at: dato["at"].as_str().unwrap_or("").to_string(),
+                origen: dato["source"].as_str().unwrap_or("").to_string(),
+            },
+        );
+    }
+    Some(out)
 }
 
 /// Prunes the OLD contents of the vault: the ones nobody owns any more.
@@ -1116,10 +1171,15 @@ pub struct Poda {
 ///    deleted in the app (the mark of `marca_borrado`) is NOT removed
 ///    either: the boss asked for it to be kept safe and to be shown as
 ///    deleted.  The prune NEVER touches the index.
-/// 4. **Bounded**: at most `maximo_por_poda()` contents in one prune (the
-///    phone is slow and it must not block).
+/// 4. **Bounded**: at most `maximo_por_poda()` contents in one prune AND at
+///    most `segundos_de_poda()` seconds (the phone is slow and it must not
+///    block).
 /// 5. **Idempotent**: running it twice removes nothing the second time.
 /// 6. **A trace**: it returns what it did (the caller writes it in the log).
+///
+/// **MEMORY**: the sweep reads the sidecars ONE BY ONE and does NOT keep them
+/// in a vector (the `fichas()` helper does, and that is a peak of RAM that
+/// the phone does not need: see `borrados_del_indice()`).
 ///
 /// It is called with the lock of the vault (the import holds it), so a
 /// content that is being copied right now is not touched.
@@ -1135,37 +1195,82 @@ pub fn podar_antiguos() -> Poda {
         out.omitida = Some("the prune would remove nothing (boveda.poda_maximo = 0)".to_string());
         return out;
     }
-    // MEASURED (2026-12-06): a prune must NEVER lengthen the extraction
-    // that calls it: when the budget is spent the prune stops and the rest
-    // is left for the next call (the knob is `boveda.poda_segundos`).
-    let presupuesto = crate::effective_config::u64_de("boveda.poda_segundos", 30);
-    let inicio = std::time::Instant::now();
-    // The contents that the owner deleted in the app: they are KEPT (rule 3).
-    let borrados_marcados = borrados();
+    // Rule 3: the contents that the owner deleted in the app are KEPT.  The
+    // index is read WITHOUT rebuilding it (the rebuild reads every sidecar
+    // into memory).  If the index is not there, the prune does not run: it
+    // is not known what is marked.
+    let borrados_marcados = match borrados_del_indice() {
+        Some(m) => m,
+        None => {
+            out.omitida = Some(
+                "the index of the deletions is not there: the prune is skipped (it is not known what is marked)"
+                    .to_string(),
+            );
+            return out;
+        }
+    };
     let ahora = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
     let limite = ahora.saturating_sub(dias * 86_400);
-    let fichas = fichas();
-    for f in fichas {
+    // The budget of TIME: the prune is called from the extractors (the ones
+    // that copy) and it must NOT lengthen the extraction of the phone.  When
+    // the budget is spent the prune stops and says how much is left: the
+    // next call continues with the rest.
+    let presupuesto = segundos_de_poda();
+    let inicio = std::time::Instant::now();
+    // The sweep of the directory: ONE sidecar at a time (the phone goes just
+    // of memory and the vault has ~1.000 sidecars).
+    let dir = vault_dir();
+    let Ok(entradas) = fs::read_dir(&dir) else {
+        out.omitida = Some("the vault could not be read: the prune is skipped".to_string());
+        return out;
+    };
+    // How many sidecars there are (a cheap count of the directory, WITHOUT
+    // reading the sidecars): it is what says how much is left when the prune
+    // stops early.
+    let total_sidecars = fs::read_dir(&dir)
+        .map(|it| {
+            it.flatten()
+                .filter(|e| {
+                    let n = e.file_name().to_string_lossy().to_string();
+                    !n.starts_with('.') && n.ends_with(".json")
+                })
+                .count()
+        })
+        .unwrap_or(0);
+    let mut examinados = 0usize;
+    for e in entradas.flatten() {
         if out.borrados >= maximo {
+            out.corte = "maximo".to_string();
             break;
         }
-        if presupuesto > 0 && inicio.elapsed().as_secs() >= presupuesto {
-            out.omitida = Some(format!(
-                "the prune spent its budget ({presupuesto} s): the rest is left for the next call"
-            ));
+        if presupuesto == 0 || inicio.elapsed().as_secs() >= presupuesto {
+            out.corte = "tiempo".to_string();
             break;
         }
+        let nombre = e.file_name().to_string_lossy().to_string();
+        if nombre.starts_with('.') || !nombre.ends_with(".json") {
+            continue;
+        }
+        let sha = nombre.trim_end_matches(".json").to_string();
+        if sha.len() != 64 || !sha.chars().all(|c| c.is_ascii_hexdigit()) {
+            continue;
+        }
+        examinados += 1;
         // Rule 3: the mark of a deletion of the owner is respected.
-        if borrados_marcados.contains_key(&f.sha256) {
+        if borrados_marcados.contains_key(&sha) {
             out.respetados.push((
-                f.sha256.clone(),
+                sha.clone(),
                 "the owner deleted it in the app: it is kept (and shown as deleted)".to_string(),
             ));
             continue;
         }
+        // The sidecar is read NOW and dropped at once (not accumulated).
+        let Some(f) = Ficha::leer(&sha) else {
+            continue;
+        };
         // Rule 2: a content that still has an owner is NOT removed.
         if !f.dueños.is_empty() {
             continue;
@@ -1182,17 +1287,27 @@ pub fn podar_antiguos() -> Poda {
             continue;
         }
         // The file and its sidecar go together.
-        let ruta = vault_file(&f.sha256);
+        let ruta = vault_file(&sha);
         let bytes = fs::metadata(&ruta).map(|m| m.len()).unwrap_or(0);
         let mut quitado = false;
         if fs::remove_file(&ruta).is_ok() {
             quitado = true;
         }
-        let _ = fs::remove_file(vault_meta(&f.sha256));
+        let _ = fs::remove_file(vault_meta(&sha));
+        // The cache must not keep a sidecar that is not there any more.
+        if let Some(m) = CACHE_FICHAS.get() {
+            if let Ok(mut g) = m.lock() {
+                g.remove(&sha);
+            }
+        }
         if quitado {
             out.borrados += 1;
             out.bytes = out.bytes.saturating_add(bytes);
         }
+    }
+    // What is left for the next call (the prune stopped early).
+    if !out.corte.is_empty() {
+        out.pendientes = total_sidecars.saturating_sub(examinados);
     }
     out
 }
@@ -1205,9 +1320,12 @@ pub fn podar_y_contar() -> Value {
         "removed": r.borrados,
         "bytes_freed": r.bytes,
         "kept_deleted": r.respetados.len(),
+        "pending": r.pendientes,
+        "stopped_because": r.corte,
         "skipped": r.omitida,
         "max_days": dias_de_poda(),
         "max_items": maximo_por_poda(),
+        "max_seconds": segundos_de_poda(),
         "ceiling_bytes": max_bytes_global(),
         "bytes_in_vault": bytes_en_disco(),
     })
@@ -1260,6 +1378,18 @@ pub fn limpia_temporales() -> usize {
 /// MEASURED (2026-12-06): the prune must not touch a content that is being
 /// copied.  The lock of the vault decides that (and it never blocks: if
 /// the lock is there, the prune is skipped and it says so).
+///
+/// **WHERE IT LIVES:** it is called from `limpia_temporales()` (the only
+/// place that runs without touching a file of another lane: `telegram_extract.rs`
+/// and `whatsapp_extract.rs` already called it).  It is ALSO a public
+/// function (`podar_si_puede`, `podar_antiguos`, `podar_y_contar`) so it can
+/// be called later from a periodic loop of the daemon **without touching
+/// another file today**: the decision of where it lives is left open.
+///
+/// **THE LOCK OF THE VAULT** (`.podando` in the vault directory): it is what
+/// keeps the prune from deleting the file that an import is copying right
+/// now.  It is a FILE and not a flag in memory because the daemon and a CLI
+/// can run at the same time.
 pub fn podar_si_puede() -> Value {
     if !poda_permitida() {
         return json!({
@@ -1284,9 +1414,12 @@ pub fn podar_si_puede() -> Value {
         "removed": r.borrados,
         "bytes_freed": r.bytes,
         "kept_deleted": r.respetados.len(),
+        "pending": r.pendientes,
+        "stopped_because": r.corte,
         "skipped": r.omitida,
         "max_days": dias_de_poda(),
         "max_items": maximo_por_poda(),
+        "max_seconds": segundos_de_poda(),
         "ceiling_bytes": max_bytes_global(),
         "bytes_in_vault": bytes_en_disco(),
     })
@@ -1724,6 +1857,9 @@ mod tests {
         .unwrap();
         let sha_borrado = borrado["sha256"].as_str().unwrap().to_string();
         marca_borrado(&sha_borrado, "/x/b.txt", "2026-12-01T00:00:00Z").unwrap();
+        // The index of the deletions IS there (marca_borrado writes it) and
+        // the prune reads it WITHOUT rebuilding it (the rebuild sweeps every
+        // sidecar into memory: see `borrados_del_indice()`).
 
         // The prune with 0 days: EVERYTHING is old (the copies are "now").
         std::env::set_var("MEGADAEMON_BOVEDA_PODA_DIAS", "0");
@@ -1805,11 +1941,217 @@ mod tests {
         assert_eq!(segundo.borrados, 0, "the second prune removes nothing");
     }
 
+    /// The prune has a BUDGET OF TIME: it must not lengthen the
+    /// extraction of the phone.  With a budget of 0 seconds it stops at
+    /// once and says how much is left for the next call.
+    #[test]
+    fn la_poda_tiene_presupuesto_de_tiempo() {
+        let _g = candado();
+        let _dir = dir_de_prueba();
+        for i in 0..3 {
+            let a = ingesta_bytes(
+                format!("huerfano {}", i).as_bytes(),
+                "whatsapp",
+                "c1",
+                "m1",
+                "h.txt",
+                "text/plain",
+                "/x/h.txt",
+            )
+            .unwrap();
+            let sha = a["sha256"].as_str().unwrap().to_string();
+            let mut f = Ficha::leer(&sha).unwrap();
+            f.copiado = "2020-01-01T00:00:00Z".to_string();
+            f.dueños.clear();
+            f.escribir().unwrap();
+        }
+        // The index of the deletions has to be there for the prune to run.
+        let marcado = ingesta_bytes(
+            b"marcado",
+            "whatsapp",
+            "c9",
+            "m9",
+            "m.txt",
+            "text/plain",
+            "/x/m.txt",
+        )
+        .unwrap();
+        marca_borrado(
+            marcado["sha256"].as_str().unwrap(),
+            "/x/m.txt",
+            "2026-12-01T00:00:00Z",
+        )
+        .unwrap();
+        // With 0 seconds of budget the prune stops at once.
+        std::env::set_var("MEGADAEMON_BOVEDA_PODA_SEGUNDOS", "0");
+        std::env::set_var("MEGADAEMON_BOVEDA_PODA_DIAS", "1");
+        let r = podar_antiguos();
+        std::env::remove_var("MEGADAEMON_BOVEDA_PODA_SEGUNDOS");
+        std::env::remove_var("MEGADAEMON_BOVEDA_PODA_DIAS");
+        assert_eq!(r.borrados, 0, "the prune did not remove anything");
+        assert_eq!(r.corte, "tiempo", "it stopped because of the time");
+        assert_eq!(r.pendientes, 3, "it says how much is left");
+    }
+
+    /// MEASURED (2026-12-06): `borrados()` is called by the copy, by the
+    /// state (which the Web UI asks for) and by the store.  When the index
+    /// file is NOT there, the old code **rebuilt it from the sidecars** and
+    /// that sweep reads EVERY sidecar into memory.  The reading path must NOT
+    /// do that any more: the rebuild is an explicit job.
+    #[test]
+    fn la_lectura_reconstruye_el_indice_una_sola_vez() {
+        let _g = candado();
+        let _dir = dir_de_prueba();
+        let a = ingesta_bytes(
+            b"contenido",
+            "whatsapp",
+            "c1",
+            "m1",
+            "a.txt",
+            "text/plain",
+            "/x/a.txt",
+        )
+        .unwrap();
+        let sha = a["sha256"].as_str().unwrap().to_string();
+        // The mark is written: it writes the index.
+        marca_borrado(&sha, "/x/a.txt", "2026-12-01T00:00:00Z").unwrap();
+        assert!(
+            ruta_indice_borrados().exists(),
+            "the index is there after marking a deletion"
+        );
+        // The index is deleted (as if a pod had removed it).
+        let _ = fs::remove_file(ruta_indice_borrados());
+        // The FIRST read rebuilds it: the marks have to be seen (sync.rs uses
+        // them to show the attachments whose origin disappeared) and the
+        // rebuild happens ONCE (the guard is the name of the FILE).
+        let leidos = borrados();
+        assert_eq!(
+            leidos.len(),
+            1,
+            "the first read rebuilds the index and finds the mark"
+        );
+        assert!(
+            ruta_indice_borrados().exists(),
+            "and it WRITES the index: from now on every read is one file"
+        );
+        // The SECOND read does NOT sweep the sidecars any more.
+        let leidos2 = borrados();
+        assert_eq!(leidos2.len(), 1, "the marks are still there");
+        assert_eq!(leidos, leidos2, "the same marks");
+    }
+
+    /// MEASURED (2026-12-06): the rebuild of the index of the deletions
+    /// sweeps EVERY sidecar of the vault into memory (`fichas()`), and the
+    /// phone has ~1.000 sidecars.  The prune must NOT do that: it reads the
+    /// index and, if the index is not there, it does NOT run at all (it is
+    /// not known what is marked and it must not delete anything).
+    #[test]
+    fn la_poda_no_reconstruye_el_indice() {
+        let _g = candado();
+        let _dir = dir_de_prueba();
+        // WITHOUT an index of the deletions the prune does not run.
+        let r = podar_antiguos();
+        assert!(r.omitida.is_some(), "the prune did not run");
+        assert!(
+            r.omitida.as_deref().unwrap_or("").contains("index"),
+            "it says why: {:?}",
+            r.omitida
+        );
+        assert_eq!(r.borrados, 0, "nothing was removed");
+    }
+
+    /// MEASURED (2026-12-06): the state of the vault is asked by the Web
+    /// UI and it read EVERY sidecar on every call.  The cache by fingerprint
+    /// (size + mtime + **inode**) re-reads a sidecar only when it changes.
+    /// The inode is part of it because the writes are a temporary file and a
+    /// *rename*: the inode changes even with the same size and date.
+    #[test]
+    fn la_cache_de_fichas_se_invalida_por_huella() {
+        let _g = candado();
+        let _dir = dir_de_prueba();
+        vacia_cache_fichas();
+        let a = ingesta_bytes(
+            b"contenido",
+            "whatsapp",
+            "c1",
+            "m1",
+            "a.txt",
+            "text/plain",
+            "/x/a.txt",
+        )
+        .unwrap();
+        let sha = a["sha256"].as_str().unwrap().to_string();
+        // The first read: the sidecar is read.
+        let primera = ficha_con_cache(&sha).unwrap();
+        assert_eq!(primera.sha256, sha);
+        // The second read: it comes from the cache (the same value).
+        let segunda = ficha_con_cache(&sha).unwrap();
+        assert_eq!(primera, segunda, "the cache returns the same sidecar");
+        // The sidecar is REWRITTEN (the temp file + rename changes the
+        // inode): the cache must notice it.
+        let mut f = Ficha::leer(&sha).unwrap();
+        f.nombre = "otro-nombre.txt".to_string();
+        f.escribir().unwrap();
+        let tercera = ficha_con_cache(&sha).unwrap();
+        assert_eq!(
+            tercera.nombre, "otro-nombre.txt",
+            "the cache was invalidated by the fingerprint"
+        );
+        vacia_cache_fichas();
+    }
+
+    /// The cache must not keep the sidecars that the prune removes.
+    #[test]
+    fn la_cache_no_crece_sin_limite() {
+        let _g = candado();
+        let _dir = dir_de_prueba();
+        vacia_cache_fichas();
+        let a = ingesta_bytes(
+            b"contenido",
+            "whatsapp",
+            "c1",
+            "m1",
+            "a.txt",
+            "text/plain",
+            "/x/a.txt",
+        )
+        .unwrap();
+        let sha = a["sha256"].as_str().unwrap().to_string();
+        let _ = ficha_con_cache(&sha).unwrap();
+        // The content and its sidecar go away (as the prune does).
+        let _ = fs::remove_file(vault_file(&sha));
+        let _ = fs::remove_file(vault_meta(&sha));
+        purga_cache_fichas();
+        let cache = CACHE_FICHAS.get().unwrap().lock().unwrap();
+        assert!(
+            !cache.contains_key(&sha),
+            "the cache does not keep the sidecar that is not there"
+        );
+        vacia_cache_fichas();
+    }
+
     /// The prune does NOT run while an import is working (the lock).
     #[test]
     fn la_poda_no_toca_nada_en_caliente() {
         let _g = candado();
         let _dir = dir_de_prueba();
+        // The index of the deletions has to be there for the prune to run.
+        let a = ingesta_bytes(
+            b"algo",
+            "whatsapp",
+            "c1",
+            "m1",
+            "a.txt",
+            "text/plain",
+            "/x/a.txt",
+        )
+        .unwrap();
+        marca_borrado(
+            a["sha256"].as_str().unwrap(),
+            "/x/a.txt",
+            "2026-12-01T00:00:00Z",
+        )
+        .unwrap();
         assert!(toma_candado());
         let r = podar_si_puede();
         assert_eq!(r["removed"], json!(0), "the prune did not run");
