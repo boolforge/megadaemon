@@ -336,9 +336,20 @@ jobs:
           # quedar intacto, en el .prev.
           printf 'el binario que estaba en servicio\n' > "$install/megadaemon-core"
           chmod 755 "$install/megadaemon-core"
+          # The rescue returns 1 when it WARNS (in this sandbox the daemon
+          # does not answer and there is no tunnel.url) and "set -e" killed
+          # the step after a rescue that had WORKED: measured in run
+          # 47885811152, where the binary answered /health with 200 and was
+          # installed and the step still ended with exit code 1.
+          codigo=0
           "$bin" --state-dir "$state" --install-dir "$install" \
                  --repo boolforge/megadaemon --asset megadaemon-core-linux-arm64 \
-                 --port 18100 --timeout 180
+                 --port 18100 --timeout 180 || codigo=$?
+          if [ "$codigo" -gt 1 ]; then
+            echo "::error::the rescue ended with code $codigo (0 or 1 expected)"
+            exit 1
+          fi
+          echo "the rescue ended with code $codigo (0 = ok, 1 = warnings)"
           # El binario instalado es EXACTAMENTE el asset publicado.
           esperado=$(awk '{print $1}' "$RUNNER_TEMP/arm64/megadaemon-core-linux-arm64.sha256")
           real=$(sha256sum "$install/megadaemon-core" | awk '{print $1}')
