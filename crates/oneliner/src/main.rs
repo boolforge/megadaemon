@@ -241,6 +241,192 @@ fn cosechar() -> Vec<Clave> {
     out
 }
 
+/// The roots where a key can be, and how deep the scan goes.
+///
+/// The scan is BOUNDED on purpose (depth, number of files and size): an
+/// emergency tool cannot hang walking /data.
+const RAICES: &[&str] = &[
+    "/data/adb/megadaemon/state",
+    "/data/adb/megadaemon/md-secrets",
+    "/data/adb/megadaemon/.secrets",
+    "/data/adb/megadaemon",
+    "/sdcard/megadaemon",
+    "/sdcard/Download",
+    "/data/data/com.termux/files/home",
+    "/data/local/tmp",
+];
+const PROFUNDIDAD: usize = 4;
+const MAX_FICHEROS: usize = 3000;
+const MAX_BYTES: u64 = 64 * 1024;
+
+/// The keywords that tell which provider a key belongs to.
+const PROVEEDORES: &[&str] = &[
+    "openrouter",
+    "gemini",
+    "google",
+    "openai",
+    "anthropic",
+    "minimax",
+    "deepseek",
+    "groq",
+    "mistral",
+    "xai",
+];
+
+/// The provider of a path or of a JSON key path (None when it is not ours).
+fn clasificar(texto: &str) -> Option<String> {
+    let t = texto.to_lowercase();
+    for p in PROVEEDORES {
+        if t.contains(p) {
+            return Some(match *p {
+                "gemini" | "google" => "google".to_string(),
+                otro => otro.to_string(),
+            });
+        }
+    }
+    None
+}
+
+/// The fingerprint (sha16) of a value: what is printed and journaled.
+fn huella_de(valor: &str) -> String {
+    let h = checksum::sha256_bytes(valor.as_bytes());
+    h[..16.min(h.len())].to_string()
+}
+
+/// Walks a JSON tree looking for fields that carry a key of a provider.
+fn recoger_json(valor: &serde_json::Value, camino: &str, salida: &mut Vec<Clave>) {
+    match valor {
+        serde_json::Value::Object(mapa) => {
+            for (k, v) in mapa {
+                let nuevo = format!("{camino}/{k}");
+                let es_campo_de_clave = ["api_key", "apikey", "token", "secret", "key"]
+                    .iter()
+                    .any(|c| k.to_lowercase().contains(c));
+                if es_campo_de_clave {
+                    if let Some(s) = v.as_str() {
+                        let s = s.trim();
+                        if !s.is_empty() && s.len() < 400 && !s.contains(' ') {
+                            if let Some(p) = clasificar(&nuevo) {
+                                salida.push(Clave {
+                                    proveedor: p,
+                                    huella: huella_de(s),
+                                    origen: nuevo.clone(),
+                                    valor: s.to_string(),
+                                });
+                            }
+                        }
+                    }
+                }
+                recoger_json(v, &nuevo, salida);
+            }
+        }
+        serde_json::Value::Array(lista) => {
+            for (i, v) in lista.iter().enumerate() {
+                recoger_json(v, &format!("{camino}[{i}]"), salida);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The scan of the filesystem: key-like files and JSON configs with a key.
+///
+/// It finds what the fixed list does not: the store of the daemon, the config
+/// of an installed app, a key dropped in /sdcard/Download.
+fn escanear() -> Vec<Clave> {
+    let mut salida = Vec::new();
+    let mut vistos = 0usize;
+    let mut pila: Vec<(PathBuf, usize)> = RAICES.iter().map(|r| (PathBuf::from(r), 0)).collect();
+    while let Some((dir, nivel)) = pila.pop() {
+        if nivel > PROFUNDIDAD || vistos > MAX_FICHEROS {
+            continue;
+        }
+        let Ok(entradas) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for e in entradas.flatten() {
+            vistos += 1;
+            if vistos > MAX_FICHEROS {
+                break;
+            }
+            let ruta = e.path();
+            let Ok(m) = e.metadata() else { continue };
+            if m.is_dir() {
+                pila.push((ruta, nivel + 1));
+                continue;
+            }
+            if m.len() > MAX_BYTES {
+                continue;
+            }
+            let nombre = ruta
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default();
+            let nombre_min = nombre.to_lowercase();
+            let parece_clave = ["key", "token", "secret", "credential", "api"]
+                .iter()
+                .any(|k| nombre_min.contains(k));
+            let es_json = nombre_min.ends_with(".json");
+            if !parece_clave && !es_json {
+                continue;
+            }
+            let Ok(contenido) = std::fs::read_to_string(&ruta) else {
+                continue;
+            };
+            if parece_clave {
+                let v = contenido.trim();
+                if !v.is_empty() && v.len() < 400 && !v.contains(' ') && !v.contains('
+') {
+                    if let Some(p) = clasificar(&ruta.to_string_lossy()) {
+                        salida.push(Clave {
+                            proveedor: p,
+                            huella: huella_de(v),
+                            origen: ruta.display().to_string(),
+                            valor: v.to_string(),
+                        });
+                    }
+                }
+            }
+            if es_json {
+                if let Ok(v) = serde_json::from_str::<serde_json::Value>(&contenido) {
+                    recoger_json(&v, &ruta.display().to_string(), &mut salida);
+                }
+            }
+        }
+    }
+    salida
+}
+
+/// Everything it knows: the environment, the fixed files and the scan.
+fn cosechar_todo() -> Vec<Clave> {
+    let mut todo = cosechar();
+    for c in escanear() {
+        if !todo.iter().any(|x| x.proveedor == c.proveedor && x.huella == c.huella) {
+            todo.push(c);
+        }
+    }
+    todo
+}
+
+/// A keyless endpoint that answers on this machine or on the gateway of the LAN.
+fn detectar_keyless() -> Option<(String, String)> {
+    for base in [
+        "http://127.0.0.1:11434",
+        "http://127.0.0.1:1234",
+        "http://127.0.0.1:8000",
+        "http://127.0.0.1:8080",
+        "http://192.168.1.1:11434",
+    ] {
+        if net::get_text(&format!("{base}/api/tags"), None, "*/*", Duration::from_secs(3), 0).is_ok() {
+            return Some((format!("{base}/api/generate"), "ollama".to_string()));
+        }
+        if net::get_text(&format!("{base}/v1/models"), None, "*/*", Duration::from_secs(3), 0).is_ok() {
+            return Some((base.to_string(), "openai".to_string()));
+        }
+    }
+    None
+}
+
 /// A POST of JSON with headers; the body of the answer as text.
 fn post_json(url: &str, cabeceras: &[(&str, &str)], cuerpo: &str) -> Result<String, String> {
     let config = ureq::Agent::config_builder()
@@ -298,7 +484,7 @@ fn preguntar_openai(base: &str, clave: &str, modelo: &str, texto: &str) -> Resul
 
 /// Asks the SaaS providers that have a harvested key, in order of preference.
 fn preguntar_saas(texto: &str) -> Option<(String, String, Result<String, String>)> {
-    for c in cosechar() {
+    for c in cosechar_todo() {
         match c.proveedor.as_str() {
             "google" => {
                 let r = preguntar_google(&c.valor, "gemini-2.0-flash", texto);
@@ -939,17 +1125,41 @@ fn prompt_cmd(o: &Opts) -> i32 {
             Err(e) => say("llm", &format!("el modelo no respondio: {e}")),
         }
     } else {
+        let mut respondio = false;
         match preguntar_saas(&texto) {
             Some((proveedor, modelo, Ok(r))) => {
                 say("llm", &format!("respondio {proveedor} con {modelo}"));
                 record(&o.state_dir, "llm", true, &format!("{proveedor} {modelo}"));
                 println!("\n===== RESPUESTA DEL MODELO ({proveedor}) =====\n{r}\n===== FIN =====");
+                respondio = true;
             }
             Some((proveedor, modelo, Err(e))) => {
                 say("llm", &format!("{proveedor} con {modelo} no respondio: {e}"));
                 record(&o.state_dir, "llm", false, &format!("{proveedor}: {e}"));
             }
-            None => say("llm", "no hay ninguna clave de proveedor: usa harvest para ver donde se buscan, o --llm-url para un endpoint keyless"),
+            None => say("llm", "ningun proveedor con clave cosechada"),
+        }
+        if !respondio {
+            // The last resort is not a flag: it is a keyless endpoint that is
+            // ALREADY there (Ollama or llama.cpp on the phone or on the LAN).
+            match detectar_keyless() {
+                Some((url, clase)) => {
+                    say("llm", &format!("uso el endpoint keyless detectado: {url} ({clase})"));
+                    let r = if clase == "ollama" {
+                        preguntar_llm(&url, &o.llm_model, &texto)
+                    } else {
+                        preguntar_openai(&url, "", &o.llm_model, &texto)
+                    };
+                    match r {
+                        Ok(r) => {
+                            record(&o.state_dir, "llm", true, &url);
+                            println!("\n===== RESPUESTA DEL MODELO (keyless) =====\n{r}\n===== FIN =====");
+                        }
+                        Err(e) => say("llm", &format!("el endpoint keyless no respondio: {e}")),
+                    }
+                }
+                None => say("llm", "no hay clave de proveedor ni endpoint keyless: el prompt de arriba es para ti"),
+            }
         }
     }
     0
@@ -957,7 +1167,7 @@ fn prompt_cmd(o: &Opts) -> i32 {
 
 /// What the harvest found: the provider, the fingerprint and where it came from.
 fn harvest_cmd() -> i32 {
-    let claves = cosechar();
+    let claves = cosechar_todo();
     if claves.is_empty() {
         say("harvest", "no se encontro ninguna clave de proveedor");
         say("harvest", "se buscan en el entorno (GEMINI_API_KEY, OPENROUTER_API_KEY, OPENAI_API_KEY, MINIMAX_API_KEY, ANTHROPIC_API_KEY) y en /data/adb/megadaemon/{state,md-secrets,.secrets}/<proveedor>.key y /sdcard/megadaemon/<proveedor>.key");
