@@ -73,6 +73,50 @@ fn health(port: u16, timeout: Duration) -> Result<String, String> {
     )
 }
 
+/// The PIDs whose complete argv contains `needle` (read from /proc).
+///
+/// It is used to take down a supervisor or a daemon that is STUCK: the
+/// measured failure of 2026-12-07 was a supervisor alive and blocked in the
+/// auto-update of a binary that listened and never answered, so nothing
+/// relaunched the daemon and the phone stayed without a door.
+fn pids_de(needle: &str) -> Vec<i32> {
+    let mut out = Vec::new();
+    let Ok(entradas) = std::fs::read_dir("/proc") else {
+        return out;
+    };
+    for e in entradas.flatten() {
+        let Some(pid) = e.file_name().to_str().and_then(|s| s.parse::<i32>().ok()) else {
+            continue;
+        };
+        let Ok(cmd) = std::fs::read(e.path().join("cmdline")) else {
+            continue;
+        };
+        let texto = String::from_utf8_lossy(&cmd).replace('\0', " ");
+        if texto.contains(needle) {
+            out.push(pid);
+        }
+    }
+    out
+}
+
+/// Kills by PID (never by name: `pkill -f` is forbidden on this phone).
+fn matar(pids: &[i32]) -> usize {
+    let mut n = 0;
+    for pid in pids {
+        // SIGKILL: a stuck process does not answer SIGTERM.
+        if std::process::Command::new("/system/bin/kill")
+            .arg("-9")
+            .arg(pid.to_string())
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
+        {
+            n += 1;
+        }
+    }
+    n
+}
+
 /// The options of the run.
 struct Opts {
     install_dir: PathBuf,
@@ -230,36 +274,59 @@ fn run() -> i32 {
     // 5) The start: the supervisor if it is there, the daemon otherwise.
     let binary = o.install_dir.join("megadaemon-core");
     let supervisor = Path::new(SUPERVISOR);
-    if supervisor.is_file() {
-        say("start", "starting the supervisor of the stack (99-megadaemon.sh)");
-        let _ = std::process::Command::new("/system/bin/sh")
-            .arg(SUPERVISOR)
-            .env("MEGADAEMON_PREFIX", &o.install_dir)
-            .spawn();
-    } else {
-        say("start", "no supervisor: starting the daemon directly");
-        let _ = std::process::Command::new(&binary).arg("supervisor").spawn();
-    }
+    let lanzar = |motivo: &str| {
+        if supervisor.is_file() {
+            say("start", &format!("{motivo}: starting the supervisor of the stack (99-megadaemon.sh)"));
+            let _ = std::process::Command::new("/system/bin/sh")
+                .arg(SUPERVISOR)
+                .env("MEGADAEMON_PREFIX", &o.install_dir)
+                .spawn();
+        } else {
+            say("start", &format!("{motivo}: no supervisor, starting the daemon directly"));
+            let _ = std::process::Command::new(&binary).arg("supervisor").spawn();
+        }
+    };
+    lanzar("first attempt");
     record(&o.state_dir, "start", true, "the start was launched");
 
     // 6) The verdict: the daemon has a bounded deadline to answer /health.
-    let deadline = Instant::now() + Duration::from_secs(START_DEADLINE_S);
     let mut last = String::new();
-    while Instant::now() < deadline {
-        match health(o.port, Duration::from_secs(5)) {
-            Ok(body) => {
-                say("verify", "the daemon answers /health");
-                record(&o.state_dir, "verify", true, &body);
-                say("done", "the phone is back: installed, started and answering");
-                return 0;
-            }
-            Err(e) => {
-                last = e;
-                std::thread::sleep(Duration::from_secs(3));
+    for intento in 1..=2 {
+        let deadline = Instant::now() + Duration::from_secs(START_DEADLINE_S);
+        while Instant::now() < deadline {
+            match health(o.port, Duration::from_secs(5)) {
+                Ok(body) => {
+                    say("verify", "the daemon answers /health");
+                    record(&o.state_dir, "verify", true, &body);
+                    say("done", "the phone is back: installed, started and answering");
+                    return 0;
+                }
+                Err(e) => {
+                    last = e;
+                    std::thread::sleep(Duration::from_secs(3));
+                }
             }
         }
+        if intento == 1 {
+            // The measured failure: a supervisor ALIVE and STUCK (it was
+            // blocked in the auto-update of a binary that listened and never
+            // answered) keeps the daemon down forever.  A reboot would fix it;
+            // this does the same without the reboot: take the stuck processes
+            // down BY PID and start the stack again.
+            say(
+                "restart",
+                &format!("the daemon does not answer after {START_DEADLINE_S} s: taking the stuck stack down"),
+            );
+            let sup = pids_de("99-megadaemon.sh");
+            let dae = pids_de("megadaemon-core");
+            let n = matar(&sup) + matar(&dae);
+            say("restart", &format!("{n} process(es) taken down by PID (supervisor: {}, daemon: {})", sup.len(), dae.len()));
+            record(&o.state_dir, "restart", true, &format!("{n} processes taken down"));
+            std::thread::sleep(Duration::from_secs(3));
+            lanzar("second attempt");
+        }
     }
-    say("verify", &format!("the daemon does NOT answer after {START_DEADLINE_S} s: {last}"));
+    say("verify", &format!("the daemon does NOT answer after two attempts: {last}"));
     record(&o.state_dir, "verify", false, &last);
     say(
         "done",
