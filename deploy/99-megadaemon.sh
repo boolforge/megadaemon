@@ -1741,11 +1741,6 @@ try_update() {
     now=$(date +%s)
     [ $((now - last_update)) -lt "$UPDATE_EVERY" ] && return 0
     last_update=$now
-    # MEASURED (2026-12-07, the phone): the daemon can LISTEN on 9090 and not
-    # answer /health, and this call had NO timeout: a hung binary blocked the
-    # supervisor forever, so the supervisor never started the daemon and the
-    # phone stayed without a door (the tunnel answered 502 because the origin
-    # refused).  toybox provides timeout; the same line, bounded.
     if [ -x "$BIN" ] && timeout 180 "$BIN" movil auto-update >>"$LOG" 2>&1; then
         log "auto-update: el actualizador nativo terminó bien"
         return 0
