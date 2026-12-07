@@ -245,41 +245,34 @@ pub fn relanzar_tunel(cfg: &Config) -> Vec<String> {
 
 /// Watches the tunnel and relaunches it when it is really dead.
 ///
-/// The rule is the same as with the supervisor: INCONCLUSIVE means DO
-/// NOTHING.  A URL that is not known yet is not a dead tunnel.
-fn vigila_tunel(cfg: &Config, fallos: &mut u32) {
-    match estado_tunel(cfg) {
-        EstadoTunel::Vivo(code) => {
-            if *fallos > 0 {
-                super::log_linea(
-                    cfg,
-                    &format!("keeper: el tunel vuelve a contestar (HTTP {code})"),
-                );
-                *fallos = 0;
-            }
-        }
-        EstadoTunel::SinUrl => {
-            *fallos = 0;
-        }
-        EstadoTunel::Muerto(motivo) => {
-            *fallos = fallos.saturating_add(1);
-            if *fallos < keeper_fallos_tunel() {
-                super::log_linea(
-                    cfg,
-                    &format!("keeper: el tunel no contesta ({motivo}): fallo {fallos}"),
-                );
-                return;
-            }
-            *fallos = 0;
-            super::log_linea(
-                cfg,
-                &format!("keeper: el tunel esta muerto ({motivo}): lo relanzo"),
-            );
-            for a in relanzar_tunel(cfg) {
-                super::log_linea(cfg, &format!("keeper: {a}"));
-            }
-        }
-    }
+/// MEASURED (2026-12-05/06, movil SM-G998B): nobody watched the tunnel: the
+/// cloudflared stayed alive with a burnt hostname (HTTP 530) and the fleet
+/// went blind for hours.  The rules now live in the crate
+/// `megadaemon-tunnel-watchdog` (the native replacement of the shell
+/// `deploy/tunnel-watchdog.sh`): the probe, the THREE states (VIVO / MUERTO /
+/// INCONCLUSO), the consecutive failures, the stop-by-PID of the burnt
+/// cloudflared, the publication of the new URL and the JSON journal.
+///
+/// INCONCLUSIVE means DO NOTHING (the golden rule of the repo): a timeout or
+/// a dead network is NOT a dead tunnel.
+fn vigila_tunel(cfg: &Config) {
+    let decision = megadaemon_tunnel_watchdog::run_once_real(megadaemon_tunnel_watchdog::Config {
+        // None => la URL se lee de <state-dir>/tunnel.url (la ruta del
+        // propio daemon: el guardian y el daemon coinciden en la URL).
+        url: None,
+        state_dir: cfg.state_dir().to_path_buf(),
+        failures: keeper_fallos_tunel(),
+        timeout: std::time::Duration::from_secs(keeper_timeout_tunel_s()),
+        // El cloudflared del PREFIJO (medido en el movil: 29.138.256 B en
+        // /data/adb/megadaemon), NO el de Termux.
+        cloudflared_bin: cfg.prefix.join("cloudflared"),
+        tunnel_target: format!("http://127.0.0.1:{}", cfg.port),
+        // El MISMO cerrojo que usan el supervisor y el shell: dos actores
+        // relanzando a la vez dejarian DOS cloudflareds peleando.
+        lock_path: Some(cfg.lock_cloudflared.clone()),
+        ..Default::default()
+    });
+    super::log_linea(cfg, &format!("keeper: {}", decision.detail));
 }
 
 pub fn correr(cfg: &Config) -> ! {
@@ -315,8 +308,22 @@ pub fn correr(cfg: &Config) -> ! {
     // burnt).  The keeper is a separate process, so it survives the daemon
     // and it is the one that can bring the tunnel back.
     let intervalo_tunel = keeper_intervalo_tunel_s();
-    let mut ultimo_tunel = std::time::Instant::now();
-    let mut fallos_tunel: u32 = 0;
+    // El tunel va en un HILO APARTE: el sondeo tarda hasta 10 s y el
+    // relanzado espera a la URL nueva hasta 30 s; el bucle principal NO
+    // puede dejar de vigilar al supervisor mientras tanto.
+    {
+        let cfg_tunel = cfg.clone();
+        std::thread::spawn(move || {
+            let mut ultimo = std::time::Instant::now();
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(5));
+                if ultimo.elapsed().as_secs() >= intervalo_tunel {
+                    ultimo = std::time::Instant::now();
+                    vigila_tunel(&cfg_tunel);
+                }
+            }
+        });
+    }
 
     loop {
         std::thread::sleep(std::time::Duration::from_secs(intervalo));
@@ -358,10 +365,6 @@ pub fn correr(cfg: &Config) -> ! {
                 // Without PID file: the scan decides (within
                 // `estado_supervisor`); aquí no hay nada que hacer.
             }
-        }
-        if ultimo_tunel.elapsed().as_secs() >= intervalo_tunel {
-            ultimo_tunel = std::time::Instant::now();
-            vigila_tunel(&cfg, &mut fallos_tunel);
         }
     }
 }
