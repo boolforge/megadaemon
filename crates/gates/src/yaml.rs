@@ -307,6 +307,10 @@ pub fn semantica(texto: &str) -> Vec<(usize, String)> {
     for (nombre, linea) in &jobs {
         let mut tiene_runner = false;
         let mut necesita: Vec<String> = Vec::new();
+        // The indentation of the "needs:" key: the list under it ends when a
+        // line at that indentation (or less) appears, which is the next key
+        // (the steps of the job were being read as needs: 22 false positives).
+        let mut sangria_needs: Option<usize> = None;
         for l in lineas.iter().skip(*linea) {
             let sangria = l.len() - l.trim_start().len();
             if sangria <= 2 && !l.trim().is_empty() && !l.trim_start().starts_with('#') {
@@ -319,11 +323,27 @@ pub fn semantica(texto: &str) -> Vec<(usize, String)> {
             if let Some(rest) = t.strip_prefix("needs:") {
                 let r = rest.trim();
                 if !r.is_empty() {
-                    necesita.push(r.trim_matches(['[', ']', '"', '\'']).to_string());
+                    for pedazo in r.trim_matches(['[', ']']).split(',') {
+                        let p = pedazo.trim().trim_matches(['"', '\'']);
+                        if !p.is_empty() {
+                            necesita.push(p.to_string());
+                        }
+                    }
+                    sangria_needs = None;
+                } else {
+                    sangria_needs = Some(sangria);
                 }
-            } else if !necesita.is_empty() && t.starts_with("- ") {
-                // A list of needs.
-                necesita.push(t[2..].trim().trim_matches(['"', '\'']).to_string());
+                continue;
+            }
+            if let Some(ind) = sangria_needs {
+                if sangria <= ind {
+                    sangria_needs = None;
+                } else if t.starts_with("- ") {
+                    let p = t[2..].trim().trim_matches(['"', '\'']);
+                    if !p.is_empty() {
+                        necesita.push(p.to_string());
+                    }
+                }
             }
         }
         if !tiene_runner {
