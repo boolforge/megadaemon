@@ -1,0 +1,8 @@
+{
+  "name": "megadaemon-cspell",
+  "private": true,
+  "description": "The spell checker of the CI, installed from a lockfile (zizmor: adhoc-packages).",
+  "devDependencies": {
+    "cspell": "10.7.0"
+  }
+}

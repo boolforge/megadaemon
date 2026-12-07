@@ -89,7 +89,7 @@ jobs:
         # Spanish dictionary and with it you can see what IS wrong.
         run: |
           set -eu
-          npm install -g --silent cspell @cspell/dict-es_es
+          cd tools/cspell && npm ci --silent && cd ../..
           cspell --version
           cspell lint "**/*.{rs,sh,py,md,yml,yaml,toml,json,c,h}" \
             --config .cspell.json --no-progress --no-summary || true
