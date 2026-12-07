@@ -72,13 +72,44 @@ jobs:
         id: emulacion
         # SIN "set -e": un paquete que no esta NO puede Tumbar el job.  El
         # motivo se guarda y lo dice el veredicto final.
+        #
+        # MEASURED (2026-12-07, run 47759339919): este paso murio con el
+        # codigo 100 de apt y NO llego a instalar qemu.  Los DOS motivos:
+        #   1) el runner ejecuta los `run:` con "bash -e", asi que un
+        #      "apt-get update" que salga con codigo != 0 mata el paso
+        #      AUNQUE aqui no haya "set -e": el update salia con 100;
+        #   2) el update fallaba porque, al anadir arm64, apt pedia los
+        #      indices "binary-arm64" a security.ubuntu.com, que no los
+        #      tiene (arm64 vive en ports.ubuntu.com) -> 404.
+        # Por eso: arm64 -> ports.ubuntu.com, amd64 pineado a amd64 (para
+        # que no haya 404) y el update NUNCA mata el paso (|| true).
         run: |
           set -uo pipefail
           disponible=false
           motivo=""
           # La libc del ARM64: el daemon de Linux ARM64 es dinamico.
           sudo dpkg --add-architecture arm64
-          sudo apt-get update -qq
+          # arm64 vive en ports.ubuntu.com (no en archive/security).
+          sudo tee /etc/apt/sources.list.d/arm64.sources >/dev/null <<'ARM64'
+          Types: deb
+          URIs: http://ports.ubuntu.com/ubuntu-ports
+          Suites: noble noble-updates
+          Components: main universe
+          Architectures: arm64
+          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+          ARM64
+          # Las fuentes del runner son de amd64: se pinean para que apt no
+          # pida los indices de arm64 donde no existen (404).
+          if [ -f /etc/apt/sources.list.d/ubuntu.sources ] \
+             && ! sudo grep -q '^Architectures:' /etc/apt/sources.list.d/ubuntu.sources; then
+            sudo sed -i '/^Components:/i Architectures: amd64' \
+              /etc/apt/sources.list.d/ubuntu.sources
+          fi
+          if [ -f /etc/apt/sources.list ]; then
+            sudo sed -i -E 's|^deb (https?://)|deb [arch=amd64] \1|' /etc/apt/sources.list
+          fi
+          # El update NUNCA puede tumbar el paso (el runner usa bash -e).
+          sudo apt-get update -qq || echo "::warning::apt-get update devolvio $? (se sigue)"
           sudo apt-get install -y -qq libc6:arm64 libgcc-s1:arm64 \
             || motivo="no se pudo instalar la libc de ARM64 (libc6:arm64)"
           # MEASURED (2026-12-07): en el runner de GitHub el paquete
@@ -142,10 +173,13 @@ jobs:
           REPO: boolforge/megadaemon
         run: |
           set -uo pipefail
+          # La API puede estar limitada (403): el paso NO puede morir por
+          # eso (el runner usa "bash -e"), asi que el fallo se deja vacio.
           tag=$(curl -fsSL -H 'User-Agent: megadaemon-rescate' \
             -H 'Accept: application/vnd.github+json' \
             "https://api.github.com/repos/$REPO/releases/latest" \
-            | grep -o '"tag_name": *"[^"]*"' | head -1 | sed 's/.*: *"//; s/"$//')
+            | grep -o '"tag_name": *"[^"]*"' | head -1 | sed 's/.*: *"//; s/"$//') \
+            || tag=""
           sha=""
           if [ -n "$tag" ]; then
             sha=$(curl -fsSL \
