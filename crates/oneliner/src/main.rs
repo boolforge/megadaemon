@@ -250,7 +250,7 @@ fn post_json(url: &str, cabeceras: &[(&str, &str)], cuerpo: &str) -> Result<Stri
     let agente = ureq::Agent::new_with_config(config);
     let mut peticion = agente.post(url).header("Content-Type", "application/json");
     for (nombre, valor) in cabeceras {
-        peticion = peticion.header(nombre, valor);
+        peticion = peticion.header(*nombre, *valor);
     }
     let resp = peticion.send(cuerpo.as_bytes()).map_err(|e| format!("{e}"))?;
     let estado = resp.status().as_u16();
