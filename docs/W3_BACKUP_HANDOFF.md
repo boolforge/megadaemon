@@ -1,10 +1,10 @@
-# W3 · Transfer for S21 Ultra backup (entry: W2 inventory)
+# W3 · Traspaso para el backup del S21 Ultra (entrada: el inventario W2)
 
 > No es un módulo: es la **entrada** que necesita el dueño de W3 (tablón: `6cb64e00`;
 > el principalExcuye: "W3 ya tiene dueño"). Todo lo que hay aquí sale **medido** del
 > `inventory.json` (W2, commit `a56b1c3`), no de suposiciones.
 
-# # 0. The restriction that rules
+## 0. La restricción que manda
 
 - Disco: **225 GB al 98 %**, **5,9 GB libres** ⇒ **nada de copia local intermedia**:
   todo va **en trozos directamente a Drive**, con sha256 por trozo.
@@ -13,7 +13,7 @@
 - El móvil ya tuvo un OOM killer ⇒ **una sola pasada**, y el hash se verifica en
   destino (no se re-lee el fichero después).
 
-# #1. What to back up (by level), with measured size
+## 1. Qué respaldar (por nivel), con el tamaño medido
 
 ### L0 · Volátil (el estado de MegaDaemon) — `/data/local/tmp/megadaemon/state/`
 Contiene: `board.sqlite` (el tablón), `cockpit_token`, `megadaemon_api.key`,
@@ -22,14 +22,14 @@ es lo único que hay que respaldar **y** lo único que se puede restaurar sin
 briclear. **Cuidado**: aquí hay material sensible (token, key) ⇒ va **cifrado**
 (o excluido del paquete público y subido sólo al Drive privado).
 
-# ## L1 · ROM (static material) — already exists
+### L1 · ROM (material estático) — ya existe
 El pack de **35,72 GB** está en el Drive del nodo RE (carpeta publicada por
 `cloud-sandbox`). **No hay que volverlo a subir**: lo que falta es
 1. el **manifiesto con sha256** de ese pack (para verificarlo al restaurar), y
 2. la **lista de particiones del mundo seguro** (abajo), que es lo que NO está
    en el pack y es lo que protege el brick.
 
-# ## L2 · User data
+### L2 · Datos de usuario
 Medido en el móvil (mapa de espacio del inventario):
 `/data/media/0/Download` ≈ **44,3 GB** · `/data/media/0/Android` ≈ 19,6 GB ·
 `/data/media/0/DCIM` ≈ 18,0 GB · el resto (Pictures, Movies, Music, Documents)
@@ -37,10 +37,10 @@ Medido en el móvil (mapa de espacio del inventario):
 ⇒ **el 99 % del backup de usuario es Download + Android + DCIM**: con 5,9 GB
 libres en el móvil, la estrategia viable es **por trozos, sin materializar**.
 
-# ## L3 · Credentials — encrypted only
+### L3 · Credenciales — sólo cifradas
 **Nunca en claro**, ni en Drive ni en el repo. Ver §3.
 
-# #2. Safe world partitions (L1 and W4 pre-flight targets)
+## 2. Particiones del mundo seguro (targets de L1 y de la pre-flight de W4)
 
 Del inventario (`boot_y_particiones.by_name` y `tabla_particiones`):
 
@@ -58,7 +58,7 @@ Del inventario (`boot_y_particiones.by_name` y `tabla_particiones`):
 Además, del propio móvil: **`/root/FLL.bin`** es la **protección anti-rollback**
 (FLASH LOCK) ⇒ **copiarlo y verificar su sha256 ANTES de tocar la ROM** (W4).
 
-# #3. L3 – Hardware Derived Key Encrypted Credentials
+## 3. L3: credenciales cifradas con clave derivada de hardware
 
 Lo que **sí** es respaldable (cifrado, con clave derivada del propio dispositivo):
 
@@ -83,7 +83,7 @@ secretos y se puede **re-derivar** en el dispositivo de destino.
 ⇒ En el informe de backup hay que listar explícitamente esto como
 **"no recuperable por diseño"**, no como un fallo.
 
-# # 4. Streaming protocol (the one that already works in the repo)
+## 4. Protocolo de streaming (el que ya funciona en el repo)
 
 1. En el móvil: `tail -c +<offset> <fichero> | head -c <trozo> | base64 -w 0`
    (trozo = **256 KiB**, como en `md-device-inventory` y en el vault de blobs).
@@ -94,7 +94,7 @@ secretos y se puede **re-derivar** en el dispositivo de destino.
 4. `MANIFEST.ndjson` + `SHA256SUMS` como índice; el **restaurador** los usa para
    verificar antes de escribir.
 
-# #5. Restore tested (W3 DoD)
+## 5. Restore probado (el DoD de W3)
 
 Un backup sin restore probado no es un backup. Procedimiento mínimo verificable
 **sin brickear nada**:
@@ -113,7 +113,7 @@ Un backup sin restore probado no es un backup. Procedimiento mínimo verificable
 > instalar una ROM. Eso lo debe hacer quien tenga el dispositivo de repuesto; el
 > pack y el manifiesto dejan el procedimiento listo.
 
-# #6. Exact entries to read from inventory
+## 6. Entradas exactas que hay que leer del inventario
 
 - `boot_y_particiones.by_name` → mapa de particiones con su bloque.
 - `boot_y_particiones.tabla_particiones` → tamaños en KB.

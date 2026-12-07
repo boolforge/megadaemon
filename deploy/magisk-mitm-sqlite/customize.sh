@@ -1,13 +1,13 @@
 #!/system/bin/sh
 # =====================================================================
-# customize.sh — runs when INSTALLING the module.
+# customize.sh — se ejecuta al INSTALAR el modulo.
 #
-# Copy the helper to the module directory (so that service.sh and
-# uninstall.sh they can use) and leave the correct permissions.
+# Copia el helper al directorio del modulo (para que service.sh y
+# uninstall.sh lo puedan usar) y deja los permisos correctos.
 #
-# Magisk DOES NOT run customize.sh on default installation if the
-# module is installed from the app; runs when the zip is flashed.
-# In that case the helper already comes inside the zip (same directory).
+# Magisk NO ejecuta customize.sh en la instalacion por defecto si el
+# modulo se instala desde la app; se ejecuta cuando se flashea el zip.
+# En ese caso el helper ya viene dentro del zip (mismo directorio).
 # =====================================================================
 MODDIR="${0%/customize.sh}"
 UI="$MODDIR/mitm-sqlite.sh"

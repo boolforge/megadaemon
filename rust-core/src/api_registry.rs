@@ -1,39 +1,39 @@
-// ! The ONE registry of the API.
+//! The ONE registry of the API.
 //!
-// ! MEASURED (2026-12-03): the daemon served 99 v1 routes and 66 v2 routes
-// ! with no map between them: the boss called the API "a mess".  This
-// ! module is that map, and a TEST keeps it honest: every v1 route of the
-// ! server has to be in this table, so a new route cannot appear without
-// ! saying what it is.
+//! MEASURED (2026-12-03): the daemon served 99 v1 routes and 66 v2 routes
+//! with no map between them: the boss called the API "a mess".  This
+//! module is that map, and a TEST keeps it honest: every v1 route of the
+//! server has to be in this table, so a new route cannot appear without
+//! saying what it is.
 //!
-// ! THE CLASSES
+//! THE CLASSES
 //! ----------
 //! * [`Clase::Canonica`] - the v2 route: the UI talks to it.
 //! * [`Clase::Superada`] - a v1 route that still works but has a canonical
-// !   v2 equivalent: the new one is the one to use.
+//!   v2 equivalent: the new one is the one to use.
 //! * [`Clase::Protocolo`] - it must stay exactly as it is: a probe, the
-// !   session exchange, the MCP dispatcher or the OpenAI-compatible chat.
+//!   session exchange, the MCP dispatcher or the OpenAI-compatible chat.
 //! * [`Clase::Capacidad`] - a capability (RE, device, sync, antigravity):
-// !   it is part of the tool API, not of a version.
+//!   it is part of the tool API, not of a version.
 //!
 //! The map is published at `GET /api/v2/routes`.
 use serde_json::{json, Value};
 
-// / What a route is, and what replaces it.
+/// What a route is, and what replaces it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Clase {
-    // /The canonical v2 route.
+    /// The canonical v2 route.
     Canonica,
-    // / A v1 route with a canonical v2 equivalent.
+    /// A v1 route with a canonical v2 equivalent.
     Superada(&'static str),
     /// A protocol route: it stays exactly as it is.
     Protocolo,
-    // / A capability route (the tool API).
+    /// A capability route (the tool API).
     Capacidad,
 }
 
 impl Clase {
-    // / The name of the class (stable, for the API and the UI).
+    /// The name of the class (stable, for the API and the UI).
     pub fn as_str(&self) -> &'static str {
         match self {
             Clase::Canonica => "canonica",
@@ -43,7 +43,7 @@ impl Clase {
         }
     }
 
-    // / The canonical v2 route of this one (if any).
+    /// The canonical v2 route of this one (if any).
     pub fn canonica(&self) -> Option<&'static str> {
         match self {
             Clase::Canonica => None,
@@ -52,16 +52,16 @@ impl Clase {
         }
     }
 
-    // / Is this route deprecated in favor of another one?
+    /// Is this route deprecated in favour of another one?
     pub fn superada(&self) -> bool {
         matches!(self, Clase::Superada(_))
     }
 }
 
-// / Every v1 route of the server and what it is.
+/// Every v1 route of the server and what it is.
 ///
-// / GENERATED from the server source and checked by a test: the table and
-// / the code has to say the same thing.
+/// GENERATED from the server source and checked by a test: the table and
+/// the code have to say the same thing.
 pub const RUTAS_V1: &[(&str, Clase)] = &[
     // MEASURED (2026-12-04, the boss): the thread of a conversation shows the
     // attachments of every message.  It is a CAPABILITY: it answers under
@@ -200,26 +200,26 @@ pub const RUTAS_V1: &[(&str, Clase)] = &[
     ("/api/web/", Clase::Capacidad),
 ];
 
-// / The class of a v1 route.
+/// The class of a v1 route.
 pub fn clase_de(ruta: &str) -> Option<Clase> {
     RUTAS_V1.iter().find(|(r, _)| *r == ruta).map(|(_, c)| *c)
 }
 
-// / The canonical v2 route of a v1 route (if it has one).
+/// The canonical v2 route of a v1 route (if it has one).
 pub fn canonica_de(ruta: &str) -> Option<&'static str> {
     clase_de(ruta).and_then(|c| c.canonica())
 }
 
-// / The canonical v2 route of ANY v1 route.
+/// The canonical v2 route of ANY v1 route.
 ///
-// / MEASURED (2026-12-04, the boss): "the api is a chaos, unify both apis
-// / at once and use only one". With the class table, 60 routes of
-// / CAPACITY (the RE, the device, the synchronization, Antigravity) is
+/// MEASURED (2026-12-04, el jefe): "la api es un caos, unifica ambas apis
+/// de una vez y usa solo una".  Con la tabla de clases, 60 rutas de
+/// CAPACIDAD (el RE, el dispositivo, la sincronizacion, Antigravity) se
 /// quedaban fuera de `/api/v2/` y el cliente tenia que aprenderse 60 caminos
 /// distintos.  Ahora **todo** vive bajo `/api/v2/`: una capacidad se sirve
 /// por `/api/v2/<su nombre>` y la ruta vieja queda como alias que dice cual
-// / is the canonical one.  The PROTOCOL ones do not move: they are spoken by clients
-// / external (the probe, the session change, the chat compatible with OpenAI).
+/// es la canonica.  Las de PROTOCOLO no se mueven: las hablan clientes
+/// externos (el probe, el cambio de sesion, el chat compatible con OpenAI).
 pub fn canonica_de_todas(ruta: &str) -> Option<String> {
     match clase_de(ruta)? {
         Clase::Superada(c) => Some(c.to_string()),
@@ -228,11 +228,11 @@ pub fn canonica_de_todas(ruta: &str) -> Option<String> {
     }
 }
 
-// / The v1 route that serves a CANONICAL path the v2 dispatcher does not
+/// The v1 route that serves a CANONICAL path the v2 dispatcher does not
 /// know: a capability (the tool API), which now answers under `/api/v2/`.
 ///
 /// Devuelve `None` si la ruta ya la sirve v2 (entonces no se toca) o si no
-// / is a capability (a protocol stays where it is).
+/// es una capacidad (un protocolo se queda donde esta).
 pub fn v1_de_canonica(path: &str) -> Option<String> {
     if crate::webui::es_ruta_v2(path) {
         return None;
@@ -251,7 +251,7 @@ pub fn v1_de_canonica(path: &str) -> Option<String> {
     }
 }
 
-// / The published map: the v2 routes (canonical) and the v1 routes with
+/// The published map: the v2 routes (canonical) and the v1 routes with
 /// their class.
 pub fn mapa() -> Value {
     let v2: Vec<Value> = crate::webui::api_v2_routes()
@@ -306,14 +306,14 @@ pub fn mapa() -> Value {
 // the tool that really speaks it.  The uniform way to CALL anything stays
 // the tool registry (`POST /api/v2/tools/<name>`).
 
-// / What can be done with a protocol, and at what risk.
+/// What can be done with a protocol, and at what risk.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Riesgo {
-    // / It only reads.
+    /// It only reads.
     Lectura,
-    // / It changes state.
+    /// It changes state.
     Accion,
-    // / It can break something (a process, a file, a session).
+    /// It can break something (a process, a file, a session).
     Destructivo,
 }
 
@@ -327,28 +327,28 @@ impl Riesgo {
     }
 }
 
-// / One operation of a protocol.
+/// One operation of a protocol.
 pub struct Operacion {
     pub id: &'static str,
     pub que_hace: &'static str,
     pub riesgo: Riesgo,
 }
 
-// / One protocol the system speaks.
+/// One protocol the system speaks.
 pub struct Protocolo {
     pub id: &'static str,
     pub nombre: &'static str,
     /// The transport: http, stdio, adb, frida, sqlite, binary, ipc...
     pub transporte: &'static str,
     pub que_es: &'static str,
-    // / How it is spoken: auth, format, where it lives.
+    /// How it is spoken: auth, format, where it lives.
     pub como_se_habla: &'static str,
-    // / The module (or route) that really implements it.
+    /// The module (or route) that really implements it.
     pub donde: &'static str,
     pub operaciones: &'static [Operacion],
 }
 
-// / EVERY protocol the daemon speaks.
+/// EVERY protocol the daemon speaks.
 pub const PROTOCOLOS: &[Protocolo] = &[
     Protocolo {
         id: "http-v2",
@@ -569,7 +569,7 @@ pub const PROTOCOLOS: &[Protocolo] = &[
     },
 ];
 
-// / The whole map, ready for the API and the UI.
+/// The whole map, ready for the API and the UI.
 pub fn catalogo() -> Value {
     let protocolos: Vec<Value> = PROTOCOLOS
         .iter()
@@ -599,16 +599,16 @@ pub fn catalogo() -> Value {
     })
 }
 
-// /One protocol by id.
+/// One protocol by id.
 pub fn por_id(id: &str) -> Option<&'static Protocolo> {
     PROTOCOLOS.iter().find(|p| p.id == id)
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn el_mapa_no_tiene_ids_repetidos() {
         let mut vistos: Vec<&str> = Vec::new();
         for p in PROTOCOLOS {
@@ -617,7 +617,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn todo_protocolo_dice_como_se_habla_y_donde_vive() {
         for p in PROTOCOLOS {
             assert!(!p.que_es.is_empty(), "{} does not say what it is", p.id);
@@ -631,7 +631,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn el_catalogo_publica_todos() {
         let c = catalogo();
         assert_eq!(c["count"].as_u64(), Some(PROTOCOLOS.len() as u64));
@@ -639,10 +639,10 @@ mod tests {
         assert!(por_id("no-existe").is_none());
     }
 
-    # [test]
+    #[test]
     fn ninguna_ruta_v1_fuera_del_registro() {
-        // MEASURED (2026-12-03): 99 v1 routes on the server.  If a
-        // new, this test fails: you have to say what class it has.
+        // MEASURED (2026-12-03): 99 rutas v1 en el servidor.  Si aparece una
+        // nueva, este test falla: hay que decir que clase tiene.
         // MEASURED (2026-12-05, CI run 47441694754): 106 now, the six routes
         // of the lanes (see the table).
         let src = include_str!("cockpit_server.rs");
@@ -669,7 +669,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn el_registro_no_tiene_rutas_repetidas() {
         let mut vistas: Vec<&str> = Vec::new();
         for (r, _) in RUTAS_V1 {
@@ -682,21 +682,21 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn las_superadas_dicen_cual_es_la_canonica() {
-        // MEASURED (2026-12-03): X-MegaDaemon-Canonical header exits
-        // here.  If this breaks, the response of a route v1 exceeded
-        // stop telling where to migrate.
+        // MEDIDO (2026-12-03): la cabecera X-MegaDaemon-Canonical sale de
+        // aqui.  Si esto se rompe, la respuesta de una ruta v1 superada
+        // deja de decir donde migrar.
         assert_eq!(canonica_de("/api/status"), Some("/api/v2/dashboard"));
         assert_eq!(canonica_de("/api/tasks"), Some("/api/v2/tasks"));
         assert_eq!(canonica_de("/api/quota"), Some("/api/v2/quota"));
         assert_eq!(canonica_de("/api/voice"), Some("/api/v2/voice"));
-        // A route that is NOT surpassed says nothing.
+        // Una ruta que NO esta superada no dice nada.
         assert_eq!(canonica_de("/api/live"), None);
         assert_eq!(canonica_de("/api/uploads"), None);
     }
 
-    # [test]
+    #[test]
     fn las_superadas_apuntan_a_una_ruta_v2_real() {
         let v2: Vec<&str> = crate::webui::api_v2_routes()
             .iter()

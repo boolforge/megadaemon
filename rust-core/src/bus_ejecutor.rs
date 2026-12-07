@@ -1,14 +1,14 @@
-// ! Bus command executor: **control the mobile without direct connection**.
+//! Ejecutor de órdenes del bus: **controlar el móvil sin conexión directa**.
 //!
-// ! BECAUSE
+//! POR QUÉ
 //! -------
-// ! MEASURED (2026-11-26): swarm goes blind when mobile tunnel
-// ! goes down (the *quick tunnel* changes hostname and the canonical relay goes down).  The
-// ! long-term answer is not "connect better", it is **reversing the meaning**:
-// ! Instead of the root pushing commands to the mobile, the mobile **pulls** a
-// ! bus and executes what it finds there.
+//! MEASURED (2026-11-26): el enjambre se queda ciego cuando el túnel del móvil
+//! cae (el *quick tunnel* cambia de hostname y el relé canónico se cae).  La
+//! respuesta long-term no es "conectar mejor", es **invertir el sentido**:
+//! en vez de que el root empuje órdenes al móvil, el móvil **tira** de un
+//! bus y ejecuta lo que encuentra ahí.
 //!
-// ! This module is the "worker" that:
+//! Este módulo es el "worker" que:
 //!
 //!   1. **sincroniza** el tablón de `resonance.rs` (el bus P2P por Drive que
 //!      ya existe: cartas firmadas Ed25519, `id = sha256(canonico)`, CRDT
@@ -16,30 +16,30 @@
 //!   2. **selecciona** las que son órdenes para este nodo (`tipo == "orden"`
 //!      y `cuerpo.destino` == este nodo o `"*"`), ignorando las suyas;
 //!   3. **las ejecuta** con el registro de tools del daemon (`android::dispatch`),
-// !      which is the SAME path that the API uses ⇒ there are not two implementations;
+//!      que es el MISMO camino que usa la API ⇒ no hay dos implementaciones;
 //!   4. **responde** con una carta `tipo == "respuesta"` que lleva el
 //!      resultado y el `idem_key` de la orden (para que el emisor la
 //!      empareje).
 //!
-// ! IDEMPOTENCE (the important thing)
+//! IDEMPOTENCIA (lo importante)
 //! --------------------------
 //! Una orden lleva `idem_key`.  El ejecutor guarda las claves **ya
-// ! executed** in state dir ⇒ repeat the deposit (for example, because
-// ! two nodes synchronized the same card, or because the bus retries) **no**
+//! ejecutadas** en el state dir ⇒ repetir el depósito (por ejemplo, porque
+//! dos nodos sincronizaron la misma carta, o porque el bus reintenta) **no**
 //! vuelve a ejecutar la orden.  Sin esto, un `am force-stop` se repetiría
-// ! every time it re-syncs.
+//! cada vez que se re-sincroniza.
 //!
-// ! SECURITY
+//! SEGURIDAD
 //! ---------
-// ! * The letter must be **signed** by an issuer whose public key
+//! * La carta debe estar **firmada** por un emisor cuya clave pública
 //!   conocemos; si no, se ignora y se cuenta como `sin_verificar`.
 //! * Las órdenes destructivas exigen `confirm: true` en el cuerpo (igual que
-// !   the API): the executor does **not** execute them without it.
-// ! * The executor has a **budget**: maximum number of orders per cycle and
-// !   no heavy lifting if the battery is low (same criteria as the
+//!   la API): el ejecutor **no** las ejecuta sin él.
+//! * El ejecutor tiene un **presupuesto**: máximo de órdenes por ciclo y
+//!   ningún trabajo pesado si la batería está baja (mismo criterio que el
 //!   resto del daemon: `battery_advanced::modo_ahorro_activo`).
 //!
-// ! THIS MODULE IS OWN
+//! ESTE MÓDULO ES PROPIO
 //! ---------------------
 //! No toca `lib.rs`, `main.rs`, `Cargo.toml` ni ningún módulo ajeno: usa la
 //! API pública de `resonance`, `android`, `battery_advanced` y `state_dir`.
@@ -47,25 +47,25 @@
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-// / Type of letter that is an order.
+/// Tipo de carta que es una orden.
 pub const TIPO_ORDEN: &str = "orden";
-// / Type of letter that is a TASK (what the UI publishes: "Assign task" and
+/// Tipo de carta que es una TAREA (lo que publica la UI: "Assign task" y
 /// "Send message").
 ///
-// / MEASURED (2026-12-03): UI posted tasks on LOCAL board
+/// MEDIDO (2026-12-03): la UI publicaba las tareas en el tablón LOCAL de
 /// la malla (un fichero por maquina) => ningun otro nodo las veia nunca.
-// / Now posted to the SHARED (Drive) board as letters from this
-// / type and the worker of each node actually executes them.
+/// Ahora se publican en el tablón COMPARTIDO (Drive) como cartas de este
+/// tipo y el worker de cada nodo las ejecuta de verdad.
 pub const TIPO_PETICION: &str = "peticion";
-// / Type of letter that is a response to an order.
+/// Tipo de carta que es la respuesta a una orden.
 pub const TIPO_RESPUESTA: &str = "respuesta";
 
 /// Fichero local con las claves `idem_key` ya ejecutadas.
 const EJECUTADAS: &str = "ordenes-ejecutadas.json";
 
-// / Limit of orders per cycle (protects the mobile from an avalanche).
+/// Límite de órdenes por ciclo (protege al móvil de una avalancha).
 ///
-// / MEASURED (2026-12-04): the limit was a constant, so the worker could
+/// MEASURED (2026-12-04): the limit was a constant, so the worker could
 /// not be tuned; now the knob `cola.max_por_ciclo` decides and this is
 /// its factory default.
 pub const MAX_POR_CICLO: usize = 8;
@@ -75,22 +75,22 @@ pub fn max_por_ciclo() -> usize {
     crate::effective_config::u64_de("cola.max_por_ciclo", MAX_POR_CICLO as u64).max(1) as usize
 }
 
-// / Options for a worker execution.
+/// Opciones de una ejecución del worker.
 #[derive(Debug, Clone)]
 pub struct Opciones {
-    // / Node recipient of the orders (empty = the current one).
+    /// Nodo destinatario de las órdenes (vacío = el actual).
     pub nodo: String,
-    // / Order budget in this cycle.
+    /// Presupuesto de órdenes en este ciclo.
     pub maximo: usize,
-    // / Run even if the battery is low (default, no).
+    /// Ejecutar aunque la batería esté baja (por defecto, no).
     pub forzar: bool,
-    // / Simulation: does not execute anything, just says what it would do.
+    /// Simulación: no ejecuta nada, sólo dice qué haría.
     pub simulacion: bool,
-    // / Verify the signature of the letters (by default, yes).
+    /// Verificar la firma de las cartas (por defecto, sí).
     pub verificar_firmas: bool,
-    // / Sync the board with Drive before running (default yes).
+    /// Sincronizar el tablón con Drive antes de ejecutar (por defecto, sí).
     ///
-    // / In tests it is disabled: the real Drive is not a test bench.
+    /// En los tests se desactiva: el Drive real no es un banco de pruebas.
     pub sincronizar: bool,
 }
 
@@ -107,12 +107,12 @@ impl Default for Opciones {
     }
 }
 
-// / Current node (that of the daemon).
+/// Nodo actual (el del daemon).
 pub fn nodo_actual() -> String {
     crate::resonance::nodo_actual()
 }
 
-// / Path to the file of already executed orders.
+/// Ruta del fichero de órdenes ya ejecutadas.
 fn ruta_ejecutadas(state_dir: Option<&str>) -> PathBuf {
     let base = state_dir
         .map(|s| s.to_string())
@@ -135,7 +135,7 @@ pub fn claves_ejecutadas(state_dir: Option<&str>) -> Vec<String> {
         .unwrap_or_default()
 }
 
-// / Saves the executed keys (with a limit: the 500 most recent).
+/// Guarda las claves ejecutadas (con tope: las 500 más recientes).
 pub fn guardar_ejecutadas(claves: &[String], state_dir: Option<&str>) -> Result<(), String> {
     let p = ruta_ejecutadas(state_dir);
     if let Some(dir) = p.parent() {
@@ -149,13 +149,13 @@ pub fn guardar_ejecutadas(claves: &[String], state_dir: Option<&str>) -> Result<
         .map_err(|e| format!("escribir {}: {e}", p.display()))
 }
 
-// / Is this letter an order for this node?
+/// ¿Es esta carta una orden para este nodo?
 ///
-// / Rules:
+/// Reglas:
 /// * el tipo debe ser `orden`;
 /// * `cuerpo.destino` debe ser el nodo, `"*"` o `"todos"`;
-// /* a **own** card is not executed (the node does not give orders to itself
-// / via the bus: that's a direct call).
+/// * una carta **propia** no se ejecuta (el nodo no se da órdenes a sí mismo
+///   a través del bus: eso es una llamada directa).
 pub fn es_para(carta: &crate::resonance::Carta, nodo: &str) -> bool {
     if carta.tipo != TIPO_ORDEN {
         return false;
@@ -167,7 +167,7 @@ pub fn es_para(carta: &crate::resonance::Carta, nodo: &str) -> bool {
     destino.is_empty() || destino == "*" || destino == "todos" || destino == nodo
 }
 
-// / Is this letter a TASK for this node?
+/// Es esta carta una TAREA para este nodo?
 ///
 /// Mismas reglas que [`es_para`] pero para las cartas de tarea
 /// (`peticion`): no se ejecutan las propias.
@@ -185,8 +185,8 @@ pub fn es_para_tarea(carta: &crate::resonance::Carta, nodo: &str) -> bool {
 /// Extrae el `idem_key` de una orden.
 ///
 /// Si no lo trae, se deriva del `id` de la carta (que es el hash del
-// / content) ⇒ **always** there is idempotence, even with emitters that do not
-// / they put it on.
+/// contenido) ⇒ **siempre** hay idempotencia, incluso con emisores que no
+/// la ponen.
 pub fn idem_key(carta: &crate::resonance::Carta) -> String {
     let k = carta.cuerpo["idem_key"].as_str().unwrap_or("").trim();
     if !k.is_empty() {
@@ -195,17 +195,17 @@ pub fn idem_key(carta: &crate::resonance::Carta) -> String {
     format!("carta:{}", carta.id)
 }
 
-// / Does the order need explicit confirmation?
+/// ¿La orden necesita confirmación explícita?
 ///
 /// Las acciones destructivas (`root_exec` con `confirm_destructive`, o las
 /// que el propio daemon marca como irreversibles) exigen `confirm: true`.
 ///
-// / ⚠️ MEASURED (CI 2026-11-26): the first version required confirmation
+/// ⚠️ MEASURED (CI del 2026-11-26): la primera versión exigía la confirmación
 /// sólo si el propio emisor marcaba `confirm_destructive` en los args ⇒ una
 /// orden `rm -rf /data` **sin** esa marca pasaba sin confirmar.  Ahora se
-// / see **content**: a potentially destructive shell command
+/// mira el **contenido**: una orden de shell potencialmente destructiva
 /// (detectada con el mismo criterio que `android::is_destructive`) SIEMPRE
-// / requires confirmation, whether the issuer marks it or not.
+/// exige confirmación, la marque o no el emisor.
 pub fn exige_confirmacion(cuerpo: &Value) -> bool {
     if cuerpo["confirm"].as_bool().unwrap_or(false) {
         return false; // ya viene confirmada
@@ -213,7 +213,7 @@ pub fn exige_confirmacion(cuerpo: &Value) -> bool {
     let tool = cuerpo["tool"].as_str().unwrap_or("");
     match tool {
         "root_exec" => {
-            // Marked by the issuer…
+            // Marcada por el emisor…
             if cuerpo["args"]
                 .get("confirm_destructive")
                 .and_then(|v| v.as_bool())
@@ -221,7 +221,7 @@ pub fn exige_confirmacion(cuerpo: &Value) -> bool {
             {
                 return false;
             }
-            // …or detected here by the content of the command.
+            // …o detectada aquí por el contenido del comando.
             let cmd = cuerpo["args"]["command"].as_str().unwrap_or("");
             crate::android::is_destructive(cmd)
         }
@@ -234,10 +234,10 @@ pub fn exige_confirmacion(cuerpo: &Value) -> bool {
     }
 }
 
-// / Executes a command with the daemon's tools registry.
+/// Ejecuta una orden con el registro de tools del daemon.
 ///
 /// Reutiliza `android::dispatch` ⇒ es **el mismo** camino que la API HTTP y
-// / the MCP: a single implementation of each tool.
+/// el MCP: una sola implementación de cada tool.
 pub fn ejecutar_orden(cuerpo: &Value) -> Value {
     let tool = cuerpo["tool"].as_str().unwrap_or("").trim().to_string();
     if tool.is_empty() {
@@ -249,10 +249,10 @@ pub fn ejecutar_orden(cuerpo: &Value) -> Value {
 
 /// Ejecuta una TAREA (carta tipo `peticion`) de verdad.
 ///
-// / MEASURED (2026-12-03): UI tasks were published where no one can see them
-// / leia (local board) and the only executor (this one) only knew how to execute
-// / android tools.  There is now one execution per task type and, when
-// / the type is not known, it is ANSWERED that it is not known (garbage is not processed).
+/// MEDIDO (2026-12-03): las tareas de la UI se publicaban donde nadie las
+/// leia (tablón local) y el unico ejecutor (este) solo sabia ejecutar
+/// tools de android.  Ahora hay una ejecucion por tipo de tarea y, cuando
+/// el tipo no se sabe, se RESPONDE que no se sabe (no se procesa basura).
 pub fn ejecutar_tarea(cuerpo: &Value, state: &str) -> Value {
     let kind = cuerpo["kind"].as_str().unwrap_or("").trim().to_string();
     match kind.as_str() {
@@ -286,7 +286,7 @@ pub fn ejecutar_tarea(cuerpo: &Value, state: &str) -> Value {
         "sync.local" => crate::sync::run_sync(None, false),
         "" => {
             // Compatibilidad: una carta sin `kind` pero con `tool` es una
-            // tool order (the old way).
+            // orden de tool (el camino antiguo).
             let tool = cuerpo["tool"].as_str().unwrap_or("").trim();
             if tool.is_empty() {
                 return json!({"ok": false, "error": "falta_kind", "hint": "the task needs 'kind'"});
@@ -302,28 +302,28 @@ pub fn ejecutar_tarea(cuerpo: &Value, state: &str) -> Value {
     }
 }
 
-// / Result of a worker cycle.
+/// Resultado de un ciclo del worker.
 #[derive(Debug, Default)]
 pub struct Informe {
     /// Órdenes ejecutadas.
     pub ejecutadas: usize,
-    // / Orders skipped due to idempotence.
+    /// Órdenes saltadas por idempotencia.
     pub saltadas: usize,
-    // / Orders that required confirmation and did not bring it.
+    /// Órdenes que exigían confirmación y no la traían.
     pub sin_confirmar: usize,
-    // / Orders for another node (informational).
+    /// Órdenes para otro nodo (informativo).
     pub ajenas: usize,
-    // / Letters without valid signature (informative).
+    /// Cartas sin firma válida (informativo).
     pub sin_verificar: usize,
-    // / Detail by order.
+    /// Detalle por orden.
     pub detalle: Vec<Value>,
-    // / The bus synchronized well.
+    /// El bus se sincronizó bien.
     pub bus_ok: bool,
-    // / Reason why nothing was executed (if applicable).
+    /// Motivo por el que no se ejecutó nada (si aplica).
     pub motivo: Option<String>,
 }
 
-// / Execute a complete cycle: synchronize the bus, select and execute.
+/// Ejecuta un ciclo completo: sincroniza el bus, selecciona y ejecuta.
 pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
     let mut inf = Informe::default();
     let nodo = if opts.nodo.trim().is_empty() {
@@ -347,7 +347,7 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
     let _ = crate::presion::tick();
 
     // MEASURED (2026-12-04, the boss): "import ALL the conversations of ALL
-    // the LLM/chatbot accounts automatically". The conversation hub runs
+    // the LLM/chatbot accounts automatically".  The conversation hub runs
     // HERE, in the cycle the daemon already has (the same one that runs the
     // syncs): it decides on its own if the interval has elapsed, so this
     // call is cheap and it never needs the network.
@@ -360,7 +360,7 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
     // the interval has elapsed, so this call is cheap.
     let _ = crate::attachments_sync::tick();
 
-    // 1) Bring other people's letters.
+    // 1) Traer las cartas de los demás.
     let sincronizado = match if opts.sincronizar {
         crate::resonance::sincronizar()
     } else {
@@ -378,7 +378,7 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
     };
     let _ = sincronizado;
 
-    // 2) Open the local board (already merged with what was just brought).
+    // 2) Abrir el tablón local (ya fusionado con lo recién traído).
     let state = state_dir
         .map(|s| s.to_string())
         .unwrap_or_else(crate::state_dir::state_dir);
@@ -392,7 +392,7 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
         }
     };
 
-    // 3) Select and execute.
+    // 3) Seleccionar y ejecutar.
     let mut ejecutadas = claves_ejecutadas(state_dir);
     let mut nuevas = Vec::new();
     let maximo = if opts.maximo == 0 {
@@ -417,9 +417,9 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
             continue;
         }
         if opts.verificar_firmas && !carta.firma.is_empty() {
-            // The signature is verified against the issuer's public key, which
-            // lives next to the state.  If it cannot be verified, the order will be
-            // jumps (fail-closed).
+            // La firma se verifica contra la clave pública del emisor, que
+            // vive junto al estado.  Si no se puede verificar, la orden se
+            // salta (fail-closed).
             let pub_ruta = PathBuf::from(&state).join(format!("clave-{}.ed25519.pub", carta.nodo));
             match std::fs::read_to_string(&pub_ruta) {
                 Ok(pub_hex) => {
@@ -434,7 +434,7 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
                     }
                 }
                 Err(_) => {
-                    // Without public key it cannot be verified: fail-closed.
+                    // Sin clave pública no se puede verificar: fail-closed.
                     inf.sin_verificar += 1;
                     inf.detalle.push(json!({
                         "id": carta.id,
@@ -456,7 +456,7 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
             break;
         }
 
-        // Explicit confirmation for the irreversible.
+        // Confirmación explícita para lo irreversible.
         if exige_confirmacion(&carta.cuerpo) {
             inf.sin_confirmar += 1;
             inf.detalle.push(json!({
@@ -489,16 +489,16 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
             "resultado": resultado,
         }));
 
-        // 4) Respond for the bus (if it is not simulation).
+        // 4) Responder por el bus (si no es simulación).
         if !opts.simulacion {
             let _ = tablon.publicar(
                 TIPO_RESPUESTA,
                 json!({
                     "destino": carta.nodo,
                     "idem_key": clave,
-                    // The STABLE identity of the person who executes: without this the
-                    // peer contribution is mediated by peer name
-                    // node (which changes) and not by its instance.
+                    // La identidad ESTABLE de quien ejecuta: sin esto la
+                    // contribucion del peer se media por su nombre de
+                    // nodo (que cambia) y no por su instancia.
                     "inst": crate::mesh::instance_id_de(&state),
                     "resultado": resultado,
                 }),
@@ -508,7 +508,7 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
 
     if !opts.simulacion && !nuevas.is_empty() {
         let _ = guardar_ejecutadas(&ejecutadas, state_dir);
-        // Upload the responses to the bus so that the sender can see them.
+        // Subir las respuestas al bus para que las vea el emisor.
         let _ = crate::resonance::sincronizar();
     }
 
@@ -517,10 +517,10 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
 
 /// Hilo del worker: cicla cada `minutos`.
 ///
-// / The period is doubled in saving mode (same as telemetry).
+/// El periodo se dobla en modo ahorro (igual que la telemetría).
 pub fn bucle(minutos: u64, state_dir: Option<&str>) -> std::thread::JoinHandle<()> {
     // El `state_dir` se convierte a `String` ANTES de moverlo al hilo: si
-    // were a reference, the thread could not outlive the borrower.
+    // fuera una referencia, el hilo no podría vivir más que el prestatario.
     let sd = state_dir.map(|s| s.to_string());
     std::thread::Builder::new()
         .name("bus-worker".to_string())
@@ -541,7 +541,7 @@ pub fn bucle(minutos: u64, state_dir: Option<&str>) -> std::thread::JoinHandle<(
                 }
                 // MEASURED (2026-12-04): the period of the saving mode
                 // was a constant (twice the normal one); now the knob
-                // you decide.
+                // decides.
                 let factor = crate::effective_config::u64_de("cola.bus_intervalo_ahorro_factor", 2)
                     .max(1) as u32;
                 std::thread::sleep(if ahorro { base * factor } else { base });
@@ -550,7 +550,7 @@ pub fn bucle(minutos: u64, state_dir: Option<&str>) -> std::thread::JoinHandle<(
         .expect("hilo del bus")
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
@@ -568,14 +568,14 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn una_orden_para_otro_nodo_no_se_ejecuta_aqui() {
         let c = carta(
             "orden",
             "otro",
             json!({"destino": "movil", "tool": "system_overview"}),
         );
-        // "mobile" is not this node (in the test the node is "pc").
+        // "movil" no es este nodo (en el test el nodo es "pc").
         assert!(!es_para(&c, "pc"));
         let d = carta(
             "orden",
@@ -591,7 +591,7 @@ mod tests {
         assert!(es_para(&e, "pc"));
     }
 
-    # [test]
+    #[test]
     fn un_nodo_no_se_da_ordenes_a_si_mismo() {
         let c = carta(
             "orden",
@@ -601,13 +601,13 @@ mod tests {
         assert!(!es_para(&c, "pc"));
     }
 
-    # [test]
+    #[test]
     fn una_carta_que_no_es_orden_no_se_ejecuta() {
         let c = carta("latido", "otro", json!({"destino": "*"}));
         assert!(!es_para(&c, "pc"));
     }
 
-    # [test]
+    #[test]
     fn el_idem_key_deriva_del_id_si_no_viene() {
         let c = carta("orden", "otro", json!({"tool": "x"}));
         assert_eq!(idem_key(&c), "carta:abc123");
@@ -615,11 +615,11 @@ mod tests {
         assert_eq!(idem_key(&d), "mio");
     }
 
-    # [test]
+    #[test]
     fn lo_destructivo_exige_confirmacion() {
-        // ⚠️ Regression (IC of 2026-11-26): a destructive order without the
+        // ⚠️ Regresión (CI del 2026-11-26): una orden destructiva sin la
         // marca `confirm_destructive` del emisor NO debe pasar sin
-        // confirm.  Look at the CONTENT of the command.
+        // confirmar.  Se mira el CONTENIDO del comando.
         assert!(exige_confirmacion(&json!({
             "tool": "root_exec", "args": {"command": "rm -rf /data"}
         })));
@@ -640,7 +640,7 @@ mod tests {
         })));
     }
 
-    # [test]
+    #[test]
     fn la_confirmacion_explicita_salta_la_exigencia() {
         assert!(!exige_confirmacion(&json!({
             "tool": "root_exec", "confirm": true,
@@ -648,7 +648,7 @@ mod tests {
         })));
     }
 
-    # [test]
+    #[test]
     fn las_claves_ejecutadas_se_guardan_y_se_leen() {
         let dir = std::env::temp_dir().join(format!("md_bus_{}", crate::google_auth::now_secs()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -661,7 +661,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn el_informe_arranca_a_cero() {
         let inf = Informe::default();
         assert_eq!(inf.ejecutadas, 0);
@@ -669,23 +669,23 @@ mod tests {
         assert!(!inf.bus_ok);
     }
 
-    // / AGENTIC TEST: the worker EXECUTES the task that another node publishes
-    // / (and delivers the message to your mailbox).
+    /// PRUEBA AGENTICA: el worker EJECUTA la tarea que otro nodo publica
+    /// (y entrega el mensaje en su buzon).
     ///
-    // / MEASURED (2026-12-03): tasks were published where no one read them
+    /// MEDIDO (2026-12-03): las tareas se publicaban donde nadie las leia
     /// (tablón local) y el ejecutor no tenia rama para ellas => el
-    // /task subsystem did nothing.  This test closes it.
-    # [test]
+    /// subsistema de tareas no hacia nada.  Esta prueba lo cierra.
+    #[test]
     fn el_worker_ejecuta_la_tarea_publicada() {
         let dir = std::env::temp_dir().join(format!("md-bus-tarea-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let estado = dir.to_string_lossy().to_string();
 
-        // 1) The issuer publishes the task on the board.
+        // 1) El emisor publica la tarea en el tablón.
         {
             let mut t = crate::resonance::Tablon::abrir(&estado).unwrap();
-            // The public key of the issuer (so the worker can verify).
+            // La clave pública del emisor (así el worker puede verificar).
             std::fs::write(
                 dir.join(format!("clave-{}.ed25519.pub", t.nodo)),
                 format!("{}\n", t.pub_hex),
@@ -703,7 +703,7 @@ mod tests {
             );
         }
 
-        // 2) The other node executes its loop (without touching Drive).
+        // 2) El otro nodo ejecuta su ciclo (sin tocar Drive).
         let opts = Opciones {
             nodo: "otro-nodo".into(),
             maximo: 4,
@@ -719,14 +719,14 @@ mod tests {
             inf.detalle
         );
 
-        // 3) The message arrives in YOUR mailbox (that of the node that executes it).
+        // 3) El mensaje llega a SU buzón (el del nodo que lo ejecuta).
         let buzon = dir
             .join("inbox")
             .join(format!("{}.ndjson", crate::resonance::nodo_actual()));
         let txt = std::fs::read_to_string(&buzon).expect("el buzón del destinatario");
         assert!(txt.contains("hola peer"), "el mensaje se entrega: {txt}");
 
-        // 4) And respond (so that the sender sees the closed task).
+        // 4) Y responde (para que el emisor vea la tarea cerrada).
         let t = crate::resonance::Tablon::abrir(&estado).unwrap();
         let respuesta = t
             .cartas

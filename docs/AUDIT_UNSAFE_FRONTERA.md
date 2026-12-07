@@ -6,7 +6,7 @@
 
 ---
 
-# #1. The rule
+## 1. La regla
 
 > **Todo** el `unsafe` de cada crate vive en su frontera (`sys.rs` + `sys/`).
 > Por encima de la frontera no hay ni un `unsafe fn` ni un puntero crudo que
@@ -26,7 +26,7 @@ Los dos lints de raíz (ya en `rust-core/src/lib.rs`):
 
 ---
 
-# #2. The before and after (measured)
+## 2. El antes y el después (medido)
 
 Las cifras de la derecha están medidas con `tools/unsafe_gate.py` (que cuenta
 sobre **código**, sin comentarios — ver §5.1). Un "punto" = un bloque
@@ -77,7 +77,7 @@ Lo que **NO** se ha hecho (y por qué):
 
 ---
 
-# #3. What changed (NNAPI and the injector)
+## 3. Lo que cambió (NNAPI y el inyector)
 
 ### 3.1 El backend NNAPI (`rust-core/src/sys/nnapi.rs`)
 
@@ -132,9 +132,9 @@ modo que el llamante distingue "todavía no" de "falló" y mantiene su plazo.
 
 ---
 
-# # 4. Recipes for those who remain (copy/paste)
+## 4. Recetas para los que quedan (copiar/pegar)
 
-# ## 4.1 Load a system library
+### 4.1 Cargar una librería del sistema
 
 ```rust
 // ANTES (a mano, con `transmute`):
@@ -166,7 +166,7 @@ crate::sys::bloquear_exclusivo_no_bloqueante(&f)?; // Ok(false) = ya hay otro
 crate::sys::desbloquear(&f);
 ```
 
-# ## 4.3 Open a file without following links
+### 4.3 Abrir un fichero sin seguir enlaces
 
 ```rust
 // ANTES: `fs::OpenOptions` (sigue enlaces simbólicos).
@@ -186,7 +186,7 @@ match crate::sys::ioctl_errno(fd, codigo, None) {
 }
 ```
 
-# ## 4.5 Waiting for a child without infinite waiting
+### 4.5 Esperar a un hijo sin espera infinita
 
 ```rust
 // AHORA: la frontera decide el `__WALL` y el `EINTR`:
@@ -243,7 +243,7 @@ en `main`: tenía la cabecera fuera del docstring ⇒ `SyntaxError`; arreglado.)
 
 ---
 
-# # 6. What's missing (for whoever gets it)
+## 6. Lo que falta (para quien lo coja)
 
 Los 26 puntos que quedan fuera de la frontera, con su dueño:
 

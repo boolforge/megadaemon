@@ -1,10 +1,10 @@
-# License and attribution of the vendorized ACP scheme
+# Licencia y atribucion del esquema ACP vendorizado
 
 Este fichero contiene la **licencia Apache-2.0** del proyecto del que procede
 el codigo de `rust-core/src/acp_schema.rs`, mas el aviso de atribucion que
 exige esa licencia.
 
-# # Origin
+## Origen
 
 | campo | valor |
 |---|---|
@@ -16,7 +16,7 @@ exige esa licencia.
 | sha256 del `.crate` | `650e76dae0c8d3e772acb35184e6dd4defa0e15e130c96bf4c4586597f1f2d91` |
 | LICENSE upstream | sha256 `f250d08cee4549b22b3b4aaaf3a743473336fd280316df5d0340717e5127a221` |
 
-# # Attribution notice (Apache-2.0, section 4)
+## Aviso de atribucion (Apache-2.0, apartado 4)
 
 ```
 Copyright 2025 Zed Industries Inc. and the Agent Client Protocol contributors
@@ -34,7 +34,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-# # Modifications
+## Modificaciones
 
 El codigo de `rust-core/src/acp_schema.rs` es una **adaptacion** del
 subconjunto estable de `src/v1/` del crate anterior:
@@ -242,7 +242,7 @@ subconjunto estable de `src/v1/` del crate anterior:
    limitations under the License.
 
 
-# # Attributes of the reverse engineering bell ports (2026-12-04)
+## Atrebutos de los puertos de la campana de ingenieria inversa (2026-12-04)
 
 Las piezas de abajo son implementaciones **adaptadas** de ideas de repos de terceros: el
 algoritmo viene de alla, pero el codigo esta reescrito a las convenciones del daemon

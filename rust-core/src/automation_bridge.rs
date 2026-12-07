@@ -1,25 +1,25 @@
-// ! MegaDaemon v16 — BRIDGE WITH THE AUTOMATIONS ALREADY INSTALLED.
+//! MegaDaemon v16 — PUENTE CON LAS AUTOMATIZACIONES YA INSTALADAS.
 //!
-// ! There are three automators installed on the mobile (measured on 2026-11-22):
+//! En el móvil hay tres automatizadores instalados (medido el 2026-11-22):
 //! `vadimerenkov.autasker` (AutoTasker 1.2.0), `com.termux.boot` (Termux:Boot)
 //! y `com.termux` (Termux). Este módulo:
 //!
-// ! 1. **detects** which ones they are and what firing surface they really have;
+//! 1. **detecta** cuáles están y qué superficie de disparo tienen de verdad;
 //! 2. **construye** el comando `am`/`am broadcast` para lanzarles algo;
 //! 3. **acepta** eventos desde ellos por una bandeja de entrada (`inbox/`);
-// ! 4. **documents** why, with what is installed today, the bridge is marginal
+//! 4. **documenta** por qué, con lo instalado hoy, el puente es marginal
 //!    (AutoTasker sólo escucha `BOOT_COMPLETED` y no tiene tareas; Termux:Boot
-// !    does not have startup scripts) and why the rules engine itself
-// !    MegaDaemon is the piece that replaces all that.
+//!    no tiene scripts de arranque) y por qué el motor de reglas propio de
+//!    MegaDaemon es la pieza que sustituye a todo eso.
 //!
-// ! Everything this module claims about installed apps is **measured**
+//! Todo lo que este módulo afirma sobre las apps instaladas está **medido**
 //! con `dumpsys package` en este dispositivo; lo que no está instalado se
 //! marca como `measured: false` y hay que verificarlo al instalarlo.
 
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
-// / A trigger action that an app exposes.
+/// Una acción de disparo que una app expone.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BridgeAction {
     /// Nombre corto (`run_command`, `boot`, `task`…).
@@ -28,42 +28,42 @@ pub struct BridgeAction {
     pub broadcast_action: String,
     /// Componente receptor (`com.termux/.app.RunCommandService`).
     pub component: Option<String>,
-    // / Extras by default.
+    /// Extras por defecto.
     pub extras: Vec<(String, String)>,
-    // / Permission required by the recipient (if required).
+    /// Permiso que exige el receptor (si lo exige).
     pub permission: Option<String>,
-    // /true if the action is **measured** on this device.
+    /// true si la acción está **medida** en este dispositivo.
     pub measured: bool,
     pub notes: String,
 }
 
-// / An automator (app) that MegaDaemon can launch.
+/// Un automatizador (app) que MegaDaemon puede lanzar.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BridgeTarget {
-    // / Name of the app.
+    /// Nombre de la app.
     pub app: String,
     pub package: String,
     pub version: Option<String>,
-    // / It is installed on the device.
+    /// Está instalada en el dispositivo.
     pub installed: bool,
-    // / You have automations configured (startup tasks/scripts).
+    /// Tiene automatizaciones configuradas (tareas / scripts de arranque).
     pub configured: Option<bool>,
     pub actions: Vec<BridgeAction>,
     pub notes: String,
 }
 
 impl BridgeTarget {
-    // / Search for an action by name.
+    /// Busca una acción por nombre.
     pub fn action(&self, name: &str) -> Option<&BridgeAction> {
         self.actions.iter().find(|a| a.name == name)
     }
 }
 
-// / Automation apps that MegaDaemon knows.
+/// Apps de automatización que MegaDaemon conoce.
 ///
-// / Data from apps installed on THIS device is measured; the ones that
+/// Los datos de las apps instaladas en ESTE dispositivo son medidos; las que
 /// no están instaladas se listan con `measured: false` y sus acciones
-// / manufacturer public, which must be verified when installing them.
+/// públicas de fabricante, que hay que verificar al instalarlas.
 pub fn known_apps() -> Vec<BridgeTarget> {
     vec![
         BridgeTarget {
@@ -190,7 +190,7 @@ pub fn known_apps() -> Vec<BridgeTarget> {
     ]
 }
 
-// / Cross the list of known apps with what is installed.
+/// Cruza la lista de apps conocidas con lo que hay instalado.
 ///
 /// `installed` = mapa `paquete -> versión`.
 pub fn detect(installed: &BTreeMap<String, String>) -> Vec<BridgeTarget> {
@@ -206,7 +206,7 @@ pub fn detect(installed: &BTreeMap<String, String>) -> Vec<BridgeTarget> {
         .collect()
 }
 
-// / Compares a shell command to a list of executables.
+/// Compara un comando de shell con una lista de ejecutables.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Command {
     pub program: String,
@@ -233,7 +233,7 @@ pub fn quote(s: &str) -> String {
     crate::android::sh_quote(s)
 }
 
-// / Characters that break a command if they are sneaked in without quoting.
+/// Caracteres que rompen un comando si se cuelan sin cotizar.
 fn tiene_metacaracteres(s: &str) -> bool {
     s.chars().any(|c| {
         matches!(
@@ -259,10 +259,10 @@ fn tiene_metacaracteres(s: &str) -> bool {
     })
 }
 
-// / Build the command to launch an automator action.
+/// Construye el comando para lanzar una acción de un automatizador.
 ///
-// / Returns error if the action does not exist, if the app is not installed or if
-// /some data comes with metacharacters (shell injection).
+/// Devuelve error si la acción no existe, si la app no está instalada o si
+/// algún dato viene con metacaracteres (inyección de shell).
 pub fn command_for(
     target: &BridgeTarget,
     action_name: &str,
@@ -308,8 +308,8 @@ pub fn command_for(
     Ok(cmd.to_shell())
 }
 
-// / Validates a shell command: only a known program is supported and without
-// /metacharacters outside quotes.
+/// Valida un comando de shell: sólo se admite un programa conocido y sin
+/// metacaracteres fuera de las comillas.
 pub fn parse_command(s: &str) -> Result<Command, String> {
     let s = s.trim();
     if s.is_empty() {
@@ -363,7 +363,7 @@ pub fn parse_command(s: &str) -> Result<Command, String> {
 }
 
 // ========================================================================= //
-// Inbox (events that arrive from other apps)
+// Bandeja de entrada (eventos que llegan de otras apps)
 // ========================================================================= //
 
 /// Escribe un evento en la bandeja de entrada (`<dir>/inbox/<ts>-<n>.json`).
@@ -385,14 +385,14 @@ pub fn inbox_write(dir: &str, event: &Value) -> Result<String, String> {
     Ok(path)
 }
 
-// / Monotonic counter to avoid stepping on two events of the same second.
+/// Contador monotónico para no pisar dos eventos del mismo segundo.
 fn event_counter() -> u32 {
     use std::sync::atomic::{AtomicU32, Ordering};
     static N: AtomicU32 = AtomicU32::new(0);
     N.fetch_add(1, Ordering::SeqCst) % 1_000_000
 }
 
-// / Reads pending events from the tray (and marks them as read).
+/// Lee los eventos pendientes de la bandeja (y los marca como leídos).
 pub fn inbox_read(dir: &str) -> Vec<Value> {
     let inbox = format!("{}/inbox", dir);
     let Ok(rd) = std::fs::read_dir(&inbox) else {
@@ -418,10 +418,10 @@ pub fn inbox_read(dir: &str) -> Vec<Value> {
 }
 
 // ========================================================================= //
-// Report
+// Informe
 // ========================================================================= //
 
-// / Bridge report: what is installed, what surface it has and what is missing.
+/// Informe del puente: qué hay instalado, qué superficie tiene y qué falta.
 pub fn report(installed: &BTreeMap<String, String>) -> Value {
     let targets = detect(installed);
     let installed_list: Vec<Value> = targets
@@ -470,7 +470,7 @@ pub fn report(installed: &BTreeMap<String, String>) -> Value {
 // Tests
 // ========================================================================= //
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -482,7 +482,7 @@ mod tests {
         m
     }
 
-    # [test]
+    #[test]
     fn la_deteccion_marca_las_instaladas() {
         let t = detect(&instalado());
         let termux = t.iter().find(|x| x.package == "com.termux").unwrap();
@@ -495,13 +495,13 @@ mod tests {
         assert!(!tasker.installed);
     }
 
-    # [test]
+    #[test]
     fn el_comando_de_termux_se_construye_bien() {
         let t = detect(&instalado());
         let termux = t.iter().find(|x| x.package == "com.termux").unwrap();
         let cmd = command_for(termux, "run_command", &[]).unwrap();
-        // The command is parsed with the SAME parser that validates what comes from
-        // out: if accepted when parsing, it is a valid command.
+        // El comando se parsea con el MISMO parser que valida lo que llega de
+        // fuera: si se acepta al parsear, es un comando valido.
         let parsed = parse_command(&cmd).expect("el comando debe ser valido");
         assert_eq!(parsed.program, "am");
         assert!(parsed.args.contains(&"startservice".to_string()));
@@ -511,7 +511,7 @@ mod tests {
             .contains(&"com.termux/.app.RunCommandService".to_string()));
     }
 
-    # [test]
+    #[test]
     fn no_se_puede_lanzar_una_app_que_no_esta_instalada() {
         let t = detect(&instalado());
         let tasker = t
@@ -521,7 +521,7 @@ mod tests {
         assert!(command_for(tasker, "task", &[]).is_err());
     }
 
-    # [test]
+    #[test]
     fn los_metacaracteres_se_rechazan() {
         let t = detect(&instalado());
         let termux = t.iter().find(|x| x.package == "com.termux").unwrap();
@@ -529,7 +529,7 @@ mod tests {
         assert!(r.is_err());
     }
 
-    # [test]
+    #[test]
     fn el_parser_de_comandos_filtra_lo_peligroso() {
         assert!(parse_command("am broadcast -a android.intent.action.BOOT_COMPLETED").is_ok());
         assert!(parse_command("rm -rf /").is_err());
@@ -537,7 +537,7 @@ mod tests {
         assert!(parse_command("").is_err());
     }
 
-    # [test]
+    #[test]
     fn el_inbox_guarda_y_las_entradas() {
         let dir = "/tmp/md_test_bridge_inbox";
         let _ = std::fs::remove_dir_all(dir);
@@ -547,12 +547,12 @@ mod tests {
         let leidos = inbox_read(dir);
         assert_eq!(leidos.len(), 1);
         assert_eq!(leidos[0]["kind"], json!("boot_completed"));
-        // Read once: the tray is empty.
+        // Leído una vez: la bandeja queda vacía.
         assert!(inbox_read(dir).is_empty());
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    # [test]
+    #[test]
     fn el_informe_explica_por_que_el_puente_es_marginal() {
         let r = report(&instalado());
         assert_eq!(r["ok"], json!(true));
@@ -563,7 +563,7 @@ mod tests {
         assert!(txt.contains("Termux:Boot"));
     }
 
-    # [test]
+    #[test]
     fn la_cotizacion_aguanta_los_espacios() {
         // REUTILIZA `android::sh_quote`: cotiza siempre (el escape de la
         // comilla simple ya lo cubre el test de `android.rs`).

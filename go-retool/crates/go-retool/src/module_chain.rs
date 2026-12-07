@@ -1,5 +1,5 @@
-// ! Generic cycle-safe walker for a version-specific moduledata.next reader.
-// ! The caller must decode each node using a pinned Go runtime layout.
+//! Generic cycle-safe walker for a version-specific moduledata.next reader.
+//! The caller must decode each node using a pinned Go runtime layout.
 use std::collections::HashSet;
 use crate::{Error,Result};
 

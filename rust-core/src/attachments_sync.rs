@@ -1,39 +1,39 @@
-// ! MegaDaemon v16 — the CONTINUOUS copy of the media of the apps and the
-// ! NOTICE of what was deleted.
+//! MegaDaemon v16 — the CONTINUOUS copy of the media of the apps and the
+//! NOTICE of what was deleted.
 //!
-// ! WHAT THIS IS
+//! WHAT THIS IS
 //! -------------
-// ! MEASURED (2026-12-04, the phone): the media of WhatsApp is 10,322 files
-// ! and 6.19 GiB, the recordings of the phone are 64 files and 354 MiB, and
-// ! 671 of the 11,306 media that the database of WhatsApp points at are NOT
-// ! on the device any more: the apps clean their own directory and the owner
-// ! deletes what he wants to delete.  The importance of the conversations copies
-// ! what it finds while it reads a chat; this module copies the REST,
-// ! continuously, so the vault keeps a copy of everything that was ever on
-// ! the device.
+//! MEASURED (2026-12-04, the phone): the media of WhatsApp is 10,322 files
+//! and 6.19 GiB, the recordings of the phone are 64 files and 354 MiB, and
+//! 671 of the 11,306 media that the database of WhatsApp points at are NOT
+//! on the device any more: the apps clean their own directory and the owner
+//! deletes what he wants to delete.  The import of the conversations copies
+//! what it finds while it reads a chat; this module copies the REST,
+//! continuously, so the vault keeps a copy of everything that was ever on
+//! the device.
 //!
-// ! THE TWO THINGS IT DOES
+//! THE TWO THINGS IT DOES
 //! ----------------------
-// ! 1. THE CONTINUOUS COPY: it walks the media of the apps (WhatsApp, every
-// !    client of Telegram, Signal and Molly, the recordings of the phone)
-// !    AND the attachments of the conversations that are already in the
-// !    store, and it copies what is NEW into the vault.  The vault is
-// !    addressed by its own content, so the same file is never duplicated
-// !    and the copy is idempotent.  A budget per run (bytes and files)
-// !    keeps the state directory of the phone bounded.
+//! 1. THE CONTINUOUS COPY: it walks the media of the apps (WhatsApp, every
+//!    client of Telegram, Signal and Molly, the recordings of the phone)
+//!    AND the attachments of the conversations that are already in the
+//!    store, and it copies what is NEW into the vault.  The vault is
+//!    addressed by its own content, so the same file is never duplicated
+//!    and the copy is idempotent.  A budget per run (bytes and files)
+//!    keeps the state directory of the phone bounded.
 //!
-// ! 2. THE NOTICE OF WHAT WAS DELETED: when a file that was copied
-// !    disappears from the device (the app cleaned it, the owner deleted it,
-// !    the chat was emptied), the copy STAYS in the vault and the sidecar
+//! 2. THE NOTICE OF WHAT WAS DELETED: when a file that was copied
+//!    disappears from the device (the app cleaned it, the owner deleted it,
+//!    the chat was emptied), the copy STAYS in the vault and the sidecar
 //!    gets `deleted_at` (the moment it was noticed) and `deleted_source`
-// !    (where it was).  The thread of the conversation paints the notice:
-// !    "the original was deleted on the device; MegaDaemon keeps a copy."
+//!    (where it was).  The thread of the conversation paints the notice:
+//!    "the original was deleted on the device; MegaDaemon keeps a copy".
 //!
-// ! IT NEVER WRITES ANYWHERE BUT THE VAULT
+//! IT NEVER WRITES ANYWHERE BUT THE VAULT
 //! ---------------------------------------
-// ! The phone is READ ONLY for this module: it walks, it hashes and it
-// ! copies INTO the vault of the instance.  Nothing is moved, nothing is
-// ! deleted and nothing is written in the media of the apps.
+//! The phone is READ ONLY for this module: it walks, it hashes and it
+//! copies INTO the vault of the instance.  Nothing is moved, nothing is
+//! deleted and nothing is written in the media of the apps.
 
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -41,38 +41,38 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
-// / The mode of the files of the vault (the media of the owner is private).
+/// The mode of the files of the vault (the media of the owner is private).
 const MODO: u32 = 0o600;
 
-// / The name of the state file of the copy.
+/// The name of the state file of the copy.
 pub const FICHERO_ESTADO: &str = "attachments_sync.json";
 
-// / The key of the index of the attachments of the store (they are not a
-// / directory: they are the files that carry the conversations).
+/// The key of the index of the attachments of the store (they are not a
+/// directory: they are the files that the conversations carry).
 pub const CLAVE_STORE: &str = "store";
 
-// / The deepest level that the walk reaches.
+/// The deepest level that the walk reaches.
 ///
-// / MEASURED (2026-12-04, the phone): the media of WhatsApp is three levels
-// /deep("Media/WhatsApp Images/202649/IMG-….jpg"); the cap is what keeps
-// / the walk bounded when an app writes a tree without end.
+/// MEASURED (2026-12-04, the phone): the media of WhatsApp is three levels
+/// deep ("Media/WhatsApp Images/202649/IMG-….jpg"); the cap is what keeps
+/// the walk bounded when an app writes a tree without end.
 pub const MAX_PROFUNDIDAD: usize = 8;
 
-// / The directories of the media of the apps that are NOT copied.
+/// The directories of the media of the apps that are NOT copied.
 ///
-// / The "Backups" of WhatsApp are the encrypted backups of the chats and
-// / its "Databases" are the databases of the app: they are not media and
-// / they are big.
+/// The "Backups" of WhatsApp are the encrypted backups of the chats and
+/// its "Databases" are the databases of the app: they are not media and
+/// they are big.
 pub const EXCLUIDOS: &[&str] = &["Backups", "Databases"];
 
-// / The roots of the media of the apps.
+/// The roots of the media of the apps.
 ///
-// / MEASURED (2026-12-04, the phone): the media of WhatsApp is at
-// / "/storage/emulated/0/Android/media/com.whatsapp/WhatsApp" and the media
-// / of the official client of Telegram is ONE LEVEL DEEPER than its package
-// /("/storage/emulated/0/Android/media/org.telegram.messenger/Telegram").
-// / A root that is not on the device is skipped: an app that is not
-// / installed has no media.
+/// MEASURED (2026-12-04, the phone): the media of WhatsApp is at
+/// "/storage/emulated/0/Android/media/com.whatsapp/WhatsApp" and the media
+/// of the official client of Telegram is ONE LEVEL DEEPER than its package
+/// ("/storage/emulated/0/Android/media/org.telegram.messenger/Telegram").
+/// A root that is not on the device is skipped: an app that is not
+/// installed has no media.
 pub const RAICES_APPS: &[(&str, &str)] = &[
     (
         "whatsapp",
@@ -108,26 +108,26 @@ pub const RAICES_APPS: &[(&str, &str)] = &[
     ),
 ];
 
-// / The roots of the recordings of the telephone.
+/// The roots of the recordings of the phone.
 pub const RAICES_GRABACIONES: &[&str] = &[
     "/sdcard/Recordings",
     "/sdcard/SoundRecordings",
     "/sdcard/MegaDaemon/recordings",
 ];
 
-// / A root of media that the copy watches.
+/// A root of media that the copy watches.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Raiz {
-    // / The service the media belongs to ("whatsapp", "telegram",
+    /// The service the media belongs to ("whatsapp", "telegram",
     /// "recordings", ...).
     pub servicio: String,
-    // / The absolute path of the root.
+    /// The absolute path of the root.
     pub ruta: String,
-    // / True when the root is the recording of the phone.
+    /// True when the root is the recording of the phone.
     pub grabaciones: bool,
 }
 
-// / The roots of the media that the copy watches.
+/// The roots of the media that the copy watches.
 pub fn raices() -> Vec<Raiz> {
     let mut out: Vec<Raiz> = Vec::new();
     for (servicio, ruta) in RAICES_APPS {
@@ -147,46 +147,46 @@ pub fn raices() -> Vec<Raiz> {
     out
 }
 
-// / One file that the copy has to look at.
+/// One file that the copy has to look at.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Candidato {
-    // / The absolute path of the file in the device.
+    /// The absolute path of the file in the device.
     pub ruta: String,
-    // /The size of the file in bytes.
+    /// The size of the file in bytes.
     pub bytes: u64,
-    // / The name of the file in the device.
+    /// The name of the file in the device.
     pub nombre: String,
-    // / The mime of the file in the device.
+    /// The mime of the file in the device.
     pub mime: String,
 }
 
-// / One group of files that the copy looks at (a root, or the store).
+/// One group of files that the copy looks at (a root, or the store).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Grupo {
-    // / The key of the group in the index.
+    /// The key of the group in the index.
     pub clave: String,
-    // / The path of the root (for the report).
+    /// The path of the root (for the report).
     pub raiz: String,
-    // / The service the files belong to.
+    /// The service the files belong to.
     pub servicio: String,
-    // / The files of the group.
+    /// The files of the group.
     pub ficheros: Vec<Candidato>,
 }
 
-// /One file that the walk found in a root.
+/// One file that the walk found in a root.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Hallazgo {
-    // / The absolute path of the file.
+    /// The absolute path of the file.
     pub ruta: String,
-    // /The size of the file in bytes.
+    /// The size of the file in bytes.
     pub bytes: u64,
 }
 
-// /Walks to root and returns its files.
+/// Walks a root and returns its files.
 ///
-// / The hidden files and the hidden directories are skipped (they are the
-// / temporaries of the apps) and the symlinks are NOT followed (a link of
-// / the media would be a loop).
+/// The hidden files and the hidden directories are skipped (they are the
+/// temporaries of the apps) and the symlinks are NOT followed (a link of
+/// the media would be a loop).
 pub fn recorre(raiz: &Path) -> Vec<Hallazgo> {
     let mut out: Vec<Hallazgo> = Vec::new();
     camina(raiz, 0, &mut out);
@@ -194,7 +194,7 @@ pub fn recorre(raiz: &Path) -> Vec<Hallazgo> {
     out
 }
 
-// / The walk of ONE directory (the recursion).
+/// The walk of ONE directory (the recursion).
 fn camina(dir: &Path, nivel: usize, out: &mut Vec<Hallazgo>) {
     if nivel > MAX_PROFUNDIDAD {
         return;
@@ -225,7 +225,7 @@ fn camina(dir: &Path, nivel: usize, out: &mut Vec<Hallazgo>) {
     }
 }
 
-// / The name and the mime of a file of the media (the ones of the device).
+/// The name and the mime of a file of the media (the ones of the device).
 fn nombre_y_mime(ruta: &str) -> (String, String) {
     let nombre = Path::new(ruta)
         .file_name()
@@ -235,16 +235,16 @@ fn nombre_y_mime(ruta: &str) -> (String, String) {
     (nombre, mime)
 }
 
-// / The conversations of the store.
+/// The conversations of the store.
 ///
-// / MEASURED (2026-12-05, CI run 47452086451): the tests of this module
+/// MEASURED (2026-12-05, CI run 47452086451): the tests of this module
 /// injected their conversations with `crate::sync::set_store`, a function
 /// that the real `sync.rs` does NOT have (the lane proved the module with a
 /// stub) => the crate did not compile.  The injection lives HERE now, under
 /// `cfg(test)`: a test of this module never writes in the store of the
-// / daemon and never reads it.
+/// daemon and never reads it.
 fn conversaciones_del_store() -> Vec<Value> {
-    # [cfg(test)]
+    #[cfg(test)]
     {
         if let Some(convs) = STORE_DE_PRUEBA.lock().ok().and_then(|g| g.clone()) {
             return convs;
@@ -253,25 +253,25 @@ fn conversaciones_del_store() -> Vec<Value> {
     crate::sync::stored_conversations()
 }
 
-// / The conversations the tests of this module read instead of the store.
-# [cfg(test)]
+/// The conversations the tests of this module read instead of the store.
+#[cfg(test)]
 static STORE_DE_PRUEBA: Mutex<Option<Vec<Value>>> = Mutex::new(None);
 
-// / Replaces the conversations of the store (ONLY for the tests of this
-// / module: the store of the daemon is never written by a test).
-# [cfg(test)]
+/// Replaces the conversations of the store (ONLY for the tests of this
+/// module: the store of the daemon is never written by a test).
+#[cfg(test)]
 pub fn set_store(convs: Vec<Value>) {
     if let Ok(mut g) = STORE_DE_PRUEBA.lock() {
         *g = Some(convs);
     }
 }
 
-// / The attachments of the conversations that are already in the store.
+/// The attachments of the conversations that are already in the store.
 ///
-// / The import copies what it finds while it reads a chat; what did NOT fit
-// / in the budget of the import (and what is not in a media directory of an
-// / app) is copied here, so nothing from the store is left without a copy in
-// / the vault.
+/// The import copies what it finds while it reads a chat; what did NOT fit
+/// in the budget of the import (and what is not in a media directory of an
+/// app) is copied here, so nothing of the store is left without a copy in
+/// the vault.
 pub fn adjuntos_del_store() -> Vec<Candidato> {
     let mut out: Vec<Candidato> = Vec::new();
     let vault = crate::attachments_vault::vault_dir();
@@ -339,38 +339,38 @@ pub fn adjuntos_del_store() -> Vec<Candidato> {
     out
 }
 
-// / The state of the copy: what it copied, what it saw and the index of
-// / the files it knows.
+/// The state of the copy: what it copied, what it saw and the index of
+/// the files it knows.
 #[derive(Clone, Debug, Default)]
 pub struct Estado {
-    // / The moment of the last run (ISO 8601).
+    /// The moment of the last run (ISO 8601).
     pub actualizado: String,
-    // / The epoch of the last run.
+    /// The epoch of the last run.
     pub epoch: i64,
-    // / How many runs have happened.
+    /// How many runs have happened.
     pub corridas: u64,
-    // / The index: the root, the file and the SHA-256 of what it holds.
+    /// The index: the root, the file and the SHA-256 of what it holds.
     pub indice: BTreeMap<String, BTreeMap<String, Indice>>,
 }
 
-// /What the index knows about ONE file of a root.
+/// What the index knows about ONE file of a root.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Indice {
-    // / The SHA-256 of the content (the name of the file of the vault).
+    /// The SHA-256 of the content (the name of the file of the vault).
     pub sha256: String,
-    // / The size of the file when it was copied.
+    /// The size of the file when it was copied.
     pub bytes: u64,
 }
 
-// / The directory of the state of the copy.
+/// The directory of the state of the copy.
 pub fn dir_estado() -> PathBuf {
     PathBuf::from(crate::cockpit_server::state_dir())
 }
 
-// / The path of the state file of the copy.
+/// The path of the state file of the copy.
 ///
-// / The environment variable exists so the tests can point the state at a
-// / temporary tree.
+/// The environment variable exists so the tests can point the state at a
+/// temporary tree.
 pub fn ruta_estado() -> PathBuf {
     match std::env::var("MD_SYNC_STATE") {
         Ok(p) if !p.trim().is_empty() => PathBuf::from(p),
@@ -378,7 +378,7 @@ pub fn ruta_estado() -> PathBuf {
     }
 }
 
-// / Reads the state of the copy.
+/// Reads the state of the copy.
 pub fn lee_estado() -> Estado {
     let Ok(texto) = fs::read_to_string(ruta_estado()) else {
         return Estado::default();
@@ -412,7 +412,7 @@ pub fn lee_estado() -> Estado {
     }
 }
 
-// / Writes the state of the copy (atomically).
+/// Writes the state of the copy (atomically).
 pub fn guarda_estado(estado: &Estado) -> Result<(), String> {
     let dir = dir_estado();
     fs::create_dir_all(&dir).map_err(|e| format!("{}: {}", dir.display(), e))?;
@@ -437,60 +437,60 @@ pub fn guarda_estado(estado: &Estado) -> Result<(), String> {
     crate::util_fs::write_atomic(&ruta_estado(), texto.as_bytes(), MODO)
 }
 
-// / The options of ONE run of the copy.
+/// The options of ONE run of the copy.
 #[derive(Clone, Debug)]
 pub struct Opciones {
-    // / The bytes that the run may write in the vault.
+    /// The bytes that the run may write in the vault.
     pub max_bytes: u64,
-    // / The files that the run may write in the vault.
+    /// The files that the run may write in the vault.
     pub max_files: usize,
-    // / Whether the run walks the recordings of the phone.
+    /// Whether the run walks the recordings of the phone.
     pub grabaciones: bool,
-    // / Whether the run copies the attachments of the conversations that are
-    // / already in the store.
+    /// Whether the run copies the attachments of the conversations that are
+    /// already in the store.
     pub store: bool,
-    // / Whether the run notices the files that disappeared.
+    /// Whether the run notices the files that disappeared.
     pub detectar_borrados: bool,
-    // / When it is true the run copies NOTHING (it only says what it would
+    /// When it is true the run copies NOTHING (it only says what it would
     /// do).
     pub simulacion: bool,
 }
 
-// / Whether the automatic copy is on.
+/// Whether the automatic copy is on.
 pub fn habilitado() -> bool {
     crate::effective_config::bool_de("conversations.attachments_sync_enabled", true)
 }
 
-// / The minutes between two automatic copies (0 = every cycle).
+/// The minutes between two automatic copies (0 = every cycle).
 pub fn intervalo_min() -> u64 {
     crate::effective_config::u64_de("conversations.attachments_sync_min", 30)
 }
 
-// / The bytes that ONE run may write in the vault.
+/// The bytes that ONE run may write in the vault.
 ///
-// / MEASURED (2026-12-04, the phone): the media of WhatsApp is 6.19 GiB and
-// / the phone has 25.3 GiB free: a copy without a cap would fill the state
+/// MEASURED (2026-12-04, the phone): the media of WhatsApp is 6.19 GiB and
+/// the phone has 25.3 GiB free: a copy without a cap would fill the state
 /// directory in a few runs.
 pub fn max_bytes() -> u64 {
     crate::effective_config::u64_de("conversations.attachments_sync_max_bytes", 268435456)
 }
 
-// / The files that ONE run may write in the vault.
+/// The files that ONE run may write in the vault.
 pub fn max_files() -> usize {
     crate::effective_config::u64_de("conversations.attachments_sync_max_files", 500) as usize
 }
 
-// / Whether the automatic copy also walks the recordings of the phone.
+/// Whether the automatic copy also walks the recordings of the phone.
 pub fn con_grabaciones() -> bool {
     crate::effective_config::bool_de("conversations.attachments_sync_recordings", true)
 }
 
-// / Whether the copy notices the files that disappeared from the device.
+/// Whether the copy notices the files that disappeared from the device.
 pub fn detecta_borrados() -> bool {
     crate::effective_config::bool_de("conversations.attachments_sync_detect_deleted", true)
 }
 
-// / The options of the automatic run (the knobs of the daemon).
+/// The options of the automatic run (the knobs of the daemon).
 pub fn opciones() -> Opciones {
     Opciones {
         max_bytes: max_bytes(),
@@ -502,21 +502,21 @@ pub fn opciones() -> Opciones {
     }
 }
 
-// / Whether a file of this size fits in what is left of the budget.
+/// Whether a file of this size fits in what is left of the budget.
 fn cabe_en_el_presupuesto(bytes_copiados: u64, bytes: u64, max_bytes: u64) -> bool {
     bytes_copiados.saturating_add(bytes) <= max_bytes
 }
 
-// / Whether a file is BIGGER than the whole budget of the run.
+/// Whether a file is BIGGER than the whole budget of the run.
 ///
-// / Such a file is copied alone (when the run has not copied anything yet):
-// / otherwise it would wait for ever and the copy would never be complete.
+/// Such a file is copied alone (when the run has not copied anything yet):
+/// otherwise it would wait for ever and the copy would never be complete.
 fn es_grandote(bytes: u64, max_bytes: u64) -> bool {
     bytes > max_bytes
 }
 
-// / The groups of files that a run looks at (the roots that exist and the
-// / attachments of the store).
+/// The groups of files that a run looks at (the roots that exist and the
+/// attachments of the store).
 fn grupos(raices: &[Raiz], opts: &Opciones) -> Vec<Grupo> {
     let mut out: Vec<Grupo> = Vec::new();
     for raiz in raices {
@@ -560,21 +560,21 @@ fn grupos(raices: &[Raiz], opts: &Opciones) -> Vec<Grupo> {
     out
 }
 
-// / Copies the media of the apps into the vault and notices what was
+/// Copies the media of the apps into the vault and notices what was
 /// deleted.
 ///
-// / It NEVER fails because of a file that cannot be read: the run says how
-// / many it copied, how many it skipped, how many it noticed as deleted and
-// / how many are pending for the next run.
+/// It NEVER fails because of a file that cannot be read: the run says how
+/// many it copied, how many it skipped, how many it noticed as deleted and
+/// how many are pending for the next run.
 pub fn ejecuta(opts: &Opciones) -> Value {
     let raices = raices();
     ejecuta_sobre(&raices, opts)
 }
 
-// / The copy over a GIVEN list of roots.
+/// The copy over a GIVEN list of roots.
 ///
-// / It is apart so the tests can run it over a temporary tree (the roots of
-// / the phone does not exist in the sandbox).
+/// It is apart so the tests can run it over a temporary tree (the roots of
+/// the phone do not exist in the sandbox).
 pub fn ejecuta_sobre(raices: &[Raiz], opts: &Opciones) -> Value {
     let mut estado = lee_estado();
     let mut copiados = 0usize;
@@ -781,7 +781,7 @@ pub fn ejecuta_sobre(raices: &[Raiz], opts: &Opciones) -> Value {
     })
 }
 
-// / The state of the copy and of the vault (what the tool answers).
+/// The state of the copy and of the vault (what the tool answers).
 pub fn estado() -> Value {
     let estado = lee_estado();
     let borrados = crate::attachments_vault::borrados();
@@ -802,17 +802,17 @@ pub fn estado() -> Value {
     })
 }
 
-// / The lock of the copy (only ONE run at a time).
+/// The lock of the copy (only ONE run at a time).
 static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 
 fn lock() -> &'static Mutex<()> {
     LOCK.get_or_init(|| Mutex::new(()))
 }
 
-// / Runs the copy when the configured interval has elapsed.
+/// Runs the copy when the configured interval has elapsed.
 ///
-// / This is the automatic part: the daemon calls it from the cycle it
-// / already has and this module decides whether it is due.
+/// This is the automatic part: the daemon calls it from the cycle it
+/// already has and this module decides whether it is due.
 pub fn tick() -> Value {
     if !habilitado() {
         return json!({
@@ -848,9 +848,9 @@ pub fn tick() -> Value {
 
 /// The MCP tool `attachments_sync`.
 ///
-// / It is a DRY RUN by default: it says what it WOULD copy.  With
+/// It is a DRY RUN by default: it says what it WOULD copy.  With
 /// `confirm: true` it copies (with the budget of the run) and it notices
-// / the files that disappeared from the device.
+/// the files that disappeared from the device.
 pub fn tool(args: &Value) -> Value {
     let confirmar = args
         .get("confirm")
@@ -879,9 +879,9 @@ pub fn tool(args: &Value) -> Value {
 }
 
 /// The MCP tool `attachments_deleted`: the contents whose original is
-// / gone from the device.
+/// gone from the device.
 ///
-// / The copy stays in the vault: the daemon keeps it and the thread of the
+/// The copy stays in the vault: the daemon keeps it and the thread of the
 /// conversation says so.
 pub fn tool_borrados(args: &Value) -> Value {
     let limite = match args.get("limit").and_then(|v| v.as_u64()) {
@@ -908,12 +908,12 @@ pub fn tool_borrados(args: &Value) -> Value {
     })
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    // / The tests share ONE directory and a lock (the environment variables
-    // / are global to the process).
+    /// The tests share ONE directory and a lock (the environment variables
+    /// are global to the process).
     static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
 
     fn candado() -> std::sync::MutexGuard<'static, ()> {
@@ -937,8 +937,8 @@ mod tests {
         dir
     }
 
-    // / The root of the media of the test (the roots of the phone do not
-    // / exists in the sandbox).
+    /// The root of the media of the test (the roots of the phone do not
+    /// exist in the sandbox).
     fn raiz_de_prueba(media: &Path) -> Vec<Raiz> {
         vec![Raiz {
             servicio: "whatsapp".to_string(),
@@ -958,7 +958,7 @@ mod tests {
         }
     }
 
-    // / The SHA-256 that the index knows about a file.
+    /// The SHA-256 that the index knows about a file.
     fn sha_de(media: &Path, ruta: &Path) -> String {
         let estado = lee_estado();
         estado.indice[&media.display().to_string()][&ruta.display().to_string()]
@@ -966,7 +966,7 @@ mod tests {
             .clone()
     }
 
-    // / The files of the vault (the ones that are not a sidecar).
+    /// The files of the vault (the ones that are not a sidecar).
     fn ficheros_del_vault() -> Vec<String> {
         let dir = crate::attachments_vault::vault_dir();
         let mut out: Vec<String> = fs::read_dir(&dir)
@@ -981,7 +981,7 @@ mod tests {
         out
     }
 
-    # [test]
+    #[test]
     fn el_vault_de_la_prueba_es_el_del_proceso() {
         let _g = candado();
         let dir = dir_de_prueba();
@@ -993,7 +993,7 @@ mod tests {
         assert_eq!(ruta_estado(), dir.join("state.json"));
     }
 
-    # [test]
+    #[test]
     fn la_copia_es_idempotente() {
         let _g = candado();
         let dir = dir_de_prueba();
@@ -1025,7 +1025,7 @@ mod tests {
         assert_eq!(ficha.fuentes[0].ruta, origen.display().to_string());
     }
 
-    # [test]
+    #[test]
     fn un_fichero_que_desaparece_marca_la_entrada_y_conserva_los_bytes() {
         let _g = candado();
         let dir = dir_de_prueba();
@@ -1064,7 +1064,7 @@ mod tests {
         assert_eq!(r["deleted"][0]["kept_in_vault"], json!(true));
     }
 
-    # [test]
+    #[test]
     fn un_fichero_que_vuelve_limpia_la_marca() {
         let _g = candado();
         let dir = dir_de_prueba();
@@ -1088,14 +1088,14 @@ mod tests {
         assert_eq!(tool_borrados(&json!({}))["count"], json!(0));
     }
 
-    # [test]
+    #[test]
     fn el_presupuesto_se_respeta() {
         let _g = candado();
         let dir = dir_de_prueba();
         let media = dir.join("media");
         fs::create_dir_all(&media).unwrap();
         for i in 0..10 {
-            // Have DIFFERENT contents of 100 bytes: the same content is
+            // Ten DIFFERENT contents of 100 bytes: the same content is
             // stored once (that is the rule of the vault).
             let mut contenido = vec![b'x'; 100];
             contenido[0] = b'a' + i as u8;
@@ -1132,7 +1132,7 @@ mod tests {
         assert_eq!(ficheros_del_vault().len(), 10);
     }
 
-    # [test]
+    #[test]
     fn la_simulacion_no_copia_nada() {
         let _g = candado();
         let dir = dir_de_prueba();
@@ -1158,7 +1158,7 @@ mod tests {
         assert_eq!(r["copied"], json!(0));
     }
 
-    # [test]
+    #[test]
     fn la_copia_solo_acepta_los_roots_que_existen() {
         let _g = candado();
         let dir = dir_de_prueba();
@@ -1179,7 +1179,7 @@ mod tests {
         assert_eq!(roots.len(), 1, "the root that is not there is skipped");
     }
 
-    # [test]
+    #[test]
     fn los_adjuntos_del_store_se_copian_y_se_nota_su_borrado() {
         let _g = candado();
         let dir = dir_de_prueba();
@@ -1212,7 +1212,7 @@ mod tests {
         );
         let sha = sha_de(&Path::new(CLAVE_STORE), &origen);
         assert!(!sha.is_empty());
-        // The original disappears: the copy remains and the sidecar is marked.
+        // The original disappears: the copy stays and the sidecar is marked.
         fs::remove_file(&origen).unwrap();
         let r = ejecuta_sobre(&[], &opts);
         assert_eq!(
@@ -1225,7 +1225,7 @@ mod tests {
         assert!(crate::attachments_vault::vault_file(&sha).is_file());
     }
 
-    # [test]
+    #[test]
     fn el_estado_del_vault_es_el_del_proceso() {
         let _g = candado();
         let dir = dir_de_prueba();

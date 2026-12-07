@@ -1,4 +1,4 @@
-# Record validation
+# Validation record
 
 Environment: Go 1.23.2 linux/amd64. Rust/Cargo were not installed.
 

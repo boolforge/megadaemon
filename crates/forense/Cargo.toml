@@ -29,7 +29,7 @@ license = "MIT"
 #
 # ÚNICA DEPENDENCIA: `libc` (los sockets, `getaddrinfo`, `statvfs`,
 # `opendir`, `kill`...).  Ni `serde_json` (el JSON se arma a mano: son
-# four fields for find and an escape function) or anything else.
+# four fields per find and an escape function) or anything else.
 [workspace]
 
 [lib]

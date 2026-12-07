@@ -16,7 +16,7 @@
 | [`CERT_SYNC_EN_NODOS.md`](CERT_SYNC_EN_NODOS.md) | **Sincronización de certificados entre nodos**: flujo inventario → cifrado (AEGIS-256 + Argon2id) → transferencia → despliegue → uso → revocación, con la política de `confirm`, la traza de auditoría y la frontera legal (certificados personales e intransferibles, datos de salud = categoría especial RGPD art. 9). |
 | [`INYECCION-HOOKS.md`](INYECCION-HOOKS.md) | **Inyección de hooks en Rust con frida-gum** (los bindings oficiales de Frida): el payload `crates/hooks-payload/` (cdylib aislada) que hookea SQLite, red y ficheros del proceso objetivo y escribe NDJSON; la tool MCP `hooks_payload` (estado/instalar/activar/leer), los requisitos de build de gum para Android (libclang + NDK + devkit precompilado) y el estado real (MEASURED vs `NO VERIFICADO`). |
 
-# # Reference code and evidence
+## Código de referencia y evidencia
 
 | Ruta | Qué es |
 |---|---|
@@ -24,7 +24,7 @@
 | [`tools/`](../tools/README.md) | El banco que produce las cifras del repo: `audit_v10.py` (24 defectos confirmados), `bench_fidelity.py`, `bench_models.py`, `token_budget.py`, `bench_e2e.py`. |
 | `rust-core/tests/` | Las suites de auditoría en Rust: 93 tests (`audit_v13`, `audit_scout_hw`, `audit_scout_seere`, `audit_scout_auth`, `npu_nnapi`). |
 
-# # How the repo is verified
+## Cómo se verifica el repo
 
 ```bash
 cd rust-core
@@ -37,7 +37,7 @@ cargo test                               # 93 pruebas (21 v13.1 + 16 HW + 31 SEE
 ./target/release/megadaemon-core cockpit 3999     # web UI (token en <STATE_DIR>/cockpit_token)
 ```
 
-# # Security by default (v13.2)
+## Seguridad por defecto (v13.2)
 
 * El cockpit es **fail-closed**: exige token (`X-Seere-Auth-Token`) en **todo** `/api/*`,
   sea GET o POST.  La única superficie pública es la página HTML (lleva el token embebido).
@@ -46,7 +46,7 @@ cargo test                               # 93 pruebas (21 v13.1 + 16 HW + 31 SEE
   `MEGADAEMON_ALLOWED_ORIGINS`.
 * El NPU se anuncia sólo si se ejecutó de verdad: `executed_on_hardware` + `fallback_reason`.
 
-# # Guiding principle
+## Principio rector
 
 > Prometer en la telemetría lo que el código no hace es un **bug**.
 > Cada afirmación de estos documentos está respaldada por una prueba

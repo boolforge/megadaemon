@@ -1,55 +1,55 @@
-// ! MegaDaemon v15 — Assigned tasks: the queue of work that the owner hands
-// ! to the daemon, the planner that writes the plan BEFORE the work starts and
-// ! the runner that executes the task with a FREE provider.
+//! MegaDaemon v15 — Assigned tasks: the queue of work that the owner hands
+//! to the daemon, the planner that writes the plan BEFORE the work starts and
+//! the runner that executes the task with a FREE provider.
 //!
-// ! WHY THIS MODULE EXISTS
+//! WHY THIS MODULE EXISTS
 //! ----------------------
 //! The daemon already had a queue of *kinds* (`task_scheduler`: "re.analyze",
-// ! "code.task", ...) but NOT a queue of *assignments*: a goal with a context,
-// ! acceptance criteria and a budget, handed over by the owner, planned,
-// ! executed and answered.  That is what the harness needs to stop driving the
-// ! daemon turn by turn: the daemon takes the WHOLE task and gives the result
-// ! back.
+//! "code.task", ...) but NOT a queue of *assignments*: a goal with a context,
+//! acceptance criteria and a budget, handed over by the owner, planned,
+//! executed and answered.  That is what the harness needs to stop driving the
+//! daemon turn by turn: the daemon takes the WHOLE task and gives the result
+//! back.
 //!
-// ! THE CONTRACT
+//! THE CONTRACT
 //! ------------
 //! A task is
 //! `{ id, goal, context, constraints, acceptance_criteria[], files[],
 //! output_format, budget, provider_policy, created_at }`
-// ! and the answer is
+//! and the answer is
 //! `{ id, state, result, artifacts[], log_path, usage, error }`.
 //! The states are `queued`, `running`, `needs_input`, `done`, `failed`
 //! and `canceled`.
 //!
-// ! THE RULES
+//! THE RULES
 //! ---------
 //! * The submission is IDEMPOTENT: the same `idempotency_key` returns the
-// !   same task (the store has a UNIQUE index on it).
+//!   same task (the store has a UNIQUE index on it).
 //! * A task that needs a decision from the owner STOPS in `needs_input` with
-// !   the question.  It NEVER guesses.
-// ! * The provider that ran the task is part of the answer: the task says who
-// !   did the work.
-// ! * The budget is a hard cap: when the calls of the task are spent, the task
+//!   the question.  It NEVER guesses.
+//! * The provider that ran the task is part of the answer: the task says who
+//!   did the work.
+//! * The budget is a hard cap: when the calls of the task are spent, the task
 //!   fails with `budget_exceeded` instead of burning more quota.
-// ! * A provider that fails or is out of quota is SKIPPED: the next one of the
-// !   rotation is tried.  A paid provider never enters the rotation.
+//! * A provider that fails or is out of quota is SKIPPED: the next one of the
+//!   rotation is tried.  A paid provider never enters the rotation.
 //!
-// ! THE ROTATION
+//! THE ROTATION
 //! -------------
-// ! The order and the weights come from the research of the free accounts
+//! The order and the weights come from the research of the free accounts
 //! (`/workspace/scratch/research/cuentas-gratuitas/PROPUESTA.md`): the score
 //! of a provider is
 //! `(quota_remaining / quota_total) * quality * (1.0 if it was asked for
 //! explicitly, 0.8 otherwise)`, the LOCAL provider is ALWAYS the last one
-// ! and it is NEVER skipped.
+//! and it is NEVER skipped.
 //!
-// ! WHAT IS PURE AND WHAT IS NOT
+//! WHAT IS PURE AND WHAT IS NOT
 //! -----------------------------
-// ! This module is PURE: the store (SQLite), the queue, the state machine, the
-// ! rotation and the runner do not call the daemon.  They speak to two traits
+//! This module is PURE: the store (SQLite), the queue, the state machine, the
+//! rotation and the runner do not call the daemon.  They talk to two traits
 //! (`PlanBackend` and `ExecuteBackend`), so the whole thing can be tested
-// ! with a fake provider and NO network.  The real implementation of the two
-// ! traits (the real providers and the real agent loop) lives in
+//! with a fake provider and NO network.  The real implementation of the two
+//! traits (the real providers and the real agent loop) lives in
 //! `assigned_task_daemon.rs`.
 
 use rusqlite::{params, Connection, OptionalExtension};
@@ -62,26 +62,26 @@ use std::time::{SystemTime, UNIX_EPOCH};
 // 1. The contract
 // ============================================================================
 
-// / The states of a task.
+/// The states of a task.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-# [serde(rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
 pub enum TaskState {
-    // / Waiting for the runner.
+    /// Waiting for the runner.
     Queued,
-    // / The runner has it: it is planning or executing.
+    /// The runner has it: it is planning or executing.
     Running,
-    // / It needs a decision from the owner: it stopped with the question.
+    /// It needs a decision from the owner: it stopped with the question.
     NeedsInput,
-    // / Finished with a result.
+    /// Finished with a result.
     Done,
-    // / It could not finish: the error says why.
+    /// It could not finish: the error says why.
     Failed,
-    // / The owner canceled it.
+    /// The owner canceled it.
     Canceled,
 }
 
 impl TaskState {
-    // / The name of the state in the API.
+    /// The name of the state in the API.
     pub fn as_str(&self) -> &'static str {
         match self {
             TaskState::Queued => "queued",
@@ -105,7 +105,7 @@ impl TaskState {
         }
     }
 
-    // / Whether no more work can happen in this state.
+    /// Whether no more work can happen in this state.
     pub fn is_terminal(&self) -> bool {
         matches!(
             self,
@@ -114,16 +114,16 @@ impl TaskState {
     }
 }
 
-// / What a task may spend.
+/// What a task may spend.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TaskBudget {
-    // / Maximum calls to a model for the WHOLE task (the plan counts too).
+    /// Maximum calls to a model for the WHOLE task (the plan counts too).
     pub max_calls: u32,
-    // / Maximum tokens for the whole task.
+    /// Maximum tokens for the whole task.
     pub max_tokens: u64,
-    // / Maximum money for the whole task (the free providers cost 0).
+    /// Maximum money for the whole task (the free providers cost 0).
     pub max_usd: Option<f64>,
-    // / Maximum wall time of the execution, in seconds.
+    /// Maximum wall time of the execution, in seconds.
     pub timeout_s: u64,
 }
 
@@ -138,15 +138,15 @@ impl Default for TaskBudget {
     }
 }
 
-// / Which providers the task may use.
+/// Which providers the task may use.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProviderPolicy {
-    // / The providers the owner asks for (they go first and with the full
+    /// The providers the owner asks for (they go first and with the full
     /// weight).
     pub preferred: Vec<String>,
-    // / Whether the local engine may be used (it is the last resort).
+    /// Whether the local engine may be used (it is the last resort).
     pub allow_local: bool,
-    // / How many providers may be tried before the task fails.
+    /// How many providers may be tried before the task fails.
     pub max_providers: usize,
 }
 
@@ -160,68 +160,68 @@ impl Default for ProviderPolicy {
     }
 }
 
-// / A task, exactly as the contract says.
+/// A task, exactly as the contract says.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TaskSpec {
-    // / The id of the task (the daemon writes one when the owner does not).
+    /// The id of the task (the daemon writes one when the owner does not).
     pub id: String,
-    // / What has to be done.
+    /// What has to be done.
     pub goal: String,
-    // / The context of the goal (the code, the notes, the history...).
+    /// The context of the goal (the code, the notes, the history...).
     pub context: String,
-    // / What the task may NOT do.
+    /// What the task may NOT do.
     pub constraints: Vec<String>,
-    // / How the owner will know that the task is finished.
+    /// How the owner will know that the task is finished.
     pub acceptance_criteria: Vec<String>,
-    // / The files the task works on.
+    /// The files the task works on.
     pub files: Vec<String>,
-    // / What the answer has to look like.
+    /// What the answer has to look like.
     pub output_format: String,
-    // / What the task may spend.
+    /// What the task may spend.
     pub budget: TaskBudget,
-    // / Which providers the task may use.
+    /// Which providers the task may use.
     pub provider_policy: ProviderPolicy,
-    // / When the task was created (epoch seconds).
+    /// When the task was created (epoch seconds).
     pub created_at: i64,
 }
 
-// / One step of the plan.
+/// One step of the plan.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PlanStep {
-    // / What the step does.
+    /// What the step does.
     pub title: String,
-    // / How the step is done.
+    /// How the step is done.
     pub detail: String,
-    // / How the owner knows that the step is done.
+    /// How the owner knows that the step is done.
     pub acceptance: Vec<String>,
 }
 
-// / The plan of a task: written BEFORE the work starts.
+/// The plan of a task: written BEFORE the work starts.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TaskPlan {
-    // / The steps, in order.
+    /// The steps, in order.
     pub steps: Vec<PlanStep>,
-    // / What can go wrong.
+    /// What can go wrong.
     pub risks: Vec<String>,
-    // / What the steps need (other tasks, a device, a credential...).
+    /// What the steps need (other tasks, a device, a credential...).
     pub dependencies: Vec<String>,
-    // / The first thing to do.
+    /// The first thing to do.
     pub next_action: String,
-    // / Which step PROVES that the goal is reached (1-based; 0 = none).
+    /// Which step PROVES that the goal is reached (1-based; 0 = none).
     pub proof_step: usize,
     /// Who wrote the plan: `llm:<provider>` or `heuristic`.
     pub source: String,
-    // / The notes of the planner (why he wrote what he wrote).
+    /// The notes of the planner (why it wrote what it wrote).
     pub notes: String,
 }
 
 impl TaskPlan {
-    // / Whether the plan came from the heuristic and NOT from a model.
+    /// Whether the plan came from the heuristic and NOT from a model.
     pub fn is_heuristic(&self) -> bool {
         self.source.starts_with("heuristic")
     }
 
-    // / The plan as the API serves it.
+    /// The plan as the API serves it.
     pub fn to_json(&self) -> Value {
         json!({
             "source": self.source,
@@ -240,66 +240,66 @@ impl TaskPlan {
     }
 }
 
-// / What the task spent.
+/// What the task spent.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct TaskUsage {
     /// Calls to a model.
     pub calls: u32,
     /// Tokens spent.
     pub tokens: u64,
-    // / Money spent (the free providers cost 0).
+    /// Money spent (the free providers cost 0).
     pub usd: f64,
-    // / The providers that were used, in order.
+    /// The providers that were used, in order.
     pub providers: Vec<String>,
 }
 
-// / What the executor gives back.
+/// What the executor gives back.
 #[derive(Debug, Clone, Default)]
 pub struct ExecutionOutcome {
-    // / The answer of the task.
+    /// The answer of the task.
     pub result: String,
-    // / The files the task produced or changed.
+    /// The files the task produced or changed.
     pub artifacts: Vec<String>,
-    // / Where the trace of the execution is.
+    /// Where the trace of the execution is.
     pub log_path: Option<String>,
-    // / The calls that were made.
+    /// The calls that were made.
     pub calls: u32,
-    // / The tokens that were spent.
+    /// The tokens that were spent.
     pub tokens: u64,
-    // / The question the owner has to answer (the task stops).
+    /// The question the owner has to answer (the task stops).
     pub needs_input: Option<String>,
 }
 
-// / A task as the store keeps it.
+/// A task as the store keeps it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TaskRecord {
-    // /The id of the task.
+    /// The id of the task.
     pub id: String,
-    // / The state of the task.
+    /// The state of the task.
     pub state: TaskState,
-    // / The specification of the task.
+    /// The specification of the task.
     pub spec: TaskSpec,
-    // / The plan (written before the work starts).
+    /// The plan (written before the work starts).
     pub plan: Option<TaskPlan>,
-    // / The answer.
+    /// The answer.
     pub result: Option<String>,
-    // / The files the task produced or changed.
+    /// The files the task produced or changed.
     pub artifacts: Vec<String>,
-    // / Where the trace of the task is.
+    /// Where the trace of the task is.
     pub log_path: Option<String>,
-    // / What the task spent.
+    /// What the task spent.
     pub usage: TaskUsage,
-    // / Why the task failed.
+    /// Why the task failed.
     pub error: Option<String>,
-    // / The question the owner has to answer.
+    /// The question the owner has to answer.
     pub question: Option<String>,
-    // / The provider that ran the task.
+    /// The provider that ran the task.
     pub provider: Option<String>,
-    // / How many times the task was tried.
+    /// How many times the task was tried.
     pub attempts: u32,
-    // / When the task was created (epoch seconds).
+    /// When the task was created (epoch seconds).
     pub created_at: i64,
-    // / When the task was touched (epoch seconds).
+    /// When the task was touched (epoch seconds).
     pub updated_at: i64,
 }
 
@@ -335,27 +335,27 @@ impl TaskRecord {
 // 2. The state machine
 // ============================================================================
 
-// / What happens to a task.
+/// What happens to a task.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TaskEvent {
-    // / The runner took it.
+    /// The runner took it.
     Start,
-    // / The task needs a decision from the owner.
+    /// The task needs a decision from the owner.
     Question(String),
-    // / The owner answered: the task goes back to the queue.
+    /// The owner answered: the task goes back to the queue.
     Answer(String),
-    // /The task finished.
+    /// The task finished.
     Finish,
-    // / The task could not finish.
+    /// The task could not finish.
     Fail(String),
-    // / The owner canceled it.
+    /// The owner canceled it.
     Cancel,
 }
 
-// / The state AFTER an event.
+/// The state AFTER an event.
 ///
-// / The rules are hard: a finished task does not move, a canceled task does
-// / not move and a task that waits for an answer does not run.
+/// The rules are hard: a finished task does not move, a canceled task does
+/// not move and a task that waits for an answer does not run.
 pub fn transition(from: TaskState, event: &TaskEvent) -> Result<TaskState, String> {
     match (from, event) {
         (TaskState::Queued, TaskEvent::Start) => Ok(TaskState::Running),
@@ -376,7 +376,7 @@ pub fn transition(from: TaskState, event: &TaskEvent) -> Result<TaskState, Strin
     }
 }
 
-// / The name of an event (for the errors).
+/// The name of an event (for the errors).
 pub fn event_name(event: &TaskEvent) -> &'static str {
     match event {
         TaskEvent::Start => "start",
@@ -392,13 +392,13 @@ pub fn event_name(event: &TaskEvent) -> &'static str {
 // 3. The store (SQLite with WAL)
 // ============================================================================
 
-// / The durable store of the assigned tasks.
+/// The durable store of the assigned tasks.
 ///
-// / WHY SQLite and NOT an NDJSON file: the queue is claimed and released by
-// / the daemon AND read by the API at the same time, and the answer of a task
-// / is written in several steps (the plan, the state, the result).  An
-// /NDJSON file would need a lock of its own to answer "give me the task with
-// / this id" while the runner writes it. SQLite with WAL is already the
+/// WHY SQLite and NOT an NDJSON file: the queue is claimed and released by
+/// the daemon AND read by the API at the same time, and the answer of a task
+/// is written in several steps (the plan, the state, the result).  An
+/// NDJSON file would need a lock of its own to answer "give me the task with
+/// this id" while the runner writes it.  SQLite with WAL is already the
 /// pattern of `job_queue.rs`.
 pub struct TaskStore {
     path: PathBuf,
@@ -418,7 +418,7 @@ fn now_millis() -> i64 {
         .unwrap_or(0)
 }
 
-// / A short, stable hash (FNV-1a) of a text: the ids of the tasks.
+/// A short, stable hash (FNV-1a) of a text: the ids of the tasks.
 fn short_hash(text: &str) -> String {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for b in text.as_bytes() {
@@ -428,13 +428,13 @@ fn short_hash(text: &str) -> String {
     format!("{:08x}", (h & 0xffff_ffff) as u32)
 }
 
-// / The id of a task that the owner did not name.
+/// The id of a task that the owner did not name.
 pub fn new_task_id(goal: &str) -> String {
     format!("task-{}-{}", now_millis(), short_hash(goal))
 }
 
 impl TaskStore {
-    // / Opens (and creates) the store.
+    /// Opens (and creates) the store.
     pub fn open(path: &Path) -> Result<Self, String> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)
@@ -515,13 +515,13 @@ impl TaskStore {
             .ok_or_else(|| "the task disappeared right after it was inserted".to_string())
     }
 
-    // / The task of an id.
+    /// The task of an id.
     pub fn get(&self, id: &str) -> Result<Option<TaskRecord>, String> {
         let conn = self.conn()?;
         Self::read_by_id(&conn, id)
     }
 
-    // / The tasks of the queue (the newest first).
+    /// The tasks of the queue (the newest first).
     pub fn list(&self, state: Option<&str>, limit: usize) -> Result<Vec<TaskRecord>, String> {
         let conn = self.conn()?;
         let limit = limit.clamp(1, 500) as i64;
@@ -550,7 +550,7 @@ impl TaskStore {
     /// Claims the oldest queued task and moves it to `running`.
     ///
     /// A task whose lease expired (the daemon died) goes back to `queued`:
-    // / nobody is working on it any more.
+    /// nobody is working on it any more.
     pub fn claim_next(&self, lease_s: u64) -> Result<Option<TaskRecord>, String> {
         let conn = self.conn()?;
         let now = now_epoch();
@@ -589,8 +589,8 @@ impl TaskStore {
 
     /// Claims ONE task by its id and moves it to `running`.
     ///
-    // / The queue claims the oldest one; this one claims a task that the
-    // / owner asked for right now.
+    /// The queue claims the oldest one; this one claims a task that the
+    /// owner asked for right now.
     pub fn claim(&self, id: &str, lease_s: u64) -> Result<Option<TaskRecord>, String> {
         let conn = self.conn()?;
         let now = now_epoch();
@@ -609,7 +609,7 @@ impl TaskStore {
         Self::read_by_id(&conn, id)
     }
 
-    // / Adds a text to the context of a task (the answer of the owner).
+    /// Adds a text to the context of a task (the answer of the owner).
     pub fn append_context(&self, id: &str, text: &str) -> Result<(), String> {
         let conn = self.conn()?;
         let Some(mut spec) = Self::read_by_id(&conn, id)?.map(|r| r.spec) else {
@@ -633,7 +633,7 @@ impl TaskStore {
         Ok(())
     }
 
-    // / Moves a task to a new state (the state machine decides whether it may).
+    /// Moves a task to a new state (the state machine decides whether it may).
     pub fn set_state(
         &self,
         id: &str,
@@ -651,7 +651,7 @@ impl TaskStore {
         Self::read_by_id(&conn, id)?.ok_or_else(|| format!("task {} not found", id))
     }
 
-    // / Saves the plan of a task.
+    /// Saves the plan of a task.
     pub fn save_plan(&self, id: &str, plan: &TaskPlan) -> Result<(), String> {
         let conn = self.conn()?;
         let plan_json =
@@ -664,7 +664,7 @@ impl TaskStore {
         Ok(())
     }
 
-    // / Saves the answer of a task (the result, the artifacts and the usage).
+    /// Saves the answer of a task (the result, the artifacts and the usage).
     pub fn save_outcome(
         &self,
         id: &str,
@@ -694,7 +694,7 @@ impl TaskStore {
         Ok(())
     }
 
-    // / Saves the question of a task that waits for the owner.
+    /// Saves the question of a task that waits for the owner.
     pub fn save_question(&self, id: &str, question: &str) -> Result<(), String> {
         let conn = self.conn()?;
         conn.execute(
@@ -705,7 +705,7 @@ impl TaskStore {
         Ok(())
     }
 
-    // / Reads a row as a record.
+    /// Reads a row as a record.
     fn row_to_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<TaskRecord> {
         let id: String = row.get(0)?;
         let spec_json: String = row.get(1)?;
@@ -758,7 +758,7 @@ impl TaskStore {
         })
     }
 
-    // / The task of an id.
+    /// The task of an id.
     fn read_by_id(conn: &Connection, id: &str) -> Result<Option<TaskRecord>, String> {
         conn.query_row(
             "SELECT id, spec_json, state, plan_json, result, artifacts_json, log_path,
@@ -771,7 +771,7 @@ impl TaskStore {
         .map_err(|e| format!("read the task: {}", e))
     }
 
-    // / The task of an idempotency key.
+    /// The task of an idempotency key.
     fn read_by_key(conn: &Connection, key: &str) -> Result<Option<TaskRecord>, String> {
         conn.query_row(
             "SELECT id, spec_json, state, plan_json, result, artifacts_json, log_path,
@@ -789,29 +789,29 @@ impl TaskStore {
 // 4. The rotation of the free providers
 // ============================================================================
 
-// / One provider of the rotation.
+/// One provider of the rotation.
 #[derive(Debug, Clone)]
 pub struct ProviderCandidate {
-    // /The id of the provider in the vault.
+    /// The id of the provider in the vault.
     pub id: String,
-    // / The model it uses.
+    /// The model it uses.
     pub model: String,
-    // / How good it is for the work (1.0 is the best of the free ones).
+    /// How good it is for the work (1.0 is the best of the free ones).
     pub quality: f64,
-    // / How many calls a day the plan gives it.
+    /// How many calls a day the plan gives it.
     pub quota_total: f64,
-    // / How many of those calls are left (0.0..=quota_total).
+    /// How many of those calls are left (0.0..=quota_total).
     pub quota_remaining: f64,
-    // / It is the local engine (the last resort, never skipped).
+    /// Whether it is the local engine (the last resort, never skipped).
     pub local: bool,
-    // / Whether it can be used right now.
+    /// Whether it can be used right now.
     pub available: bool,
-    // / Why it cannot be used (when it cannot).
+    /// Why it cannot be used (when it cannot).
     pub reason: Option<String>,
 }
 
 impl ProviderCandidate {
-    // / The score of the candidate.
+    /// The score of the candidate.
     ///
     /// `(quota_remaining / quota_total) * quality * (1.0 if it was asked for
     /// explicitly, 0.8 otherwise)`, exactly as the research of the free
@@ -828,18 +828,18 @@ impl ProviderCandidate {
     }
 }
 
-// / The rotation of the free providers.
+/// The rotation of the free providers.
 ///
-// / The order and the weights come from the research of the free accounts
+/// The order and the weights come from the research of the free accounts
 /// (`/workspace/scratch/research/cuentas-gratuitas/PROPUESTA.md`): the
-// / rotation is NOT a round robin, it weighs the quota that is left.
+/// rotation is NOT a round robin, it weighs the quota that is left.
 pub struct ProviderRotation {
     candidates: Vec<ProviderCandidate>,
 }
 
-// / The free providers of the plan, in the order of the research.
+/// The free providers of the plan, in the order of the research.
 ///
-// / The weight is the quota of the loop per day (the research, the table of the
+/// The weight is the quota of the loop per day (the research, the table of the
 /// `RESUMEN.md`) and the quality is the factor of the `PROPUESTA.md`.
 pub const FREE_PROVIDERS: &[(&str, f64, f64)] = &[
     // (id, quality, quota of the loop per day)
@@ -853,7 +853,7 @@ pub const FREE_PROVIDERS: &[(&str, f64, f64)] = &[
     ("local-seere", 0.4, 1.0),
 ];
 
-// / The weight and the quality of a free provider of the plan.
+/// The weight and the quality of a free provider of the plan.
 pub fn free_provider_spec(id: &str) -> Option<(f64, f64)> {
     FREE_PROVIDERS
         .iter()
@@ -862,18 +862,18 @@ pub fn free_provider_spec(id: &str) -> Option<(f64, f64)> {
 }
 
 impl ProviderRotation {
-    // / Builds the rotation with the candidates.
+    /// Builds the rotation with the candidates.
     pub fn new(candidates: Vec<ProviderCandidate>) -> Self {
         ProviderRotation { candidates }
     }
 
-    // / The candidates of the rotation.
+    /// The candidates of the rotation.
     pub fn candidates(&self) -> &[ProviderCandidate] {
         &self.candidates
     }
 
-    // / The order of the rotation: the best score first and the LOCAL engine
-    // / ALWAYS the last one.
+    /// The order of the rotation: the best score first and the LOCAL engine
+    /// ALWAYS the last one.
     pub fn order(&self, policy: &ProviderPolicy) -> Vec<ProviderCandidate> {
         let mut out: Vec<ProviderCandidate> = self
             .candidates
@@ -899,9 +899,9 @@ impl ProviderRotation {
         out
     }
 
-    // / The next provider of the rotation that may be used.
+    /// The next provider of the rotation that may be used.
     ///
-    // / A provider that is not available (out of quota, paused) or that
+    /// A provider that is not available (out of quota, paused) or that
     /// already failed is SKIPPED.
     pub fn next(&self, policy: &ProviderPolicy, tried: &[String]) -> Option<ProviderCandidate> {
         for c in self.order(policy) {
@@ -921,16 +921,16 @@ impl ProviderRotation {
 // 5. The planner
 // ============================================================================
 
-// / The backend that asks a model for the plan.
+/// The backend that asks a model for the plan.
 ///
-// / The daemon implements it with a free provider; the tests implement it with
-// / a fake one (no network).
+/// The daemon implements it with a free provider; the tests implement it with
+/// a fake one (no network).
 pub trait PlanBackend {
-    // / Asks the provider for the plan and returns ITS answer (raw text).
+    /// Asks the provider for the plan and returns ITS answer (raw text).
     fn ask(&mut self, provider: &str, prompt: &str) -> Result<String, String>;
 }
 
-// / The prompt of the planner: it asks for a STRUCTURED plan.
+/// The prompt of the planner: it asks for a STRUCTURED plan.
 pub fn planner_prompt(spec: &TaskSpec) -> String {
     let mut p = String::new();
     p.push_str("You are the PLANNER of MegaDaemon. Write the plan of the task below.\n");
@@ -965,10 +965,10 @@ pub fn planner_prompt(spec: &TaskSpec) -> String {
     p
 }
 
-// / Reads the JSON of a plan out of the answer of a model.
+/// Reads the JSON of a plan out of the answer of a model.
 ///
-// / The models wrap the JSON in prose or in a markdown fence, so the parser
-// / takes the FIRST object it finds.
+/// The models wrap the JSON in prose or in a markdown fence, so the parser
+/// takes the FIRST object it finds.
 pub fn parse_plan_json(text: &str) -> Option<TaskPlan> {
     let start = text.find('{')?;
     let end = text.rfind('}')?;
@@ -1056,7 +1056,7 @@ pub fn parse_plan_json(text: &str) -> Option<TaskPlan> {
     })
 }
 
-// / A list of texts of the JSON (it accepts a list or a text).
+/// A list of texts of the JSON (it accepts a list or a text).
 fn string_list(v: &Value, keys: &[&str]) -> Vec<String> {
     for k in keys {
         match v.get(*k) {
@@ -1082,10 +1082,10 @@ fn string_list(v: &Value, keys: &[&str]) -> Vec<String> {
     Vec::new()
 }
 
-// / The HEURISTIC plan: the plan of the daemon when no model answered.
+/// The HEURISTIC plan: the plan of the daemon when no model answered.
 ///
 /// It says so: the source is `heuristic` and the notes say why.  The daemon
-// / NEVER says that a model planned something when it didn't.
+/// NEVER says that a model planned something when it did not.
 pub fn heuristic_plan(spec: &TaskSpec, reason: &str) -> TaskPlan {
     let mut steps = Vec::new();
     steps.push(PlanStep {
@@ -1147,9 +1147,9 @@ pub fn heuristic_plan(spec: &TaskSpec, reason: &str) -> TaskPlan {
     }
 }
 
-// / The planner: it asks a provider and falls back to the heuristic.
+/// The planner: it asks a provider and falls back to the heuristic.
 ///
-// / The fallback is HONEST: the plan says that it is heuristic and why.
+/// The fallback is HONEST: the plan says that it is heuristic and why.
 pub fn plan_with_provider(
     spec: &TaskSpec,
     provider: &str,
@@ -1182,12 +1182,12 @@ pub fn plan_with_provider(
 // 6. The runner
 // ============================================================================
 
-// / The backend that runs the task with the agent loop of the daemon.
+/// The backend that runs the task with the agent loop of the daemon.
 ///
 /// The daemon implements it with `agent_coding` (the multi-turn loop with the
-// /realtools); the tests implement it with a fake one (no network).
+/// real tools); the tests implement it with a fake one (no network).
 pub trait ExecuteBackend {
-    // / Runs the task with the provider and gives the outcome back.
+    /// Runs the task with the provider and gives the outcome back.
     fn execute(
         &mut self,
         spec: &TaskSpec,
@@ -1196,8 +1196,8 @@ pub trait ExecuteBackend {
     ) -> Result<ExecutionOutcome, String>;
 }
 
-// / The goal that the agent loop receives: the goal, the context, the plan and
-// / the acceptance criteria.
+/// The goal that the agent loop receives: the goal, the context, the plan and
+/// the acceptance criteria.
 pub fn execution_prompt(spec: &TaskSpec, plan: &TaskPlan) -> String {
     let mut g = String::new();
     g.push_str(&format!("GOAL\n{}\n\n", spec.goal));
@@ -1264,21 +1264,21 @@ pub fn budget_reason(usage: &TaskUsage, budget: &TaskBudget) -> Option<String> {
     None
 }
 
-// / The runner: he plans the task, executes it and answers.
+/// The runner: it plans the task, executes it and answers.
 ///
-// / The runner is the ONLY piece that writes the state of a task: every move
-// / goes through the state machine, so an illegal move is an error and not a
+/// The runner is the ONLY piece that writes the state of a task: every move
+/// goes through the state machine, so an illegal move is an error and not a
 /// silent change.
 pub struct TaskRunner<'a, P, E> {
-    // / The store of the tasks.
+    /// The store of the tasks.
     pub store: &'a TaskStore,
-    // / The candidates of the rotation (the free providers).
+    /// The candidates of the rotation (the free providers).
     pub candidates: Vec<ProviderCandidate>,
-    // / The planner (it asks a provider for the plan).
+    /// The planner (it asks a provider for the plan).
     pub planner: P,
-    // / The executor (it runs the agent loop).
+    /// The executor (it runs the agent loop).
     pub executor: E,
-    // / Where the traces of the tasks are written.
+    /// Where the traces of the tasks are written.
     pub log_dir: PathBuf,
 }
 
@@ -1287,7 +1287,7 @@ where
     P: PlanBackend,
     E: ExecuteBackend,
 {
-    // / Runs the next queued task (and gives the record back).
+    /// Runs the next queued task (and gives the record back).
     pub fn run_next(&mut self, lease_s: u64) -> Result<Option<TaskRecord>, String> {
         let Some(record) = self.store.claim_next(lease_s)? else {
             return Ok(None);
@@ -1295,7 +1295,7 @@ where
         Ok(Some(self.run(record)?))
     }
 
-    // / Runs a task that the runner already claimed.
+    /// Runs a task that the runner already claimed.
     pub fn run(&mut self, record: TaskRecord) -> Result<TaskRecord, String> {
         let spec = record.spec.clone();
         let policy = spec.provider_policy.clone();
@@ -1401,7 +1401,7 @@ where
             .set_state(&record.id, TaskState::Failed, Some(&reason))
     }
 
-    // / Writes the trace of a task and gives the path back.
+    /// Writes the trace of a task and gives the path back.
     fn write_log(&self, id: &str, lines: &[String]) -> Option<String> {
         if self.log_dir.as_os_str().is_empty() {
             return None;
@@ -1422,7 +1422,7 @@ where
 // 7. The JSON of the contract
 // ============================================================================
 
-// / Reads the specification of a task out of the body of the request.
+/// Reads the specification of a task out of the body of the request.
 ///
 /// The body follows the contract: `{ id, goal, context, constraints,
 /// acceptance_criteria[], files[], output_format, budget, provider_policy,
@@ -1512,11 +1512,11 @@ pub fn parse_spec(body: &Value) -> Result<TaskSpec, String> {
 // 8. The tests (no network: the providers are fakes)
 // ============================================================================
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    // / A planner that answers with a fixed text (or that fails).
+    /// A planner that answers with a fixed text (or that fails).
     struct FakePlanBackend {
         answer: String,
         fail: bool,
@@ -1551,7 +1551,7 @@ mod tests {
         }
     }
 
-    // / An executor that answers with a fixed result (or that fails for some
+    /// An executor that answers with a fixed result (or that fails for some
     /// providers).
     struct FakeExecutor {
         result: String,
@@ -1641,7 +1641,7 @@ mod tests {
         (store, dir)
     }
 
-    # [test]
+    #[test]
     fn the_store_keeps_the_task_and_reads_it_back() {
         let (store, dir) = temp_store("store");
         let mut s = spec("make the build green");
@@ -1658,7 +1658,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn the_same_idempotency_key_returns_the_same_task() {
         let (store, dir) = temp_store("idempotent");
         let first = store
@@ -1673,7 +1673,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn the_state_machine_moves_the_task() {
         assert_eq!(
             transition(TaskState::Queued, &TaskEvent::Start).expect("it moves"),
@@ -1706,7 +1706,7 @@ mod tests {
         assert!(transition(TaskState::NeedsInput, &TaskEvent::Finish).is_err());
     }
 
-    # [test]
+    #[test]
     fn the_queue_claims_the_oldest_task() {
         let (store, dir) = temp_store("queue");
         let mut a = spec("a");
@@ -1730,7 +1730,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn the_rotation_puts_the_local_provider_last() {
         let rotation = ProviderRotation::new(vec![
             candidate("local-seere", 100.0, true),
@@ -1745,7 +1745,7 @@ mod tests {
         assert_eq!(order[order.len() - 1].id, "local-seere");
     }
 
-    # [test]
+    #[test]
     fn the_rotation_skips_a_provider_without_quota() {
         let rotation = ProviderRotation::new(vec![
             candidate("google-ai-studio", 1.0, false),
@@ -1762,7 +1762,7 @@ mod tests {
             .is_none());
     }
 
-    # [test]
+    #[test]
     fn the_plan_of_a_fake_provider_is_structured() {
         let answer = r#"Here is the plan:
 {"steps":[{"title":"Read the code","detail":"the file of the task","acceptance":["the file is read"]},
@@ -1781,7 +1781,7 @@ mod tests {
         assert_eq!(plan.risks, vec!["the change breaks the api"]);
     }
 
-    # [test]
+    #[test]
     fn the_heuristic_plan_says_that_it_is_heuristic() {
         let mut backend = FakePlanBackend::failing();
         let plan = plan_with_provider(&spec("do it"), "groq-free", &mut backend);
@@ -1793,7 +1793,7 @@ mod tests {
         assert_eq!(plan.proof_step, plan.steps.len());
     }
 
-    # [test]
+    #[test]
     fn a_fake_provider_takes_a_task_from_queued_to_done() {
         let (store, dir) = temp_store("done");
         let mut s = spec("make the build green");
@@ -1828,7 +1828,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn a_failing_provider_fails_the_task_and_the_next_one_is_tried() {
         let (store, dir) = temp_store("failing");
         let mut s = spec("make the build green");
@@ -1859,7 +1859,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn a_task_without_a_working_provider_fails_with_the_reason() {
         let (store, dir) = temp_store("nofail");
         let mut s = spec("make the build green");
@@ -1888,7 +1888,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn a_task_that_needs_a_decision_stops_in_needs_input() {
         let (store, dir) = temp_store("needsinput");
         let mut s = spec("make the build green");
@@ -1915,7 +1915,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn the_budget_stops_the_task() {
         let (store, dir) = temp_store("budget");
         let mut s = spec("make the build green");
@@ -1945,7 +1945,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn the_spec_is_read_out_of_the_body() {
         let body = json!({
             "goal": "do it",

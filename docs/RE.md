@@ -7,7 +7,7 @@
 
 ---
 
-# # Index of this file
+## Index of this file
 
 1. [What the campaign is](#1-what-the-campaign-is)
 2. [The corpus](#2-the-corpus)
@@ -21,7 +21,7 @@
 
 ---
 
-# # 1. What the campaign is
+## 1. What the campaign is
 
 A work campaign of **8 rounds** to analyze third-party repositories and
 bring their best ideas into MegaDaemon. Its scope changed twice, and the
@@ -37,7 +37,7 @@ The memory topic `megadaemon-campana-re-dossiers` records the whole
 history, including the per-round counts (42 repositories per round in rounds
 5, 6 and 7) and the top ideas of each.
 
-# #2.The corpus
+## 2. The corpus
 
 | Item | Value | Evidence |
 |---|---|---|
@@ -54,7 +54,7 @@ history, including the per-round counts (42 repositories per round in rounds
 | The IP gate limits | `campaign/GATE-PI-LIMITES.md` | `ls` |
 | The synthesis | `campaign/SYNTHESIS.md`, `campaign/ideas.json` | `ls` |
 
-# ## 2.1 How the data was obtained
+### 2.1 How the data was obtained
 
 From the memory topic: the GitHub API with the environment's
 `GITHUB_TOKEN` — `/repos/<owner>/<repo>` for the metadata,
@@ -68,7 +68,7 @@ the "where is it" citations verifiable instead of invented: the biggest
 files are downloaded and the real function and type names are extracted with
 a regex.
 
-# # 3. The dossier format
+## 3. The dossier format
 
 The mandatory section template (exact titles, so the index can be generated
 automatically), from the memory topic:
@@ -97,12 +97,12 @@ A real header (`artifacts/re/campaign/dossiers/177911-juling__Juling-Router.md`)
 - Size: 1571 files (árbol HEAD; 506 en src/, 459 en src-tauri/, 210 en docs/)
 ```
 
-# # 4. The licensing rule
+## 4. The licensing rule
 
 **Document yes, copy no.** The rule and its limits are written in
 `artifacts/re/campaign/GATE-PI-LIMITES.md` (2026-12-04).
 
-# ## 4.1 What the gate protects
+### 4.1 What the gate protects
 
 That the text of a third party (source code) never ends up inside the
 campaign's `.md` files, nor inside the daemon's repository, nor pasted into
@@ -110,7 +110,7 @@ a message or a transcript. The reason is concrete: the MegaDaemon repository
 is public and redistributed; pasting foreign code changes the license of the
 whole set and cannot be undone with a commit.
 
-# ## 4.2 What it does **not** protect
+### 4.2 What it does **not** protect
 
 Reading the upstream (the prior phase of everything), measuring it (lines,
 file counts, dependencies, benchmarks, tree structure, the license header),
@@ -119,7 +119,7 @@ type and constant names, writing one's own Rust implementation, and porting
 files when the license allows it, with the attribution in the daemon's
 license notice (`docs/ACP_VENDOR_LICENSE.md`).
 
-# ## 4.3 The one-line test
+### 4.3 The one-line test
 
 > If the text could be pasted verbatim into the `.md` and executed, it is
 > code and it does not go in. If you have to understand it to read it, it is
@@ -133,7 +133,7 @@ license notice (`docs/ACP_VENDOR_LICENSE.md`).
 | Daemon code (`rust-core/src/`, `crates/`) | your own code; porting with a permissive license plus attribution; reimplementing the idea of a repository without a license | pasting third-party code without a clear license; linking strong copyleft without saying so in the daemon's license |
 | Report to the owner and messages between sessions | the same as level 1, plus measured numbers | transcriptions of code, screenshots of code, diffs with foreign code |
 
-# ## 4.5 The licenses of the corpus
+### 4.5 The licenses of the corpus
 
 `artifacts/re/campaign/PERMISOS-COPY-PASTA.md` resolves the **63** licenses
 that the GitHub API returned as unknown / NOASSERTION / null. The document
@@ -178,7 +178,7 @@ positives:
 3. **A license only declared in the README** is declared but unverified; it
    is annotated as such.
 
-# #5.The port directive
+## 5. The port directive
 
 Since 2026-12-04 each dossier ends with a **`Puerto directo`** block, one
 line per top idea, in this exact shape:
@@ -205,7 +205,7 @@ The gate of intellectual property still applies **to the documents**: in the
 `.md` only paths, symbols and the idea; **zero code fences**. The copy goes
 from the upstream into `rust-core`, never into the document.
 
-# #6.The applied ports
+## 6. The applied ports
 
 `artifacts/re/campaign/PUERTOS-APLICADOS.md` is the registry: "a port
 enters here when (1) the code is in `rust-core/src/` (or `crates/`), (2) it
@@ -242,7 +242,7 @@ The procedure for a port, from the memory topic:
 5. a test that **fails before and passes after** — proven by mutating a copy
    and watching the test fall.
 
-# #7.The IP gate
+## 7. The IP gate
 
 `crates/gates/src/propietario.rs` implements the gate in the repository: it
 distinguishes the **open-source code that may be reused** from the code that
@@ -259,7 +259,7 @@ Two related decisions in the git log:
   outside `rust-core/src/` so that they are not compiled by anybody
   (commits `9778e58d`, `998b93b8`).
 
-# #8. The Go regeneration
+## 8. The Go regeneration
 
 A separate, larger piece of reverse engineering: turning the Antigravity
 language server binary into navigable Go. The contract and the measured
@@ -292,7 +292,7 @@ folder is private, so a public API key returns **0 files** — that is not
 the same as "they are not there"; it has to be listed with the authorized
 credential (memory topic).
 
-# #9. What is missing
+## 9. What is missing
 
 | Gap | Detail |
 |---|---|

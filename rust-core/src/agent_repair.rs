@@ -1,59 +1,59 @@
 //! `agent-repair` — the AGENTIC layer of the self-repair.
 //!
-// ! WHAT THIS IS
+//! WHAT THIS IS
 //! ------------
 //! The deterministic engine (`self_repair`) knows how to FIX the symptoms it
-// ! knows. Three things were missing and this module adds them:
+//! knows. Three things were missing and this module adds them:
 //!
-// !   1. **It never checked whether the fix WORKED.** The engine restored and
-// !      forgot, so a symptom that survived the restore was invisible.
-// !   2. **It had no memory.** The same failure was paid for again, cycle
-// !      after cycle, with the same result.
-// !   3. **It could not answer a symptom it had never seen.** The fleet knew
-// !      how to fix eleven symptoms and nothing else.
+//!   1. **It never checked whether the fix WORKED.**  The engine restored and
+//!      forgot, so a symptom that survived the restore was invisible.
+//!   2. **It had no memory.**  The same failure was paid for again, cycle
+//!      after cycle, with the same result.
+//!   3. **It could not answer a symptom it had never seen.**  The fleet knew
+//!      how to fix eleven symptoms and nothing else.
 //!
-// ! WHAT IT DOES (in this order, every cycle)
+//! WHAT IT DOES (in this order, every cycle)
 //! -----------------------------------------
-// !   1. DETECT: run the diagnostics of the engine and turn every symptom that
-// !      is present into an INCIDENT with a stable FINGERPRINT (the symptom
-// !      plus the SHAPE of its detail: the numbers change, the shape does not).
+//!   1. DETECT: run the diagnostics of the engine and turn every symptom that
+//!      is present into an INCIDENT with a stable FINGERPRINT (the symptom
+//!      plus the SHAPE of its detail: the numbers change, the shape does not).
 //!   2. REMEMBER: keep a ledger on disk: fingerprint -> how many times, when
-// !      it was first seen, the remedy that worked, the patch that was
+//!      it was first seen, the remedy that worked, the patch that was
 //!      proposed.
-// !   3. REPAIR: if the ledger knows a remedy that worked for this
-// !      fingerprint, apply it again (that is the learning: the second time
-// !      is fast and does not need the model).
-// !   4. ESCALATE (the agentic part): if the symptom SURVIVES the known
-// !      remedies, the daemon asks the MODEL (the local engine first, then the
-// !      cloud) for a repair with a JSON schema, and the answer is checked
-// !      against a CLOSED list of actions before anything is touched.
-// !   5. VERIFY: the diagnostics run again.  If the symptom is gone the remedy
-// !      is remembered as THE remedy of that fingerprint; if it is still there
-// !      the action is rolled back (when it can be) and the incident goes to
-// !      the backlog.
-// !   6. PATCH ITSELF: if no action can fix it, the model may propose
-// !      to CODE patch.  The daemon NEVER applies it to the running binary: it
-// !      writes the proposal WITH THE EVIDENCE to the state dir, so the lane
-// !      that owns the repo can validate it with the gates and open a PR.  The
-// !      The only way to change the running code is still the release pipeline.
+//!   3. REPAIR: if the ledger knows a remedy that worked for this
+//!      fingerprint, apply it again (that is the learning: the second time
+//!      is fast and does not need the model).
+//!   4. ESCALATE (the agentic part): if the symptom SURVIVES the known
+//!      remedies, the daemon asks the MODEL (the local engine first, then the
+//!      cloud) for a repair with a JSON schema, and the answer is checked
+//!      against a CLOSED list of actions before anything is touched.
+//!   5. VERIFY: the diagnostics run again.  If the symptom is gone the remedy
+//!      is remembered as THE remedy of that fingerprint; if it is still there
+//!      the action is rolled back (when it can be) and the incident goes to
+//!      the backlog.
+//!   6. PATCH ITSELF: if no allowed action can fix it, the model may propose
+//!      a CODE patch.  The daemon NEVER applies it to the running binary: it
+//!      writes the proposal WITH THE EVIDENCE to the state dir, so the lane
+//!      that owns the repo can validate it with the gates and open a PR.  The
+//!      only way to change the running code is still the release pipeline.
 //!
-// ! THE RULES (they are the point)
+//! THE RULES (they are the point)
 //! -------------------------------
-// !   * The list of actions is CLOSED: the model can only ask for actions that
-// !     already exists in the codebase.
-// !   * Every action is REVERSIBLE, is applied ONE at a time and is verified
-// !     right after: if it does not fix the symptom it is undone.
-// !   * The control plane (daemon, tunnel, keeper) is never disabled.
-// !   * A budget per hour and a cooldown per fingerprint: NO loops.
-// !   * The ledger is the memory: what worked is reused, what did not is not
-// !     tried again.
+//!   * The list of actions is CLOSED: the model can only ask for actions that
+//!     already exist in the codebase.
+//!   * Every action is REVERSIBLE, is applied ONE at a time and is verified
+//!     right after: if it does not fix the symptom it is undone.
+//!   * The control plane (daemon, tunnel, keeper) is never disabled.
+//!   * A budget per hour and a cooldown per fingerprint: NO loops.
+//!   * The ledger is the memory: what worked is reused, what did not is not
+//!     tried again.
 
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-// / The actions the model may ask for.  CLOSED on purpose: the model can only
-// /ask for things that already exist in the codebase.
+/// The actions the model may ask for.  CLOSED on purpose: the model can only
+/// ask for things that already exist in the codebase.
 pub const ACCIONES: [&str; 6] = [
     "reiniciar_daemon",
     "arrancar_tunel",
@@ -63,15 +63,15 @@ pub const ACCIONES: [&str; 6] = [
     "ajustar_knob",
 ];
 
-// / The knobs the model may change.  CLOSED on purpose: these are the ones
-// / that decides whether the daemon talks to the outside.
+/// The knobs the model may change.  CLOSED on purpose: these are the ones
+/// that decide whether the daemon talks to the outside.
 pub const KNOBS: [&str; 3] = [
     "tunel.publicar_url",
     "auto_update.intervalo_min",
     "autorreparacion.ciclo_min",
 ];
 
-// / The system prompt of the agent.  It says what it may NOT do.
+/// The system prompt of the agent.  It says what it may NOT do.
 const PROMPT_SISTEMA: &str = "You are the repair agent of MegaDaemon, a daemon that runs on an \
 Android phone. A symptom survived every known remedy. Answer ONLY with the JSON of the schema \
 given to you. The allowed actions are ONLY: reiniciar_daemon, arrancar_tunel, limpiar_urls, \
@@ -80,39 +80,39 @@ tunel.publicar_url, auto_update.intervalo_min, autorreparacion.ciclo_min. \
 Never disable the daemon, the tunnel or the keeper. If no allowed action can fix the symptom, \
 return an empty list of actions and put your code patch in the parche field.";
 
-// / A failure with a stable fingerprint.
+/// A failure with a stable fingerprint.
 #[derive(Debug, Clone)]
 pub struct Incidente {
-    // / The symptom (the stable name of the engine).
+    /// The symptom (the stable name of the engine).
     pub sintoma: String,
-    // / The detail (the numbers change every cycle).
+    /// The detail (the numbers change every cycle).
     pub detalle: String,
-    // / Whether the daemon may act on it.
+    /// Whether the daemon may act on it.
     pub accionable: bool,
-    // / The fingerprint: the symptom plus the SHAPE of its detail.
+    /// The fingerprint: the symptom plus the SHAPE of its detail.
     pub firma: String,
 }
 
-// / One entry of the ledger.
+/// One entry of the ledger.
 #[derive(Debug, Clone, Default)]
 pub struct Entrada {
-    // / How many times the symptom was seen.
+    /// How many times the symptom was seen.
     pub veces: u32,
-    // / When it was seen for the first time.
+    /// When it was seen for the first time.
     pub primera: i64,
-    // / When it was seen for the last time.
+    /// When it was seen for the last time.
     pub ultima: i64,
-    // / When an action was last tried.
+    /// When an action was last tried.
     pub ultimo_intento: i64,
-    // / The detail of the last sighting.
+    /// The detail of the last sighting.
     pub detalle: String,
-    // / The remedy that worked (empty if none worked yet).
+    /// The remedy that worked (empty if none worked yet).
     pub remedio: String,
-    // / How many actions were tried.
+    /// How many actions were tried.
     pub intentos: u32,
-    // / How many times the symptom was solved.
+    /// How many times the symptom was solved.
     pub resueltos: u32,
-    // / The code patch that was proposed for this symptom.
+    /// The code patch that was proposed for this symptom.
     pub parche: String,
 }
 
@@ -161,14 +161,14 @@ impl Entrada {
     }
 }
 
-// / The ledger: the memory of the daemon.
+/// The ledger: the memory of the daemon.
 #[derive(Debug, Clone, Default)]
 pub struct Libro {
-    // / The incidents, by fingerprint.
+    /// The incidents, by fingerprint.
     pub entradas: BTreeMap<String, Entrada>,
-    // / The actions of the current hour (the budget).
+    /// The actions of the current hour (the budget).
     pub acciones_hora: u32,
-    // / The hour of the budget window.
+    /// The hour of the budget window.
     pub ventana_hora: i64,
 }
 
@@ -198,7 +198,7 @@ impl Libro {
     }
 }
 
-// / Unix seconds now.
+/// Unix seconds now.
 fn ahora() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -206,7 +206,7 @@ fn ahora() -> i64 {
         .unwrap_or(0)
 }
 
-// / The directory of the state (the knob wins, the environment is the usual).
+/// The directory of the state (the knob wins, the environment is the usual).
 fn dir_estado() -> Option<PathBuf> {
     let por_knob = crate::effective_config::string_de("autorreparacion.agente_directorio", "");
     if !por_knob.trim().is_empty() {
@@ -218,17 +218,17 @@ fn dir_estado() -> Option<PathBuf> {
         .filter(|p| !p.as_os_str().is_empty())
 }
 
-// / The directory of this module (the ledger, the bundles and the patches).
+/// The directory of this module (the ledger, the bundles and the patches).
 fn dir_trabajo() -> Option<PathBuf> {
     dir_estado().map(|p| p.join("agent").join("repair"))
 }
 
-// / The file of the ledger.
+/// The file of the ledger.
 fn ruta_libro() -> Option<PathBuf> {
     dir_trabajo().map(|p| p.join("ledger.json"))
 }
 
-// / Reads the ledger.  A corrupt file is not an error: it starts from zero.
+/// Reads the ledger.  A corrupt file is not an error: it starts from zero.
 fn leer_libro() -> Libro {
     let Some(ruta) = ruta_libro() else {
         return Libro::default();
@@ -242,7 +242,7 @@ fn leer_libro() -> Libro {
     }
 }
 
-// / Writes the ledger (atomic: nobody reads a half written JSON).
+/// Writes the ledger (atomic: nobody reads a half written JSON).
 fn escribir_libro(l: &Libro) -> Result<(), String> {
     let Some(ruta) = ruta_libro() else {
         return Err("there is no state directory".to_string());
@@ -256,7 +256,7 @@ fn escribir_libro(l: &Libro) -> Result<(), String> {
 }
 
 /// The shape of a detail: the numbers become `#` (they change every cycle,
-// / the shape does not).
+/// the shape does not).
 fn normaliza(s: &str) -> String {
     let mut out = String::new();
     let mut en_numero = false;
@@ -274,7 +274,7 @@ fn normaliza(s: &str) -> String {
     out
 }
 
-// / A short, stable hash (FNV-1a): the fingerprint of the failure.
+/// A short, stable hash (FNV-1a): the fingerprint of the failure.
 fn hash8(s: &str) -> String {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for b in s.as_bytes() {
@@ -285,7 +285,7 @@ fn hash8(s: &str) -> String {
     hex[..8].to_string()
 }
 
-// / Turns the diagnoses into incidents (one per symptom that is present).
+/// Turns the diagnostics into incidents (one per symptom that is present).
 pub fn incidentes(diag: &[crate::self_repair::Diagnostico]) -> Vec<Incidente> {
     let mut v = Vec::new();
     for d in diag {
@@ -304,7 +304,7 @@ pub fn incidentes(diag: &[crate::self_repair::Diagnostico]) -> Vec<Incidente> {
     v
 }
 
-// / The JSON schema of the plan of the agent.
+/// The JSON schema of the plan of the agent.
 fn esquema_plan() -> String {
     json!({
         "type": "object",
@@ -338,7 +338,7 @@ fn esquema_plan() -> String {
     .to_string()
 }
 
-// / Finds the JSON object in a text (the answer of a model is not always only
+/// Finds the JSON object in a text (the answer of a model is not always only
 /// JSON).
 fn valor_json(texto: &str) -> Option<Value> {
     let t = texto.trim();
@@ -360,11 +360,11 @@ fn valor_json(texto: &str) -> Option<Value> {
     }
 }
 
-// / Asks the model.  The local engine first (the phone has it: SEERE over
-// / llama.cpp), then the cloud providers.
+/// Asks the model.  The local engine first (the phone has it: SEERE over
+/// llama.cpp), then the cloud providers.
 fn preguntar(prompt: &str, esquema: &str) -> Option<String> {
     // The scheduler decides whether the local engine may be used (battery,
-    // memory, pressure): the repair never wakes up a model that must not run.
+    // memory, pressure): the repair never wakes a model that must not run.
     let decision = crate::llm_scheduler::decidir(&crate::llm_scheduler::medir());
     if decision.permitido {
         let mensajes = vec![
@@ -407,7 +407,7 @@ fn preguntar(prompt: &str, esquema: &str) -> Option<String> {
     }
 }
 
-// / The bundle of evidence that the agent reads.
+/// The bundle of evidence that the agent reads.
 fn bundle(inc: &Incidente, diag: &[crate::self_repair::Diagnostico]) -> Value {
     json!({
         "sintoma": inc.sintoma,
@@ -426,7 +426,7 @@ fn bundle(inc: &Incidente, diag: &[crate::self_repair::Diagnostico]) -> Value {
     })
 }
 
-// / The prompt that the agent reads: the symptom, the evidence and the rule.
+/// The prompt that the agent reads: the symptom, the evidence and the rule.
 fn bundle_para_prompt(inc: &Incidente, bundle: &Value) -> String {
     format!(
         "Symptom: {}\nDetail: {}\nDiagnostics: {}\nMemory: {}\nThe allowed actions are ONLY: {}. \
@@ -447,7 +447,7 @@ field.",
     )
 }
 
-// /Applies ONE action.  The list is closed: anything else is refused.
+/// Applies ONE action.  The list is closed: anything else is refused.
 fn aplicar(
     nombre: &str,
     args: &Value,
@@ -465,8 +465,8 @@ fn aplicar(
     }
 }
 
-// / Changes ONE knob of the closed list.  The value is checked against the
-// / type of the knob and the configuration itself is validated first.
+/// Changes ONE knob of the closed list.  The value is checked against the
+/// type of the knob and the configuration itself is validated first.
 fn ajustar_knob(args: &Value) -> Vec<String> {
     let knob = args
         .get("knob")
@@ -505,9 +505,9 @@ fn ajustar_knob(args: &Value) -> Vec<String> {
     }
 }
 
-// / Writes the proposal of a code patch (with the evidence).  running
-// / binary is NEVER touched: the lane that owns the repo validates it with the
-// /gates and opens the PR.
+/// Writes the proposal of a code patch (with the evidence).  The running
+/// binary is NEVER touched: the lane that owns the repo validates it with the
+/// gates and opens the PR.
 fn guardar_parche(firma: &str, parche: &Value, bundle: &Value) -> Result<String, String> {
     let Some(dir) = dir_trabajo() else {
         return Err("there is no state directory".to_string());
@@ -529,7 +529,7 @@ fn guardar_parche(firma: &str, parche: &Value, bundle: &Value) -> Result<String,
     Ok(ruta.display().to_string())
 }
 
-// / One cycle of the agentic self-repair.
+/// One cycle of the agentic self-repair.
 pub fn ciclo() -> Value {
     let cfg = crate::self_repair::Config::del_entorno();
     let sis = crate::self_repair::SistemaReal;
@@ -695,7 +695,7 @@ pub fn ciclo() -> Value {
             continue;
         }
 
-        // ONE action at a time, and only the ones on the closed list.
+        // ONE action at a time, and only the ones of the closed list.
         let mut elegida: Option<(String, Value)> = None;
         for a in &acciones {
             let nombre = a
@@ -781,7 +781,7 @@ pub fn ciclo() -> Value {
     informe
 }
 
-// / The thread of the agentic self-repair.
+/// The thread of the agentic self-repair.
 pub fn bucle(min: u64) -> Result<std::thread::JoinHandle<()>, String> {
     std::thread::Builder::new()
         .name("reparacion-agente".to_string())
@@ -802,7 +802,7 @@ pub fn bucle(min: u64) -> Result<std::thread::JoinHandle<()>, String> {
         .map_err(|e| format!("the thread of the agentic repair could not be started: {e}"))
 }
 
-// / The tool of the module (the same one the MCP and the API use).
+/// The tool of the module (the same one the MCP and the API use).
 pub fn tool_dispatch(args: &Value) -> Value {
     let accion = args
         .get("accion")
@@ -864,16 +864,16 @@ pub fn tool_dispatch(args: &Value) -> Value {
     }
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod pruebas {
     use super::*;
 
-    # [test]
+    #[test]
     fn la_forma_no_depende_de_los_numeros() {
         assert_eq!(normaliza("pids 12, 34 y 56"), normaliza("pids 99, 1 y 2"));
     }
 
-    # [test]
+    #[test]
     fn la_huella_es_estable() {
         let a = hash8("tunel caido");
         let b = hash8("tunel caido");
@@ -881,18 +881,18 @@ mod pruebas {
         assert_eq!(a.len(), 8);
     }
 
-    # [test]
+    #[test]
     fn la_huella_difiere_entre_fallos_distintos() {
         assert_ne!(hash8("tunel caido"), hash8("supervisor duplicado"));
     }
 
-    # [test]
+    #[test]
     fn un_knob_fuera_de_la_lista_se_rechaza() {
         let r = ajustar_knob(&json!({"knob": "root.password", "valor": 1}));
         assert!(r[0].contains("refused"));
     }
 
-    # [test]
+    #[test]
     fn una_accion_fuera_de_la_lista_se_rechaza() {
         let r = aplicar(
             "rm_rf",
@@ -903,7 +903,7 @@ mod pruebas {
         assert!(r[0].contains("refused"));
     }
 
-    # [test]
+    #[test]
     fn el_libro_sobrevive_al_json() {
         let mut l = Libro::default();
         l.entradas.insert(
@@ -923,13 +923,13 @@ mod pruebas {
         assert_eq!(vuelta.acciones_hora, l.acciones_hora);
     }
 
-    # [test]
+    #[test]
     fn el_json_se_busca_dentro_del_texto() {
         let v = valor_json("aqui esta: {\"diagnostico\":\"x\",\"acciones\":[]} fin").unwrap();
         assert_eq!(v.get("diagnostico").and_then(|d| d.as_str()), Some("x"));
     }
 
-    # [test]
+    #[test]
     fn el_esquema_lista_las_acciones_permitidas() {
         let e = esquema_plan();
         assert!(e.contains("reiniciar_daemon"));

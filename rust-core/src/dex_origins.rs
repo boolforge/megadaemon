@@ -1,7 +1,7 @@
 //! Pure-Rust DEX / Binary SDK & Packer Origin Fingerprinter (`aho-corasick`).
 //!
-// ! Single-pass multi-pattern DFA scanner for Android SDKs, cross-platform engines,
-// ! dynamic loaders, crypto/USB/NFC APIs, and commercial packers.
+//! Single-pass multi-pattern DFA scanner for Android SDKs, cross-platform engines,
+//! dynamic loaders, crypto/USB/NFC APIs, and commercial packers.
 
 use serde_json::{json, Value};
 
@@ -57,11 +57,11 @@ pub fn scan_dex_origins(data: &[u8]) -> Value {
     })
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn scans_dex_origins_with_aho_corasick() {
         let blob = b"dex\n035\0Lkotlin/Unit;Lokhttp3/OkHttpClient;Landroid/nfc/tech/IsoDep;";
         let res = scan_dex_origins(blob);

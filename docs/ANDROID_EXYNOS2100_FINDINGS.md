@@ -1,4 +1,4 @@
-# Android Exynos 2100 (S21 Ultra / SM-G998B) Manual — verified findings
+# Manual Android Exynos 2100 (S21 Ultra / SM-G998B) — hallazgos verificados
 
 > **Cómo se midió todo lo de aquí**: con `root_exec` **sobre el móvil vivo** (`su -mm -c`),
 > lectura directa de ficheros y dispositivos de bloque, sha256 calculado **dentro del
@@ -14,7 +14,7 @@
 
 ---
 
-# #0. Rule of thumb: *the binary that is executed, not the one in the dump*
+## 0. Regla de oro: *el binario que se ejecuta, no el del volcado*
 
 El error más caro de la fase RE fue tratar el volcado de ROM como si fuera el firmware vivo.
 Corregido por medición, no por suposición:
@@ -35,7 +35,7 @@ contra el móvil** antes de usarse. La tool `env_introspect` existe exactamente 
 
 ## 1. Tabla de ioctls VS4L del driver `vertex10`
 
-# ## 1.1 The calculation (deterministic, not a guess)
+### 1.1 El cálculo (determinista, no una suposición)
 
 En Linux, `_IOC(dir, type, nr, size)` se codifica así:
 
@@ -64,7 +64,7 @@ Con `type = 0x56`:
 ⇒ **La aritmética es exacta y verificable** (no depende del volcado): quien tenga el
 `_IOC` de `asm-generic/ioctl.h` puede reproducir estos 9 códigos en un segundo.
 
-# ## 1.2 The VS4L table against the VIVO driver (measured verdict)
+### 1.2 La tabla VS4L contra el driver VIVO (veredicto medido)
 
 **Método correcto de sondeo**: `fcntl.ioctl(fd, code)` **sin argumento**. Convención Linux:
 cuando el driver recibe `arg == 0` devuelve **el tamaño de datos que espera** (`if (!arg) return size;`).
@@ -131,7 +131,7 @@ for code in (0x40205600, 0x40105601, 0x40105602, 0x40805606,
 
 Salida real: `32 · 16 · 16 · 128 · 128 · 128 · 8 · EINVAL(22) · EINVAL(22)`.
 
-# ## 1.3 Why the byte sweep gave 0 (and why that does NOT invalidate the table)
+### 1.3 Por qué el barrido de bytes dio 0 (y por qué eso NO invalida la tabla)
 
 | Hallazgo | Evidencia | Confianza |
 |---|---|---|
@@ -155,9 +155,9 @@ fuente de verdad y funciona sin root (el nodo es 0644) y sin desensamblar.
 
 ---
 
-# #2. NPU/EDEN (P1 and P4)
+## 2. NPU / EDEN (P1 y P4)
 
-# ## 2.1 NPU binaries and firmware (sha256 **from mobile**)
+### 2.1 Binarios y firmware del NPU (sha256 **del móvil**)
 
 | Artefacto | sha256 | Bytes |
 |---|---|---|
@@ -181,7 +181,7 @@ sha256sum /vendor/lib64/libeden_ud_npu.so /vendor/firmware/NPU.bin
 ls /vendor/etc/init | grep -i eden
 ```
 
-# ## 2.2 What is in the EDEN tree (measured)
+### 2.2 Qué hay en el árbol EDEN (medido)
 
 `libeden_ud_{npu,cpu,dsp,gpu}.so` · `libeden_{nn,rt,model,osal,profiler,gb_on_vendor,nn_on_vendor}.so` ·
 `libeden_wrapper{,_sdk}.so` · `libeden_xtool.so` · `libnpu_{compiler,api,backend,cmdq,controller,frontend,graph,template}.so` ·
@@ -193,9 +193,9 @@ NPU Compiler) ⇒ es la pieza clave para compilar modelos al NPU sin Java.
 
 ---
 
-# #3. TEE and key material (P2)
+## 3. TEE y material de claves (P2)
 
-# ## 3.1 TEE binaries (sha256 **from mobile**)
+### 3.1 Binarios de la TEE (sha256 **del móvil**)
 
 | Ruta | sha256 | Bytes |
 |---|---|---|
@@ -224,7 +224,7 @@ NPU Compiler) ⇒ es la pieza clave para compilar modelos al NPU sin Java.
 3. `hw/gatekeeper.exynos2100.so` (11,7 KB) es el **gestor de claves específico del Exynos 2100**.
 4. `libteecl.so` es el **cliente de la TEE** desde userspace.
 
-# ## 3.2 Safe World Partitions (sha256 on-device; **content NOT extracted**)
+### 3.2 Particiones del mundo seguro (sha256 on-device; **contenido NO extraído**)
 
 | Partición | Dispositivo | Bytes | sha256 |
 |---|---|---|---|
@@ -322,7 +322,7 @@ pm path com.samsung.android.app.contacts
 dumpsys package com.samsung.android.app.contacts | grep versionName
 ```
 
-# ## 5.1 Visual evidence of the inventory (and data that connects to the CSC)
+### 5.1 Evidencia visual del inventario (y un dato que conecta con el CSC)
 
 ![Inventario real de apps en el S21 Ultra](../assets/apps_apk_extractor_2026-11-20.jpg)
 
@@ -349,7 +349,7 @@ actualizar `contents.db` (su `fileSize`) y el CRC/formato que el sistema comprue
 
 ---
 
-# #6. Radio and ROM (P6)
+## 6. Radio y ROM (P6)
 
 | Artefacto | sha256 | Bytes |
 |---|---|---|
@@ -377,7 +377,7 @@ getprop | grep -iE 'gsm\.|radio|rild'
 
 ---
 
-# #7. Quick Check Board (sha16)
+## 7. Tablón rápido de verificación (sha16)
 
 ```
 7c0041ab601b9d8d  /vendor/lib64/libeden_ud_npu.so          d50035e3b8d8237b  /vendor/lib64/libnpuc_common.so
@@ -399,7 +399,7 @@ b1ef8b5108b1a333  vbmeta            254732e930687a6d  vbmeta_system  777350644d9
 
 ---
 
-# #8. Limits of this manual (what it does NOT state)
+## 8. Límites de este manual (lo que NO afirma)
 
 * **La tabla de ioctls no está confirmada contra el firmware vivo** (§1.2): la aritmética es
   sólida, la correspondencia con nombres y la presencia en el binario vivo, no.
@@ -418,7 +418,7 @@ sin escribir código. Sin credenciales en este documento.*
 
 ---
 
-# #9. Measured responses to external RE agent (P1–P7)
+## 9. Respuestas medidas al agente RE externo (P1–P7)
 
 Todo lo de esta sección está **medido en el móvil vivo** el 2026-11-20.
 
@@ -490,7 +490,7 @@ Los valores viven en el `cscfeature.xml` de cada CSC (131 referenciados), **que 
 ofuscado** (§P4). ⇒ Cambiar un CSC = reescribir el XML ofuscado; `contents.db` te dice el
 tamaño que debería tener (detecta si el parche quedó mal).
 
-# ## P4 · The OMC format: **it is not gzip+XOR** (new and restrictive data)
+### P4 · El formato OMC: **no es gzip+XOR** (dato nuevo y restrictivo)
 
 `/optics/configs/carriers/single/AMO/conf/system/cscfeature.xml` = **1.109 B**,
 primeros bytes **`2f 27 29 b7 da c1 ac 37`**, **no** empieza por `1f 8b` (magic de gzip) y **no**
@@ -504,7 +504,7 @@ es texto ⇒ el envoltorio OMC es **un formato binario propio con cabecera**, no
 ⇒ el algoritmo hay que sacarlo del repo de referencia (`soulr344/OMCDecoder`) o de un APK de
 OMC en `/optics`.
 
-# ## Q5 · Swift Backup — **no answer yet** (I haven't spent time on its format)
+### P5 · Swift Backup — **sin respuesta aún** (no he dedicado tiempo a su formato)
 
 Pendiente: derivación de clave AEGIS-256, formato `.splits`/`.dat`/`.med`, esquema JSON de
 `Config`/`Blacklist`, proveedores cloud y el caso Chrome. Los DEX están **en el móvil**
@@ -512,7 +512,7 @@ Pendiente: derivación de clave AEGIS-256, formato `.splits`/`.dat`/`.med`, esqu
 17.205 cadenas) ⇒ en cuanto `dex_decompile` arregle `VALUE_NULL`/`VALUE_BOOLEAN` (P2), su
 `action:"strings"` sirve de punto de partida. **No he touching ese APK**: lo tiene el agente RE.
 
-# ## P6 · The audio HAL: **no voice capture path** (verdict)
+### P6 · El HAL de audio: **sin camino de captura de voz** (veredicto)
 
 Módulos de audio presentes en el móvil: **`/system/lib64/libaudiohal.so` (33.184 B)** y los HAL
 de efectos en `/vendor/lib64/`. Barrido de cadenas (`voice|voip|csd|VOICE_CALL|AUDIO_DEVICE_IN_|capture|in_call`):
@@ -521,7 +521,7 @@ de efectos en `/vendor/lib64/`. Barrido de cadenas (`voice|voip|csd|VOICE_CALL|A
 el **modem** y **no hay parche de AudioFlinger que lo arregle** ⇒ las dos vías reales son
 (a) el grabador del propio Samsung, que **no existe en este firmware** (P1), o (b) **cambiar el CSC**.
 
-# ## P7 · Status of this node
+### P7 · Estado de este nodo
 
 Manual publicado (`docs/ANDROID_EXYNOS2100_FINDINGS.md`, commit `53e00ab` + apéndice §9);
 P1–P6 medidos; **P2 bloqueado por un bug del parser DEX de la flota** (§P2) y **P5 sin empezar**.
@@ -532,9 +532,9 @@ poder medir la diferencia de `cscfeature.xml` entre AMO y ese CSC.
 
 ---
 
-# #10. The OMC format (P4 **SOLVED**) — rotation + positional XOR, NOT gzip+XOR
+## 10. El formato OMC (P4 **RESUELTO**) — rotación + XOR posicional, NO gzip+XOR
 
-# ## 10.1 The algorithm (exact, with reference)
+### 10.1 El algoritmo (exacto, con referencia)
 
 Fuente: **`soulr344/OMCDecoder`** → `include.h` (C++), reimplementado en
 **`tools/omc_codec.py`** (en este repo, Python de referencia, listo para portar a Rust).
@@ -598,7 +598,7 @@ python3 tools/omc_codec.py encode <plano.xml> -o out.omc
 
 ⇒ **Confianza: high.** No es una hipótesis: es el algoritmo exacto, con round-trip verificado.
 
-# ## 10.2 Which CSCs have native call recording (measured in the 126 CSCs of the mobile)
+### 10.2 Qué CSC traen grabación nativa de llamadas (medido en los 126 CSC del móvil)
 
 `CscFeature_VoiceCall_ConfigRecording` **existe en 19 de 126** CSCs **de fábrica** (el móvil medido el 2026-11-21 da 20 porque AMO entra **por el parche Magisk** `megadaemon_csc_recording`, no de fábrica):
 
@@ -620,7 +620,7 @@ actualizar **a la vez** `contents.db` (y el CSC en `mps_code.dat`) o el sistema 
 invalidar el paquete. Además el árbol `/optics` es de sólo lectura en runtime ⇒ el cambio
 va por una imagen de sistema (o `remount`), no escribiendo en vivo.
 
-# ## 10.3 What this DOES NOT solve (so that no one takes it for granted)
+### 10.3 Lo que esto NO resuelve (para que nadie lo dé por hecho)
 
 * **El mecanismo en runtime** (qué componente lee `cscfeature.xml` y cómo lo cachea) **sigue
   sin localizar**: el magic `2f2729b7` **no aparece en ninguno de los 2.476 ficheros**

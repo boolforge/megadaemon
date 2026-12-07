@@ -1,4 +1,4 @@
-# Android obfuscation, bundling and patching playbook — signatures
+# Playbook de ofuscación, empaquetado y parcheo en Android — las firmas
 
 > Referencia operativa del escáner (`rust-core/src/apk_deobfuscator.rs`).
 > Cada firma dice **qué se busca**, **dónde** y **cómo se ancla**, con la
@@ -10,7 +10,7 @@
 
 ---
 
-# #1. How the engine decides
+## 1. Cómo decide el motor
 
 ```
 ZIP ─► AndroidManifest.xml (AXML) ─► classes*.dex ─► tabla de clases/métodos/campos
@@ -36,7 +36,7 @@ distintivos.
 
 ## 2. Ofuscadores (renombrado de código)
 
-# ## 2.1 R8 / ProGuard — **structural detection** (no fixed marker)
+### 2.1 R8 / ProGuard — **detección estructural** (no hay marcador fijo)
 
 R8 y ProGuard **no dejan una firma**: se detectan por la **forma** del
 código.
@@ -95,7 +95,7 @@ descifrado"** que §5 describe.
 
 ---
 
-# #3. Packagers/protectors (the DEX is not the DEX)
+## 3. Empaquetadores / protectores (el DEX no es el DEX)
 
 Un empaquetador **sustituye** el DEX original por uno cifrado y lo
 descifra en `attachBaseContext` (o en el `Application.onCreate`).  La firma
@@ -136,7 +136,7 @@ el directorio de la app y llama a `DexClassLoader`.
 | rutas | `assets/ijiami.dat`, `assets/ijiamiCa.keystore` |
 | cadenas | `ijiami`, `ijiamiCa` |
 
-# ## 3.5 How to distinguish a packer from an obfuscator
+### 3.5 Cómo se distingue un empaquetador de un ofuscador
 
 | | Ofuscador | Empaquetador |
 |---|---|---|
@@ -197,9 +197,9 @@ APK normal de Crashlytics).
 
 ---
 
-# #5. Encrypted Strings: The “string + decryption routine” pattern
+## 5. Cadenas cifradas: el patrón "cadena + routine de descifrado"
 
-# ## 5.1 How the **decryptor** is detected
+### 5.1 Cómo se detecta el **descifrador**
 
 Una clase es un descifrador de strings si cumple **las tres**:
 1. tiene un **campo estático** de tipo `[I`, `[B`, `[C` o `[Ljava/lang/String;`
@@ -211,7 +211,7 @@ Una clase es un descifrador de strings si cumple **las tres**:
 
 ⇒ es el patrón canónico de R8/ZKM/Allatori/DexGuard.
 
-# ## 5.2 How **dynamic loading point** is detected
+### 5.2 Cómo se detecta el **punto de carga dinámica**
 
 Si un método invoca `DexClassLoader`, `PathClassLoader` o
 `InMemoryDexClassLoader` **con una constante de texto** ⇒ hay un punto de
@@ -226,7 +226,7 @@ carga de código, y la constante es lo que se descifra.
 > ⇒ **R8 con bootclasspath spoofing**: construye un `PathClassLoader`
 > sobre `java.boot.class.path` para falsear las clases del framework.
 
-# ## 5.3 What is reported
+### 5.3 Qué se reporta
 
 ```json
 { "class": "...", "method": "...", "kind": "string-decryptor|dynamic-loader",
@@ -236,7 +236,7 @@ carga de código, y la constante es lo que se descifra.
 
 ---
 
-# #6. Renaming heuristic (by usage pattern, never by guessing)
+## 6. Renombrado heurístico (por patrón de uso, nunca por adivinar)
 
 El nombre ofuscado no dice nada; **lo que se llama sí**.  SeConstruction
 la tabla de roles en `ROLE_RULES` (60 reglas) y de métodos en
@@ -254,7 +254,7 @@ confianza = base_de_la_regla
           (tope 95)
 ```
 
-# ## 6.2 The golden rule: **below the threshold is not renamed**
+### 6.2 La regla de oro: **por debajo del umbral no se renombra**
 
 `RENAME_CONFIDENCE_THRESHOLD = 60`.  Por debajo:
 
@@ -267,7 +267,7 @@ confianza = base_de_la_regla
 ⇒ **el mapa siempre propone, pero nunca impone**; y el campo `applied`
 distingue lo renombrable de lo que se deja como estaba.
 
-# ## 6.3 Distinguish **encrypt** from **decrypt**
+### 6.3 Distinguir **cifrar** de **descifrar**
 
 `Cipher.doFinal` no dice si la clase cifra o descifra, pero **el modo que se
 pasó a `Cipher.init` sí**: `1` = `ENCRYPT_MODE`, `2` = `DECRYPT_MODE`.  El
@@ -278,7 +278,7 @@ invocación ⇒
 * modo 2 ⇒ **`decrypt`**
 * ambos o ninguno ⇒ **`transform`** (y −12 de confianza)
 
-# ## 6.4 Real measured examples
+### 6.4 Ejemplos reales medidos
 
 | Ofuscado | Propuesto | Confianza | Evidencia |
 |---|---|---|---|
@@ -291,7 +291,7 @@ invocación ⇒
 
 ---
 
-# # 7. Fingerprints of the format itself (for the scanner)
+## 7. Huellas del propio formato (para el escáner)
 
 | Indicador | Lectura |
 |---|---|
@@ -302,7 +302,7 @@ invocación ⇒
 
 ---
 
-# # 8. Quick decision table
+## 8. Tabla rápida de decision
 
 ```
 ¿assets/xposed_init?              → framework de parcheo (hallazgo alto)
@@ -318,7 +318,7 @@ invocación ⇒
 
 ---
 
-# #9. Boundaries that are purposely documented
+## 9. Límites que se documen a propósito
 
 * **No** se distingue "R8" de "ProGuard" cuando no hay `r8-map-id`: se dice
   `ProGuard/R8` con la confianza calculada.

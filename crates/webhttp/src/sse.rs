@@ -1,35 +1,35 @@
 //! The reader of a stream of events (`text/event-stream`).
 //!
-// ! MEASURED (2026-12-04): the five services that can answer reply in five
-// ! different shapes and four of them in a stream of events.  The parser of
-// ! the stream is therefore a piece of its own: it takes the bytes as they
-// ! arrive (in any chunking) and give the events one by one.
+//! MEASURED (2026-12-04): the five services that can answer reply in five
+//! different shapes and four of them in a stream of events.  The parser of
+//! the stream is therefore a piece of its own: it takes the bytes as they
+//! arrive (in any chunking) and gives the events one by one.
 //!
-// ! THE RULES (the ones of the standard)
+//! THE RULES (the ones of the standard)
 //! ------------------------------------
 //! * a line that starts with `:` is a comment and is ignored;
 //! * a line is `field: value` (one space of the value is dropped);
 //! * `data`, `event`, `id` and `retry` are the fields that matter;
-// ! * a blank line DISPATCHES the event: the data lines are joined with a
-// !   newline and, if there is no data, nothing is dispatched.
+//! * a blank line DISPATCHES the event: the data lines are joined with a
+//!   newline and, if there is no data, nothing is dispatched.
 
 use crate::{ChunkReader, HttpError, Limits};
 use std::collections::VecDeque;
 
-// / One event of a stream.
+/// One event of a stream.
 #[derive(Clone, Debug, Default)]
 pub struct SseEvent {
     /// The name of the event (the `event:` field).
     pub event: Option<String>,
     /// The data of the event (the `data:` fields, joined with a newline).
     pub data: String,
-    // / The last id of the stream.
+    /// The last id of the stream.
     pub id: Option<String>,
-    // / The reconnection time the server asks for.
+    /// The reconnection time the server asks for.
     pub retry: Option<u64>,
 }
 
-// / The incremental parser of a stream of events.
+/// The incremental parser of a stream of events.
 #[derive(Clone, Debug, Default)]
 pub struct SseParser {
     buf: String,
@@ -45,7 +45,7 @@ impl SseParser {
         SseParser::default()
     }
 
-    // / Feeds bytes and returns the events that are complete.
+    /// Feeds bytes and returns the events that are complete.
     pub fn push(&mut self, bytes: &[u8]) -> Vec<SseEvent> {
         self.buf.push_str(&String::from_utf8_lossy(bytes));
         let mut out = Vec::new();
@@ -62,7 +62,7 @@ impl SseParser {
         out
     }
 
-    // / The events that are left when the stream ends.
+    /// The events that are left when the stream ends.
     pub fn finish(&mut self) -> Vec<SseEvent> {
         let mut out = Vec::new();
         if !self.buf.is_empty() {
@@ -78,7 +78,7 @@ impl SseParser {
         out
     }
 
-    // / One line of the stream.
+    /// One line of the stream.
     fn line(&mut self, line: &str) -> Option<SseEvent> {
         if line.is_empty() {
             return self.dispatch();
@@ -109,7 +109,7 @@ impl SseParser {
         None
     }
 
-    // / The event that a blank line dispatches.
+    /// The event that a blank line dispatches.
     fn dispatch(&mut self) -> Option<SseEvent> {
         if self.data.is_empty() {
             self.event = None;
@@ -127,11 +127,11 @@ impl SseParser {
     }
 }
 
-// / The iterator over the events of a stream.
+/// The iterator over the events of a stream.
 ///
-// / The cap of the bytes and the deadline belong to the reader that feeds it:
+/// The cap of the bytes and the deadline belong to the reader that feeds it:
 /// when the stream goes over the cap the iterator stops and `error()`
-// / explains why.
+/// explains why.
 pub struct SseReader {
     reader: Box<dyn ChunkReader>,
     parser: SseParser,
@@ -143,7 +143,7 @@ pub struct SseReader {
 }
 
 impl SseReader {
-    // / An iterator over the events of a stream.
+    /// An iterator over the events of a stream.
     pub fn new(reader: Box<dyn ChunkReader>, limits: Limits) -> SseReader {
         SseReader {
             reader,
@@ -156,12 +156,12 @@ impl SseReader {
         }
     }
 
-    // / The failure that stopped the stream (if there was one).
+    /// The failure that stopped the stream (if there was one).
     pub fn error(&self) -> Option<&HttpError> {
         self.error.as_ref()
     }
 
-    // / How many bytes have been read from the stream.
+    /// How many bytes have been read from the stream.
     pub fn bytes_read(&self) -> usize {
         self.read
     }
@@ -213,7 +213,7 @@ impl Iterator for SseReader {
     }
 }
 
-// / The events of a body that is already in memory.
+/// The events of a body that is already in memory.
 pub fn sse_events(body: &[u8]) -> Vec<SseEvent> {
     let mut parser = SseParser::new();
     let mut out = parser.push(body);

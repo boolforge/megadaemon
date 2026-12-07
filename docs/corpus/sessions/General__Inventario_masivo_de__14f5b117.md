@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# massive inventory of
+# Inventario masivo de
 
 > Sesión `14f5b117-cd65-47b2-872e-87e4b38ec33d` · agente **General** · 100 mensajes
 

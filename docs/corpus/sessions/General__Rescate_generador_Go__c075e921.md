@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Rescue Go Generator
+# Rescate generador Go
 
 > Sesión `c075e921-5ac5-4e65-b896-5f14937fda90` · agente **General** · 100 mensajes
 

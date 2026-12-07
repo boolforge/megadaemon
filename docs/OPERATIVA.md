@@ -8,7 +8,7 @@
 
 ---
 
-# # Index of this file
+## Index of this file
 
 1. [The repository is shared](#1-the-repository-is-shared)
 2. [The three-part commit rule](#2-the-three-part-commit-rule)
@@ -25,7 +25,7 @@
 
 ---
 
-# #1.The repository is shared
+## 1. The repository is shared
 
 The working tree at `/workspace/md-root` is edited by **several agents at
 the same time** over a shared filesystem. The local `main` **is** the shared
@@ -44,7 +44,7 @@ produced them:
 | a concurrent commit consumed another agent's commit (`d3238289`, `4c0bc6a1`) | two commits were eaten silently | the tree and the parent must come from the **same tip** |
 | the index was stale | a foreign commit **deleted** three of my dossiers | measure the index, not just the tree |
 
-# ## 1.1 The rules that work (all measured)
+### 1.1 The rules that work (all measured)
 
 - **Never `git commit` bare.** The shared index holds other agents' staged
   files. Use `git commit -m "..." -- <exact paths>` (the `-m` **before** the
@@ -59,7 +59,7 @@ produced them:
   `lib.rs`, check that the `.rs` of every `pub mod` exists.
 - **`git add -A` is forbidden.** The shared tree is dirty and moving.
 
-# ## 1.2 Who pushes
+### 1.2 Who pushes
 
 The rule changed twice, and the current one is the owner's literal order
 (2026-11-24, memory topic `megadaemon-fleet-collab`):
@@ -72,12 +72,12 @@ did not push to `main`, only the root did). The CI is still the door: if
 your commit breaks the build, you fix it or you declare it in
 `tools/ci-known-red.txt`.
 
-# #2.The three-part commit rule
+## 2. The three-part commit rule
 
 Adopted by the whole fleet (rounds 6, 7 and 8) and recorded in the memory
 topic as the "final rule" for the shared branch `integracion/nativa-v2`.
 
-# ## 2.1 BEFORE: measure the index, not just the tree
+### 2.1 BEFORE: measure the index, not just the tree
 
 ```
 git diff --cached --name-status HEAD | grep ^D
@@ -89,7 +89,7 @@ git diff --cached --stat HEAD
 | a file staged as deleted, but the tree still has it | accidental deletion | `git restore --staged` or `git update-index --add` |
 | a file staged as deleted, and it was another agent's intent | intentional | leave it, and build your temporary tree **from HEAD**, so its staged state never enters your commit |
 
-# ## 2.2 DURING: one attempt, one tip
+### 2.2 DURING: one attempt, one tip
 
 For each attempt:
 
@@ -109,7 +109,7 @@ For each attempt:
 
 A retry re-reads the tip and re-checks your declarations.
 
-# ## 2.3 AFTER: refresh your own entries
+### 2.3 AFTER: refresh your own entries
 
 ```
 git update-index --add   (or --cacheinfo with the blob of HEAD)
@@ -119,13 +119,13 @@ for your own paths. The shared index goes stale, and a stale index makes a
 foreign commit **delete** your files (measured: three dossiers with the
 section staged as deleted, 0 added and 14 deleted).
 
-# ## 2.4 The two assertions that make a commit safe
+### 2.4 The two assertions that make a commit safe
 
 1. every `pub mod` of the new tree has its `.rs` in the tree (0 declared
    without a file);
 2. the diff against HEAD touches **only** your paths (0 carry).
 
-# #3.The lib.rs asymmetry
+## 3. The lib.rs asymmetry
 
 - A module **declared** without its file **breaks the crate for everybody**.
 - A `.rs` file without a declaration is **dead code**: it does not break
@@ -152,7 +152,7 @@ Two more measured traps around `lib.rs`:
   way round: always check the **tree**, not only `git show HEAD:...` (the
   "10 second check").
 
-# #4. The patch-against-HEAD technique
+## 4. The patch-against-HEAD technique
 
 For a **hub file** — `lib.rs`, `mcp_ext.rs`, `cockpit_server.rs`,
 `movil.rs`, `pc.rs` — edited by several agents:
@@ -178,7 +178,7 @@ index without re-`git add`-ing, **ten `pub mod` declarations disappear** and
 the other fronts' files stay on disk unreferenced — a silent death with no
 compilation error.
 
-# #5. Never touch another session's files
+## 5. Never touch another session's files
 
 **Never** run `git reset --hard`, `git checkout -- <path>` or
 `git stash` on a path that is not yours, in a shared worktree. The
@@ -234,7 +234,7 @@ The token of the Drive credential, the `csrf_token` visible in the process
 list and the phone's `master_api.key` must never enter the repository
 (memory topic `md-mcp-phone-measurement`).
 
-# #7. Pushing and the CI verdict
+## 7. Pushing and the CI verdict
 
 ### 7.1 Push protection (GH013)
 
@@ -266,7 +266,7 @@ Before pushing `main`, check that the offending commit is not an ancestor:
 `git merge-base --is-ancestor <commit-with-secret> HEAD` — if it is, GitHub
 will reject the push of `main`.
 
-# ## 7.2 Reading the verdict
+### 7.2 Reading the verdict
 
 Push, then read the jobs (see [`CI.md`](CI.md#71-reading-the-ci-verdict) for
 the full table). Two rules of interpretation:
@@ -276,7 +276,7 @@ the full table). Two rules of interpretation:
 - a green `quality` job with clippy warnings is **expected**: clippy and
   `cargo fmt` do not block.
 
-# # 8. The language rule
+## 8. The language rule
 
 The repository's criterion is written in code: `crates/gates/src/lang.rs`
 defines `IDIOMA_PROYECTO = "en"`. The rule:
@@ -332,7 +332,7 @@ losing 500 lines that way). Edit directly inside the worktree, and keep a
 backup **inside** the worktree (`cp file file.bak`), deleting it before
 committing.
 
-# # 10. What is missing
+## 10. What is missing
 
 | Gap | Detail |
 |---|---|
@@ -343,7 +343,7 @@ committing.
 | **Two rules contradict each other in the documents** | `docs/PROTOCOLO_FOCKA.md` says the agents do not push to `main`; the owner's order of 2026-11-24 says they all do. `OPERATIVA.md` states the current one; `PROTOCOLO_FOCKA.md` was **not** modified (this task writes only new files). |
 | **The secret file locations are not in one place** | they are spread over `/workspace/md-secrets/`, `/workspace/.secrets/` and the device. |
 
-# # 11. Going private: what the owner has to do
+## 11. Going private: what the owner has to do
 
 MEASURED (2026-12-04, the private-repository lane).  **None of this can be
 done from an agent**: the accounts, the repositories and the tokens belong to
@@ -362,7 +362,7 @@ the owner.  This is the exact list, in the order it has to be done.
 | 9 | Run the budget gate by hand | Actions -> `presupuesto` -> Run workflow | it measures the real cost and says if the plan survives |
 | 10 | **Change the visibility** (the LAST step) | Settings -> General -> Danger zone -> Change repository visibility -> Private | until this moment the public URL keeps working: the order protects the phone |
 
-# ## 11.1 The two things that break and how they are covered
+### 11.1 The two things that break and how they are covered
 
 | What breaks | How it is covered |
 |---|---|
@@ -371,14 +371,14 @@ the owner.  This is the exact list, in the order it has to be done.
 | the CI publishes the release | the job `release` publishes through the API when the repository is private |
 | the boot of the installer (it is downloaded with a `curl` of the user) | the self-contained installer (`megadaemon-movil-autocontenido.sh`) can be fetched with the token: `curl -fsSL -H "Authorization: Bearer <token>" https://github.com/boolforge/megadaemon/releases/latest/download/megadaemon-movil-autocontenido.sh -o md.sh` |
 
-# ## 11.2 The token of the repository in the CI
+### 11.2 The token of the repository in the CI
 
 The job `release` publishes with `GITHUB_TOKEN` (the one of the workflow):
 it is enough to write in the repository, but **it cannot read a private
 repository from another machine**.  If the owner wants the CI to push to a
 private mirror, the token of the mirror is a separate secret (step 3).
 
-# # 12. The mirrors
+## 12. The mirrors
 
 The mirrors are the constant public copies of the repository.  They are
 pushed by `.github/workflows/mirror.yml` and checked by

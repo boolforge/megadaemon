@@ -17,7 +17,7 @@
 //! ```
 // !   * a mirror that is BEHIND is worse than no mirror: it is a trap for the
 //! ```text
-// !     reader who downloads an old binary believing it is the new one.  S.W.
+// !     reader who downloads an old binary believing it is the new one.  SW
 // !     the check is part of the same tool and it FAILS when a mirror is
 //!     behind.
 //! ```

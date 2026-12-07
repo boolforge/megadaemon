@@ -1,50 +1,50 @@
-// ! The release of GitHub: the JSON, the assets and the choice of the pair.
+//! The release of GitHub: the JSON, the assets and the choice of the pair.
 //!
-// ! THE RELEASE API
+//! THE RELEASE API
 //! ---------------
 //! `https://api.github.com/repos/{owner}/{name}/releases/latest` answers the
-// ! tag and the list of the assets.  Every asset carries its id, its name and
-// ! the URL where it can be downloaded.
+//! tag and the list of the assets.  Every asset carries its id, its name and
+//! the URL where it can be downloaded.
 //!
-// ! WHY THE ASSETS ARE PAIRED
+//! WHY THE ASSETS ARE PAIRED
 //! -------------------------
 //! The release publishes BOTH the binary and its `.sha256`, and sometimes
-// ! also a copy with the short commit in the name (for example
+//! also a copy with the short commit in the name (for example
 //! `megadaemon-core-android-arm64-8e0f891`).  The binary and its checksum
-// ! MUST come from the same build: the checksum of one build is worthless for
-// ! another one.  So the rule is: the binary is chosen first and the
-// ! checksum is the one that carries ITS name.
+//! MUST come from the same build: the checksum of one build is worthless for
+//! another one.  So the rule is: the binary is chosen first and the
+//! checksum is the one that carries ITS name.
 
 use serde::Deserialize;
 
 /// An asset of a release.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Asset {
-    // /The name of the file.
+    /// The name of the file.
     pub name: String,
-    // / The id of the asset in the API (needed to download it with a token).
+    /// The id of the asset in the API (needed to download it with a token).
     pub id: u64,
-    // / The public URL of the download.
+    /// The public URL of the download.
     pub url: String,
-    // / The size of the file, in bytes (zero when the API does not say it).
+    /// The size of the file, in bytes (zero when the API does not say it).
     pub size: u64,
 }
 
-// / A release and its assets.
+/// A release and its assets.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Release {
     /// The tag of the release (for example `v8e0f891`).
     pub tag: String,
-    // / The assets of the release.
+    /// The assets of the release.
     pub assets: Vec<Asset>,
 }
 
-// / The pair of assets that the rescue needs.
+/// The pair of assets that the rescue needs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Chosen {
-    // / The binary of the daemon.
+    /// The binary of the daemon.
     pub binary: Asset,
-    // / The published SHA-256 of that binary.
+    /// The published SHA-256 of that binary.
     pub checksum: Asset,
 }
 
@@ -68,7 +68,7 @@ struct RawAsset {
     size: Option<u64>,
 }
 
-// / Reads the JSON of a release.
+/// Reads the JSON of a release.
 pub fn parse_release(json: &str) -> Result<Release, String> {
     let value: serde_json::Value =
         serde_json::from_str(json).map_err(|e| format!("the release is not a valid JSON: {e}"))?;
@@ -96,12 +96,12 @@ pub fn parse_release(json: &str) -> Result<Release, String> {
     })
 }
 
-// / Whether a name is the base name with a short commit appended
+/// Whether a name is the base name with a short commit appended
 /// (`megadaemon-core-android-arm64-8e0f891`).
 ///
-// / The short commit of this repo is SEVEN characters (the daemon publishes
-// / the first seven of the commit) and the CI of other repositories uses
-// /eight: both are accepted.
+/// The short commit of this repo is SEVEN characters (the daemon publishes
+/// the first seven of the commit) and the CI of other repositories uses
+/// eight: both are accepted.
 fn is_committed_variant(name: &str, base: &str) -> bool {
     let Some(suffix) = name.strip_prefix(&format!("{base}-")) else {
         return false;
@@ -109,11 +109,11 @@ fn is_committed_variant(name: &str, base: &str) -> bool {
     matches!(suffix.len(), 7 | 8) && suffix.chars().all(|c| c.is_ascii_hexdigit())
 }
 
-// / Chooses the binary and its published checksum.
+/// Chooses the binary and its published checksum.
 ///
-// / The exact name wins; a copy with the short commit in the name is the
-// / fallback, and the checksum is ALWAYS the one that carries the name of the
-// /chosen binary (so both files come from the same build).
+/// The exact name wins; a copy with the short commit in the name is the
+/// fallback, and the checksum is ALWAYS the one that carries the name of the
+/// chosen binary (so both files come from the same build).
 pub fn choose_assets(release: &Release, base: &str) -> Result<Chosen, String> {
     let mut candidates: Vec<&Asset> = release.assets.iter().filter(|a| a.name == base).collect();
     if candidates.is_empty() {
@@ -149,17 +149,17 @@ pub fn choose_assets(release: &Release, base: &str) -> Result<Chosen, String> {
     ))
 }
 
-// /The URL of the latest release through the API.
+/// The URL of the latest release through the API.
 pub fn api_latest_url(repo: &str) -> String {
     format!("https://api.github.com/repos/{repo}/releases/latest")
 }
 
-// / The URL of an asset through the API (it works with a private repository).
+/// The URL of an asset through the API (it works with a private repository).
 pub fn api_asset_url(repo: &str, id: u64) -> String {
     format!("https://api.github.com/repos/{repo}/releases/assets/{id}")
 }
 
-// / The public URL of an asset of the latest release.
+/// The public URL of an asset of the latest release.
 pub fn public_asset_url(repo: &str, name: &str) -> String {
     format!("https://github.com/{repo}/releases/latest/download/{name}")
 }

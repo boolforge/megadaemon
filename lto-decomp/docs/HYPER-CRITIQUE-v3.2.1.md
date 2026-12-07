@@ -40,11 +40,11 @@ The 2026-10-16 adversarial critique correctly identified that:
 
 ---
 
-# #v3.2.1—Delta-Repair
+## v3.2.1 — Delta-Repair
 
 v3.2.1 is a delta-repair of v3.2, not a full regeneration. It preserves the verified code appendices and applies targeted edits to close the 16 original findings and the 27 new defects.
 
-# ## P0 (must fix) — all closed
+### P0 (must fix) — all closed
 
 | N# | Defect | v3.2.1 fix |
 |----|--------|------------|
@@ -58,7 +58,7 @@ v3.2.1 is a delta-repair of v3.2, not a full regeneration. It preserves the veri
 | N9 | §9.2 enum missing formal_data_flow_absolute | Added |
 | N27 | Z3 version "5.1.0" fabricated | Corrected to "Z3 4.x" |
 
-# ## P1 (internal consistency) — all closed
+### P1 (internal consistency) — all closed
 
 | N# | Defect | v3.2.1 fix |
 |----|--------|------------|
@@ -77,7 +77,7 @@ v3.2.1 is a delta-repair of v3.2, not a full regeneration. It preserves the veri
 
 ---
 
-# # What v3.2.1 Gets Right That v3.2 Did Not
+## What v3.2.1 Gets Right That v3.2 Did Not
 
 1. **The shipped linter actually has the five new checks.** Extracted from Appendix F.5 and verified: 0 issues on v3.2.1, 12 issues on v3.1.
 2. **The `ArchProfile` struct compiles** (assuming rustc were available, which it is not in this review environment).
@@ -90,7 +90,7 @@ v3.2.1 is a delta-repair of v3.2, not a full regeneration. It preserves the veri
 
 ---
 
-# #What v3.2.1 Still Does Not Do
+## What v3.2.1 Still Does Not Do
 
 - Does not implement the Layer 5 relational harness.
 - Does not implement the CIRX lifter.
@@ -99,7 +99,7 @@ v3.2.1 is a delta-repair of v3.2, not a full regeneration. It preserves the veri
 
 ---
 
-# # Residual Risks (unchanged from v3.1's §3.9, §15, §18, Appendix G)
+## Residual Risks (unchanged from v3.1's §3.9, §15, §18, Appendix G)
 
 1. CIRX is not an available artifact.
 2. Layer 5 is a design.
@@ -115,7 +115,7 @@ v3.2.1 is a delta-repair of v3.2, not a full regeneration. It preserves the veri
 
 ---
 
-# #HonestFinalStatement
+## Honest Final Statement
 
 v3.2.1 is the artifact the v3.2 review *should* have produced. v3.2 was a partial patch set with overclaimed closure; v3.2.1 is a complete delta-repair with honest closure claims. The 16 original findings are closed. The 27 new defects identified by the adversarial critique are closed (24) or acknowledged as non-defects (3). The extended linter is shipped in Appendix F.5 and verified to work. The 5 executable checks pass.
 

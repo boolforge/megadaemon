@@ -3,7 +3,7 @@
 **Fecha de la medición:** 2026-11-27 · **Todo lo que hay aquí está medido**, con su
 ruta y su hash. Lo que no se pudo medir va marcado **NOT MEASURED**.
 
-# #1. What was downloaded (with hashes)
+## 1. Qué se descargó (con hashes)
 
 | paquete | versión | bytes (tgz) | sha256 |
 |---|---|---:|---|
@@ -12,7 +12,7 @@ ruta y su hash. Lo que no se pudo medir va marcado **NOT MEASURED**.
 
 74 versiones de `@minimax-ai/code` y 6 de `@minimax-ai/code-acp` en el registro.
 
-# #2. What it is: **Pure JavaScript, not a native binary**
+## 2. Qué es: **JavaScript puro, no un binario nativo**
 
 A diferencia de Claude Code (Bun) y Codex (Rust), MiniMax Code es un paquete JS:
 
@@ -51,7 +51,7 @@ Es el **mismo modelo `terminal`/`env_var`** que usa ACP v1, pero con **regiones*
 (China/global) como dimensión de la autenticación. MegaDaemon no tiene el
 concepto de región ⇒ es una extensión que OURDI.
 
-# ## 3.2 The 17 extension methods + 3 notifications
+### 3.2 Los 17 métodos de extensión + 3 notificaciones
 
 `BASE_EXTENSION_METHODS` (13):
 
@@ -101,7 +101,7 @@ Esto es material directo para el P2 de MegaDaemon (memoria + grafo): la
 **delegación con transcripción** es el mismo concepto que nuestro *agent
 registry*, y la **cola** es lo que nos falta para el tablón.
 
-# ## 3.3 Other measured details of the launcher
+### 3.3 Other detalles medidos del launcher
 
 * **Responde `initialize` en stdio mientras arranca** (`BOOTSTRAP_INIT_ID =
   '__mcode_acp_bootstrap_init__'`): si el `mcode` aún no está instalado, el
@@ -132,7 +132,7 @@ mavis  ·  bunny  ·  explore  ·  worker  ·  verifier
   convergencia medida.
 * `bunny` tiene `PERSONA.md`: hay una noción de **persona** configurable.
 
-# #5. The route and secret exclusion policy (measurement)
+## 5. La política de exclusión de rutas y secretos (medida)
 
 En `chunks/chunk-JNRKF55Q.js`, dos listas que se combinan en `dct` y se pasan
 como `--iglob=`:
@@ -162,7 +162,7 @@ trabajan con el mismo problema por el otro lado (redactar en vez de excluir).
 Los 14 patrones de arriba son, literalmente, **la lista que el motor de
 MegaDaemon debería reconocer** como "no tocar" — se pueden portar tal cual.
 
-# # 6. The 30 skills it brings (measurements)
+## 6. Las 30 skills que trae (medidas)
 
 `agent-manage` · `app-manage` · `bunny-task` · `code-review` · `cron-manage` ·
 `deep-research` · `deploy-website` · `edit-deployed-website` · `im-routing` ·
@@ -179,7 +179,7 @@ correo, IM, documentos).
 usa el sistema de skills de este entorno. Es el mismo concepto que
 `rust-core/src/skills.rs` de MegaDaemon.
 
-# #7. Environment variables (measurements)
+## 7. Variables de entorno (medidas)
 
 `MCODE_PROVIDER_API_KEY` (la credencial) · `MCODE_REGION` · `MCODE_CONFIG_DIR` ·
 `MCODE_INSTALL_ROOT` · `MCODE_AUTH_PROVIDER` · `MCODE_AUTH_BROKER_ENDPOINT` ·
@@ -194,7 +194,7 @@ usa el sistema de skills de este entorno. Es el mismo concepto que
 (`MCODE_PRIVATE_SID`/`PATH`/`KIND` aparecen junto a los endpoints OAuth ⇒
 probablemente identificadores de sesión privada; **NOT MEASURED** su semántica.)
 
-# #8. Embedded Computer Use (relevant for P4)
+## 8. Computer Use embebido (relevante para el P4)
 
 `embedded/computer-use/0.34.1/<plataforma>/` trae la app **"MiniMax Computer
 Use"** (`minimax-computer-use`), `cua_driver_sdk.dll` (Windows) y un tema de
@@ -204,7 +204,7 @@ computer use) esto es la referencia industrial más cercana que hay medida.
 Plataformas disponibles: **darwin-arm64, darwin-x64, win32-arm64, win32-x64**
 (sin linux) ⇒ el binario native **NOT MEASURED** en este sandbox.
 
-# #9. What was NOT measured
+## 9. Lo que NO se midió
 
 * El **comportamiento en ejecución** (no sólo estático) de la cola, la delegación
   y el goal: requiere ejecutar el agente.

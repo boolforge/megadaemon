@@ -1,45 +1,45 @@
-// ! MegaDaemon v13.4 — Encrypted vault for upload to Google Drive.
+//! MegaDaemon v13.4 — Bóveda cifrada para subida a Google Drive.
 //!
-// ! Implementation **in pure Rust** (without new crates): AES-256 in GCM mode,
-// ! HMAC-SHA256 and PBKDF2-HMAC-SHA256 are implemented by hand in this same
+//! Implementación **en Rust puro** (sin crates nuevos): AES-256 en modo GCM,
+//! HMAC-SHA256 y PBKDF2-HMAC-SHA256 están implementados a mano en este mismo
 //! fichero sobre el crate `sha2` (SHA-256 nativo). El resultado es criptografía
-// ! **standard**: AES-256-GCM according to NIST SP 800-38D and PBKDF2 according to RFC 2898, with
-// ! FIPS-197 and GCM specification test vectors verified in
-// ! the tests of this module.
+//! **estándar**: AES-256-GCM según NIST SP 800-38D y PBKDF2 según RFC 2898, con
+//! los vectores de prueba de FIPS-197 y de la especificación GCM verificados en
+//! los tests de este módulo.
 //!
 //! FORMATO DE LA BÓVEDA (`MDV1`):
 //!
 //! ```text
-// ! offset size content
-// ! 0 4 magic "MDV1"
+//! offset  tam  contenido
+//! 0       4    magic "MDV1"
 //! 4       4    versión (u32 LE)
-// ! 8 1 KDF id (1 = PBKDF2-HMAC-SHA256)
+//! 8       1    id de KDF (1 = PBKDF2-HMAC-SHA256)
 //! 9       1    id de cifrador (1 = AES-256-GCM)
-// ! 10 2 reserved (u16 LE, 0)
+//! 10      2    reservado (u16 LE, 0)
 //! 12      4    iteraciones PBKDF2 (u32 LE)
-// ! 16 32 salt
+//! 16      32   salt
 //! 48      32   vault_id
-// ! 80 4 manifest length (u32 LE)
-// ! 84N JSON manifest (UTF-8)
-// ! ...chunk logs
+//! 80      4    longitud del manifiesto (u32 LE)
+//! 84      N    manifiesto JSON (UTF-8)
+//! ...           registros de chunk
 //! ```
 //!
-// ! Each chunk record:
+//! Cada registro de chunk:
 //!
 //! ```text
-// ! u16 len_rel | rel_path | u32 idx | u32 plain_len | u32 cipher_len | nonce[12] | ct | tag[16]
+//! u16 len_rel | rel_path | u32 idx | u32 plain_len | u32 cipher_len | nonce[12] | ct | tag[16]
 //! ```
 //!
 //! El **AAD** de cada chunk es `rel_path || 0x00 || idx_be_u32`, de forma que
-// ! The GCM tag cryptographically binds each chunk to its path and position:
-// ! renaming or reordering chunks breaks authentication (you cannot "move" a
-// ! encrypted file inside the vault without being detected).
+//! el tag GCM ata criptográficamente cada chunk a su ruta y a su posición:
+//! renombrar o reordenar chunks rompe la autenticación (no se puede "mover" un
+//! fichero cifrado dentro de la bóveda sin que se detecte).
 //!
-// ! The key is derived with PBKDF2-HMAC-SHA256 (32-byte random salt) and
-// ! partition in two: 32 bytes for AES-256 and 32 bytes to derive the nonces
+//! La clave se deriva con PBKDF2-HMAC-SHA256 (salt aleatorio de 32 bytes) y se
+//! partitiona en dos: 32 bytes para AES-256 y 32 bytes para derivar los nonces
 //! (`nonce = HMAC(nonce_key, vault_id || rel_path || idx)[0..12]`), lo que
-// ! guarantees unique nonces per (vault, file, chunk) without the need for a
-// ! random generator during encryption.
+//! garantiza nonces únicos por (bóveda, fichero, chunk) sin necesidad de un
+//! generador aleatorio durante el cifrado.
 
 use crate::util_fs::walk_files;
 use serde::{Deserialize, Serialize};
@@ -50,82 +50,82 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-// / Magic of the Vault.
+/// Magic de la bóveda.
 pub const VAULT_MAGIC: &[u8; 4] = b"MDV1";
-// / Format version.
+/// Versión del formato.
 pub const VAULT_VERSION: u32 = 1;
-// / Fixed header size.
+/// Tamaño fijo de la cabecera.
 pub const VAULT_HEADER_LEN: usize = 84;
 /// Tamaño de chunk (1 MiB).
 pub const CHUNK_SIZE: usize = 1024 * 1024;
-// / Salt length
+/// Longitud del salt.
 pub const SALT_LEN: usize = 32;
-// /Length of the vault identifier.
+/// Longitud del identificador de bóveda.
 pub const VAULT_ID_LEN: usize = 32;
-// / Length of the GCM nonce.
+/// Longitud del nonce GCM.
 pub const NONCE_LEN: usize = 12;
-// / Length of the GCM tag.
+/// Longitud del tag GCM.
 pub const TAG_LEN: usize = 16;
-// / AES-256 key length.
+/// Longitud de la clave AES-256.
 pub const KEY_LEN: usize = 32;
-// / Default iterations of PBKDF2-HMAC-SHA256.
+/// Iteraciones por defecto de PBKDF2-HMAC-SHA256.
 pub const PBKDF2_ITERATIONS: u32 = 120_000;
-// / KDF identifier in the header.
+/// Identificador de KDF en la cabecera.
 pub const KDF_PBKDF2_HMAC_SHA256: u8 = 1;
-// /Encryptor identifier in header.
+/// Identificador de cifrador en la cabecera.
 pub const CIPHER_AES_256_GCM: u8 = 1;
-// / Algorithm name (manifest).
+/// Nombre del algoritmo (manifiesto).
 pub const ALGORITHM_NAME: &str = "AES-256-GCM";
-// / Name of the KDF (manifesto).
+/// Nombre del KDF (manifiesto).
 pub const KDF_NAME: &str = "PBKDF2-HMAC-SHA256";
-// / Threshold (bytes) from which resumable upload to Drive is recommended.
+/// Umbral (bytes) desde el que se recomienda subida reanudable a Drive.
 pub const DRIVE_RESUMABLE_THRESHOLD: u64 = 8 * 1024 * 1024;
 
 // ---------------------------------------------------------------------------
-// Manifest
+// Manifiesto
 // ---------------------------------------------------------------------------
 
-// / Manifest entry: a file inside the vault.
+/// Entrada del manifiesto: un fichero dentro de la bóveda.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VaultEntry {
     /// Ruta relativa dentro de la bóveda (UTF-8, separador `/`).
     pub rel_path: String,
-    // / Plain text size in bytes.
+    /// Tamaño del texto plano en bytes.
     pub plaintext_len: u64,
-    // / Size of the ciphertext in bytes (includes GCM tags).
+    /// Tamaño del texto cifrado en bytes (incluye los tags GCM).
     pub cipher_len: u64,
-    // /SHA-256 (hex) plaintext.
+    /// SHA-256 (hex) del texto plano.
     pub sha256_plain: String,
-    // / Base nonce of the file (hex).
+    /// Nonce base del fichero (hex).
     pub nonce: String,
-    // / Index of the first chunk of the file.
+    /// Índice del primer chunk del fichero.
     pub chunk_index: usize,
 }
 
-// / Vault Manifesto.
+/// Manifiesto de la bóveda.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VaultManifest {
-    // / Format version.
+    /// Versión del formato.
     pub version: u32,
-    // / Creation date (ISO-8601 UTC).
+    /// Fecha de creación (ISO-8601 UTC).
     pub created_at: String,
     /// Algoritmo de cifrado (`AES-256-GCM`).
     pub algorithm: String,
     /// KDF (`PBKDF2-HMAC-SHA256`).
     pub kdf: String,
-    // / Entries (one per file).
+    /// Entradas (una por fichero).
     pub entries: Vec<VaultEntry>,
-    // / Total bytes in clear.
+    /// Total de bytes en claro.
     pub total_plain_bytes: u64,
     /// Cifrado del **origen** de la boveda: `EFS` | `CLARO` | `DESCONOCIDO`.
     ///
-    // / It matters because on Android file encryption (FBE/EFS) lives **by
-    // / below** of the file system: the plain text of a backup can
+    /// Importa porque en Android el cifrado por fichero (FBE/EFS) vive **por
+    /// debajo** del sistema de ficheros: el texto plano de un backup puede
     /// estar ya cifrado por hardware aunque `/proc/mounts` no lo diga => con
     /// `DESCONOCIDO` la boveda no promete una restauracion en claro.
     #[serde(default)]
     pub source_encryption: String,
-    // / Coverage of the **safe world** (7 partitions + critical routes + keystore2).
+    /// Cobertura del **mundo seguro** (7 particiones + rutas criticas + keystore2).
     ///
     /// Si `completo` es `false`, el manifiesto **avisa** de que el backup no
     /// basta para restaurar en otro dispositivo (falta `keystore2`/TEE).
@@ -134,10 +134,10 @@ pub struct VaultManifest {
 }
 
 // ---------------------------------------------------------------------------
-// EFS/safe world
+// EFS / mundo seguro
 // ---------------------------------------------------------------------------
 
-// / Storage Encryption Status (EFS/FBE) and Secure World.
+/// Estado del cifrado del almacenamiento (EFS / FBE) y del mundo seguro.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SecureStorageState {
     /// Hay algun montaje con cifrado explicito (`f2fs.crypto`, `encrypt`, ...).
@@ -146,8 +146,8 @@ pub struct SecureStorageState {
     pub encrypted_mounts: Vec<String>,
     /// `/data` o `/mnt/efs` aparecen cifrados.
     pub data_encrypted: bool,
-    // / Hardware-backed keystore flag (Some(true) if a node was seen
-    // / TEE/SE). It is an **indicator**, not a test.
+    /// Indicador de keystore hardware-backed (Some(true) si se vio un nodo
+    /// TEE/SE). Es un **indicador**, no una prueba.
     pub keystore_hardware_backed: Option<bool>,
     /// `EFS+HW` | `EFS` | `DESCONOCIDO`.
     pub verdict: String,
@@ -165,7 +165,7 @@ pub fn parse_encrypted_mounts(mounts: &str) -> Vec<String> {
         let _src = it.next();
         // OJO: en /proc/mounts el orden es `dispositivo punto_de_montaje tipo_fs
         // opciones` => el punto de montaje va en 2o y el tipo en 3o (invertirlos
-        // causes NO encrypted mounts to be detected).
+        // hace que no se detecte NINGUN montaje cifrado).
         let mountpoint = match it.next() {
             Some(v) => v,
             None => continue,
@@ -183,7 +183,7 @@ pub fn parse_encrypted_mounts(mounts: &str) -> Vec<String> {
     out
 }
 
-// / Types of fs that **cannot** be encrypted per file.
+/// Tipos de fs que **no** pueden estar cifrados por fichero.
 const FS_SIEMPRE_EN_CLARO: &[&str] = &["tmpfs", "vfat", "sdcardfs", "fuse", "overlay", "ramfs"];
 
 /// Clasifica el cifrado del almacenamiento de un origen: `EFS` | `CLARO` |
@@ -228,15 +228,15 @@ pub fn classify_source_encryption_live(src: &str) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// Secure world coverage (all 7 partitions + EFS critical paths)
+// Cobertura del mundo seguro (las 7 particiones + las rutas criticas del EFS)
 // ---------------------------------------------------------------------------
 
-// / The **7 partitions of the safe world** measured on the mobile (P2-TEE,
+/// Las **7 particiones del mundo seguro** medidas en el móvil (P2-TEE,
 /// `docs/RE_SECURE_WORLD_INVENTORY.md`).
 ///
 /// No todas hacen falta para un backup: `prism` es contenido (256 MiB), las
-// / another six are key/config stuff that boot and
-// /unlock **yes** they need.
+/// otras seis son material de claves/configuración que el arranque y el
+/// desbloqueo **sí** necesitan.
 pub const SECURE_WORLD_PARTITIONS: &[(&str, &str)] = &[
     ("keystorage", "almacen de claves del bootloader"),
     ("keyrefuge", "refugio de claves"),
@@ -247,8 +247,8 @@ pub const SECURE_WORLD_PARTITIONS: &[(&str, &str)] = &[
     ("prism", "contenido (256 MiB), NO es material de claves"),
 ];
 
-// / EFS routes whose material **cannot** be rebuilt with the backup
-// / only (measurements on mobile).
+/// Rutas del EFS cuyo material **no** se puede re-construir con el backup
+/// solo (medidas en el móvil).
 pub const SECURE_WORLD_CRITICAL: &[(&str, &str)] = &[
     (
         "/mnt/vendor/efs/DAK",
@@ -264,7 +264,7 @@ pub const SECURE_WORLD_CRITICAL: &[(&str, &str)] = &[
     ),
 ];
 
-// / One of the 7 partitions in the world is safe and if it is mounted.
+/// Una de las 7 particiones del mundo seguro y si esta montada.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SecureWorldPart {
     pub nombre: String,
@@ -273,33 +273,33 @@ pub struct SecureWorldPart {
     pub montada: bool,
 }
 
-// / A critical route of the EFS and if it has been seen.
+/// Una ruta critica del EFS y si se ha visto.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SecureWorldPath {
     pub ruta: String,
     pub descripcion: String,
-    // / Has it been seen on the device?
+    /// ¿Se ha visto en el dispositivo?
     pub presente: bool,
 }
 
-// / Coverage of the material of the safe world in a backup.
+/// Cobertura del material del mundo seguro en un backup.
 ///
 /// Esto **no** es decorativo: un backup de `/data` + EFS **sin `keystore2`
-// / (not even the TEE) is an incomplete backup** ⇒ that's why the manifesto says so
-// / with its own boolean and warnings, instead of assuming that
-// / can restore to another device.
+/// (ni la TEE) es un backup incompleto** ⇒ por eso el manifiesto lo dice
+/// con su propio booleano y sus avisos, en vez de dar por hecho que se
+/// puede restaurar en otro dispositivo.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct SecureWorldCoverage {
     pub particiones: Vec<SecureWorldPart>,
     pub rutas_criticas: Vec<SecureWorldPath>,
     /// ¿Esta `keystore2` (el motor del sistema) disponible?
     pub keystore2_disponible: bool,
-    // / Is the material to restore on another device **complete**?
+    /// ¿Esta **completo** el material para restaurar en otro dispositivo?
     pub completo: bool,
     pub avisos: Vec<String>,
 }
 
-// / Calculate the coverage of the safe world.
+/// Calcula la cobertura del mundo seguro.
 ///
 /// * `montajes`: contenido de `/proc/mounts` (para saber qué particiones
 ///   están montadas);
@@ -400,7 +400,7 @@ pub fn cobertura_mundo_secreto_live() -> SecureWorldCoverage {
     cov
 }
 
-// / Real state of encrypted storage and secure world.
+/// Estado real del almacenamiento cifrado y del mundo seguro.
 pub fn efs_state() -> SecureStorageState {
     let mut notes: Vec<String> = Vec::new();
     let mounts = std::fs::read_to_string("/proc/mounts").unwrap_or_default();
@@ -420,7 +420,7 @@ pub fn efs_state() -> SecureStorageState {
         let mp = m.split_whitespace().next().unwrap_or("");
         mp == "/data" || mp.starts_with("/data/") || mp.starts_with("/mnt/efs")
     });
-    // Hardware-backed keystore flag (not test): TEE/SE node.
+    // Indicador (no prueba) de keystore hardware-backed: nodo TEE/SE.
     let tee = [
         "/dev/tee",
         "/dev/fkeymaster",
@@ -469,13 +469,13 @@ pub fn hex(bytes: &[u8]) -> String {
     s
 }
 
-// / SHA-256 in hexadecimal from a buffer.
+/// SHA-256 en hexadecimal de un buffer.
 pub fn sha256_hex(data: &[u8]) -> String {
     hex(&Sha256::digest(data))
 }
 
 /// Bytes aleatorios criptográficos (`/dev/urandom`), con respaldo no
-// /cryptographic if the device does not expose it.
+/// criptográfico si el dispositivo no lo expone.
 fn random_bytes(n: usize) -> Vec<u8> {
     if let Ok(mut f) = fs::File::open("/dev/urandom") {
         let mut buf = vec![0u8; n];
@@ -483,7 +483,7 @@ fn random_bytes(n: usize) -> Vec<u8> {
             return buf;
         }
     }
-    // Backup: mix of clock + pid + counter (NOT cryptographic).
+    // Respaldo: mezcla de reloj + pid + contador (NO criptográfico).
     let mut seed = Vec::new();
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -504,7 +504,7 @@ fn random_bytes(n: usize) -> Vec<u8> {
     out
 }
 
-// / Current date/time in ISO-8601 UTC.
+/// Fecha/hora actual en ISO-8601 UTC.
 pub fn now_iso8601() -> String {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -533,7 +533,7 @@ pub fn now_iso8601() -> String {
     )
 }
 
-// / Comparison in constant time.
+/// Comparación en tiempo constante.
 fn ct_eq(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
         return false;
@@ -546,10 +546,10 @@ fn ct_eq(a: &[u8], b: &[u8]) -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// HMAC-SHA256 and PBKDF2 (RFC 2104 / RFC 2898)
+// HMAC-SHA256 y PBKDF2 (RFC 2104 / RFC 2898)
 // ---------------------------------------------------------------------------
 
-// / HMAC-SHA256 (RFC 2104).
+/// HMAC-SHA256 (RFC 2104).
 pub fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
     const BLOCK: usize = 64;
     let mut k = [0u8; BLOCK];
@@ -579,7 +579,7 @@ pub fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
     r
 }
 
-// / PBKDF2-HMAC-SHA256 (RFC 2898, dkLen multiple or not of hLen).
+/// PBKDF2-HMAC-SHA256 (RFC 2898, dkLen múltiplo o no de hLen).
 pub fn pbkdf2_hmac_sha256(password: &[u8], salt: &[u8], iterations: u32, dklen: usize) -> Vec<u8> {
     let mut out: Vec<u8> = Vec::with_capacity(dklen);
     let mut block: u32 = 1;
@@ -605,7 +605,7 @@ pub fn pbkdf2_hmac_sha256(password: &[u8], salt: &[u8], iterations: u32, dklen: 
 // AES-256 (FIPS-197) + GCM (NIST SP 800-38D)
 // ---------------------------------------------------------------------------
 
-// / AES S-box (FIPS-197, Fig. 7).
+/// S-box de AES (FIPS-197, Fig. 7).
 const SBOX: [u8; 256] = [
     0x63, 0x7c, 0x77, 0x7b, 0xf2, 0x6b, 0x6f, 0xc5, 0x30, 0x01, 0x67, 0x2b, 0xfe, 0xd7, 0xab, 0x76,
     0xca, 0x82, 0xc9, 0x7d, 0xfa, 0x59, 0x47, 0xf0, 0xad, 0xd4, 0xa2, 0xaf, 0x9c, 0xa4, 0x72, 0xc0,
@@ -630,16 +630,16 @@ const RCON: [u8; 11] = [
     0x00, 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1b, 0x36,
 ];
 
-// / Multiply by x in GF(2^8) (monic polynomial 0x11b).
+/// Multiplica por x en GF(2^8) (polinomio mónico 0x11b).
 fn xtime(x: u8) -> u8 {
     (x << 1) ^ if x & 0x80 != 0 { 0x1b } else { 0x00 }
 }
 
-// / AES round as used by AEGIS (RFC 10032, section 3.2):
+/// Ronda AES tal y como la usa AEGIS (RFC 10032, seccion 3.2):
 /// `MixColumns(ShiftRows(SubBytes(in))) XOR rk`.
 ///
-// / It is exposed here because AEGIS needs **the round**, not the encryption
-// / complete (AEGIS is "inverse-free": there is no AEGIS with the final round).
+/// Se expone aqui porque AEGIS necesita **la ronda**, no el cifrado
+/// completo (AEGIS es "inverse-free": no existe AEGIS con la ronda final).
 pub fn aes_round(input: &[u8; 16], round_key: &[u8; 16]) -> [u8; 16] {
     let mut s = *input;
     for b in s.iter_mut() {
@@ -653,13 +653,13 @@ pub fn aes_round(input: &[u8; 16], round_key: &[u8; 16]) -> [u8; 16] {
     s
 }
 
-// / AES-256 block cipher.
+/// Cifrador de bloque AES-256.
 struct Aes256 {
     round_keys: [u8; 240], // 15 rondas × 16 bytes
 }
 
 impl Aes256 {
-    // / Expands the key to 256 bits (Nk=8, Nr=14).
+    /// Expande la clave de 256 bits (Nk=8, Nr=14).
     fn new(key: &[u8]) -> Aes256 {
         const NK: usize = 8;
         const NR: usize = 14;
@@ -693,7 +693,7 @@ impl Aes256 {
         Aes256 { round_keys: w }
     }
 
-    // / Encrypts a 16-byte block.
+    /// Cifra un bloque de 16 bytes.
     fn encrypt_block(&self, block: &[u8; 16]) -> [u8; 16] {
         let mut s = *block;
         for i in 0..16 {
@@ -743,7 +743,7 @@ fn mix_columns(s: &mut [u8; 16]) {
     }
 }
 
-// / Multiplication in GF(2^128) for GHASH.
+/// Multiplicación en GF(2^128) para GHASH.
 fn ghash_mul(x: &mut [u8; 16], h: &[u8; 16]) {
     let mut z = [0u8; 16];
     let mut v = *h;
@@ -766,7 +766,7 @@ fn ghash_mul(x: &mut [u8; 16], h: &[u8; 16]) {
     *x = z;
 }
 
-// /GHASH over AAD + ciphertext.
+/// GHASH sobre AAD + texto cifrado.
 fn ghash(h: &[u8; 16], aad: &[u8], ct: &[u8]) -> [u8; 16] {
     let mut y = [0u8; 16];
     let feed = |data: &[u8], y: &mut [u8; 16]| {
@@ -794,7 +794,7 @@ fn ghash(h: &[u8; 16], aad: &[u8], ct: &[u8]) -> [u8; 16] {
     y
 }
 
-// / Increments the last 4 bytes of the counter (GCM CTR mode).
+/// Incrementa los 4 últimos bytes del contador (modo CTR de GCM).
 fn inc32(counter: &mut [u8; 16]) {
     for i in (12..16usize).rev() {
         let (v, carry) = counter[i].overflowing_add(1);
@@ -805,7 +805,7 @@ fn inc32(counter: &mut [u8; 16]) {
     }
 }
 
-// / GCM encryption with 96-bit IV. Returns (ciphertext, tag).
+/// Cifrado GCM con IV de 96 bits. Devuelve (texto cifrado, tag).
 fn gcm_encrypt(
     key: &Aes256,
     nonce: &[u8; NONCE_LEN],
@@ -829,10 +829,10 @@ fn gcm_encrypt(
         }
         off += 16;
     }
-    // T = GCTR(K, J0, S) with |S| = 16 → T = E(K, J0) ⊕ S
+    // T = GCTR(K, J0, S) con |S| = 16 → T = E(K, J0) ⊕ S
     // (NIST SP 800-38D, §7.1). El GHASH `s` **sí** forma parte del tag: sin
-    // that XOR the tag would not depend on the ciphertext or the AAD and a chunk
-    // altered, rearranged or renamed would pass verification.
+    // ese XOR el tag no dependería del texto cifrado ni del AAD y un chunk
+    // alterado, reordenado o renombrado pasaría la verificación.
     let s = ghash(&h, aad, &ct);
     let ek = key.encrypt_block(&j0);
     let mut tag = [0u8; TAG_LEN];
@@ -842,7 +842,7 @@ fn gcm_encrypt(
     (ct, tag)
 }
 
-// / GCM decryption with tag verification.
+/// Descifrado GCM con verificación del tag.
 fn gcm_decrypt(
     key: &Aes256,
     nonce: &[u8; NONCE_LEN],
@@ -883,10 +883,10 @@ fn gcm_decrypt(
 }
 
 // ---------------------------------------------------------------------------
-// Vault format
+// Formato de bóveda
 // ---------------------------------------------------------------------------
 
-// / Header parsed.
+/// Cabecera parseada.
 struct VaultHeader {
     version: u32,
     kdf_id: u8,
@@ -908,7 +908,7 @@ fn derive_nonce(nonce_key: &[u8], vault_id: &[u8], rel: &[u8], idx: usize) -> [u
     n
 }
 
-// / AAD: binds the chunk to its path and its index (anti-renaming/anti-reordering).
+/// AAD: ata el chunk a su ruta y a su índice (anti-renombrado/anti-reorden).
 fn build_aad(rel: &[u8], idx: usize) -> Vec<u8> {
     let mut aad = Vec::with_capacity(rel.len() + 5);
     aad.extend_from_slice(rel);
@@ -935,15 +935,15 @@ fn normalize_rel(rel: &str) -> Result<String, String> {
     Ok(parts.join("/"))
 }
 
-// / Goes through a directory collecting regular files (without symlinks).
+/// Recorre un directorio recogiendo ficheros regulares (sin symlinks).
 
 // ---------------------------------------------------------------------------
-// Sealed (encrypted)
+// Sellado (cifrado)
 // ---------------------------------------------------------------------------
 
-// / Encrypts an entire directory tree into a vault file.
+/// Cifra un árbol de directorios completo en un fichero de bóveda.
 ///
-// / Returns the resulting manifest.
+/// Devuelve el manifiesto resultante.
 pub fn seal(dir: &str, out: &str, passphrase: &str) -> Result<VaultManifest, String> {
     seal_with_iterations(
         dir,
@@ -954,12 +954,12 @@ pub fn seal(dir: &str, out: &str, passphrase: &str) -> Result<VaultManifest, Str
     )
 }
 
-// / The size of the chunk of the vault (the knob decides it).
+/// The size of the chunk of the vault (the knob decides it).
 fn chunk_size() -> usize {
     crate::effective_config::u64_de("backups.vault_chunk_bytes", CHUNK_SIZE as u64).max(1) as usize
 }
 
-// / From this size the upload of the vault to Drive is resumable (the knob).
+/// From this size the upload of the vault to Drive is resumable (the knob).
 fn resumable_threshold() -> u64 {
     crate::effective_config::u64_de(
         "backups.vault_resumable_threshold",
@@ -968,7 +968,7 @@ fn resumable_threshold() -> u64 {
 }
 
 /// Igual que [`seal`] pero con un número de iteraciones de PBKDF2 explícito
-// / (useful for quick tests or to tune the cost on the device).
+/// (útil para tests rápidos o para tunear el coste en el dispositivo).
 pub fn seal_with_iterations(
     dir: &str,
     out: &str,
@@ -1093,10 +1093,10 @@ pub fn seal_with_iterations(
                 .map_err(|e| format!("creación de {}: {}", parent.display(), e))?;
         }
     }
-    // MEASURED (2026-11-23, quality audit): the vault was written IN THE
+    // MEASURED (2026-11-23, auditoría de calidad): la bóveda se escribía EN EL
     // SITIO (`fs::write`) ⇒ un corte a mitad dejaba una bóveda CORRUPTA en
-    // the final route (and the previous one, if there was one, was already destroyed): a
-    // half vault cannot be opened or verified, and the good file
+    // la ruta final (y la anterior, si la había, ya estaba destruida): una
+    // bóveda a medias no se puede abrir ni verificar, y el fichero bueno
     // ya no está.  Ahora se escribe en `<out>.tmp` y se publica con un
     // rename atómico.
     let tmp = tmp_de(out);
@@ -1106,7 +1106,7 @@ pub fn seal_with_iterations(
 }
 
 /// Ruta temporal de una escritura: `<fichero>.tmp` (mismo directorio ⇒ el
-// /rename is atomic: same partition).
+/// rename es atómico: misma partición).
 fn tmp_de(out: &str) -> std::path::PathBuf {
     let mut p = std::path::PathBuf::from(out);
     let nombre = p
@@ -1118,10 +1118,10 @@ fn tmp_de(out: &str) -> std::path::PathBuf {
 }
 
 // ---------------------------------------------------------------------------
-// Opening (decryption) and verification
+// Apertura (descifrado) y verificación
 // ---------------------------------------------------------------------------
 
-// / Parse the header and manifest; returns the offset of the first chunk.
+/// Parsea la cabecera y el manifiesto; devuelve el offset del primer chunk.
 fn parse_header(raw: &[u8]) -> Result<(VaultHeader, VaultManifest, usize), String> {
     if raw.len() < VAULT_HEADER_LEN {
         return Err("bóveda truncada: cabecera incompleta".to_string());
@@ -1167,7 +1167,7 @@ fn parse_header(raw: &[u8]) -> Result<(VaultHeader, VaultManifest, usize), Strin
     ))
 }
 
-// / Parsed chunk log.
+/// Registro de chunk parseado.
 struct ChunkRecord {
     rel_path: String,
     index: usize,
@@ -1219,7 +1219,7 @@ fn parse_chunk(raw: &[u8], pos: usize) -> Result<ChunkRecord, String> {
 
 /// Descifra la bóveda en `dest` y devuelve las rutas relativas escritas.
 ///
-// / Verifies the GCM tag of each chunk and the SHA-256 of each file.
+/// Verifica el tag GCM de cada chunk y el SHA-256 de cada fichero.
 pub fn open(vault: &str, passphrase: &str, dest: &str) -> Result<Vec<String>, String> {
     if passphrase.is_empty() {
         return Err("la passphrase no puede estar vacía".to_string());
@@ -1259,7 +1259,7 @@ pub fn open(vault: &str, passphrase: &str, dest: &str) -> Result<Vec<String>, St
         pos = rec.next;
     }
 
-    // Each chunk must correspond to an entry in the manifest.
+    // Cada chunk debe corresponder a una entrada del manifiesto.
     for (rel, _) in &buffers {
         if !manifest.entries.iter().any(|e| &e.rel_path == rel) {
             return Err(format!(
@@ -1269,7 +1269,7 @@ pub fn open(vault: &str, passphrase: &str, dest: &str) -> Result<Vec<String>, St
         }
     }
 
-    // Integrity verification per file.
+    // Verificación de integridad por fichero.
     for entry in &manifest.entries {
         let buf = buffers
             .iter()
@@ -1300,13 +1300,13 @@ pub fn open(vault: &str, passphrase: &str, dest: &str) -> Result<Vec<String>, St
             fs::create_dir_all(parent)
                 .map_err(|e| format!("creación de {}: {}", parent.display(), e))?;
         }
-        // ATOMIC Write (MEASURED 2026-11-23, quality audit):
+        // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de calidad):
         // `fs::write` TRUNCA el destino antes de escribir ⇒ al abrir una
-        // vault above a previous extraction, a failure in the middle
-        // It left a PARTIAL file and the good one was already destroyed.
-        // With tmp + rename, the destination is left complete or untouched.
-        // The file starts with 0600: it is secret material (the vault keeps
-        // credentials, tokens and keys).
+        // bóveda encima de una extracción anterior, un fallo a mitad
+        // dejaba un fichero PARCIAL y el bueno ya estaba destruido.
+        // Con tmp + rename, el destino queda completo o no se toca.
+        // El fichero nace con 0600: es material secreto (la bóveda guarda
+        // credenciales, tokens y claves).
         crate::util_fs::write_atomic(&out_path, data, 0o600)
             .map_err(|e| format!("escritura de {}: {}", out_path.display(), e))?;
         written.push(rel.clone());
@@ -1314,11 +1314,11 @@ pub fn open(vault: &str, passphrase: &str, dest: &str) -> Result<Vec<String>, St
     Ok(written)
 }
 
-// / Verifies the **structural** integrity of the vault (without passphrase) and
-// /returns your manifest.
+/// Verifica la integridad **estructural** de la bóveda (sin passphrase) y
+/// devuelve su manifiesto.
 ///
-// / Verifies sizes, lengths and that the chunks of the file match the
-// /manifest entries. You CANNOT verify GCM tags (requires key).
+/// Verifica tamaños, longitudes y que los chunks del fichero coinciden con las
+/// entradas del manifiesto. NO puede verificar los tags GCM (requiere la clave).
 pub fn verify(vault: &str) -> Result<VaultManifest, String> {
     let raw = fs::read(vault).map_err(|e| format!("lectura de {}: {}", vault, e))?;
     let (_hdr, manifest, offset) = parse_header(&raw)?;
@@ -1367,25 +1367,25 @@ pub fn verify(vault: &str) -> Result<VaultManifest, String> {
 // Google Drive
 // ---------------------------------------------------------------------------
 
-// / Upload destination to Drive.
+/// Destino de subida a Drive.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DriveTarget {
-    // / Relative path within the vault.
+    /// Ruta relativa dentro de la bóveda.
     pub rel_path: String,
-    // /Final path within the destination folder in Drive.
+    /// Ruta final dentro de la carpeta de destino en Drive.
     pub target_path: String,
-    // / Size in bytes (encrypted text + tags).
+    /// Tamaño en bytes (texto cifrado + tags).
     pub size_bytes: u64,
-    // / Ascending order (0 = first).
+    /// Orden de subida (0 = primero).
     pub order: usize,
-    // / If it is convenient to use resumable upload by chunks.
+    /// Si conviene usar subida reanudable por chunks.
     pub resumable: bool,
 }
 
-// / Build the upload plan to Google Drive from the manifest.
+/// Construye el plan de subida a Google Drive a partir del manifiesto.
 ///
-// / Google Drive recommends (and for large files *requires*) resumable upload
-// / by chunks from 8 MiB; below the simple rise is more efficient.
+/// Google Drive recomienda (y en ficheros grandes *exige*) la subida reanudable
+/// por chunks a partir de 8 MiB; por debajo la subida simple es más eficiente.
 pub fn drive_upload_plan(manifest: &VaultManifest, target_dir: &str) -> Vec<DriveTarget> {
     let base = target_dir.trim_end_matches('/');
     manifest
@@ -1402,7 +1402,7 @@ pub fn drive_upload_plan(manifest: &VaultManifest, target_dir: &str) -> Vec<Driv
         .collect()
 }
 
-// / Quote a path to shell.
+/// Cita una ruta para shell.
 fn shell_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
@@ -1410,9 +1410,9 @@ fn shell_quote(s: &str) -> String {
 /// Comando `curl` para subir un chunk a una sesión reanudable de Drive.
 ///
 /// Se usa el `curl` del dispositivo y no Rust porque la huella TLS de los
-// /Rust clients (rustls) crashes with Google certificate validation;
+/// clientes Rust (rustls) choca con la validación de certificado de Google;
 /// el binario `curl` del sistema Android usa la pila TLS de BoringSSL del
-// / system and is the one that Google accepts on Android.
+/// sistema y es el que Google acepta en Android.
 pub fn drive_resumable_command(file: &str, session_uri: &str) -> String {
     let f = shell_quote(file);
     let s = shell_quote(session_uri);
@@ -1426,7 +1426,7 @@ pub fn drive_resumable_command(file: &str, session_uri: &str) -> String {
     )
 }
 
-// / Extracts the resumable session URI from the Google Drive response.
+/// Extrae la URI de sesión reanudable de la respuesta de Google Drive.
 ///
 /// Acepta tanto la cabecera HTTP `Location:` como el cuerpo JSON
 /// `{"location": "https://…"}` que devuelve la API v3 al crear la sesión.
@@ -1453,7 +1453,7 @@ pub fn parse_drive_session_response(body: &str) -> Result<String, String> {
         }
     }
 
-    // 2) JSON body.
+    // 2) Cuerpo JSON.
     if let Ok(v) = serde_json::from_str::<Value>(trimmed) {
         for key in ["location", "Location", "uploadUrl", "sessionUri"] {
             if let Some(s) = v.get(key).and_then(|x| x.as_str()) {
@@ -1467,7 +1467,7 @@ pub fn parse_drive_session_response(body: &str) -> Result<String, String> {
     Err("no se encontró la URI de sesión reanudable (Location)".to_string())
 }
 
-// / Validates that the URI is in the form of a resumable Drive session.
+/// Valida que la URI tenga forma de sesión reanudable de Drive.
 fn validate_session_uri(uri: &str) -> Result<String, String> {
     if !(uri.starts_with("https://") || uri.starts_with("http://")) {
         return Err(format!("URI de sesión inválida: {}", uri));
@@ -1476,10 +1476,10 @@ fn validate_session_uri(uri: &str) -> Result<String, String> {
 }
 
 // ---------------------------------------------------------------------------
-// W3 · Streaming sealing, verified restore and chunk upload
+// W3 · Sellado en streaming, restore verificado y subida por trozos
 // ---------------------------------------------------------------------------
 
-// / Writes a chunk record to the vault format.
+/// Escribe un registro de chunk en el formato de la bóveda.
 fn write_chunk_record<W: std::io::Write>(
     w: &mut W,
     rel: &str,
@@ -1509,16 +1509,16 @@ fn write_chunk_record<W: std::io::Write>(
     Ok(())
 }
 
-// / Seals a directory **in streaming**: memory limited to a chunk.
+/// Sella un directorio **en streaming**: memoria acotada a un chunk.
 ///
-// / The mobile has 5.9 GB free and the pack is tens of GB, so no
-// / an intermediate copy may exist: the file is read in chunks and
-// / figure piece by piece. Two passes are made over the origin (one for the
-// / SHA-256 from the manifest and another to encrypt), but the
-// / entire file nor its encryption in memory.
+/// El móvil tiene 5,9 GB libres y el pack son decenas de GB, así que no
+/// puede existir una copia intermedia: el fichero se lee por trozos y se
+/// cifra trozo a trozo. Se hacen dos pasadas sobre el origen (una para el
+/// SHA-256 del manifiesto y otra para cifrar), pero nunca se guarda el
+/// fichero entero ni su cifrado en memoria.
 ///
 /// Mismo formato (`MDV1`) que [`seal_with_iterations`]: las dos funciones
-// / produce interchangeable vaults.
+/// producen bóvedas intercambiables.
 pub fn seal_dir_streaming(
     dir: &str,
     out: &str,
@@ -1559,7 +1559,7 @@ pub fn seal_dir_streaming(
     let nonce_key = &dk[KEY_LEN..];
     let aes = Aes256::new(enc_key);
 
-    // --- Pass 1: size and SHA-256 of each file (streaming) -------------
+    // --- Pasada 1: tamaño y SHA-256 de cada fichero (streaming) -------------
     struct Meta {
         rel: String,
         path: PathBuf,
@@ -1621,7 +1621,7 @@ pub fn seal_dir_streaming(
     let mut f =
         fs::File::create(&tmp).map_err(|e| format!("escritura de {}: {}", tmp.display(), e))?;
 
-    // Header + manifest.
+    // Cabecera + manifiesto.
     let mut head: Vec<u8> = Vec::with_capacity(VAULT_HEADER_LEN + manifest_bytes.len());
     head.extend_from_slice(VAULT_MAGIC);
     head.extend_from_slice(&VAULT_VERSION.to_le_bytes());
@@ -1636,7 +1636,7 @@ pub fn seal_dir_streaming(
     f.write_all(&head)
         .map_err(|e| format!("escritura de {}: {}", out, e))?;
 
-    // --- Pass 2: encrypt piece by piece -------------------------------------
+    // --- Pasada 2: cifrar trozo a trozo -------------------------------------
     for m in &metas {
         let mut src = fs::File::open(&m.path)
             .map_err(|e| format!("lectura de {}: {}", m.path.display(), e))?;
@@ -1664,8 +1664,8 @@ pub fn seal_dir_streaming(
     }
     f.flush()
         .map_err(|e| format!("escritura de {}: {}", out, e))?;
-    // fsync + atomic post: in the final path there is always a vault
-    // COMPLETE (MEASURED 2026-11-23, quality audit).
+    // fsync + publicación atómica: en la ruta final hay siempre una bóveda
+    // COMPLETA (MEASURED 2026-11-23, auditoría de calidad).
     f.sync_all()
         .map_err(|e| format!("sincronización de {}: {}", out, e))?;
     drop(f);
@@ -1673,7 +1673,7 @@ pub fn seal_dir_streaming(
     Ok(manifest)
 }
 
-// / Calculates (size, SHA-256) of a file without loading it into memory.
+/// Calcula (tamaño, SHA-256) de un fichero sin cargarlo en memoria.
 fn hash_file_streaming(path: &Path) -> Option<(u64, String)> {
     let mut f = fs::File::open(path).ok()?;
     let mut h = Sha256::new();
@@ -1690,12 +1690,12 @@ fn hash_file_streaming(path: &Path) -> Option<(u64, String)> {
     Some((total, hex(&h.finalize())))
 }
 
-// / Open a **streaming** vault: decrypt chunk by chunk directly to the
-// / destination, without ever buffering the entire file.
+/// Abre una bóveda **en streaming**: descifra chunk a chunk directamente al
+/// destino, sin ever buffers el fichero entero.
 ///
 /// A diferencia de [`open`], aquí la memoria queda acotada a un chunk: es lo
-// / which allows you to restore a pack of tens of GB on a mobile phone with 5.9 GB
-// / free.
+/// que permite restaurar un pack de decenas de GB en un móvil con 5,9 GB
+/// libres.
 pub fn open_streaming(vault: &str, passphrase: &str, dest: &str) -> Result<Vec<String>, String> {
     use std::collections::BTreeMap;
     use std::io::{Read, Write};
@@ -1719,7 +1719,7 @@ pub fn open_streaming(vault: &str, passphrase: &str, dest: &str) -> Result<Vec<S
 
     fs::create_dir_all(dest).map_err(|e| format!("creación de {}: {}", dest, e))?;
 
-    // Hash per file, calculated while writing.
+    // Hash por fichero, calculado mientras se escribe.
     let mut hashes: BTreeMap<String, Sha256> = BTreeMap::new();
     let mut sizes: BTreeMap<String, u64> = BTreeMap::new();
     let mut order: Vec<String> = Vec::new();
@@ -1761,7 +1761,7 @@ pub fn open_streaming(vault: &str, passphrase: &str, dest: &str) -> Result<Vec<S
         pos = rec.next;
     }
 
-    // Verification by file against the manifest.
+    // Verificación por fichero contra el manifiesto.
     for entry in &manifest.entries {
         let h = hashes
             .get(&entry.rel_path)
@@ -1785,39 +1785,39 @@ pub fn open_streaming(vault: &str, passphrase: &str, dest: &str) -> Result<Vec<S
     Ok(order)
 }
 
-// /The result of verifying a restore.
+/// El resultado de verificar un restore.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RestoreReport {
-    // / Each reading checked.
+    /// Cada lectura comprobada.
     pub reads: Vec<RestoreRead>,
     /// `true` si todas las lecturas casaron.
     pub ok: bool,
 }
 
-// / A verified reading after restoring.
+/// Una lectura comprobada tras restaurar.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RestoreRead {
-    // / Route within the pack.
+    /// Ruta dentro del pack.
     pub rel_path: String,
-    // / Bytes actually read from the destination.
+    /// Bytes leídos de verdad del destino.
     pub bytes_read: u64,
-    // / SHA-256 calculated on what was read.
+    /// SHA-256 calculado sobre lo leído.
     pub sha256: String,
-    // /Hash that the manifest expected.
+    /// Hash que esperaba el manifiesto.
     pub expected_sha256: String,
     /// `true` si casan.
     pub ok: bool,
 }
 
-// / **Restore tested**: rereads the indicated files from the destination and checks
-// / your SHA-256 against the vault manifest.
+/// **Restore probado**: relee del destino los ficheros indicados y comprueba
+/// su SHA-256 contra el manifiesto de la bóveda.
 ///
-// / A backup without proven restore is not a backup: this is what it proves
-// / that the pack serves. The manifest reads **without** passphrase (it is in clear
-// / in the header), so the check is independent of the key.
+/// Un backup sin restore probado no es un backup: esto es lo que demuestra
+/// que el pack sirve. El manifiesto se lee **sin** passphrase (está en claro
+/// en la cabecera), así que la comprobación es independiente de la clave.
 ///
 /// `picks` son las rutas relativas a releer (por ejemplo las tres lecturas
-// / minimum real: a text file, a multimedia file and a state file).
+/// reales mínimas: un fichero de texto, uno multimedia y uno del estado).
 pub fn restore_verify(vault: &str, dest: &str, picks: &[&str]) -> Result<RestoreReport, String> {
     let raw = fs::read(vault).map_err(|e| format!("lectura de {}: {}", vault, e))?;
     let (_hdr, manifest, _offset) = parse_header(&raw)?;
@@ -1855,13 +1855,13 @@ pub fn restore_verify(vault: &str, dest: &str, picks: &[&str]) -> Result<Restore
     Ok(RestoreReport { reads, ok })
 }
 
-// / Derives a vault key from a **hardware-bound secret**.
+/// Deriva una clave de bóveda a partir de un **secreto ligado al hardware**.
 ///
-// / The secret (for example the material from a hardware-backed Keystore or from
-// / a secure element) is obtained by the caller **on the device itself**;
-// / This module only derives and never reads, saves or transmits the secret.
-// / It is the basis of the L3 level: the credentials are encrypted with a key that does not
-// / exists outside of the mobile.
+/// El secreto (por ejemplo el material de una Keystore hardware-backed o de
+/// un secure element) lo obtiene el llamante **en el propio dispositivo**;
+/// este módulo sólo deriva y nunca lee, guarda ni transmite el secreto.
+/// Es la base del nivel L3: las credenciales se cifran con una clave que no
+/// existe fuera del móvil.
 pub fn derive_hardware_key(
     device_secret: &[u8],
     salt: &[u8],
@@ -1879,26 +1879,26 @@ pub fn derive_hardware_key(
     Ok(out)
 }
 
-// / A piece of the vault ready to be uploaded to Drive.
+/// Un trozo de la bóveda listo para subirse a Drive.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DriveChunk {
-    // / Slice index.
+    /// Índice del trozo.
     pub index: u32,
-    // / Movement in the vault file.
+    /// Desplazamiento en el fichero de bóveda.
     pub offset: u64,
-    // / Length of the piece.
+    /// Longitud del trozo.
     pub len: u64,
-    // /SHA-256 stub.
+    /// SHA-256 del trozo.
     pub sha256: String,
     /// Cabecera `Content-Range` correspondiente.
     pub content_range: String,
 }
 
-// / Piecewise upload plan to Drive, with SHA-256 per piece.
+/// Plan de subida por trozos a Drive, con SHA-256 por trozo.
 ///
-// / The mobile does not have space for an intermediate copy: the vault file
-// / is uploaded **by ranges**, calculating the hash of each range as it is read.
-// / The chunk size has to be a multiple of 1 MiB for the command
+/// El móvil no tiene espacio para una copia intermedia: el fichero de bóveda
+/// se sube **por rangos**, calculando el hash de cada rango mientras se lee.
+/// El tamaño de trozo tiene que ser múltiplo de 1 MiB para que el comando
 /// `dd` sea reproducible en Android (toybox).
 pub fn drive_chunk_plan(vault: &str, chunk_size: u64) -> Result<Vec<DriveChunk>, String> {
     const MIB: u64 = 1024 * 1024;
@@ -1933,7 +1933,7 @@ pub fn drive_chunk_plan(vault: &str, chunk_size: u64) -> Result<Vec<DriveChunk>,
     Ok(out)
 }
 
-// / SHA-256 of a file range, without loading the entire file into memory.
+/// SHA-256 de un rango del fichero, sin cargarlo entero en memoria.
 fn chunk_sha256_at(path: &str, offset: u64, len: u64) -> Option<String> {
     use std::io::{Read, Seek, SeekFrom};
     let mut f = fs::File::open(path).ok()?;
@@ -1954,7 +1954,7 @@ fn chunk_sha256_at(path: &str, offset: u64, len: u64) -> Option<String> {
 }
 
 /// Comando `curl` para subir **un trozo** de la bóveda a una sesión
-// / resumeable from Drive.
+/// reanudable de Drive.
 ///
 /// No hace copia local: `dd` recorta el rango en memoria y lo pipea a `curl`.
 pub fn drive_chunk_command(vault: &str, chunk: &DriveChunk, session_uri: &str) -> String {
@@ -1975,7 +1975,7 @@ pub fn drive_chunk_command(vault: &str, chunk: &DriveChunk, session_uri: &str) -
     )
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -1997,7 +1997,7 @@ mod tests {
 
     // --- Primitivas criptográficas -----------------------------------------
 
-    # [test]
+    #[test]
     fn aes256_cifra_el_vector_de_fips197() {
         // FIPS-197, Apéndice C.3: AES-256.
         let key: Vec<u8> = (0u8..32).collect();
@@ -2014,9 +2014,9 @@ mod tests {
         assert_eq!(ct, expect);
     }
 
-    # [test]
+    #[test]
     fn gcm_encapsula_el_vector_de_nist() {
-        // NIST GCM, Test Case 13/14 (AES-256, 96-bit all-zero IV).
+        // NIST GCM, Test Case 13/14 (AES-256, IV de 96 bits todo cero).
         let aes = Aes256::new(&[0u8; 32]);
         let nonce = [0u8; 12];
         let (ct, tag) = gcm_encrypt(&aes, &nonce, &[], &[]);
@@ -2028,48 +2028,48 @@ mod tests {
         assert_eq!(hex(&tag), "d0d1c8a799996bf0265b98b5d48ab919");
     }
 
-    # [test]
+    #[test]
     fn gcm_ata_el_aad_al_vector_de_nist() {
-        // NIST GCM, Test Case 15/16 (AES-256, 96-bit all-zero IV, AAD
-        // 128 bits). These are the cases that show that the AAD enters the tag:
-        // without AAD the same text with and without associated data CANNOT be shared
+        // NIST GCM, Test Case 15/16 (AES-256, IV de 96 bits todo cero, AAD de
+        // 128 bits). Son los casos que demuestran que el AAD entra en el tag:
+        // sin AAD el mismo texto con y sin datos asociados NO puede compartir
         // etiqueta. En la bóveda el AAD es `rel_path || 0x00 || idx`, así que
-        // renaming or reordering a chunk breaks authentication.
+        // renombrar o reordenar un chunk rompe la autenticación.
         let aes = Aes256::new(&[0u8; 32]);
         let nonce = [0u8; 12];
         let aad = [0u8; 16];
 
-        // T15: empty plain text.
+        // T15: texto plano vacío.
         let (ct, tag) = gcm_encrypt(&aes, &nonce, &aad, &[]);
         assert!(ct.is_empty());
         assert_eq!(hex(&tag), "2d45552d8575922b3ca3cc538442fa26");
 
-        // T16: a 16-byte block.
+        // T16: un bloque de 16 bytes.
         let (ct, tag) = gcm_encrypt(&aes, &nonce, &aad, &[0u8; 16]);
         assert_eq!(hex(&ct), "cea7403d4d606b6e074ec5d3baf39d18");
         assert_eq!(hex(&tag), "ae9b1771dba9cf62b39be017940330b4");
 
-        // Same text and same nonce with ANOTHER AAD → same ciphertext (the AAD
-        // does not touch the CTR) but different label: the AAD is cryptographically
-        // tied to the chunk.
+        // Mismo texto y mismo nonce con OTRO AAD → mismo texto cifrado (el AAD
+        // no toca el CTR) pero etiqueta distinta: el AAD está criptográficamente
+        // atado al chunk.
         let (ct2, tag2) = gcm_encrypt(&aes, &nonce, &[0u8; 15], &[0u8; 16]);
         assert_eq!(ct2, ct);
         assert_ne!(tag2, tag);
 
-        // And decryption with the wrong AAD should fail authentication.
+        // Y el descifrado con el AAD equivocado debe fallar la autenticación.
         let err = gcm_decrypt(&aes, &nonce, &[0u8; 15], &ct, &tag).unwrap_err();
         assert!(err.contains("autenticación") || err.contains("autenticacion"));
     }
 
-    # [test]
+    #[test]
     fn hmac_y_pbkdf2_coinciden_con_los_valores_estandar() {
-        // RFC 4231, case 1: HMAC-SHA-256 with 20-byte key of 0x0b.
+        // RFC 4231, caso 1: HMAC-SHA-256 con clave de 20 bytes de 0x0b.
         let mac = hmac_sha256(&[0x0b; 20], b"Hi There");
         assert_eq!(
             hex(&mac),
             "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"
         );
-        // RFC 6070 does not cover SHA-256; classic vector PBKDF2-HMAC-SHA256:
+        // RFC 6070 no cubre SHA-256; vector clásico PBKDF2-HMAC-SHA256:
         // P="password", S="salt", c=1  -> 120fb6cffcf8b32c43e7225256c4f837
         //                            c=2  -> ae4d0c95af6b46d32d0adff928f06dd02a303f8ef3c251dfd6e2d85a95474c43
         let d1 = pbkdf2_hmac_sha256(b"password", b"salt", 1, 32);
@@ -2086,7 +2086,7 @@ mod tests {
 
     // --- Bóveda -------------------------------------------------------------
 
-    # [test]
+    #[test]
     fn round_trip_de_la_boveda() {
         let src = tmpdir("src");
         let dst = tmpdir("dst");
@@ -2100,7 +2100,7 @@ mod tests {
         assert_eq!(manifest.algorithm, "AES-256-GCM");
         assert_eq!(manifest.kdf, "PBKDF2-HMAC-SHA256");
         assert!(manifest.total_plain_bytes > 0);
-        // Plain text should NOT appear in the vault file.
+        // El texto plano NO debe aparecer en el fichero de bóveda.
         let raw = fs::read(&vault).unwrap();
         assert!(!raw.windows(20).any(|w| w == b"contenido secreto A"));
 
@@ -2119,7 +2119,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dst);
     }
 
-    # [test]
+    #[test]
     fn passphrase_incorrecta_falla_el_tag_gcm() {
         let src = tmpdir("src2");
         let dst = tmpdir("dst2");
@@ -2132,7 +2132,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dst);
     }
 
-    # [test]
+    #[test]
     fn fichero_alterado_es_detectado() {
         let src = tmpdir("src3");
         let dst = tmpdir("dst3");
@@ -2149,7 +2149,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dst);
     }
 
-    # [test]
+    #[test]
     fn renombrar_un_chunk_rompe_el_aad() {
         let src = tmpdir("src4");
         let dst = tmpdir("dst4");
@@ -2157,8 +2157,8 @@ mod tests {
         let vault = format!("{}/v.mdv", dst);
         seal_with_iterations(&src, &vault, "buena", 1000).unwrap();
         let mut raw = fs::read(&vault).unwrap();
-        // Locate the path "x.txt" within the chunk log and rename it
-        // (last appearance: the manifest comes before the chunks).
+        // Localiza la ruta "x.txt" dentro del registro de chunk y la renombra
+        // (última aparición: el manifiesto va antes que los chunks).
         let pos = raw
             .windows(5)
             .rposition(|w| w == b"x.txt")
@@ -2171,7 +2171,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dst);
     }
 
-    # [test]
+    #[test]
     fn verify_devuelve_el_manifiesto_y_detecta_manipulaciones() {
         let src = tmpdir("src5");
         let dst = tmpdir("dst5");
@@ -2184,7 +2184,7 @@ mod tests {
         assert_eq!(m.entries[0].plaintext_len, 5);
         assert_eq!(m.entries[0].nonce.len(), 24); // 12 bytes en hex
 
-        // Truncating the vault should cause verify() to fail.
+        // Truncar la bóveda debe hacer fallar verify().
         let raw = fs::read(&vault).unwrap();
         fs::write(&vault, &raw[..raw.len() - 5]).unwrap();
         assert!(verify(&vault).is_err());
@@ -2192,9 +2192,9 @@ mod tests {
         let _ = fs::remove_dir_all(&dst);
     }
 
-    // --- Safe world --------------------------------------------------------
+    // --- Mundo seguro --------------------------------------------------------
 
-    // / Example setups with the 7 safe world partitions.
+    /// Montajes de ejemplo con las 7 particiones del mundo seguro.
     fn montajes_mundo_seguro() -> String {
         [
             "/dev/block/bootdevice/by-name/keystorage /keystorage erofs ro,seclabel",
@@ -2209,7 +2209,7 @@ mod tests {
         .join("\n")
     }
 
-    # [test]
+    #[test]
     fn cobertura_mundo_secreto_completa_cuando_estan_todo() {
         let cov = cobertura_mundo_secreto(
             &montajes_mundo_seguro(),
@@ -2227,7 +2227,7 @@ mod tests {
         assert!(cov.completo, "avisos: {:?}", cov.avisos);
     }
 
-    # [test]
+    #[test]
     fn sin_keystore2_el_backup_se_declara_incompleto() {
         let cov = cobertura_mundo_secreto(
             &montajes_mundo_seguro(),
@@ -2246,18 +2246,18 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn falta_de_particiones_y_de_rutas_criticas_se_reporta() {
         let cov = cobertura_mundo_secreto("", &[], false);
         assert!(!cov.completo);
         assert_eq!(cov.particiones.len(), 7);
         assert!(cov.particiones.iter().all(|p| !p.montada));
         assert!(cov.rutas_criticas.iter().all(|r| !r.presente));
-        // 7 warnings for partitions + 3 for routes + 1 for keystore2
+        // 7 avisos de particiones + 3 de rutas + 1 de keystore2
         assert!(cov.avisos.len() >= 11, "avisos: {:?}", cov.avisos);
     }
 
-    # [test]
+    #[test]
     fn la_particion_prism_no_es_material_de_claves() {
         let prism = SECURE_WORLD_PARTITIONS
             .iter()
@@ -2268,7 +2268,7 @@ mod tests {
 
     // --- Drive --------------------------------------------------------------
 
-    # [test]
+    #[test]
     fn plan_de_subida_a_drive() {
         let manifest = VaultManifest {
             version: 1,
@@ -2306,26 +2306,26 @@ mod tests {
         assert_eq!(plan[1].size_bytes, 20_000_016);
     }
 
-    # [test]
+    #[test]
     fn parseo_de_la_respuesta_de_drive() {
-        // HTTP header.
+        // Cabecera HTTP.
         let hdr = "HTTP/1.1 200 OK\r\nLocation: https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=ABC\r\n\r\n";
         assert_eq!(
             parse_drive_session_response(hdr).unwrap(),
             "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=ABC"
         );
-        // JSON body.
+        // Cuerpo JSON.
         let json = r#"{"location":"https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=XYZ"}"#;
         assert_eq!(
             parse_drive_session_response(json).unwrap(),
             "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=XYZ"
         );
-        // No Location → error.
+        // Sin Location → error.
         assert!(parse_drive_session_response("{\"error\":{\"code\":400}}").is_err());
         assert!(parse_drive_session_response("").is_err());
     }
 
-    # [test]
+    #[test]
     fn comando_curl_reanudable() {
         let cmd = drive_resumable_command("/sdcard/v.mdv", "https://example/session");
         assert!(cmd.starts_with("curl"));
@@ -2335,9 +2335,9 @@ mod tests {
         assert!(cmd.contains("https://example/session"));
     }
 
-    // --- W3 · streaming, restore and chunk upload -------------------------
+    // --- W3 · streaming, restore y subida por trozos -------------------------
 
-    # [test]
+    #[test]
     fn el_sellado_en_streaming_produce_la_misma_estructura_que_el_normal() {
         let src = tmpdir("s1");
         let dst = tmpdir("d1");
@@ -2357,7 +2357,7 @@ mod tests {
             assert_eq!(a.sha256_plain, b.sha256_plain);
         }
         assert_eq!(m1.total_plain_bytes, m2.total_plain_bytes);
-        // Both vaults open with the same passphrase.
+        // Ambas bóvedas se abren con la misma passphrase.
         let out1 = format!("{}/o1", dst);
         let out2 = format!("{}/o2", dst);
         assert_eq!(open(&v_normal, "clave", &out1).unwrap().len(), 2);
@@ -2366,7 +2366,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dst);
     }
 
-    # [test]
+    #[test]
     fn el_streaming_trocea_y_restaura_exacto() {
         let src = tmpdir("s2");
         let dst = tmpdir("d2");
@@ -2397,7 +2397,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dst);
     }
 
-    # [test]
+    #[test]
     fn el_streaming_detecta_un_fichero_alterado() {
         let src = tmpdir("s3");
         let dst = tmpdir("d3");
@@ -2418,7 +2418,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dst);
     }
 
-    # [test]
+    #[test]
     fn restore_verify_relee_de_verdad_del_destino() {
         let src = tmpdir("s4");
         let dst = tmpdir("d4");
@@ -2430,7 +2430,7 @@ mod tests {
         let out = format!("{}/out", dst);
         open_streaming(&vault, "clave", &out).unwrap();
 
-        // The 3 minimum real readings.
+        // Las 3 lecturas reales mínimas.
         let rep = restore_verify(&vault, &out, &["nota.txt", "foto.jpg", "estado.log"]).unwrap();
         assert!(rep.ok, "el restore debe verificar: {:?}", rep.reads);
         assert_eq!(rep.reads.len(), 3);
@@ -2438,7 +2438,7 @@ mod tests {
         assert_eq!(rep.reads[1].bytes_read, 3000);
         assert!(rep.reads.iter().all(|r| r.sha256.len() == 64));
 
-        // If a file is deleted from the destination, the read fails.
+        // Si se borra un fichero del destino, la lectura falla.
         fs::remove_file(format!("{}/foto.jpg", out)).unwrap();
         let rep2 = restore_verify(&vault, &out, &["nota.txt", "foto.jpg"]).unwrap();
         assert!(!rep2.ok);
@@ -2446,7 +2446,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dst);
     }
 
-    # [test]
+    #[test]
     fn la_clave_ligada_al_hardware_exige_un_secreto_real() {
         assert!(derive_hardware_key(b"corto", b"salt", 1000).is_err());
         let a = derive_hardware_key(&[7u8; 32], b"salt", 1000).unwrap();
@@ -2458,7 +2458,7 @@ mod tests {
         assert!(derive_hardware_key(&[7u8; 32], b"", 1000).is_err());
     }
 
-    # [test]
+    #[test]
     fn el_plan_de_subida_por_trozos_tiene_hash_y_rango() {
         let src = tmpdir("s5");
         let dst = tmpdir("d5");
@@ -2476,7 +2476,7 @@ mod tests {
             format!("bytes 0-{}/{}", 1024 * 1024 - 1, vault_size)
         );
         assert_eq!(chunks[0].sha256.len(), 64);
-        // The chunk size must be a multiple of MiB.
+        // El tamaño de trozo tiene que ser múltiplo de MiB.
         assert!(drive_chunk_plan(&vault, 1000).is_err());
 
         let cmd = drive_chunk_command(&vault, &chunks[1], "https://example/session");
@@ -2487,7 +2487,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dst);
     }
 
-    // ---- EFS / safe world -------------------------------------------
+    // ---- EFS / mundo seguro -------------------------------------------
 
     fn mounts_sample() -> String {
         [
@@ -2500,7 +2500,7 @@ mod tests {
         .join("\n")
     }
 
-    # [test]
+    #[test]
     fn test_parse_encrypted_mounts() {
         let enc = parse_encrypted_mounts(&mounts_sample());
         assert_eq!(enc.len(), 2, "{:?}", enc);
@@ -2508,7 +2508,7 @@ mod tests {
         assert!(enc[1].starts_with("/mnt/efs "), "{:?}", enc);
     }
 
-    # [test]
+    #[test]
     fn test_classify_source_encryption() {
         let m = mounts_sample();
         assert_eq!(
@@ -2517,7 +2517,7 @@ mod tests {
         );
         assert_eq!(classify_source_encryption("/mnt/efs/keystore", &m), "EFS");
         // f2fs sin cifrado explicito => DESCONOCIDO (el FBE va por DEBAJO del fs:
-        // /proc/mounts does not show it and cannot be said to be clear).
+        // /proc/mounts no lo ensena y no se puede afirmar que este en claro).
         assert_eq!(classify_source_encryption("/data/app/x", &m), "DESCONOCIDO");
         // tmpfs => CLARO.
         assert_eq!(classify_source_encryption("/dev/shm/x", &m), "CLARO");
@@ -2528,7 +2528,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn test_efs_state_no_rompe() {
         let st = efs_state();
         assert!(!st.verdict.is_empty());

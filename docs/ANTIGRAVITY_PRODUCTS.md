@@ -1,4 +1,4 @@
-# Antigravity — catalog of products, surfaces and components
+# Antigravity — catálogo de productos, superficies y componentes
 
 > Qué es Antigravity, qué componentes tiene, dónde está cada uno y qué se ha
 > **medido** de cada uno. Estados: `VERIFIED` (medido con artefacto), `CORROBORADO`
@@ -7,7 +7,7 @@
 
 ---
 
-# #1. Antigravity is not a product: it is a family of release families
+## 1. Antigravity no es un producto: es una familia de release families
 
 El mandato maestro (§7.1) exige tratar **cada producto como una familia de
 versiones separada**: **no** deducir la versión de un componente a partir de
@@ -35,7 +35,7 @@ mandato maestro** (2026-11-26); el CLI **1.5.18** y la App **2.35.2** están
 
 Es la superficie con más evidencia propia.
 
-# ## 2.1 The 9 official binaries
+### 2.1 Los 9 binarios oficiales
 
 Medidos vía los manifiestos oficiales (`versions/ecosystem_channels.tsv`),
 todos con **sha512**:
@@ -56,7 +56,7 @@ todos con **sha512**:
 estático, relevante para el objetivo `aarch64-linux-android` con Bionic) y
 **windows_arm64** (que es justo la variante del proxy 3º party).
 
-# ## 2.2 The complete CHANGELOG: 102 versions
+### 2.2 El CHANGELOG completo: 102 versiones
 
 `~/.gemini/antigravity-cli/cache/CHANGELOG.md` (274 484 B) documenta **102
 versiones** del CLI con sus cambios. Ejemplos reales extraídos:
@@ -75,7 +75,7 @@ versiones** del CLI con sus cambios. Ejemplos reales extraídos:
 
 Esto es **documentación oficial del vendor**, no inferencia.
 
-# ## 2.3 Command and plugin surface (measured in actual config)
+### 2.3 Superficie de comandos y plugins (medida en config real)
 
 `~/.gemini/antigravity/config.json` (25 KB, config real de una instalación)
 declara plugins habilitados:
@@ -99,7 +99,7 @@ Y `userSettings` con: `artifactReviewMode`, `autoExecutionPolicy`,
 `RemoteControlEnabled` y `RemoteControlHostname`, y el navegador de control
 remoto es donde se renderiza LaTeX y el estado de cuota.
 
-# ## 2.4 Official installation scripts
+### 2.4 Scripts de instalación oficiales
 
 `web/install.sh`, `web/install.ps1`, `web/install.cmd` → HTTP 200 los tres.
 **No se han ejecutado** (el mandato §7.7 exige inspeccionarlos antes: son
@@ -145,7 +145,7 @@ El **IDE** de macOS **no** lo lleva. Catálogo: 192 082 funciones (arm64) y
 
 ---
 
-# #4. The Android/Googlebook Surface
+## 4. La superficie Android / Googlebook
 
 - El binario del LS que analisamos viene de una **APK** Android
   (`com.agy`), ARM64, y es **byte a byte el mismo** que el de la CLI.
@@ -161,7 +161,7 @@ El **IDE** de macOS **no** lo lleva. Catálogo: 192 082 funciones (arm64) y
 
 ---
 
-# #5. Protocols and internal components
+## 5. Protocolos y componentes internos
 
 | componente | evidencia | estado |
 |---|---|---|
@@ -175,7 +175,7 @@ El **IDE** de macOS **no** lo lleva. Catálogo: 192 082 funciones (arm64) y
 
 ---
 
-# #6. Third-party surfaces that consume Antigravity
+## 6. Superficies de terceros que consumen Antigravity
 
 Clonados o catalogados por el barrido:
 
@@ -190,7 +190,7 @@ Clonados o catalogados por el barrido:
 
 ---
 
-# #7. What remains undetermined
+## 7. Lo que sigue sin determinarse
 
 | pregunta | por qué no se cierra |
 |---|---|

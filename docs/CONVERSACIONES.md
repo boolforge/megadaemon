@@ -8,7 +8,7 @@
 
 ---
 
-# # Index of this file
+## Index of this file
 
 1. [The problem the hub solves](#1-the-problem-the-hub-solves)
 2. [The sources](#2-the-sources)
@@ -23,7 +23,7 @@
 
 ---
 
-# # 1. The problem the hub solves
+## 1. The problem the hub solves
 
 The daemon had several readers of chat history, each with its own store, and
 nothing ever brought them together. The header of
@@ -55,7 +55,7 @@ Its three stated rules (`:42-46`):
 - **No network unless the source asks for it** — the automatic cycle only
   runs the offline sources.
 
-# #2.The sources
+## 2. The sources
 
 `rust-core/src/sync/conversation_hub.rs:85-137` declares seven source
 specifications:
@@ -78,7 +78,7 @@ Two limits are knobs, not constants
 | `conversations.max_messages` | 2000 | messages kept per conversation |
 | `conversations.max_export_bytes` | 67,108,864 (64 MiB) | size of an export file read from disk |
 
-# # 3. The stores
+## 3. The stores
 
 The hub writes into two stores on purpose, because two different consumers
 read two different stores:
@@ -93,7 +93,7 @@ the key is `servicio::conversation_id::message_id`
 (`rust-core/src/sync_chats.rs:1-40`). Each service keeps a cursor and only
 the new messages are downloaded.
 
-# # 4. The service catalog
+## 4. The service catalog
 
 `rust-core/src/sync_chats.rs:262-280` defines `ServiceKind` (how the data is
 reached) and `AccessLevel` (how far the daemon can actually get):
@@ -136,7 +136,7 @@ still missing and the exact commands to measure it on the phone.
 
 WhatsApp has **two** readers, and they disagree on purpose.
 
-# ## 5.1 The catalog entry (metadata only)
+### 5.1 The catalog entry (metadata only)
 
 `rust-core/src/sync_chats.rs:312-333` declares the WhatsApp service with
 `access: AccessLevel::Metadatos` and this `missing` text:
@@ -150,7 +150,7 @@ not a SQLite header) so it is **not readable**, while `wa.db` gives the
 contacts (jid, display_name) and the chats (jid, unread_count,
 message_count, last_message_time).
 
-# ## 5.2 The extractor (clear or decrypted)
+### 5.2 The extractor (clear or decrypted)
 
 `rust-core/src/whatsapp_extract.rs` is newer (commit `5dc5fa1e`, 2026-12-04)
 and does more. Its header (`:1-25`) describes two paths:
@@ -179,7 +179,7 @@ The catalog entry and the extractor therefore describe **different**
 capabilities. Which one the daemon uses at runtime is **NOT VERIFIED** by
 static reading.
 
-# # 6. The tools and the routes
+## 6. The tools and the routes
 
 | Surface | Detail | Evidence |
 |---|---|---|
@@ -193,7 +193,7 @@ static reading.
 Commit `9d469204` (2026-12-04) is the one that made the hub real: "the
 conversation hub imports EVERY source and the digest finally reads them".
 
-# #7.The UI view
+## 7. The UI view
 
 `web/cockpit_v2.html` has a `conversations` view (`data-view="conversations"`,
 `id="view-conversations"`). Commit `186f1d62` (2026-12-04) is the feature:
@@ -203,7 +203,7 @@ message)".
 The view sits in the same cockpit as the other 20 views; see
 [`ARQUITECTURA.md`](ARQUITECTURA.md#4-the-web-ui) for the full list.
 
-# #8. What each service contributes today
+## 8. What each service contributes today
 
 Read this as "what the daemon can get **right now**", with the measured
 limits of the catalog:
@@ -222,7 +222,7 @@ limits of the catalog:
 | DeepSeek, Kimi, Mistral, Perplexity, Copilot, Poe | full text from the local DB | nothing |
 | Antigravity | sessions, via `antigravity_sessions` (a separate reader, not a `sync_chats` service) | — |
 
-# #9. What is missing
+## 9. What is missing
 
 | Gap | Evidence | State |
 |---|---|---|
@@ -243,13 +243,13 @@ repository.
 
 ---
 
-# # 10. The names of the contacts
+## 10. The names of the contacts
 
 MEASURED (2026-12-04, the boss): "copy the contacts of the mobile phone into
 MegaDaemon and make WhatsApp, Telegram, Nagram and the others able to see the
 names, so I do not just see the damn number or id".
 
-# ##Where the names come from
+### Where the names come from
 
 `rust-core/src/contacts.rs` copies the database of the provider of contacts of
 the device (`contacts2.db` with its `-wal` and its `-shm`, 0600, under
@@ -267,7 +267,7 @@ of data. That provider has **no** `account_name`/`account_type` columns in
 `raw_contacts` (the account is joined through `accounts`), so the reader
 introspects the real columns instead of assuming the AOSP ones.
 
-# ## How a conversation gets its name
+### How a conversation gets its name
 
 The index is consulted when a conversation is READ, not when it is imported: a
 contact that is added to the phone shows its name at once, without importing
@@ -281,7 +281,7 @@ lower case.
 | Telegram and its forks | the name the owner saved in the app (`user_contacts_v7`: `fname` + `sname`), then `users.name` (`first;;;last`); `peer_phone` from `user_phones_v7` joined by `key` | the name of the contact when the title is an id or the raw name |
 | Signal, Molly and the rest | `peer_phone` when the app knows it | the name of the contact |
 
-# ## Signal and its forks (Molly)
+### Signal and its forks (Molly)
 
 `rust-core/src/signal_extract.rs` discovers every package of the device with a
 `databases/signal.db` (the official client, `im.molly.app`, `org.mollyim.molly`,
@@ -308,7 +308,7 @@ id or the raw `first;;;last`); a real name is never overwritten. The raw handle
 stays in `handle` and the contact in `contact`, so the UI paints the name and,
 small, the number it came from.
 
-# ## The tools and the knobs
+### The tools and the knobs
 
 | Tool | What it does |
 |---|---|

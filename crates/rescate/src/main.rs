@@ -1,19 +1,19 @@
-// ! md-rescue: the native rescue of MegaDaemon.
+//! md-rescate: the native rescue of MegaDaemon.
 //!
-// ! WHAT IT DOES, IN THIS ORDER
+//! WHAT IT DOES, IN THIS ORDER
 //! ---------------------------
-// !   1. DIAGNOSE — reads the phone.  Nothing is written (the journal line
-// !                   of the step is the only thing that is appended).
-// !   2. DOWNLOAD — the latest release, the binary and its .sha256.
-// !   3. VERIFY — the SHA-256 has to match.  If it does not, NOTHING is
-// !                   installed and the exit code is not zero.
-// !   4. TEST — the DOWNLOADED binary is started in a sandbox and has to
-// !                   answer /health with 200 and with its own SHA-256.  If
-// !                   it does not, the binary in service is left alone (the
-// !                   rollback) and the exit code is not zero.
-// !   5. INSTALL — only when 3 and 4 passed: the binary in service is kept
-// !                   in .prev and the new one is installed with a rename.
-// !   6. RESTART — only with --restart.
+//!   1. DIAGNOSE  — reads the phone.  Nothing is written (the journal line
+//!                   of the step is the only thing that is appended).
+//!   2. DOWNLOAD  — the latest release, the binary and its .sha256.
+//!   3. VERIFY    — the SHA-256 has to match.  If it does not, NOTHING is
+//!                   installed and the exit code is not zero.
+//!   4. TEST      — the DOWNLOADED binary is started in a sandbox and has to
+//!                   answer /health with 200 and with its own SHA-256.  If
+//!                   it does not, the binary in service is left alone (the
+//!                   rollback) and the exit code is not zero.
+//!   5. INSTALL   — only when 3 and 4 passed: the binary in service is kept
+//!                   in .prev and the new one is installed with a rename.
+//!   6. RESTART   — only with --restart.
 //!   7. JOURNAL   — one JSON line per operation in <state>/rescate.log.
 
 use std::io::Write;
@@ -27,13 +27,13 @@ use megadaemon_rescate::probe::{HttpProbe, Probe};
 use megadaemon_rescate::steps::{Step, StepLog, StepStatus};
 use megadaemon_rescate::{checksum, diag, health, install, net, release, smoke};
 
-// / Everything went well.
+/// Everything went well.
 const EXIT_OK: i32 = 0;
-// / The rescue worked but something is not perfect.
+/// The rescue worked but something is not perfect.
 const EXIT_WARN: i32 = 1;
-// / The rescue failed: nothing was installed or it was rolled back.
+/// The rescue failed: nothing was installed or it was rolled back.
 const EXIT_FAIL: i32 = 2;
-// / The command line could not be read.
+/// The command line could not be read.
 const EXIT_USAGE: i32 = 3;
 
 const USAGE: &str = "\
@@ -59,7 +59,7 @@ fn main() {
     std::process::exit(run());
 }
 
-// / Everything the run needs to remember.
+/// Everything the run needs to remember.
 struct Ctx {
     config: Config,
     steps: StepLog,
@@ -74,7 +74,7 @@ struct Ctx {
 }
 
 impl Ctx {
-    // / A context for the configuration.
+    /// A context for the configuration.
     fn new(config: Config) -> Ctx {
         let json = config.json;
         Ctx {
@@ -91,7 +91,7 @@ impl Ctx {
         }
     }
 
-    // / Prints a line of the run (one line per step, as the shell did).
+    /// Prints a line of the run (one line per step, as the shell did).
     fn line(&self, step: &str, text: &str) {
         if !self.json {
             println!("[{step}] {text}");
@@ -99,8 +99,8 @@ impl Ctx {
         }
     }
 
-    // / Writes the result of a step: in the log of the steps and in the
-    // / journal of the phone (one JSON line per operation).
+    /// Writes the result of a step: in the log of the steps and in the
+    /// journal of the phone (one JSON line per operation).
     fn record(&mut self, step: Step, status: StepStatus, detail: &str) {
         self.steps.record(step, status, detail);
         let entry = JournalEntry {
@@ -114,7 +114,7 @@ impl Ctx {
         let _ = journal::append(&self.config.journal_path(), &entry);
     }
 
-    // / How the run was called.
+    /// How the run was called.
     fn mode(&self) -> &'static str {
         if self.config.check {
             "check"
@@ -125,7 +125,7 @@ impl Ctx {
         }
     }
 
-    // / The verdict, as JSON.
+    /// The verdict, as JSON.
     fn verdict_json(&self) -> String {
         let steps: Vec<serde_json::Value> = self
             .steps
@@ -171,7 +171,7 @@ impl Ctx {
         .to_string()
     }
 
-    // / Closes the run: the final line and, with --json, the verdict.
+    /// Closes the run: the final line and, with --json, the verdict.
     fn finish(&mut self, code: i32, decision: Option<Decision>) {
         self.exit_code = code;
         self.decision = decision;
@@ -197,9 +197,9 @@ impl Ctx {
     }
 }
 
-// / The token of GitHub: the environment first, then the vault of the phone.
+/// The token of GitHub: the environment first, then the vault of the phone.
 ///
-// / The token is never printed and never written to the journal.
+/// The token is never printed and never written to the journal.
 fn read_token(config: &Config) -> Option<String> {
     if let Ok(value) = std::env::var("GITHUB_TOKEN") {
         let value = value.trim().to_string();
@@ -210,12 +210,12 @@ fn read_token(config: &Config) -> Option<String> {
     net::read_token_file(&config.token_path())
 }
 
-// / The first bytes of a hash (the way the rest of the repo shows them).
+/// The first bytes of a hash (the way the rest of the repo shows them).
 fn short(sha: &str) -> String {
     sha.chars().take(16).collect()
 }
 
-// / The run.
+/// The run.
 fn run() -> i32 {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let cli = match Cli::parse(&args) {
@@ -567,9 +567,9 @@ fn run_rollback(ctx: &mut Ctx) -> i32 {
     }
 }
 
-// / Makes sure that the binary in service is the one that was there.
+/// Makes sure that the binary in service is the one that was there.
 ///
-// / The test happens BEFORE the installation, so it must be untouched.  If it
+/// The test happens BEFORE the installation, so it must be untouched.  If it
 /// is not (something else wrote it), the `.prev` is put back in service.
 fn ensure_service_untouched(ctx: &Ctx, before: Option<&str>) -> (StepStatus, String) {
     let now = install::binary_sha256(&ctx.config.install_dir);
@@ -595,10 +595,10 @@ fn ensure_service_untouched(ctx: &Ctx, before: Option<&str>) -> (StepStatus, Str
     }
 }
 
-// / Restarts the daemon and waits for it to come back with the new binary.
+/// Restarts the daemon and waits for it to come back with the new binary.
 ///
-// / The daemon is started by the supervisor of Magisk, so the restart is a
-// / signal: the supervisor starts it again with the file that is now in
+/// The daemon is started by the supervisor of Magisk, so the restart is a
+/// signal: the supervisor starts it again with the file that is now in
 /// service.
 fn restart_daemon(
     ctx: &Ctx,

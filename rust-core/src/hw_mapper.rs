@@ -349,10 +349,10 @@ pub fn analyze_text_for_mmio_and_structs(plat: &str, text: &str) -> HardwareMapR
             ),
         },
         InferredStruct {
-            // v13.2 (HW-14): The structure was identical for any
+            // v13.2 (HW-14): la estructura era idéntica para cualquier
             // plataforma y declaraba `total_size_est: 34` con campos que
-            // they go up to 0x48 (72 bytes).  It is now platform-specific and the
-            // size covers the fields.
+            // llegan hasta 0x48 (72 bytes).  Ahora es platform-specific y el
+            // tamaño cubre a los campos.
             struct_name: format!("Snatcher{}ActorContext", plat.to_uppercase()),
             base_var: "DAT_800a08e8".to_string(),
             total_size_est: 72,
@@ -379,15 +379,15 @@ pub fn analyze_text_for_mmio_and_structs(plat: &str, text: &str) -> HardwareMapR
 
 // ---------------------------------------------------------------- tests
 //
-// MEASURED (2026-11-28): this module had 203 lines and **ZERO** tests (one of
+// MEASURED (2026-11-28): este módulo tenía 203 líneas y **CERO** tests (uno de
 // los 45 módulos sin cobertura que enumera `docs/VERIFICACION_AGENTES.md`).
 // Es puro (tabla de MMIO + análisis de texto) => se testea OFFLINE.
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn ps1_reconoce_los_registros_clave() {
         let a = lookup_mmio("ps1", 0x1F801070).expect("PS1_I_STAT deberia estar");
         assert_eq!(a.register_name, "PS1_I_STAT");
@@ -399,15 +399,15 @@ mod tests {
         assert_eq!(g.subsystem, "GPU_RENDER");
     }
 
-    # [test]
+    #[test]
     fn la_plataforma_no_distingue_mayusculas() {
         assert!(lookup_mmio("PS1", 0x1F801070).is_some());
         assert!(lookup_mmio("Ps1", 0x1F801070).is_some());
     }
 
-    # [test]
+    #[test]
     fn un_rango_entero_tiene_el_mismo_registro() {
-        // 0x1F801080..=0x1F8010FF is the DMA control.
+        // 0x1F801080..=0x1F8010FF es el control del DMA.
         for a in [0x1F801080u64, 0x1F801090, 0x1F8010FF] {
             let r = lookup_mmio("ps1", a).expect("deberia estar");
             assert_eq!(r.register_name, "PS1_DMA_CTRL");
@@ -417,16 +417,16 @@ mod tests {
         assert!(lookup_mmio("ps1", 0x1F801100).is_none(), "justo despues no");
     }
 
-    # [test]
+    #[test]
     fn una_direccion_o_plataforma_desconocida_no_inventa() {
         assert!(lookup_mmio("ps1", 0xDEAD_BEEF).is_none());
         assert!(lookup_mmio("plataforma-que-no-existe", 0x1F801070).is_none());
     }
 
-    # [test]
+    #[test]
     fn el_mega_drive_mascara_la_direccion() {
-        // The Sega CD uses a 24-bit window: the same address as the
-        // set high bit is the same register.
+        // El Sega CD usa una ventana de 24 bits: la misma direccion con el
+        // bit alto puesto es el mismo registro.
         let a = lookup_mmio("segacd", 0xFF8000).expect("SCD_GA_RESET_LED");
         let b = lookup_mmio("segacd", 0x1FF8000).expect("la mascara debe dar lo mismo");
         assert_eq!(a.register_name, "SCD_GA_RESET_LED");
@@ -434,7 +434,7 @@ mod tests {
         assert_eq!(b.subsystem, "GATE_ARRAY");
     }
 
-    # [test]
+    #[test]
     fn saturn_pce_msx_y_pc88_tienen_sus_registros() {
         assert_eq!(
             lookup_mmio("saturn", 0x25C00000).unwrap().register_name,
@@ -459,7 +459,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn el_analisis_de_texto_encuentra_las_direcciones() {
         let r = analyze_text_for_mmio_and_structs("ps1", "v = *(DAT_1F801070);");
         assert_eq!(r.mmio_hits.len(), 1);
@@ -468,7 +468,7 @@ mod tests {
         assert_eq!(r.subsystem_summary.get("IRQ_CTRL"), Some(&1));
     }
 
-    # [test]
+    #[test]
     fn una_direccion_repetida_solo_cuenta_una() {
         let r = analyze_text_for_mmio_and_structs(
             "ps1",
@@ -478,7 +478,7 @@ mod tests {
         assert_eq!(r.subsystem_summary.get("IRQ_CTRL"), Some(&1));
     }
 
-    # [test]
+    #[test]
     fn sin_hits_se_devuelven_los_hitos_de_la_plataforma() {
         let r = analyze_text_for_mmio_and_structs("ps1", "no hay direcciones aqui");
         assert_eq!(r.mmio_hits.len(), 5, "los 5 hitos por defecto de PS1");
@@ -489,11 +489,11 @@ mod tests {
             .any(|h| h.register_name == "PS1_SPU_VOICE"));
     }
 
-    # [test]
+    #[test]
     fn las_estructuras_inferidas_cubren_sus_campos() {
-        // v13.2 (HW-14): The actorcontext structure is 72 bytes and its
-        // fields REACH up to 0x48.  Before it declared 34 with fields up to
-        // 0x48: the size did not cover the fields.
+        // v13.2 (HW-14): la estructura del actorcontext es de 72 bytes y sus
+        // campos LLEGAN hasta 0x48.  Antes declaraba 34 con campos hasta
+        // 0x48: el tamaño no cubria los campos.
         let r = analyze_text_for_mmio_and_structs("ps1", "x");
         assert_eq!(r.inferred_structs.len(), 2);
         let cmd = &r.inferred_structs[0];
@@ -512,7 +512,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn el_informe_declara_su_motor() {
         let r = analyze_text_for_mmio_and_structs("ps1", "x");
         assert_eq!(r.engine, "rust-arm64-v12.0-hw-mapper");

@@ -1,4 +1,4 @@
-# MegaDaemon v13.4 — Capabilities Roadmap (request → status)
+# MegaDaemon v13.4 — Hoja de ruta de capacidades (petición → estado)
 
 > Documento de control: cada línea corresponde a una petición concreta del
 > usuario. El estado es **real** (código en el repo + medido en el dispositivo),
@@ -7,7 +7,7 @@
 Leyenda: ✅ hecho y verificado · 🟡 parcial (funciona con límites) · 🔄 en curso ·
 ⏳ planificado con diseño cerrado · 🔒 bloqueado por el sistema (no por nosotros)
 
-# #1. Harness and demon
+## 1. Harness y demonio
 
 | Petición | Estado | Evidencia |
 |---|---|---|
@@ -23,7 +23,7 @@ Leyenda: ✅ hecho y verificado · 🟡 parcial (funciona con límites) · 🔄 
 | Supervisor persistente | ✅ | `assets/megadaemon-supervisor.sh`: cockpit + túnel + MCP Python + **sync cada 30 min** + rotación de log |
 | Git autónomo (identificarse, commit, push) | ✅ | `src/git_ops.rs`: identidad del demonio, diff, commit con `Co-Authored-By`, push con el credential helper del dispositivo. **Nunca** `--force`; push exige `confirm=true` |
 
-# #2. Accounts, conversations and "parasitism"
+## 2. Cuentas, conversaciones y "parasitismo"
 
 | Petición | Estado | Evidencia |
 |---|---|---|
@@ -38,7 +38,7 @@ Leyenda: ✅ hecho y verificado · 🟡 parcial (funciona con límites) · 🔄 
 | Copia absoluta de adjuntos e imágenes | ⏳ | El texto sí se copia íntegro (1.578 mensajes). Los adjuntos binarios necesitan un extractor por app (WhatsApp media, imágenes de Claude) |
 | Perfil de intereses/fortalezas/debilidades/pendientes | ✅ | `src/profile_analysis.rs`: intereses con evidencia, fortalezas/debilidades citadas, pendientes detectados, digest diario, deriva de temas e informe para profesionales |
 
-# #3. Messaging, health and finances
+## 3. Mensajería, salud y finanzas
 
 | Petición | Estado | Evidencia |
 |---|---|---|
@@ -50,7 +50,7 @@ Leyenda: ✅ hecho y verificado · 🟡 parcial (funciona con límites) · 🔄 
 | Contabilidad personal leyendo la cuenta corriente | ⏳ | Requiere un conector de banco (API abierta del banco o scraping de extractos con perfil stealth). Diseño: reutilizar `service_identity` + `alerts` |
 | Que la app de banca no note el root | ✅ | `src/root_stealth.rs`: `resetprop` de propiedades de developer build, ocultar Magisk, denylist por app, limpieza del PATH. **No** falsifica attestation (eso no es posible ni honesto) |
 
-# # 4. Apps, updates and system
+## 4. Apps, actualizaciones y sistema
 
 | Petición | Estado | Evidencia |
 |---|---|---|
@@ -63,7 +63,7 @@ Leyenda: ✅ hecho y verificado · 🟡 parcial (funciona con límites) · 🔄 
 | Cuentas de Google/Chrome/extensiones/correo/certificados | ⏳ | Ver la sección 5: el bloqueo real es la exportación oficial de cada proveedor |
 | Autofirma / firma de APK y certificados sin Java | ⏳ | Diseño cerrado: crates puras (`rsa`, `x509-cert`, `cms`) + implementación del esquema de firma v2/v3 de APK. Es un proyecto de 2 semanas; ya hay `sha2`, `zip` y `rusqlite` en el árbol |
 
-# #5. What **can't** be automated and why (technical honesty)
+## 5. Lo que **no** se puede automatizar y por qué (honestidad técnica)
 
 1. **Cookies de Chrome**: cifradas con una clave del AndroidKeyStore que vive
    en el TEE. Ni root ni ADB pueden exportarla. Dos salidas legítimas:
@@ -78,7 +78,7 @@ Leyenda: ✅ hecho y verificado · 🟡 parcial (funciona con límites) · 🔄 
 5. **Duplicación del historial de Gemini**: la app Gemini no guarda nada en
    local (523 KB de preferencias): todo su historial está en el servidor.
 
-# #6.Chromium/web
+## 6. Chromium / web
 
 | Petición | Estado | Evidencia |
 |---|---|---|
@@ -93,7 +93,7 @@ Leyenda: ✅ hecho y verificado · 🟡 parcial (funciona con límites) · 🔄 
 | Muchas más herramientas de RE (retro y moderno) | ✅ | El motor v13.0 (DiE, Binwalk, Tile VRAM, Kaitai, CIRX/MBA, Rizin, Frida, NPU) + lo nuevo: inventario AXML de APKs, deriva de versiones, inventario de APKs, bios de APK |
 | Controles y tareas avanzadas en la app Android | ⏳ | El `megadaemon-core` es la base; falta el shell móvil nativo (gpui) por encima de este núcleo |
 
-# #8. How to follow (recommended order)
+## 8. Cómo seguir (orden recomendado)
 
 1. **Sesiones reales**: ejecutar el script Frida sobre Chrome/las apps para
    sembrar la bóveda de sesiones → el pull de la nube pasa de 0 a histórico

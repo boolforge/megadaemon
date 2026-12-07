@@ -1,32 +1,32 @@
-// ! Evolution of an artifact: each version remains with its author, its note and its
-// ! measured score, and **no one accepts a version without evidence**.
+//! Evolucion de un artefacto: cada version queda con su autor, su nota y su
+//! puntuacion medida, y **nadie da por buena una version sin evidencia**.
 //!
-// ! REAL PROBLEM: The daemon's self-improvement engine proposes changes to
-// ! skills, prompts and rules. The classic failure is not that it proposes wrong: it is that
-// ! **I can't say which of his proposals was better**. No history of
-// ! versions with their score, each improvement is a bet and the engine does not
-// ! learn: repeat the same mistake because no one saves the result.
+//! PROBLEMA REAL: el motor de auto-mejora del daemon propone cambios en
+//! skills, prompts y reglas. El fallo clasico no es que proponga mal: es que
+//! **no sepa decir cual de sus propuestas era mejor**. Sin historial de
+//! versiones con su puntuacion, cada mejora es una apuesta y el motor no
+//! aprende: repite el mismo error porque nadie guarda el resultado.
 //!
 //! LA IDEA QUE SE TRASPLANTA (de `cayleb-james2008/ergon`,
 //! `src/self_improve.rs` y `src/quality_bar.rs`):
 //!
-// ! 1. Each change to an artifact is a **version** with number, author, note,
-// !    content and **replay score** (replay score).
-// ! 2. Versions have **status**: active, passed, rejected or
-// !    reversed. By adding a new version, the previous one is surpassed.
-// ! 3. The **quality bar** is for **family of tasks**: what is learned
-// !    with one family it is not spent with another.
-// ! 4. A version is only accepted if its score **exceeds the bar**; without
-// !    executions there is no bar, and without a bar there is no acceptance.
-// ! 5. The **line** of versions is reproducible: you can repeat the
-// !    entire evolution in the same order.
+//! 1. Cada cambio de un artefacto es una **version** con numero, autor, nota,
+//!    contenido y **puntuacion de repeticion** (replay score).
+//! 2. Las versiones tienen **estado**: activa, superada, rechazada o
+//!    revertida. Al meter una version nueva, la anterior queda superada.
+//! 3. La **barra de calidad** es por **familia de tareas**: lo que se aprende
+//!    con una familia no se gasta con otra.
+//! 4. Una version solo se acepta si su puntuacion **supera la barra**; sin
+//!    ejecuciones no hay barra, y sin barra no hay aceptacion.
+//! 5. La **linea** de versiones es reproducible: se puede repetir la
+//!    evolucion entera en el mismo orden.
 //!
-// ! WHAT IS TRANSPLANT AND WHAT IS NOT
+//! QUE SE TRASPLANTA Y QUE NO
 //!
 //! - Se trasplantan los **tipos** (`ArtifactVersionEntry`, `ArtifactEvolution`,
 //!   `QualityBar`, `QualityRunRecord`, `task_family_key`) con los nombres
 //!   en espanol.
-// ! - JSONL storage and enhancement queue are NOT transplanted: in the
+//! - NO se trasplanta el almacenamiento en JSONL ni la cola de mejora: en el
 //!   daemon eso vive en `agent_mejora.rs` y `recordings.rs`.
 //! - Sin dependencias externas: solo `std`.
 //!
@@ -34,60 +34,60 @@
 //! `ArtifactEvolution`) + `src/quality_bar.rs` (`QualityBar`,
 //! `QualityRunRecord`, `task_family_key`) — MIT — 2026-12-04.
 
-// / Status of a version of an artifact.
+/// Estado de una version de un artefacto.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum EstadoVersion {
-    // / It is the version that is used now.
+    /// Es la version que se usa ahora.
     #[default]
     Activa,
-    // / It has been replaced by a later one.
+    /// Ha sido sustituida por otra posterior.
     Superada,
     /// Se midio y no mejoro.
     Rechazada,
-    // / He turned back.
+    /// Se volvio atras.
     Revertida,
 }
 
-// / A version of an artifact.
+/// Una version de un artefacto.
 #[derive(Debug, Clone, PartialEq)]
 pub struct VersionArtefacto {
-    // / Version number, increasing from 1.
+    /// Numero de version, creciente desde 1.
     pub version: u32,
-    // / Version content.
+    /// Contenido de la version.
     pub contenido: String,
-    // / Parameters that the version declares.
+    /// Parametros que la version declara.
     pub params: Vec<String>,
-    // / Creation moment (milliseconds).
+    /// Momento de creacion (milisegundos).
     pub creado_ms: u64,
-    // / Who proposed it.
+    /// Quien la propuso.
     pub autor: String,
-    // / Because it was proposed.
+    /// Por que se propuso.
     pub nota: String,
-    // / Score measured by repeating it.
+    /// Puntuacion medida al repetirla.
     pub puntuacion_replay: f64,
-    // / Version status.
+    /// Estado de la version.
     pub estado: EstadoVersion,
 }
 
-// / The complete evolution of an artifact.
+/// La evolucion completa de un artefacto.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct EvolucionArtefacto {
-    // / Artifact identifier.
+    /// Identificador del artefacto.
     pub id: String,
-    // / Artifact class (skill, prompt, rule...).
+    /// Clase de artefacto (skill, prompt, regla...).
     pub clase: String,
-    // / Version that is active.
+    /// Version que esta activa.
     pub version_activa: u32,
-    // / Latest version that was considered stable.
+    /// Ultima version que se considero estable.
     pub version_estable_anterior: Option<u32>,
-    // / Starting score (the baseline).
+    /// Puntuacion de partida (la linea base).
     pub puntuacion_base: f64,
-    // / All versions, in order.
+    /// Todas las versiones, en orden.
     pub versiones: Vec<VersionArtefacto>,
 }
 
 impl EvolucionArtefacto {
-    // / Empty evolution of an artifact.
+    /// Evolucion vacia de un artefacto.
     pub fn nueva(id: &str, clase: &str) -> Self {
         Self {
             id: id.to_string(),
@@ -99,10 +99,10 @@ impl EvolucionArtefacto {
         }
     }
 
-    // / Register a new version and leave it active.
+    /// Registra una version nueva y la deja activa.
     ///
-    // / The previous version is surpassed, not erased: history is what
-    // / allows the evolution to be repeated.
+    /// La version anterior queda superada, no borrada: la historia es lo que
+    /// permite repetir la evolucion.
     pub fn registrar_version(
         &mut self,
         contenido: &str,
@@ -137,17 +137,17 @@ impl EvolucionArtefacto {
         version
     }
 
-    // / A specific version.
+    /// Una version concreta.
     pub fn version(&self, numero: u32) -> Option<&VersionArtefacto> {
         self.versiones.iter().find(|v| v.version == numero)
     }
 
-    // / The line of versions, in order: is what is repeated to check.
+    /// La linea de versiones, en orden: es lo que se repite para comprobar.
     pub fn linea(&self) -> Vec<u32> {
         self.versiones.iter().map(|v| v.version).collect()
     }
 
-    // / The version with the best score; If they tie, the most recent.
+    /// La version con mejor puntuacion; si empatan, la mas reciente.
     pub fn mejor_version(&self) -> Option<u32> {
         self.versiones
             .iter()
@@ -161,46 +161,46 @@ impl EvolucionArtefacto {
     }
 }
 
-// / A quality measurement of a proposal.
+/// Una medicion de calidad de una propuesta.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EjecucionCalidad {
     /// Identificador de la ejecucion.
     pub id: String,
     /// Puntuacion obtenida.
     pub puntuacion: f64,
-    // / Time of measurement (milliseconds).
+    /// Momento de la medicion (milisegundos).
     pub ts_ms: u64,
-    // / Legible summary of the measurement.
+    /// Resumen legible de la medicion.
     pub resumen: String,
 }
 
-// / Status of a quality bar.
+/// Estado de una barra de calidad.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum EstadoBarra {
-    // / Nothing is accepted yet: it continues to improve.
+    /// Todavia no hay nada aceptado: se sigue mejorando.
     #[default]
     Mejorando,
-    // / There is an accepted execution.
+    /// Hay una ejecucion aceptada.
     Aceptada,
 }
 
-// / The quality bar of a family of tasks.
+/// La barra de calidad de una familia de tareas.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct BarraCalidad {
-    // / Family of tasks to which it applies.
+    /// Familia de tareas a la que aplica.
     pub familia: String,
-    // / Legible label.
+    /// Etiqueta legible.
     pub etiqueta: String,
-    // / Criteria that are measured.
+    /// Criterios que se miden.
     pub criterios: Vec<String>,
-    // / Measurements made.
+    /// Mediciones hechas.
     pub ejecuciones: Vec<EjecucionCalidad>,
-    // / Identifier of the accepted execution.
+    /// Identificador de la ejecucion aceptada.
     pub aceptada: Option<String>,
 }
 
 impl BarraCalidad {
-    // / Empty bar of a family.
+    /// Barra vacia de una familia.
     pub fn nueva(familia: &str, etiqueta: &str, criterios: Vec<String>) -> Self {
         Self {
             familia: familia.to_string(),
@@ -211,7 +211,7 @@ impl BarraCalidad {
         }
     }
 
-    // / Records a measurement and returns if it is the best so far.
+    /// Registra una medicion y devuelve si es la mejor hasta ahora.
     pub fn registrar(&mut self, ejecucion: EjecucionCalidad) -> bool {
         let mejor = self
             .ejecuciones
@@ -226,7 +226,7 @@ impl BarraCalidad {
             > mejor
     }
 
-    // / The best measured score, if there is any.
+    /// La mejor puntuacion medida, si hay alguna.
     pub fn mejor_puntuacion(&self) -> Option<f64> {
         self.ejecuciones
             .iter()
@@ -236,10 +236,10 @@ impl BarraCalidad {
             })
     }
 
-    // / If a score reaches the bar.
+    /// Si una puntuacion llega a la barra.
     ///
-    // / Without measurements there is no bar: no one can say that they have overcome something
-    // / that was never measured.
+    /// Sin mediciones no hay barra: nadie puede decir que ha superado algo
+    /// que nunca se midio.
     pub fn cumple_barra(&self, puntuacion: f64) -> bool {
         match self.mejor_puntuacion() {
             Some(mejor) => puntuacion >= mejor,
@@ -247,7 +247,7 @@ impl BarraCalidad {
         }
     }
 
-    // / Bar status.
+    /// Estado de la barra.
     pub fn estado(&self) -> EstadoBarra {
         if self.aceptada.is_some() {
             EstadoBarra::Aceptada
@@ -257,10 +257,10 @@ impl BarraCalidad {
     }
 }
 
-// / Family key of a task.
+/// Clave de familia de una tarea.
 ///
-// / What is learned with one family is not spent with another: the family
-// / deduces from the task, not from the person who asks for it.
+/// Lo que se aprende con una familia no se gasta con otra: la familia se
+/// deduce de la tarea, no de quien la pide.
 pub fn clave_familia(tarea: &str) -> String {
     let cruda = tarea.trim().to_lowercase();
     let palabras: Vec<&str> = cruda
@@ -284,7 +284,7 @@ pub fn clave_familia(tarea: &str) -> String {
     }
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -301,8 +301,8 @@ mod tests {
         }
     }
 
-    // / The new version surpasses the previous one, not deleted.
-    # [test]
+    /// La version nueva deja superada la anterior, no borrada.
+    #[test]
     fn la_version_nueva_supersede_a_la_anterior() {
         let mut e = EvolucionArtefacto::nueva("skill-x", "skill");
         let v1 = e.registrar_version("uno", vec![], "motor", "primera", 0, 0.5);
@@ -318,9 +318,9 @@ mod tests {
         assert_eq!(e.version_estable_anterior, Some(1));
     }
 
-    // / The line of versions is what is repeated: evolution is
+    /// La linea de versiones es lo que se repite: la evolucion es
     /// reproducible.
-    # [test]
+    #[test]
     fn la_linea_de_versiones_permite_repetir_la_evolucion() {
         let mut e = EvolucionArtefacto::nueva("skill-x", "skill");
         e.registrar_version("uno", vec![], "motor", "", 0, 0.5);
@@ -329,8 +329,8 @@ mod tests {
         assert_eq!(e.linea(), vec![1, 2, 3]);
     }
 
-    // / The best version is the one with the highest score.
-    # [test]
+    /// La mejor version es la de mayor puntuacion.
+    #[test]
     fn la_mejor_version_es_la_de_mayor_puntuacion() {
         let mut e = EvolucionArtefacto::nueva("skill-x", "skill");
         e.registrar_version("uno", vec![], "motor", "", 0, 0.4);
@@ -339,17 +339,17 @@ mod tests {
         assert_eq!(e.mejor_version(), Some(2));
     }
 
-    // / Without measurements there is no bar: you cannot overcome what was never measured.
-    # [test]
+    /// Sin mediciones no hay barra: no se puede superar lo que nunca se midio.
+    #[test]
     fn sin_ejecuciones_no_se_declara_la_barra_cumplida() {
         let b = BarraCalidad::nueva("correccion", "correcciones", vec!["pasa el test".into()]);
         assert!(!b.cumple_barra(1.0));
         assert_eq!(b.estado(), EstadoBarra::Mejorando);
     }
 
-    // / The bar is only met with a score equal to or better than the best
-    // / extent.
-    # [test]
+    /// La barra solo se cumple con puntuacion igual o mejor que la mejor
+    /// medida.
+    #[test]
     fn la_barra_solo_se_cumple_con_la_mejor_puntuacion() {
         let mut b = BarraCalidad::nueva("correccion", "correcciones", vec!["pasa el test".into()]);
         b.registrar(EjecucionCalidad {
@@ -363,8 +363,8 @@ mod tests {
         assert!(b.cumple_barra(0.8), "por encima de la barra se acepta");
     }
 
-    // / Register leaves a record of the best execution.
-    # [test]
+    /// Registrar deja constancia de la mejor ejecucion.
+    #[test]
     fn registrar_avisa_cuando_hay_mejoria() {
         let mut b = BarraCalidad::nueva("correccion", "correcciones", vec![]);
         let primera = b.registrar(EjecucionCalidad {
@@ -391,8 +391,8 @@ mod tests {
         assert_eq!(b.mejor_puntuacion(), Some(0.9));
     }
 
-    // / Task families are not mixed.
-    # [test]
+    /// Las familias de tarea no se mezclan.
+    #[test]
     fn las_familias_de_tarea_no_se_mezclan() {
         assert_eq!(
             clave_familia("Arreglar el test del modulo de permisos"),
@@ -406,8 +406,8 @@ mod tests {
         assert_eq!(clave_familia("   "), "general");
     }
 
-    // / A version with a rejected status can be marked and remains in history.
-    # [test]
+    /// Una version con estado rejected se puede marcar y queda en la historia.
+    #[test]
     fn una_version_rechazada_queda_en_la_historia() {
         let mut e = EvolucionArtefacto::nueva("skill-x", "skill");
         e.registrar_version("uno", vec![], "motor", "", 0, 0.5);

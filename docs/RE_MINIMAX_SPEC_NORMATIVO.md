@@ -1,4 +1,4 @@
-# Normative specification — QUEUE, DELEGATION and GOAL (from MiniMax Code to MegaDaemon)
+# Especificación normativa — COLA, DELEGACIÓN y GOAL (de MiniMax Code a MegaDaemon)
 
 **Fuente:** `MiniMax-AI/minimax-code` (MIT, 2.297★, push 2026-11-27), leído del
 **código fuente** (no del bundle). Todo lo de aquí está medido sobre:
@@ -10,14 +10,14 @@ que la capacidad va **en Rust**, no en scripts.
 
 ---
 
-# #0. MiniMax's ACP dialect, complete
+## 0. El dialecto ACP de MiniMax, completo
 
 **17 métodos** (`TUI_ACP_EXTENSION_METHODS`) y **4 notificaciones**
 (`TUI_ACP_EXTENSION_NOTIFICATIONS`). Nota: el *launcher* (`@minimax-ai/code-acp`)
 declara sólo **3** notificaciones; el agente real emite **4** (añade
 `mcode/session/goal_update`). El contrato del agente es el que manda.
 
-# ## 0.1 The 17 methods with their exact signature
+### 0.1 Los 17 métodos con su firma exacta
 
 | # | método ACP | params | result |
 |---|---|---|---|
@@ -43,12 +43,12 @@ declara sólo **3** notificaciones; el agente real emite **4** (añade
 > registro del TUI ⇒ su implementación está en otro sitio (runtime). Medido como
 > *declarados pero no implementados en el TUI*.
 
-# ## 0.2 The 4 notifications
+### 0.2 Las 4 notificaciones
 
 `mcode/session/current_session_update` · `mcode/session/queue_update` ·
 `mcode/session/goal_update` · `mcode/session/delegation_update`
 
-# ## 0.3 Three measured transverse rulers
+### 0.3 Tres reglas transversales medidas
 
 1. **Capability del cliente**: las notificaciones sólo se emiten si el cliente
    anuncia `_meta["minimax-code/extensions"]` = `true` **o**
@@ -70,7 +70,7 @@ declara sólo **3** notificaciones; el agente real emite **4** (añade
 Una **cola de mensajes de prompt por sesión**: el cliente encola texto y el
 agente lo va vaciando. No es una cola de trabajos.
 
-# ## 1.2 Measurement semantics
+### 1.2 Semántica medida
 
 * `enqueue` mete un mensaje; devuelve el resultado del runtime (id del item).
 * `list` devuelve `{items}` (los mensajes encolados de esa sesión).
@@ -90,7 +90,7 @@ agente lo va vaciando. No es una cola de trabajos.
   ⇒ **El patrón es: comparar-y-rechazar (compare-and-swap) sobre el turno
   activo.** Es exactamente lo que hay que hacer en Rust.
 
-# ## 1.3 Mapping to MegaDaemon (our names)
+### 1.3 Mapeo a MegaDaemon (nombres nuestros)
 
 | ACP | módulo Rust | tipo / función |
 |---|---|---|
@@ -106,7 +106,7 @@ es una cola de **trabajos** (kind + payload + prioridad), no de mensajes de
 prompt. **No reutilizar ese tipo**: son dos cosas distintas con el mismo nombre
 en inglés. La cola de prompt es un tipo nuevo.
 
-# ## 1.4 State on disk
+### 1.4 Estado en disco
 
 Propuesta (a confirmar por quien implemente): `state/queues/<session_id>.jsonl`
 — un item por línea, con `id`, `text`, `created_ms`, `state`.
@@ -114,7 +114,7 @@ Justificación: `state_dir.rs` ya centraliza el estado; JSONL permite **apénd**
 sin reescribir (que es lo que hace una cola) y `task_scheduler.rs` ya usa un
 patrón de `persist()`/`restore()` equivalente.
 
-# ## 1.5 CLI Contract
+### 1.5 Contrato de la CLI
 
 ```
 megadaemon-core queue listar   <session_id>
@@ -124,7 +124,7 @@ megadaemon-core queue borrar   <session_id> <item_id>
 megadaemon-core queueLolita    <session_id> <item_id>   # steer
 ```
 
-# ## 1.6 MCP tool contract
+### 1.6 Contrato del tool MCP
 
 Una tool, con parámetros, en vez de 5:
 
@@ -153,7 +153,7 @@ subagente), con **transcripción** y posibilidad de **mandarle mensajes** y
 > mismo**. Son dos conceptos que comparten la palabra "delegar".
 > El nuestro = *a quién se lo pido*; el de MiniMax = *a quién se lo paso*.
 
-# ## 2.2 Measurement semantics
+### 2.2 Semántica medida
 
 * La **raíz** de una delegación se resuelve recorriendo `parentSessionId` hasta
   el final, con **detección de ciclos** (`visited`): si el grafo tiene un ciclo
@@ -185,13 +185,13 @@ subagente), con **transcripción** y posibilidad de **mandarle mensajes** y
 `restore()`). Lo que **no** tenemos es el **árbol de sesiones delegadas** y su
 **transcripción**.
 
-# ## 2.4 State on disk
+### 2.4 Estado en disco
 
 `state/delegation/<root_session_id>.json` con el árbol (padre → hijos) y
 `state/transcripts/<session_id>.jsonl` con la transcripción (una línea por
 mensaje: rol, texto, timestamp, `turn_id`).
 
-# ## 2.5 CLI Contract
+### 2.5 Contrato de la CLI
 
 ```
 megadaemon-core delegacion ver      <session_id>
@@ -200,7 +200,7 @@ megadaemon-core delegacion mensaje  <session_id> --texto <txt>
 megadaemon-core delegacion leer     <session_id>
 ```
 
-# ## 2.6 MCP tool contract
+### 2.6 Contrato del tool MCP
 
 ```
 mdaemon/delegacion   { "accion": "get|stop|message|transcript", "session_id": "...", "texto": "..." }
@@ -267,13 +267,13 @@ adjuntos. Es lo que MiniMax llama *thread goal*.
 el tope, `Some(Some(n))` = ponerlo. Es el mismo patrón que
 `serde_json::Value` con `skip_serializing_if`, pero explícito y sin `Value`.
 
-# ## 3.4 State on disk
+### 3.4 Estado en disco
 
 `state/goals/<session_id>.json` (un goal por sesión, 1:1) + los adjuntos como
 ficheros en `state/goals/<session_id>.attachments/`. 1:1 porque el goal se
 direcciona por `session_id` y `clear` lo borra entero.
 
-# ## 3.5 CLI Contract
+### 3.5 Contrato de la CLI
 
 ```
 megadaemon-core goal ver       <session_id>
@@ -284,7 +284,7 @@ megadaemon-core goal limpiar   <session_id>
 
 `--sin-tope` es el equivalente de `--tokens 0` (quitar el tope).
 
-# ## 3.6 MCP tool contract
+### 3.6 Contrato del tool MCP
 
 ```
 mdaemon/goal  { "accion": "get|create|patch|clear", "session_id": "...",
@@ -294,7 +294,7 @@ mdaemon/goal  { "accion": "get|create|patch|clear", "session_id": "...",
 
 ---
 
-# #4. How this fits with our ACP
+## 4. Cómo encaja esto con nuestro ACP
 
 Nuestro `rust-core/src/protocol_acp.rs` ya define nuestro espacio de
 extensiones (`mdaemon/…`). Los 17 métodos de MiniMax se mapean **1:1** a
@@ -314,7 +314,7 @@ el de Devin usa `cognition.ai/<verbo>`; el nuestro ya usa `mdaemon/<recurso>/<ve
 ⇒ **el nuestro es el que mejor casa** con el de MiniMax. Es un argumento medido
 a favor de mantener `mdaemon/<recurso>/<verbo>` y **no** copiar `cognition.ai/*`.
 
-# #5. What is NOT measured
+## 5. Lo que NO está medido
 
 * La **implementación** de `delegation/message` y `delegation/transcript` (no
   están en `extensions.ts`; están en el runtime).

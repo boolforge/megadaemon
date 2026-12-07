@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # =============================================================================
-# MegaDaemon v14 — connect an external agent to the MAIN instance
+# MegaDaemon v14 — conectar un agente externo a la instancia PRINCIPAL
 # =============================================================================
-# Use:
-# source megadaemon-connect.sh # load the environment variables
-# megadaemon-connect.sh list # list available tools
+# Uso:
+#   source megadaemon-connect.sh          # carga las variables de entorno
+#   megadaemon-connect.sh list             # lista las tools disponibles
 #   megadaemon-connect.sh call <tool> [json]
-# megadaemon-connect.sh doctor # check connection
+#   megadaemon-connect.sh doctor           # comprueba la conexión
 #
-# The credentials are NOT in this file: they are read from the device (or from
-# secret manager) at runtime.  No keys in the repo.
+# Las credenciales NO están en este fichero: se leen del dispositivo (o del
+# gestor de secretos) en tiempo de ejecución.  Nada de claves en el repo.
 # =============================================================================
 set -u
 
@@ -18,10 +18,10 @@ MEGADAEMON_MCP="${MEGADAEMON_MCP:-$MEGADAEMON_URL/mcp}"
 MEGADAEMON_AGENT_ID="${MEGADAEMON_AGENT_ID:-agent-android-re-01}"
 MEGADAEMON_AGENT_ROLE="${MEGADAEMON_AGENT_ROLE:-worker}"
 
-# --- credentials -----------------------------------------------------------
-# 1) Environment variables (preferred)
-# 2) Local agent files
-# 3) Copy to mobile (requires root access to the device)
+# --- credenciales -----------------------------------------------------------
+# 1) Variables de entorno (preferido)
+# 2) Ficheros locales del agente
+# 3) Copia en el móvil (requiere acceso root al dispositivo)
 _load_creds() {
   if [ -z "${MEGADAEMON_API_KEY:-}" ]; then
     for f in "$HOME/.config/megadaemon/api.key" "$HOME/.md_key"; do

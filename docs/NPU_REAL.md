@@ -1,4 +1,4 @@
-# Real NPU in MegaDaemon v13.2 — research, design, implementation and limits
+# NPU real en MegaDaemon v13.2 — investigación, diseño, implementación y límites
 
 > Documento de referencia del camino de offload a acelerador.
 > Todo lo que aquí se afirma está respaldado por (a) una prueba ejecutable del
@@ -8,7 +8,7 @@
 
 ---
 
-# #0. Executive summary (the verdict, without embellishments)
+## 0. Resumen ejecutivo (el veredicto, sin adornos)
 
 **Pregunta:** ¿se puede usar de verdad el NPU del Exynos 2100 en MegaDaemon?
 
@@ -32,9 +32,9 @@ La frase que resume el cambio de fondo:
 
 ---
 
-# #1. Research: What the NPU of the Exynos 2100 really is
+## 1. Investigación: qué es realmente el NPU del Exynos 2100
 
-# ## 1.1 The NPU is INT8-only
+### 1.1 El NPU es INT8-only
 
 Fuente primaria: **ETH Zürich, "Deep Learning on Mobile Devices: An In-Depth
 Overview"** (Ignatov et al., AIM'21,
@@ -51,7 +51,7 @@ ejecutaría en la GPU Mali o en la CPU. Por eso **todo** el módulo
 "bonito" en float32 habría sido exactamente la misma fantasmada que la v13.0,
 sólo que con más código.
 
-# ## 1.2 What is NNAPI and why is it the only way
+### 1.2 Qué es NNAPI y por qué es la única vía
 
 NNAPI (Android Neural Networks API) es la API **pública de Android** (NDK, API
 27+) que multiplexa los dispositivos de aceleración del sistema: CPU, GPU y
@@ -67,7 +67,7 @@ NNAPI (Android Neural Networks API) es la API **pública de Android** (NDK, API
 
 No hay "SDK del NPU de Samsung" público: la vía soportada es NNAPI.
 
-# ## 1.3 Why llama.cpp cannot use the NPU
+### 1.3 Por qué llama.cpp no puede usar el NPU
 
 * Los backends de ggml/llama.cpp son: **CANN, CUDA, HIP, Hexagon, MUSA, Metal,
   OpenCL, OpenVINO, RPC, SYCL, Vulkan, WebGPU, ZenDNN, CPU (KleidiAI/NVNPT)**.
@@ -78,7 +78,7 @@ No hay "SDK del NPU de Samsung" público: la vía soportada es NNAPI.
   (el KV-cache de un LLM cambia de longitud en cada token) → aunque existiera
   un backend, el modelo no se podría expressesar en NNAPI.
 
-# ## 1.4 Closest precedent: RK3588
+### 1.4 El precedente más cercano: RK3588
 
 El único caso real de "NPU ejecutando un LLM" documentado es el RK3588
 (Rockchip) con un fork de llama.cpp (`rk-llama.cpp`). Sus propias mediciones:
@@ -98,7 +98,7 @@ al Exynos: aunque existiera backend, el LLM **no** debe ir al NPU.
 
 Fuente: <https://github.com/Mojo24x7/rk-llama.cpp/blob/rknpu2-current/BENCHMARKS.md>
 
-# ## 1.5 The Mali GPU: measure, don't give an opinion
+### 1.5 La GPU Mali: mide, no opines
 
 En el **Galaxy S21 (Exynos 2100, Mali-G78 MP14)** con Qwen2.5-0.5B-Instruct
 Q4_K_M, 4 hilos, medición física (ameva-runtime v2.7.9, 2026-10-04):
@@ -131,7 +131,7 @@ Fuentes:
   prefill speeds"* y *"GPUs do not exhibit a clear advantage in practice"*.
 * <https://github.com/ggml-org/llama.cpp/issues/22682>
 
-# ## 1.6 What really speeds up the LLM in this SoC
+### 1.6 Qué sí acelera de verdad el LLM en este SoC
 
 1. **dotprod + i8mm**: el Cortex-X1 y los A78 son Armv8.2 → `asimddp` ✓.
    llama.cpp detecta el feature y compila `armv8.2-a+dotprod` automáticamente,
@@ -202,7 +202,7 @@ cuantizada.
 midiendo: el frame plano daba energía ≠ 0. Con VALID, un frame plano da
 energía **exactamente 0** (hay una prueba para ello).
 
-# ## 2.3 The ABI (verified against AOSP)
+### 2.3 La ABI (verificada contra AOSP)
 
 Verificada contra `nnapi-sys` 0.1.1 (bindings generados del header AOSP
 `neural_networks.h`), crate: <https://crates.io/crates/nnapi-sys>
@@ -254,7 +254,7 @@ Decisiones de ingeniería:
   little-endian): sin ellos el driver no conoce el padding ni el stride.
   *(Bug encontrado por la prueba FFI: en la primera versión no se enviaban.)*
 
-# ## 2.4 The test that validates the FFI path for real
+### 2.4 La prueba que valida el camino FFI de verdad
 
 No basta con "compila": se construyó **una implementación independiente de la
 ABI NNAPI en C** (`rust-core/tests/fake_nnapi.c`, ~330 líneas) que:
@@ -274,7 +274,7 @@ El test compila esa `.so` en runtime con `cc` y la carga con el **mismo
 * los índices del grafo,
 * y que **la ruta NNAPI y la referencia CPU dan el mismo resultado bit a bit**.
 
-# ## 2.5 The 4 real bugs that test found
+### 2.5 Los 4 bugs reales que encontró esa prueba
 
 | # | Bug | Síntoma | Gravedad |
 |---|---|---|---|
@@ -287,7 +287,7 @@ Cada uno de ellos habría sido invisible en una revisión de código normal: só
 aparecen al ejecutar el camino FFI completo contra una implementación real de
 la API. Éste es el argumento de por qué el test existe.
 
-# ## 2.6 Honest Telemetry
+### 2.6 Telemetría honesta
 
 Campos nuevos en `/api/npu_cv` y en `npu-probe`:
 
@@ -316,7 +316,7 @@ backend que realmente ejecutó la última análise.
 
 ---
 
-# #3. On-device verification protocol (Galaxy S21/Exynos 2100)
+## 3. Protocolo de verificación en el dispositivo (Galaxy S21 / Exynos 2100)
 
 ```bash
 # 1) ¿Existe la API NNAPI y qué dispositivos expone?
@@ -353,7 +353,7 @@ el fallback es **automático** y la telemetría lo declara: no hay Mentiras.
 
 ---
 
-# # 4. Honest Limitations (what has NOT been done)
+## 4. Limitaciones Honestas (lo que NO se ha hecho)
 
 1. **La ejecución en el NPU real no se ha ejecutado aquí**: este entorno no
    tiene hardware Exynos ni `libneuralnetworks.so`. Lo verificado es (a) el

@@ -6,7 +6,7 @@
 
 ---
 
-# # 0. What is this
+## 0. What this is
 
 The restoration of the phone was spread over four shell scripts
 (`tools/restaurar-movil.sh` 548 lines, `tools/megadaemon-movil.sh`
@@ -21,7 +21,7 @@ the measurement that says whether each phase worked.
 
 ---
 
-# # 1. The problem that the order solves
+## 1. The problem that the order solves
 
 MEASURED (2026-11-28, Samsung S21 Ultra + Magisk): the "pastel" of
 processes (4 supervisors, 4 watchdogs, 5 cloudflared, 6 daemons,
@@ -40,7 +40,7 @@ Three rules follow, and they are the whole plan:
 
 ---
 
-# # 2. The panel: the phases
+## 2. The panel: the phases
 
 | # | phase | what it does | who does the work | the gate of the phase |
 |---|---|---|---|---|
@@ -58,7 +58,7 @@ the forensic core, phase 6 is a call to the report writer of
 
 ---
 
-# # 3. How the report is produced (and why it is always there)
+## 3. How the report is produced (and why it is always there)
 
 The owner had to ask, again and again, for the same thing: the credentials
 of the phone and the logs that explain what happened. They were in 74
@@ -83,7 +83,7 @@ other forbids.
 
 ---
 
-# # 4. The migration of the shell (the nativization ratchet)
+## 4. The migration of the shell (the nativization ratchet)
 
 The repository already has a gate that says the shell may only SHRINK
 (`md-gates nativo`) and another that says the same about the Python. The
@@ -102,7 +102,7 @@ CODES of the shell it replaces, so the callers do not change.
 
 ---
 
-# # 5. What is measured, and the budget
+## 5. What is measured, and the budget
 
 | magnitude | how it is measured | where |
 |---|---|---|
@@ -119,7 +119,7 @@ even if the tunnel answers.
 
 ---
 
-# #6. The backlog (what is NOT done yet)
+## 6. The backlog (what is NOT done yet)
 
 1. **The C doctor is still what the CI publishes.** The Rust core
    (`crates/forense`) already replaces it and is 8x smaller, but it is
@@ -137,7 +137,7 @@ even if the tunnel answers.
 
 ---
 
-# #7.The commands
+## 7. The commands
 
 ```text
 md-diagconn4agent scan                 # only reading: diagnosis + census

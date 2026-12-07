@@ -1867,7 +1867,7 @@ Let me do the final check and finish.
 
 Trabajo terminado. Resumen:
 
-# #SHA
+## SHA
 Rama `agent/kernel-nethunter` (push a origin, **nunca a main**). Tip: **`0e02b76`**
 
 | SHA | bloque |
@@ -1887,16 +1887,16 @@ SHA publicado en el bus: línea en `docs/COORDINATION.md` + nota en el móvil (`
 
 **Punto de retorno ya creado y verificado**: `boot`+`vendor_boot`+`recovery`+`vbmeta`+`vbmeta_system` = 201.457.664 B, 2.438 ms de `dd`, SHA-256 origen==fichero, subidos a la carpeta **privada** de Drive (MD5 local==MD5 de Drive, 201,5 MB en 69 s). Re-verificado al final: **las 5 huellas de las particiones siguen idénticas** ⇒ nada tocado.
 
-# # Is there a NetHunter kernel for the Exynos 2100? **NO**
+## ¿Existe kernel NetHunter para el Exynos 2100? **NO**
 - `nethunter.kali.org/kernels` y `device-kernels.html`: 275 kernels / 126 modelos — **0 coincidencias** con `2100|G998|S21|p3s|o1s`.
 - `kali-nethunter-kernels/devices.yml`: 126 modelos / 272 ids — **0 coincidencias**.
 - Kali device-trees: **ningún `exynos2100*.dtb`**. El único Exynos Samsung es Note20 Ultra (`c2s`, Linux 4.19).
 - La LineageOS 23.2 viva publica **sólo `o1s`** (S21 base), **no `p3s`** (nuestro Ultra). El kernel más reciente del 2100 (Chiclet v7.1, 2026-11-16) sigue en **5.4.305**: un 5.10/6.x no puede arrancar este ROM (vendor_boot con módulos 5.4 + MODVERSIONS).
 
-# # Without touching the kernel
+## Sin tocar el kernel
 Rootless/Lite funcionan (rootfs `minimal` 120,0 MiB). **Hallazgo medido**: el kernel de fábrica **ya trae `f_hid`/`g_serial`/NCM/RNDIS/mass_storage built-in** y expone el UDC `dwc3` (`10e00000.usb`) ⇒ **el HID por USB de NetHunter se puede con configfs, sin kernel propio**. Sólo la inyección WiFi del chip interno es irreducible → adaptador USB externo.
 
-# # Plan and rollback
+## Plan y rollback
 `docs/KERNEL_NETHUNTER_PLAN.md`: Fase 0 (respaldo, hecha), Fase A (Rootless/Lite + gadget USB + adaptador WiFi), Fase B (kernel 5.4.3xx, opcional, con opt-in). Rollback = `dd` del `boot.img` de Drive (id `1wbLmSn0d4moWCyXROe8SRBTwm7zeyNwL`) **en recovery**, con `sha256sum` previo/posterior; `md-kernel rollback-plan` genera el texto, nunca lo ejecuta.
 
 ## Automatización

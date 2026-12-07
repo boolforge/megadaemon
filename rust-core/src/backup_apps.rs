@@ -1,30 +1,30 @@
-// ! Native **app backup** engine (pure Rust) with **pipelined upload**.
+//! Native **app backup** engine (pure Rust) with **pipelined upload**.
 //!
-// ! What it solves (all measured, not assumed):
+//! What it solves (all measured, not assumed):
 //!
-// ! * The phone has **little free space** ⇒ local staging is impossible.  That's why
-// !   the container is written **in segments** and each segment is **deleted as
-// !   soon as Drive confirms it**: the disk peak is one segment, not the whole backup.
-// ! * The **upload** is the bottleneck (297.6 KiB/s measured) ⇒ the producer
-// !   (the one that collects) and the consumer (the one that uploads) go **decoupled**:
-// !   as soon as a segment is **closed** (encrypted and sealed) it is handed to the
-// !   consumer, which uploads it while the producer keeps collecting.
+//! * The phone has **little free space** ⇒ local staging is impossible.  That is why
+//!   the container is written **in segments** and each segment is **deleted as
+//!   soon as Drive confirms it**: the disk peak is one segment, not the whole backup.
+//! * The **upload** is the bottleneck (297.6 KiB/s measured) ⇒ the producer
+//!   (the one that collects) and the consumer (the one that uploads) go **decoupled**:
+//!   as soon as a segment is **closed** (encrypted and sealed) it is handed to the
+//!   consumer, which uploads it while the producer keeps collecting.
 //! * The phone **must not become sluggish** ⇒ the whole process runs with `nice` +
 //!   `ionice` of the lowest class, sleeps between batches and **rests if the
-// !   system load spikes** (the phone reaches load 20 with a runaway
+//!   system load spikes** (the phone reaches load 20 with a runaway
 //!   Chrome process).
 //!
-// ! The container is a **directory** (not a file) so that it can be
+//! The container is a **directory** (not a file) so that it can be
 //! resumed without staging:
 //!
 //! ```text
 //! <container>/
-// !   container.json header: encryption, KDF, key-check, segment list
-// !   manifest.json manifest: sha256 per file
-// !   journal.ndjson summarizes journal (one line per segment/batch)
+//!   container.json      header: encryption, KDF, key-check, segment list
+//!   manifest.json       manifest: sha256 per file
+//!   journal.ndjson      resume journal (one line per segment/batch)
 //!   segments/
-// !     seg-00000.mds encrypted segment (AEGIS-256 per chunk)
-// !     sec-00000.plain segment in progress (deleted once sealed)
+//!     seg-00000.mds     encrypted segment (AEGIS-256 per chunk)
+//!     seg-00000.plain   segment in progress (deleted once sealed)
 //! ```
 //!
 //! **Reuses** (it is not a parallel engine): `backup_crypto` (AEGIS-256 per
@@ -58,66 +58,66 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Magic of the container (a directory with `container.json`).
 pub const CONTAINER_MAGIC: &str = "MDAPP1";
-// / Version of the container format.
+/// Version of the container format.
 pub const CONTAINER_VERSION: u32 = 1;
-// / Name of the header inside the container.
+/// Name of the header inside the container.
 pub const CONTAINER_FILE: &str = "container.json";
-// / Name of the manifest inside the container.
+/// Name of the manifest inside the container.
 pub const MANIFEST_FILE: &str = "manifest.json";
-// / Name of the resume journal.
+/// Name of the resume journal.
 pub const JOURNAL_FILE: &str = "journal.ndjson";
-// / Subdirectory of the segments.
+/// Subdirectory of the segments.
 pub const SEGMENTS_DIR: &str = "segments";
-// / Magic of the segment file.
+/// Magic of the segment file.
 pub const SEGMENT_MAGIC: &[u8; 8] = b"MDSEG001";
-// / Version of the segment format.
+/// Version of the segment format.
 pub const SEGMENT_VERSION: u8 = 1;
-// / Nonce label (AEGIS-256 per chunk, the apps container domain).
+/// Nonce label (AEGIS-256 per chunk, the apps container domain).
 pub const LABEL_SEGMENT_NONCE: &str = "MDAPP1-aegis256-nonce-v1";
-// / AAD label (binds the chunk to its index and to its length).
+/// AAD label (binds the chunk to its index and to its length).
 pub const LABEL_SEGMENT_AAD: &str = "MDAPP1-aegis256-aad-v1";
-// / Default segment size: 16 MiB (measured as the best balance
-// / between staging, parallelism and per-file overhead in Drive).
+/// Default segment size: 16 MiB (measured as the best balance
+/// between staging, parallelism and per-file overhead in Drive).
 pub const DEFAULT_SEGMENT_BYTES: u64 = 16 * 1024 * 1024;
-// / Cap on the size of a segment: 32 MiB.
+/// Cap on the size of a segment: 32 MiB.
 ///
-// / MEASURED (2026-11-22): the phone has just enough RAM and sealing a
+/// MEASURED (2026-11-22): the phone has just enough RAM and sealing a
 /// segment works with **three** copies in memory (the `.plain` read, the
-// / AEAD frame and the final file) ⇒ with 32 MiB the peak is ~96 MiB. With
-// / 1 GiB (the previous cap) the peak would be ~3 GiB: the OOM killer
-// / takes the daemon down and the tunnel drops. **Never read 2 GiB at once.**
+/// AEAD frame and the final file) ⇒ with 32 MiB the peak is ~96 MiB. With
+/// 1 GiB (the previous cap) the peak would be ~3 GiB: the OOM killer
+/// takes the daemon down and the tunnel drops. **Never read 2 GiB at once.**
 pub const MAX_SEGMENT_BYTES: u64 = 32 * 1024 * 1024;
-// / Minimum granularity that Drive requires in the resumable uploads.
+/// Minimum granularity that Drive requires in the resumable uploads.
 pub const DRIVE_CHUNK_MIN: u64 = 256 * 1024;
 /// Upload chunk size: **1 MiB**.
 ///
-// / MEASURED 2026-11-22: the upload to Drive goes at ~297.6 KiB/s ⇒ the chunk **is not**
-// /the bottleneck; the real cost is the number of requests. 1 MiB
-// / is the balance: a 16 MiB segment is 16 chunks (16 resumable
-// / requests) and Drive accepts 1 MiB without trouble (the minimum is 256 KiB and
-// / the granularity is adjusted to multiples of 256 KiB).
+/// MEASURED 2026-11-22: the upload to Drive goes at ~297.6 KiB/s ⇒ the chunk **is not**
+/// the bottleneck; the real cost is the number of requests. 1 MiB
+/// is the balance: a 16 MiB segment is 16 chunks (16 resumable
+/// requests) and Drive accepts 1 MiB without trouble (the minimum is 256 KiB and
+/// the granularity is adjusted to multiples of 256 KiB).
 pub const UPLOAD_CHUNK_BYTES: u64 = 1024 * 1024;
-// / Size of the header of a segment (bytes).
+/// Size of the header of a segment (bytes).
 pub const SEGMENT_HEADER_LEN: usize = 32;
 
-// / Cap on the segments **in flight** (bounded queue of the pipelining).
+/// Cap on the segments **in flight** (bounded queue of the pipelining).
 ///
-// / The producer (collection) and the consumer (upload) are decoupled by
-// / a **bounded** queue: if Drive is slow (measured: 297.6 KiB/s), the
-// / producer **slows down** (backpressure) instead of filling the phone memory
-// / with closed segments. 4–8 is the requested range: enough for the upload
-// / not to stall between collections, little enough for the RAM not to blow up.
+/// The producer (collection) and the consumer (upload) are decoupled by
+/// a **bounded** queue: if Drive is slow (measured: 297.6 KiB/s), the
+/// producer **slows down** (backpressure) instead of filling the phone memory
+/// with closed segments. 4–8 is the requested range: enough for the upload
+/// not to stall between collections, little enough for the RAM not to blow up.
 pub const MAX_INFLIGHT_SEGMENTS: usize = 8;
 
-// / The size of a segment (the knob decides it).
+/// The size of a segment (the knob decides it).
 fn segment_bytes() -> u64 {
     crate::effective_config::u64_de("backups.segment_bytes", DEFAULT_SEGMENT_BYTES)
 }
-// / Minimum of the in-flight queue (with 1 worker, 4 segments are enough to keep
-// / the network busy).
+/// Minimum of the in-flight queue (with 1 worker, 4 segments are enough to keep
+/// the network busy).
 pub const MIN_INFLIGHT_SEGMENTS: usize = 4;
 
-// / **Regenerable** directories inside the data of an app.
+/// **Regenerable** directories inside the data of an app.
 ///
 /// MEASURED 2026-11-22 on the S21 Ultra: `caches 2.61 GiB + oat 7.28 GiB +
 /// *.dm 0.41 GiB + dalvik-cache 0.26 GiB + iLovePDF 0.77 GiB = 11.32 GiB` of
@@ -127,31 +127,31 @@ pub const MIN_INFLIGHT_SEGMENTS: usize = 4;
 /// `/data/app`). What is inside the app data directory are
 /// `cache/`, `code_cache/` and `no_backup/`: that is what is excluded here.
 pub const REGENERABLE_DIRS: &[&str] = &["cache", "code_cache", "no_backup"];
-// / Regenerable suffixes inside the data of an app.
+/// Regenerable suffixes inside the data of an app.
 pub const REGENERABLE_SUFFIXES: &[&str] = &[".dm"];
 
-// / Paths that the engine **never** copies, even if asked to.
+/// Paths that the engine **never** copies, even if asked to.
 ///
 /// MEASURED 2026-11-22 on the S21 Ultra (`root_exec`):
 ///
 /// * `/sdcard/Android/media` — that is where WhatsApp lives (6.71 GiB measured) and the
-// / framework uses it while the apps are running: copying it in the middle of
+///   framework uses it while the apps are running: copying it in the middle of
 ///   a write gives inconsistent files.
 /// * `/sdcard/Android/data` — same reason (the framework moves files out of
 ///   `Android/data` when an app is installed/uninstalled).
 /// * `/data/misc/keystore`, `/data/misc/keychain`, `/data/misc/credstore`,
 ///   `/data/misc/knoxcore`, `/data/misc/fabric_crypto` — the Samsung CSC
-// / (KeyStore, Keychain, credentials, Knox). Copying it with the framework in
-// / use can leave the credential store inconsistent **and** exposes
-// / cryptographic material in a container that goes to Drive.
+///   (KeyStore, Keychain, credentials, Knox). Copying it with the framework in
+///   use can leave the credential store inconsistent **and** exposes
+///   cryptographic material in a container that goes to Drive.
 ///
 /// Prefixes that are only touched with the explicit door `allow_live_framework`
-// / (the framework **stopped**: for example in airplane mode with the screen
-// /off). With the framework in use ⇒ **never**.
+/// (the framework **stopped**: for example in airplane mode with the screen
+/// off). With the framework in use ⇒ **never**.
 pub const LIVE_ONLY_PREFIXES: &[&str] = &["/sdcard/Android/media", "/sdcard/Android/data"];
 
 /// The engine marks them as `forbidden` and counts them apart: they are not copied and
-// / they are not hidden in the "regenerable" count.
+/// they are not hidden in the "regenerable" count.
 pub const FORBIDDEN_PREFIXES: &[&str] = &[
     "/data/misc/keystore",
     "/data/misc/keychain",
@@ -172,7 +172,7 @@ fn abs_rel(rel: &str) -> String {
     }
 }
 
-// / Is the path to CSC one (never copied, under no circumstance)?
+/// Is the path a CSC one (never copied, under no circumstance)?
 pub fn is_forbidden_path(rel: &str) -> bool {
     let rel = abs_rel(rel);
     FORBIDDEN_PREFIXES
@@ -180,7 +180,7 @@ pub fn is_forbidden_path(rel: &str) -> bool {
         .any(|p| rel == *p || rel.starts_with(&format!("{p}/")))
 }
 
-// / Is the path an Android/media or Android/data one (only with the framework stopped)?
+/// Is the path an Android/media or Android/data one (only with the framework stopped)?
 pub fn is_live_only_path(rel: &str) -> bool {
     let rel = abs_rel(rel);
     LIVE_ONLY_PREFIXES
@@ -189,32 +189,32 @@ pub fn is_live_only_path(rel: &str) -> bool {
 }
 
 // ========================================================================= //
-// 2. App inventory
+// 2. Inventario de apps
 // ========================================================================= //
 
-// / An installed app, seen from the phone.
+/// An installed app, seen from the phone.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AppEntry {
-    // / Package name.
+    /// Package name.
     pub package: String,
     /// Is it a system app?
     pub system: bool,
     /// Is it disabled?
     pub disabled: bool,
-    // / uid of the package (0 if it could not be read).
+    /// uid of the package (0 if it could not be read).
     pub uid: u32,
     /// Main APK (the one that `pm list packages -f` returns).
     pub apk_path: String,
     /// All the APKs of the package (`pm path <pkg>`), if it could be read.
     pub apk_paths: Vec<String>,
-    // / Path of the private data.
+    /// Path of the private data.
     pub data_dir: String,
     /// Bytes measured in the private data (without the regenerable ones) and `None` if it
-    // / was not measured (the quick inventory does not walk the directories).
+    /// was not measured (the quick inventory does not walk the directories).
     pub data_bytes: Option<u64>,
-    // / Files measured in the private data.
+    /// Files measured in the private data.
     pub file_count: Option<u64>,
-    // / Bytes of the main APK (measured, if it could be).
+    /// Bytes of the main APK (measured, if it could be).
     pub apk_bytes: Option<u64>,
     /// Path of the external data (`/sdcard/Android/data/<pkg>`).
     pub external_dir: String,
@@ -230,15 +230,15 @@ pub struct AppEntry {
 pub struct InventoryOptions {
     /// Root of the device (`/` on the phone).
     pub root: PathBuf,
-    // / Concrete packages (empty = all of them).
+    /// Concrete packages (empty = all of them).
     pub packages: Vec<String>,
-    // / Does it measure the private data (walks the directories)?
+    /// Does it measure the private data (walks the directories)?
     pub measure: bool,
-    // / Maximum depth when measuring.
+    /// Maximum depth when measuring.
     pub max_depth: usize,
-    // / Cap on the apps returned (0 = all of them).
+    /// Cap on the apps returned (0 = all of them).
     pub limit: usize,
-    // / Does it include the disabled apps?
+    /// Does it include the disabled apps?
     pub include_disabled: bool,
 }
 
@@ -255,7 +255,7 @@ impl Default for InventoryOptions {
     }
 }
 
-// / Runs a command and returns its stdout (empty if it fails).
+/// Runs a command and returns its stdout (empty if it fails).
 fn run_capture(root: &Path, cmd: &[&str]) -> Option<String> {
     // With a root other than "/" (the phone double of the tests, or a
     // rooted device where the tool is not in the PATH) the
@@ -285,7 +285,7 @@ fn run_capture(root: &Path, cmd: &[&str]) -> Option<String> {
 
 /// Parses `pm list packages -f -U`.
 ///
-// / Format measured on the S21 Ultra:
+/// Format measured on the S21 Ultra:
 /// `package:/data/app/~~abc==/com.x-y==/base.apk=com.x uid:10342`
 ///
 /// CAREFUL: the APK path **ends in `==`** ⇒ the separator is the **last** `=`.
@@ -343,7 +343,7 @@ pub fn parse_pm_packages_u(text: &str) -> Vec<(String, u32)> {
     out
 }
 
-// / Lists the installed apps. **Writes nothing** to disk.
+/// Lists the installed apps. **Writes nothing** to disk.
 pub fn inventory(opts: &InventoryOptions) -> Result<Vec<AppEntry>, String> {
     let root = &opts.root;
     let sys = run_capture(root, &["pm", "list", "packages", "-s"]).unwrap_or_default();
@@ -410,11 +410,11 @@ pub fn inventory(opts: &InventoryOptions) -> Result<Vec<AppEntry>, String> {
         }
     }
 
-    // Filter by package.
+    // Filtro por paquete.
     if !opts.packages.is_empty() {
         entries.retain(|e| opts.packages.iter().any(|p| p == &e.package));
     }
-    // Disabled filter.
+    // Filtro de deshabilitadas.
     if !opts.include_disabled {
         entries.retain(|e| !e.disabled);
     }
@@ -457,7 +457,7 @@ pub fn inventory(opts: &InventoryOptions) -> Result<Vec<AppEntry>, String> {
             e.file_count = Some(files);
         }
     }
-    // Stop.
+    // Tope.
     if opts.limit > 0 && entries.len() > opts.limit {
         entries.truncate(opts.limit);
     }
@@ -474,7 +474,7 @@ fn apk_paths_of(root: &Path, pkg: &str) -> Vec<String> {
         .collect()
 }
 
-// / Measures bytes and files of a directory (without writing anything).
+/// Measures bytes and files of a directory (without writing anything).
 fn measure_dir(root: &Path, dir: &str, max_depth: usize) -> (u64, u64) {
     let mut bytes = 0u64;
     let mut files = 0u64;
@@ -511,12 +511,12 @@ fn measure_dir(root: &Path, dir: &str, max_depth: usize) -> (u64, u64) {
     (bytes, files)
 }
 
-// / Joins the device root with an absolute path of the phone.
+/// Joins the device root with an absolute path of the phone.
 /// Path of `p` **relative to the `root`** (with `/` as the separator).
 ///
 /// The engine works with a `root` that may not be `/` (tests, and in the
-// /future to subtree). The path that is saved in the manifest has to be
-// / **relative to the root**, because that is the one that is composed again with
+/// future a subtree). The path that is saved in the manifest has to be
+/// **relative to the root**, because that is the one that is composed again with
 /// `join_root` when writing the file.
 pub fn relative_to_root(root: &Path, p: &Path) -> String {
     let rel = p.strip_prefix(root).unwrap_or(p);
@@ -532,13 +532,13 @@ pub fn relative_to_root(root: &Path, p: &Path) -> String {
 ///
 /// REAL BUG (measured on 2026-11-22 with the tests): `join_root` with an
 /// **absolute** path and a `root` other than `/` produced `root + absolute_path`
-// / ⇒ the file was not found ⇒ the engine backed up **0 files** with
+/// ⇒ the file was not found ⇒ the engine backed up **0 files** with
 /// any root other than `/` (the tests detected it; on the phone, with
 /// `root = /`, it worked by luck).
 ///
 /// Now the path **must be relative to the `root`** and the result is checked:
 /// if the join goes outside the `root`, the root itself is returned (and the caller
-// / drops it because the file does not exist) ⇒ there is no way out of the root.
+/// drops it because the file does not exist) ⇒ there is no way out of the root.
 pub fn join_root(root: &Path, path: &Path) -> PathBuf {
     let raw = path.to_string_lossy();
     let rel = raw.trim_start_matches('/');
@@ -567,7 +567,7 @@ pub fn join_root(root: &Path, path: &Path) -> PathBuf {
 // 3. Exclusiones
 // ========================================================================= //
 
-// / Is the path regenerable junk (not backed up)?
+/// Is the path regenerable junk (not backed up)?
 pub fn is_regenerable(rel: &str) -> bool {
     let rel = rel.replace('\\', "/");
     for part in rel.split('/') {
@@ -578,13 +578,13 @@ pub fn is_regenerable(rel: &str) -> bool {
     is_regenerable_file(&rel)
 }
 
-// / Is the file name regenerable junk?
+/// Is the file name regenerable junk?
 pub fn is_regenerable_file(rel: &str) -> bool {
     let name = rel.rsplit('/').next().unwrap_or(rel);
     REGENERABLE_SUFFIXES.iter().any(|s| name.ends_with(s))
 }
 
-// / Is the path excluded by the user patterns?
+/// Is the path excluded by the user patterns?
 pub fn matches_exclude(rel: &str, patterns: &[String]) -> bool {
     patterns.iter().any(|p| glob_match(p, rel))
 }
@@ -593,7 +593,7 @@ pub fn matches_exclude(rel: &str, patterns: &[String]) -> bool {
 // 4. Anti-freeze (the "government" of the process)
 // ========================================================================= //
 
-// / System load read from the device.
+/// System load read from the device.
 pub fn read_loadavg(root: &Path) -> String {
     let p = join_root(root, Path::new("/proc/loadavg"));
     fs::read_to_string(p)
@@ -601,9 +601,9 @@ pub fn read_loadavg(root: &Path) -> String {
         .unwrap_or_default()
 }
 
-// / The anti-freeze government of the backup process.
+/// The anti-freeze government of the backup process.
 ///
-// / Rules (all measurable):
+/// Rules (all measurable):
 ///
 /// * `nice` + `ionice`: the process **never** competes with the daemon (which runs at
 ///   `nice 0`). The minimum is 10 ⇒ always below.
@@ -612,21 +612,21 @@ pub fn read_loadavg(root: &Path) -> String {
 ///   waits for it to drop to `load_resume` (with a cap: `max_pause_s`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Governor {
-    // / Does it apply the limits?
+    /// Does it apply the limits?
     pub enabled: bool,
     /// `nice` (0-19). The engine **forces** a minimum of 10.
     pub nice: i32,
     /// Clase de `ionice` (1 realtime, 2 best-effort, 3 idle).
     pub ionice_class: u8,
-    // / Batch files.
+    /// Ficheros por lote.
     pub batch_size: usize,
     /// `sleep` between batches (ms).
     pub sleep_ms: u64,
-    // / 1-min load from which it remains.
+    /// 1-min load from which it rests.
     pub load_high: f64,
-    // / 1-min load at which it goes back to work.
+    /// 1-min load at which it goes back to work.
     pub load_resume: f64,
-    // / Cap of the wait (s) per pause.
+    /// Cap of the wait (s) per pause.
     pub max_pause_s: u64,
 }
 
@@ -648,13 +648,13 @@ impl Default for Governor {
 /// Result of a `tick` of the government.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TickInfo {
-    // / Was there a rest because of the load?
+    /// Was there a rest because of the load?
     pub paused: bool,
-    // / Milliseconds waiting time per load.
+    /// Milisegundos de espera por carga.
     pub pause_ms: u64,
     /// Milliseconds of `sleep` between batches.
     pub sleep_ms: u64,
-    // / 1-min load at the moment of the tick.
+    /// 1-min load at the moment of the tick.
     pub load1: f64,
     /// Reason of the pause (`carga` or empty).
     pub reason: String,
@@ -673,12 +673,12 @@ impl Governor {
         apply_io_limits(nice, self.ionice_class)
     }
 
-    // / One batch: it sleeps and, if the load is high, it **rests**.
+    /// One batch: it sleeps and, if the load is high, it **rests**.
     pub fn tick(&self, loadavg: &str) -> TickInfo {
         self.tick_with(loadavg, || read_loadavg(Path::new("/")))
     }
 
-    // / One batch with an **injected load source** (for the tests).
+    /// One batch with an **injected load source** (for the tests).
     pub fn tick_with<F: Fn() -> String>(&self, loadavg: &str, source: F) -> TickInfo {
         let (l1, _l5, _l15) = loadavg_tuple(loadavg);
         let mut info = TickInfo {
@@ -718,7 +718,7 @@ impl Governor {
 }
 
 // ========================================================================= //
-// 5. Manifest and header
+// 5. Manifiesto y cabecera
 // ========================================================================= //
 
 /// Header of the container (the `container.json` file).
@@ -726,11 +726,11 @@ impl Governor {
 pub struct ContainerHeader {
     /// Magic (`MDAPP1`).
     pub magic: String,
-    // / Version of the format.
+    /// Version of the format.
     pub version: u32,
-    // / When it was created (epoch).
+    /// When it was created (epoch).
     pub created_at: u64,
-    // / What produced it.
+    /// What produced it.
     pub tool: String,
     /// Cifrador (`aegis256-chunk-v1`).
     pub cipher: String,
@@ -738,60 +738,60 @@ pub struct ContainerHeader {
     pub key_source: String,
     /// KDF parameters.
     pub kdf: KdfParams,
-    // / Key-check (hex): it allows verifying the key without decrypting.
+    /// Key-check (hex): it allows verifying the key without decrypting.
     pub key_check: String,
     /// Segment size in bytes.
     pub segment_bytes: u64,
-    // / SHA-256 of the canonical manifest.
+    /// SHA-256 of the canonical manifest.
     pub manifest_sha256: String,
-    // / Packages included.
+    /// Paquetes incluidos.
     pub packages: Vec<String>,
-    // / Segments of the container.
+    /// Segments of the container.
     pub segments: Vec<SegmentInfo>,
-    // / Plaintext bytes (the sum of the segments).
+    /// Plaintext bytes (the sum of the segments).
     pub plain_bytes: u64,
     /// Ficheros respaldados.
     pub files: usize,
     /// **Validated** plan that was applied (`None` if there was no plan).
     ///
-    // / MEASURED: the LLM proposes and the code validates ⇒ what is saved here is
-    // / the **decision**, with the raw proposal inside (audit).
+    /// MEASURED: the LLM proposes and the code validates ⇒ what is saved here is
+    /// the **decision**, with the raw proposal inside (audit).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan: Option<Value>,
-    // / SHA-256 of the applied plan (it binds it to the header).
+    /// SHA-256 of the applied plan (it binds it to the header).
     #[serde(default)]
     pub plan_sha256: String,
 }
 
-// / A segment that is already closed.
+/// A segment that is already closed.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SegmentInfo {
-    // / Index of the segment (0, 1, 2, …).
+    /// Index of the segment (0, 1, 2, …).
     pub index: u32,
     /// Name of the file inside `segments/`.
     pub name: String,
     /// Plaintext bytes.
     pub plain_len: u64,
-    // / SHA-256 of the plaintext.
+    /// SHA-256 of the plaintext.
     pub plain_sha256: String,
-    // /SHA-256 of the encrypted file.
+    /// SHA-256 of the encrypted file.
     pub cipher_sha256: String,
-    // /Bytes of the encrypted file on disk.
+    /// Bytes of the encrypted file on disk.
     pub bytes: u64,
 }
 
-// / A closed segment ready to go up.
+/// Un segmento cerrado listo para subir.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SealedSegment {
     /// Índice.
     pub index: u32,
-    // / Local path of the encrypted file.
+    /// Local path of the encrypted file.
     pub path: PathBuf,
     /// Metadatos.
     pub info: SegmentInfo,
 }
 
-// / Reads the header of a container.
+/// Reads the header of a container.
 pub fn read_header(dir: &Path) -> Result<ContainerHeader, String> {
     let p = dir.join(CONTAINER_FILE);
     let data =
@@ -807,7 +807,7 @@ pub fn read_header(dir: &Path) -> Result<ContainerHeader, String> {
     Ok(h)
 }
 
-// / Reads the manifest of a container.
+/// Reads the manifest of a container.
 pub fn read_manifest(dir: &Path) -> Result<Manifest, String> {
     let p = dir.join(MANIFEST_FILE);
     let data =
@@ -816,15 +816,15 @@ pub fn read_manifest(dir: &Path) -> Result<Manifest, String> {
 }
 
 // ========================================================================= //
-// 6. Segments: sealing (AEAD) and reading
+// 6. Segmentos: sellado (AEAD) y lectura
 // ========================================================================= //
 
-// / Seals a chunk of plaintext into an encrypted segment.
+/// Seals a chunk of plaintext into an encrypted segment.
 ///
-// / Format of the segment file (32 B header + frame + hash):
+/// Format of the segment file (32 B header + frame + hash):
 ///
 /// ```text
-// /0 8 magic "MDSEG001"
+/// 0   8  magic "MDSEG001"
 /// 8   1  version (1)
 /// 9   1  cipher (1 = aegis256-chunk-v1, 0 = unencrypted)
 /// 10  2  flags (u16 LE, reserved)
@@ -832,8 +832,8 @@ pub fn read_manifest(dir: &Path) -> Result<Manifest, String> {
 /// 16  8  plaintext length (u64 LE)
 /// 24  4  frame length (u32 LE)
 /// 28  4  reserved (u32 LE)
-// / 32 .. AEAD frame: [u32 len][nonce 32][ciphertext][tag 32]
-// / .. 32 SHA-256 of the plaintext
+/// 32  .. AEAD frame: [u32 len][nonce 32][ciphertext][tag 32]
+/// ..  32 SHA-256 of the plaintext
 /// ```
 pub fn seal_segment(
     plain: &[u8],
@@ -858,7 +858,7 @@ pub fn seal_segment(
     Ok(out)
 }
 
-// / Opens a segment: returns the plaintext and its metadata.
+/// Opens a segment: returns the plaintext and its metadata.
 pub fn open_segment(bytes: &[u8], key: Option<&[u8]>) -> Result<(Vec<u8>, SegmentMeta), String> {
     if bytes.len() < SEGMENT_HEADER_LEN {
         return Err("segmento demasiado corto".to_string());
@@ -916,27 +916,27 @@ pub fn open_segment(bytes: &[u8], key: Option<&[u8]>) -> Result<(Vec<u8>, Segmen
     ))
 }
 
-// / Metadata of an open segment.
+/// Metadatos de un segmento abierto.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct SegmentMeta {
     /// Índice.
     pub index: u32,
-    // / Length of the plaintext.
+    /// Length of the plaintext.
     pub plain_len: u64,
-    // /Encryptor (0 = unencrypted, 1 = AEGIS-256).
+    /// Cifrador (0 = sin cifrar, 1 = AEGIS-256).
     pub cipher_id: u8,
-    // /Bytes of the file on disk.
+    /// Bytes of the file on disk.
     pub bytes: u64,
 }
 
-// / SHA-256 of a buffer (lowercase hex).
+/// SHA-256 of a buffer (lowercase hex).
 pub fn sha256_bytes(data: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(data);
     h.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
-// / SHA-256 buffer (raw bytes, 32 B).
+/// SHA-256 de un buffer (bytes crudos, 32 B).
 pub fn sha256_raw(data: &[u8]) -> [u8; 32] {
     let mut h = Sha256::new();
     h.update(data);
@@ -950,8 +950,8 @@ pub fn sha256_raw(data: &[u8]) -> [u8; 32] {
 // 7. Streaming read of the container (for verify and restore)
 // ========================================================================= //
 
-// / Reader that decrypts the segments **one by one** and serves them as a continuous
-// /stream (the tar). The peak memory is one segment, not the whole backup.
+/// Reader that decrypts the segments **one by one** and serves them as a continuous
+/// stream (the tar). The peak memory is one segment, not the whole backup.
 pub struct SegmentReader {
     segs: Vec<PathBuf>,
     key: Option<Vec<u8>>,
@@ -961,7 +961,7 @@ pub struct SegmentReader {
 }
 
 impl SegmentReader {
-    // / Creates the reader over the list of segments (in order).
+    /// Creates the reader over the list of segments (in order).
     pub fn new(segs: Vec<PathBuf>, key: Option<Vec<u8>>) -> SegmentReader {
         SegmentReader {
             segs,
@@ -972,7 +972,7 @@ impl SegmentReader {
         }
     }
 
-    // /Loads the next segment.
+    /// Loads the next segment.
     fn next_segment(&mut self) -> Result<bool, String> {
         if self.pos >= self.segs.len() {
             return Ok(false);
@@ -1007,7 +1007,7 @@ impl Read for SegmentReader {
 
 /// Tar header **with long name** (the `prefix` field of ustar).
 ///
-// / MEASURED: the app data has paths of more than 100 bytes ⇒ the
+/// MEASURED: the app data has paths of more than 100 bytes ⇒ the
 /// `tar_header` of the repo (which truncates at 100) truncates them. Here the
 /// `prefix` field (155 B) of the USTAR format is used, which is what the readers read.
 pub fn tar_header_long(name: &str, size: u64, mode: u32, mtime: u64) -> [u8; 512] {
@@ -1061,7 +1061,7 @@ fn write_octal(buf: &mut [u8], value: u64, width: usize) {
     buf[width - 1] = 0;
 }
 
-// / Fill bytes of a tar entry.
+/// Bytes de relleno de una entrada de tar.
 pub fn tar_pad(size: u64) -> usize {
     ((512 - (size % 512)) % 512) as usize
 }
@@ -1073,21 +1073,21 @@ pub fn tar_pad(size: u64) -> usize {
 /// Opciones de `create`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CreateOptions {
-    // /Root of the device.
+    /// Root of the device.
     pub root: PathBuf,
-    // / Directory of the container to create.
+    /// Directory of the container to create.
     pub out: PathBuf,
-    // / Packages to back up (empty = all of them).
+    /// Packages to back up (empty = all of them).
     pub packages: Vec<String>,
     /// Segment size.
     pub segment_bytes: u64,
-    // / Password (optional): the master key is derived from it.
+    /// Password (optional): the master key is derived from it.
     pub passphrase: Option<String>,
     /// Where to write the `0600` key file.
     pub key_out: Option<PathBuf>,
-    // / Does it include the APK?
+    /// Does it include the APK?
     pub include_apk: bool,
-    // / Does it include the private data?
+    /// Does it include the private data?
     pub include_data: bool,
     /// Does it include `/sdcard/Android/data/<pkg>`?
     pub include_external: bool,
@@ -1095,21 +1095,21 @@ pub struct CreateOptions {
     pub include_media: bool,
     /// **Explicit door**: it authorizes touching `Android/media` and
     /// `Android/data`. Without it (the default) they are **not touched**, because the
-    // / framework is using them while the apps are running.
+    /// framework is using them while the apps are running.
     ///
     /// The CSC (`/data/misc/keystore`, `keychain`, `credstore`, `knoxcore`,
     /// `fabric_crypto`) is forbidden **always**: there is no door.
     pub allow_live_framework: bool,
-    // / Extra patterns to exclude (globs).
+    /// Patrones extra a excluir (globs).
     pub exclude_patterns: Vec<String>,
-    // / **Validated** plan (proposed by the LLM, validated by the code).
+    /// **Validated** plan (proposed by the LLM, validated by the code).
     ///
-    // / If it comes, **the plan rules**: its packages, its exclusions and its
-    // /flags. The model is never applied without being validated.
+    /// If it comes, **the plan rules**: its packages, its exclusions and its
+    /// flags. The model is never applied without being validated.
     pub plan: Option<crate::backup_plan::PlanDecision>,
-    // / Simulation (writes nothing)?
+    /// Simulation (writes nothing)?
     pub dry_run: bool,
-    // / Anti-freeze government.
+    /// Anti-freeze government.
     pub gov: Governor,
 }
 
@@ -1138,9 +1138,9 @@ impl Default for CreateOptions {
 /// Informe de `create`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CreateReport {
-    // / Path of the container.
+    /// Path of the container.
     pub container: String,
-    // / Packages included.
+    /// Paquetes incluidos.
     pub packages: Vec<String>,
     /// Ficheros respaldados.
     pub files: usize,
@@ -1148,53 +1148,53 @@ pub struct CreateReport {
     pub bytes: u64,
     /// Segmentos producidos.
     pub segments: usize,
-    // / SHA-256 of the manifest.
+    /// SHA-256 of the manifest.
     pub manifest_sha256: String,
-    // / Excluded files (regenerable or patterns).
+    /// Ficheros excluidos (regenerables o patrones).
     pub excluded_files: u64,
     /// Bytes excluidos.
     pub excluded_bytes: u64,
     /// Is it a simulation?
     pub dry_run: bool,
-    // / System load before.
+    /// System load before.
     pub loadavg_before: String,
-    // / System load after.
+    /// System load after.
     pub loadavg_after: String,
-    // / Milliseconds of wait due to the system load.
+    /// Milliseconds of wait due to the system load.
     pub paused_ms: u64,
     /// Milliseconds of `sleep` between batches.
     pub slept_ms: u64,
     /// Milisegundos totales.
     pub elapsed_ms: u64,
-    // / Notes of the I/O limits.
+    /// Notes of the I/O limits.
     pub io_limits: String,
-    // / Segments delivered to the consumer (pipelining).
+    /// Segmentos entregados al consumidor (pipelining).
     pub handed_off: usize,
-    // /Bytes read from the device.
+    /// Bytes read from the device.
     pub read_bytes: u64,
-    // / Useful MiB/s of reading (not counting the load pauses nor the
+    /// Useful MiB/s of reading (not counting the load pauses nor the
     /// `sleep` between batches): it is the real speed of the phone disk.
     pub read_mib_per_s: f64,
-    // / Files **forbidden** by policy (CSC, Android/media, Android/data).
+    /// Files **forbidden** by policy (CSC, Android/media, Android/data).
     pub forbidden_files: u64,
     /// Bytes forbidden by policy.
     pub forbidden_bytes: u64,
     /// **Validated** plan that was applied (`None` if there was no plan).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan: Option<Value>,
-    // / SHA-256 of the applied plan.
+    /// SHA-256 of the applied plan.
     #[serde(default)]
     pub plan_sha256: String,
 }
 
-// / The consumer of the segments (the other half of the pipelining).
+/// The consumer of the segments (the other half of the pipelining).
 ///
 /// `create` **hands over** each segment as soon as it is closed; the consumer
-// / you decide what to do with it (upload it to Drive, store it, …).
+/// decides what to do with it (upload it to Drive, store it, …).
 pub trait SegmentSink: Send {
-    // / Receives a segment that is already closed (encrypted and sealed).
+    /// Receives a segment that is already closed (encrypted and sealed).
     fn submit(&mut self, seg: &SealedSegment) -> Result<(), String>;
-    // / Called upon completion (to upload manifest and header).
+    /// Se llama al terminar (para subir manifiesto y cabecera).
     fn finish(&mut self, header: &ContainerHeader, manifest: &Manifest) -> Result<(), String>;
 }
 
@@ -1210,20 +1210,20 @@ impl SegmentSink for NullSink {
     }
 }
 
-// / A source of files to backup.
+/// Una fuente de ficheros a respaldar.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SourceFile {
-    // / Path on the device.
+    /// Path on the device.
     pub device_path: String,
     /// Path inside the container (relative, with `/`).
     pub inside: String,
-    // / Package to which it belongs.
+    /// Paquete al que pertenece.
     pub package: String,
     /// Origen (`apk`, `data`, `external`, `media`).
     pub source: String,
 }
 
-// / Builds the list of files to back up for a set of packages.
+/// Builds the list of files to back up for a set of packages.
 #[allow(clippy::too_many_arguments)]
 pub fn collect_sources(
     root: &Path,
@@ -1374,21 +1374,21 @@ pub fn collect_sources(
             }
         }
     }
-    // Stable order: per package and per route ⇒ reproducible manifest.
+    // Orden estable: por paquete y por ruta ⇒ manifiesto reproducible.
     out.sort_by(|a, b| a.package.cmp(&b.package).then(a.inside.cmp(&b.inside)));
     Ok((out, excl_files, excl_bytes, forbid_files, forbid_bytes))
 }
 
-// / State of the resume journal.
+/// State of the resume journal.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct Journal {
     /// Segments already sealed: (index, lengths, manifest entries).
     segments: Vec<JournalSegment>,
-    // / Progress of the segment in progress.
+    /// Progress of the segment in progress.
     partial: Option<JournalPartial>,
 }
 
-// / Registration of a sealed segment.
+/// Registro de un segmento sellado.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct JournalSegment {
     index: u32,
@@ -1400,7 +1400,7 @@ struct JournalSegment {
     entries: Vec<ManifestEntry>,
 }
 
-// / Progress inside the segment in progress.
+/// Progress inside the segment in progress.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct JournalPartial {
     index: u32,
@@ -1408,7 +1408,7 @@ struct JournalPartial {
     entries: Vec<ManifestEntry>,
 }
 
-// / Reads the journal (drops the half-written lines).
+/// Reads the journal (drops the half-written lines).
 fn read_journal(dir: &Path) -> Journal {
     let mut j = Journal::default();
     let p = dir.join(JOURNAL_FILE);
@@ -1441,7 +1441,7 @@ fn read_journal(dir: &Path) -> Journal {
     j
 }
 
-// / Appends a line to the journal (and flushes it to disk: it is a journal, not a log).
+/// Appends a line to the journal (and flushes it to disk: it is a journal, not a log).
 fn append_journal(dir: &Path, value: &Value) -> Result<(), String> {
     use std::io::Write as _;
     let p = dir.join(JOURNAL_FILE);
@@ -1458,7 +1458,7 @@ fn append_journal(dir: &Path, value: &Value) -> Result<(), String> {
     Ok(())
 }
 
-// /Creates the container. **Resumable**: if the journal exists, it continues.
+/// Creates the container. **Resumable**: if the journal exists, it continues.
 pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<CreateReport, String> {
     let t0 = Instant::now();
     let load_before = read_loadavg(&opts.root);
@@ -1474,7 +1474,7 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
             .map_err(|e| format!("no se puede crear {}: {e}", segs_dir.display()))?;
     }
 
-    // 1) Keys.
+    // 1) Claves.
     let (master, kdf, key_check, key_source) = build_master_key(opts)?;
     // The key is written BEFORE sealing any segment: if the creation
     // fails halfway (a network cut), the key file has to be
@@ -1666,7 +1666,7 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
     // End of the tar: two null blocks.
     writer.finish()?;
 
-    // 5) Manifest and header.
+    // 5) Manifiesto y cabecera.
     let mut manifest = Manifest {
         version: 1,
         tool: format!("md-backup/{}", env!("CARGO_PKG_VERSION")),
@@ -1716,7 +1716,7 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
             serde_json::to_vec_pretty(&header).unwrap_or_default(),
         )
         .map_err(|e| format!("no se puede escribir la cabecera: {e}"))?;
-        // The applied plan ends up **in the container**: what the AI ​​proposed, what
+        // The applied plan ends up **in the container**: what the AI proposed, what
         // was accepted and what was rejected.
         if let (Some(pv), Some(p)) = (plan_value.as_ref(), opts.plan.as_ref()) {
             fs::write(
@@ -1761,12 +1761,12 @@ pub fn create(opts: &CreateOptions, sink: &mut dyn SegmentSink) -> Result<Create
     })
 }
 
-// / Random bytes from the CSPRNG (it reuses the one of the inventory module).
+/// Random bytes from the CSPRNG (it reuses the one of the inventory module).
 fn backup_inventory_random(n: usize) -> Result<Vec<u8>, String> {
     crate::backup_io::random_bytes(n)
 }
 
-// / Current epoch.
+/// Epoch actual.
 pub fn now_epoch() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -1774,10 +1774,10 @@ pub fn now_epoch() -> u64 {
         .unwrap_or(0)
 }
 
-// / Builds the master key (and its key-check) according to the options.
+/// Builds the master key (and its key-check) according to the options.
 ///
-// /* With a password: it is derived with **Argon2id** (the parameters of the repo).
-// /*Without a password: **random** key from the CSPRNG (whatever it is, it is saved in
+/// * With a password: it is derived with **Argon2id** (the parameters of the repo).
+/// * Without a password: **random** key from the CSPRNG (whatever it is, it is saved in
 ///   the `0600` key file; never in the repo nor in the container).
 fn build_master_key(opts: &CreateOptions) -> Result<(Vec<u8>, KdfParams, String, String), String> {
     // RESUMPTION: if the key file already exists, it is REUSED (same salt,
@@ -1785,7 +1785,7 @@ fn build_master_key(opts: &CreateOptions) -> Result<(Vec<u8>, KdfParams, String,
     // sealed with the previous one could NOT be opened => the resumed
     // container would come out corrupted ("the tag does not match").
     // MEASURED (2026-11-23): the engine generated a new salt and key on every
-    // pass, and the verify after summarizing failed.
+    // pass, and the verify after resuming failed.
     if let Some(path) = &opts.key_out {
         if path.exists() {
             if let Ok(data) = fs::read_to_string(path) {
@@ -1831,9 +1831,9 @@ fn build_master_key(opts: &CreateOptions) -> Result<(Vec<u8>, KdfParams, String,
 
 /// Writes the key file with `0600` permissions.
 ///
-// / It contains the **master key** in hexadecimal: it is as sensitive as the
-// / password, hence it lives outside the repo and outside the container (the
-// /container is uploaded to Drive; the key file is not).
+/// It contains the **master key** in hexadecimal: it is as sensitive as the
+/// password, hence it lives outside the repo and outside the container (the
+/// container is uploaded to Drive; the key file is not).
 fn write_key_file(
     path: &Path,
     master: &[u8],
@@ -1886,7 +1886,7 @@ pub fn read_key_file(path: &Path) -> Result<Vec<u8>, String> {
     backup_crypto::unhex(hexkey)
 }
 
-// / The segment writer: it rotates the tar, seals and hands over.
+/// The segment writer: it rotates the tar, seals and hands over.
 struct SegmentWriter<'a> {
     out: PathBuf,
     seg_bytes: u64,
@@ -1943,7 +1943,7 @@ impl<'a> SegmentWriter<'a> {
                 w.plain = Some(f);
                 w.plain_len = keep;
                 // The files already copied in this segment count as
-                // copied: otherwise they would be duplicated on the second summary.
+                // copied: otherwise they would be duplicated on the second resumption.
                 w.pending_entries = entries;
             }
         }
@@ -1956,7 +1956,7 @@ impl<'a> SegmentWriter<'a> {
             .join(format!("seg-{:05}.plain", self.index))
     }
 
-    // / Adds a file to the tar in progress; returns its SHA-256.
+    /// Adds a file to the tar in progress; returns its SHA-256.
     fn add_file(
         &mut self,
         inside: &str,
@@ -1967,7 +1967,7 @@ impl<'a> SegmentWriter<'a> {
         mtime: u64,
         mode: u32,
     ) -> Result<String, String> {
-        // Tar header (with long name).
+        // Cabecera tar (con nombre largo).
         let header = tar_header_long(inside, size, mode | 0o400, mtime);
         let mut h = Sha256::new();
         let mut f =
@@ -2035,7 +2035,7 @@ impl<'a> SegmentWriter<'a> {
         Ok(sha)
     }
 
-    // / Seals the segment in progress and hands it to the consumer.
+    /// Seals the segment in progress and hands it to the consumer.
     fn rotate(&mut self) -> Result<(), String> {
         if self.dry_run {
             // Simulation: nothing is written, but it is counted as if the
@@ -2105,7 +2105,7 @@ impl<'a> SegmentWriter<'a> {
         Ok(())
     }
 
-    // / Closes the tar (two null blocks) and signals the last segment.
+    /// Closes the tar (two null blocks) and seals the last segment.
     fn finish(&mut self) -> Result<(), String> {
         if self.plain.is_none() {
             // With no file in progress: the empty segment is created so that the
@@ -2148,23 +2148,23 @@ pub struct VerifyReport {
     pub ok: bool,
     /// Segmentos verificados.
     pub segments: usize,
-    // / Manifest entries that were checked.
+    /// Manifest entries that were checked.
     pub entries: usize,
     /// Bytes verificados.
     pub bytes: u64,
-    // / Does the container manifest match its hash?
+    /// Does the container manifest match its hash?
     pub manifest_ok: bool,
-    // / Entries whose SHA-256 **does not** match.
+    /// Entradas cuyo SHA-256 **no** cuadra.
     pub mismatches: Vec<String>,
-    // / Entries that are in the manifest but not in the container.
+    /// Entries that are in the manifest but not in the container.
     pub missing: Vec<String>,
-    // / Entries that are in the container but not in the manifest.
+    /// Entries that are in the container but not in the manifest.
     pub extra: Vec<String>,
     /// Milisegundos totales.
     pub elapsed_ms: u64,
 }
 
-// / Verifies the manifest **and** the AEAD of each segment.
+/// Verifies the manifest **and** the AEAD of each segment.
 pub fn verify(dir: &Path, key: Option<&[u8]>) -> Result<VerifyReport, String> {
     let t0 = Instant::now();
     let header = read_header(dir)?;
@@ -2181,7 +2181,7 @@ pub fn verify(dir: &Path, key: Option<&[u8]>) -> Result<VerifyReport, String> {
         elapsed_ms: 0,
     };
 
-    // 1) Manifesto vs. head.
+    // 1) Manifiesto vs. cabecera.
     let by_path: BTreeMap<&str, &ManifestEntry> = manifest
         .entries
         .iter()
@@ -2213,7 +2213,7 @@ pub fn verify(dir: &Path, key: Option<&[u8]>) -> Result<VerifyReport, String> {
                 // reported with `ok = false` and the reason in `mismatches`.
                 // MEASURED (2026-11-23): before it returned Err and the caller
                 // (MCP, CLI) could not tell "broken container" from
-                // "could not be read."
+                // "could not be read".
                 report.mismatches.push(format!("tar ilegible: {e}"));
                 break;
             }
@@ -2274,21 +2274,21 @@ pub fn verify(dir: &Path, key: Option<&[u8]>) -> Result<VerifyReport, String> {
     Ok(report)
 }
 
-// / Writer in **tee** mode: it writes to the file AND computes the SHA-256.
+/// Writer in **tee** mode: it writes to the file AND computes the SHA-256.
 ///
-// / MEASURED (2026-11-23): the previous writer only hashed and NEVER wrote
+/// MEASURED (2026-11-23): the previous writer only hashed and NEVER wrote
 /// to the file => the restore created EMPTY files and, even so, it reported
-// / the verification as good (the hash was of the copied stream, not of the file
+/// the verification as good (the hash was of the copied stream, not of the file
 /// on disk) => silent data loss on restore.
 ///
 /// MEASURED (2026-11-30, unification of the root): that `TeeWriter` was a SECOND
 /// writer for the same thing.  Now there is only **ONE**: with `inner: Some(f)`
 /// it writes and hashes in the same pass, and with `inner: None` it only hashes
-// / (which is what the verification uses).
+/// (which is what the verification uses).
 struct HashingWriter<'a> {
     /// Destino de los bytes; `None` = sólo hashear (verificación).
     inner: Option<&'a mut File>,
-    // / The **same bytes** that are written are hashed (a single pass).
+    /// The **same bytes** that are written are hashed (a single pass).
     hasher: &'a mut Sha256,
     written: u64,
 }
@@ -2323,34 +2323,34 @@ impl Write for HashingWriter<'_> {
 /// Opciones de `restore`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RestoreOptions {
-    // / Container.
+    /// Contenedor.
     pub dir: PathBuf,
-    // / Where it is restored.
+    /// Where it is restored.
     pub dest: PathBuf,
-    // / Packages to restore (empty = all of them).
+    /// Packages to restore (empty = all of them).
     pub packages: Vec<String>,
     /// Explicit confirmation? Without it it is a **simulation**.
     pub confirm: bool,
-    // / Does it overwrite what already exists?
+    /// Does it overwrite what already exists?
     pub overwrite: bool,
-    // /Key (if the container is encrypted).
+    /// Key (if the container is encrypted).
     pub key: Option<Vec<u8>>,
 }
 
 /// Informe de `restore`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RestoreReport {
-    // / Was it only a simulation?
+    /// Was it only a simulation?
     pub dry_run: bool,
-    // / Viewed files.
+    /// Ficheros vistos.
     pub files: usize,
-    // /Bytes seen.
+    /// Bytes vistos.
     pub bytes: u64,
-    // / Written files.
+    /// Ficheros escritos.
     pub written: usize,
-    // / Files skipped (they already existed).
+    /// Files skipped (they already existed).
     pub skipped: usize,
-    // / Entries whose SHA-256 does not match (**not** are written).
+    /// Entradas cuyo SHA-256 no cuadra (**no** se escriben).
     pub mismatches: Vec<String>,
     /// Milisegundos totales.
     pub elapsed_ms: u64,
@@ -2464,15 +2464,15 @@ pub fn restore(opts: &RestoreOptions) -> Result<RestoreReport, String> {
 }
 
 // ========================================================================= //
-// 12. List
+// 12. Listado
 // ========================================================================= //
 
-// / Summary of a container.
+/// Resumen de un contenedor.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ContainerSummary {
-    // / Path of the container.
+    /// Path of the container.
     pub path: String,
-    // / Packages.
+    /// Paquetes.
     pub packages: Vec<String>,
     /// Ficheros.
     pub files: usize,
@@ -2480,15 +2480,15 @@ pub struct ContainerSummary {
     pub bytes: u64,
     /// Segmentos.
     pub segments: usize,
-    // / Created (epoch).
+    /// Creado (epoch).
     pub created_at: u64,
-    // / SHA-256 of the manifest.
+    /// SHA-256 of the manifest.
     pub manifest_sha256: String,
-    // / Are all the segments on disk?
+    /// Are all the segments on disk?
     pub complete: bool,
 }
 
-// / Lists the containers of a directory.
+/// Lists the containers of a directory.
 pub fn list(dir: &Path) -> Result<Vec<ContainerSummary>, String> {
     let mut out = Vec::new();
     if dir.join(CONTAINER_FILE).exists() {
@@ -2506,7 +2506,7 @@ pub fn list(dir: &Path) -> Result<Vec<ContainerSummary>, String> {
     Ok(out)
 }
 
-// / Summary of a specific container.
+/// Resumen de un contenedor concreto.
 pub fn summary_of(dir: &Path) -> Result<ContainerSummary, String> {
     let h = read_header(dir)?;
     let complete = h
@@ -2526,38 +2526,38 @@ pub fn summary_of(dir: &Path) -> Result<ContainerSummary, String> {
 }
 
 // ========================================================================= //
-// 13. Native upload to Drive (pipelining)
+// 13. Subida nativa a Drive (pipelining)
 // ========================================================================= //
 
-// / Hash of an uploaded chunk (SHA-256 **per chunk**).
+/// Hash de un trozo subido (SHA-256 **por trozo**).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ChunkHash {
-    // / Index of the chunk (0-based).
+    /// Index of the chunk (0-based).
     pub index: u32,
-    // / Offset inside the file.
+    /// Offset inside the file.
     pub offset: u64,
-    // / Length of the chunk in bytes.
+    /// Length of the chunk in bytes.
     pub len: u64,
-    // / SHA-256 of the chunk (hex).
+    /// SHA-256 of the chunk (hex).
     pub sha256: String,
 }
 
 /// Record of the chunks of an uploaded file (`<name>.chunks.json`).
 ///
-// / It is what allows **verifying on the other end**: when the file is
-// / downloaded from Drive it is split the same way and the SHA-256 of each chunk
-// / is compared. If a single chunk differs, it is known **exactly** where the corruption is.
+/// It is what allows **verifying on the other end**: when the file is
+/// downloaded from Drive it is split the same way and the SHA-256 of each chunk
+/// is compared. If a single chunk differs, it is known **exactly** where the corruption is.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ChunkManifest {
-    // / Name of the file in Drive.
+    /// Name of the file in Drive.
     pub name: String,
-    // / Total size of the file.
+    /// Total size of the file.
     pub bytes: u64,
-    // /SHA-256 of the whole file.
+    /// SHA-256 of the whole file.
     pub sha256: String,
-    // / Size of the chunk it was uploaded with.
+    /// Size of the chunk it was uploaded with.
     pub chunk_bytes: u64,
-    // / SHA-256 of each chunk.
+    /// SHA-256 of each chunk.
     pub chunks: Vec<ChunkHash>,
 }
 
@@ -2570,17 +2570,17 @@ pub struct UploadStats {
     pub segments: u64,
     /// Reintentos.
     pub retries: u64,
-    // / Errors.
+    /// Errores.
     pub errors: u64,
-    // / First byte sent (epoch ms).
+    /// Primer byte enviado (epoch ms).
     pub started_ms: u64,
-    // / Last byte sent (epoch ms).
+    /// Último byte enviado (epoch ms).
     pub ended_ms: u64,
-    // / Total encrypted (bytes) for the ETAs.
+    /// Total encrypted (bytes) for the ETAs.
     pub total_bytes: u64,
 }
 
-// / Atomic counters shared by the upload threads.
+/// Atomic counters shared by the upload threads.
 #[derive(Debug, Default)]
 struct Counters {
     bytes: AtomicU64,
@@ -2614,7 +2614,7 @@ pub fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
-// / MiB/s from bytes and milliseconds.
+/// MiB/s a partir de bytes y milisegundos.
 pub fn mib_per_s(bytes: u64, ms: u64) -> f64 {
     if ms == 0 {
         return 0.0;
@@ -2622,7 +2622,7 @@ pub fn mib_per_s(bytes: u64, ms: u64) -> f64 {
     (bytes as f64 / (1024.0 * 1024.0)) / (ms as f64 / 1000.0)
 }
 
-// /ETA(s) for the missing bytes.
+/// ETA (s) for the missing bytes.
 pub fn eta_s(bytes_done: u64, bytes_total: u64, ms: u64) -> f64 {
     if bytes_done == 0 || bytes_total <= bytes_done {
         return 0.0;
@@ -2634,7 +2634,7 @@ pub fn eta_s(bytes_done: u64, bytes_total: u64, ms: u64) -> f64 {
     ((bytes_total - bytes_done) as f64 / (1024.0 * 1024.0)) / rate
 }
 
-// / Upload context (shared by the threads).
+/// Upload context (shared by the threads).
 struct UploadCtx {
     folder_id: String,
     name: String,
@@ -2643,11 +2643,11 @@ struct UploadCtx {
     max_retries: usize,
     delete_after_upload: bool,
     stats: Arc<Counters>,
-    // / Directory of the container (for the chunk record).
+    /// Directory of the container (for the chunk record).
     container_dir: Option<PathBuf>,
 }
 
-// / Uploads **one** file to Drive with a resumable upload and retries.
+/// Uploads **one** file to Drive with a resumable upload and retries.
 ///
 /// It reuses the **native** path of the daemon (`ureq` + `google_auth` +
 /// `drive_client`): neither `curl`, nor `rclone`, nor the shell.
@@ -2665,11 +2665,11 @@ pub fn upload_file_chunked(
         .map(|(up, _)| up)
 }
 
-// / Uploads a file to Drive **returning the SHA-256 of each chunk**.
+/// Uploads a file to Drive **returning the SHA-256 of each chunk**.
 ///
-// / The hash is computed **over the same bytes that are sent** (not in a
-// / second pass): the chunk is hashed right before it goes out ⇒ what is
-// / verified in Drive is exactly what was read from the phone.
+/// The hash is computed **over the same bytes that are sent** (not in a
+/// second pass): the chunk is hashed right before it goes out ⇒ what is
+/// verified in Drive is exactly what was read from the phone.
 pub fn upload_file_chunked_hashed(
     path: &Path,
     name: &str,
@@ -2709,7 +2709,7 @@ pub fn upload_file_chunked_hashed(
         .ok_or("la sesión de subida no trae la cabecera Location")?
         .to_string();
 
-    // 2) Pieces.
+    // 2) Trozos.
     let plan = crate::drive_client::chunk_plan(size, chunk_bytes);
     let mut file = File::open(path).map_err(|e| format!("abrir {}: {e}", path.display()))?;
     let mut buf = vec![
@@ -2836,7 +2836,7 @@ pub fn upload_file_chunked_hashed(
     ))
 }
 
-// / Looks up the id of a Drive file by name (fallback).
+/// Looks up the id of a Drive file by name (fallback).
 fn find_drive_file_by_name(
     name: &str,
     folder_id: &str,
@@ -2877,7 +2877,7 @@ fn find_drive_file_by_name(
         .ok_or_else(|| format!("no se encontró el fichero '{name}' en Drive"))
 }
 
-// / Lists the files of a Drive folder whose name starts with
+/// Lists the files of a Drive folder whose name starts with
 /// `prefix`: `(id, name, size)`.
 pub fn list_drive_files(
     folder_id: &str,
@@ -2935,21 +2935,21 @@ pub fn list_drive_files(
 /// Informe de `fetch`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FetchReport {
-    // / Drive folder it was downloaded from.
+    /// Drive folder it was downloaded from.
     pub folder_id: String,
-    // / Name of the backup in Drive.
+    /// Name of the backup in Drive.
     pub name: String,
-    // / Where the container was left.
+    /// Where the container was left.
     pub dest: String,
     /// Segmentos bajados.
     pub segments: usize,
     /// Bytes bajados.
     pub bytes: u64,
-    // / Chunks verified by SHA-256.
+    /// Trozos verificados por SHA-256.
     pub chunks_verified: usize,
-    // / Does the manifest match the header?
+    /// Does the manifest match the header?
     pub manifest_ok: bool,
-    // / Mismatches (SHA-256).
+    /// Desajustes (SHA-256).
     pub mismatches: Vec<String>,
     /// Ficheros de Drive usados: `{name, id, bytes, ok}`.
     pub files: Vec<Value>,
@@ -2959,9 +2959,9 @@ pub struct FetchReport {
 
 /// Downloads a container from Drive and leaves it ready for `restore`.
 ///
-// / **It verifies by SHA-256**: the whole file and **each chunk** (the
+/// **It verifies by SHA-256**: the whole file and **each chunk** (the
 /// `.chunks.json` record is downloaded too). A chunk that does not match is reported
-// / with its index ⇒ it is known where the corruption is.
+/// with its index ⇒ it is known where the corruption is.
 pub fn fetch_from_drive(
     folder_id: &str,
     name: &str,
@@ -2992,7 +2992,7 @@ pub fn fetch_from_drive(
         elapsed_ms: 0,
     };
 
-    // 1) Segments (+ your chunks sheet).
+    // 1) Segmentos (+ su ficha de trozos).
     for (id, fname, _size) in &files {
         let Some(rest) = fname.strip_prefix(&format!("{name}.seg")) else {
             continue;
@@ -3028,7 +3028,7 @@ pub fn fetch_from_drive(
                                 cm.sha256
                             ));
                         }
-                        // Piece by piece.
+                        // Trozo a trozo.
                         if let Some(res) = verify_chunks(&local, &cm.chunks) {
                             report.chunks_verified += cm.chunks.len();
                             for m in res {
@@ -3056,7 +3056,7 @@ pub fn fetch_from_drive(
         }));
     }
 
-    // 2) Manifest and header.
+    // 2) Manifiesto y cabecera.
     let manifest_name = format!("{name}.manifest.json");
     let header_name = format!("{name}.container.json");
     for (target, want) in [
@@ -3094,8 +3094,8 @@ pub fn fetch_from_drive(
     Ok(report)
 }
 
-// / Recomputes the SHA-256 of the given chunks and returns the ones that do
-// / not match (empty = everything is fine).
+/// Recomputes the SHA-256 of the given chunks and returns the ones that do
+/// not match (empty = everything is fine).
 pub fn verify_chunks(path: &Path, chunks: &[ChunkHash]) -> Option<Vec<String>> {
     let mut f = File::open(path).ok()?;
     let mut bad = Vec::new();
@@ -3147,30 +3147,30 @@ fn urlencode(s: &str) -> String {
     out
 }
 
-// / The **pipelining** consumer: it uploads each segment as soon as it is closed.
+/// The **pipelining** consumer: it uploads each segment as soon as it is closed.
 ///
-// / N threads ⇒ N parallel connections to Drive. The producer does not wait: as
-// / soon as the segment is sealed, it is queued and the thread uploads it.
+/// N threads ⇒ N parallel connections to Drive. The producer does not wait: as
+/// soon as the segment is sealed, it is queued and the thread uploads it.
 pub struct DriveUploader {
-    // / Destination folder in Drive.
+    /// Carpeta destino en Drive.
     pub folder_id: String,
-    // / Prefix of the file names in Drive.
+    /// Prefix of the file names in Drive.
     pub name: String,
-    // / Directory of the container (to upload the manifest and the header at the end).
+    /// Directory of the container (to upload the manifest and the header at the end).
     pub container_dir: Option<PathBuf>,
     /// Number of parallel connections.
     pub workers: usize,
-    // / Cap on the segments in flight (bounded queue ⇒ backpressure).
+    /// Cap on the segments in flight (bounded queue ⇒ backpressure).
     pub queue_capacity: usize,
-    // / Chunk size of the resumable upload.
+    /// Chunk size of the resumable upload.
     pub chunk_bytes: u64,
-    // /State directory (Google token).
+    /// State directory (Google token).
     pub state_dir: Option<String>,
-    // / Does it delete the local segment after uploading it?
+    /// Does it delete the local segment after uploading it?
     pub delete_after_upload: bool,
-    // / Retries per chunk.
+    /// Reintentos por trozo.
     pub max_retries: usize,
-    // / Simulation (uploads nothing)?
+    /// Simulation (uploads nothing)?
     pub dry_run: bool,
     tx: Option<SyncSender<Job>>,
     rx: Option<Arc<Mutex<Receiver<Job>>>>,
@@ -3182,13 +3182,13 @@ pub struct DriveUploader {
     sidecar_ids: Arc<Mutex<Vec<(u32, String)>>>,
 }
 
-// / A job for the thread uploads.
+/// A job for the upload threads.
 struct Job {
     seg: SealedSegment,
 }
 
 impl DriveUploader {
-    // / Creates the consumer (it does not start the threads yet).
+    /// Creates the consumer (it does not start the threads yet).
     pub fn new(folder_id: &str, name: &str, workers: usize) -> DriveUploader {
         DriveUploader {
             folder_id: folder_id.to_string(),
@@ -3223,7 +3223,7 @@ impl DriveUploader {
         }
     }
 
-    // / Starts the upload threads.
+    /// Starts the upload threads.
     pub fn start(&mut self) -> Result<(), String> {
         // BOUNDED queue: `sync_channel` blocks the producer when there are
         // `queue_capacity` segments waiting ⇒ real backpressure (the phone
@@ -3258,7 +3258,7 @@ impl DriveUploader {
                     };
                     match g.try_recv() {
                         Ok(j) => Some(j),
-                        // Empty queue: the lock is released and it returns
+                        // Empty queue: the lock is released and it retries
                         // (20 ms: it is not heavy busy waiting).
                         Err(std::sync::mpsc::TryRecvError::Empty) => None,
                         // Closed and empty channel: there is nothing left to upload.

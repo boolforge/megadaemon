@@ -1,31 +1,31 @@
-// ! The test against a REAL browser.
+//! The test against a REAL browser.
 //!
-// ! WHY IT IS IGNORED BY DEFAULT
+//! WHY IT IS IGNORED BY DEFAULT
 //! -----------------------------
 //! The CI has no browser and this test needs one: it is `#[ignore]` and it
-// ! runs when the address of a browser is given:
+//! runs when the address of a browser is given:
 //!
 //! ```
-// ! MEGADAEMON_CDP_ADDRESS=127.0.0.1:9222 cargo test --offline --test real_chromium -- --ignored
+//! MEGADAEMON_CDP_ADDRESS=127.0.0.1:9222 cargo test --offline --test real_chromium -- --ignored
 //! ```
 //!
-// ! The browser is started like this (the sandbox):
+//! The browser is started like this (the sandbox):
 //!
 //! ```
 //! chromium --headless=new --no-sandbox --disable-gpu \
-// !   --user-data-dir=/tmp/cdp-profile --remote-debugging-port=9222 about:blank
+//!   --user-data-dir=/tmp/cdp-profile --remote-debugging-port=9222 about:blank
 //! ```
 //!
-// ! WHAT IT PROVES
+//! WHAT IT PROVES
 //! ---------------
-// ! Everything that the fake server cannot prove: the handshake against a
-// ! REAL browser, the discovery of the path of the endpoint (the path of a
-// ! Chromium over TCP carries the id of the browser), the navigation, the
-// ! evaluation, the query, the click, the writing, the key, the picture and
-// ! the capture of an attachment from the traffic of the page.
+//! Everything that the fake server cannot prove: the handshake against a
+//! REAL browser, the discovery of the path of the endpoint (the path of a
+//! Chromium over TCP carries the id of the browser), the navigation, the
+//! evaluation, the query, the click, the writing, the key, the picture and
+//! the capture of an attachment from the traffic of the page.
 //!
-// ! IT NEVER OPENS AN ACCOUNT AND IT NEVER READS A COOKIE: the page is a
-// ! local server of the test and the cookie that it sets is only counted.
+//! IT NEVER OPENS AN ACCOUNT AND IT NEVER READS A COOKIE: the page is a
+//! local server of the test and the cookie that it sets is only counted.
 
 use megadaemon_webcdp::{base64_decode, Browser, CdpClient};
 use std::io::{Read, Write};
@@ -33,10 +33,10 @@ use std::net::TcpListener;
 use std::sync::Arc;
 use std::time::Duration;
 
-// / A PNG of one pixel (the attachment that the page of the test loads).
+/// A PNG of one pixel (the attachment that the page of the test loads).
 const PNG_1PX: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
-// / The page that the local server answers.
+/// The page that the local server answers.
 const PAGE: &str = r#"<!doctype html>
 <html><head><title>The page of the test</title></head>
 <body>
@@ -50,7 +50,7 @@ const PAGE: &str = r#"<!doctype html>
 </script>
 </body></html>"#;
 
-// / Starts the local server of the test and answers its address.
+/// Starts the local server of the test and answers its address.
 fn start_server() -> (String, std::thread::JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("the port of the test");
     let address = listener.local_addr().expect("the address of the test").to_string();
@@ -88,7 +88,7 @@ fn start_server() -> (String, std::thread::JoinHandle<()>) {
 }
 
 # [test]
-# [ignore = "it needs a real browser (MEGADAEMON_CDP_ADDRESS)"]
+#[ignore = "it needs a real browser (MEGADAEMON_CDP_ADDRESS)"]
 fn the_client_drives_a_real_browser() {
     let address = std::env::var("MEGADAEMON_CDP_ADDRESS")
         .unwrap_or_else(|_| "127.0.0.1:9222".to_string());
@@ -149,7 +149,7 @@ fn the_client_drives_a_real_browser() {
     assert_eq!(written, "hello from the test");
     session.press_key("Tab").expect("the key was pressed");
 
-    // 9. The picture on the page.
+    // 9. The picture of the page.
     let shot = session.screenshot().expect("the picture arrived");
     assert!(shot.len() > 1000, "the picture is too small");
     assert_eq!(&shot[1..4], b"PNG");

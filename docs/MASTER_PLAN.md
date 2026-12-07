@@ -1,4 +1,4 @@
-# MegaDaemon v14 — Consolidated strategic plan
+# MegaDaemon v14 — Plan estratégico consolidado
 
 > **Este es el plan.** Nace de la reunión virtual del 2026-11-19: se han
 > minado todas las conversaciones del enjambre (principal + 11 sesiones
@@ -13,7 +13,7 @@
 
 ---
 
-# #0. Starting point (measured, not assumed)
+## 0. Punto de partida (medido, no supuesto)
 
 | Dato | Valor real |
 |---|---|
@@ -28,7 +28,7 @@
 
 ---
 
-# # 1. The 5 causes of "no progress" (and its countermeasure)
+## 1. Las 5 causas del "no avanza" (y su contramedida)
 
 | # | Causa raíz | Contramedida (implementada) |
 |---|---|---|
@@ -40,7 +40,7 @@
 
 ---
 
-# #2. Principles of operation (10 rules, non-negotiable)
+## 2. Principios de operación (10 reglas, no negociables)
 
 1. **El plan vive en MegaDaemon**, no en los chats: `docs/COORDINATION.md`
    (tablón) + `board.sqlite` (estado) + `docs/MASTER_PLAN.md` (este fichero).
@@ -69,7 +69,7 @@
 
 ## 3. Backlog consolidado priorizado
 
-# ## P0 — Immediate unlocking (today, no excuses)
+### P0 — Desbloqueo inmediato (hoy, sin excusas)
 
 | # | Tarea | Fichero(s) | Dueño | Estado | Cómo se comprueba |
 |---|---|---|---|---|---|
@@ -79,7 +79,7 @@
 | P0.4 | **Instancia maestra marcada**: el Samsung queda como `primary` en `<state_dir>/instance.json` | `src/coordination.rs` (+ `deploy/99-megadaemon.sh`) | esta sesión / repo_updates | implementado | `cat instance.json` → `"role":"primary"` |
 | P0.5 | **Tablón único + este plan** | `docs/COORDINATION.md`, `docs/MASTER_PLAN.md` | principal / esta sesión | hecho | lectura |
 
-# ## P1 — What the user explicitly asked for (days 1-5)
+### P1 — Lo que el usuario pidió explícitamente (días 1-5)
 
 | # | Tarea | Fichero(s) | Dueño | Estado |
 |---|---|---|---|---|
@@ -92,7 +92,7 @@
 | P1.7 | **Backups completos + grabador de llamadas** (WhatsApp/Telegram/Discord/SMS/Nostr) | `src/backup_full.rs`, `src/call_recorder.rs` | — | pendiente |
 | P1.8 | **Migrar las tareas de las cuentas (Kimi/MiniMax/Claude) al demonio** | `src/delegate.rs` + `board.sqlite` | — | parcial |
 
-# ## P2 — Week 2-3
+### P2 — Semana 2-3
 
 | # | Tarea | Fichero(s) | Notas |
 |---|---|---|---|
@@ -103,7 +103,7 @@
 | P2.5 | Plan de migración a ROM nueva + parches Magisk/KernelSU | `docs/` + `deploy/` | |
 | P2.6 | Rendimiento: profiling del cockpit,后的 de SQLite, caché | por módulo | "si le falta algo, se mejora" |
 
-# ## P3 — Honest locks (system, not code)
+### P3 — Bloqueos honestos (del sistema, no del código)
 
 1. **Cookies de Chrome**: cifradas con clave del AndroidKeyStore en el TEE —
    ni root ni ADB las exportan. Salidas: inyección en proceso (Frida) o
@@ -121,9 +121,9 @@
 
 ---
 
-# #4. Waves of execution
+## 4. Olas de ejecución
 
-# ## Wave 0 — "Let there be no other complaint" (today)
+### Ola 0 — "Que no haya otra complaint" (hoy)
 
 - **Gate de cableado**: los 9 módulos v14 (`delegate`, `signing`,
   `dex_decompile`, `root_hide`, `app_intel`, `magisk_module`,
@@ -142,28 +142,28 @@
 - Dependencias: ninguna. Bloqueo conocido: acceso al dispositivo (adb /
   túnel MCP) para arrancar el daemon en el móvil.
 
-# ## Wave 1 — “Let the system stand on its own” (days 1-5)
+### Ola 1 — "Que el sistema se sostenga solo" (días 1-5)
 - Firma sin Java, DEX, delegación gratuita, ocultación root, Drive,
   batería/Magisk, backups.
 - Salida: cada P1 con test + evidencia en el dispositivo + línea en el
   tablón.
 
-# ## Wave 2 — "Let nothing be lost" (week 2)
+### Ola 2 — "Que nada se pierda" (semana 2)
 - Backups completos, migraciones de instancias, motor de navegador,
   migración de tareas de las cuentas de IA al demonio.
 
-# ## Wave 3 — "Let the mobile phone be a work tool" (week 3)
+### Ola 3 — "Que el móvil sea una herramienta de trabajo" (semana 3)
 - Conector de banco, adjuntos, updates, firma en trámites reales.
 
-# ## Wave 4 — Polishing (continuous)
+### Ola 4 — Pulido (continuo)
 - Rendimiento, telemetría honesta, documentación al día, formación de
   agentes nuevos con el mismo protocolo.
 
 ---
 
-# #5. The plan within MegaDaemon (distributed protocol)
+## 5. El plan dentro de MegaDaemon (protocolo distribuido)
 
-# ## 5.1 Identity and roles
+### 5.1 Identidad y roles
 
 `<state_dir>/instance.json`:
 
@@ -176,7 +176,7 @@
 - **worker** — ejecuta (PC Linux, otros nodos).
 - **observer** — sólo lee (auditorías, métricas).
 
-# ## 5.2 Task Dashboard (per instance, SQLite)
+### 5.2 Tablero de tareas (por instancia, SQLite)
 
 `add → claim (lease atómico) → report (3 líneas) → done/failed`.
 
@@ -187,7 +187,7 @@
 - `task_scheduler.rs` sigue siendo el planificador **dentro** de una
   instancia; este tablero es la capa **entre** instancias.
 
-# ## 5.3 Synchronization between instances (low latency)
+### 5.3 Sincronización entre instancias (baja latencia)
 
 - `POST /sync` (HTTP/1.1, cabecera `X-Seere-Auth-Token`) con la
   instantánea completa; el peer fusiona y devuelve la suya ⇒ ida y vuelta
@@ -207,7 +207,7 @@ así nunca se queda caído) y exige acuse de recibo por instancia
 (`wait_for_ack`). Una instancia con protocolo incompatible se marca y se
 migra sola, nunca en paralelo.
 
-# ## 5.5 Commands
+### 5.5 Comandos
 
 ```text
 md-coord register --state <dir> --device samsung-s21-ultra --platform android-arm64 [--primary]
@@ -221,7 +221,7 @@ md-coord migrate --target 14.0.0
 md-coord snapshot
 ```
 
-# ## 5.6 Answer to the question about Tauri/web
+### 5.6 Respuesta a la pregunta sobre Tauri/web
 
 El usuario no quiere una app web disguised. **Coincidimos**: el núcleo de
 firma será **Rust nativo sin JVM y sin web** (PKCS#11, CMS, PDF); la
@@ -232,7 +232,7 @@ sistema**, la UI es un cliente, y el plan/coordinación viven en el daemon
 
 ---
 
-# #6. Property map (file → agent)
+## 6. Mapa de propiedad (fichero → agente)
 
 | Fichero | Agente | Estado |
 |---|---|---|
@@ -257,7 +257,7 @@ sistema**, la UI es un cliente, y el plan/coordinación viven en el daemon
 
 ---
 
-# # 7. Definition of Done (per task)
+## 7. Definition of Done (por tarea)
 
 Una tarea está terminada cuando **todo** esto es cierto:
 
@@ -274,7 +274,7 @@ Una tarea está terminada cuando **todo** esto es cierto:
    la marca explícita `pendiente`/`bloqueado`.
 6. Informe de 3 líneas al principal.
 
-# # 8. Decisions pending the next meeting
+## 8. Decisiones pendientes de la próxima reunión
 
 1. **`coordination.rs` vs `mesh.rs`**: ¿fusión, o estado vs transporte?
 2. **Puerto del cockpit**: ¿se queda el multi-alias (9090/3000/3030/8090)

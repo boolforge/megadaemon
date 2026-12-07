@@ -1,22 +1,22 @@
 //! `board` — **Board v1**: un solo tablón de tareas para MegaDaemon.
 //!
-// ! ## Why this module
+//! ## Por qué este módulo
 //!
-// ! The swarm had **three** task boards, with three formats, three
-// ! id spaces and three lock models:
+//! El enjambre tenía **tres** tableros de tareas, con tres formatos, tres
+//! espacios de ids y tres modelos de bloqueo:
 //!
-// ! | Plank | File | Format | Lock |
+//! | Tablón | Fichero | Formato | Bloqueo |
 //! |---|---|---|---|
 //! | `coordination` | `board.sqlite` | SQLite | lease + `owner` |
 //! | `mesh` | `mesh_board.json` | JSON | lease + `claim` |
 //! | `task_scheduler` | `task_queue.json` | JSON + ndjson | `deps` + recursos |
 //!
-// ! Furthermore, the cockpit only showed the third: the real work of the swarm
-// ! (the first two) was invisible to the user.  This module **unifies**:
+//! Además el cockpit sólo enseñaba el tercero: el trabajo real del enjambre
+//! (los dos primeros) era invisible para el usuario.  Este módulo **unifica**:
 //!
-// ! * **a** board (SQLite, which is already a dependency of the crate),
+//! * **un** tablón (SQLite, que ya es dependencia del crate),
 //! * **un** formato de fila (`Task`) y **un** espacio de ids,
-// ! * **a** state machine with proven legal transitions,
+//! * **una** máquina de estados con transiciones legales comprobadas,
 //! * **un** modelo de bloqueo: `lease` (quien lo tiene, hasta cuándo) **y**
 //!   `deps` (las dependencias insatisfechas).
 //!
@@ -25,29 +25,29 @@
 //! * `WAL` cuando el sistema de ficheros lo soporta y `DELETE` cuando no
 //!   (una `state_dir` en NFS no lo soporta: el modo se detecta y se anota).
 //! * `busy_timeout` + reintentos con backoff exponencial ante `SQLITE_BUSY`.
-// ! * **Monotone board clock**: a node with the clock behind cannot
-// !   shorten a lease or steal a task.
+//! * **Reloj monótono del tablón**: un nodo con el reloj atrás no puede
+//!   acortar un lease ni robar una tarea.
 //! * **Recuperación ante corrupción**: `snapshot` periódico y restauración
-// !   automatically if the base does not open.
+//!   automática si la base no abre.
 //! * **Modo degradado** ([`LocalQueue`]): si el tablón no se puede abrir, el
-// !   agent keeps working with a local queue + WAL in ndjson, and then
-// !   reconcile  The swarm degrades, it does not die.
+//!   agente sigue trabajando con una cola local + WAL en ndjson, y luego
+//!   reconcilia.  El enjambre se degrada, no muere.
 //! * Toda transición de estado deja un **evento** en `task_events` (auditoría
-// !   and reconstruction of projections).
+//!   y reconstrucción de proyecciones).
 //!
-// ! ## Ready for the future
+//! ## Preparado para el futuro
 //!
 //! * El almacén es el trait [`BoardStore`]: mañana puede ser un fichero, un
-// !   Embedded KV or a remote board **without touching the user**.
+//!   KV embebido o un tablón remoto **sin tocar a quien lo usa**.
 //! * `schema_version` + cadena de migraciones **lineal y transaccional**.
 //! * Los campos indexados son columnas; el resto viaja en `payload` (JSON
-// !   open): New columns can be typed without breaking old rows.
-// ! * The migration of the three legacy boards is **idempotent** and supports
+//!   abierto): se pueden tipar columnas nuevas sin romper las filas viejas.
+//! * La migración de los tres tableros legacy es **idempotente** y admite
 //!   `--dry-run`: se puede repetir sin duplicar nada.
 //!
-// ! ## Format (open, local, no provider)
+//! ## Formato (abierto, local, sin proveedor)
 //!
-// ! SQLite + JSON.  Zero cloud accounts, zero proprietary formats.
+//! SQLite + JSON.  Cero cuentas cloud, cero formatos propietarios.
 
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use serde::{Deserialize, Serialize};
@@ -56,50 +56,50 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-// / Version of the plank scheme.
+/// Versión del esquema del tablón.
 pub const SCHEMA_VERSION: i64 = 1;
 
-// / Seconds to wait for SQLite to release a lock.
+/// Segundos de espera a que SQLite libere un bloqueo.
 pub const BUSY_TIMEOUT_MS: u32 = 5_000;
 
 /// Reintentos ante `SQLITE_BUSY`.
 pub const DEFAULT_RETRIES: u32 = 6;
 
-// / Lease by default (seconds).
+/// Lease por defecto (segundos).
 pub const DEFAULT_LEASE_SECS: i64 = 900;
 
 /// Fichero del tablón dentro del `state_dir`.
 ///
-// / MEASURED (2026-11-28, pattern 10): is the **only** SQLite base in the
-// /instance: the board and the ACP sessions share a file (the name
+/// MEASURED (2026-11-28, patrón 10): es la **única** base SQLite de la
+/// instancia: el tablón y las sesiones ACP comparten fichero (el nombre
 /// sale de `board_schema::DB_FILE`, una sola fuente de verdad).
 pub const BOARD_FILE: &str = crate::board_schema::DB_FILE;
 
-// / Periodic backup of the board.
+/// Copia de seguridad periódica del tablón.
 pub const SNAPSHOT_FILE: &str = "board.snapshot.sqlite";
 
-// ── States and transitions ─────────────────────── ────────────────────────
+// ── Estados y transiciones ───────────────────────────────────────────────
 
-// / Status of a task.  **One** state machine for the entire swarm.
+/// Estado de una tarea.  **Una** máquina de estados para todo el enjambre.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-# [serde(rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
 pub enum TaskState {
-    // / In the queue, without an owner.
+    /// En la cola, sin dueño.
     Queued,
-    // / Claimed: has owner and lease.
+    /// Reclamada: tiene dueño y lease.
     Claimed,
     /// En ejecución.
     Running,
-    // / Completed successfully.
+    /// Terminada con éxito.
     Done,
-    // / Terminated with error.
+    /// Terminada con error.
     Failed,
-    // / Canceled.
+    /// Cancelada.
     Canceled,
 }
 
 impl TaskState {
-    // / Stable name (the one that goes to the disk and the JSON).
+    /// Nombre estable (el que va al disco y al JSON).
     pub fn as_str(&self) -> &'static str {
         match self {
             TaskState::Queued => "queued",
@@ -128,7 +128,7 @@ impl TaskState {
         }
     }
 
-    // / Is it a final state?  (doesn't turn back)
+    /// ¿Es un estado final?  (no se vuelve atrás)
     pub fn is_terminal(&self) -> bool {
         matches!(
             self,
@@ -139,51 +139,51 @@ impl TaskState {
 
 /// ¿Es legal pasar de `from` a `to`?
 ///
-// / **This is the only place** where it is decided: no one else writes a status
-// / without passing through here, so there can be no silent drift.
+/// **Este es el único sitio** donde se decide: nadie más escribe un estado
+/// sin pasar por aquí, así que no puede haber deriva silenciosa.
 pub fn can_transition(from: TaskState, to: TaskState) -> bool {
     use TaskState::*;
     match (from, to) {
         (Queued, Claimed) => true,
         (Queued, Canceled) => true,
         (Claimed, Running) => true,
-        // An agent can claim and terminate without going through "running":
+        // un agente puede reclamar y terminar sin pasar por "running":
         // el flujo real es reclamar -> trabajar -> reportar, y el "running"
-        // It is an optional mark.
+        // es una marca opcional.
         (Claimed, Done) => true,
         (Claimed, Failed) => true,
-        // the agent returns the job or the lease falls
+        // el agente devuelve el trabajo o se le cae el lease
         (Claimed, Queued) => true,
         (Claimed, Canceled) => true,
         (Running, Done) => true,
         (Running, Failed) => true,
-        // The lease fell in the middle: he returns to the queue
+        // se le cayó el lease a mitad: vuelve a la cola
         (Running, Queued) => true,
         (Running, Canceled) => true,
         _ => false,
     }
 }
 
-// ── Errors ─────────────────────────────── ───────────────────────────────
+// ── Errores ──────────────────────────────────────────────────────────────
 
-// / Typed errors: The caller decides whether to downgrade or retry.
+/// Errores tipados: el llamante decide si degrada o reintenta.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BoardError {
-    // / Another writer has the basis at that moment (retryable).
+    /// Otro escritor tiene la base en ese instante (reintentable).
     Busy,
-    // / The database is damaged (trying to restore from the snapshot).
+    /// La base está dañada (se intenta restaurar del snapshot).
     Corrupt(String),
-    // / Disk full (not retryable without freeing space).
+    /// Disco lleno (no reintentable sin liberar espacio).
     NoSpace,
-    // / The database is locked by an exclusive transaction.
+    /// La base está bloqueada por una transacción exclusiva.
     Locked,
-    // / The task does not exist.
+    /// No existe la tarea.
     NotFound,
-    // / The operation is not legal in this state.
+    /// La operación no es legal en este estado.
     Conflict(String),
-    // /Input error.
+    /// Error de entrada.
     Invalid(String),
-    // / Another I/O or SQLite error.
+    /// Otro error de E/S o de SQLite.
     Io(String),
 }
 
@@ -223,15 +223,15 @@ impl From<rusqlite::Error> for BoardError {
     }
 }
 
-// ── Clock ──────────────────────────────── ────────────────────────────────
+// ── Reloj ────────────────────────────────────────────────────────────────
 
-// / Source of time.  Injectable for deterministic tests.
+/// Fuente del tiempo.  Inyectable para tests deterministas.
 pub trait Clock {
-    // / Seconds since epoch.
+    /// Segundos desde epoch.
     fn now(&self) -> i64;
 }
 
-// / The system clock.
+/// El reloj del sistema.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SystemClock;
 
@@ -244,7 +244,7 @@ impl Clock for SystemClock {
     }
 }
 
-// / Fixed clock (tests).
+/// Reloj fijo (tests).
 #[derive(Clone, Debug)]
 pub struct FixedClock(pub std::sync::Arc<std::sync::atomic::AtomicI64>);
 
@@ -253,11 +253,11 @@ impl FixedClock {
     pub fn at(t0: i64) -> Self {
         FixedClock(std::sync::Arc::new(std::sync::atomic::AtomicI64::new(t0)))
     }
-    // / Advance the clock.
+    /// Avanza el reloj.
     pub fn advance(&self, secs: i64) {
         self.0.fetch_add(secs, std::sync::atomic::Ordering::SeqCst);
     }
-    // / Set the clock (it can go backwards: the board prevents it).
+    /// Fija el reloj (puede ir hacia atrás: el tablón lo impide).
     pub fn set(&self, t: i64) {
         self.0.store(t, std::sync::atomic::Ordering::SeqCst);
     }
@@ -269,12 +269,12 @@ impl Clock for FixedClock {
     }
 }
 
-// ── Model ─────────────────────────────── ────────────────────────────────
+// ── Modelo ───────────────────────────────────────────────────────────────
 
-// / A unified plank task.
+/// Una tarea del tablón unificado.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Task {
-    // / Unique and **stable** identifier (never reused).
+    /// Identificador único y **estable** (nunca se reutiliza).
     pub id: String,
     /// Tipo de trabajo (`build`, `audit`, `delegate`...).
     pub kind: String,
@@ -282,32 +282,32 @@ pub struct Task {
     pub title: String,
     /// Capacidad requerida (`""` = cualquiera).
     pub capability: String,
-    // / Priority (higher = earlier).
+    /// Prioridad (mayor = antes).
     pub priority: i32,
-    // / Free payload (open JSON: the future is not boxed in).
+    /// Carga útil libre (JSON abierto: el futuro no queda encajonado).
     pub payload: Value,
     /// Estado (máquina de estados de [`TaskState`]).
     pub state: TaskState,
-    // / Current owner (agent or node).
+    /// Dueño actual (agente o nodo).
     pub owner: Option<String>,
-    // / End of lease (epoch).  0 = no lease.
+    /// Fin del lease (epoch).  0 = sin lease.
     pub lease_expires_at: i64,
     /// Creación (epoch).
     pub created_at: i64,
     /// Última modificación (epoch).
     pub updated_at: i64,
-    // / Claim attempts.
+    /// Intentos de reclamo.
     pub attempts: u32,
-    // / Last error.
+    /// Último error.
     pub last_error: Option<String>,
-    // / Id on the legacy board it came from (migration, traceability).
+    /// Id en el tablón legacy del que vino (migración, trazabilidad).
     pub legacy_id: Option<String>,
     /// Tablón legacy de origen (`coordination`, `mesh`, `scheduler`).
     pub legacy_board: Option<String>,
 }
 
 impl Task {
-    // / New task in queue.
+    /// Tarea nueva en cola.
     pub fn new(id: &str, kind: &str, title: &str) -> Task {
         let now = SystemClock.now();
         Task {
@@ -330,76 +330,76 @@ impl Task {
     }
 }
 
-// / Result reported by an agent.
+/// Resultado que reporta un agente.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-# [serde(tag = "outcome", rename_all = "snake_case")]
+#[serde(tag = "outcome", rename_all = "snake_case")]
 pub enum Outcome {
-    // / Completed successfully (and its result).
+    /// Terminada con éxito (y su resultado).
     Done {
-        // / Free result.
+        /// Resultado libre.
         result: Value,
     },
-    // / Terminated with error.
+    /// Terminada con error.
     Failed {
-        // / Reason.
+        /// Motivo.
         error: String,
     },
-    // / Canceled.
+    /// Cancelada.
     Canceled {
-        // / Reason.
+        /// Motivo.
         reason: String,
     },
-    // / Progress notice (status does not change).
+    /// Aviso de progreso (no cambia el estado).
     Progress {
-        // / Note.
+        /// Nota.
         note: String,
     },
 }
 
-// / Plank event (audit).
+/// Evento del tablón (auditoría).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct BoardEvent {
-    // / Sequence (monotonous).
+    /// Secuencia (monótona).
     pub seq: i64,
     /// Epoch.
     pub ts: i64,
-    // / Task affected.
+    /// Tarea afectada.
     pub task_id: String,
     /// Tipo (`claim`, `report`, `reclaim`, `migrate`...).
     pub kind: String,
-    // / Actor.
+    /// Actor.
     pub actor: String,
-    // / Detail.
+    /// Detalle.
     pub payload: Value,
 }
 
-// / Listing filter.
+/// Filtro de listado.
 #[derive(Clone, Debug, Default)]
 pub struct TaskFilter {
-    // / States to include (empty = all).
+    /// Estados a incluir (vacío = todos).
     pub states: Vec<TaskState>,
-    // / Exact required capacity.
+    /// Capacidad requerida exacta.
     pub capability: Option<String>,
     /// Dueño.
     pub owner: Option<String>,
-    // / Row limit.
+    /// Límite de filas.
     pub limit: usize,
 }
 
-// / Plank count.
+/// Recuento del tablón.
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct BoardStats {
-    // / Tasks by status.
+    /// Tareas por estado.
     pub by_state: BTreeMap<String, i64>,
-    // / Total.
+    /// Total.
     pub total: i64,
-    // / Tasks with expired lease (pending claim).
+    /// Tareas con lease caducado (pendientes de reclamar).
     pub expired_leases: i64,
-    // / Tasks blocked by dependencies.
+    /// Tareas bloqueadas por dependencias.
     pub blocked_by_deps: i64,
-    // / Scheme version.
+    /// Versión del esquema.
     pub schema_version: i64,
-    // / Journal mode (WAL / DELETE...).
+    /// Modo de journal (WAL / DELETE...).
     pub journal_mode: String,
 }
 
@@ -408,28 +408,28 @@ pub struct BoardStats {
 /// El almacén del tablón.  Implementaciones: [`SqliteStore`] (la de ahora) y
 /// [`LocalQueue`] (modo degradado, sin disco).
 ///
-// / That it is a trait is what allows, later on, a remote board or a
-// / Embedded KV **without touching the user**.
+/// Que sea un trait es lo que permite, más adelante, un tablón remoto o un
+/// KV embebido **sin tocar a quien lo usa**.
 pub trait BoardStore {
-    // / Scheme version.
+    /// Versión del esquema.
     fn schema_version(&self) -> i64;
 
-    // / Create or update a task.
+    /// Crea o actualiza una tarea.
     fn put_task(&mut self, task: &Task) -> Result<(), BoardError>;
 
-    // / One task per id.
+    /// Una tarea por id.
     fn get_task(&self, id: &str) -> Result<Option<Task>, BoardError>;
 
-    // / List filtered tasks.
+    /// Lista tareas filtradas.
     fn list_tasks(&self, filter: &TaskFilter) -> Result<Vec<Task>, BoardError>;
 
-    // / Fixes (or replaces) the dependencies of a task.
+    /// Fija (o sustituye) las dependencias de una tarea.
     fn set_deps(&mut self, task_id: &str, deps: &[String]) -> Result<(), BoardError>;
 
-    // / Dependencies of a task.
+    /// Dependencias de una tarea.
     fn deps(&self, task_id: &str) -> Result<Vec<String>, BoardError>;
 
-    // / Claim a task (lease).
+    /// Reclama una tarea (lease).
     fn claim(
         &mut self,
         id: &str,
@@ -438,7 +438,7 @@ pub trait BoardStore {
         now: i64,
     ) -> Result<Task, BoardError>;
 
-    // / Mark the task as RUNNING (the owner has it).
+    /// Marca la tarea como EN EJECUCIÓN (el dueño la tiene).
     fn start(&mut self, id: &str, owner: &str, now: i64) -> Result<Task, BoardError>;
 
     /// Renueva el lease.
@@ -450,7 +450,7 @@ pub trait BoardStore {
         now: i64,
     ) -> Result<(), BoardError>;
 
-    // / Report the result.
+    /// Reporta el resultado.
     fn report(
         &mut self,
         id: &str,
@@ -459,25 +459,25 @@ pub trait BoardStore {
         now: i64,
     ) -> Result<Task, BoardError>;
 
-    // / Returns tasks whose lease has expired to the queue (recovery).
+    /// Devuelve a la cola las tareas cuyo lease caducó (recuperación).
     fn reclaim_expired(&mut self, now: i64) -> Result<Vec<String>, BoardError>;
 
-    // / Tasks ready to execute (without owner, with satisfied deps).
+    /// Tareas listas para ejecutar (sin dueño, con deps satisfechas).
     fn ready_tasks(&self, now: i64, limit: usize) -> Result<Vec<Task>, BoardError>;
 
-    // / Unsatisfied dependencies of a task.
+    /// Dependencias insatisfechas de una tarea.
     fn unmet_deps(&self, task_id: &str) -> Result<Vec<String>, BoardError>;
 
-    // / Latest events.
+    /// Últimos eventos.
     fn events(&self, limit: usize) -> Result<Vec<BoardEvent>, BoardError>;
 
-    // / Count.
+    /// Recuento.
     fn stats(&self, now: i64) -> Result<BoardStats, BoardError>;
 }
 
 // ── SQLite ───────────────────────────────────────────────────────────────
 
-// / Plank about SQLite (WAL when possible).
+/// Tablón sobre SQLite (WAL cuando se puede).
 #[derive(Debug)]
 pub struct SqliteStore {
     conn: Connection,
@@ -488,7 +488,7 @@ pub struct SqliteStore {
 impl SqliteStore {
     /// Abre (o crea) el tablón en `path`.
     ///
-    // / If the database is corrupt, an attempt is made to restore from the snapshot.
+    /// Si la base está corrupta, se intenta restaurar del snapshot.
     pub fn open(path: &Path) -> Result<SqliteStore, BoardError> {
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
@@ -523,16 +523,16 @@ impl SqliteStore {
 
     fn configure(conn: &Connection) -> Result<(), BoardError> {
         conn.busy_timeout(Duration::from_millis(BUSY_TIMEOUT_MS as u64))?;
-        // WAL: Best for many concurrent writers.  **Not** all
-        // filesystems support it (a state_dir in NFS, for example).
-        // example): if it fails, DELETE continues (slower but correct).
+        // WAL: lo mejor para muchos escritores concurrentes.  **No** todos los
+        // sistemas de ficheros lo soportan (una state_dir en NFS, por
+        // ejemplo): si falla, se sigue en DELETE (más lento pero correcto).
         let _ = conn.pragma_update(None, "journal_mode", "WAL");
         let _ = conn.pragma_update(None, "synchronous", "FULL");
         let _ = conn.pragma_update(None, "foreign_keys", "ON");
         Ok(())
     }
 
-    // / File path (if persistent).
+    /// Ruta del fichero (si es persistente).
     pub fn path(&self) -> Option<&Path> {
         self.path.as_deref()
     }
@@ -555,10 +555,10 @@ impl SqliteStore {
         }
     }
 
-    // / **monotonous board clock**: never goes back.
+    /// Reloj **monótono del tablón**: nunca retrocede.
     ///
-    // / A node with the clock back cannot shorten a lease or steal a
-    // / task: the board saves the greatest moment you have seen.
+    /// Un nodo con el reloj atrás no puede acortar un lease ni robar una
+    /// tarea: el tablón guarda el mayor instante que ha visto.
     fn tick(&mut self, now: i64) -> Result<i64, BoardError> {
         let stored: i64 = self
             .conn
@@ -581,13 +581,13 @@ impl SqliteStore {
         Ok(t)
     }
 
-    // / Applies the chain of migrations (linear, transactional, idempotent).
+    /// Aplica la cadena de migraciones (lineal, transaccional, idempotente).
     pub fn migrate(&mut self) -> Result<(), BoardError> {
-        // MEASURED (2026-11-28, pattern 10): The MEASURED scheme is applied if
-        // **lack** (is idempotent).  It is checked BEFORE with a reading
-        // (which does not take the write lock): if it is already there, open the board
-        // it doesn't block anyone—it matters: there are two concurrent writers—and
-        // a base created before this change also receives it.
+        // MEASURED (2026-11-28, patrón 10): el esquema MEASURED se aplica si
+        // **falta** (es idempotente).  Se comprueba ANTES con una lectura
+        // (que no coge el bloqueo de escritura): si ya está, abrir el tablón
+        // no bloquea a nadie —importa: hay dos escritores concurrentes— y
+        // una base creada antes de este cambio también lo recibe.
         let medido_ya_esta = crate::board_schema::tabla_existe(&self.conn, "sessions")
             .unwrap_or(false)
             && crate::board_schema::tabla_existe(&self.conn, "app_state").unwrap_or(false);
@@ -626,7 +626,7 @@ impl SqliteStore {
         Ok(())
     }
 
-    // / Consistent copy of the board (for recovery against corruption).
+    /// Copia consistente del tablón (para recuperación ante corrupción).
     pub fn snapshot_to(&mut self, out: &Path) -> Result<(), BoardError> {
         let _ = std::fs::remove_file(out);
         let dest = out.display().to_string().replace('\'', "''");
@@ -636,7 +636,7 @@ impl SqliteStore {
         Ok(())
     }
 
-    // / Journal mode in use.
+    /// Modo de journal en uso.
     pub fn journal_mode(&self) -> String {
         self.conn
             .query_row("PRAGMA journal_mode", [], |r| r.get::<_, String>(0))
@@ -644,7 +644,7 @@ impl SqliteStore {
     }
 }
 
-// / Schema v1 (applied in a transaction).
+/// Esquema v1 (aplicado en una transacción).
 const SCHEMA_V1: &str = r#"
 CREATE TABLE IF NOT EXISTS board_meta (
     key   TEXT PRIMARY KEY,
@@ -1186,10 +1186,10 @@ impl BoardStore for SqliteStore {
     }
 }
 
-// ── Degraded mode (no disk / unable to open board) ──────────────
+// ── Modo degradado (sin disco / sin poder abrir el tablón) ──────────────
 
-// / In-memory queue + WAL in ndjson: If the board cannot be opened, the agent
-// / **keep working** and then reconcile.
+/// Cola en memoria + WAL en ndjson: si el tablón no se puede abrir, el agente
+/// **sigue trabajando** y luego reconcilia.
 #[derive(Debug, Default)]
 pub struct LocalQueue {
     tasks: HashMap<String, Task>,
@@ -1198,12 +1198,12 @@ pub struct LocalQueue {
 }
 
 impl LocalQueue {
-    // /Empty queue (no WAL).
+    /// Cola vacía (sin WAL).
     pub fn new() -> LocalQueue {
         LocalQueue::default()
     }
 
-    // / Queue with WAL in ndjson (so as not to lose tasks when falling).
+    /// Cola con WAL en ndjson (para no perder tareas al caer).
     pub fn with_wal(path: &Path) -> LocalQueue {
         let mut q = LocalQueue::default();
         q.wal = Some(path.to_path_buf());
@@ -1239,7 +1239,7 @@ impl LocalQueue {
         }
     }
 
-    // / Retry the save on the actual board (reconciliation).
+    /// Reintenta el guardado en el tablón real (reconciliación).
     pub fn flush_to(&mut self, store: &mut dyn BoardStore) -> Result<usize, BoardError> {
         let mut n = 0;
         let ids: Vec<String> = self.tasks.keys().cloned().collect();
@@ -1497,20 +1497,20 @@ impl BoardStore for LocalQueue {
     }
 }
 
-// ── Migration of the three legacy boards ───────────────────────────────
+// ── Migración de los tres tableros legacy ───────────────────────────────
 
-// / Migration report.
+/// Informe de una migración.
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct MigrationReport {
-    // / Inserted tasks.
+    /// Tareas insertadas.
     pub inserted: usize,
-    // / Tasks already present (idempotence).
+    /// Tareas ya presentes (idempotencia).
     pub skipped: usize,
     /// Dependencias migradas.
     pub deps: usize,
-    // / By source board.
+    /// Por tablero de origen.
     pub by_board: BTreeMap<String, usize>,
-    // / Problems found (they do not stop the migration).
+    /// Problemas encontrados (no paran la migración).
     pub warnings: Vec<String>,
 }
 
@@ -1687,7 +1687,7 @@ pub fn migrate_legacy_scheduler(
         task.created_at = t.get("created_at").and_then(|v| v.as_i64()).unwrap_or(now);
         task.legacy_id = Some(id.to_string());
         task.legacy_board = Some("scheduler".into());
-        // resources and dependencies travel in the payload (open)
+        // los recursos y las dependencias viajan en el payload (abierto)
         let mut payload = task.payload.as_object().cloned().unwrap_or_default();
         if let Some(res) = t.get("resources") {
             payload.insert("resources".into(), res.clone());
@@ -1730,7 +1730,7 @@ pub fn parse_iso_epoch(s: &str) -> Option<i64> {
     Some(days * 86_400 + h * 3600 + mi * 60 + se)
 }
 
-// / Days since 1970-01-01 (Hinnant algorithm).
+/// Días desde 1970-01-01 (algoritmo de Hinnant).
 pub fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
     let era = if y >= 0 { y } else { y - 399 } / 400;
@@ -1741,9 +1741,9 @@ pub fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-// ── Unified view (what the user will see) ─────────────────────────────
+// ── Vista unificada (lo que verá el usuario) ─────────────────────────────
 
-// / JSON view of the tasks (the one that the cockpit should serve).
+/// Vista JSON de las tareas (la que debe servir el cockpit).
 pub fn tasks_json(store: &dyn BoardStore, now: i64, limit: usize) -> Value {
     let tasks = store
         .list_tasks(&TaskFilter {
@@ -1780,7 +1780,7 @@ pub fn tasks_json(store: &dyn BoardStore, now: i64, limit: usize) -> Value {
     })
 }
 
-// /JSON summary of the board.
+/// Resumen JSON del tablón.
 pub fn stats_json(store: &dyn BoardStore, now: i64) -> Value {
     match store.stats(now) {
         Ok(s) => serde_json::to_value(&s).unwrap_or(Value::Null),
@@ -1788,7 +1788,7 @@ pub fn stats_json(store: &dyn BoardStore, now: i64) -> Value {
     }
 }
 
-// / Ids already present (for idempotent migrations).
+/// Ids ya presentes (para migraciones idempotentes).
 pub fn existing_ids(store: &dyn BoardStore) -> HashSet<String> {
     store
         .list_tasks(&TaskFilter {
@@ -1801,9 +1801,9 @@ pub fn existing_ids(store: &dyn BoardStore) -> HashSet<String> {
         .collect()
 }
 
-// ── Tests ──────────────────────────────── ────────────────────────────────
+// ── Tests ────────────────────────────────────────────────────────────────
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1823,15 +1823,15 @@ mod tests {
         SqliteStore::open(&tmp_path(name)).expect("abrir tablón")
     }
 
-    // / MEASURED (2026-11-28, pattern 10): The plank **uses** the measured scheme.
+    /// MEASURED (2026-11-28, patrón 10): el tablón **usa** el esquema medido.
     ///
-    // / Plank migration applies the literal DDL of RE §4.1 (the 10
+    /// La migración del tablón aplica el DDL literal del RE §4.1 (las 10
     /// tablas de `board_schema`), así que el esquema medido no es un módulo
-    // /dead: is the actual schema of the instance base.
-    # [test]
+    /// muerto: es el esquema real de la base de la instancia.
+    #[test]
     fn el_tablon_aplica_el_esquema_medido() {
         let s = store("esquema-medido");
-        // The 10 measured boards are.
+        // Las 10 tablas medidas están.
         let n: i64 = s
             .conn
             .query_row(
@@ -1844,7 +1844,7 @@ mod tests {
             )
             .expect("cuenta");
         assert_eq!(n, 10, "las 10 tablas medidas: {}", n);
-        // And the measured scheme **verifies** (without deviations).
+        // Y el esquema medido **verifica** (sin desviaciones).
         let desv = crate::board_schema::desviaciones(&s.conn).expect("desviaciones");
         assert!(
             desv.is_empty(),
@@ -1854,15 +1854,15 @@ mod tests {
         crate::board_schema::verificar_esquema(&s.conn).expect("el esquema medido verifica");
     }
 
-    // / MEASURED (2026-11-28, pattern 10): An **old** base (created before
-    // / this change, with the board version already set) also receives the
-    // /measured schema: Plank migration does not skip that step.
-    # [test]
+    /// MEASURED (2026-11-28, patrón 10): una base **anterior** (creada antes de
+    /// este cambio, con la versión del tablón ya puesta) también recibe el
+    /// esquema medido: la migración del tablón no se salta ese paso.
+    #[test]
     fn una_base_antigua_tambien_recibe_el_esquema_medido() {
         let ruta = tmp_path("base-antigua");
         {
-            // A base with the plank scheme and the version ALREADY installed
-            // (like that of a previous installation).
+            // Una base con el esquema del tablón y la versión YA puesta
+            // (como la de una instalación anterior).
             let conn = rusqlite::Connection::open(&ruta).expect("abre");
             conn.execute_batch(
                 "CREATE TABLE board_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -1870,7 +1870,7 @@ mod tests {
             )
             .expect("crea el esquema antiguo");
         }
-        // When opened, the board applies the measured scheme.
+        // Al abrirla, el tablón aplica el esquema medido.
         let s = SqliteStore::open(&ruta).expect("abre el tablón");
         let n: i64 = s
             .conn
@@ -1888,9 +1888,9 @@ mod tests {
         );
     }
 
-    // /MEASURED (2026-11-28, pattern 10): board and sessions share
-    // / the **same** database (one SQLite database per instance).
-    # [test]
+    /// MEASURED (2026-11-28, patrón 10): el tablón y las sesiones comparten
+    /// la **misma** base (una base SQLite por instancia).
+    #[test]
     fn el_tablon_y_las_sesiones_comparten_la_misma_base() {
         let ruta = tmp_path("base-compartida");
         {
@@ -1898,7 +1898,7 @@ mod tests {
             let t = Task::new("t-1", "build", "compilar");
             s.put_task(&t).unwrap();
         }
-        // The session store opens **the same** file.
+        // El store de sesiones abre **el mismo** fichero.
         let store = crate::acp_session_store::AcpSesionStore::open(&ruta).expect("abre sesiones");
         let sesion = crate::acp_session_store::SesionAcp::nueva("ses-1", "/tmp/proyecto");
         store.guardar_sesion(&sesion).expect("guarda la sesion");
@@ -1910,7 +1910,7 @@ mod tests {
             })
             .expect("cuenta");
         assert_eq!(n, 1, "la sesion vive en la tabla medida `sessions`");
-        // And the plank is still there (they have not been stepped on).
+        // Y el tablón sigue ahí (no se han pisado).
         let tareas: i64 = rusqlite::Connection::open(&ruta)
             .expect("reabre")
             .query_row("SELECT COUNT(*) FROM tasks", [], |r| r.get(0))
@@ -1918,18 +1918,18 @@ mod tests {
         assert_eq!(tareas, 1, "las tareas del tablón siguen en su tabla");
     }
 
-    # [test]
+    #[test]
     fn la_transicion_ilegal_se_rechaza() {
         assert!(can_transition(TaskState::Queued, TaskState::Claimed));
         assert!(can_transition(TaskState::Claimed, TaskState::Running));
         assert!(can_transition(TaskState::Running, TaskState::Done));
-        // cannot resurrect a terminal task
+        // no se puede resucitar una tarea terminal
         assert!(!can_transition(TaskState::Done, TaskState::Running));
         assert!(!can_transition(TaskState::Queued, TaskState::Running));
         assert!(!can_transition(TaskState::Done, TaskState::Queued));
     }
 
-    # [test]
+    #[test]
     fn el_ciclo_de_vida_completo_deja_rastro() {
         let mut s = store("ciclo");
         let clock = FixedClock::at(1_700_000_000);
@@ -1960,7 +1960,7 @@ mod tests {
         assert!(evs.iter().any(|e| e.kind == "done"));
     }
 
-    # [test]
+    #[test]
     fn dos_agentes_no_pueden_reclamar_lo_mismo() {
         let mut s = store("doble");
         let clock = FixedClock::at(1_700_000_000);
@@ -1970,7 +1970,7 @@ mod tests {
         assert!(matches!(err, BoardError::Conflict(_)), "err: {:?}", err);
     }
 
-    # [test]
+    #[test]
     fn el_lease_caduca_y_la_tarea_vuelve_a_la_cola() {
         let mut s = store("lease");
         let clock = FixedClock::at(1_700_000_000);
@@ -1984,19 +1984,19 @@ mod tests {
         assert!(t.owner.is_none());
     }
 
-    # [test]
+    #[test]
     fn un_reloj_tras_atras_no_roba_el_lease() {
         let mut s = store("reloj");
         let clock = FixedClock::at(1_700_000_000);
         s.put_task(&Task::new("t-1", "build", "x")).unwrap();
         s.claim("t-1", "agente-a", 600, clock.now()).unwrap();
-        // node B has the clock 1 hour behind
+        // el nodo B tiene el reloj 1 hora atrás
         let atrasado = clock.now() - 3600;
         let err = s.claim("t-1", "agente-b", 600, atrasado).unwrap_err();
         assert!(matches!(err, BoardError::Conflict(_)), "err: {:?}", err);
     }
 
-    # [test]
+    #[test]
     fn las_dependencias_bloquean_hasta_que_se_resuelven() {
         let mut s = store("deps");
         let clock = FixedClock::at(1_700_000_000);
@@ -2025,7 +2025,7 @@ mod tests {
         assert!(ready.iter().any(|t| t.id == "b"));
     }
 
-    # [test]
+    #[test]
     fn la_migracion_es_idempotente() {
         let mut s = store("migra");
         let clock = FixedClock::at(1_700_000_000);
@@ -2054,24 +2054,24 @@ mod tests {
         assert_eq!(q2.inserted, 0);
         assert_eq!(q2.skipped, 1);
 
-        // migrated dependency is still alive
+        // la dependencia migrada sigue viva
         assert_eq!(s.unmet_deps("s-1").unwrap(), vec!["m-1".to_string()]);
         assert_eq!(s.list_tasks(&TaskFilter::default()).unwrap().len(), 2);
     }
 
-    # [test]
+    #[test]
     fn el_modo_degradado_no_pierde_tareas() {
         let mut q = LocalQueue::new();
         q.put_task(&Task::new("t-1", "build", "x")).unwrap();
         assert_eq!(q.list_tasks(&TaskFilter::default()).unwrap().len(), 1);
-        // if the actual board does not open, the local queue continues to serve
+        // si el tablón real no abre, la cola local sigue sirviendo
         let mut real = store("degradado");
         let n = q.flush_to(&mut real).unwrap();
         assert_eq!(n, 1);
         assert_eq!(real.list_tasks(&TaskFilter::default()).unwrap().len(), 1);
     }
 
-    # [test]
+    #[test]
     fn el_snapshot_y_la_recuperacion_funcionan() {
         let mut s = store("snapshot");
         let clock = FixedClock::at(1_700_000_000);
@@ -2080,7 +2080,7 @@ mod tests {
         s.snapshot_to(&snap).unwrap();
         assert!(snap.exists());
 
-        // main base is corrupted
+        // la base principal se corrompe
         let main = tmp_path("snapshot");
         std::fs::write(&main, b"esto no es una base de datos").unwrap();
         match SqliteStore::open(&main) {
@@ -2090,7 +2090,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn dos_escritores_concurrentes_no_pierden_tareas() {
         let path = tmp_path("concurrente");
         {
@@ -2124,7 +2124,7 @@ mod tests {
         assert_eq!(s.list_tasks(&TaskFilter::default()).unwrap().len(), 20);
     }
 
-    # [test]
+    #[test]
     fn las_stats_reflejan_el_estado_real() {
         let mut s = store("stats");
         let clock = FixedClock::at(1_700_000_000);
@@ -2137,7 +2137,7 @@ mod tests {
         assert_eq!(st.by_state.get("queued"), Some(&2));
     }
 
-    # [test]
+    #[test]
     fn la_vista_json_no_inventa_nada() {
         let mut s = store("vista");
         let clock = FixedClock::at(1_700_000_000);

@@ -1,53 +1,53 @@
-// ! The instrumented **.so** of Antigravity: a **fake file** that the
-// ! daemon generates and puts in place of the original, keeping **with the
-// ! original**.
+//! El **.so** de Antigravity instrumentado: un **fichero falso** que el
+//! daemon genera y pone en lugar del original, quedándose **con el
+//! original**.
 //!
-// ! THE PROBLEM (measured on 2026-11-22)
+//! EL PROBLEMA (medido el 2026-11-22)
 //! ----------------------------------
 //! El language server (`liblanguage_server.so`, 181.358.800 B) es el que
-// ! talk to the model supplier: he carries within him, as a constant, the
+//! habla con el proveedor de modelos: lleva dentro, como constante, la
 //! URL `https://daily-cloudcode-pa.googleapis.com`.  Para que el tráfico
-// ! pass through the MegaDaemon you have to **replace that constant** with a
-// ! Local URL of **the SAME length** (so the ELF layout does not change).
+//! pase por el MegaDaemon hay que **sustituir esa constante** por una
+//! URL local de **la MISMA longitud** (así el layout del ELF no cambia).
 //!
-// ! WHAT THIS MODULE DOES (and why a "fake file")
+//! LO QUE HACE ESTE MÓDULO (y por qué un "fichero falso")
 //! -------------------------------------------------------
 //! El parche "en el sitio" (`antigravity_endpoint::aplicar_endpoint`)
-// ! leave the backup **within the app directory**
+//! deja el respaldo **dentro del directorio de la app**
 //! (`runtime/bin/liblanguage_server.so.bak-megadaemon`): la app lo ve, lo
-// ! can touch and no one owns the pristine original.
+//! puede tocar y la pristine original no la posee nadie.
 //!
 //! Aquí el daemon:
 //!
 //! 1. **posee el original**: copia el `.so` prístino a su **propio**
 //!    directorio (`<state>/agy/lib/liblanguage_server.so.original`) y
-// !    write down your sha256.  From there, the original **has the
-// !    daemon** (outside the scope of the app).
-// ! 2. **make the fake**: the bytes of the **original** with the URL
-// !    replaced (same length ⇒ same layout) ⇒
+//!    anota su sha256.  A partir de ahí, el original **lo tiene el
+//!    daemon** (fuera del alcance de la app).
+//! 2. **fabrica el falso**: los bytes del **original** con la URL
+//!    sustituida (misma longitud ⇒ mismo layout) ⇒
 //!    `liblanguage_server.so.fake`.  El falso es un artefacto aparte:
-// !    can be inspected, pushed and compared.
-// ! 3. **installs the fake ON THE SITE**: it is **written over** the file
-// !    of the app **without deleting it first** ⇒ the **inode**, the
-// !    SELinux tag, owner and permissions (if deleted and
-// !    recreated, the SELinux context would be lost and the app would not be able to
-// !    load it).
-// ! 4. **restore** when prompted, checking the sha256 of the
-// !    original.
+//!    se puede inspeccionar, empujar y comparar.
+//! 3. **instala el falso EN EL SITIO**: se **escribe encima** del fichero
+//!    de la app **sin borrarlo primero** ⇒ se conservan el **inode**, la
+//!    etiqueta SELinux, el dueño y los permisos (si se borrara y se
+//!    recreara, el contexto SELinux se perdería y la app no podría
+//!    cargarlo).
+//! 4. **restaura** cuando se le pida, comprobando el sha256 del
+//!    original.
 //!
-// ! DIFFERENCE WITH "ON SITE"
+//! DIFERENCIA CON EL "EN EL SITIO"
 //! -------------------------------
 //! | | en el sitio (`aplicar_endpoint`) | **falso** (este módulo) |
 //! |---|---|---|
-// ! | Pristine copy | inside the app dir | **in the daemon dir** |
-// ! | Who owns it | the app | **the daemon** |
+//! | Copia prístina | dentro del dir de la app | **en el dir del daemon** |
+//! | Quién la posee | la app | **el daemon** |
 //! | Artefacto "falso" separado | no | **sí** (`*.so.fake`) |
 //! | Restaurar | copia el `.bak` | copia el **original** y verifica el sha256 |
 //!
-// ! **NOT VERIFIED on device** (S21 Ultra is down from the
-// ! 2026-11-23): The patch itself was already measured by
+//! **NO VERIFICADO en dispositivo** (el S21 Ultra está caído desde el
+//! 2026-11-23): el parche en sí ya estaba medido por
 //! `antigravity_endpoint`; lo nuevo (la propiedad del original, el falso
-// ! as artifact and installation on site) could not be tested in
+//! como artefacto y la instalación en el sitio) no se ha podido probar en
 //! el móvil.  Los comandos exactos están en `docs/MITM-SQLITE-Y-PROXY.md`.
 
 use serde_json::{json, Value};
@@ -58,22 +58,22 @@ pub fn ruta_ls() -> PathBuf {
     crate::antigravity_endpoint::ruta_ls()
 }
 
-// / Daemon directory where the original and the fake live.
+/// Directorio del daemon donde vive el original y el falso.
 pub fn dir_daemon() -> PathBuf {
     PathBuf::from(crate::cockpit_server::state_dir()).join("agy/lib")
 }
 
-// / The **pristine original**, held by the daemon.
+/// El **original prístino**, en poder del daemon.
 pub fn ruta_original() -> PathBuf {
     dir_daemon().join("liblanguage_server.so.original")
 }
 
-// / The **fake** (with the URL replaced): separate and inspectable artifact.
+/// El **falso** (con la URL sustituida): artefacto aparte e inspeccionable.
 pub fn ruta_falsa() -> PathBuf {
     dir_daemon().join("liblanguage_server.so.fake")
 }
 
-// /State of "false" (JSON, 0600).
+/// Estado del "falso" (JSON, 0600).
 pub fn ruta_estado() -> PathBuf {
     dir_daemon().join("estado.json")
 }
@@ -82,11 +82,11 @@ fn sha256_hex(datos: &[u8]) -> String {
     crate::self_update::sha256_hex(datos)
 }
 
-// / Build the **fake**: the bytes of the original with the Cloud Code URL
-// / replaced by that of the gateway.
+/// Construye el **falso**: los bytes del original con la URL de Cloud Code
+/// sustituida por la del gateway.
 ///
-// / The substitution is **of the SAME length** ⇒ the ELF retains its
-// / layout (does not change the size or offsets).
+/// La sustitución es **de la MISMA longitud** ⇒ el ELF conserva su
+/// layout (no cambia ni el tamaño ni los offsets).
 ///
 /// Devuelve `(bytes, numero_de_cambios)`.
 pub fn construir_falso(datos: &[u8], url_destino: &str) -> Result<(Vec<u8>, usize), String> {
@@ -114,7 +114,7 @@ pub fn construir_falso(datos: &[u8], url_destino: &str) -> Result<(Vec<u8>, usiz
     Ok((out, cambios))
 }
 
-// / Plan (does not write anything).
+/// Plan (no escribe nada).
 pub fn plan(puerto: u16) -> Value {
     let ruta = ruta_ls();
     let datos = match std::fs::read(&ruta) {
@@ -148,14 +148,14 @@ pub fn plan(puerto: u16) -> Value {
     })
 }
 
-// / Activate the fake: the daemon has the original and the app loads the fake.
+/// Activa el falso: el daemon posee el original y la app carga el falso.
 ///
-// / Steps:
-// / 1. The daemon **copies the original** to its directory (if it did not have one).
-// / 2. Make the **fake** from the original (not from the current file,
-// / which might already be patched).
-// / 3. **Writes it on top** of the app file (same inode).
-// / 4. Update the sha256 of the runtime manifest.
+/// Pasos:
+/// 1. El daemon **copia el original** a su directorio (si no lo tenía).
+/// 2. Fabrica el **falso** desde el original (no desde el fichero actual,
+///    que podría estar ya parcheado).
+/// 3. Lo **escribe encima** del fichero de la app (mismo inode).
+/// 4. Actualiza el sha256 del manifiesto del runtime.
 pub fn activar(puerto: u16, confirmar: bool) -> Result<Value, String> {
     if !confirmar {
         return Err("confirm_required".to_string());
@@ -166,7 +166,7 @@ pub fn activar(puerto: u16, confirmar: bool) -> Result<Value, String> {
     std::fs::create_dir_all(dir_daemon())
         .map_err(|e| format!("create {}: {e}", dir_daemon().display()))?;
 
-    // 1) The daemon owns the original.
+    // 1) El daemon posee el original.
     let original = ruta_original();
     let (sha_original, original_nuevo) = if original.exists() {
         let d =
@@ -178,7 +178,7 @@ pub fn activar(puerto: u16, confirmar: bool) -> Result<Value, String> {
         (sha256_hex(&datos), true)
     };
 
-    // 2) The false, ALWAYS from the original (source of truth).
+    // 2) El falso, SIEMPRE desde el original (fuente de verdad).
     let bytes_original =
         std::fs::read(&original).map_err(|e| format!("read {}: {e}", original.display()))?;
     let url = crate::antigravity_endpoint::url_destino(puerto);
@@ -200,17 +200,17 @@ pub fn activar(puerto: u16, confirmar: bool) -> Result<Value, String> {
     std::fs::write(&ruta_falsa(), &falso)
         .map_err(|e| format!("write {}: {e}", ruta_falsa().display()))?;
 
-    // 3) Installation ON SITE (same inode: tag is preserved
-    // SELinux, owner and permissions; delete+recreate would lose them).
+    // 3) Instalación EN EL SITIO (mismo inode: se conservan etiqueta
+    //    SELinux, dueño y permisos; borrar+recrear los perdería).
     //
     // MEASURED (2026-11-23): `std::fs::write` conserva el dueño ✔, pero el
-    // BACKUP (if it did not exist) is created by root ⇒ within the app runtime
-    // The app cannot delete it when unpacking and IT DOES NOT START.  It is returned
+    // RESPALDO (si no existía) lo crea root ⇒ dentro del runtime de la app
+    // la app no lo puede borrar al desempaquetar y NO ARRANCA.  Se devuelve
     // al dueño de la app.
     std::fs::write(&ruta, &falso).map_err(|e| format!("install {}: {e}", ruta.display()))?;
     crate::antigravity_clone::devolver_al_dueno_de_la_app(&ruta);
 
-    // 4) The runtime manifest carries the sha256 of the file.
+    // 4) El manifiesto del runtime lleva el sha256 del fichero.
     let manifiesto = crate::antigravity_endpoint::actualizar_manifesto_publico(&sha_falsa);
 
     let estado = json!({
@@ -226,10 +226,10 @@ pub fn activar(puerto: u16, confirmar: bool) -> Result<Value, String> {
         "original_nuevo": original_nuevo,
         "cambios": cambios,
         "manifiesto_actualizado": manifiesto,
-        // Metadata of the installed file: allows checking in a cycle
-        // automatic if the app has restored the original WITHOUT rereading the
-        // 181 MB (measured: hashing the .so 3 times takes several seconds and
-        // The phone comes with 4 GB of RAM).
+        // Metadatos del fichero instalado: permiten comprobar en un ciclo
+        // automatico si la app ha restaurado el original SIN releer los
+        // 181 MB (medido: hashear 3 veces el .so cuesta varios segundos y
+        // el movil va con 4 GB de RAM).
         "app_bytes": std::fs::metadata(&ruta).map(|m| m.len()).unwrap_or(0),
         "app_mtime": mtime(&ruta),
     });
@@ -248,7 +248,7 @@ pub fn activar(puerto: u16, confirmar: bool) -> Result<Value, String> {
     }))
 }
 
-// / Restore the original (byte by byte, verified by sha256).
+/// Restaura el original (byte a byte, verificado por sha256).
 pub fn desactivar(confirmar: bool) -> Result<Value, String> {
     if !confirmar {
         return Err("confirm_required".to_string());
@@ -281,7 +281,7 @@ pub fn desactivar(confirmar: bool) -> Result<Value, String> {
     }))
 }
 
-// / mtime of the file in Unix seconds (0 if it does not exist).
+/// mtime del fichero en segundos Unix (0 si no existe).
 pub fn mtime(ruta: &std::path::Path) -> u64 {
     std::fs::metadata(ruta)
         .ok()
@@ -293,9 +293,9 @@ pub fn mtime(ruta: &std::path::Path) -> u64 {
 
 /// **Comprobación BARATA**: ¿sigue instalado nuestro `.so` falso?
 ///
-// / Does not read the file: compares (size, mtime) with what was saved at the time
+/// No lee el fichero: compara (tamaño, mtime) con lo que se guardó al
 /// instalar.  Si la app restaura su `.so` original, el mtime cambia ⇒
-// / we have to re-instrument.  If it didn't change, it's ours.
+/// hay que re-instrumentar.  Si no cambió, es el nuestro.
 pub fn instalado_cheap() -> bool {
     let ruta = ruta_ls();
     if !ruta.exists() {
@@ -313,13 +313,13 @@ pub fn instalado_cheap() -> bool {
         .and_then(|v| v.as_u64())
         .unwrap_or(0);
     if gb == 0 || gm == 0 {
-        // No saved metadata: you can't know without hashing.
+        // Sin metadatos guardados: no se puede saber sin hashear.
         return false;
     }
-    // MEASURED (2026-11-23): the file can be intact and still be
-    // OBSOLETE: If you change the destination URL (e.g. agent prefix with
-    // its secret), the fake one installed has the old URL ⇒ you have to
-    // re-patch the 181 MB.  The comparison is of a (cheap) chain.
+    // MEASURED (2026-11-23): el fichero puede estar intacto y aun así estar
+    // OBSOLETO: si cambia la URL destino (p.ej. el prefijo del agente con
+    // su secreto), el falso instalado lleva la URL vieja ⇒ hay que
+    // re-patchear los 181 MB.  La comparación es de una cadena (barata).
     let url_actual =
         crate::antigravity_endpoint::url_destino(crate::antigravity_endpoint::PUERTO_GATEWAY);
     let url_guardada = guardado
@@ -332,17 +332,17 @@ pub fn instalado_cheap() -> bool {
     bytes == gb && mt == gm
 }
 
-// / Status: what is installed, who has the original and its sha256.
+/// Estado: qué hay instalado, quién tiene el original y sus sha256.
 ///
 /// MEASURED (2026-11-23): hashear las tres copias del `.so` (181 MB cada una)
-// / costs several seconds and RAM syringe on a 4 GB mobile.  Now the sha256
+/// cuesta varios segundos y jeringa RAM en un móvil de 4 GB.  Ahora el sha256
 /// del `.so` de la app **sólo** se calcula cuando los metadatos indican que
-// / something has changed; In the normal case the file is not read.
+/// algo ha cambiado; en el caso normal no se lee el fichero.
 pub fn estado() -> Value {
     let ruta = ruta_ls();
     let mut guardado = leer_estado().unwrap_or(Value::Null);
     let barato_ok = instalado_cheap();
-    // In the normal case (metadata intact) the .so is NOT read.
+    // En el caso normal (metadatos intactos) NO se lee el .so.
     let (sha_app, instalado) = if barato_ok {
         (
             guardado
@@ -390,14 +390,14 @@ pub fn estado() -> Value {
     } else {
         sha_falsa
     };
-    // MEASURED (2026-11-23): Endpoint patch reinstalls the endpoint binary
-    // app atomically (new file) ⇒ change its mtime ⇒ the
-    // cheap check (bytes + mtime) failed and UI painted
-    // ".so not applied" although the sha256 of the app binary was IDENTICAL
-    // to that of the fake (measured: a25b406f… in both).  When the hash shows
-    // that the fake one is installed, the saved metadata is refreshed
-    // to make the cheap check valid again (self-repair
-    // of the state, without touching the app binary).
+    // MEASURED (2026-11-23): el parche del endpoint reinstala el binario de la
+    // app de forma atómica (fichero nuevo) ⇒ cambia su mtime ⇒ la
+    // comprobación barata (bytes + mtime) fallaba y la UI pintaba
+    // «.so sin aplicar» aunque el sha256 del binario de la app era IDÉNTICO
+    // al del falso (medido: a25b406f… en ambos).  Cuando el hash demuestra
+    // que el falso está instalado, se refrescan los metadatos guardados
+    // para que la comprobación barata vuelva a ser válida (autorreparación
+    // del estado, sin tocar el binario de la app).
     if instalado && !barato_ok {
         let bytes_actual = std::fs::metadata(&ruta).map(|m| m.len()).unwrap_or(0);
         let mt_actual = mtime(&ruta);
@@ -433,7 +433,7 @@ pub fn estado() -> Value {
     })
 }
 
-// / Save state (0600).
+/// Guarda el estado (0600).
 fn escribir_estado(v: &Value) -> Result<(), String> {
     let p = ruta_estado();
     if let Some(dir) = p.parent() {
@@ -445,7 +445,7 @@ fn escribir_estado(v: &Value) -> Result<(), String> {
     Ok(())
 }
 
-// / Read the status.
+/// Lee el estado.
 pub fn leer_estado() -> Option<Value> {
     let txt = std::fs::read_to_string(ruta_estado()).ok()?;
     serde_json::from_str(&txt).ok()
@@ -529,11 +529,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     Some(json!({ "tool": "antigravity_fake_so", "accion": accion, "resultado": v }))
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn el_falso_sustituye_la_url_y_conserva_la_longitud() {
         let original = crate::antigravity_endpoint::CLOUCODE_URL.as_bytes();
         let datos = [b"AAA".as_slice(), original, b"BBB"].concat();
@@ -545,7 +545,7 @@ mod tests {
         assert!(falso.windows(url.len()).any(|w| w == url.as_bytes()));
     }
 
-    # [test]
+    #[test]
     fn una_url_de_otra_longitud_se_rechaza() {
         let datos = crate::antigravity_endpoint::CLOUCODE_URL
             .as_bytes()
@@ -559,7 +559,7 @@ mod tests {
         assert!(e.contains("url_destino_invalida"));
     }
 
-    # [test]
+    #[test]
     fn sin_la_url_no_hay_cambios() {
         let datos = b"nothing to see here".to_vec();
         let url = crate::antigravity_endpoint::url_destino(9090);
@@ -568,9 +568,9 @@ mod tests {
         assert_eq!(falso, datos);
     }
 
-    # [test]
+    #[test]
     fn el_plan_no_escribe_nada() {
-        // Without the cell phone there is no .so: the plan says so, but it does NOT fail.
+        // Sin el movil no hay .so: el plan lo dice, pero NO falla.
         let v = plan(9090);
         assert!(v.get("ok").is_some());
     }

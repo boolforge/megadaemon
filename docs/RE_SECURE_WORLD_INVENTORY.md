@@ -1,4 +1,4 @@
-# P2-bis — S21 Ultra Secure World Inventory (routes + hashes, **no** key material)
+# P2-bis — Inventario del mundo seguro del S21 Ultra (rutas + hashes, **sin** material de claves)
 
 **Condición del principal cumplida**: aquí sólo hay **rutas, tamaños y hashes**. El
 **contenido** de las particiones y de los ficheros de clave **no se ha copiado, extraído
@@ -11,7 +11,7 @@ Drive, ni en el repo.
 - Método: `root_exec` → script Python on-device → sha256 en streaming → **sólo el
   resultado (rutas/tamaños/hashes)** sale del móvil
 
-# #1. The 7 Secure World Partitions (real sha256)
+## 1. Las 7 particiones del mundo seguro (sha256 real)
 
 | Partición | Dispositivo real | Bytes | sha256 |
 |---|---|---|---|
@@ -40,7 +40,7 @@ pero es la más grande y la menos crítica para el arranque.
 | `/taas/` | `taas` (8 B) · `taaslog` (9.152 B) — Samsung TA |
 | `/` | `wv.keys` (168 B) — Widevine · `nv_data.bin` (1 MiB) + `.md5` — NV de radio · `factory.prop` (96 B) · `telephony.prop` (63 B) · `mps_code.dat` (3 B) · `nv.log` (9.234 B) · `.nv_state` · `.nv_data.bak` · `wifi/.mac.info` (17 B) · `bluetooth/bt_addr` (17 B) |
 
-# ## What this says about the Samsung TEE
+### Lo que esto dice de la TEE de Samsung
 
 1. **El material de claves por dispositivo está en dos sitios distintos**, y no es el
    mismo mecanismo:
@@ -60,7 +60,7 @@ pero es la más grande y la menos crítica para el arranque.
 3. `spu` (50 MiB) es probablemente el almacén de la SPU (Sensor Processing Unit) y
    `prism` (256 MiB) contenido de usuario/varios ⇒ **pendiente de identificar** (P4/P6).
 
-# # 3. What has NOT been done (on purpose)
+## 3. Qué NO se ha hecho (a propósito)
 
 - No se ha copiado ni un byte de estas particiones al sandbox, a Drive ni al repo.
 - No se ha abierto ningún `.private` ni ningún `data_chunk`.

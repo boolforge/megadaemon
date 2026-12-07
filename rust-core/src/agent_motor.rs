@@ -1,69 +1,69 @@
-// ! The agent's local engine: its REAL state and its HONEST degradation.
+//! El motor local del agente: su estado REAL y su degradación HONESTA.
 //!
-// ! WHAT IS THIS MODULE
+//! QUÉ ES ESTE MÓDULO
 //! ------------------
-// ! The MegaDaemon agent has a local engine (SEERE v11 on
-// ! llama-server) and a cascade of cloud providers.  Before this
-// ! module, the system had **no** source of truth about whether the
-// ! local engine was alive: everyone asked it in their own way and each
-// ! answer lied by omission.
+//! El agente de MegaDaemon tiene un motor local (SEERE v11 sobre
+//! llama-server) y una cascada de proveedores de nube.  Antes de este
+//! módulo, el sistema no tenía **ninguna** fuente de verdad sobre si el
+//! motor local estaba vivo: cada quien lo preguntaba a su manera y cada
+//! respuesta mentía por omisión.
 //!
-// ! MEASURED (2026-12-03, mobile, the "agent system breaks down for everyone
-// ! sides"): the local engine was DOWN (no one was lifting it: the supervisor
-// ! shell did, the Rust supervisor didn't) and still:
+//! MEASURED (2026-12-03, móvil, el "sistema agéntico hace aguas por todos
+//! lados"): el motor local estaba CAÍDO (nadie lo levantaba: el supervisor
+//! de shell lo hacía, el supervisor de Rust no) y aun así:
 //!
-// ! * the chat returned the text ERR_LLM_UNREACHABLE **as if it were the
-// !   model response** (the "answer" field), with the trace
+//! * el chat devolvía el texto ERR_LLM_UNREACHABLE **como si fuera la
+//!   respuesta del modelo** (el campo "answer"), con la traza
 //!   "local-seere => OK (offline)" al lado => el jefe veía "OK" y un error;
 //! * el planificador "agent_core::llm_plan" leía ese error como si fuera un
-// !   LLM plan and discarded it by chance (not by design);
+//!   plan del LLM y lo descartaba por casualidad (no por diseño);
 //! * "agent_core::status()" declaraba primary=local-seere **sin comprobar
-// !   that existed**, so the UI promised an engine that wasn't there.
+//!   que existiera**, así que la UI prometía un motor que no estaba.
 //!
-// ! WHAT THIS MODULE DOES
+//! QUÉ HACE ESTE MÓDULO
 //! --------------------
-// ! 1. "state" answers ONE question: is there a local engine?  and says why
-// !    no, with the address and the reason.
-// ! 2. "degradation" tells whether a result from the local engine is a response
-// !    real or a failure disguised as an answer.
-// ! 3. "public_status" publishes it for the API and the Web UI, with the same
-// !    format on both sites.
+//! 1. "estado" responde UNA pregunta: ¿hay motor local?  Y dice por qué
+//!    no, con la dirección y el motivo.
+//! 2. "degradacion" dice si un resultado del motor local es una respuesta
+//!    real o un fallo disfrazado de respuesta.
+//! 3. "estado_publico" lo publica para la API y la Web UI, con el mismo
+//!    formato en los dos sitios.
 //!
-// ! THE RULE
+//! LA REGLA
 //! --------
-// ! A downed engine is a **state**, not a response.  If the local engine does not
-// ! answers, the agent says it and the planner uses the heuristic; never
-// ! the error is returned as if the model had spoken.
+//! Un motor caído es un **estado**, no una respuesta.  Si el motor local no
+//! contesta, el agente lo dice y el planificador usa la heurística; nunca
+//! se devuelve el error como si el modelo hubiera hablado.
 
 use serde_json::{json, Value};
 use std::net::{SocketAddr, TcpStream};
 use std::time::Duration;
 
-// / How long to wait for the local engine to check it (ms).
+/// Cuánto se espera al motor local al comprobarlo (ms).
 ///
-// / MEASURED (2026-12-03): 250 ms is enough on localhost and does not freeze the
-// /UI (polling is done in the status path, not in the chat).
+/// MEDIDO (2026-12-03): 250 ms es suficiente en localhost y no congela la
+/// UI (el sondeo se hace en la ruta de estado, no en el chat).
 ///
-// / MEASURED (2026-12-04): the timeout of the probe was a constant; now
-// / the knob decides and the factory default is the measured one.
+/// MEASURED (2026-12-04): the timeout of the probe was a constant; now
+/// the knob decides and the factory default is the measured one.
 fn timeout_sondeo_ms() -> u64 {
     crate::effective_config::u64_de("agente.sondeo_motor_ms", 250)
 }
 
-// / The prefix with which the local engine indicates that it could NOT speak.
+/// El prefijo con el que el motor local señala que NO pudo hablar.
 pub const PREFIJO_ERR: &str = "ERR_LLM_UNREACHABLE";
 
-// / The actual state of the agent's local engine.
+/// El estado real del motor local del agente.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Estado {
-    // / The engine answers.
+    /// El motor contesta.
     Vivo,
-    // / The engine does not respond (or there is no binary/model).
+    /// El motor no contesta (o no hay binario/modelo).
     Caido,
 }
 
 impl Estado {
-    // / Stable name (reports, logs, JSON).
+    /// Nombre estable (informes, logs, JSON).
     pub fn as_str(&self) -> &'static str {
         match self {
             Estado::Vivo => "vivo",
@@ -72,12 +72,12 @@ impl Estado {
     }
 }
 
-// / Local engine address (host, port and path).
+/// Dirección del motor local (host, puerto y ruta).
 fn endpoint() -> crate::seere_v11::LlmEndpoint {
     crate::seere_v11::llm_endpoint()
 }
 
-// / Is the local engine answering right now?
+/// ¿Contesta el motor local ahora mismo?
 pub fn vivo() -> bool {
     let ep = endpoint();
     let addr = format!("{}:{}", ep.host, ep.port);
@@ -87,10 +87,10 @@ pub fn vivo() -> bool {
     }
 }
 
-// / The status of the local engine with the reason for its status.
+/// El estado del motor local con el motivo de su estado.
 ///
-// / The reason is NOT an invention: it comes from the real verification (could not
-// /open a TCP socket against the configured address).
+/// El motivo NO es un invento: sale de la comprobación real (no se pudo
+/// abrir un socket TCP contra la dirección configurada).
 pub fn estado() -> (Estado, String) {
     let ep = endpoint();
     let addr = format!("{}:{}", ep.host, ep.port);
@@ -109,11 +109,11 @@ pub fn estado() -> (Estado, String) {
     }
 }
 
-// / Is this output from the local engine a RESPONSE or a FAIL?
+/// ¿Este resultado del motor local es una RESPUESTA o un FALLO?
 ///
-// /MEASURED (2026-12-03): Engine returns ERR_LLM_UNREACHABLE as text
-// /the response when you can't call the model.  Without this function, that
-// /text was delivered to the boss as if the model had said it.
+/// MEDIDO (2026-12-03): el motor devuelve ERR_LLM_UNREACHABLE como texto de
+/// la respuesta cuando no puede llamar al modelo.  Sin esta función, ese
+/// texto se entregaba al jefe como si el modelo lo hubiera dicho.
 pub fn degradacion(resultado: &Value) -> Option<String> {
     let answer = resultado
         .get("answer")
@@ -122,7 +122,7 @@ pub fn degradacion(resultado: &Value) -> Option<String> {
     if answer.trim_start().starts_with(PREFIJO_ERR) {
         return Some(answer.trim().to_string());
     }
-    // The motor can mark the fault in its own field.
+    // El motor puede marcar el fallo en su propio campo.
     if let Some(m) = resultado.get("degradado").and_then(|v| v.as_str()) {
         if !m.trim().is_empty() {
             return Some(m.trim().to_string());
@@ -131,7 +131,7 @@ pub fn degradacion(resultado: &Value) -> Option<String> {
     None
 }
 
-// / The status of the local engine **published** (API and Web UI, same format).
+/// El estado del motor local **publicado** (API y Web UI, el mismo formato).
 pub fn estado_publico() -> Value {
     let (estado, motivo) = estado();
     let ep = endpoint();
@@ -149,12 +149,12 @@ pub fn estado_publico() -> Value {
     })
 }
 
-// / The plan that the agent uses when there is no local engine.
+/// El plan que el agente usa cuando no hay motor local.
 ///
 /// MEDIDO (2026-12-03): con el motor caído, "agent_core::plan" acababa en
-// / the heuristic **by chance** (the error text did not have any
-// / line kind|payload).  Now the decision is explicit and the reason travels
-// / with the plan, so the UI can say it.
+/// la heurística **por casualidad** (el texto de error no tenía ninguna
+/// línea kind|payload).  Ahora la decisión es explícita y el motivo viaja
+/// con el plan, para que la UI pueda decirlo.
 pub fn plan_sin_motor(goal: &str) -> Value {
     json!({
         "ok": true,
@@ -167,37 +167,37 @@ pub fn plan_sin_motor(goal: &str) -> Value {
     })
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn el_prefijo_de_error_es_el_que_usa_el_motor() {
-        // MEASURED (2026-12-03): This is EXACTLY the text that the engine
-        // returned when it cannot call the model (seere_v11.rs).
+        // MEDIDO (2026-12-03): este es EXACTAMENTE el texto que el motor
+        // devuelve cuando no puede llamar al modelo (seere_v11.rs).
         assert!(PREFIJO_ERR.starts_with("ERR_LLM"));
     }
 
-    # [test]
+    #[test]
     fn una_respuesta_real_no_es_una_degradacion() {
         let r = json!({ "answer": "the answer is 42", "grounded": true });
         assert!(degradacion(&r).is_none());
     }
 
-    # [test]
+    #[test]
     fn el_error_del_motor_se_reconoce_como_degradacion() {
         let r = json!({ "answer": "ERR_LLM_UNREACHABLE: LLM_UNREACHABLE:127.0.0.1:8081: Connection refused" });
         let d = degradacion(&r).expect("it must be a degradation");
         assert!(d.starts_with(PREFIJO_ERR));
     }
 
-    # [test]
+    #[test]
     fn un_campo_degradado_explicito_tambien_cuenta() {
         let r = json!({ "answer": "anything", "degradado": "the engine is down" });
         assert_eq!(degradacion(&r).as_deref(), Some("the engine is down"));
     }
 
-    # [test]
+    #[test]
     fn el_estado_publico_siempre_dice_la_direccion() {
         let s = estado_publico();
         let d = s["direccion"].as_str().unwrap_or("");
@@ -209,7 +209,7 @@ mod tests {
         assert!(s["nota"].as_str().is_some());
     }
 
-    # [test]
+    #[test]
     fn el_plan_sin_motor_explica_por_que() {
         let p = plan_sin_motor("inventaria las apks");
         assert_eq!(p["plan_source"], json!("heuristica"));
@@ -221,7 +221,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn el_estado_texto_es_estable() {
         assert_eq!(Estado::Vivo.as_str(), "vivo");
         assert_eq!(Estado::Caido.as_str(), "caido");

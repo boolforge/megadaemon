@@ -522,7 +522,7 @@ Now, let's run a single cargo check with --offline. But first, let me fix the ob
 
 Let me review the whole picture and plan the work:
 
-# ## Plan
+### Plan
 
 1. **Fix compile issues**:
    - `rust-core/src/bin/megadaemon-titanium.rs`: use `backup_catalog` instead of `backup_inventory`.
@@ -758,7 +758,7 @@ Hmm, but for the Swift folder, 64,143 files / 1000 per page = 65 pages; max_pagi
 
 Now let's write the code. Let me start fixing.
 
-# ## Fix 1: bin/megadaemon-titanium.rs → use backup_catalog
+### Fix 1: bin/megadaemon-titanium.rs → use backup_catalog
 
 ### Fix 2: migration_plan::consultar_ia → use llm_gateway::chat_completions
 

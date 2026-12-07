@@ -1,24 +1,24 @@
-// ! MegaDaemon v13.4 — Bookmarks, saved sessions and passkeys.
+//! MegaDaemon v13.4 — Marcadores, sesiones guardadas y passkeys.
 //!
-// ! The user has tens of thousands of bookmarks and no system that
-// ! distributed between browsers and systems.  This module **extracts** what is there
-// ! and **exports it in standard formats** that any browser, manager or
-// ! system can import:
+//! El usuario tiene decenas de miles de marcadores y ningún sistema que los
+//! reparta entre navegadores y sistemas.  Este módulo **extrae** lo que hay
+//! y lo **exporta en formatos estándar** que cualquier navegador, gestor o
+//! sistema puede importar:
 //!
 //! * **Chrome/Chromium**: `Bookmarks` (JSON) → árbol completo.
 //! * **Firefox**: `places.sqlite` (SQLite nativo con rusqlite) → marcadores e
-// !   visit history.
-// ! * **Edge/Chromium**: same format as Chrome.
-// ! * **Netscape HTML** export (format imported by Chrome, Firefox,
-// !   Edge, Safari, Opera, Brave, Vivaldi, etc.): is the common denominator that
-// !   allows you to "sync and distribute" to any system.
-// ! * Passkeys/credentials: are **localized** (not exported in clear) and
-// !   listed with their origin; the cryptographic material of the Android Keystore does not
-// !   It is not exportable even with root, and that is clearly stated in the report.
+//!   historial de visitas.
+//! * **Edge/Chromium**: mismo formato que Chrome.
+//! * Exportación **HTML de Netscape** (formato que importan Chrome, Firefox,
+//!   Edge, Safari, Opera, Brave, Vivaldi, etc.): es el denominador común que
+//!   permite "sincronizar y distribuir" a cualquier sistema.
+//! * Passkeys/credenciales: se **localizan** (no se exportan en claro) y se
+//!   listan con su origen; el material criptográfico del Android Keystore no
+//!   es exportable ni con root, y eso se dice con claridad en el informe.
 
 use serde_json::{json, Value};
 
-// / Structure of a marker.
+/// Estructura de un marcador.
 #[derive(Clone, Debug)]
 pub struct Bookmark {
     pub title: String,
@@ -28,7 +28,7 @@ pub struct Bookmark {
     pub source: String,
 }
 
-// / The browsers/stores that are inspected.
+/// Los navegadores/almacenes que se inspeccionan.
 const PROFILES: &[(&str, &str)] = &[
     ("chrome", "/data/data/com.android.chrome/app_chrome/Default"),
     ("edge", "/data/data/com.microsoft.emmx/app_chrome/Default"),
@@ -41,7 +41,7 @@ const PROFILES: &[(&str, &str)] = &[
     ("firefox", "/data/data/org.mozilla.firefox/files"),
 ];
 
-// / Read a text file from the device.
+/// Lee un fichero de texto del dispositivo.
 fn read_text(path: &str, max: usize) -> Option<String> {
     let r = crate::android::root_exec(
         &format!("cat {} 2>/dev/null", crate::android::sh_quote(path)),
@@ -55,7 +55,7 @@ fn read_text(path: &str, max: usize) -> Option<String> {
     }
 }
 
-// / Reads a binary file from the device in base64.
+/// Lee un fichero binario del dispositivo en base64.
 fn read_binary_b64(path: &str, max: usize) -> Option<String> {
     let r = crate::android::root_exec(
         &format!("base64 -w 0 {} 2>/dev/null", crate::android::sh_quote(path)),
@@ -121,10 +121,10 @@ pub fn parse_chromium_bookmarks(json_text: &str, source: &str) -> Vec<Bookmark> 
     }
     if let Some(roots) = v.get("roots").and_then(|r| r.as_object()) {
         for (_k, node) in roots {
-            // The root ("Bookmarks bar", "Other bookmarks", "Mobile")
-            // is PART of the marker route: without it, two markers
-            // with the same folder name in different roots ("Bar
-            // bookmarks/Folder" and "Other bookmarks/Folder") came out
+            // La raiz ("Barra de marcadores", "Otros marcadores", "Movil")
+            // es PARTE de la ruta del marcador: sin ella, dos marcadores
+            // con el mismo nombre de carpeta en raices distintas ("Barra de
+            // marcadores/Carpeta" y "Otros marcadores/Carpeta") salian
             // ambos con folder="Carpeta" => el inventario de la tool
             // (que expone `folder`) era ambiguo.  El test lo detectaba.
             let root_name = node
@@ -138,7 +138,7 @@ pub fn parse_chromium_bookmarks(json_text: &str, source: &str) -> Vec<Bookmark> 
     out
 }
 
-// / Extracts bookmarks from an installed Chromium profile.
+/// Extrae los marcadores de un perfil Chromium instalado.
 pub fn chromium_bookmarks(profile_key: &str) -> Value {
     let Some((_, base)) = PROFILES.iter().find(|(k, _)| *k == profile_key) else {
         return json!({ "ok": false, "error": "unknown_profile" });
@@ -165,7 +165,7 @@ pub fn chromium_bookmarks(profile_key: &str) -> Value {
 
 /// Extrae marcadores de Firefox (`places.sqlite`) con SQLite nativo.
 pub fn firefox_bookmarks(limit: usize) -> Value {
-    // Firefox saves the profile to a random directory.
+    // Firefox guarda el perfil en un directorio aleatorio.
     let find = crate::android::root_exec(
         "find /data/data/org.mozilla.firefox/files -name places.sqlite 2>/dev/null | head -3",
         60_000,
@@ -183,7 +183,7 @@ pub fn firefox_bookmarks(limit: usize) -> Value {
     let mut out = vec![];
     let mut errors = vec![];
     for p in paths.iter().take(2) {
-        // Copies before opening: Firefox writes daily.
+        // Se copia antes de abrir: Firefox escribe a diario.
         let tmp = format!(
             "/data/local/tmp/megadaemon/places_{}.sqlite",
             std::process::id()
@@ -247,7 +247,7 @@ pub fn firefox_bookmarks(limit: usize) -> Value {
     })
 }
 
-// / Export to Netscape HTML (importable by any browser).
+/// Exporta a HTML de Netscape (importable por cualquier navegador).
 pub fn export_netscape_html(bookmarks: &[Bookmark]) -> String {
     let mut s = String::from(
         "<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<META HTTP-EQUIV=\"Content-Type\" CONTENT=\"text/html; charset=UTF-8\">\n<TITLE>Bookmarks</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n",
@@ -270,7 +270,7 @@ pub fn export_netscape_html(bookmarks: &[Bookmark]) -> String {
     s
 }
 
-// / Full inventory: all browsers on the device.
+/// Inventario completo: todos los navegadores del dispositivo.
 pub fn inventory() -> Value {
     let mut browsers = vec![];
     let mut total = 0usize;
@@ -312,7 +312,7 @@ pub fn inventory() -> Value {
     })
 }
 
-// / Exports all bookmarks to an HTML file on the device.
+/// Exporta todos los marcadores a un fichero HTML en el dispositivo.
 pub fn export_all(dest_path: &str) -> Value {
     if !dest_path.starts_with('/') || dest_path.contains("..") {
         return json!({ "ok": false, "error": "bad_path" });
@@ -366,16 +366,16 @@ pub fn export_all(dest_path: &str) -> Value {
     })
 }
 
-// / Passkeys / saved credentials: **localization**, not export.
+/// Passkeys / credenciales guardadas: **localización**, no exportación.
 ///
-// / The cryptographic material of the passkeys lives in the Android Keystore
-// / (not exportable) or encrypted with a key derived from the account.  What yes
-// / can be done—and it is useful—is an **inventory**: what passkeys are there, in what
-// / origin, when they were created and for which site (RP ID).
+/// El material criptográfico de los passkeys vive en el Android Keystore
+/// (no exportable) o cifrado con una clave derivada de la cuenta.  Lo que sí
+/// puede hacerse —y es útil— es un **inventario**: qué passkeys hay, en qué
+/// origen, cuándo se crearon y para qué sitio (RP ID).
 pub fn passkey_inventory() -> Value {
     let mut found = vec![];
-    // 1) Google/Play Services Passkeys (Android 14): The actual store is
-    // in the Keystore; the readable metadata is in the Google app.
+    // 1) Passkeys de Google/Play Services (Android 14): el almacén real está
+    //    en el Keystore; el metadato legible está en la app de Google.
     for (svc, base) in [
         ("google", "/data/data/com.google.android.gms"),
         ("chromium", "/data/data/com.android.chrome"),
@@ -404,7 +404,7 @@ pub fn passkey_inventory() -> Value {
             );
         }
     }
-    // 2) Password managers installed (the data is exportable).
+    // 2) Gestores de contraseñas instalados (los datos sí son exportables).
     let pm = crate::android::root_exec(
         "pm list packages 2>/dev/null | grep -iE 'bitwarden|keepass|1password|lastpass|dashlane|enpass|mium' | head -20",
         45_000,
@@ -425,7 +425,7 @@ pub fn passkey_inventory() -> Value {
     })
 }
 
-// / Exports data from an installed password manager (standard formats).
+/// Exporta los datos de un gestor de contraseñas instalado (formatos estándar).
 pub fn password_manager_export(package: &str, dest_path: &str) -> Value {
     if !dest_path.starts_with('/') || dest_path.contains("..") {
         return json!({ "ok": false, "error": "bad_path" });
@@ -464,11 +464,11 @@ pub fn password_manager_export(package: &str, dest_path: &str) -> Value {
     })
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn parsea_el_arbol_de_chromium() {
         let sample = r#"{"roots":{"bookmark_bar":{"type":"folder","name":"Barra de marcadores","children":[
             {"type":"url","name":"Ejemplo","url":"https://example.com","date_added":"13200000000000000"},
@@ -480,7 +480,7 @@ mod tests {
         assert_eq!(marks[1].folder, "Barra de marcadores/Carpeta");
     }
 
-    # [test]
+    #[test]
     fn la_exportacion_es_html_de_netscape_importable() {
         let marks = vec![Bookmark {
             title: "A & B".into(),
@@ -495,20 +495,20 @@ mod tests {
         assert!(html.contains("A &amp; B"));
     }
 
-    # [test]
+    #[test]
     fn una_exportacion_vacia_sigue_siendo_valida() {
         let html = export_netscape_html(&[]);
         assert!(html.contains("</DL>"));
     }
 
-    # [test]
+    #[test]
     fn el_inventario_de_passkeys_es_explicito_sobre_lo_no_exportable() {
         let i = passkey_inventory();
         assert_eq!(i["ok"], json!(true));
         assert!(i["note"].as_str().unwrap().contains("no es exportable"));
     }
 
-    # [test]
+    #[test]
     fn las_rutas_invalidas_se_rechazan() {
         assert_eq!(export_all("relativa.html")["ok"], json!(false));
         assert_eq!(export_all("/tmp/../etc/passwd")["ok"], json!(false));

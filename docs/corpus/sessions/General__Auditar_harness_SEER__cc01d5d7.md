@@ -1378,18 +1378,18 @@ Good enough. Let me now write the deliverables.
 
 Now let me carefully compose `docs/ANTIGRAVITY_BACKLOG.md`. Content:
 
-# Antigravity backlog (recovered from S21 Ultra) — 2026-11-22
+# Backlog de Antigravity (recuperado del S21 Ultra) — 2026-11-22
 
-# #0. Executive Summary
-# #1. How it was read (source, method, limits)
-# #2. The recovered backlog (the 2 tasks) — table with actual status
-# #3. The preserved work (brain/, conversations/, state)
-# #4. The lost job
-# # 5. Diagnosis of the cut (with evidence, lines/dates)
-# #6. What is NOT verified
-# #7. Measured task design defects (overlap, PATH, truncated output, no supervisor)
-# #8. Startup plan (runner + supervisor) — applied in this branch
-# #9. How the swarm reads it
+## 0. Resumen ejecutivo
+## 1. Cómo se leyó (fuente, método, límites)
+## 2. El backlog recuperado (las 2 tareas) — tabla con estado real
+## 3. El trabajo conservado (brain/, conversations/, state)
+## 4. El trabajo perdido
+## 5. Diagnóstico del corte (con evidencia, líneas/fechas)
+## 6. Lo que NO está verificado
+## 7. Defectos medidos del diseño de la tarea (overlap, PATH, output truncado, sin supervisor)
+## 8. Plan de arranque (runner + supervisor) — aplicado en esta rama
+## 9. Cómo lo lee el swarm
 
 Let me get the exact numbers right:
 
@@ -2455,7 +2455,7 @@ Let me compose carefully.
 
 Key facts recap for the doc:
 
-# ## Sources (measured on 2026-11-22 01:0x–01:1x by root via MCP)
+### Fuentes (medidas el 2026-11-22 01:0x–01:1x por root vía MCP)
 - `/data/user/0/com.agy/files/.gemini/antigravity-app/daemon/tasks.json` — 2091 B, mtime 2026-11-19 12:09
 - `/data/user/0/com.agy/files/.gemini/antigravity-app/daemon/daemon.log` — 58.594 B, 860 líneas, mtime 2026-11-19 10:21
 - `/data/user/0/com.agy/files/.gemini/antigravity-app/daemon/daemon.pid` — 4 B: "6905"
@@ -3072,7 +3072,7 @@ Let me do it carefully.
 
 Trabajo completo. Resumen:
 
-# #SHA
+## SHA
 Rama **`agent/antigravity-backlog`** (sin push a main). **HEAD = `0fd7936`**, 7 commits:
 
 | SHA | bloque |
@@ -3087,7 +3087,7 @@ Rama **`agent/antigravity-backlog`** (sin push a main). **HEAD = `0fd7936`**, 7 
 
 Publicados por el bus en los 4 canales: journal NDJSON ✅, `mesh_board.json` ✅, `docs/COORDINATION.md` ✅, rama en la entrada del agente ✅. `git add` con ruta exacta; los commits contienen **sólo mis ficheros** (verificado con `--stat`).
 
-# # The recovered backlog (real)
+## El backlog recuperado (real)
 `tasks.json` (2091 B) tiene **2 tareas, no 1** — la segunda estaba oculta tras el `last_output` recortado a 1.039 B:
 
 1. **`task_442838` "Snatcher-MegaDaemon-SuperLoop"** — `interval 300 s`, `enabled`, `last_run_status=success`, `last_run_duration=211`, `last_run_ts` 1795080008 (19-Nov 10:20:08), `trigger.last_run` 1795080093 (19-Nov 10:21:33).
@@ -3095,7 +3095,7 @@ Publicados por el bus en los 4 canales: journal NDJSON ✅, `mesh_board.json` �
 
 Estado del motor conservado: **37 ciclos, 14.494 funciones, 923 descompiladas, 36 builds OK / 1 KO**, 6 plataformas todas `verified:false`. Conservado: **26 conversaciones (309 MB)** + **97 artefactos** en `brain/`. Perdido: el ciclo #38, **27 h 25 min** de hueco y la salida de los ciclos.
 
-# # Diagnosis of the cut (with evidence)
+## Diagnóstico del corte (con evidencia)
 - **Murió sin dejar rastro**: la última línea del `daemon.log` es `[2026-11-19 10:21:33] Worker started for task [...]` (el arranque del #38) y **no hay ni una** línea de error/fatal/exception/kill/oom/crash en sus **860** líneas ⇒ no fue una excepción.
 - **No hay crash dump**: `crashes/` sólo tiene 2 ficheros de **0 B** (20-Nov y 21-Nov; el PID 3492 de uno **sigue vivo**) ⇒ son marcadores, no volcados; `dropbox` no tiene nada del 19-Nov. **Fue un KILL**.
 - **El proceso ya no existe**: `daemon.pid`=6905 y ese PID hoy es `io.github.mekhontsev.magicdesk` (reciclado); no hay `agy-daemon` vivo ⇒ **el planificador vive dentro del proceso `com.agy`**.
@@ -3103,7 +3103,7 @@ Estado del motor conservado: **37 ciclos, 14.494 funciones, 923 descompiladas, 3
 
 **NO VERIFICADO**: la señal concreta del 19-Nov 10:21:33 (no hay `dmesg` de ese arranque —el buffer retenido sólo cubre los segundos previos al reboot del 20-Nov—, ni tombstone, ni dropbox del 19-Nov) ⇒ **la hipótesis OOM es plausible** (MemFree 466 MB, swap 3.341/4.095 MB, load 22) **pero no probada**. Tampoco si el hueco del 18-Nov fue cierre manual, OOM o reinicio.
 
-# # Boot (applied and tested on mobile)
+## Arranque (aplicado y probado en el móvil)
 `deploy/antigravity-task-runner.sh` (lock atómico por `mkdir` —el `flock` de toybox 0.8.9 sólo admite `flock [-sxun] fd`—, preflight, `timeout` 900 s, **log con fecha** de 12 KB y **`last_status.json`**), `deploy/antigravity-tasks.py` (volcado sin credenciales + modo `--pending`) y `deploy/antigravity-task-supervisor.sh` (bucle + catch-up + `service.d` de Magisk). Probado: selftest OK, **timeout `rc=124`**, concurrencia saltada, catch-up detecta `task_553653`, y **el ciclo real #38 completado (BUILD: PASS, 206 s) ⇒ `megadaemon_state.json` pasó de `cycle_count` 37 a 38**.
 
 **Decisión que dejé señalada**: no dejé el bucle de 300 s corriendo en el móvil (RAM en crisis, load 22) — sólo el mecanismo instalado y probado; lo arranca `--install`. Y antes del catch-up hay que **rotar el bearer de Google en claro** de `agy_standalone/probe.log`.

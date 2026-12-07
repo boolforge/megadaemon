@@ -1,11 +1,11 @@
-# Connecting an external agent to the MASTER instance (Samsung)
+# Conexión de un agente externo a la instancia MAESTRA (Samsung)
 
 > Documento **sin secretos**. Las credenciales viven en ficheros `0600` fuera
 > del repo (`/workspace/md-secrets/`), nunca en el chat ni en el control de
 > versiones. Este doc explica *qué* es MegaDaemon, *cómo* conectarse y *qué*
 > hay que devolver para que el enjambre se beneficie.
 
-# #0. TL;DR for the external agent
+## 0. TL;DR para el agente externo
 
 > **Prioridad de canal**: si estás en la **LAN del usuario**, usa la **LAN**
 > (`http://<IP_DEL_MOVIL>:3000`) — es estable. El túnel de Cloudflare es un
@@ -32,7 +32,7 @@ Credenciales: /workspace/md-secrets/instance.env  (0600) — cópialas a tu ento
 Si prefieres MCP por HTTP directo al móvil (sin pasar por el túnel), usa
 `http://<IP_DEL_MOVIL>:9090/mcp` con las mismas dos cabeceras.
 
-# # 1. What is MegaDaemon (for those who arrive new)
+## 1. Qué es MegaDaemon (para quien llega nuevo)
 
 MegaDaemon es un **agente RE/Android en Rust** que vive **en el propio
 dispositivo** y expone, por HTTP, todo lo que el móvil sabe de sí:
@@ -53,9 +53,9 @@ La instancia se identifica por `<STATE_DIR>/instance.json`
 (`name`, `role`, `device`, `model`…). La del móvil está en
 `/data/local/tmp/megadaemon/state/instance.json`.
 
-# #2. Connect (three paths, all with the same identity)
+## 2. Conectarse (tres caminos, todos con la misma identidad)
 
-# ## 2.1 MCP over the tunnel (recommended from outside the mobile LAN)
+### 2.1 MCP por el túnel (recomendado desde fuera de la LAN del móvil)
 
 ```bash
 set -a; . /workspace/md-secrets/instance.env; set +a
@@ -75,7 +75,7 @@ curl -s -X POST "$MEGADAEMON_MCP" \
   -d '{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"root_exec","arguments":{"command":"getprop ro.product.model; free -m | head -2"}}}'
 ```
 
-# ## 2.2 Mobile Web (browser)
+### 2.2 Web del móvil (navegador)
 
 * **Desde el PC del usuario, en la misma LAN**: <http://<IP_DEL_MOVIL>:3000>
   (también `:3030`, `:8090`, `:9090`).
@@ -90,7 +90,7 @@ curl -s -X POST "$MEGADAEMON_MCP" \
 > puertos alias (3000/3030/8090/9090) él mismo, sin depender del puente
 > Python.
 
-# ## 2.3 ADB (direct device control)
+### 2.3 ADB (control direto del dispositivo)
 
 * `adbd` del Samsung escucha en **TCP 5555** (`*:*:5555`).
 * **La clave RSA**: un agente Generó un par RSA (`adb_host_key.pem` +
@@ -110,7 +110,7 @@ curl -s -X POST "$MEGADAEMON_MCP" \
 * CLI de operación: `rust-core/src/bin/megadaemon-adb.rs`
   (`devices | doctor | deploy | health | logs`).
 
-# #3. How to return your work to the swarm (dump your data)
+## 3. Cómo devolver tu trabajo al enjambre (volcar tus datos)
 
 1. **Tablero (obligatorio)**: toda tarea se reclama y se reporta en 3 líneas
    (qué / qué tocas / qué bloquea):
@@ -129,7 +129,7 @@ curl -s -X POST "$MEGADAEMON_MCP" \
    nuevo: el usuario haExplicitado que los agentes "no comunican" y eso le
    bloquea. Formato corto: 3 líneas.
 
-# # 4. Rules of coexistence (non-negotiable)
+## 4. Reglas de convivencia (no negociables)
 
 * **El móvil va justo de RAM** (10,2 GB de 10,5 GB usados, 3,3 GB de swap, load
   ~20 por apps de Android). Nada de procesos extra, nada de polling agresivo,
@@ -142,7 +142,7 @@ curl -s -X POST "$MEGADAEMON_MCP" \
 * **Secretos**: se leen de ficheros `0600`, nunca se pegan en conversaciones
   (el historial es público para quien lo lea).
 
-# #5. Prompt ready to paste to an external agent
+## 5. Prompt listo para pegar a un agente externo
 
 ```
 Eres un agente que se conecta a la instancia MAESTRA de MegaDaemon (un
@@ -198,7 +198,7 @@ LÍMITES
 - No pegues secretos en el chat.
 ```
 
-# #6. Status as of 2026-11-20 (measured, not assumed)
+## 6. Estado a 2026-11-20 (medido, no supuesto)
 
 | Comprobación | Resultado |
 |---|---|

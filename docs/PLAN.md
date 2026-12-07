@@ -7,7 +7,7 @@ what comes first, what depends on what, and what proves that each step is
 done.  MegaDaemon plans too (lane M): every task that is not trivial is
 planned by the daemon before it is executed, and the harness uses its plans.
 
-# # The order
+## The order
 
 | # | Phase | Lane | What it delivers | Proof | Depends on |
 |---|-------|------|------------------|-------|------------|
@@ -22,7 +22,7 @@ planned by the daemon before it is executed, and the harness uses its plans.
 | 9 | The hardware | O | The NPU reverse engineered and used from Rust; the GPU, the DSP and the rest | the evidence of the phone and the tests | 3 |
 | 10 | Learning without stopping | J | The loops on free accounts, the strategies for the context limits and the massive memory | the research and the tests of the loop | 6, 7 |
 
-# # The rules of the order
+## The rules of the order
 
 * A phase starts when its dependencies are green, not before.
 * Every phase is a set of commits of ONE scope each, and every commit passes
@@ -33,7 +33,7 @@ planned by the daemon before it is executed, and the harness uses its plans.
 * Nothing is lost: an item that is not done stays in the backlog with its next
   action.
 
-# # Where the detail lives
+## Where the detail lives
 
 * `docs/BACKLOG.md` — every open item, by lane, with its next action.
 * `docs/INDICE.md` — the documentation set (architecture, conversations,

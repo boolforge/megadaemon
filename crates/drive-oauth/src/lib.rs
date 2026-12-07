@@ -1,36 +1,36 @@
-// ! Native renewal of the Google Drive credential used by MegaDaemon.
+//! Native renewal of the Google Drive credential used by MegaDaemon.
 //!
-// ! This crate is the Rust replacement of the shell script
+//! This crate is the Rust replacement of the shell script
 //! `tools/renovar-drive.sh`.  It renews the `refresh_token` of the Google
 //! Drive credential when Google answers `invalid_grant` (the token was
-// ! revoked), walking the owner through the OAuth authorization flow **on the
+//! revoked), walking the owner through the OAuth authorization flow **on the
 //! phone itself**.
 //!
-// ! Why the shell script had to be replaced (the problem, verbatim from the
-// ! owner): "Google Drive fails inside megadaemon, at least on the phone, it
-// ! asks me to do the dirty login with 29 URLs and none of them works".
+//! Why the shell script had to be replaced (the problem, verbatim from the
+//! owner): "Google Drive fails inside megadaemon, at least on the phone, it
+//! asks me to do the dirty login with 29 URLs and none of them works".
 //!
-// ! The shell printed up to five authorization URLs, one per candidate
+//! The shell printed up to five authorization URLs, one per candidate
 //! `redirect_uri`, because Google requires the `redirect_uri` to match
-// ! EXACTLY one of the URIs registered in the Cloud console.  The phone has no
-// ! desktop browser, so the owner was left guessing which URL was the right
+//! EXACTLY one of the URIs registered in the Cloud console.  The phone has no
+//! desktop browser, so the owner was left guessing which URL was the right
 //! one.  This crate prints exactly ONE URL, built with the `redirect_uri` that
 //! is really registered (`http://localhost`), and it reports precisely what
-// ! Google answered.
+//! Google answered.
 //!
-// ! The OAuth client of this project is a WEB client (it carries a
+//! The OAuth client of this project is a WEB client (it carries a
 //! `client_secret`) and Google's device-code flow only works for INSTALLED
-// ! clients: the device flow is deliberately NOT offered here because it cannot
-// ! work with this client.
+//! clients: the device flow is deliberately NOT offered here because it cannot
+//! work with this client.
 //!
-// ! Rules of this crate:
+//! Rules of this crate:
 //! * the `refresh_token`, the `client_secret` and the access token are
-// !   NEVER printed: only their sha16 fingerprint;
-// ! * the credential file is written atomically (temp file + rename) with mode
-// !   0600, and only AFTER the new token has been validated against Drive, so
-// !   a failed exchange leaves the working credential untouched;
+//!   NEVER printed: only their sha16 fingerprint;
+//! * the credential file is written atomically (temp file + rename) with mode
+//!   0600, and only AFTER the new token has been validated against Drive, so
+//!   a failed exchange leaves the working credential untouched;
 //! * `autorizar` is idempotent: if the current refresh token still works it
-// !   says "NO NECESSARY" and exits 0 without asking anything.
+//!   says "NO HACE FALTA" and exits 0 without asking anything.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -43,34 +43,34 @@ use std::time::Duration;
 // Constants
 // ---------------------------------------------------------------------------
 
-// / Endpoint that exchanges and refreshes tokens.
+/// Endpoint that exchanges and refreshes tokens.
 pub const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
-// / Endpoint that shows the consent screen to the owner.
+/// Endpoint that shows the consent screen to the owner.
 pub const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/auth";
-// / Endpoint used to prove that the new token really works against Drive.
+/// Endpoint used to prove that the new token really works against Drive.
 pub const DRIVE_ABOUT_URL: &str = "https://www.googleapis.com/drive/v3/about";
-// / Name of the credential file inside the state directory.
+/// Name of the credential file inside the state directory.
 pub const CREDENTIALS_FILE: &str = "gdrive_credentials.json";
-// / Default state directory on the phone.
+/// Default state directory on the phone.
 pub const DEFAULT_STATE_DIR: &str = "/data/adb/megadaemon/state";
-// / Default OAuth scope: full Drive access, like the daemon needs.
+/// Default OAuth scope: full Drive access, like the daemon needs.
 pub const DEFAULT_SCOPE: &str = "https://www.googleapis.com/auth/drive";
-// / Default redirect URI: the one registered in the Cloud console.
+/// Default redirect URI: the one registered in the Cloud console.
 pub const DEFAULT_REDIRECT_URI: &str = "http://localhost";
-// / Environment variable that overrides the credential path (the daemon reads
-// / it first, so we must renew the very same file).
+/// Environment variable that overrides the credential path (the daemon reads
+/// it first, so we must renew the very same file).
 pub const ENV_CREDENTIALS: &str = "MEGADAEMON_GDRIVE_CREDENTIALS";
-// /Environment variable that overrides the state directory.
+/// Environment variable that overrides the state directory.
 pub const ENV_STATE_DIR: &str = "MEGADAEMON_STATE_DIR";
-// / Default timeout of every single network operation.
+/// Default timeout of every single network operation.
 pub const DEFAULT_TIMEOUT_SECS: u64 = 30;
-// / Environment variable that moves the token endpoint (only the bank uses it).
+/// Environment variable that moves the token endpoint (only the bank uses it).
 pub const ENV_TOKEN_URL: &str = "MD_DRIVE_OAUTH_TOKEN_URL";
-// / Environment variable that moves the Drive endpoint (only the bank uses it).
+/// Environment variable that moves the Drive endpoint (only the bank uses it).
 pub const ENV_DRIVE_URL: &str = "MD_DRIVE_OAUTH_DRIVE_URL";
 
-// / The other places where a Drive credential may live on the phone.  They are
-// / only reported (never touched) when another copy is found.
+/// The other places where a Drive credential may live on the phone.  They are
+/// only reported (never touched) when another copy is found.
 pub const OTHER_CREDENTIAL_LOCATIONS: &[&str] = &[
     "/data/adb/megadaemon/state/gdrive_credentials.json",
     "/data/local/tmp/megadaemon/state/gdrive_credentials.json",
@@ -81,20 +81,20 @@ pub const OTHER_CREDENTIAL_LOCATIONS: &[&str] = &[
 // Errors
 // ---------------------------------------------------------------------------
 
-// / Everything that can go wrong, in a form the CLI can turn into an exit code.
+/// Everything that can go wrong, in a form the CLI can turn into an exit code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
-    // / The command line does not make sense.
+    /// The command line does not make sense.
     Usage(String),
-    // / The local configuration is incomplete (no client id, no credential...).
+    /// The local configuration is incomplete (no client id, no credential...).
     Config(String),
-    // / The network failed (DNS, TLS, timeout).
+    /// The network failed (DNS, TLS, timeout).
     Transport(String),
-    // / Google responded with an OAuth error.
+    /// Google answered with an OAuth error.
     OAuth(String),
-    // / A local file operation failed.
+    /// A local file operation failed.
     Io(String),
-    // / The redirect URL did not carry a usable authorization code.
+    /// The redirect URL did not carry a usable authorization code.
     Redirect(String),
 }
 
@@ -113,7 +113,7 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-// / The result type of this crate.
+/// The result type of this crate.
 pub type Result<T> = std::result::Result<T, Error>;
 
 fn io_error(context: &str, e: std::io::Error) -> Error {
@@ -124,7 +124,7 @@ fn io_error(context: &str, e: std::io::Error) -> Error {
 // Encoding helpers
 // ---------------------------------------------------------------------------
 
-// / Percent-encodes a value keeping only the RFC 3986 unreserved characters.
+/// Percent-encodes a value keeping only the RFC 3986 unreserved characters.
 pub fn percent_encode(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     for b in value.as_bytes() {
@@ -191,12 +191,12 @@ pub fn form_body(pairs: &[(String, String)]) -> String {
         .join("&")
 }
 
-// / Builds the query string of a URL.
+/// Builds the query string of a URL.
 pub fn query_string(pairs: &[(String, String)]) -> String {
     form_body(pairs)
 }
 
-// / Parses a query string into its key/value pairs (percent-decoded).
+/// Parses a query string into its key/value pairs (percent-decoded).
 pub fn parse_query(query: &str) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     for chunk in query.split('&') {
@@ -219,10 +219,10 @@ pub fn parse_query(query: &str) -> BTreeMap<String, String> {
 // Fingerprints and masking
 // ---------------------------------------------------------------------------
 
-// /sha16 (the first 16 hex characters of the SHA-256) of a value.
+/// sha16 (the first 16 hex characters of the SHA-256) of a value.
 ///
-// / It identifies a secret without revealing it: it is what the CLI prints
-// / instead of the token itself.
+/// It identifies a secret without revealing it: it is what the CLI prints
+/// instead of the token itself.
 pub fn sha16_hex(data: &[u8]) -> String {
     use sha2::{Digest, Sha256};
     let digest = Sha256::digest(data);
@@ -233,8 +233,8 @@ pub fn sha16_hex(data: &[u8]) -> String {
         .collect::<String>()
 }
 
-// / Masks a secret: **not a single character** of it is shown, only its sha16
-// / fingerprint so the operator can still tell two secrets apart.
+/// Masks a secret: **not a single character** of it is shown, only its sha16
+/// fingerprint so the operator can still tell two secrets apart.
 pub fn mask_secret(value: &str) -> String {
     if value.is_empty() {
         return "(empty)".to_string();
@@ -242,8 +242,8 @@ pub fn mask_secret(value: &str) -> String {
     format!("(hidden, sha16 {})", sha16_hex(value.as_bytes()))
 }
 
-// / Shows a client id in a readable but unambiguous way (it is an identifier,
-// /not a secret).
+/// Shows a client id in a readable but unambiguous way (it is an identifier,
+/// not a secret).
 pub fn mask_client_id(value: &str) -> String {
     let chars: Vec<char> = value.chars().collect();
     if chars.is_empty() {
@@ -261,38 +261,38 @@ pub fn mask_client_id(value: &str) -> String {
 // The redirect URL
 // ---------------------------------------------------------------------------
 
-// / What the owner pasted after approving the consent screen.
+/// What the owner pasted after approving the consent screen.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RedirectOutcome {
-    // / A usable authorization code (and the state, when the input carried it).
+    /// A usable authorization code (and the state, when the input carried it).
     Code {
-        // /The authorization code.
+        /// The authorization code.
         code: String,
-        // / The CSRF state echoed by Google, when present.
+        /// The CSRF state echoed by Google, when present.
         state: Option<String>,
     },
-    // / Google refused: the owner denied the access or the code is not valid.
+    /// Google refused: the owner denied the access or the code is not valid.
     Error {
         /// The OAuth error code (`access_denied`, `invalid_scope`, ...).
         error: String,
-        // / The human readable description, when Google sent one.
+        /// The human readable description, when Google sent one.
         description: Option<String>,
-        // / The CSRF state echoed by Google, when present.
+        /// The CSRF state echoed by Google, when present.
         state: Option<String>,
     },
-    // / The input is not a redirect URL at all.
+    /// The input is not a redirect URL at all.
     Invalid {
-        // / Why the input could not be used.
+        /// Why the input could not be used.
         detail: String,
     },
 }
 
-// / Parses a full redirect URL (the one Google sent the browser to) and
-// / extracts the authorization code or the error.
+/// Parses a full redirect URL (the one Google sent the browser to) and
+/// extracts the authorization code or the error.
 ///
-// / It understands the shape Google actually uses:
+/// It understands the shape Google actually uses:
 /// `http://localhost/?code=...&scope=...&state=...&authuser=0`, with the
-// / parameters in any order and percent-encoded.
+/// parameters in any order and percent-encoded.
 pub fn parse_redirect_url(input: &str) -> RedirectOutcome {
     let raw = input.trim();
     if raw.is_empty() {
@@ -337,7 +337,7 @@ pub fn parse_redirect_url(input: &str) -> RedirectOutcome {
     }
 }
 
-// / Parses what the owner pasted: either a full redirect URL or a bare
+/// Parses what the owner pasted: either a full redirect URL or a bare
 /// authorization code.
 pub fn parse_authorization_input(input: &str) -> RedirectOutcome {
     let raw = input.trim();
@@ -358,12 +358,12 @@ pub fn parse_authorization_input(input: &str) -> RedirectOutcome {
 /// Returns the origin (`scheme://authority`) of a loopback redirect URL.
 ///
 /// Google requires the `redirect_uri` of the exchange to match EXACTLY the
-// / one of the authorization requests.  When the owner pastes the whole
-// / redirect URL, the origin of that URL is the one that was really used, so
-// / the exchange has to repeat it (port included).
+/// one of the authorization request.  When the owner pastes the whole
+/// redirect URL, the origin of that URL is the one that was really used, so
+/// the exchange has to repeat it (port included).
 ///
-// / Only loopback HTTP origins are accepted: the redirect URI travels to
-// / Google's token endpoint, and an arbitrary host must never be forwarded.
+/// Only loopback HTTP origins are accepted: the redirect URI travels to
+/// Google's token endpoint, and an arbitrary host must never be forwarded.
 pub fn loopback_origin(input: &str) -> Option<String> {
     let raw = input.trim();
     let (scheme, rest) = raw.split_once("://")?;
@@ -394,20 +394,20 @@ pub fn loopback_origin(input: &str) -> Option<String> {
 // The requests
 // ---------------------------------------------------------------------------
 
-// /The OAuth client configuration.
+/// The OAuth client configuration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClientConfig {
-    // / The OAuth client id (a WEB client: it has a secret).
+    /// The OAuth client id (a WEB client: it has a secret).
     pub client_id: String,
-    // / The OAuth client secret (may be empty for an installed client).
+    /// The OAuth client secret (may be empty for an installed client).
     pub client_secret: String,
-    // / The redirect URI registered in the Cloud console.
+    /// The redirect URI registered in the Cloud console.
     pub redirect_uri: String,
-    // /The requested scope.
+    /// The requested scope.
     pub scope: String,
-    // / The endpoint that exchanges and refreshes the tokens.
+    /// The endpoint that exchanges and refreshes the tokens.
     pub token_url: String,
-    // / The endpoint that proves that the new token works against Drive.
+    /// The endpoint that proves that the new token works against Drive.
     pub drive_url: String,
 }
 
@@ -425,10 +425,10 @@ impl Default for ClientConfig {
 }
 
 impl ClientConfig {
-    // / The configuration of the client, with the endpoints of the bank.
+    /// The configuration of the client, with the endpoints of the bank.
     ///
-    // / The endpoints can be moved with the environment (the bank needs a
-    // /fake Google on localhost); in production they are the ones of Google.
+    /// The endpoints can be moved with the environment (the bank needs a
+    /// fake Google on localhost); in production they are the ones of Google.
     pub fn from_cli(cli: &Cli, client_id: String, client_secret: String) -> Self {
         ClientConfig {
             client_id,
@@ -441,7 +441,7 @@ impl ClientConfig {
     }
 }
 
-// / An endpoint of the environment, or the real one.
+/// An endpoint of the environment, or the real one.
 fn endpoint_override(name: &str, default: &str) -> String {
     match std::env::var(name) {
         Ok(value) if !value.trim().is_empty() => value,
@@ -485,7 +485,7 @@ pub fn authorization_code_request(
     pairs
 }
 
-// / Builds THE authorization URL: exactly one, with exactly one
+/// Builds THE authorization URL: exactly one, with exactly one
 /// `redirect_uri`.
 pub fn build_authorization_url(
     client_id: &str,
@@ -505,7 +505,7 @@ pub fn build_authorization_url(
     format!("{}?{}", AUTH_URL, query_string(&pairs))
 }
 
-// / Generates an unpredictable CSRF state for the authorization request.
+/// Generates an unpredictable CSRF state for the authorization request.
 pub fn generate_state() -> String {
     use base64::Engine as _;
     use ring::rand::SecureRandom;
@@ -529,33 +529,33 @@ pub fn generate_state() -> String {
 // The answers of the token endpoint
 // ---------------------------------------------------------------------------
 
-// /What the token endpoint answered.
+/// What the token endpoint answered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TokenOutcome {
-    // / The request succeeded: here is the access token.
+    /// The request succeeded: here is the access token.
     Access {
-        // / The access token (Bearer).
+        /// The access token (Bearer).
         access_token: String,
-        // / The refresh token, when Google issued one.
+        /// The refresh token, when Google issued one.
         refresh_token: Option<String>,
-        // / The lifetime of the access token, in seconds.
+        /// The lifetime of the access token, in seconds.
         expires_in: Option<u64>,
     },
-    // / Google responded with an OAuth error.
+    /// Google answered with an OAuth error.
     Error {
-        // /The OAuth error code.
+        /// The OAuth error code.
         error: String,
-        // / The human readable description, when Google sent one.
+        /// The human readable description, when Google sent one.
         description: String,
     },
-    // / The answer was not usable.
+    /// The answer was not usable.
     Malformed {
-        // / What was wrong with the answer.
+        /// What was wrong with the answer.
         detail: String,
     },
 }
 
-// / The answer of the token endpoint, as Google sends it.
+/// The answer of the token endpoint, as Google sends it.
 #[derive(Debug, Clone, Default, Deserialize)]
 struct TokenPayload {
     #[serde(default)]
@@ -570,7 +570,7 @@ struct TokenPayload {
     error_description: Option<String>,
 }
 
-// / Reads the answer of the token endpoint (pure: no network involved).
+/// Reads the answer of the token endpoint (pure: no network involved).
 pub fn parse_token_response(status: u16, body: &str) -> TokenOutcome {
     let payload: TokenPayload = match serde_json::from_str(body) {
         Ok(p) => p,
@@ -601,27 +601,27 @@ pub fn parse_token_response(status: u16, body: &str) -> TokenOutcome {
     }
 }
 
-// / The verdict about a refresh token.
+/// The verdict about a refresh token.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TokenStatus {
-    // / The refresh token works: the endpoint returned an access token.
+    /// The refresh token works: the endpoint returned an access token.
     Ok {
-        // / The sha16 of the access token that was obtained.
+        /// The sha16 of the access token that was obtained.
         access_token_fingerprint: String,
     },
     /// The refresh token is dead: Google answered `invalid_grant`.
     Revoked {
-        // / What Google answered (without any secret).
+        /// What Google answered (without any secret).
         detail: String,
     },
-    // / There was nothing to test, or the grant expired.
+    /// There was nothing to test, or the grant expired.
     Expired {
-        // / What Google answered (without any secret).
+        /// What Google answered (without any secret).
         detail: String,
     },
-    // / The state of the credential could not be determined.
+    /// The state of the credential could not be determined.
     Unknown {
-        // / Why the state is unknown.
+        /// Why the state is unknown.
         detail: String,
     },
 }
@@ -637,16 +637,16 @@ impl TokenStatus {
         }
     }
 
-    // / True when the credential has to be renewed.
+    /// True when the credential has to be renewed.
     pub fn needs_renewal(&self) -> bool {
         !matches!(self, TokenStatus::Ok { .. })
     }
 }
 
-// /Classifies the response of a refresh request (pure: no network involved).
+/// Classifies the answer of a refresh request (pure: no network involved).
 ///
 /// * `invalid_grant` => `REVOKED`: the refresh token is dead (Google says
-// / "Token has been expired or revoked").  It needs a new authorization.
+///   "Token has been expired or revoked").  It needs a new authorization.
 /// * `expired_token`, or a description that only mentions the expiry =>
 ///   `EXPIRED`.
 /// * anything else (network, `invalid_client`, HTTP 5xx, garbage) =>
@@ -658,7 +658,7 @@ pub fn classify_refresh_response(status: u16, body: &str, secretos: &[&str]) -> 
         },
         TokenOutcome::Error { error, description } => {
             // The detail is PRINTED (in the CLI and in the JSON): the
-            // description of Google is free text, so it is filtered.
+            // description of Google is free text, asi que se filtra.
             let detail = if description.is_empty() {
                 error.clone()
             } else {
@@ -682,24 +682,24 @@ pub fn classify_refresh_response(status: u16, body: &str, secretos: &[&str]) -> 
 }
 
 // ---------------------------------------------------------------------------
-// The transportation
+// The transport
 // ---------------------------------------------------------------------------
 
 /// A raw HTTP answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HttpResponse {
-    // /The HTTP status code.
+    /// The HTTP status code.
     pub status: u16,
-    // / The body, decoded as UTF-8 (lossy).
+    /// The body, decoded as UTF-8 (lossy).
     pub body: String,
 }
 
-// / Everything this crate needs from the network.  It is a trait so the
-// /exchange logic can be tested without a single packet.
+/// Everything this crate needs from the network.  It is a trait so the
+/// exchange logic can be tested without a single packet.
 pub trait Transport {
     /// POSTs a form-encoded body.
     fn post_form(&self, url: &str, form: &str) -> Result<HttpResponse>;
-    // / GETs a URL with a Bearer token.
+    /// GETs a URL with a Bearer token.
     fn get_bearer(&self, url: &str, token: &str) -> Result<HttpResponse>;
 }
 
@@ -774,14 +774,14 @@ fn describe_transport_error(error: ureq::Error) -> String {
     }
 }
 
-// / How the retries are spaced.
+/// How the retries are spaced.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RetryPolicy {
-    // / How many attempts in total (1 means "no retry").
+    /// How many attempts in total (1 means "no retry").
     pub attempts: u32,
-    // / The delay of the first retry.
+    /// The delay of the first retry.
     pub base_delay: Duration,
-    // / The ceiling of the delay.
+    /// The ceiling of the delay.
     pub max_delay: Duration,
 }
 
@@ -795,7 +795,7 @@ impl Default for RetryPolicy {
     }
 }
 
-// / The delay before the given attempt (1 = the first retry).
+/// The delay before the given attempt (1 = the first retry).
 pub fn backoff_delay(policy: &RetryPolicy, attempt: u32) -> Duration {
     let shift = attempt.saturating_sub(1).min(16);
     let delay = policy.base_delay.saturating_mul(1u32 << shift);
@@ -806,11 +806,11 @@ pub fn backoff_delay(policy: &RetryPolicy, attempt: u32) -> Duration {
     }
 }
 
-// / Runs an operation, retrying the failures that may be transient.
+/// Runs an operation, retrying the failures that may be transient.
 ///
-// / A server error (HTTP 5xx) and a transport failure are retried with an
-// /exponential backoff.  An OAuth error (HTTP 4xx) is NOT retried: it is
-// / deterministic and retrying it only wastes the owner's time.
+/// A server error (HTTP 5xx) and a transport failure are retried with an
+/// exponential backoff.  An OAuth error (HTTP 4xx) is NOT retried: it is
+/// deterministic and retrying it only wastes the owner's time.
 pub fn with_retry<F>(policy: &RetryPolicy, mut operation: F) -> Result<HttpResponse>
 where
     F: FnMut() -> Result<HttpResponse>,
@@ -839,7 +839,7 @@ where
     Err(last.unwrap_or_else(|| Error::Transport("the request failed".to_string())))
 }
 
-// / POSTs a form with the retry policy applied.
+/// POSTs a form with the retry policy applied.
 pub fn post_form_with_retry<T: Transport + ?Sized>(
     transport: &T,
     url: &str,
@@ -849,7 +849,7 @@ pub fn post_form_with_retry<T: Transport + ?Sized>(
     with_retry(policy, || transport.post_form(url, form))
 }
 
-// / GETs a protected URL with the retry policy applied.
+/// GETs a protected URL with the retry policy applied.
 pub fn get_bearer_with_retry<T: Transport + ?Sized>(
     transport: &T,
     url: &str,
@@ -863,30 +863,30 @@ pub fn get_bearer_with_retry<T: Transport + ?Sized>(
 // The exchange (the logic, apart from the transport)
 // ---------------------------------------------------------------------------
 
-// / An access token and its lifetime.
+/// An access token and its lifetime.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AccessToken {
-    // / The access token (Bearer).
+    /// The access token (Bearer).
     pub access_token: String,
-    // / The lifetime of the token, in seconds.
+    /// The lifetime of the token, in seconds.
     pub expires_in: u64,
 }
 
-// / The result of exchanging an authorization code.
+/// The result of exchanging an authorization code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Grant {
-    // / The new refresh token (this is what gets stored).
+    /// The new refresh token (this is what gets stored).
     pub refresh_token: String,
-    // / The access token that came with it.
+    /// The access token that came with it.
     pub access_token: String,
-    // / The lifetime of the access token, in seconds.
+    /// The lifetime of the access token, in seconds.
     pub expires_in: u64,
 }
 
-// /Exchanges an authorization code for a refresh token.
+/// Exchanges an authorization code for a refresh token.
 ///
-// / The logic (what to send and how to read the answer) lives here; the
-// / transport is injected, so this function is testable without a network.
+/// The logic (what to send and how to read the answer) lives here; the
+/// transport is injected, so this function is testable without a network.
 pub fn exchange_authorization_code<T: Transport + ?Sized>(
     transport: &T,
     config: &ClientConfig,
@@ -934,7 +934,7 @@ pub fn exchange_authorization_code<T: Transport + ?Sized>(
     }
 }
 
-// / Turns a refresh token into an access token.
+/// Turns a refresh token into an access token.
 pub fn refresh_access_token<T: Transport + ?Sized>(
     transport: &T,
     config: &ClientConfig,
@@ -969,10 +969,10 @@ pub fn refresh_access_token<T: Transport + ?Sized>(
     }
 }
 
-// /Proves that a token really works against the Drive API.
+/// Proves that a token really works against the Drive API.
 ///
 /// The body of the answer is never shown: `/drive/v3/about` carries the
-// /e-mail and the name of the owner.
+/// e-mail and the name of the owner.
 pub fn check_drive_access<T: Transport + ?Sized>(
     transport: &T,
     drive_url: &str,
@@ -989,14 +989,14 @@ pub fn check_drive_access<T: Transport + ?Sized>(
     )))
 }
 
-// / The maximum length of an error message that is shown.
+/// The maximum length of an error message that is shown.
 const MAX_ERROR: usize = 200;
 
-// / The shapes of the tokens that must NEVER reach a log or a report.
+/// The shapes of the tokens that must NEVER reach a log or a report.
 ///
 /// MEASURED (2026-12-07, revision): the `error_description` of Google is FREE
-// / TEXT (its error server writes it) and can echo the value of a parameter of
-// /the request.  These are the shapes of the tokens of this project.
+/// TEXT (its error server writes it) and can echo the value of a parameter of
+/// the request.  These are the shapes of the tokens of this project.
 const PATRONES_TOKEN: [&str; 6] = [
     "ya29.",
     "1//",
@@ -1006,12 +1006,12 @@ const PATRONES_TOKEN: [&str; 6] = [
     "GOCSPX-",
 ];
 
-// / Redacts a message that comes from outside (the error of Google): the
-// / secrets that we know AND the shapes of a token are removed, and the
+/// Redacts a message that comes from outside (the error of Google): the
+/// secrets that we know AND the shapes of a token are removed, and the
 /// message is cut.
 ///
-// / MEASURED (2026-12-07, revision): the Google description was printed
-// / AS IS and is free text: it can carry the value of a parameter of the
+/// MEASURED (2026-12-07, revision): the description de Google se imprimia
+/// TAL CUAL y es texto libre: puede llevar el valor de un parametro de la
 /// peticion (el `client_secret`, un token).  Ahora se filtra.
 pub fn redact(texto: &str, secretos: &[&str]) -> String {
     let mut out = texto.to_string();
@@ -1029,7 +1029,7 @@ pub fn redact(texto: &str, secretos: &[&str]) -> String {
     out
 }
 
-// / Replaces what follows a pattern (up to a space or a punctuation).
+/// Replaces what follows a pattern (up to a space or a punctuation).
 fn redact_por_patron(texto: &str, patron: &str) -> String {
     let mut out = String::with_capacity(texto.len());
     let mut resto = texto;
@@ -1046,7 +1046,7 @@ fn redact_por_patron(texto: &str, patron: &str) -> String {
     out
 }
 
-// / The error of Google, with the description FILTERED.
+/// The error of Google, with the description FILTERED.
 fn describe_oauth_error(error: &str, description: &str, secretos: &[&str]) -> String {
     if description.is_empty() {
         error.to_string()
@@ -1065,22 +1065,22 @@ pub struct Credential {
     /// The kind of credential (`authorized_user`).
     #[serde(rename = "type", default)]
     pub kind: String,
-    // /The OAuth client id.
+    /// The OAuth client id.
     #[serde(default)]
     pub client_id: String,
-    // / The OAuth client secret (it is empty for an installed client).
+    /// The OAuth client secret (it is empty for an installed client).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub client_secret: String,
-    // /The refresh token.
+    /// The refresh token.
     #[serde(default)]
     pub refresh_token: String,
-    // / Every other field of the file, preserved verbatim.
+    /// Every other field of the file, preserved verbatim.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
 impl Credential {
-    // / The JSON that gets written to the file.
+    /// The JSON that gets written to the file.
     pub fn to_value(&self) -> Result<Value> {
         let mut copy = self.clone();
         copy.kind = "authorized_user".to_string();
@@ -1089,7 +1089,7 @@ impl Credential {
     }
 }
 
-// /Reads the credential file.
+/// Reads the credential file.
 pub fn read_credential(path: &Path) -> Result<Credential> {
     let raw = std::fs::read_to_string(path)
         .map_err(|e| io_error(&format!("could not read {}", path.display()), e))?;
@@ -1110,11 +1110,11 @@ pub fn read_credential(path: &Path) -> Result<Credential> {
     Ok(credential)
 }
 
-// / Writes the credential file atomically, with mode 0600.
+/// Writes the credential file atomically, with mode 0600.
 ///
-// / The file is written to a temporary name in the same directory, flushed and
-// / renamed over the old one: if the process dies in the middle, the previous
-// / (working) credential is still there, untouched.
+/// The file is written to a temporary name in the same directory, flushed and
+/// renamed over the old one: if the process dies in the middle, the previous
+/// (working) credential is still there, untouched.
 pub fn write_credential_atomic(path: &Path, credential: &Credential) -> Result<()> {
     let directory = path
         .parent()
@@ -1159,7 +1159,7 @@ fn set_private_mode(path: &Path) -> std::io::Result<()> {
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
 }
 
-# [cfg(not(unix))]
+#[cfg(not(unix))]
 fn set_private_mode(_path: &Path) -> std::io::Result<()> {
     Ok(())
 }
@@ -1187,47 +1187,47 @@ fn temporary_path_for(path: &Path) -> PathBuf {
 // The command line
 // ---------------------------------------------------------------------------
 
-// / What the user asked for.
+/// What the user asked for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
-    // / Check whether the current refresh token still works.
+    /// Check whether the current refresh token still works.
     Verify,
-    // /Walk the OAuth flow and renew the credential.
+    /// Walk the OAuth flow and renew the credential.
     Authorize,
-    // / Extract the code of a redirect URL.
+    /// Extract the code of a redirect URL.
     Token(String),
-    // / Print the usage.
+    /// Print the usage.
     Help,
-    // / Print the version.
+    /// Print the version.
     Version,
 }
 
-// /The parsed command line.
+/// The parsed command line.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cli {
-    // / The command.
+    /// The command.
     pub command: Command,
-    // / The state directory (when it was given explicitly).
+    /// The state directory (when it was given explicitly).
     pub state_dir: Option<String>,
-    // / The credential file (when it was given explicitly).
+    /// The credential file (when it was given explicitly).
     pub credentials: Option<String>,
-    // / The OAuth client id (when it was given explicitly).
+    /// The OAuth client id (when it was given explicitly).
     pub client_id: Option<String>,
-    // / The OAuth client secret (when it was given explicitly).
+    /// The OAuth client secret (when it was given explicitly).
     pub client_secret: Option<String>,
-    // / A file that holds the OAuth client secret (it never goes to argv).
+    /// A file that holds the OAuth client secret (it never goes to argv).
     pub client_secret_file: Option<String>,
-    // /The redirect URI.
+    /// The redirect URI.
     pub redirect_uri: String,
-    // /The requested scope.
+    /// The requested scope.
     pub scope: String,
-    // / The authorization code (when it was given explicitly).
+    /// The authorization code (when it was given explicitly).
     pub code: Option<String>,
-    // / A file that holds the authorization code (it never goes to argv).
+    /// A file that holds the authorization code (it never goes to argv).
     pub code_file: Option<String>,
-    // /Print the result as JSON.
+    /// Print the result as JSON.
     pub json: bool,
-    // / The timeout of every network operation.
+    /// The timeout of every network operation.
     pub timeout: Duration,
 }
 
@@ -1250,7 +1250,7 @@ impl Default for Cli {
     }
 }
 
-// / The usage of the tool.
+/// The usage of the tool.
 pub const USAGE: &str = "md-drive-oauth - renueva la credencial de Google Drive de MegaDaemon
 
 USO:
@@ -1285,7 +1285,7 @@ NUNCA se imprime el refresh_token, el client_secret ni el token de acceso:
 solo su huella sha16.  OJO: lo que va en la linea de comandos queda en
 /proc/*/cmdline: para el secreto y para el codigo usa las variantes -file.";
 
-// / Parses the command line.
+/// Parses the command line.
 pub fn parse_args(args: &[String]) -> Result<Cli> {
     let mut cli = Cli::default();
     let mut positional: Vec<String> = Vec::new();
@@ -1415,9 +1415,9 @@ fn option_value(
 // The secret and the code
 // ---------------------------------------------------------------------------
 
-// / The client secret to use.
+/// The client secret to use.
 ///
-// / The file wins over the command line: whatever goes in the command line
+/// The file wins over the command line: whatever goes in the command line
 /// ends up in `/proc/*/cmdline`, where anybody of the device can read it.
 pub fn resolve_client_secret(cli: &Cli, fallback: &str) -> Result<String> {
     if let Some(path) = &cli.client_secret_file {
@@ -1435,9 +1435,9 @@ pub fn resolve_client_secret(cli: &Cli, fallback: &str) -> Result<String> {
     }
 }
 
-// / The authorization code, when it was given in advance (by file or option).
+/// The authorization code, when it was given in advance (by file or option).
 ///
-// / The file wins over the command line, for the same reason as the secret.
+/// The file wins over the command line, for the same reason as the secret.
 pub fn resolve_code(cli: &Cli) -> Result<Option<String>> {
     if let Some(path) = &cli.code_file {
         let raw = std::fs::read_to_string(path)
@@ -1454,16 +1454,16 @@ pub fn resolve_code(cli: &Cli) -> Result<Option<String>> {
     }
 }
 
-// /Where the credential file is and where the state directory is.
+/// Where the credential file is and where the state directory is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Paths {
-    // /The state directory.
+    /// The state directory.
     pub state_dir: PathBuf,
-    // /The credential file.
+    /// The credential file.
     pub credentials: PathBuf,
 }
 
-// / Resolves the state directory and the credential file.
+/// Resolves the state directory and the credential file.
 ///
 /// The daemon reads `MEGADAEMON_GDRIVE_CREDENTIALS` first (see
 /// `rust-core/src/google_auth.rs`), so the credential we renew has to be the
@@ -1493,8 +1493,8 @@ pub fn resolve_paths(
     }
 }
 
-// / Where the credential is expected (the one we use, plus the other copies
-// / that exists on the phone).  It is only reported: the secret is never copied
+/// Where the credential is expected (the one we use, plus the other copies
+/// that exist on the phone).  It is only reported: the secret is never copied
 /// anywhere on its own.
 pub fn expected_locations(paths: &Paths) -> String {
     let mut out = vec![paths.credentials.display().to_string()];
@@ -1504,7 +1504,7 @@ pub fn expected_locations(paths: &Paths) -> String {
     out.join("\n  ")
 }
 
-// / The other places where a credential may live.  They are only reported.
+/// The other places where a credential may live.  They are only reported.
 pub fn other_credential_locations(paths: &Paths) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for candidate in OTHER_CREDENTIAL_LOCATIONS {
@@ -1520,14 +1520,14 @@ pub fn other_credential_locations(paths: &Paths) -> Vec<PathBuf> {
 // The input and the output of the commands
 // ---------------------------------------------------------------------------
 
-// /Where the authorization code comes from.
+/// Where the authorization code comes from.
 pub trait CodeSource {
-    // / Returns the raw material the owner pasted: a code or a full redirect
+    /// Returns the raw material the owner pasted: a code or a full redirect
     /// URL.
     fn read(&mut self) -> Result<String>;
 }
 
-// / Reads the code from the standard input.
+/// Reads the code from the standard input.
 pub struct StdinSource;
 
 impl CodeSource for StdinSource {
@@ -1551,15 +1551,15 @@ impl CodeSource for StdinSource {
     }
 }
 
-// / Where the messages of the command go.
+/// Where the messages of the command go.
 pub trait Sink {
-    // / A message for the owner.
+    /// A message for the owner.
     fn message(&mut self, text: &str);
-    // / The authorization URL the owner has to open.
+    /// The authorization URL the owner has to open.
     fn authorization_url(&mut self, url: &str);
 }
 
-// / Writes the messages as plain text.
+/// Writes the messages as plain text.
 pub struct TextSink;
 
 impl Sink for TextSink {
@@ -1572,7 +1572,7 @@ impl Sink for TextSink {
     }
 }
 
-// / Writes the messages as JSON lines (one object per line).
+/// Writes the messages as JSON lines (one object per line).
 pub struct JsonSink;
 
 impl Sink for JsonSink {
@@ -1592,17 +1592,17 @@ impl Sink for JsonSink {
 /// The result of `verificar`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VerifyOutcome {
-    // / The verdict.
+    /// The verdict.
     pub status: TokenStatus,
-    // / The credential file that was checked.
+    /// The credential file that was checked.
     pub credentials_path: PathBuf,
-    // / The client id that was used (it is an identifier, not a secret).
+    /// The client id that was used (it is an identifier, not a secret).
     pub client_id: String,
-    // / The sha16 of the refresh token that was checked.
+    /// The sha16 of the refresh token that was checked.
     pub refresh_token_fingerprint: String,
 }
 
-// / Checks whether the refresh token of the credential file still works.
+/// Checks whether the refresh token of the credential file still works.
 pub fn run_verify<T: Transport + ?Sized>(
     transport: &T,
     cli: &Cli,
@@ -1663,32 +1663,32 @@ pub fn run_verify<T: Transport + ?Sized>(
 /// The result of `autorizar`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AuthorizeOutcome {
-    // / The current refresh token still works: nothing was asked and nothing
-    // /was written.
+    /// The current refresh token still works: nothing was asked and nothing
+    /// was written.
     NotNeeded {
-        // /The credential file.
+        /// The credential file.
         credentials_path: PathBuf,
-        // / The sha16 of the refresh token that already worked.
+        /// The sha16 of the refresh token that already worked.
         refresh_token_fingerprint: String,
     },
-    // / A new credential was written.
+    /// A new credential was written.
     Renewed {
-        // /The credential file.
+        /// The credential file.
         credentials_path: PathBuf,
-        // / The sha16 of the new refresh token.
+        /// The sha16 of the new refresh token.
         refresh_token_fingerprint: String,
-        // / The sha16 of the access token that provided the new token works.
+        /// The sha16 of the access token that proved the new token works.
         access_token_fingerprint: String,
-        // / The size of the file that was written.
+        /// The size of the file that was written.
         bytes: u64,
     },
 }
 
-// / Walks the OAuth flow and renews the credential.
+/// Walks the OAuth flow and renews the credential.
 ///
-// / The order matters: the new token is validated against Drive BEFORE the
-// / file is touched, so a failed exchange leaves the working credential
-// / exactly as it was.
+/// The order matters: the new token is validated against Drive BEFORE the
+/// file is touched, so a failed exchange leaves the working credential
+/// exactly as it was.
 pub fn run_authorize<T: Transport + ?Sized, S: CodeSource + ?Sized, O: Sink + ?Sized>(
     transport: &T,
     source: &mut S,
@@ -1721,7 +1721,7 @@ pub fn run_authorize<T: Transport + ?Sized, S: CodeSource + ?Sized, O: Sink + ?S
     let config = ClientConfig::from_cli(cli, client_id, client_secret);
 
     // 1. IDEMPOTENCE: if the current refresh token works, there is nothing to
-    // do and nothing is asked.
+    //    do and nothing is asked.
     if let Some(credential) = existing.as_ref() {
         if !credential.refresh_token.trim().is_empty() {
             let form = form_body(&refresh_token_request(
@@ -1766,7 +1766,7 @@ pub fn run_authorize<T: Transport + ?Sized, S: CodeSource + ?Sized, O: Sink + ?S
     }
 
     // 2. THE AUTHORIZATION URL: exactly one, with the redirect URI that is
-    // really registered.
+    //    really registered.
     let given_code = resolve_code(cli)?;
     let pending_state = match &given_code {
         Some(_) => None,
@@ -1799,11 +1799,11 @@ pub fn run_authorize<T: Transport + ?Sized, S: CodeSource + ?Sized, O: Sink + ?S
         RedirectOutcome::Error {
             error, description, ..
         } => {
-            // MEASURED (2026-12-07, revision): the description of a URL
-            // redirect is written by the redirect server: it is text
-            // free and can carry the value of a parameter.  It is filtered (the
-            // client_secret and token forms; the authorization code
-            // falls into pattern 4/0A).
+            // MEASURED (2026-12-07, revision): la descripcion de una URL de
+            // redireccion la escribe el servidor de la redireccion: es texto
+            // libre y puede llevar el valor de un parametro.  Se filtra (el
+            // client_secret y las formas de token; el codigo de autorizacion
+            // cae en el patron 4/0A).
             return Err(Error::OAuth(match description {
                 Some(d) => format!("{}: {}", error, redact(&d, &[&config.client_secret])),
                 None => error,
@@ -1826,7 +1826,7 @@ pub fn run_authorize<T: Transport + ?Sized, S: CodeSource + ?Sized, O: Sink + ?S
     let grant = exchange_authorization_code(transport, &config, &code, &redirect_uri, policy)?;
 
     // 5. THE PROOF: the NEW refresh token has to work, and Drive has to
-    // accept it, before anything is written.
+    //    accept it, before anything is written.
     let access = refresh_access_token(transport, &config, &grant.refresh_token, policy)?;
     check_drive_access(transport, &config.drive_url, &access.access_token, policy)?;
 
@@ -1860,17 +1860,17 @@ pub fn run_authorize<T: Transport + ?Sized, S: CodeSource + ?Sized, O: Sink + ?S
 /// The result of `token`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TokenOutcomeReport {
-    // / The authorization code, when the redirect URL carried one.
+    /// The authorization code, when the redirect URL carried one.
     pub code: Option<String>,
-    // / The OAuth error, when the redirect URL carried one.
+    /// The OAuth error, when the redirect URL carried one.
     pub error: Option<String>,
-    // / The description of the error, when Google sent one.
+    /// The description of the error, when Google sent one.
     pub description: Option<String>,
-    // / The state echoed by Google, when present.
+    /// The state echoed by Google, when present.
     pub state: Option<String>,
 }
 
-// / Extracts the authorization code (or the error) of a redirect URL.
+/// Extracts the authorization code (or the error) of a redirect URL.
 pub fn run_token(input: &str) -> Result<TokenOutcomeReport> {
     match parse_authorization_input(input) {
         RedirectOutcome::Code { code, state } => Ok(TokenOutcomeReport {
@@ -1886,7 +1886,7 @@ pub fn run_token(input: &str) -> Result<TokenOutcomeReport> {
         } => Ok(TokenOutcomeReport {
             code: None,
             error: Some(error),
-            // It is filtered: this description is printed by the CLI and goes to --json.
+            // Se filtra: esta descripcion la imprime el CLI y va al --json.
             description: description.map(|d| redact(&d, &[])),
             state,
         }),
@@ -1898,12 +1898,12 @@ pub fn run_token(input: &str) -> Result<TokenOutcomeReport> {
 // Tests (no network at all)
 // ---------------------------------------------------------------------------
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::cell::RefCell;
 
-    // / A transport that answers with canned responses and records what it was
+    /// A transport that answers with canned responses and records what it was
     /// asked.
     #[derive(Default)]
     struct FakeTransport {
@@ -1977,7 +1977,7 @@ mod tests {
         }
     }
 
-    // / A code source that answers with a fixed string.
+    /// A code source that answers with a fixed string.
     struct FixedSource(String);
 
     impl CodeSource for FixedSource {
@@ -1986,7 +1986,7 @@ mod tests {
         }
     }
 
-    // / A code source that refuses to be read (the flow must not ask).
+    /// A code source that refuses to be read (the flow must not ask).
     struct UnreadableSource;
 
     impl CodeSource for UnreadableSource {
@@ -1995,7 +1995,7 @@ mod tests {
         }
     }
 
-    // / A sink that keeps everything it was told.
+    /// A sink that keeps everything it was told.
     #[derive(Default)]
     struct CollectingSink {
         lines: Vec<String>,
@@ -2032,7 +2032,7 @@ mod tests {
 
     // --- The redirect URL --------------------------------------------------
 
-    # [test]
+    #[test]
     fn the_redirect_url_yields_the_code_and_the_state() {
         let outcome = parse_redirect_url(
             "http://localhost/?code=4%2F0AeXYZ_123-abc&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive&state=st123&authuser=0",
@@ -2046,7 +2046,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn the_redirect_url_yields_the_oauth_error() {
         let outcome = parse_redirect_url(
             "http://localhost/?error=access_denied&error_description=The+user+denied&state=st9",
@@ -2065,7 +2065,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn a_bare_code_is_accepted_as_the_authorization_input() {
         match parse_authorization_input("  4/0Abc-def  ") {
             RedirectOutcome::Code { code, state } => {
@@ -2076,7 +2076,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn a_redirect_url_without_a_code_is_rejected() {
         match parse_redirect_url("http://localhost/") {
             RedirectOutcome::Invalid { detail } => assert!(detail.contains("code")),
@@ -2084,9 +2084,9 @@ mod tests {
         }
     }
 
-    // --- The requests --------------------------------------------------------------
+    // --- The requests ------------------------------------------------------
 
-    # [test]
+    #[test]
     fn the_refresh_request_body_carries_the_right_fields() {
         let pairs = refresh_token_request("cid 1", "sec/2", "rt+3");
         let body = form_body(&pairs);
@@ -2096,7 +2096,7 @@ mod tests {
         assert!(body.contains("refresh_token=rt%2B3"), "{}", body);
     }
 
-    # [test]
+    #[test]
     fn the_code_exchange_body_carries_the_right_fields() {
         let pairs = authorization_code_request("cid", "sec", "the code", "http://localhost");
         let body = form_body(&pairs);
@@ -2111,7 +2111,7 @@ mod tests {
         assert!(body.contains("client_secret=sec"), "{}", body);
     }
 
-    # [test]
+    #[test]
     fn the_authorization_url_has_one_single_redirect_uri() {
         let url = build_authorization_url(
             "cid",
@@ -2137,7 +2137,7 @@ mod tests {
 
     // --- The answers -------------------------------------------------------
 
-    # [test]
+    #[test]
     fn invalid_grant_is_revoked_and_the_other_errors_are_not() {
         let revoked = classify_refresh_response(
             400,
@@ -2164,10 +2164,10 @@ mod tests {
 
     // --- The redaction ----------------------------------------------------
 
-    # [test]
+    #[test]
     fn la_descripcion_de_la_url_de_redireccion_tampoco_esparce_nada() {
-        // MEASURED (2026-12-07, revision): the second vector was this: the
-        // error description of the pasted URL was printed AS IS.
+        // MEASURED (2026-12-07, revision): el segundo vector era este: la
+        // descripcion del error de la URL pegada se imprimia TAL CUAL.
         let url =
             "http://localhost/?error=access_denied&error_description=el+secreto+GOCSPX-secreto";
         let error = run_token(url).unwrap();
@@ -2176,10 +2176,10 @@ mod tests {
         assert!(descripcion.contains("[redactado]"), "{}", descripcion);
     }
 
-    # [test]
+    #[test]
     fn la_descripcion_de_google_no_puede_esparcir_un_secreto() {
-        // MEASURED (2026-12-07, revision): Google description is TEXT
-        // FREE and can carry the value of a request parameter.
+        // MEASURED (2026-12-07, revision): la descripcion de Google es TEXTO
+        // LIBRE y puede llevar el valor de un parametro de la peticion.
         let secreto = "GOCSPX-secreto-de-prueba";
         let token = "ya29.un-token-de-acceso";
         let texto = format!(
@@ -2190,18 +2190,18 @@ mod tests {
         assert!(!limpio.contains(secreto), "{}", limpio);
         assert!(!limpio.contains(token), "{}", limpio);
         assert!(limpio.contains("[redactado]"), "{}", limpio);
-        // And what looks like a token, even though it's not ours.
+        // Y lo que parece un token, aunque no sea nuestro.
         assert!(!redact("ya29.abc", &[]).contains("ya29.abc"));
         assert!(!redact("1//refresh-de-google", &[]).contains("refresh-de-google"));
         assert!(!redact("4/0Aabc-codigo", &[]).contains("4/0Aabc-codigo"));
-        // And the message cuts off.
+        // Y el mensaje se corta.
         let largo = "x".repeat(500);
         assert!(redact(&largo, &[]).chars().count() <= 210);
     }
 
-    // --- The exchange --------------------------------------------------------------
+    // --- The exchange ------------------------------------------------------
 
-    # [test]
+    #[test]
     fn the_exchange_returns_the_refresh_token() {
         let transport = FakeTransport::new(vec![FakeTransport::ok(
             200,
@@ -2229,7 +2229,7 @@ mod tests {
         assert!(body.contains("code=the%20code"), "{}", body);
     }
 
-    # [test]
+    #[test]
     fn a_failed_exchange_is_an_oauth_error() {
         let transport = FakeTransport::new(vec![FakeTransport::ok(
             400,
@@ -2258,7 +2258,7 @@ mod tests {
 
     // --- The credential file ----------------------------------------------
 
-    # [test]
+    #[test]
     fn the_credential_is_written_atomically_with_mode_0600() {
         use std::os::unix::fs::PermissionsExt;
         let dir = temp_dir("write");
@@ -2287,7 +2287,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn a_failed_write_leaves_the_previous_credential_intact() {
         let dir = temp_dir("intact");
         let path = dir.join(CREDENTIALS_FILE);
@@ -2314,7 +2314,7 @@ mod tests {
 
     // --- The secret --------------------------------------------------------
 
-    # [test]
+    #[test]
     fn the_secret_is_never_shown() {
         let secret = "GOCSPX-very-secret-value-1234";
         let masked = mask_secret(secret);
@@ -2326,7 +2326,7 @@ mod tests {
 
     // --- Idempotence -------------------------------------------------------
 
-    # [test]
+    #[test]
     fn authorize_does_nothing_when_the_current_token_still_works() {
         let dir = temp_dir("idem");
         let path = dir.join(CREDENTIALS_FILE);
@@ -2374,7 +2374,7 @@ mod tests {
 
     // --- The whole flow ----------------------------------------------------
 
-    # [test]
+    #[test]
     fn authorize_renews_the_credential_only_after_drive_accepts_it() {
         let dir = temp_dir("renew");
         let path = dir.join(CREDENTIALS_FILE);
@@ -2429,7 +2429,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn a_failed_exchange_leaves_the_credential_intact() {
         let dir = temp_dir("fail");
         let path = dir.join(CREDENTIALS_FILE);
@@ -2466,7 +2466,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn the_state_of_the_redirect_url_must_match() {
         let dir = temp_dir("state");
         let path = dir.join(CREDENTIALS_FILE);
@@ -2504,7 +2504,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn a_code_given_out_of_band_cannot_be_checked_against_a_state() {
         let dir = temp_dir("outofband");
         let path = dir.join(CREDENTIALS_FILE);
@@ -2547,7 +2547,7 @@ mod tests {
 
     // --- The retries -------------------------------------------------------
 
-    # [test]
+    #[test]
     fn the_backoff_grows_and_is_capped() {
         let policy = RetryPolicy::default();
         assert_eq!(backoff_delay(&policy, 1), Duration::from_secs(1));
@@ -2558,7 +2558,7 @@ mod tests {
         assert_eq!(backoff_delay(&policy, 9), Duration::from_secs(8));
     }
 
-    # [test]
+    #[test]
     fn the_transport_is_retried_on_a_server_error() {
         let transport = FakeTransport::new(vec![
             FakeTransport::ok(503, "busy"),
@@ -2572,7 +2572,7 @@ mod tests {
         assert_eq!(transport.count(), 2);
     }
 
-    # [test]
+    #[test]
     fn the_transport_is_retried_on_a_network_failure() {
         let transport = FakeTransport::new(vec![
             FakeTransport::failing("no DNS"),
@@ -2588,7 +2588,7 @@ mod tests {
 
     // --- The command line --------------------------------------------------
 
-    # [test]
+    #[test]
     fn the_command_line_is_parsed() {
         let args: Vec<String> = [
             "autorizar",
@@ -2610,7 +2610,7 @@ mod tests {
         assert!(cli.json);
     }
 
-    # [test]
+    #[test]
     fn the_token_command_needs_a_url() {
         let args: Vec<String> = vec!["token".to_string()];
         assert!(parse_args(&args).is_err());
@@ -2624,7 +2624,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn an_unknown_option_is_rejected() {
         let args: Vec<String> = vec!["verificar".to_string(), "--nope".to_string()];
         assert!(parse_args(&args).is_err());
@@ -2632,7 +2632,7 @@ mod tests {
 
     // --- The paths ---------------------------------------------------------
 
-    # [test]
+    #[test]
     fn the_environment_wins_over_the_state_dir() {
         let cli = Cli {
             state_dir: Some("/tmp/other".to_string()),
@@ -2649,7 +2649,7 @@ mod tests {
 
     // --- The token command -------------------------------------------------
 
-    # [test]
+    #[test]
     fn the_token_command_extracts_the_code() {
         let report = run_token("http://localhost/?code=4%2F0Abc&state=st").unwrap();
         assert_eq!(report.code.as_deref(), Some("4/0Abc"));
@@ -2662,7 +2662,7 @@ mod tests {
 
     // --- The encoding ------------------------------------------------------
 
-    # [test]
+    #[test]
     fn the_percent_encoding_round_trips() {
         assert_eq!(percent_encode("a b"), "a%20b");
         assert_eq!(percent_encode("a/b:c"), "a%2Fb%3Ac");
@@ -2673,7 +2673,7 @@ mod tests {
         assert_eq!(percent_decode("4%2F0A"), "4/0A");
     }
 
-    # [test]
+    #[test]
     fn only_loopback_origins_are_forwarded() {
         assert_eq!(
             loopback_origin("http://localhost:8080/?code=abc"),

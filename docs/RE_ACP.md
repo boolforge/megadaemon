@@ -1,4 +1,4 @@
-# RE — **ACP (Agent Client Protocol)**: reference contract
+# RE — **ACP (Agent Client Protocol)**: contrato de referencia
 
 > MegaDaemon · subagente de RE de productos · 2026‑11‑27
 > ACP es **el estándar de facto** para conectar un editor con un agente: ya lo
@@ -14,7 +14,7 @@
 
 ---
 
-# # 1. Why ACP and not something else
+## 1. Por qué ACP y no otra cosa
 
 Tres implementaciones independientes measured, con el mismo cable:
 
@@ -40,7 +40,7 @@ relay es `chisel-acp-relay/src/sessions.rs`.
 
 Medido en `chisel-agent/src/acp_shared/initialize.rs` y en las cadenas del binario.
 
-# ## 2.1 Message
+### 2.1 Mensaje
 
 ```jsonc
 // → agente
@@ -127,7 +127,7 @@ AgentAuthCapabilities { logout: bool }
 
 ## 3. Métodos ACP
 
-# ## 3.1 Client → agent (11 core + 9 auxiliary)
+### 3.1 Cliente → agente (11 del núcleo + 9 auxiliares)
 
 | Método | Request | Response |
 |---|---|---|
@@ -152,14 +152,14 @@ AgentAuthCapabilities { logout: bool }
 | `terminal/release` | — | — |
 | `elicitation/create` | `CreateElicitationRequest` | `CreateElicitationResponse` |
 
-# ## 3.2 Agent → client (notifications)
+### 3.2 Agente → cliente (notificaciones)
 
 | Método | Payload |
 |---|---|
 | `session/update` | `SessionUpdate` (13 variantes, §5) |
 | `session/request_permission` | `RequestPermissionOutcome` |
 
-# ## 3.3 Literal outline of each message
+### 3.3 Esquema literal de cada mensaje
 
 **`NewSessionRequest`** — `{ cwd: string, mcpServers: McpServer[] }`
 **`NewSessionResponse`** — `{ modes: SessionModeState }`
@@ -219,7 +219,7 @@ AgentAuthCapabilities { logout: bool }
 
 ---
 
-# #4. Content (blocks)
+## 4. Contenido (bloques)
 
 ```
 ContentBlock = TextContent | ResourceLink | ImageContent | AudioContent | EmbeddedResource
@@ -262,7 +262,7 @@ Notificación con tag `sessionUpdate`:
 | `compaction_update` | `{ compactionId: string, status: CompactionStatus }` |
 | `compaction_summary_chunk` | `{ summary: string }` |
 
-# ## 5.1 Tool calls
+### 5.1 Llamadas a herramienta
 
 ```
 ToolCall {
@@ -285,7 +285,7 @@ Terminal { terminalId: string, oldText: string, newText: string }
 ToolCallLocation { path: string, line: number }
 ```
 
-# ## 5.2 Elicitation (forms)
+### 5.2 Elicitación (formularios)
 
 ```
 CreateElicitationRequest { sessionId, message, mode: ElicitationMode, schema: ElicitationSchema }
@@ -320,7 +320,7 @@ Todas van en `initialize.params._meta` (o en `clientCapabilities._meta`) y son
 **opt‑in**: el agente sólo anuncia la capacidad correspondiente si el cliente la
 pide. Fuente: `extensions/windsurf/dist/acp/AGENTS.md`, párrafo por párrafo.
 
-# ## 6.1 Table — name, what it carries, where it lands in MegaDaemon
+### 6.1 Tabla — nombre, qué lleva, dónde aterriza en MegaDaemon
 
 | # | Capacidad | Qué lleva / qué habilita | Módulo `rust-core/src/` |
 |---|---|---|---|
@@ -372,7 +372,7 @@ pide. Fuente: `extensions/windsurf/dist/acp/AGENTS.md`, párrafo por párrafo.
 
 ---
 
-# #7. Client-side: transport and types
+## 7. Del lado del cliente: transport y tipos
 
 `chisel-acp-client` (4 ficheros) + `chisel-acp-relay` (5):
 

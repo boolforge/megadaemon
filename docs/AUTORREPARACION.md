@@ -1,10 +1,10 @@
-# Self-repair and total mobile update
+# Autorreparación y actualización total del móvil
 
 *Medido y escrito el 2026-11-25, después de que el móvil quedara en un bucle
 (arriba, moría, el supervisor lo reiniciaba) y de que la Web UI perdiera la
 vista de Antigravity.*
 
-# # The real problem
+## El problema real
 
 El binario se actualizaba, pero **el resto del stack no**. El supervisor
 instalado en el móvil era una versión vieja cuyo prefijo era la ruta
@@ -28,7 +28,7 @@ daemon (UI y gateway caídos) y entraba en bucle de reinicios. Además:
 - el proceso supervisor en ejecución era el viejo, aunque su fichero ya
   fuera el nuevo ⇒ había que **matarlo** para que cargara la versión buena.
 
-# # The three pieces
+## Las tres piezas
 
 ### 1. Stack autocontenido (`rust-core/src/stack.rs`)
 
@@ -75,7 +75,7 @@ NDJSON del shim) y **lo publica en Drive** en `MegaDaemon/diagnostico/<nodo>/`.
 - **Sin secretos**: no se cita ni la API key, ni el token de sesión, ni las
   credenciales de Drive.
 
-# # How to use (from mobile, with root)
+## Cómo se usa (desde el móvil, con root)
 
 ```sh
 cd ~/storage/downloads/MiniMax
@@ -92,7 +92,7 @@ tools/leer-diagnostico.py          # el informe del móvil, sin ADB
 tools/leer-diagnostico.py --listar # qué hay publicado
 ```
 
-# # Measured figures
+## Cifras medidas
 
 | | valor |
 |---|---|

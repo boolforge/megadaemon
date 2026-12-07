@@ -52,7 +52,7 @@ pub struct Function {
     pub source_file:Option<String>,
     /// Linea en la PC de entrada (tabla pcvalue de `_func.pcln`).
     pub source_line:Option<i32>,
-    // / Go package (everything before the last '/' of the name).
+    /// Paquete Go (todo lo anterior al ultimo '/' del nombre).
     pub package:Option<String>,
     pub evidence:Vec<String>,
 }

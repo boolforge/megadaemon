@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Continue RE Go comp
+# Continuar RE Go comp
 
 > Sesión `b025ccbe-339a-4fda-babd-c4a5fe188517` · agente **General** · 79 mensajes
 

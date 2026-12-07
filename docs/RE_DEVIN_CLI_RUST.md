@@ -1,4 +1,4 @@
-# RE — Architecture of the **Devin CLI in Rust** (262 MB inside the package)
+# RE — Arquitectura de la **CLI Devin en Rust** (262 MB dentro del paquete)
 
 > MegaDaemon · subagente de RE de productos · 2026‑11‑27
 >
@@ -16,7 +16,7 @@
 
 ---
 
-# #1. Inventory: 20 internal crates, ~297 files
+## 1. Inventario: 20 crates internos, ~297 ficheros
 
 Cognition **no** escribió un monolito: escribió una CLI con un núcleo de agente
 separado, una capa de inferencia, un host de plugins y una UI.
@@ -41,7 +41,7 @@ separado, una capa de inferencia, un host de plugins y una UI.
 | `fx` | 3 | contexto + driver del bucle |
 | `plugin-host` | 8 | **host de plugins**: manifest, bundle_fetcher, ingest, list, mcp, actions, cloud |
 
-# ## 1.1 The rest of the binary
+### 1.1 El resto del binario
 
 **315 crates externos**, pero 3 llaman la atención porque son **una GUI en Rust**:
 
@@ -90,7 +90,7 @@ affogato/src/
 └── image.rs
 ```
 
-# ## 2.1 Pattern: the loop as **effects manager** ⭐
+### 2.1 Patrón: el bucle como **manejador de efectos** ⭐
 
 El bucle **no** llama directamente al modelo ni a las herramientas. Define
 **efectos** y delega cada familia en un manejador:
@@ -156,7 +156,7 @@ inference/src/
 └── stream.rs           ← streaming de la respuesta
 ```
 
-# ## 3.1 Model metadata (measured)
+### 3.1 Metadatos de modelo (medidos)
 
 ```
 model_type, tokenizer_type, model_features, model_name, embed_dim,
@@ -175,7 +175,7 @@ Tres campos destacan:
 - **`tool_formatter_type`** — cómo se formatean las tools **por modelo** (no todos los
   proveedores aceptan el mismo esquema de tool call).
 
-# ## 3.2 Error taxonomy (measurement, 17 values)
+### 3.2 Taxonomía de errores (medida, 17 valores)
 
 ```
 Unauthenticated | Timeout | RateLimited(retry_after) | QuotaExhausted
@@ -193,7 +193,7 @@ backoff respetando el servidor.
 `Result<ModelTurn, ModelError>` con `ModelError` como enum exhaustivo de 17
 variantes, **no** como string. Y `retry_after` como `Option<Duration>`.
 
-# ## 3.3 Product flags (measured)
+### 3.3 Flags de producto (medidos)
 
 ```
 enable_first_party_otel, enable_local_telemetry, user_prompt_credit_cap,
@@ -208,9 +208,9 @@ MegaDaemon eso es `tool_policy.rs`.
 
 ---
 
-# #4. Sessions: The store is a **forest**, not a list
+## 4. Sesiones: el almacén es un **bosque**, no una lista
 
-# ## 4.1 The SQLite schema (measured from the binary)
+### 4.1 El esquema SQLite (medido del binario)
 
 `DEVIN_SESSIONS_DIR` + `sessions.db`. Tablas:
 
@@ -285,7 +285,7 @@ CREATE INDEX idx_sessions_activity      ON sessions(last_activity_at);
 CREATE INDEX idx_sessions_hidden        ON sessions(hidden);
 ```
 
-# ## 4.2 What this teaches (patterns, not code)
+### 4.2 Lo que esto teachs (patrones, no código)
 
 | Patrón | Por qué importa |
 |---|---|
@@ -296,7 +296,7 @@ CREATE INDEX idx_sessions_hidden        ON sessions(hidden);
 | **`subagent_heads`** | Un índice `(session_id, agent_id) → chain_node_id`: se sabe **en qué nodo del bosque** murió cada subagente ⇒ se puede reanudar. |
 | **`live_row_times`** | Tiempos de vida de filas "vivas" ⇒ **métricas de latencia por operación**, guardadas en la BD. |
 
-# ## 4.3 Two warehouse backends, and a migration in progress
+### 4.3 Dos backends de almacén, y una migración en curso
 
 `session_store` acepta `sqlite` o `files`. El binario revela la **migración en
 curso**: `"import of sessions.db into the folder store failed; the SQLite history
@@ -336,7 +336,7 @@ RPC de cola"** es lo que hay que copiar (el diseño, no el código).
 
 ---
 
-# #6. Sandbox (metered, literal product text)
+## 6. Sandbox (medido, texto literal del producto)
 
 > **"Sandbox exec-tool processes (macOS seatbelt / Linux bwrap+seccomp)"**
 > `[Research Preview]`
@@ -360,11 +360,11 @@ se compila a una regla de bwrap/seccomp. Esa unificación es el patrón.
 
 ---
 
-# # 7. Plugins: the distribution protocol
+## 7. Plugins: el protocolo de distribución
 
 `plugin-host/src/{manifest.rs,bundle_fetcher.rs,ingest.rs,list.rs,mcp.rs,actions.rs,cloud.rs}`.
 
-# ## 7.1 Manifest (measured fields)
+### 7.1 Manifiesto (campos medidos)
 
 ```
 PluginManifest {
@@ -394,7 +394,7 @@ PluginManifest {
   la doc obliga a que el servidor se rechace en activación si lo lleva
   (`plugins/overview.mdx`).
 
-# ## 7.2 Template variables (measurements)
+### 7.2 Variables de plantilla (medidas)
 
 `CLAUDE_PROJECT_DIR` · `CLAUDE_PLUGIN_ROOT` · `PLUGIN_ROOT` · `PLUGIN_DATA`
 
@@ -409,7 +409,7 @@ skills escritos como Agent Skills (`.agents/skills/<name>/SKILL.md`) funcionen.
 
 ---
 
-# #8. What the backend is (for the wires)
+## 8. Lo que el backend es (por los cables)
 
 - **gRPC/protobuf**: `exa.api_server_pb.ApiServerService/GetAccountManagedPlugins`,
   `exa.seat_management_pb.SeatManagementService/GetUserStatus`,
@@ -424,7 +424,7 @@ skills escritos como Agent Skills (`.agents/skills/<name>/SKILL.md`) funcionen.
 
 ---
 
-# # 9. Summary: what MegaDaemon takes away
+## 9. Resumen: qué se lleva MegaDaemon
 
 | Patrón | Origen medido | Destino en MegaDaemon | Esfuerzo |
 |---|---|---|---|

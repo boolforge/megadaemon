@@ -1,4 +1,4 @@
-# Cockpit UI v2 — layout and data flow
+# UI v2 del cockpit — diseño y flujo de datos
 
 > Especificación de `web/cockpit_v2.html` + `web/webui_v2.css`.
 > Companion de `docs/API_V2.md` (el contrato de datos) y de
@@ -9,7 +9,7 @@
 
 ---
 
-# # 1. What changes from v1 and why
+## 1. Qué cambia respecto a v1 y por qué
 
 La v1 (`web/cockpit_template.html`, 1.779 líneas) es un cockpit de **una sola
 cosa**: el chat con el agente y un puñado de herramientas RE.  Todo lo demás
@@ -47,7 +47,7 @@ aditiva; el `dispatch` de `webui` sólo atiende `/api/v2/*`.
 * **Radios** `--r-xs` … `--r-pill`; **sombras** `--shadow-1` … `--shadow-3`.
 * **Objetivo táctil** `--tap: 44px` (mínimo, no negociable en un móvil).
 
-# ## 2.2 Light/Dark Mode
+### 2.2 Modo claro / oscuro
 
 ```css
 :root { color-scheme: dark; /* … */ }          /* por defecto */
@@ -62,7 +62,7 @@ El toggle escribe `data-theme` en `<html>` y lo guarda en `localStorage`
 (`md_theme`): `auto` → `dark` → `light` → `auto`.  Con `auto` se **quita** el
 atributo y decide el sistema.
 
-# ## 2.3 Mobile-first
+### 2.3 Mobile-first
 
 * Layout de una columna; a partir de **900 px** la barra de pestañas se
   convierte en rail lateral y las rejillas pasan a 2-3 columnas
@@ -88,7 +88,7 @@ atributo y decide el sistema.
 * Navegación por teclado completa: `Ctrl/Cmd+K` (palette), `Esc` (cierra),
   flechas + `Enter` en la palette, `R` para refrescar (fuera de campos).
 
-# ## 2.5 Zero dependencies
+### 2.5 Cero dependencias
 
 Ni CDN, ni fuentes remotas, ni librerías JS.  Los iconos son SVG inline; el
 SHA-256 del cliente está implementado en JS puro (≈60 líneas) para que
@@ -97,7 +97,7 @@ SHA-256 del cliente está implementado en JS puro (≈60 líneas) para que
 
 ---
 
-# #3. UI Architecture
+## 3. Arquitectura de la UI
 
 ```
 ┌─ appbar ───────────────────────────────────────────────────────────┐
@@ -126,7 +126,7 @@ SHA-256 del cliente está implementado en JS puro (≈60 líneas) para que
 
 ---
 
-# #4. All 9 views
+## 4. Las 9 vistas
 
 ### 4.1 Resumen — `view-resumen`
 
@@ -294,7 +294,7 @@ SHA-256 del cliente está implementado en JS puro (≈60 líneas) para que
   la **tabla completa de la API v2** (autogenerada por el daemon) y la
   **política de auth**.
 
-# ## 4.12 Bus Dashboard, Voice, Live RE and Administration
+### 4.12 Tablero del bus, voz, RE en vivo y administración
 
 **Tablero del bus (en `view-tablero`).**  Card "Tablero del bus (SQLite)" con
 selector de **rol** (`primary` / `worker` / `observer`, por defecto el del
@@ -333,7 +333,7 @@ resultado que se muestra es **la respuesta real del daemon**.
 
 ---
 
-# #5. Global Header
+## 5. Cabecera global
 
 | Elemento | Fuente | Comportamiento |
 |---|---|---|
@@ -383,7 +383,7 @@ daemon.  La UI nunca la imprime en logs ni en la URL.
 
 ---
 
-# #7. Data Flow (Summary)
+## 7. Flujo de datos (resumen)
 
 ```
 navegador                         daemon (cockpit_server + webui)
@@ -409,7 +409,7 @@ o a los POST de la v2 (`nodes/*`, `share/*`, `delegation/apply`,
 
 ---
 
-# #8. What has been done/what has not been done (honesty)
+## 8. Qué se ha hecho / qué no (honestidad)
 
 **Hecho**
 

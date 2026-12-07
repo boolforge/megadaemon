@@ -100,7 +100,7 @@ pub enum Command {
 }
 
 impl Command {
-    // /The shell template of the command and the values ​​to interpolate.
+    // / The shell template of the command and the values ​​to interpolate.
     ///
     // / The values ​​are NOT quoted here: the caller quotes them with the
     // / escaping of the daemon, so that there is only ONE escaping in the
@@ -460,11 +460,11 @@ fn resolve_node_optional(
     Ok(Some(found[index].clone()))
 }
 
-// / The account of the screen has to be the account of the owner.
+/// The account of the screen has to be the account of the owner.
 ///
-// / The rule is strict: the text of the node (or its label) has to BE the
-// / configured email.  If the screen shows another account, the automation
-// / stops: it never taps an account that the owner did not ask for.
+/// The rule is strict: the text of the node (or its label) has to BE the
+/// configured email.  If the screen shows another account, the automation
+/// stops: it never taps an account that the owner did not ask for.
 fn verify_account(node: &Node, ctx: &Context, text_available: bool) -> Result<(), Error> {
     let Some(account) = ctx.account.as_ref() else {
         return Err(Error::NoAccount);

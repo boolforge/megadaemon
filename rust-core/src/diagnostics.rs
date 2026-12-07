@@ -1,36 +1,36 @@
-// ! **Automatic and automatic diagnosis**: the mobile publishes its status
-// ! complete in Drive and root reads it from the sandbox (without ADB, without
-// ! no one paste terminal output by hand).
+//! **Diagnóstico automático y automático**: el móvil publica su estado
+//! completo en Drive y el root lo lee desde el sandbox (sin ADB, sin que
+//! nadie pegue salida de terminal a mano).
 //!
-// ! BECAUSE
+//! POR QUÉ
 //! --------
-// ! MEASURED (2026-11-25): the phone was in a loop (started, died,
-// ! the supervisor reset it) and each diagnosis required the user to
-// ! Paste a block of text in the chat.  That is slow, it is lost and it is not
+//! MEASURED (2026-11-25): el móvil estaba en un bucle (arrancaba, moría,
+//! el supervisor lo reiniciaba) y cada diagnóstico exigía que el usuario
+//! pegase un bloque de texto en el chat.  Eso es lento, se pierde y no es
 //! reproducible.
 //!
-// ! WHAT ARE YOU DOING
+//! QUÉ HACE
 //! ---------
 //! 1. [`recoger`]: estado completo del nodo en JSON (procesos, puertos,
 //!    `/health`, stack, binario, log, NDJSON del shim, energía, red).
 //! 2. [`a_markdown`]: el mismo estado en Markdown, legible por una persona.
 //! 3. [`publicar`]: lo sube a Drive (`MegaDaemon/diagnostico/<nodo>/`), que
-// !    It's where root looks.
+//!    es donde el root mira.
 //! 4. [`publicar_periodico`]: lo sube solo cada N minutos.
 //!
-// ! The content DOES NOT carry secrets: neither the API key, nor the session token, nor
-// ! Drive credentials.  Credentials files are cited only
-// ! by its path and its truncated hash.
+//! El contenido NO lleva secretos: ni la API key, ni el token de sesión, ni
+//! las credenciales de Drive.  Los ficheros de credenciales se citan sólo
+//! por su ruta y su hash truncado.
 //!
-// ! Author: MegaDaemon root session (2026-11-25).
+//! Autor: sesión root de MegaDaemon (2026-11-25).
 
 use serde_json::{json, Value};
 use std::path::Path;
 
-// /Folder (VFS) where diagnostics are published.
+/// Carpeta (VFS) donde se publican los diagnósticos.
 pub const CARPETA_VFS: &str = "MegaDaemon/diagnostico";
 
-// /Node name (for Drive routes).
+/// Nombre del nodo (para las rutas de Drive).
 pub fn nodo() -> String {
     std::env::var("MEGADAEMON_INSTANCE_NAME")
         .ok()
@@ -38,8 +38,8 @@ pub fn nodo() -> String {
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| {
             // MEASURED (2026-12-04): el knob `general.nombre_instancia` esta
-            // documented and NO ONE read it.  Now the configuration decides
-            // (the motor applies the environment on top).
+            // documentado y NADIE lo leia.  Ahora lo decide la configuracion
+            // (el motor aplica el entorno encima).
             let knob = crate::effective_config::string_de("general.nombre_instancia", "");
             if !knob.trim().is_empty() {
                 return knob.trim().to_string();
@@ -50,7 +50,7 @@ pub fn nodo() -> String {
         })
 }
 
-// / Epoch in seconds.
+/// Epoch en segundos.
 fn ahora() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -59,11 +59,11 @@ fn ahora() -> u64 {
 }
 
 /// Texto de un fichero, recortado a `max` bytes (cola).
-// / Compact NDJSON summary of the shim.
+/// Resumen compacto del NDJSON del shim.
 ///
-// / It is left with what must be VERIFIED (what route was requested, what actual route
-// / worked, how many variants were tested, what status was returned) and remove
-// / the bodies, which are enormous and do not contribute to the diagnosis.
+/// Se queda con lo que hay que VERIFICAR (que ruta se pidio, que ruta real
+/// funciono, cuantas variantes se probaron, que status devolvio) y quita
+/// los cuerpos, que son enormes y no aportan para el diagnostico.
 fn resumen_shim(ruta: &str, max: usize) -> Vec<Value> {
     let Ok(datos) = std::fs::read(ruta) else {
         return Vec::new();
@@ -80,9 +80,9 @@ fn resumen_shim(ruta: &str, max: usize) -> Vec<Value> {
             "ts": v.get("ts").cloned().unwrap_or(Value::Null),
             "m": v.get("metodo").cloned().unwrap_or(Value::Null),
             "ruta": v.get("ruta").cloned().unwrap_or(Value::Null),
-            // MEASURED (2026-11-26): the LS consults the status of an operation
+            // MEASURED (2026-11-26): el LS consulta el estado de una operacion
             // en `/v1internal/` CON query (`?operationId=…`).  Sin este
-            // field you can't know what it's asking for or why it's stuck.
+            // campo no se puede saber que pide ni por que se atasca.
             "query": v.get("query").cloned().unwrap_or(Value::Null),
             "ruta_real": v.get("ruta_real").cloned().unwrap_or(Value::Null),
             "variantes": v.get("variantes").cloned().unwrap_or(Value::Null),
@@ -119,11 +119,11 @@ fn ultimas_lineas(ruta: &str, max: usize) -> Vec<String> {
     out
 }
 
-// / Daemon processes (cmdline + RSS).
+/// Procesos del daemon (cmdline + RSS).
 ///
 /// Devuelve la lista y **cuántos `cmdline` no se han podido leer**: un
-// / process that cannot be read is NOT "there is no" (MEASURED 2026-11-28, mobile:
-// / the supervisor count was 0 because the read error was swallowed).
+/// proceso que no se puede leer NO es "no hay" (MEASURED 2026-11-28, movil:
+/// el conteo de supervisores era 0 porque el error de lectura se tragaba).
 fn procesos() -> (Value, usize) {
     let mut lista = Vec::new();
     let mut ilegibles = 0usize;
@@ -136,8 +136,8 @@ fn procesos() -> (Value, usize) {
             let cmd = match std::fs::read(e.path().join("cmdline")) {
                 Ok(c) => c,
                 Err(err) => {
-                    // ENOENT = the process is gone while we look at it: it is
-                    // a normal run, not a read failure.
+                    // ENOENT = el proceso se ha ido mientras lo miramos: es
+                    // una carrera normal, no un fallo de lectura.
                     if err.kind() != std::io::ErrorKind::NotFound {
                         ilegibles += 1;
                     }
@@ -148,11 +148,11 @@ fn procesos() -> (Value, usize) {
                 .replace('\0', " ")
                 .trim()
                 .to_string();
-            // MEASURED (2026-11-25): the filter only let through the
-            // MegaDaemon, so the diagnosis did NOT say if the language
-            // Antigravity server was alive, with what .so there was
-            // loaded or what he asked for.  That is just what is necessary for him
-            // login.  Antigravity processes and the
+            // MEASURED (2026-11-25): el filtro solo dejaba pasar lo de
+            // MegaDaemon, asi que el diagnostico NO decia si el language
+            // server de Antigravity estaba vivo, con que .so habia
+            // cargado ni que pidio.  Eso es justo lo necesario para el
+            // login.  Ahora se incluyen los procesos de Antigravity y el
             // language server.
             let es_agy = cmd.contains("com.agy")
                 || cmd.contains("language_server")
@@ -209,11 +209,11 @@ fn puertos() -> Value {
 /// `/health` del cockpit (local, sin credenciales).
 ///
 /// MEASURED (2026-11-25): con `curl` no se puede (el móvil no lo trae) y el
-// / HTTP client of the daemon downloads to file ⇒ a temporary is used and
-// / reads.
+/// cliente HTTP del daemon descarga a fichero ⇒ se usa un temporal y se
+/// lee.
 fn health(puerto: u16) -> Value {
-    // MEASURED (2026-12-04): name was just the PID - two checks
-    // health of the same process (or two threads) shared the file.
+    // MEASURED (2026-12-04): el nombre era solo el PID: dos comprobaciones
+    // de salud del mismo proceso (o dos hilos) compartian el fichero.
     let tmp = std::env::temp_dir().join(format!("md-health-{}.json", crate::util_fs::nonce()));
     let opts = crate::http_transfer::Opciones {
         destino: Some(tmp.clone()),
@@ -240,14 +240,14 @@ fn health(puerto: u16) -> Value {
     })
 }
 
-// / The status of the Antigravity ACCOUNT (the login).
+/// El estado de la CUENTA de Antigravity (el login).
 ///
-// / MEASURED (2026-11-25): The "Continue with Google" screen means that the
+/// MEASURED (2026-11-25): la pantalla "Continue with Google" significa que la
 /// cuenta no esta cargada.  Aqui se ve si el `antigravity_state.pbtxt`
-// / exists, what model it requests and if there is any error marker.
+/// existe, que modelo pide y si hay algun marcador de error.
 ///
-// / The entire file is NOT printed: it may contain identifiers.  They are taken out
-// / only the interesting fields and whatever smells like a credential is written.
+/// NO se imprime el fichero entero: puede llevar identificadores.  Se sacan
+/// solo los camposinteresting y se redacta lo que huela a credencial.
 fn cuenta_agy() -> Value {
     let ruta = crate::antigravity_bridge::AGY_STATE;
     let Ok(txt) = std::fs::read_to_string(&ruta) else {
@@ -257,7 +257,7 @@ fn cuenta_agy() -> Value {
     out.insert("existe".to_string(), json!(true));
     out.insert("ruta".to_string(), json!(ruta));
     out.insert("bytes".to_string(), json!(txt.len()));
-    // The key fields of the pbtxt (name: value), writing the sensitive.
+    // Los campos clave del pbtxt (nombre: valor), redactando lo sensible.
     let mut claves: Vec<String> = Vec::new();
     for linea in txt.lines() {
         let t = linea.trim();
@@ -272,7 +272,7 @@ fn cuenta_agy() -> Value {
             continue;
         }
         let v = v.trim();
-        // No tokens or keys are copied.
+        // No se copian tokens ni claves.
         let sensible = k.to_ascii_lowercase().contains("token")
             || k.to_ascii_lowercase().contains("key")
             || k.to_ascii_lowercase().contains("secret")
@@ -294,16 +294,16 @@ fn cuenta_agy() -> Value {
     json!(Value::Object(out))
 }
 
-// / Logs of the Antigravity app ITSELF (where the login error is).
+/// Logs de la PROPIA app de Antigravity (donde esta el error del login).
 ///
-// / MEASURED (2026-11-25): the daemon only had the supervisor log; he
-// / real error ("login failed") was in the app log, which is only
-// / can read from the mobile (the daemon runs there with root).
+/// MEASURED (2026-11-25): el daemon solo tenia el log del supervisor; el
+/// error real ("falla el login") estaba en el log de la app, que solo se
+/// puede leer desde el movil (el daemon corre ahi con root).
 pub fn logs_de_la_app() -> Vec<Value> {
     let base = Path::new(crate::antigravity_endpoint::RAIZ_APP);
     let mut out = Vec::new();
-    // The app logs are in various places depending on the version; HE
-    // They go through the most probable ones and take the last lines.
+    // Los logs de la app estan en varios sitios segun la version; se
+    // recorren los mas probables y se cogen las ultimas lineas.
     let candidatos = [
         "logs",
         "logs/window1",
@@ -318,7 +318,7 @@ pub fn logs_de_la_app() -> Vec<Value> {
             continue;
         };
         let mut ficheros: Vec<_> = entradas.flatten().collect();
-        // The most recent first.
+        // Los mas recientes primero.
         ficheros.sort_by_key(|e| {
             e.metadata()
                 .and_then(|m| m.modified())
@@ -345,7 +345,7 @@ pub fn logs_de_la_app() -> Vec<Value> {
     out
 }
 
-// / The app logs in JSON format (for the CLI and the endpoint).
+/// Los logs de la app en formato JSON (para el CLI y el endpoint).
 pub fn logs_de_la_app_publicos(n: usize) -> Value {
     let logs = logs_de_la_app();
     let ficheros: Vec<Value> = logs
@@ -374,8 +374,8 @@ pub fn logs_de_la_app_publicos(n: usize) -> Value {
 
 /// Sube los logs de la app a Drive (`MegaDaemon/diagnostico/<nodo>/`).
 ///
-// / It is the way for root to see the login error WITHOUT the user
-// / have to paste text and without ADB.
+/// Es la via para que el root vea el error del login SIN que el usuario
+/// tenga que pegar texto y sin ADB.
 pub fn publicar_logs_agy(v: &Value) -> Result<Value, String> {
     let state = crate::cockpit_server::state_dir();
     let dir = Path::new(&state).join("diagnostico");
@@ -391,12 +391,12 @@ pub fn publicar_logs_agy(v: &Value) -> Result<Value, String> {
     Ok(json!({"ok": true, "vfs": vfs, "archivo": j}))
 }
 
-// / State of the self-contained stack.
+/// Estado del stack autocontenido.
 fn stack() -> Value {
     crate::stack::estado_json(&crate::stack::Config::del_entorno())
 }
 
-// / Binary in service: path, size, SHA-256 and build.
+/// Binario en servicio: ruta, tamaño, SHA-256 y build.
 fn binario() -> Value {
     let cfg = crate::stack::Config::del_entorno();
     let ruta = format!("{}/megadaemon-core", cfg.prefijo);
@@ -413,7 +413,7 @@ fn binario() -> Value {
     })
 }
 
-// / Energy/temperature (what the supervisor measures).
+/// Energía/temperatura (lo que el supervisor mide).
 fn energia() -> Value {
     let mut v = serde_json::Map::new();
     for (etiqueta, ruta) in [
@@ -425,7 +425,7 @@ fn energia() -> Value {
         if let Ok(s) = std::fs::read_to_string(ruta) {
             let t = s.trim();
             if let Ok(n) = t.parse::<i64>() {
-                // Thermometers give milli-degrees.
+                // Los termómetros dan mili-grados.
                 let valor = if n > 1000 { n / 1000 } else { n };
                 v.insert(etiqueta.to_string(), json!(valor));
             } else {
@@ -436,7 +436,7 @@ fn energia() -> Value {
     Value::Object(v)
 }
 
-// / Network: IP and current tunnel.
+/// Red: IP y túnel vigente.
 fn red() -> Value {
     let mut ip = Vec::new();
     if let Ok(entradas) = std::fs::read_dir("/sys/class/net") {
@@ -450,9 +450,9 @@ fn red() -> Value {
             }
         }
     }
-    // MEASURED (2026-11-25): the COCKPIT tunnel is the one that matters (it is the
-    // that serves the Web UI) and lives in the persistent prefix.  The one from
-    // mcp-legacy is in the legacy path (and now off by default).
+    // MEASURED (2026-11-25): el túnel del COCKPIT es el que importa (es el
+    // que sirve la Web UI) y vive en el prefijo persistente.  El del
+    // mcp-legacy esta en la ruta legacy (y ahora apagado por defecto).
     let leer = |p: &str| -> Option<String> {
         std::fs::read_to_string(p)
             .ok()
@@ -461,12 +461,12 @@ fn red() -> Value {
     };
     let tunel_cockpit = leer("/data/adb/megadaemon/tunnel.url")
         .or_else(|| leer("/data/local/tmp/megadaemon/tunnel.url"));
-    // MEASURED (2026-11-28, mobile): the diagnosis read ONLY the legacy route
+    // MEASURED (2026-11-28, movil): el diagnostico leia SOLO la ruta legacy
     // (`/data/local/tmp/megadaemon/`), que es la que escribe el supervisor
     // OBSOLETO (`99-megadaemon.sh.bak-50k`) => ensegnaba como "vivo" el
-    // mcp-legacy tunnel of the old supervisor, while the canonical one (which
-    // writes in the persistent prefix) was not seen.  Now BOTH are read
-    // routes: the canonical one rules, the legacy one is the backup.
+    // tunel mcp-legacy del supervisor viejo, mientras el canónico (que
+    // escribe en el prefijo persistente) no se veia.  Ahora se leen LAS DOS
+    // rutas: la canonica manda, la legacy es el respaldo.
     let tunel_mcp = leer("/data/adb/megadaemon/mcp_tunnel.url")
         .or_else(|| leer("/data/local/tmp/megadaemon/mcp_tunnel.url"));
     json!({
@@ -476,12 +476,12 @@ fn red() -> Value {
     })
 }
 
-// / **Collects the complete state of the node.**
+/// **Recoge el estado completo del nodo.**
 pub fn recoger() -> Value {
     let puerto = crate::effective_config::u64_de("general.puerto_gateway", 9090) as u16;
     let state = crate::cockpit_server::state_dir();
-    // MEASURED (2026-11-28, mobile): /proc sweep is done ONE time (the
-    // mobile has hundreds of processes and each sweep costs seconds).
+    // MEASURED (2026-11-28, movil): el barrido de /proc se hace UNA vez (el
+    // movil tiene cientos de procesos y cada barrido cuesta segundos).
     let supervisores = crate::stack::estado_supervisores();
     let procesos = procesos();
     json!({
@@ -490,18 +490,18 @@ pub fn recoger() -> Value {
         "build": crate::self_update::build_info(),
         "procesos": procesos.0,
         // MEASURED (2026-11-28, movil): cuantos `cmdline` NO se han podido
-        // read (so that "not listed" is not confused with
-        // "does not exist").
+        // leer (para que "no aparece en la lista" no se confunda con
+        // "no existe").
         "procesos_ilegibles": procesos.1,
-        // MEASURED (2026-11-25): with TWO living supervisors (the canonical and
-        // its .bak copy) the phone went into a reboot loop.  He
-        // diagnosis says it explicitly.
-        // MEASURED (2026-11-28, mobile): "supervisors" is the actual TOTAL of
-        // living supervisors (canonical + copies).  Before it counted for
+        // MEASURED (2026-11-25): con DOS supervisores vivos (el canónico y
+        // su copia .bak) el móvil entraba en bucle de reinicios.  El
+        // diagnóstico lo dice explícitamente.
+        // MEASURED (2026-11-28, movil): "supervisores" es el TOTAL real de
+        // supervisores vivos (canonico + copias).  Antes contaba por
         // SUBSTRING => contaba el propio comando que cuenta
         // (`grep -lsa 99-megadaemon.sh /proc/[0-9]*/cmdline`) => el numero
-        // It depended on whether that command was running.  The detail goes in
-        // "status_supervisors" (canonical / non-canonical / garbled).
+        // dependia de si ese comando estaba corriendo.  El detalle va en
+        // "supervisores_estado" (canonicos / no canonicos / ilegibles).
         "supervisores": supervisores.total(),
         "supervisores_estado": crate::stack::estado_supervisores_json_de(&supervisores),
         "puertos": puertos(),
@@ -510,43 +510,43 @@ pub fn recoger() -> Value {
         "binario": binario(),
         "energia": energia(),
         "red": red(),
-        // MEASURED (2026-11-25): with 6,000 B only 46 lines fit and it is not
-        // I saw the pattern of restarts.  Expanded to 60,000 B (~600 lines).
+        // MEASURED (2026-11-25): con 6.000 B solo cupian 46 lineas y no se
+        // veia el patron de reinicios.  Ampliado a 60.000 B (~600 lineas).
         "log": ultimas_lineas("/sdcard/megadaemon.log", 60_000),
-        // Explicit history of daemon restarts (written by the
-        // supervisor).  This is what allows us to see if the restart loop
-        // remains alive without depending on the text log.
+        // Historial explicito de reinicios del daemon (lo escribe el
+        // supervisor).  Es lo que permite ver si el bucle de reinicios
+        // sigue vivo sin depender del log de texto.
         "reinicios": ultimas_lineas("/data/adb/megadaemon/reinicios.log", 20_000),
         // MEASURED (2026-11-25): el login de Antigravity fallaba y NO se
-        // could know why without the state of the instrumentation (if the
-        // .so patched is on, if the model is registered) nor the
-        // logs of the app itself (where the real error is).
+        // podia saber por que sin el estado de la instrumentacion (si el
+        // .so parcheado esta puesto, si el modelo esta registrado) ni los
+        // logs de la propia app (donde esta el error de verdad).
         "instrumentacion": crate::agy_instrumentation::estado(),
-        // MEASURED (2026-11-25): the login failed and this tells if the account
+        // MEASURED (2026-11-25): el login fallaba y esto dice si la cuenta
         // esta registrada y con que modelo (el `antigravity_state.pbtxt`).
         "cuenta": cuenta_agy(),
         "ags_logs": logs_de_la_app(),
-        // MEASURED (2026-11-25): with 4,000 B only 6 NDJSON entries could fit
+        // MEASURED (2026-11-25): con 4.000 B solo cabian 6 entradas del NDJSON
         // del shim => no se veía ni una sola vez que ruta real se uso ni
-        // How many variants were tested (which is just what you have to do)
-        // check for MIXED dialect fix).  Expanded to 120,000 B
-        // (~150 entries).
+        // cuantas variantes se probaron (que es justo lo que hay que
+        // verificar del fix del dialecto MIXTO).  Ampliado a 120.000 B
+        // (~150 entradas).
         "shim": ultimas_lineas("/data/adb/megadaemon/state/agyshim.ndjson", 120_000),
-        // And a compact SUMMARY: the last 300 entries without the bodies
-        // (which are huge) but with what matters to verify:
-        // requested route, REAL route used, how many variants were tested, the
-        // status and the applied rule.
+        // Y un RESUMEN compacto: las ultimas 300 entradas sin los cuerpos
+        // (que son enormes) pero con lo que importa para verificar:
+        // ruta pedida, ruta REAL usada, cuantas variantes se probaron, el
+        // status y la regla aplicada.
         "shim_resumen": resumen_shim("/data/adb/megadaemon/state/agyshim.ndjson", 300),
-        // MEASURED (2026-11-26, mobile): the list of PROJECTS in the app (the
+        // MEASURED (2026-11-26, movil): la lista de PROYECTOS de la app (la
         // columna `project_id` de su DB).  Si alguna conversacion la tiene
-        // EMPTY, the language server fails with "read_projects_empty_id" and the
-        // app asks for Google login.  It is read in READ ONLY.
+        // VACIA, el language server falla con "read_projects_empty_id" y la
+        // app pide el login de Google.  Se lee en SOLO LECTURA.
         "agy_db": crate::antigravity_sessions::proyectos(),
         "state_dir": state,
     })
 }
 
-// / The state in Markdown (human readable).
+/// El estado en Markdown (legible por una persona).
 pub fn a_markdown(v: &Value) -> String {
     let mut s = String::new();
     s.push_str(&format!(
@@ -558,8 +558,8 @@ pub fn a_markdown(v: &Value) -> String {
         v["build"]["short"].as_str().unwrap_or("?")
     ));
     s.push_str(&format!("- ts: `{}`\n\n", v["ts"].as_u64().unwrap_or(0)));
-    // MEASURED (2026-11-28, mobile): "0 supervisors" and "could not read
-    // /proc" are DIFFERENT THINGS and the report has to distinguish them.
+    // MEASURED (2026-11-28, movil): "0 supervisores" y "no se pudo leer
+    // /proc" son COSAS DISTINTAS y el informe tiene que distinguirlas.
     let det = &v["supervisores_estado"];
     let canonicos = det["canonicos"].as_u64().unwrap_or(0);
     let no_canonicos = det["no_canonicos"].as_u64().unwrap_or(0);
@@ -640,8 +640,8 @@ pub fn escribir_local() -> Result<std::path::PathBuf, String> {
 
 /// **Publica el diagnóstico en Drive** (`MegaDaemon/diagnostico/<nodo>/`).
 ///
-// / It is what allows the root to read the state of the mobile from the sandbox,
-// / without ADB and without anyone pasting text.
+/// Es lo que permite al root leer el estado del móvil desde el sandbox,
+/// sin ADB y sin que nadie pegue texto.
 pub fn publicar() -> Result<Value, String> {
     let state = crate::cockpit_server::state_dir();
     let v = recoger();
@@ -665,7 +665,7 @@ pub fn publicar() -> Result<Value, String> {
         .map_err(|e| format!("no se pudo subir el json a Drive: {e}"))?;
     let m = crate::drive_vfs::write_local_file(&ruta_md, &vfs, &format!("{base}.md"), sd)
         .map_err(|e| format!("no se pudo subir el md a Drive: {e}"))?;
-    // Index: the latest status, so you don't have to list the folder.
+    // Índice: el último estado, para no tener que listar la carpeta.
     let indice = dir_local.join("ultimo.json");
     std::fs::write(
         &indice,
@@ -688,14 +688,14 @@ pub fn publicar() -> Result<Value, String> {
     }))
 }
 
-// / **Publish the PRESENCE marker**: a tiny file in Drive with
-// / the live URL of the tunnel, rewritten as soon as it changes.
+/// **Publica el marcador de PRESENCIA**: un fichero diminuto en Drive con
+/// la URL viva del túnel, reescrito en cuanto cambia.
 ///
-// / MEASURED (2026-11-25): the cockpit tunnel is a *quick tunnel* of
-// /Cloudflare ⇒ New RANDOM URL on every reconnection (and reconnects to
-// / switch from WiFi to data, when you lose coverage or when cloudflared dies).
-// / The full diagnosis is published every 30 min ⇒ the URL could be
-// / expires 30 minutes.  With this flag, root sees it instantly.
+/// MEASURED (2026-11-25): el túnel del cockpit es un *quick tunnel* de
+/// Cloudflare ⇒ URL ALEATORIA nueva en cada reconexión (y se reconecta al
+/// cambiar de WiFi a datos, al perder cobertura o al morir cloudflared).
+/// El diagnóstico completo se publica cada 30 min ⇒ la URL podia estar
+/// caduca 30 minutos.  Con este marcador, el root lo ve al instante.
 ///
 /// El fichero se llama SIEMPRE igual (`presencia-<nodo>.json`): se BORRA y
 /// se vuelve a subir (el PATCH de Drive no funciona con `parents`).
@@ -712,10 +712,10 @@ pub fn publicar_presencia(url: &str) -> Result<Value, String> {
     let local = Path::new(&state).join("presencia.json");
     std::fs::write(&local, serde_json::to_vec_pretty(&v).unwrap_or_default())
         .map_err(|e| format!("no se pudo escribir {}: {e}", local.display()))?;
-    // MEASURED (2026-11-25): upload a file with a name that ALREADY exists in
+    // MEASURED (2026-11-25): subir un fichero con un nombre que YA existe en
     // Drive da conflicto, y el PATCH con `parents` devuelve 403.  La via que
-    // works is a NEW name per publication: the viewer stays with it
-    // most recent (the old ones are cleaned by hand, they are a few bytes).
+    // funciona es un nombre NUEVO por publicacion: el visor se queda con el
+    // mas reciente (los viejos se limpian a mano, son unos bytes).
     let vfs = format!("{CARPETA_VFS}/{}", nodo());
     let nombre = format!("presencia-{}-{ts}.json", nodo());
     let j = crate::drive_vfs::write_local_file(&local, &vfs, &nombre, Some(&state))
@@ -731,7 +731,7 @@ pub fn publicar_presencia(url: &str) -> Result<Value, String> {
 
 /// Publica el diagnóstico cada `minutos` (en un hilo aparte).
 ///
-// / It's idempotent and cheap: one small report at a time.
+/// Es idempotente y barato: un informe pequeño cada vez.
 pub fn publicar_periodico(minutos: u64) -> std::thread::JoinHandle<()> {
     std::thread::Builder::new()
         .name("diagnostico-drive".to_string())
@@ -740,7 +740,7 @@ pub fn publicar_periodico(minutos: u64) -> std::thread::JoinHandle<()> {
             loop {
                 // MEASURED (2026-11-25, movil): bateria al 14 % descargando.
                 // La publicacion del diagnostico usa red (Drive) => con la
-                // battery in "signal" the period is multiplied x3.
+                // bateria en "seal" se multiplica el periodo x3.
                 if crate::battery_advanced::modo_ahorro_activo() {
                     std::thread::sleep(periodo * 2);
                 }
@@ -759,11 +759,11 @@ pub fn publicar_periodico(minutos: u64) -> std::thread::JoinHandle<()> {
         .expect("hilo de diagnostico")
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn recoge_json_valido() {
         let v = recoger();
         assert!(v.is_object());
@@ -773,7 +773,7 @@ mod tests {
         assert!(v.get("procesos").is_some());
     }
 
-    # [test]
+    #[test]
     fn el_markdown_contiene_lo_importante() {
         let v = recoger();
         let md = a_markdown(&v);
@@ -782,7 +782,7 @@ mod tests {
         assert!(md.contains("## Binario"));
     }
 
-    # [test]
+    #[test]
     fn las_lineas_se_recortan() {
         let l = ultimas_lineas("/no/existe", 100);
         assert!(l.is_empty());

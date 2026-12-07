@@ -1,8 +1,8 @@
 #!/system/bin/sh
 # ---------------------------------------------------------------------------
-# ANTIGRAVITY BACKLOG SUPERVISOR (S21 Ultra)
+# SUPERVISOR DEL BACKLOG DE ANTIGRAVITY  (S21 Ultra)
 #
-# Why does this file exist (measured on 2026-11-22 on mobile, by root):
+# Por qué este fichero existe (medido el 2026-11-22 en el móvil, por root):
 #
 #   * El micro-daemon de Antigravity vive DENTRO del proceso `com.agy`.
 #     Medido: su última línea de log es
@@ -10,30 +10,30 @@
 #     y el `daemon.pid` (6905) hoy pertenece a OTRO proceso
 #     (`io.github.mekhontsev.magicdesk`) ⇒ el planificador murió y las 2
 #     tareas de `tasks.json` quedaron `enabled=true` pero sin ejecutar 3 días.
-# * Reboots don't save it either: the mobile restarted 4 times later
+#   * Los reinicios tampoco lo salvan: el móvil reinició 4 veces después
 #     (dropbox `SYSTEM_BOOT` 20-Nov 07:23, 20-Nov 20:25, 21-Nov 02:55,
-# 21-Nov 05:18) and the backlog remained dead.
+#     21-Nov 05:18) y el backlog siguió muerto.
 #
-# What this supervisor does:
+# Qué hace este supervisor:
 #   1. Mantiene vivo el runner (`antigravity-task-runner.sh`) cada N segundos.
 #   2. **Catch-up**: ejecuta las tareas con disparo `delay` cuyo `run_at` ya
 #      pasó y que NUNCA corrieron. Medido: `task_553653` (`minimax_bootstrap`,
 #      `run_at` 2026-11-19 12:09:13) nunca corrió y su log
 #      (`agy_standalone/bootstrap.log`) no existe.
 #   3. No pisa al daemon de la app: si `daemon.log` se ha tocado hace poco,
-# the live daemon owns the loop and the supervisor steps aside.
+#      el daemon vivo es el dueño del ciclo y el supervisor se aparta.
 #   4. Arranca solo tras cada reinicio: se instala como script de `service.d`
 #      de Magisk (`/data/adb/service.d/97-antigravity-tasks.sh`), que es
-# exactly the mechanism that this mobile already uses
+#      exactamente el mecanismo que ya usa este móvil
 #      (`91-adb-tcp.sh`, `98-cloudflared.sh`, `99-megadaemon.sh`).
 #
-# Use:
-# antigravity-task-supervisor.sh --install # copy + service.d + boot
-# antigravity-task-supervisor.sh --uninstall
-# antigravity-task-supervisor.sh --start # start the loop (detached)
-# antigravity-task-supervisor.sh --stop
-# antigravity-task-supervisor.sh --status
-# antigravity-task-supervisor.sh # foreground loop
+# Uso:
+#   antigravity-task-supervisor.sh --install     # copia + service.d + arranca
+#   antigravity-task-supervisor.sh --uninstall
+#   antigravity-task-supervisor.sh --start        # arranca el bucle (detached)
+#   antigravity-task-supervisor.sh --stop
+#   antigravity-task-supervisor.sh --status
+#   antigravity-task-supervisor.sh                # bucle en primer plano
 # ---------------------------------------------------------------------------
 set -u
 
@@ -71,7 +71,7 @@ is_running() {
 }
 
 daemon_alive() {
-  # If the daemon log has recently been touched, the LIVE daemon is the owner.
+  # Si el log del daemon se ha tocado hace poco, el daemon VIVO es el dueño.
   [ -f "$DAEMON_LOG" ] || return 1
   _m="$(stat -c %Y "$DAEMON_LOG" 2>/dev/null)"
   [ -n "$_m" ] || return 1
@@ -88,16 +88,16 @@ catchup_pending() {
   _out="$("$_py" "$_helper" --pending "$TASKS_JSON" 2>/dev/null | tail -n +2)"
   [ -n "$_out" ] || return 0
   # BUG REAL (medido 2026-11-22): el TSV de `antigravity-tasks.py` tiene las
-  # columns id, name, enabled, trigger_type, interval_sec, run_at_iso,
+  # columnas  id, name, enabled, trigger_type, interval_sec, run_at_iso,
   # last_run_status, last_run_duration_s, last_run_iso, command_digest,
   # command  => el COMANDO es la columna 11, no la 2.  Leyendo `id cmd` se
-  # executed the NAME of the task: measured on the mobile,
-  # "sh:1:minimax_bootstrap:not found"
-  # That's why the catch-up launched the wrong task.  Here they take the
-  # first and LAST column.
+  # ejecutaba el NOMBRE de la tarea: medido en el movil,
+  #   "sh: 1: minimax_bootstrap: not found"
+  # Por eso el catch-up lanzaba la tarea equivocada.  Aqui se toman la
+  # primera y la ULTIMA columna.
   # `antigravity-tasks.py --pending` emite exactamente 2 columnas:
   # id<TAB>command (ver el comentario en el helper: antes emitia 11 y el
-  # catch-up executed the task NAME instead of the command).
+  # catch-up ejecutaba el NOMBRE de la tarea en vez del comando).
   echo "$_out" | while IFS="$(printf '\t')" read -r id cmd; do
     [ -n "$id" ] || continue
     [ -n "$cmd" ] || continue
@@ -118,20 +118,20 @@ run_cycle() {
   return $_rc
 }
 
-# Copy a file from SRC_DIR to STATE_DIR.
+# Copia un fichero de SRC_DIR a STATE_DIR.
 #
-# REAL BUG (measured 2026-11-22 on mobile): the supervisor already lives in
-# STATE_DIR (= /data/local/tmp/megadaemon/antigravity), so SRC_DIR and
+# BUG REAL (medido 2026-11-22 en el móvil): el supervisor ya vive en
+# STATE_DIR (= /data/local/tmp/megadaemon/antigravity), asi que SRC_DIR y
 # STATE_DIR son el MISMO directorio => `cp` responde "are the same file",
 # devuelve 1 y el `--install` abortaba ANTES de crear el service.d => el
-# Antigravity backlog was left without autostart every time
-# reboot (measured: /data/adb/service.d/97-antigravity-tasks.sh did NOT exist).
+# backlog de Antigravity se quedaba sin arranque automatico en cada
+# reinicio (medido: /data/adb/service.d/97-antigravity-tasks.sh NO existia).
 copiar_si_distinto() {
   _src="$1"; _dst="$2"
   if [ "$_src" = "$_dst" ]; then
     return 0
   fi
-  # Same file per inode (bind mount / hard link): no need to copy either.
+  # Mismo fichero por inode (bind mount / hard link): tampoco hay que copiar.
   if [ -e "$_src" ] && [ -e "$_dst" ] && [ "$(ls -i "$_src" 2>/dev/null)" = "$(ls -i "$_dst" 2>/dev/null)" ]; then
     return 0
   fi
@@ -152,8 +152,8 @@ install() {
   if [ -d "$SERVICE_D" ]; then
     cat > "$SERVICE_SCRIPT" <<EOF
 #!/system/bin/sh
-# Magisk service.d: Starts Antigravity backlog after every reboot.
-# Generated by antigravity-task-supervisor.sh --install
+# Magisk service.d: arranca el backlog de Antigravity tras cada reinicio.
+# Generado por antigravity-task-supervisor.sh --install
 STATE_DIR="$STATE_DIR"
 [ -x "\$STATE_DIR/antigravity-task-supervisor.sh" ] || exit 0
 setsid nohup "\$STATE_DIR/antigravity-task-supervisor.sh" --start >/dev/null 2>&1

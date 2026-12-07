@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Bug hunter and ca
+# Cazador de bugs y ca
 
 > Sesión `34f74ed7-634a-47eb-a78e-89c46e7816ee` · agente **General** · 100 mensajes
 

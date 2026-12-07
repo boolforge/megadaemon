@@ -1,10 +1,10 @@
-// ! **PROFILE Backrest** (second piece of the massive backrest).
+//! **Respaldo de PERFIL** (segunda pieza del respaldo masivo).
 //!
-// ! The first piece (the APKs) is made by another module; This one takes care of **everything
-// ! what is not an APK** and which, however, is what makes a mobile
-// ! "be the same mobile again":
+//! La primera pieza (los APK) la hace otro módulo; esta se ocupa de **todo
+//! lo que no es un APK** y que, sin embargo, es lo que hace que un móvil
+//! "vuelva a ser el mismo móvil":
 //!
-// ! | Cube | What's in | Where you live (measured on the S21 Ultra) |
+//! | Cubo | Qué entra | Dónde vive (medido en el S21 Ultra) |
 //! |---|---|---|
 //! | `AppSharedPrefs` | preferencias de cada app | `/data/user/0/<pkg>/shared_prefs` (**928** apps) |
 //! | `AppFiles` | ficheros de datos de cada app | `/data/user/0/<pkg>/files` |
@@ -14,23 +14,23 @@
 //! | `Misc` | KDE Connect, notificaciones, ajustes del sistema | `/data/user/0/org.kde.kdeconnect_tp`, `/data/system/users/0/settings_*` |
 //! | `Sdcard` | lo que hay en `/sdcard` | `/data/media/0` (225 GB: **P2**, aparte) |
 //!
-// ! ## Prerequisite: root
+//! ## Requisito previo: root
 //!
 //! Sin root, `/data/user/0` es inaccesible (el sandbox de cada app). Con
 //! root (Magisk) el daemon lee `/data/user/0` directamente: es la **premisa**
-// ! of this entire module, and the plan says so if it cannot be read.
+//! de todo este módulo, y el plan lo dice si no se puede leer.
 //!
-// ! ## Two exit paths, one engine
+//! ## Dos caminos de salida, un solo motor
 //!
 //! * **Contenedor local** ([`capture_to_container`]): reutiliza
 //!   [`crate::backup_engine::capture`] (MDBK1: TAR + zstd + manifiesto +
-// !   optional encryption). It is the "nice" and verified way.
+//!   cifrado opcional). Es el camino "bonito" y verificado.
 //! * **Subida en streaming** ([`stream_to_drive`]): el mismo plan se
-// !   becomes a TAR that is **pushed to Drive while writing**, without
-// !   touch the mobile disk (which only has 10 GB free). In the end it
-// !   Upload the manifest with the SHA-256 of each file and each chunk.
+//!   convierte en un TAR que se **empuja a Drive mientras se escribe**, sin
+//!   tocar el disco del móvil (que sólo tiene 10 GB libres). Al final se
+//!   sube el manifiesto con el SHA-256 de cada fichero y de cada trozo.
 //!
-// ! There are not two drivers: the **plan** (what comes in and why) is the same, and the
+//! No hay dos motores: el **plan** (qué entra y por qué) es el mismo, y el
 //! motor de subida es [`crate::backup_stream`].
 
 use crate::backup_engine::{BackupPlan, BackupPolicy, BackupSource, CaptureOptions, EntryKind};
@@ -42,10 +42,10 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 // ---------------------------------------------------------------------------
-// Profiles and cubes
+// Perfiles y cubos
 // ---------------------------------------------------------------------------
 
-// / A profile data cube.
+/// Un cubo de datos del perfil.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Bucket {
     /// Preferencias de las apps (`shared_prefs`).
@@ -54,18 +54,18 @@ pub enum Bucket {
     AppFiles,
     /// Configuración del sistema (`/data/system`).
     SystemConfig,
-    // / User certificates and cryptographic material.
+    /// Certificados y material criptográfico del usuario.
     Certificates,
-    // / Browser profiles.
+    /// Perfiles de los navegadores.
     Browser,
-    // / Miscellaneous (KDE Connect, notifications, settings).
+    /// Misceláneos (KDE Connect, notificaciones, ajustes).
     Misc,
     /// `/sdcard` (multimedia del usuario).
     Sdcard,
 }
 
 impl Bucket {
-    // / Stable name (the one in the manifest).
+    /// Nombre estable (el que va en el manifiesto).
     pub fn as_str(self) -> &'static str {
         match self {
             Bucket::AppSharedPrefs => "shared_prefs",
@@ -78,7 +78,7 @@ impl Bucket {
         }
     }
 
-    // / All cubes.
+    /// Todos los cubos.
     pub fn all() -> [Bucket; 7] {
         [
             Bucket::AppSharedPrefs,
@@ -92,12 +92,12 @@ impl Bucket {
     }
 }
 
-// / The four priority profiles.
+/// Los cuatro perfiles de prioridad.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BackupProfile {
-    // / **P0**: apps + data (which can no longer be reinstalled).
+    /// **P0**: apps + datos (lo que ya no se puede re-instalar).
     P0AppsData,
-    // / **P1**: profile (configuration, certificates, browsers, miscellaneous).
+    /// **P1**: perfil (configuración, certificados, navegadores, varios).
     P1Profile,
     /// **P2**: `/sdcard` (multimedia).
     P2Sdcard,
@@ -106,7 +106,7 @@ pub enum BackupProfile {
 }
 
 impl BackupProfile {
-    // / Stable name.
+    /// Nombre estable.
     pub fn as_str(self) -> &'static str {
         match self {
             BackupProfile::P0AppsData => "P0",
@@ -116,7 +116,7 @@ impl BackupProfile {
         }
     }
 
-    // / Description for the user.
+    /// Descripción para el usuario.
     pub fn title(self) -> &'static str {
         match self {
             BackupProfile::P0AppsData => "P0 · apps y datos",
@@ -126,7 +126,7 @@ impl BackupProfile {
         }
     }
 
-    // / Cubes included in the profile.
+    /// Cubos que incluye el perfil.
     pub fn buckets(self) -> Vec<Bucket> {
         match self {
             BackupProfile::P0AppsData => vec![Bucket::AppSharedPrefs, Bucket::AppFiles],
@@ -142,7 +142,7 @@ impl BackupProfile {
         }
     }
 
-    // / The four profiles.
+    /// Los cuatro perfiles.
     pub fn all() -> [BackupProfile; 4] {
         [
             BackupProfile::P0AppsData,
@@ -153,28 +153,28 @@ impl BackupProfile {
     }
 }
 
-// / Reasons for exclusion (constant: the report says **why**).
+/// Motivos de exclusión (constantes: el informe dice **por qué**).
 pub mod reason {
-    // /Out: regenerable cache.
+    /// Fuera: caché regenerable.
     pub const CACHE: &str = "caché regenerable: excluida por política";
-    // /Out: route pattern.
+    /// Fuera: patrón de ruta.
     pub const PATTERN: &str = "excluido por patrón de ruta";
-    // / Outside: package excluded.
+    /// Fuera: paquete excluido.
     pub const PACKAGE: &str = "paquete excluido por política";
-    // / Out: not on the white list.
+    /// Fuera: no está en la lista blanca.
     pub const NOT_WHITELISTED: &str = "paquete no está en la lista blanca";
-    // / Out: exceeds the limit per file.
+    /// Fuera: supera el tope por fichero.
     pub const TOO_BIG: &str = "supera el tope por fichero";
-    // / Out: does not fit into the total limit.
+    /// Fuera: no cabe en el tope total.
     pub const NO_ROOM: &str = "no cabe en el tope total de bytes";
-    // / Out: the file limit has been exhausted.
+    /// Fuera: se agotó el tope de ficheros.
     pub const TOO_MANY: &str = "se agotó el tope de ficheros";
 }
 
-// / Default exclusion patterns (regenerable caches).
+/// Patrones de exclusión por defecto (cachés regenerables).
 ///
 /// Son los que hacen que un backup de 583 MiB de `/data/system` no se
-// / turn it into a backup of 583 MiB of *garbage*.
+/// convierta en un backup de 583 MiB de *basura*.
 pub fn default_exclude_patterns() -> Vec<String> {
     vec![
         "/cache/".to_string(),
@@ -214,24 +214,24 @@ pub fn system_exclusions() -> Vec<(String, String)> {
     ]
 }
 
-// / A well-known browser and its interesting files.
+/// Un navegador conocido y sus ficheros interestinges.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BrowserSpec {
-    // /Android package.
+    /// Paquete Android.
     pub package: String,
-    // / Legible name.
+    /// Nombre legible.
     pub label: String,
-    // / Browser engine.
+    /// Motor del navegador.
     pub engine: &'static str,
     /// Rutas (relativas a `/data/user/0/<pkg>`) que se copian.
     /// Las que acaban en `/` se copian **entero** (directorios).
     pub paths: Vec<String>,
 }
 
-// / The browsers that are searched on the device.
+/// Los navegadores que se buscan en el dispositivo.
 ///
-// /Packages detect themselves (if the data directory exists); this
-// /table just tells **what** to copy from each engine.
+/// Los paquetes se detectan solos (si el directorio de datos existe); esta
+/// tabla sólo dice **qué** copiar de cada motor.
 pub fn browser_specs() -> Vec<BrowserSpec> {
     let chromium = vec![
         "app_chrome/Default/Bookmarks".to_string(),
@@ -242,9 +242,9 @@ pub fn browser_specs() -> Vec<BrowserSpec> {
         "app_chrome/Default/History".to_string(),
         "app_chrome/Default/Preferences".to_string(),
         "app_chrome/Default/Web Data".to_string(),
-        // MEASURED on this mobile (2026-11-22): Chrome **does not** have "Login Data"
-        // (yes "Web Data" and "Account Web Data"): passwords go in another
-        // site depending on the version, so both variants are copied.
+        // MEASURED en este móvil (2026-11-22): Chrome **no** tiene "Login Data"
+        // (sí "Web Data" y "Account Web Data"): las contraseñas van en otro
+        // sitio según la versión, así que se copian las dos variantes.
         "app_chrome/Default/Account Web Data".to_string(),
         "app_chrome/Default/Local State".to_string(),
         "app_chrome/Default/Extensions".to_string(),
@@ -329,8 +329,8 @@ pub fn browser_specs() -> Vec<BrowserSpec> {
     ]
 }
 
-// / Routes from a Gecko browser (profiles have random name, so
-// / are discovered in runtime).
+/// Rutas de un navegador Gecko (los perfiles tienen nombre aleatorio, así que
+/// se descubren en runtime).
 fn gecko_paths() -> Vec<String> {
     vec![
         "files/mozilla/profiles.ini".to_string(),
@@ -351,28 +351,28 @@ fn gecko_paths() -> Vec<String> {
 // Política
 // ---------------------------------------------------------------------------
 
-// / What goes into the profile backup.
+/// Qué entra en el backup del perfil.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProfilePolicy {
-    // / Priority profile.
+    /// Perfil de prioridad.
     pub profile: BackupProfile,
-    // / Specific cubes (if empty, those in the profile).
+    /// Cubos concretos (si está vacío, los del perfil).
     pub buckets: Vec<Bucket>,
-    // /Package whitelist (empty = all).
+    /// Lista blanca de paquetes (vacía = todos).
     pub include_packages: Vec<String>,
-    // / Packages excluded (win over white).
+    /// Paquetes excluidos (gana sobre la blanca).
     pub exclude_packages: Vec<String>,
     /// Patrones de ruta excluidos (`*` y `?`).
     pub exclude_patterns: Vec<String>,
-    // / Include caches (regenerable: out by default).
+    /// Incluir cachés (regenerables: fuera por defecto).
     pub include_cache: bool,
     /// Incluir los ficheros gigantes de `/data/system` (`blobstore`…).
     pub include_system_blobs: bool,
-    // / Total cap in bytes (0 = no cap).
+    /// Tope total en bytes (0 = sin tope).
     pub max_total_bytes: u64,
-    // / Limit per file in bytes (0 = no limit).
+    /// Tope por fichero en bytes (0 = sin tope).
     pub max_entry_bytes: u64,
-    // / File limit (0 = no limit).
+    /// Tope de ficheros (0 = sin tope).
     pub max_files: usize,
 }
 
@@ -394,7 +394,7 @@ impl Default for ProfilePolicy {
 }
 
 impl ProfilePolicy {
-    // / Profile policy.
+    /// Política de un perfil.
     pub fn for_profile(p: BackupProfile) -> ProfilePolicy {
         ProfilePolicy {
             profile: p,
@@ -403,7 +403,7 @@ impl ProfilePolicy {
         }
     }
 
-    // / Effective cubes.
+    /// Cubos efectivos.
     pub fn effective_buckets(&self) -> Vec<Bucket> {
         if self.buckets.is_empty() {
             self.profile.buckets()
@@ -412,7 +412,7 @@ impl ProfilePolicy {
         }
     }
 
-    // / Is this route excluded?
+    /// ¿Esta ruta está excluida?
     pub fn matches_exclusion(&self, path: &str) -> bool {
         self.exclude_patterns
             .iter()
@@ -421,58 +421,58 @@ impl ProfilePolicy {
 }
 
 // ---------------------------------------------------------------------------
-// The plan
+// El plan
 // ---------------------------------------------------------------------------
 
-// / A plan entry (a candidate file).
+/// Una entrada del plan (un fichero candidato).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProfileEntry {
-    // / Cube to which it belongs.
+    /// Cubo al que pertenece.
     pub bucket: Bucket,
     /// Paquete (o `*` si no es de ninguna app).
     pub package: String,
-    // / **absolute** path on the device.
+    /// Ruta **absoluta** en el dispositivo.
     pub path: String,
-    // / Path within the container/TAR.
+    /// Ruta dentro del contenedor/TAR.
     pub rel_path: String,
     /// Tamaño en bytes.
     pub size: u64,
     /// mtime (epoch).
     pub mtime: u64,
-    // / Does it come in?
+    /// ¿Entra?
     pub included: bool,
-    // / **Why** it enters or does not enter.
+    /// **Por qué** entra o no entra.
     pub reason: String,
 }
 
-// / The profile plan: what goes in, what doesn't and why.
+/// El plan del perfil: qué entra, qué no y por qué.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProfilePlan {
     /// La política aplicada.
     pub policy: ProfilePolicy,
-    // / All candidate entries.
+    /// Todas las entradas candidatas.
     pub entries: Vec<ProfileEntry>,
-    // / Packages viewed.
+    /// Paquetes vistos.
     pub packages: usize,
-    // /Bytes seen.
+    /// Bytes vistos.
     pub total_bytes: u64,
-    // /Bytes coming in.
+    /// Bytes que entran.
     pub included_bytes: u64,
-    // /Bytes left out.
+    /// Bytes que se quedan fuera.
     pub excluded_bytes: u64,
-    // / Summary per cube: name → (files, bytes).
+    /// Resumen por cubo: nombre → (ficheros, bytes).
     pub by_bucket: BTreeMap<String, (usize, u64)>,
-    // / Notices (root missing, caches excluded, etc.).
+    /// Avisos (root ausente, cachés excluidas, etc.).
     pub warnings: Vec<String>,
 }
 
 impl ProfilePlan {
-    // / The entries that come in.
+    /// Las entradas que entran.
     pub fn included(&self) -> impl Iterator<Item = &ProfileEntry> {
         self.entries.iter().filter(|e| e.included)
     }
 
-    // / Report in JSON.
+    /// Informe en JSON.
     pub fn to_json(&self) -> Value {
         let buckets: Vec<Value> = self
             .by_bucket
@@ -496,13 +496,13 @@ impl ProfilePlan {
 }
 
 // ---------------------------------------------------------------------------
-// Construction of the plan
+// Construcción del plan
 // ---------------------------------------------------------------------------
 
 /// Construye el plan del perfil sobre una raíz (`/` en el móvil).
 ///
 /// `root` permite trabajar sobre un directorio de pruebas: los tests del
-// / repo **does not** touch the mobile or the network.
+/// repo **no** tocan el móvil ni la red.
 pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
     let buckets = policy.effective_buckets();
     let mut entries: Vec<ProfileEntry> = Vec::new();
@@ -518,7 +518,7 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
         );
     }
 
-    // Viewed packages.
+    // Paquetes vistos.
     let package_dirs: Vec<(String, PathBuf)> = match &data_user {
         Some(dr) => list_packages(Path::new(dr)),
         None => Vec::new(),
@@ -528,7 +528,7 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
     }
     packages.sort();
 
-    // 1) shared_prefs and files of each app.
+    // 1) shared_prefs y files de cada app.
     if buckets.contains(&Bucket::AppSharedPrefs) {
         for (pkg, dir) in &package_dirs {
             let base = dir.join("shared_prefs");
@@ -577,12 +577,12 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
         }
     }
 
-    // MEASURED (2026-11-25): the app CACHE did NOT appear in the plan.  He
-    // plan is the REPORT of what is entered and what is not (with its reason);
-    // leaving the cache invisible made the user not see why
-    // was missing.  It is looped ALWAYS when the apps are listed (although the bucket
+    // MEASURED (2026-11-25): la CACHÉ de la app NO aparecía en el plan.  El
+    // plan es el INFORME de lo que se entra y lo que no (con su motivo);
+    // dejar la caché invisible hacía que el usuario no viera por qué
+    // faltaba.  Se recorre SIEMPRE que se listen las apps (aunque el bucket
     // `AppFiles` no esté en el perfil, que es el caso de P1) y `decide()`
-    // marks it as cache-excluded.
+    // la marca como excluida por caché.
     if !policy.include_cache
         && (buckets.contains(&Bucket::AppFiles) || buckets.contains(&Bucket::AppSharedPrefs))
     {
@@ -609,7 +609,7 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
         }
     }
 
-    // 2) System configuration.
+    // 2) Configuración del sistema.
     if buckets.contains(&Bucket::SystemConfig) {
         let sys = format!("{root}/data/system");
         let mut files = Vec::new();
@@ -641,7 +641,7 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
         }
     }
 
-    // 3) Certificates.
+    // 3) Certificados.
     if buckets.contains(&Bucket::Certificates) {
         for (dir, rel) in [
             (
@@ -705,7 +705,7 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
             let mut files = Vec::new();
             for p in &spec.paths {
                 if let Some(rel) = p.strip_prefix("files/mozilla/<perfil>/") {
-                    // Gecko: Profile name is random.
+                    // Gecko: el nombre del perfil es aleatorio.
                     let moz = dir.join("files/mozilla");
                     if let Ok(rd) = std::fs::read_dir(&moz) {
                         let mut profiles: Vec<PathBuf> = rd
@@ -764,7 +764,7 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
 
     // 5) Misceláneos.
     if buckets.contains(&Bucket::Misc) {
-        // KDE Connect: paired devices and their configuration.
+        // KDE Connect: los dispositivos emparejados y su configuración.
         for pkg in ["org.kde.kdeconnect_tp", "org.kde.kdeconnect_tp.debug"] {
             let dir = match &data_user {
                 Some(dr) => Path::new(dr).join(pkg),
@@ -793,7 +793,7 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
                 }
             }
         }
-        // User 0 system settings and notifications.
+        // Ajustes del sistema del usuario 0 y notificaciones.
         for extra in [
             "data/system/users/0/settings_ssaid.xml",
             "data/system/users/0/settings_secure.xml",
@@ -844,7 +844,7 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
         }
     }
 
-    // 7) End stops.
+    // 7) Topes finales.
     let mut total_bytes = 0u64;
     let mut included_bytes = 0u64;
     let mut excluded_bytes = 0u64;
@@ -873,7 +873,7 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
         budget = budget.saturating_sub(e.size);
     }
 
-    // Summary per cube.
+    // Resumen por cubo.
     let mut by_bucket: BTreeMap<String, (usize, u64)> = BTreeMap::new();
     for e in entries.iter().filter(|e| e.included) {
         let k = e.bucket.as_str().to_string();
@@ -966,7 +966,7 @@ fn decide(
     (true, "entra en el perfil".to_string())
 }
 
-// / Is the route cache regenerable?
+/// ¿La ruta es caché regenerable?
 pub fn is_cache_path(path: &str) -> bool {
     let p = path.to_ascii_lowercase();
     p.contains("/cache/")
@@ -1028,7 +1028,7 @@ fn collect_files(base: &Path, prefix: &str, out: &mut Vec<(String, PathBuf)>, de
     }
 }
 
-// / Searches files by extension (with depth limit).
+/// Busca ficheros por extensión (con límite de profundidad).
 fn collect_by_extension(dir: &Path, exts: &[&str], max_depth: usize, out: &mut Vec<PathBuf>) {
     if max_depth == 0 {
         return;
@@ -1071,13 +1071,13 @@ fn stat_of(p: &Path) -> (u64, u64) {
 }
 
 // ---------------------------------------------------------------------------
-// Local capture (MDBK1 container: reuse existing engine)
+// Captura local (contenedor MDBK1: reutiliza el motor existente)
 // ---------------------------------------------------------------------------
 
-// / Converts the profile plan to the backup engine plan.
+/// Convierte el plan del perfil en el plan del motor de backup.
 ///
 /// **No** hay motor nuevo: se reutiliza [`crate::backup_engine`], que ya
-// / knows how to make the MDBK1 container (TAR + zstd + manifest + encryption).
+/// sabe hacer el contenedor MDBK1 (TAR + zstd + manifiesto + cifrado).
 pub fn to_engine_plan(plan: &ProfilePlan) -> BackupPlan {
     let mut entries = Vec::new();
     for e in plan.included() {
@@ -1104,9 +1104,9 @@ pub fn to_engine_plan(plan: &ProfilePlan) -> BackupPlan {
     }
 }
 
-// / Writes the profile to a **local container** (MDBK1).
+/// Escribe el perfil en un **contenedor local** (MDBK1).
 ///
-// / "Pretty" path: optional encryption, manifest inside and verification with
+/// Camino "bonito": cifrado opcional, manifiesto dentro y verificación con
 /// `backup_engine::verify`.
 pub fn capture_to_container(
     plan: &ProfilePlan,
@@ -1118,60 +1118,60 @@ pub fn capture_to_container(
 }
 
 // ---------------------------------------------------------------------------
-// Streaming upload (without local disk)
+// Subida en streaming (sin disco local)
 // ---------------------------------------------------------------------------
 
-// / File file within the stream manifest.
+/// Ficha de un fichero dentro del manifiesto del stream.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FileRecord {
-    // / Route within the TAR.
+    /// Ruta dentro del TAR.
     pub path: String,
     /// Tamaño.
     pub size: u64,
-    // / SHA-256 of the content.
+    /// SHA-256 del contenido.
     pub sha256: String,
 }
 
-// / File for a section (a connection = an object in Drive).
+/// Ficha de un tramo (una conexión = un objeto en Drive).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PartRecord {
-    // / Section index.
+    /// Índice del tramo.
     pub stream: usize,
-    // / Name of the object in Drive.
+    /// Nombre del objeto en Drive.
     pub name: String,
-    // /Id of the object in Drive.
+    /// Id del objeto en Drive.
     pub file_id: String,
-    // / Bytes of the section.
+    /// Bytes del tramo.
     pub bytes: u64,
 }
 
-// / The final manifest of the stream (uploaded to Drive **at the end**).
+/// El manifiesto final del stream (se sube a Drive **al final**).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StreamManifest {
-    // / Flow label.
+    /// Etiqueta del flujo.
     pub label: String,
-    // / Origin profile.
+    /// Perfil de origen.
     pub profile: String,
     /// Epoch de creación.
     pub created_at: u64,
     /// Bytes totales.
     pub total_bytes: u64,
-    // / Chunk size.
+    /// Tamaño de trozo.
     pub chunk_bytes: u64,
-    // /SHA-256 of the entire stream.
+    /// SHA-256 del flujo completo.
     pub sha256: String,
-    // / Chunks (with their SHA-256).
+    /// Trozos (con su SHA-256).
     pub chunks: Vec<ChunkRecord>,
-    // / Files (with its SHA-256).
+    /// Ficheros (con su SHA-256).
     pub files: Vec<FileRecord>,
-    // / Sections (Drive objects).
+    /// Tramos (objetos de Drive).
     pub parts: Vec<PartRecord>,
-    // / Plan notices.
+    /// Avisos del plan.
     pub warnings: Vec<String>,
 }
 
 impl StreamManifest {
-    // / JSON report.
+    /// Informe JSON.
     pub fn to_json(&self) -> Value {
         json!({
             "ok": true,
@@ -1188,21 +1188,21 @@ impl StreamManifest {
     }
 }
 
-// / Calculates the **exact** size of the TAR to be uploaded.
+/// Calcula el tamaño **exacto** del TAR que se va a subir.
 ///
-// / Required because Drive **does not end** a session if the total is
-// / unknown (measured: 308 forever), and the total has to be
-// / **before** starting to upload ⇒ you must know the size of the TAR of
-// /advance: 512 per input header + aligned content + 1024 end.
+/// Hace falta porque Drive **no finaliza** una sesión si el total es
+/// desconocido (medido: 308 para siempre), y el total tiene que estar
+/// **antes** de empezar a subir ⇒ hay que saber el tamaño del TAR de
+/// antemano: 512 por cabecera de entrada + contenido alineado + 1024 de fin.
 pub fn tar_total_bytes(manifest_len: u64, files: &[u64]) -> u64 {
-    // MEASURED (2026-11-25): the calculation ADDED ONLY THE FILLING of each
-    // file, not its bytes ⇒ the total of the TAR came out 402 below a
-    // multiple of 512 (a TAR is ALWAYS a multiple of 512: header +
-    // content + padding + the end 1024 bytes).  How that total is used
-    // to reserve space and to verify the upload, the estimate was
-    // incorrect.
-    // header 512 + manifest (len + padding) + files (len + padding)
-    // + end 1024
+    // MEASURED (2026-11-25): el cálculo SUMABA SÓLO EL RELLENO de cada
+    // fichero, no sus bytes ⇒ el total del TAR salía 402 por debajo de un
+    // múltiplo de 512 (un TAR SIEMPRE es múltiplo de 512: cabecera +
+    // contenido + relleno + los 1024 bytes de fin).  Como ese total se usa
+    // para reservar espacio y para verificar la subida, la estimación era
+    // incorrecta.
+    //   cabecera 512 + manifiesto (len + relleno) + ficheros (len + relleno)
+    //   + fin 1024
     let mut total = 512 + manifest_len + pad512(manifest_len);
     for size in files {
         total += 512 + *size + pad512(*size);
@@ -1214,7 +1214,7 @@ fn pad512(n: u64) -> u64 {
     (512 - (n % 512)) % 512
 }
 
-// / Calculates the file manifest (SHA-256 of each one).
+/// Calcula el manifiesto de ficheros (SHA-256 de cada uno).
 pub fn hash_files(plan: &ProfilePlan) -> Result<Vec<FileRecord>, String> {
     let mut out = Vec::new();
     for e in plan.included() {
@@ -1228,29 +1228,29 @@ pub fn hash_files(plan: &ProfilePlan) -> Result<Vec<FileRecord>, String> {
     Ok(out)
 }
 
-// / Writes the profile as a **streaming TAR** directly to the pipeline.
+/// Escribe el perfil como un **TAR en streaming** directamente a la tubería.
 ///
-// / Content is pushed to Drive **while it is generated**: not a single bit is written
-// / byte on the mobile (which only has 10 GB free) and the upload starts before
-// / that the profile is complete.
+/// El contenido se empuja a Drive **mientras se genera**: no se escribe ni un
+/// byte en el móvil (que sólo tiene 10 GB libres) y la subida empieza antes
+/// de que el perfil esté completo.
 ///
-// / Returns the manifest of the stream (the caller uploads it at the end).
+/// Devuelve el manifiesto del stream (el llamante lo sube al final).
 pub fn stream_to_drive(
     plan: &ProfilePlan,
     pipeline: &mut Pipeline,
     chunk_bytes: u64,
 ) -> Result<StreamManifest, String> {
-    // 1) Hash of the files (step 1) ⇒ manifest and exact size.
+    // 1) Hash de los ficheros (paso 1) ⇒ manifiesto y tamaño exacto.
     let files = hash_files(plan)?;
     let manifest_json = serde_json::to_string(&files).map_err(|e| format!("json: {e}"))?;
     let sizes: Vec<u64> = files.iter().map(|f| f.size).collect();
     let total = tar_total_bytes(manifest_json.len() as u64, &sizes);
 
-    // 2) Writing the TAR in streaming.
+    // 2) Escritura del TAR en streaming.
     let label = pipeline.label().to_string();
     let mut pusher = TarPusher::new(pipeline, chunk_bytes);
 
-    // 2.a) The manifest entry goes first (travels with the data).
+    // 2.a) La entrada del manifiesto va primero (viaja con los datos).
     let header = crate::backup_crypto::tar_header(
         "profile-manifest.json",
         manifest_json.len() as u64,
@@ -1264,7 +1264,7 @@ pub fn stream_to_drive(
         pusher.push(&vec![0u8; pad as usize])?;
     }
 
-    // 2.b) The files, one by one.
+    // 2.b) Los ficheros, uno a uno.
     for (f, e) in files.iter().zip(plan.included()) {
         let header = crate::backup_crypto::tar_header(&f.path, f.size, 0o600, e.mtime);
         pusher.push(&header)?;
@@ -1284,9 +1284,9 @@ pub fn stream_to_drive(
         }
     }
 
-    // 2.c) End of TAR (1024 bytes of zeros).
+    // 2.c) Fin del TAR (1024 bytes de ceros).
     pusher.push(&vec![0u8; 1024])?;
-    // 2.d) The last piece may be incomplete: it tips over.
+    // 2.d) El último trozo puede quedar incompleto: se vuelca.
     pusher.flush()?;
 
     Ok(StreamManifest {
@@ -1303,22 +1303,22 @@ pub fn stream_to_drive(
     })
 }
 
-// / Writes the TAR byte by byte into the pipeline, noting each chunk.
+/// Escribe el TAR byte a byte en la tubería, anotando cada trozo.
 ///
-// / MEASURED (2026-11-25): here was a **broken contract**.  The pipe
+/// MEASURED (2026-11-25): aquí había un **contrato roto**.  La tubería
 /// (`Pipeline`) reparte los trozos por `chunk_bytes` (Drive exige múltiplos
-// / of 256 KiB) and calculates the displacement within the section with
+/// de 256 KiB) y calcula el desplazamiento dentro del tramo con
 /// `índice * chunk_bytes`, pero el pusher empujaba **piezas variables**
-// / (512 B header, manifest, file, padding).  Measured result:
+/// (cabecera de 512 B, manifiesto, fichero, relleno).  Resultado medido:
 /// `"trozo 1 fuera del reparto"` en cuanto el número de piezas superaba
 /// `ceil(total / chunk_bytes)`.
 ///
-// / Now the pusher **accumulates** in a buffer and only pushes complete chunks
+/// Ahora el pusher **acumula** en un buffer y sólo empuja trozos completos
 /// de `chunk_bytes` (el último puede ser menor).  Así:
-// /* the number of pieces matches the pipeline plan,
+///   * el nº de trozos coincide con el plan de la tubería,
 ///   * el desplazamiento global del trozo `i` es `i * chunk_bytes`,
-// /* the displacement within the section coincides with that calculated by the
-// /pipe, so the hash check comes out fine.
+///   * el desplazamiento dentro del tramo coincide con el que calcula la
+///     tubería, de modo que la verificación por hash sale bien.
 struct TarPusher<'a> {
     pipeline: &'a mut Pipeline,
     chunks: Vec<ChunkRecord>,
@@ -1341,7 +1341,7 @@ impl TarPusher<'_> {
         }
     }
 
-    // / Accumulate data and push the complete chunks that fill up.
+    /// Acumula datos y empuja los trozos completos que se llenen.
     fn push(&mut self, data: &[u8]) -> Result<(), String> {
         self.buf.extend_from_slice(data);
         while self.buf.len() as u64 >= self.chunk_bytes {
@@ -1377,38 +1377,38 @@ impl TarPusher<'_> {
 }
 
 // ---------------------------------------------------------------------------
-// Stream verification
+// Verificación del stream
 // ---------------------------------------------------------------------------
 
-// / Report on the verification of a stream (sections on disk).
+/// Informe de la verificación de un stream (tramos en disco).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StreamVerify {
-    // / Does everything fit?
+    /// ¿Todo cuadra?
     pub ok: bool,
-    // / Checked chunks.
+    /// Trozos comprobados.
     pub chunks_checked: usize,
-    // / Pieces that don't add up.
+    /// Trozos que no cuadran.
     pub chunks_bad: Vec<String>,
     /// Ficheros comprobados.
     pub files_checked: usize,
-    // / Files that do not match.
+    /// Ficheros que no cuadran.
     pub files_bad: Vec<String>,
     /// Bytes leídos.
     pub bytes: u64,
-    // / Legible detail.
+    /// Detalle legible.
     pub detail: String,
 }
 
-// / Verifies the sections of a stream against its manifest.
+/// Verifica los tramos de un stream contra su manifiesto.
 ///
 /// `dir` es donde están los ficheros `partNN`; se comprueba **cada trozo**
-// / with its SHA-256 and then **each file** of the TAR.
+/// con su SHA-256 y luego **cada fichero** del TAR.
 pub fn verify_stream(dir: &Path, manifest: &StreamManifest) -> Result<StreamVerify, String> {
     let mut chunks_checked = 0usize;
     let mut chunks_bad = Vec::new();
     let mut bytes = 0u64;
     for c in &manifest.chunks {
-        // The chunks are verified by reading the section that contains them.
+        // Los trozos se verifican leyendo el tramo que los contiene.
         let stream = chunk_stream(manifest, c.index);
         let path = ruta_del_tramo(dir, manifest, stream);
         let data = match std::fs::read(&path) {
@@ -1431,7 +1431,7 @@ pub fn verify_stream(dir: &Path, manifest: &StreamManifest) -> Result<StreamVeri
             chunks_bad.push(format!("trozo {}", c.index));
         }
     }
-    // 2) Files: they are re-extracted from the TAR and rehashed.
+    // 2) Ficheros: se reextraen del TAR y se rehashean.
     let mut files_checked = 0usize;
     let mut files_bad = Vec::new();
     let tar = reassemble(dir, manifest)?;
@@ -1459,7 +1459,7 @@ pub fn verify_stream(dir: &Path, manifest: &StreamManifest) -> Result<StreamVeri
     })
 }
 
-// / Section index of a piece (contiguous and aligned distribution).
+/// Índice de tramo de un trozo (reparto contiguo y alineado).
 fn chunk_stream(manifest: &StreamManifest, index: u64) -> usize {
     let n_chunks = manifest.chunks.len() as u64;
     let parts = manifest.parts.len().max(1) as u64;
@@ -1480,8 +1480,8 @@ fn chunk_stream(manifest: &StreamManifest, index: u64) -> usize {
     0
 }
 
-// / Offset (bytes) of the first chunk of the section.
-// / File path of a section.
+/// Offset (bytes) del primer trozo del tramo.
+/// Ruta del fichero de un tramo.
 ///
 /// MEASURED (2026-11-25): aquí se leía SIEMPRE `part{NN}`, pero los sinks
 /// (los dos: `FileSink` y `DriveSink`) escriben `{prefijo}.part{NN}`.  El
@@ -1521,7 +1521,7 @@ fn stream_offset(manifest: &StreamManifest, stream: usize) -> u64 {
     0
 }
 
-// / Reassembles the sections into the complete TAR.
+/// Reensambla los tramos en el TAR completo.
 pub fn reassemble(dir: &Path, manifest: &StreamManifest) -> Result<Vec<u8>, String> {
     let mut out = Vec::with_capacity(manifest.total_bytes as usize);
     for s in 0..manifest.parts.len() {
@@ -1532,7 +1532,7 @@ pub fn reassemble(dir: &Path, manifest: &StreamManifest) -> Result<Vec<u8>, Stri
     Ok(out)
 }
 
-// / Extracts the files from the TAR and returns (path, sha256).
+/// Extrae los ficheros del TAR y devuelve (ruta, sha256).
 pub fn untar(tar: &[u8]) -> Result<Vec<(String, String)>, String> {
     let mut out = Vec::new();
     let mut off = 0usize;
@@ -1562,7 +1562,7 @@ pub fn untar(tar: &[u8]) -> Result<Vec<(String, String)>, String> {
     Ok(out)
 }
 
-// / Writes a text file (manifest) to disk.
+/// Escribe un fichero de texto (manifiesto) en disco.
 pub fn write_manifest(path: &Path, manifest: &StreamManifest) -> Result<(), String> {
     if let Some(p) = path.parent() {
         std::fs::create_dir_all(p).map_err(|e| format!("crear {}: {e}", p.display()))?;
@@ -1572,30 +1572,30 @@ pub fn write_manifest(path: &Path, manifest: &StreamManifest) -> Result<(), Stri
     Ok(())
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn el_tamano_del_tar_es_exacto() {
-        // 1 file of 100 bytes + manifest of 10 bytes.
+        // 1 fichero de 100 bytes + manifiesto de 10 bytes.
         //
-        // MEASURED (2026-11-25): the test expected 3072 (3 blocks of 1024),
-        // but the REAL formula is:
-        // header 512 + manifest (512 + padding of 10) + file
-        // (512 + padding 100) + end (1024)
-        // = 512 + 1024 + 1024 + 1024 = 3584... and the code does
+        // MEASURED (2026-11-25): el test esperaba 3072 (3 bloques de 1024),
+        // pero la fórmula REAL es:
+        //   cabecera 512 + manifiesto (512 + relleno de 10) + fichero
+        //   (512 + relleno de 100) + fin (1024)
+        //   = 512 + 1024 + 1024 + 1024 = 3584... y el código hace
         //   `512 + pad512(10)` = 512 + 512 = 1024 para el manifiesto.
         // El valor real medido es 2962 => el test estaba caducado (el
-        // code did NOT change: the red was from the test, not the backup).
+        // código NO cambió: el rojo era del test, no del backup).
         let t = tar_total_bytes(10, &[100]);
-        // 512 (header) + 10 + 502 (padding) + 512 + 100 + 412 (padding)
-        // + 1024 (end) = 3072 ⇒ multiple of 512 ✔ (a TAR is always one).
+        // 512 (cabecera) + 10 + 502 (relleno) + 512 + 100 + 412 (relleno)
+        // + 1024 (fin) = 3072  ⇒ múltiplo de 512 ✔ (un TAR lo es siempre).
         assert_eq!(t, 3072, "el tamaño del tar cambió: revisa tar_total_bytes");
         assert_eq!(t % 512, 0, "un tar siempre es múltiplo de 512");
     }
 
-    # [test]
+    #[test]
     fn las_caches_se_excluyen() {
         let p = ProfilePolicy::default();
         assert!(is_cache_path("/data/user/0/x/cache/y"));
@@ -1604,7 +1604,7 @@ mod tests {
         assert!(p.matches_exclusion("/data/user/0/x/cache/y"));
     }
 
-    # [test]
+    #[test]
     fn los_perfiles_declaran_sus_cubos() {
         assert!(BackupProfile::P1Profile
             .buckets()

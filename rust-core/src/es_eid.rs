@@ -1,12 +1,12 @@
-// ! MegaDaemon Spanish eID Engine: FNMT Electronic Certificate (PKCS#12) & DNIe (ISO-7816-4).
+//! MegaDaemon Spanish eID Engine: FNMT Certificado Electrónico (PKCS#12) & DNIe (ISO-7816-4).
 //!
 //! Pure-Rust implementation built on `p12-keystore`, `x509-cert`, `rustls`, and `ureq`
-// ! (zero OpenSSL / libclang / PC-SC C dependencies):
+//! (zero OpenSSL / libclang / PC-SC C dependencies):
 //! - Load & inspect FNMT / Ceres / Camerfirma `.p12`/`.pfx` containers
 //! - Extract subject, issuer, serial, validity, and Spanish NIF/FNMT metadata via `x509-cert`
 //! - Build `rustls::ClientConfig` + `ureq::Agent` configured for mutual TLS (mTLS)
-// !   against Spanish e-Government portals (AEAT, Sede Electrónica, Cl@ve, FNMT)
-// ! - Generate standard ISO-7816-4 APDU sequences for Electronic DNI (DNIe 3.0/4.0)
+//!   against Spanish e-Government portals (AEAT, Sede Electrónica, Cl@ve, FNMT)
+//! - Generate standard ISO-7816-4 APDU sequences for DNI Electrónico (DNIe 3.0/4.0)
 //!   smartcard / Android NFC (`IsoDep`) authentication & PKCS#1/PSS signing.
 
 use p12_keystore::{KeyStore, KeyStoreEntry, Pkcs12ImportPolicy};
@@ -162,8 +162,8 @@ pub fn encode_apdu(cla: u8, ins: u8, p1: u8, p2: u8, data: &[u8], le: Option<u8>
     out
 }
 
-// / Builds the canonical DNIe (Electronic DNI) ISO-7816-4 APDU sequence for
-// / selecting the PKCS#15 app, verifying the user PIN, and computing a SHA-256 DigestInfo signature.
+/// Builds the canonical DNIe (DNI Electrónico) ISO-7816-4 APDU sequence for
+/// selecting the PKCS#15 app, verifying the user PIN, and computing a SHA-256 DigestInfo signature.
 pub fn dnie_sign_apdu_sequence(
     pin: &str,
     key_ref: u8,
@@ -266,11 +266,11 @@ pub fn sign_dnie_digest_with_transport<T: RdnieTransport>(
         .map_err(|e| format!("DNIe sign: {}", e))
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn builds_valid_dnie_apdu_sequence() {
         let digest = [0xABu8; 32];
         let seq = dnie_sign_apdu_sequence("1234", 0x01, &digest);
@@ -283,13 +283,13 @@ mod tests {
         assert!(seq[3].hex.starts_with("002A9E9A33")); // 19 + 32 = 51 = 0x33
     }
 
-    # [test]
+    #[test]
     fn rejects_invalid_pkcs12_cleanly() {
         let res = load_pkcs12_bytes(b"not a valid p12", "secret");
         assert!(res.is_err());
     }
 
-    # [test]
+    #[test]
     fn rdnie_atr_classifier_rejects_non_dnie_atr() {
         let info = inspect_dnie_atr(&[0x3B, 0x00]);
         assert_eq!(info["is_dnie_3_4"], false);

@@ -1,6 +1,6 @@
-// ! The automation API: what a Puppeteer does, over the protocol.
+//! The automation API: what a Puppeteer does, over the protocol.
 //!
-// ! WHAT IT OFFERS
+//! WHAT IT OFFERS
 //! --------------
 //! * `navigate`: open a page.
 //! * `wait_for`: wait until an element is there.
@@ -12,80 +12,80 @@
 //! * `network`: the requests and the answers that the page did.
 //! * `cookies`: the cookies of the page, WITHOUT their value.
 //!
-// ! THE RULE OF THE SECRETS
+//! THE RULE OF THE SECRETS
 //! -----------------------
-// ! A cookie comes back with its name, its size and its fingerprint
+//! A cookie comes back with its name, its size and its fingerprint
 //! (`sha16`), never with its value.  A header of the network that carries a
 //! secret is shown as `[redacted sha16:....]`.  The body of a request is
-// ! NOT shown at all: it may carry the message of the user and a token.
+//! NOT shown at all: it may carry the message of the user and a token.
 
 use crate::cdp::{CdpError, Session};
 use crate::redact;
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 
-// / The most elements that a query returns.
+/// The most elements that a query returns.
 const MAX_ELEMENTS: usize = 200;
 
-// / The most characters that are read of an element.
+/// The most characters that are read of an element.
 const MAX_TEXT: usize = 400;
 
-// / A request from the network that the page did.
+/// A request of the network that the page did.
 #[derive(Clone, Debug)]
 pub struct NetworkEntry {
-    // /The id of the request.
+    /// The id of the request.
     pub id: String,
-    // /The method of the request.
+    /// The method of the request.
     pub method: String,
-    // /The URL of the request.
+    /// The URL of the request.
     pub url: String,
-    // / The status of the answer.
+    /// The status of the answer.
     pub status: Option<u64>,
-    // / The type of the answer.
+    /// The type of the answer.
     pub mime_type: String,
-    // / The headers of the request, with the secrets already hidden.
+    /// The headers of the request, with the secrets already hidden.
     pub request_headers: Vec<(String, String)>,
-    // / The headers of the answer, with the secrets already hidden.
+    /// The headers of the answer, with the secrets already hidden.
     pub response_headers: Vec<(String, String)>,
     /// `true` when the request had a body (its content is never shown).
     pub has_body: bool,
 }
 
-// / An attachment that the page loaded (a picture, a file, an audio).
+/// An attachment that the page loaded (a picture, a file, an audio).
 #[derive(Clone, Debug)]
 pub struct Attachment {
-    // / The id of the request that brought it.
+    /// The id of the request that brought it.
     pub request_id: String,
     // /The name of the file.
     pub name: String,
-    // /The URL of the file.
+    /// The URL of the file.
     pub url: String,
-    // /The type of the file.
+    /// The type of the file.
     pub mime_type: String,
 }
 
-// / A cookie of the page: its name, never its value.
+/// A cookie of the page: its name, never its value.
 #[derive(Clone, Debug)]
 pub struct CookieInfo {
-    // / The name of the cookie.
+    /// The name of the cookie.
     pub name: String,
-    // /The domain of the cookie.
+    /// The domain of the cookie.
     pub domain: String,
-    // / The path of the cookie.
+    /// The path of the cookie.
     pub path: String,
-    // / The day it expires (-1 when it is a session cookie).
+    /// The day it expires (-1 when it is a session cookie).
     pub expires: f64,
-    // / It is only for the HTTP.
+    /// It is only for the HTTP.
     pub http_only: bool,
-    // / It only travels by HTTPS.
+    /// It only travels by HTTPS.
     pub secure: bool,
-    // / The size of the value.
+    /// The size of the value.
     pub value_len: usize,
-    // / The fingerprint of the value (sha16).
+    /// The fingerprint of the value (sha16).
     pub value_sha16: String,
 }
 
-// / The pairs of a JSON object that is a map.
+/// The pairs of a JSON object that is a map.
 fn header_pairs(value: &Value) -> Vec<(String, String)> {
     let mut out = Vec::new();
     if let Some(map) = value.as_object() {
@@ -101,7 +101,7 @@ fn header_pairs(value: &Value) -> Vec<(String, String)> {
 }
 
 impl Session {
-    // / Turns on the domains that the API needs.
+    /// Turns on the domains that the API needs.
     pub fn enable(&self) -> Result<(), CdpError> {
         self.call("Page.enable", json!({}))?;
         self.call("Runtime.enable", json!({}))?;
@@ -109,14 +109,14 @@ impl Session {
         Ok(())
     }
 
-    // / Opens a page.
+    /// Opens a page.
     pub fn navigate(&self, url: &str) -> Result<Value, CdpError> {
         self.call("Page.navigate", json!({ "url": url }))
     }
 
-    // / Runs JavaScript and returns its value.
+    /// Runs JavaScript and returns its value.
     ///
-    // / The expression NEVER appears in an error: it may carry a token.
+    /// The expression NEVER appears in an error: it may carry a token.
     pub fn evaluate(&self, expression: &str) -> Result<Value, CdpError> {
         let answer = self.call(
             "Runtime.evaluate",
@@ -150,10 +150,10 @@ impl Session {
             .unwrap_or(Value::Null))
     }
 
-    // / Waits until an element is on the page.
+    /// Waits until an element is in the page.
     ///
     /// It answers `true` when the element appeared and `false` when the
-    // /time ran out.
+    /// time ran out.
     pub fn wait_for(&self, selector: &str, timeout: Duration) -> Result<bool, CdpError> {
         let deadline = Instant::now() + timeout;
         let expression = format!("!!document.querySelector({})", json!(selector));
@@ -175,8 +175,8 @@ impl Session {
 
     /// Waits until an element whose text contains `text` is in the page.
     ///
-    // / It is the way of waiting for a button whose selector changes with
-    // / every deploy of the web (the recipes use it for the buttons of the
+    /// It is the way of waiting for a button whose selector changes with
+    /// every deploy of the web (the recipes use it for the buttons of the
     /// login).
     pub fn wait_for_text(&self, text: &str, timeout: Duration) -> Result<bool, CdpError> {
         let deadline = Instant::now() + timeout;
@@ -200,7 +200,7 @@ impl Session {
         }
     }
 
-    // / Reads the elements that match a selector.
+    /// Reads the elements that match a selector.
     pub fn query(&self, selector: &str) -> Result<Vec<Value>, CdpError> {
         let expression = format!(
             "Array.from(document.querySelectorAll({})).slice(0, {}).map(function(el) {{ return {{ tag: el.tagName, id: el.id || '', cls: String(el.className || ''), text: String(el.innerText || '').slice(0, {}), value: String(el.value || '').slice(0, {}), href: el.href || '', label: el.getAttribute('aria-label') || '', name: el.name || '' }}; }})",
@@ -224,9 +224,9 @@ impl Session {
 
     /// Writes in an element.
     ///
-    // / The text goes in the box and the page receives the event that says
+    /// The text goes in the box and the page receives the event that says
     /// that the box changed: without it, a page that listens to `input`
-    // /does not notice anything.
+    /// does not notice anything.
     pub fn type_text(&self, selector: &str, text: &str) -> Result<bool, CdpError> {
         let focused = self.evaluate(&format!(
             "(function() {{ var el = document.querySelector({}); if (!el) return false; el.focus(); return true; }})()",
@@ -245,9 +245,9 @@ impl Session {
 
     /// Clicks the first element whose text contains `text`.
     ///
-    // / It is the way of clicking a button whose selector changes with every
-    // / deploy of the web (the recipes of the services use it for the
-    // / buttons of the login).
+    /// It is the way of clicking a button whose selector changes with every
+    /// deploy of the web (the recipes of the services use it for the
+    /// buttons of the login).
     pub fn click_text(&self, text: &str) -> Result<bool, CdpError> {
         let expression = format!(
             "(function() {{ var nodes = Array.from(document.querySelectorAll('button, a, [role=\"button\"], input[type=\"submit\"]')); var wanted = {}.toLowerCase(); var el = nodes.find(function(n) {{ return String(n.innerText || n.value || '').trim().toLowerCase().indexOf(wanted) >= 0; }}); if (!el) return false; el.scrollIntoView(); el.click(); return true; }})()",
@@ -293,7 +293,7 @@ impl Session {
         Ok(())
     }
 
-    // / The picture of the page (PNG).
+    /// The picture of the page (PNG).
     pub fn screenshot(&self) -> Result<Vec<u8>, CdpError> {
         let answer = self.call("Page.captureScreenshot", json!({ "format": "png" }))?;
         let data = answer.get("data").and_then(|v| v.as_str()).unwrap_or("");
@@ -301,7 +301,7 @@ impl Session {
             .ok_or_else(|| CdpError::Protocol("the screenshot did not arrive".to_string()))
     }
 
-    // / The requests and the answers that the page gave.
+    /// The requests and the answers that the page did.
     pub fn network(&self) -> Vec<NetworkEntry> {
         let mut out: Vec<NetworkEntry> = Vec::new();
         for event in self.client().events() {
@@ -366,10 +366,10 @@ impl Session {
         out
     }
 
-    // / The cookies of the page.
+    /// The cookies of the page.
     ///
-    // / IMPORTANT: the value of a cookie NEVER comes back: only its name, its
-    // / size and its fingerprint.
+    /// IMPORTANT: the value of a cookie NEVER comes back: only its name, its
+    /// size and its fingerprint.
     pub fn cookies(&self) -> Result<Vec<CookieInfo>, CdpError> {
         let answer = self.call("Network.getCookies", json!({}))?;
         let list = answer
@@ -400,7 +400,7 @@ impl Session {
         Ok(self.cookies()?.iter().any(|c| c.name == name))
     }
 
-    // / The body of an answer of the network (the bytes of a file).
+    /// The body of an answer of the network (the bytes of a file).
     pub fn response_body(&self, request_id: &str) -> Result<Vec<u8>, CdpError> {
         let answer = self.call(
             "Network.getResponseBody",
@@ -418,11 +418,11 @@ impl Session {
         Ok(data.as_bytes().to_vec())
     }
 
-    // / The attachments that the page loaded.
+    /// The attachments that the page loaded.
     ///
-    // / An attachment is an answer of the network whose type is NOT the one
-    // / of a page (the html, the css, the javascript and the json are not
-    // / attachments).  The bytes are NOT read here: they are read, one by
+    /// An attachment is an answer of the network whose type is NOT the one
+    /// of a page (the html, the css, the javascript and the json are not
+    /// attachments).  The bytes are NOT read here: they are read, one by
     /// one, with `response_body`.
     pub fn attachments(&self) -> Vec<Attachment> {
         self.network()
@@ -438,7 +438,7 @@ impl Session {
     }
 }
 
-// / The types that are NOT an attachment.
+/// The types that are NOT an attachment.
 const PAGE_TYPES: &[&str] = &[
     "text/html",
     "application/xhtml+xml",
@@ -461,7 +461,7 @@ fn is_attachment(mime_type: &str) -> bool {
     !mime.is_empty() && !PAGE_TYPES.contains(&mime.as_str())
 }
 
-// / The name of a file out of its URL.
+/// The name of a file out of its URL.
 fn file_name(url: &str) -> String {
     let without_query = url.split(['?', '#']).next().unwrap_or(url);
     let last = without_query.rsplit('/').next().unwrap_or("");

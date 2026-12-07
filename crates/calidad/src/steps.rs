@@ -21,7 +21,7 @@ pub enum Accion {
         // / The environment without the API key and the tokens.
         limpio: bool,
     },
-    // / The entire suite of tests (the known networks included).
+    // / The whole suite of tests (the known networks included).
     Suite { dir: PathBuf },
     /// A gate of the repository (`md-gates <nombre> <args>`).
     Gate { nombre: String, args: Vec<String> },

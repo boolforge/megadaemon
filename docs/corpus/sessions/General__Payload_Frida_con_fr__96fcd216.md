@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Payload Frida with fr
+# Payload Frida con fr
 
 > Sesión `96fcd216-883d-4559-a78c-9862d98bf23b` · agente **General** · 100 mensajes
 
@@ -5882,7 +5882,7 @@ Lo importante es que **no me fié del mensaje**: ejecuté el pipeline desde el c
 
 No lo he tocado: es código de otro agente y su merge sigue corriendo. Lo dejo con `file:line` exactos para que se arregle en minutos.
 
-# # What I have closed: the Go RE background bug
+## Lo que sí he cerrado: el bug de fondo del RE de Go
 
 El hilo "RE Go completa" tenía un bug real sin resolver. **Causa raíz medida**: la base de texto de go-retool era `0x4d06cb8` (`.text.hot`, sección de **tamaño 0**) cuando la real es `moduledata.text` = **`0x4d0f0b0`** ⇒ **0x83F8 bytes de error en todas las direcciones**. Por eso el pseudocódigo de `defaultAdminSettingsPathForOS` salía con nombres de herramientas.
 

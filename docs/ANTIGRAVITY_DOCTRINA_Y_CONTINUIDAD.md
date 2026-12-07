@@ -1,4 +1,4 @@
-# Continuity Doctrine — Antigravity in MegaDaemon
+# Doctrina de continuidad — Antigravity en MegaDaemon
 
 > **Este documento es la memoria operativa del proyecto.** No es un informe: es
 > el contrato que cualquier agente (humano o MiniMax, en cualquier sandbox,
@@ -12,7 +12,7 @@ Espacio canónico: `/workspace/antigravity/` · Mandato maestro:
 
 ---
 
-# # 1. The rule that rules over all others
+## 1. La regla que manda sobre todas las demás
 
 **No se para.** Un agente que termine su turno, se quede sin recursos, o
 encuentre un bloqueo **no cierra el trabajo**: lo registra, deja el estado
@@ -26,7 +26,7 @@ lee sólo el repositorio, tiene que poder continuar sin contexto de chat.
 
 ---
 
-# #2. The six non-negotiable rules (derived from the master command §2)
+## 2. Las seis reglas no negociables (derivadas del mandato maestro §2)
 
 | # | Regla | Cómo se comprueba |
 |---|---|---|
@@ -39,7 +39,7 @@ lee sólo el repositorio, tiene que poder continuar sin contexto de chat.
 
 ---
 
-# #3. Backlog system: where it lives and how it is updated
+## 3. Sistema de backlog: dónde vive y cómo se actualiza
 
 El backlog **no** es un fichero suelto. Son **tres** mecanismos que ya existen y
 que este trabajo debe alimentar:
@@ -67,7 +67,7 @@ Reglas del backlog:
 
 ---
 
-# #4. Sleeper agents: exact protocol
+## 4. Agentes durmientes: protocolo exacto
 
 > *«jamás dejes de hacer lo que este agente está haciendo ahora y en el futuro
 > en cualquier proyecto y tarea, en todo subagente MiniMax, y lo que sea en
@@ -130,7 +130,7 @@ falta la precondición de RAM.
 
 ---
 
-# #5. How any agent continues, in any session, without context
+## 5. Cómo continúa cualquier agente, en cualquier sesión, sin contexto
 
 **Regla de los 30 segundos**: antes de hacer nada, un agente lee, en este orden:
 
@@ -160,9 +160,9 @@ cinco pasos igual**. Un turno sin checkpoint se pierde.
 
 ---
 
-# #6. Actual status as of 2026-11-26 (verifiable, not opinions)
+## 6. Estado real a 2026-11-26 (verificable, no opinions)
 
-# ## Closed and verified
+### Cerrado y verificado
 
 | entregable | evidencia | estado |
 |---|---|---|
@@ -176,7 +176,7 @@ cinco pasos igual**. Un turno sin checkpoint se pierde.
 | Esquema real de la base del LS | `docs/ANTIGRAVITY_HARNESS.md` | `conversation_summaries`, 21 columnas |
 | Backups verificados en Drive | `tools/backup.py` | `ANTIGRAVITY_FULL_2026-11-26` — 203 ficheros, 213,7 MB, **196 por hash + 6 por tamaño, 0 fallos** |
 
-# ## Real locks (with precondition)
+### Bloqueos reales (con precondición)
 
 | bloqueo | precondición exacta | quién lo resuelve |
 |---|---|---|
@@ -185,7 +185,7 @@ cinco pasos igual**. Un turno sin checkpoint se pierde.
 | Darling: ejecutar un Mach-O | `CLONE_NEWIPC` + `CAP_SYS_ADMIN` (el sandbox no las da) | infraestructura |
 | `rust-core` no compila | 9 errores en `src/apk_deobfuscator.rs` introducidos por otro agente | dueño de ese fichero |
 
-# ## What has NOT been done (and needs to be said)
+### Lo que NO se ha hecho (y hay que decir)
 
 - **No** hay deofuscación completa de ningún binario: hay catálogos de
   funciones (192 082 en el LS macOS arm64) y análisis parciales.
@@ -198,7 +198,7 @@ cinco pasos igual**. Un turno sin checkpoint se pierde.
 
 ---
 
-# #7. Registration on the bus (this is what an agent posts)
+## 7. Registro en el bus (esto es lo que un agente publica)
 
 Formato de mensaje en `state/mesh_journal.ndjson` (una línea JSON) y entrada
 en `state/mesh_board.json` → `agents`:
@@ -221,7 +221,7 @@ en `state/mesh_board.json` → `agents`:
 
 ---
 
-# #8. What this agent leaves written for the next one
+## 8. Lo que este agente deja escrito para el siguiente
 
 1. El mandato maestro completo está en el repo: `docs/MEGADAEMON_MASTER_PROMPT.txt`.
 2. El catálogo de qué es Antigravity (CLI, IDE, desktop, SDK, ACP, plugins,
@@ -238,7 +238,7 @@ en `state/mesh_board.json` → `agents`:
 
 ---
 
-# #9. Where everything is posted (links)
+## 9. Dónde está publicado todo (enlaces)
 
 | qué | dónde |
 |---|---|

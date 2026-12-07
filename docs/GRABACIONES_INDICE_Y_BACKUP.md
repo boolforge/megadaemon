@@ -1,4 +1,4 @@
-# Recordings — unified index and security backup
+# Grabaciones — índice unificado y backup de seguridad
 
 > Módulo: `rust-core/src/recordings.rs` · CLI: `rust-core/src/bin/md-recordings.rs`
 >
@@ -14,7 +14,7 @@
 
 ---
 
-# #1. The problem
+## 1. El problema
 
 Hay varios grabadores en el móvil y **cada uno usa su propio árbol de
 directorios y su propio esquema de nombres**:
@@ -42,7 +42,7 @@ Lo que hace este módulo, en tres pasos:
 
 ---
 
-# #2. Data model
+## 2. Modelo de datos
 
 ### 2.1 Grabación (`Recording`)
 
@@ -66,7 +66,7 @@ están en inglés.
 | `emparejado_por` | string? | `ruta` · `hash` · `nombre` · `tamano_prefijo` · `tamano` |
 | `clase` | string? | `voice` / `video` si la app lo publica |
 
-# ## 2.2 States
+### 2.2 Estados
 
 | Token | Español | Qué significa | Qué hacer |
 |---|---|---|---|
@@ -97,7 +97,7 @@ Prioridad cuando una grabación cumple varias cosas: `corrupt` > `missing` >
 `wasted_bytes` es un dato accionable: es el espacio que se recupera borrando
 duplicados.
 
-# ## 2.4 Duplicate Groups
+### 2.4 Grupos de duplicados
 
 `grupos_duplicados()` devuelve un `GrupoDuplicado` por hash repetido:
 
@@ -116,9 +116,9 @@ distintas.
 
 ---
 
-# #3. Reconciliation: How Each Recorder Pairs
+## 3. Reconciliación: cómo se empareja cada grabador
 
-# ## 3.1 The four strategies (from the most reliable to the least)
+### 3.1 Las cuatro estrategias (de la más fiable a la menos)
 
 | # | Estrategia | Cuándo se usa | Fiabilidad |
 |---|---|---|---|
@@ -128,7 +128,7 @@ distintas.
 | 4 | **Tamaño + primeros N bytes** | la app publica `head_hex` + `bytes` | baja: sólo distingue, no identifica |
 | 4' | **Tamaño único** | último recurso | **débil**: se marca `emparejado_por: "tamano"` |
 
-# ## 3.2 Why the hash is the reliable key
+### 3.2 Por qué el hash es la clave fiable
 
 * El **nombre es volátil**: depende del firmware, de la versión de la app y
   de dónde el sistema mueva el fichero. Un `.amr` puede llamarse
@@ -150,7 +150,7 @@ Call_2024-01-01_10-30-00_+34600123456.wav  →  "call"
 grabacion_20240101.amr                     →  "grabacion"
 ```
 
-# ## 3.3 Accepted list formats
+### 3.3 Formatos de lista que se aceptan
 
 `unificar()` recibe `&[Value]`: una entrada por grabador. Cada una puede ser:
 
@@ -174,7 +174,7 @@ extension|mime`, `app|package|source|recorder|app_id`.
 El formato que produce `call_recorder::list_recordings` (`path`, `name`,
 `ext`, `bytes`, `sha256`, `modified_unix`) entra **tal cual**, sin tocar.
 
-# ## 3.4 App ↔ source
+### 3.4 App ↔ fuente
 
 `fuente` se deduce de la app con el mismo mapa de paquetes que usa
 `call_recorder::detect_source`, más la grabadora nativa de Samsung (que
@@ -191,7 +191,7 @@ graba llamadas del **sistema**):
 
 ---
 
-# # 4. Routes on mobile
+## 4. Rutas en el móvil
 
 | Qué | Dónde |
 |---|---|
@@ -204,9 +204,9 @@ graba llamadas del **sistema**):
 
 ---
 
-# #5. Security Backup
+## 5. Backup de seguridad
 
-# ## 5.1 Procedure
+### 5.1 Procedimiento
 
 ```text
 1. Indexar la raíz de audio (todo lo que sea audio).
@@ -229,7 +229,7 @@ graba llamadas del **sistema**):
   marca de tiempo: sólo la fecha del original (`mtime`), que es estable.
 * **Verificado**: nunca se da por buena una copia sin releerla.
 
-# ## 5.2 MANIFEST format
+### 5.2 Formato del MANIFEST
 
 `MANIFEST.ndjson`: una línea JSON por fichero respaldado, **append-only**:
 
@@ -274,7 +274,7 @@ hash de cada fichero:
 | `faltan` | el fichero no está en el destino |
 | `corruptos` | el hash no cuadra (o no se puede leer) |
 
-# ## 5.4 Destination in Drive (hook ready)
+### 5.4 Destino en Drive (gancho preparado)
 
 El destino puede ser local o Drive. `drive_client` **no habla HTTP**: produce
 la petición exacta y el comando `curl` que la ejecuta. Por eso el módulo

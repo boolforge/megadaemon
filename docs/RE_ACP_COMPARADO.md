@@ -1,4 +1,4 @@
-# RE — **ACP compared**: Devin ∪ acpira ∪ MiniMax Code (+ the canonical one)
+# RE — **ACP comparado**: Devin ∪ acpira ∪ MiniMax Code (+ el canónico)
 
 > MegaDaemon · subagente de RE de productos · 2026‑11‑27
 >
@@ -19,7 +19,7 @@
 
 ---
 
-# # 0. The finding that decides the design ⭐
+## 0. El hallazgo que decide el diseño ⭐
 
 **No hay que escribir los tipos a mano.** Existe un **crate Rust oficial** con el
 esquema completo, v1 y v2:
@@ -47,7 +47,7 @@ depender directamente.
 
 Extraídos de `agent-client-protocol-schema/src/v1/agent.rs` y `v1/client.rs`.
 
-# ## 1.1 Client → agent
+### 1.1 Cliente → agente
 
 | Método | Request | Response |
 |---|---|---|
@@ -71,7 +71,7 @@ Extraídos de `agent-client-protocol-schema/src/v1/agent.rs` y `v1/client.rs`.
 | `session/close` | `CloseSessionRequest` | — |
 | `auth/status` | — | — |
 
-# ## 1.2 Agent → client
+### 1.2 Agente → cliente
 
 | Método | Payload |
 |---|---|
@@ -100,7 +100,7 @@ SessionMessageChunk        SubagentUpdate           ToolCall
 ToolCallUpdate             UsageUpdate              UserMessageChunk
 ```
 
-# ## 1.4 Key canonical types (exact fields)
+### 1.4 Tipos canónicos clave (campos exactos)
 
 ```rust
 InitializeRequest  { protocol_version, client_capabilities, client_info: Option<Implementation>, meta }
@@ -146,12 +146,12 @@ el JSON es camelCase (`#[serde(rename_all = "camelCase")]`).
 
 ---
 
-# # 2. Matrix of the **42 agents** of the official registry
+## 2. Matriz de los **42 agentes** del registro oficial
 
 `registry/.protocol-matrix/latest.json`, fecha **2026‑11‑26**, `agentsProbed: 42`,
 `initializeSuccess: 41`.
 
-# ## 2.1 Capacity support (over the 41 that initialize)
+### 2.1 Soporte por capacidad (sobre los 41 que inicializan)
 
 | Capacidad | Soportada por |
 |---|---|
@@ -162,7 +162,7 @@ el JSON es camelCase (`#[serde(rename_all = "camelCase")]`).
 | `setModel` | 2 / 41 |
 | `sessionStop` | **0 / 41** ⇐ *nadie lo implementa* |
 
-# ## 2.2 Protocol
+### 2.2 Protocolo
 
 **Los 41 agentes que inicializan son `protocolVersion: 1`. Cero agentes en v2.**
 
@@ -173,7 +173,7 @@ y Devin lo usa, pero **nadie más lo habla**. La matriz se regenera a diario.
 
 `terminal` 22 · `agent` 23 · `env_var` 3 ⇒ los tres mecanismos conviven.
 
-# ## 2.4 The two agents of our comparison, in the matrix
+### 2.4 Los dos agentes de nuestra comparación, en la matriz
 
 | Agente | `protocolVersion` | `initialize` | `authMethods` | capacidades |
 |---|---|---|---|---|
@@ -191,7 +191,7 @@ probe no lo-conditioning (auth). Coherente.
 
 ---
 
-# # 3. Table **method by method**: the three dialects
+## 3. Tabla **método a método**: los tres dialectos
 
 `✔` = implementado · `—` = no · `?` = no medido
 
@@ -227,7 +227,7 @@ probe no lo-conditioning (auth). Coherente.
 | `session/request_permission` | ✔ | — | ? (SDK) |
 | `auth/status_update` | — | — | ? |
 
-# ## 3.1 Reading
+### 3.1 Lectura
 
 - **MiniMax Code habla ACP canónico**, vía `acp.methods.agent.session.*` del SDK
   oficial. Cuando usa el SDK, **no se puede distinguir** qué métodos soporta sin
@@ -298,7 +298,7 @@ de libro de por qué el dialecto mínimo tiene que fijar su forma.
 
 ---
 
-# # 5. Proprietary extensions: each dialect has its own
+## 5. Extensiones propietarias: cada dialecto tiene las suyas
 
 | Dialecto | Extensión | Contenido |
 |---|---|---|
@@ -317,7 +317,7 @@ competidores**: hay un patrón común deindustry que podemos implementar **una v
 
 ## 6. El mínimo común — qué debería hablar nuestro `protocol.rs`
 
-# ## 6.1 Hard restriction: **v1**
+### 6.1 Restricción dura: **v1**
 
 Los 41 agentes que inicializan son v1. Ninguno habla v2. El registro se regenera
 a diario y lo comprueba con una matriz de 42 agentes.
@@ -326,7 +326,7 @@ a diario y lo comprueba con una matriz de 42 agentes.
 que lo pida. El campo `protocolVersion` se negocia en `initialize` y el resto
 del mundo es v1.
 
-# ## 6.2 Minimum core (what the 3 dialects + 41 agents do)
+### 6.2 Núcleo mínimo (lo que los 3 dialectos + 41 agentes hacen)
 
 | Elemento | Decisión |
 |---|---|

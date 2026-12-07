@@ -1,4 +1,4 @@
-# Reverse Engineering Go Binaries: Technical Research, Adversarial Audit, and Ultimate Architecture
+# Ingeniería inversa de binarios Go: investigación técnica, auditoría adversaria y arquitectura definitiva
 
 **Edición:** 2.0 — revisión adversaria, especificación de implementación y workspace Rust  
 **Fecha de corte documental:** 22 de noviembre de 2026  
@@ -9,7 +9,7 @@
 
 ---
 
-# #0. Executive Verdict
+## 0. Veredicto ejecutivo
 
 La conclusión estratégica es distinta de la que sugerían las primeras versiones: **no conviene construir el sistema alrededor de un parcheador de cadenas ni escoger un único parser como autoridad**. El producto correcto es una plataforma de recuperación estructural y semántica con varias fuentes de evidencia, parsers versionados, importadores para descompiladores, corpus reproducible, pruebas diferenciales y una etapa de escritura/patching separada y desactivada por defecto.
 
@@ -22,7 +22,7 @@ El cambio más importante que faltaba en la investigación anterior es la reorga
 
 Por ello, un parser que trate Go 1.27 como «Go 1.20 con unos offsets distintos» puede extraer funciones y aun así fracasar al reconstruir tipos, interfaces o direcciones de código. La compatibilidad de `pclntab` y la compatibilidad de `moduledata`/tipos deben evaluarse por separado.
 
-# ## Final tool recommendation
+### Recomendación final de herramientas
 
 | Función | Primera elección | Complemento / contraste | Advertencia esencial |
 |---|---|---|---|
@@ -35,7 +35,7 @@ Por ello, un parser que trate Go 1.27 como «Go 1.20 con unos offsets distintos�
 | Análisis dinámico | Delve + Frida según objetivo | eBPF profiler, Qiling/Unicorn | Un hook en una función runtime no captura necesariamente todas las cadenas ni todas las rutas. |
 | Decompilación | Ghidra como base abierta | IDA / Binary Ninja / Rizin | Ningún descompilador recupera automáticamente la semántica original perdida por optimización/obfuscación. |
 
-# ## Non-negotiable principles
+### Principios no negociables
 
 1. El binario original es evidencia: nunca se modifica en el primer análisis.
 2. Un parser nunca debe convertir una hipótesis en un símbolo definitivo sin registrar su procedencia y confianza.
@@ -48,7 +48,7 @@ Por ello, un parser que trate Go 1.27 como «Go 1.20 con unos offsets distintos�
 
 ---
 
-# #1. What has been audited and how to read the conclusions
+## 1. Qué se ha auditado y cómo leer las conclusiones
 
 Se han consolidado estos materiales del proyecto:
 
@@ -56,7 +56,7 @@ Se han consolidado estos materiales del proyecto:
 - `Guía Avanzada de Ingeniería Inversa y Patching en Rust.md`: elección de Ghidra/Rizin/Frida, ecosistema Rust, parser/patcher y automatización.
 - `go_reverse_engineering_research_expanded_2026-11-22.md`: catálogo de herramientas, cambios históricos de Go, auditoría inicial y arquitectura de reconstrucción.
 
-# ## Scale of evidence used
+### Escala de evidencia utilizada
 
 - **A — fuente primaria:** código fuente oficial de Go, especificación oficial, documentación del proyecto mantenedor o tests/código del propio proyecto.
 - **B — fuente técnica secundaria:** documentación de proyectos de profiling, investigación técnica, artículos de ingeniería inversa o historial de cambios con enlaces a commits.
@@ -67,7 +67,7 @@ En las tablas, «soporta» significa normalmente «el proyecto lo declara»; sol
 
 ---
 
-# #2. Adversarial audit: what was wrong, incomplete or exaggerated
+## 2. Auditoría adversaria: qué estaba mal, incompleto o exagerado
 
 Esta sección prevalece sobre las afirmaciones contradictorias de los documentos anteriores.
 
@@ -183,7 +183,7 @@ Fuentes:
 
 **Valoración adversaria:** es el hallazgo más prometedor para cubrir la brecha Go 1.27 en Rust, pero no merece una calificación de «fiable» solo por declarar soporte. El crate es joven, fija `rust-version = 1.88`, depende directamente de `goblin 0.10.7` y no aporta por sí solo una validación independiente. Hay que inspeccionar fixtures, tests, commits, errores de parser y reproducir muestras de Go 1.16–1.27 antes de convertirlo en autoridad.
 
-# ## 2.6 Fix: GoReSym does not equal full compatibility with Go 1.27
+### 2.6 Corrección: GoReSym no equivale a compatibilidad completa con Go 1.27
 
 GoReSym es una herramienta de primera línea para extraer metadatos Go y es especialmente valiosa por su cercanía al código del runtime/toolchain. Sin embargo, su README enumera layouts `pclntab` pre-1.2, 1.2, 1.16, 1.18 y 1.20, y documenta soporte para Go 1.24 en los cambios recientes consultados. Su parser de tipos se basa en `moduledata`/`typelinks` clásicos.
 
@@ -199,7 +199,7 @@ Distinción necesaria:
 - **Extracción de tipos e interfaces:** no asumir soporte V5; el esquema de salida todavía representa `Typelinks`/`ITablinks` antiguos.
 - **Reparación de magic:** recuperación para análisis, no reparación demostrada del ejecutable runtime.
 
-# ## 2.7 Correction: Ghidra and the importers
+### 2.7 Corrección: Ghidra y los importadores
 
 El documento previo afirmaba la existencia de un `goresym_ghidra.py` oficial. En el repositorio oficial de GoReSym, el importador citado es **IDAPython** (`IDAPython/goresym_rename.py`), no un importador Ghidra oficial equivalente.
 
@@ -218,7 +218,7 @@ No confundir «el proyecto declara soporte» con «la versión instalada de Ghid
 
 - https://github.com/NationalSecurityAgency/ghidra/issues/9219
 
-# ## 2.8 Correction: the Frida/ABI example contained an inverted comment
+### 2.8 Corrección: el ejemplo Frida/ABI contenía un comentario invertido
 
 La función runtime tiene la firma:
 
@@ -241,7 +241,7 @@ Fuentes:
 
 Además, ese hook solo es válido para amd64 con esa ABI y esa firma. En arm64 cambian los registros; en otros targets también. El helper puede no ser llamado en todos los caminos, puede haber optimizaciones/inlining y muchas conversiones ordinarias producirán ruido. No se debe describir como un «hook universal que captura todos los literales Garble».
 
-# ## 2.9 Fix: Tool catalog should separate declared capabilities and actual scope
+### 2.9 Corrección: el catálogo de herramientas debe separar capacidades declaradas y alcance real
 
 - `GoStringUngarbler`: Windows PE y Linux ELF; Garble v0.11.0–v0.13.0; Go 1.21–1.23. El proyecto declara que necesita nuevos patrones para versiones posteriores y deja «otras arquitecturas» como TODO. No generalizar a arm64, Mach-O o Go moderno.
 - `disrobe`: el README consultado declara Go 1.15–1.26; el soporte de recuperación de literales Garble es más estrecho y debe comprobarse por arquitectura. No extrapolar a Go 1.27.
@@ -256,9 +256,9 @@ Fuentes:
 
 ---
 
-# #3. Go Metadata Technical Model
+## 3. Modelo técnico de los metadatos Go
 
-# ## 3.1 What survives stripping and why
+### 3.1 Qué sobrevive al stripping y por qué
 
 Go necesita metadatos internos para stack traces, GC, reflexión, dispatch de interfaces y resolución de PCs. Por eso un binario compilado con `-ldflags="-s -w"` puede conservar `pclntab`, `moduledata` y tipos que el runtime aún necesita. Pero no significa que conserve todo:
 
@@ -333,7 +333,7 @@ Fuente primaria:
 - https://github.com/golang/go/blob/master/src/debug/gosym/pclntab.go
 - https://github.com/open-telemetry/opentelemetry-ebpf-profiler/blob/main/doc/gopclntab.md
 
-# ## 3.4 Names, files, lines and inlining
+### 3.4 Nombres, archivos, líneas e inlining
 
 - `funcnametab`: strings terminadas en NUL. Desde Go 1.16, los nombres se concatenan y se referencian mediante offsets de bytes.
 - `cutab`: tabla de unidades de compilación que participa en la resolución de archivos.
@@ -391,7 +391,7 @@ Fuentes:
 
 ---
 
-# # 4. Technical catalog and evaluation of Go tools
+## 4. Catálogo técnico y valoración de herramientas Go
 
 ### 4.1 GoReSym — Mandiant
 
@@ -594,7 +594,7 @@ Fuente:
 
 - https://github.com/mandiant/gostringungarbler
 
-# ## 4.9 Garble — understand the obfuscation generator
+### 4.9 Garble — comprender el generador de la ofuscación
 
 **URL:** https://github.com/burrowers/garble  
 **Changelog:** https://github.com/burrowers/garble/blob/master/CHANGELOG.md
@@ -637,9 +637,9 @@ No usarlo como base de una arquitectura propia hasta superar estos puntos.
 
 ---
 
-# # 5. General tools: what each one contributes and what it does not
+## 5. Herramientas generales: qué aporta cada una y qué no
 
-# ## 5.1 Official Go Toolchain
+### 5.1 Toolchain oficial de Go
 
 | Herramienta/API | Uso real | Límite |
 |---|---|---|
@@ -684,7 +684,7 @@ Ghidra es la base abierta más atractiva para una pipeline automatizada con deco
 
 **Recomendación:** usar Ghidra como entorno de análisis primario si se prioriza software libre y scripting. Instalar la extensión compatible con la versión exacta de Ghidra, importar metadata desde al menos dos parsers y registrar las diferencias.
 
-# ## 5.3 IDA Pro
+### 5.3 IDA Pro
 
 **URL:** https://hex-rays.com/ida-pro/
 
@@ -692,13 +692,13 @@ IDA ofrece un entorno maduro de análisis, scripting y tipos. GoReSym proporcion
 
 **Crítica:** no atribuir al producto capacidades concretas de parser Go de una versión sin probarlas; el soporte puede depender del loader, plugins y versiones. El importador GoReSym tiene lógica que altera funciones/tipos del IDB y debe ejecutarse sobre una copia del proyecto.
 
-# ## 5.4 Binary Ninja
+### 5.4 Binary Ninja
 
 **URL:** https://binary.ninja/
 
 Su IL y API pueden ser útiles para análisis estructural, dataflow y emulación limitada. `ungarble_bn` se debe tratar como plugin experimental hasta verificar alcance. No confundir un script que reconstruye literales en LLIL con un sistema que restaura tipos, funciones y fuente.
 
-# ## 5.5 Rizin/Cutter
+### 5.5 Rizin / Cutter
 
 **URLs:** https://rizin.re/ — https://cutter.re/ — https://github.com/rizinorg/rizin
 
@@ -708,7 +708,7 @@ Rizin es un framework CLI/scriptable; Cutter ofrece GUI. Es útil para automatiz
 
 No asumir que `rzpipe-rs` es una ventaja automática frente a un proceso CLI/JSON: medir estabilidad, compatibilidad de API y coste de mantenimiento.
 
-# ## 5.6 Frida
+### 5.6 Frida
 
 **URL:** https://frida.re/  
 **Bindings Rust:** https://github.com/frida/frida-rust
@@ -725,7 +725,7 @@ Usos de alto valor:
 
 Evitar hooks «universales» en helpers runtime sin controlar arquitectura, versión, calling convention, firma y condiciones de llamada.
 
-# ## 5.7 Unicorn, Capstone, Qiling, angr, Miasm, Triton and PANDA
+### 5.7 Unicorn, Capstone, Qiling, angr, Miasm, Triton y PANDA
 
 | Herramienta | Aporta | No aporta / riesgo |
 |---|---|---|
@@ -739,7 +739,7 @@ Evitar hooks «universales» en helpers runtime sin controlar arquitectura, vers
 
 Estas herramientas deben activarse cuando una pregunta concreta lo justifique (p. ej. descifrar un decoder, entender una condición anti-debug, reconstruir una transformación), no desplegarse todas por defecto.
 
-# ## 5.8 Auxiliary tools and lower priority candidates
+### 5.8 Herramientas auxiliares y candidatos de menor prioridad
 
 Estas herramientas aparecían en el inventario técnico o son útiles para completar el ecosistema. Se incluyen para evitar que una lista larga se interprete como una recomendación de instalarlo todo.
 
@@ -790,11 +790,11 @@ Pyroscope y Parca pueden ayudar a comprender symbolization y perfiles de Go, no 
 
 ---
 
-# #6. Detailed audit of the original Rust parser/patcher
+## 6. Auditoría detallada del parser/patcher Rust original
 
 El código original es un prototipo didáctico, no una herramienta segura para modificar binarios. Debe reescribirse antes de usarlo con muestras reales.
 
-# ## 6.1 Parsing issues
+### 6.1 Problemas de parsing
 
 1. **Validación de longitud insuficiente.** El bucle comprueba `offset + 64 <= data.len()` pero el camino de 64 bits lee hasta `offset + 72`. Un archivo truncado puede causar panic/out-of-bounds.
 2. **Versiones antiguas tratadas como layout moderno.** Reconoce magic Go 1.2 y 1.16, pero aplica una interpretación de cabecera moderna. Cada familia necesita un parser separado.
@@ -812,7 +812,7 @@ El código original es un prototipo didáctico, no una herramienta segura para m
 14. **No valida de forma robusta `minLC`, `ptrSize`, magic y endianness como conjunto.** Una coincidencia accidental puede ser aceptada.
 15. **Escaneo lineal de todo el archivo sin candidatos priorizados.** Puede ser costoso y produce falsos positivos; empezar por secciones conocidas y luego usar búsqueda estructural global.
 
-# ## 6.2 Patching problems
+### 6.2 Problemas de patching
 
 1. **Búsqueda de subcadena en toda `funcnametab`.** No asocia la cadena a un `nameOff` concreto de `_func`; puede tocar coincidencias parciales, sufijos, nombres repetidos o strings que no representan el símbolo que el usuario quería.
 2. **No valida que la coincidencia sea un inicio de nombre.** Un target puede coincidir en mitad de `package.function`.
@@ -831,7 +831,7 @@ El código original es un prototipo didáctico, no una herramienta segura para m
 
 El código abre el fichero con `write(false)` en dry-run y después crea `MmapMut::map_mut`. Un mapping mutable requiere permisos de escritura compatibles; el modo dry-run debería usar `Mmap` de solo lectura o cargar bytes en memoria sin escribir. No basta con no ejecutar el bloque `copy_from_slice`.
 
-# ## 6.4 The idea of ​​null-padding is valid, but the implementation is not
+### 6.4 La idea de null-padding es válida, pero la implementación no
 
 El principio de reemplazar un nombre por otro de igual o menor longitud de bytes puede conservar offsets si se escribe sobre el slot exacto y se termina el nuevo string con NUL. Pero el método correcto es:
 
@@ -850,7 +850,7 @@ El principio de reemplazar un nombre por otro de igual o menor longitud de bytes
 
 ---
 
-# #7. Original Ghidra Script Audit
+## 7. Auditoría del script Ghidra original
 
 El script del documento anterior tiene errores estructurales que invalidan el renombrado.
 
@@ -875,7 +875,7 @@ functab[i].funcoff -> _func -> _func.nameOff -> funcnametab[nameOff]
 
 No existe un `nameOff` directamente en el segundo campo de `functab`.
 
-# ## 7.3 Bad text base for Go 1.27
+### 7.3 Base de texto errónea para Go 1.27
 
 El script lee `header_addr + 24` como `textStart`. Para Go 1.27, ese slot está reservado y el linker escribe cero. Hay que resolver `moduledata.text`/`textsectmap` o dejar la VA sin resolver.
 
@@ -890,7 +890,7 @@ El script lee `header_addr + 24` como `textStart`. Para Go 1.27, ese slot está 
 - No conserva procedencia ni evidencia.
 - Limita a 5000 funciones sin explicar por qué; puede dejar fuera la mayoría de un ejecutable real.
 
-# ## 7.5 Recommended importer architecture
+### 7.5 Arquitectura de importador recomendada
 
 El importador no debe volver a parsear a ciegas el binario si ya existe un JSON estructurado y validado. Debe consumir un schema versionado con:
 
@@ -907,9 +907,9 @@ El importador debe aplicar etiquetas con `SourceType.ANALYSIS` o categoría equi
 
 ---
 
-# #8. Semantic retrieval: from metadata to program understanding
+## 8. Recuperación semántica: de metadata a comprensión del programa
 
-# ## 8.1 Recovery levels
+### 8.1 Niveles de recuperación
 
 | Nivel | Resultado | Fuente típica | Qué no implica |
 |---|---|---|---|
@@ -922,7 +922,7 @@ El importador debe aplicar etiquetas con `SourceType.ANALYSIS` o categoría equi
 | L6 | comportamiento observado | Frida, Delve, eBPF, emulación | Solo cubre caminos ejecutados. |
 | L7 | semántica de negocio | análisis humano + LLM + evidencia | Sigue siendo una reconstrucción, no el fuente original. |
 
-# ## 8.2 Types: what is recoverable and what is not
+### 8.2 Tipos: lo recuperable y lo que no
 
 Los descriptores runtime pueden proporcionar nombres, tamaños, alineación, kind, flags, campos de structs, métodos y referencias a tipos relacionados. En Go 1.27, el layout y recorrido de los tipos cambia, por lo que la extracción debe seguir la versión real del runtime/linker.
 
@@ -953,7 +953,7 @@ Pero hay que tener en cuenta:
 - las interfaces vacías (`any`) y las no vacías tienen representaciones diferentes;
 - el dispatch observado en un binario no representa todas las implementaciones del source.
 
-# ## 8.4 Generics and instantiation names
+### 8.4 Generics y nombres de instanciación
 
 Los nombres de símbolos pueden contener información de shape/dictionaries y el compilador puede compartir código entre instanciaciones. No asumir que cada instanciación genérica tiene una copia de código o un tipo runtime independiente. La normalización de nombres debe preservar el símbolo original y ofrecer una vista normalizada aparte.
 
@@ -970,7 +970,7 @@ Un decompilador puede mostrar un bloque de código dentro de una función físic
 
 No crear funciones independientes para cada inline frame salvo que el descompilador lo requiera como anotación virtual.
 
-# ## 8.6 CFG and name recovery
+### 8.6 CFG y recuperación de nombres
 
 GoResolver debe usarse como generador de candidatos. Mejorar la señal con:
 
@@ -1007,7 +1007,7 @@ El sistema no debe convertir automáticamente `score_raw >= 0.9` en «confirmado
 
 ## 9. Strings, Garble, embed y ejecución dinámica
 
-# ## 9.1 Classify before decryption
+### 9.1 Clasificar antes de descifrar
 
 No toda cadena ausente está ofuscada. Clasificar:
 
@@ -1030,7 +1030,7 @@ Fuentes:
 - https://github.com/burrowers/garble
 - https://github.com/burrowers/garble/blob/master/README.md
 
-# ## 9.3 Recovery strategy
+### 9.3 Estrategia de recuperación
 
 Orden recomendado:
 
@@ -1066,7 +1066,7 @@ Fuente:
 
 `runtime.newproc`, `runtime.gopanic`, `runtime.deferproc` y otros helpers pueden ofrecer puntos de observación, pero sus firmas y layouts cambian. Un hook debe basarse en el binario exacto, no en un offset estático copiado de otro Go. El número de goroutines observado es dependiente de inputs y timing; no equivale al grafo estático completo.
 
-# ## 9.6 Safe environment
+### 9.6 Entorno seguro
 
 - VM desechable sin credenciales personales.
 - Red desactivada o simulada salvo que la prueba la requiera.
@@ -1078,11 +1078,11 @@ Fuente:
 
 ---
 
-# # 10. Definitive architecture of the own system
+## 10. Arquitectura definitiva del sistema propio
 
 La propuesta es una plataforma por capas, no un monolito.
 
-# ## 10.1 High-level pipeline
+### 10.1 Pipeline de alto nivel
 
 ```text
              INPUT BINARIO (SHA-256 + evidencia)
@@ -1123,7 +1123,7 @@ La propuesta es una plataforma por capas, no un monolito.
        [10] Reparse + differential tests + runtime validation
 ```
 
-# ## 10.2 Layers and responsibilities
+### 10.2 Capas y responsabilidades
 
 **A. Container layer**
 
@@ -1187,7 +1187,7 @@ No almacenar solo nombres en una tabla. Usar nodos y relaciones:
 
 Cada una es una operación distinta con dry-run real, patch plan y rollback.
 
-# ## 10.3 Minimum data model
+### 10.3 Modelo de datos mínimo
 
 Ejemplo de esquema lógico (no schema final de serialización):
 
@@ -1238,7 +1238,7 @@ Reglas:
 - El nombre observado no se sobrescribe por una inferencia.
 - Los offsets y VAs no comparten el mismo tipo interno.
 
-# ## 10.4 Recommended Rust Architecture
+### 10.4 Arquitectura Rust recomendada
 
 Crates por función:
 
@@ -1300,9 +1300,9 @@ Recomendación: ambas cosas, pero con alcance limitado.
 
 ---
 
-# #11. Patching, rebranding and writing symbols
+## 11. Patching, rebranding y escritura de símbolos
 
-# ## 11.1 Separate objectives
+### 11.1 Separar objetivos
 
 «Rebranding» puede significar operaciones incompatibles entre sí:
 
@@ -1333,7 +1333,7 @@ Fuentes:
 - https://docs.rs/unstrip/latest/unstrip/rewrite/
 - https://github.com/riven-labs/unstrip
 
-# ## 11.3 Transactional writing
+### 11.3 Escritura transaccional
 
 Un patch plan debe registrar:
 
@@ -1368,7 +1368,7 @@ Solo permitir escritura por identidad de función y `nameOff` resuelto. La polí
 
 No permitir `target=""`, reemplazos con NUL ni offsets que no hayan pasado verificación estructural.
 
-# ## 11.5 Signatures and formats
+### 11.5 Firmas y formatos
 
 - ELF: section headers, program headers, build ID, notes, alignments, dynamic loader, PIE.
 - PE: section table, COFF symbol table, certificate table/AuthentiCode, checksum, overlays, RVA vs file offset.
@@ -1379,9 +1379,9 @@ No afirmar que una modificación es inocua porque solo «añade bytes al final»
 
 ---
 
-# # 12. Test plan that does allow the system to be called robust
+## 12. Plan de pruebas que sí permite llamar robusto al sistema
 
-# ## 12.1 Minimum toolchain matrix
+### 12.1 Matriz mínima de toolchains
 
 Generar fixtures controlados para cada combinación disponible:
 
@@ -1401,7 +1401,7 @@ Generar fixtures controlados para cada combinación disponible:
 
 No hace falta compilar todas las combinaciones posibles desde el día uno; sí hay que declarar qué celdas existen y cuáles no.
 
-# ## 12.2 Fixture program
+### 12.2 Programa fixture
 
 El fixture debe incluir:
 
@@ -1419,7 +1419,7 @@ El fixture debe incluir:
 
 Conservar source, toolchain exacta, flags, build logs y hash del binario.
 
-# ## 12.3 Oracles of truth
+### 12.3 Oráculos de verdad
 
 No comparar parser A con parser B y declarar que ambos tienen razón. Usar oráculos independientes:
 
@@ -1447,7 +1447,7 @@ No comparar parser A con parser B y declarar que ambos tienen razón. Usar orác
 - tasa de éxito de round-trip (parse → serialize → parse);
 - porcentaje de parches que sobreviven a reparse y runtime tests.
 
-# ## 12.5 Negative testing and fuzzing
+### 12.5 Pruebas negativas y fuzzing
 
 Fuzzear:
 
@@ -1477,9 +1477,9 @@ El parser debe terminar con error tipado y presupuesto de recursos, no panic, ha
 
 ---
 
-# #13. Priority Labs and Implementation Order
+## 13. Laboratorios prioritarios y orden de implementación
 
-# ## Laboratory A — Go 1.27 V5, the most important test
+### Laboratorio A — Go 1.27 V5, la prueba más importante
 
 Objetivo: confirmar `.go.type`, desaparición de `typelinks`/`itablinks`, base de texto y parsing de funciones.
 
@@ -1505,13 +1505,13 @@ Pasos:
 
 **Criterio de éxito:** recuperar de forma reproducible funciones y una muestra de tipos/itabs, sin asumir `typelinks` antiguos ni usar una base de texto inventada.
 
-# ## Lab B — GoReSym vs gobin vs GoRE vs unstrip
+### Laboratorio B — GoReSym vs gobin vs GoRE vs unstrip
 
 Objetivo: crear una matriz por versiones y separar parser de funciones de parser de tipos.
 
 Resultado esperado: tabla por release y arquitectura con columnas `functions`, `files/lines`, `types`, `itabs`, `inline`, `buildinfo`, `wasm`, `warnings`.
 
-# ## Laboratory C — Garble literal extraction
+### Laboratorio C — Garble literal extraction
 
 Objetivo: no confundir Garble default, `-literals` y `-tiny`.
 
@@ -1522,7 +1522,7 @@ Objetivo: no confundir Garble default, `-literals` y `-tiny`.
 5. Comparar literales con fuente y memoria runtime.
 6. Cambiar seed y toolchain para comprobar determinismo y límites.
 
-# ## Laboratory D — CFG solve with controlled corpus
+### Laboratorio D — CFG resolver con corpus controlado
 
 Objetivo: medir GoResolver en lugar de aceptar 0.9 como una cifra mágica.
 
@@ -1532,7 +1532,7 @@ Objetivo: medir GoResolver en lugar de aceptar 0.9 como una cifra mágica.
 4. Evaluar precision@1, precision@5, recall y calibración.
 5. Analizar colisiones y falsos positivos.
 
-# ## Laboratory E — Patcher and symbol writer
+### Laboratorio E — Patcher y symbol writer
 
 Objetivo: comparar modificación de `funcnametab` con adición de símbolos sintéticos.
 
@@ -1547,7 +1547,7 @@ Objetivo: comparar modificación de `funcnametab` con adición de símbolos sint
 
 ## 14. Roadmap priorizado
 
-# ## P0 — Analysis Integrity
+### P0 — Integridad del análisis
 
 - Retirar el parser/patcher anterior de cualquier uso sobre muestras importantes.
 - Implementar container mapping robusto.
@@ -1556,7 +1556,7 @@ Objetivo: comparar modificación de `funcnametab` con adición de símbolos sint
 - Integrar GoReSym, GoRE y gobin como parsers de contraste.
 - Implementar límites, errores tipados y fuzzing.
 
-# ## P1 — Recovery quality
+### P1 — Calidad de recuperación
 
 - `moduledata` y tipos por release.
 - itabs y dispatch.
@@ -1573,7 +1573,7 @@ Objetivo: comparar modificación de `funcnametab` con adición de símbolos sint
 - eBPF/Delve para symbolization y ejecución.
 - análisis de `embed.FS`.
 
-# ## P3 — Rewriting and final product
+### P3 — Reescritura y producto final
 
 - synthetic symbol tables ELF/PE.
 - patch plan + rollback.
@@ -1581,7 +1581,7 @@ Objetivo: comparar modificación de `funcnametab` con adición de símbolos sint
 - export/import Ghidra/IDA/BN/Rizin.
 - benchmarks y documentación de compatibilidad.
 
-# ## P4 — Advanced Research
+### P4 — Investigación avanzada
 
 - CFG embeddings y matching multi-feature.
 - recuperación de firmas de funciones top-level.
@@ -1591,7 +1591,7 @@ Objetivo: comparar modificación de `funcnametab` con adición de símbolos sint
 
 ---
 
-# #15. Using LLM: Hypotheses with traceability, not name autocompletion
+## 15. Uso de LLM: hipótesis con trazabilidad, no autocompletado de nombres
 
 Un LLM puede acelerar la interpretación de funciones, pero su tendencia a inventar semántica es un riesgo. El modelo debe recibir una función con contexto limitado y verificable:
 
@@ -1616,7 +1616,7 @@ Debe devolver:
 
 No debe devolver solo `name: decryptConfig` sin demostrarlo.
 
-# ## Name acceptance policy
+### Política de aceptación de nombres
 
 | Estado | Requisito |
 |---|---|
@@ -1631,9 +1631,9 @@ Solo `observed` y `matched` deben aplicarse automáticamente. `strong_candidate`
 
 ---
 
-# #16. Operational Checklist
+## 16. Lista de comprobación operativa
 
-# ## Before analysis
+### Antes del análisis
 
 - [ ] Calcular SHA-256 y guardar tamaño/fecha.
 - [ ] Guardar original en almacenamiento read-only.
@@ -1642,7 +1642,7 @@ Solo `observed` y `matched` deben aplicarse automáticamente. `strong_candidate`
 - [ ] Extraer buildinfo/build ID.
 - [ ] Estimar Go version con evidencia múltiple.
 
-# ## During analysis
+### Durante el análisis
 
 - [ ] Ejecutar GoReSym.
 - [ ] Ejecutar gobin cuando el rango incluya 1.27 o Wasm.
@@ -1653,7 +1653,7 @@ Solo `observed` y `matched` deben aplicarse automáticamente. `strong_candidate`
 - [ ] Marcar unsupported/partial.
 - [ ] Importar en Ghidra/IDA/BN/Rizin sobre una copia del proyecto.
 
-# ## Before accepting a hypothesis
+### Antes de aceptar una hipótesis
 
 - [ ] ¿Hay metadata directa?
 - [ ] ¿El CFG depende de una versión/arquitectura diferente?
@@ -1663,7 +1663,7 @@ Solo `observed` y `matched` deben aplicarse automáticamente. `strong_candidate`
 - [ ] ¿Hay contradicciones?
 - [ ] ¿La función está inlineada o es wrapper?
 
-# ## Before patching
+### Antes de parchear
 
 - [ ] ¿Es necesario cambiar el binario o basta con la base de datos RE?
 - [ ] ¿Hay backup y hash original?
@@ -1676,9 +1676,9 @@ Solo `observed` y `matched` deben aplicarse automáticamente. `strong_candidate`
 
 ---
 
-# #17. Primary references and repositories (URLs in plain text)
+## 17. Referencias primarias y repositorios (URLs en texto plano)
 
-# ## Go runtime, linker, ABI and formats
+### Go runtime, linker, ABI y formatos
 
 - https://go.dev/src/runtime/symtab.go
 - https://github.com/golang/go/blob/master/src/runtime/symtab.go
@@ -1704,7 +1704,7 @@ Solo `observed` y `matched` deben aplicarse automáticamente. `strong_candidate`
 - https://developers.redhat.com/articles/2024/04/03/how-add-debug-support-go-stripped-binaries
 - https://golang.org/s/go12symtab
 
-# ## Parsers and Go tools
+### Parsers y herramientas Go
 
 - https://github.com/mandiant/GoReSym
 - https://github.com/mandiant/GoReSym/releases
@@ -1776,7 +1776,7 @@ Solo `observed` y `matched` deben aplicarse automáticamente. `strong_candidate`
 
 ---
 
-# #18. Final Conclusion
+## 18. Conclusión final
 
 La investigación anterior tenía una buena intuición —aprovechar `pclntab`, tipos, interfaces, CFG, desofuscación y automatización—, pero convertía demasiadas hipótesis en capacidades supuestamente disponibles. También proponía modificar `funcnametab` antes de disponer de un parser fiable y de una matriz de pruebas. La auditoría cambia esa prioridad.
 
@@ -1798,13 +1798,13 @@ El resultado buscado no es un ejecutable que cambie cadenas, sino un sistema que
 
 ---
 
-# PART II — Technical extension and engineering specification (edition 2.0)
+# PARTE II — Ampliación técnica y especificación de ingeniería (edición 2.0)
 
 > Esta parte añade los cuatro dominios solicitados y amplía la arquitectura para que pueda convertirse en un proyecto de ingeniería reproducible. La evidencia primaria se cita con URLs directas al código Go. Las afirmaciones de layout deben vincularse siempre a una release/tag concreta en el repositorio de fixtures; `master` es una referencia móvil y no una especificación inmutable.
 
 ## 19. Modelo multiproducto: varios `moduledata` y módulos cargados
 
-# ## 19.1 The correct premise
+### 19.1 La premisa correcta
 
 Un proceso Go no debe modelarse necesariamente como un único módulo Go. El runtime mantiene una cadena enlazada que comienza en `firstmoduledata`; cada nodo contiene metadatos de un módulo de código Go. El caso relevante no es hipotético: el runtime documenta la incorporación de módulos cargados dinámicamente mediante `-linkshared` y plugins construidos con `-buildmode=plugin`. La inicialización recorre `for md := &firstmoduledata; md != nil; md = md.next`, descarta los marcados `bad` y construye una colección activa.
 
@@ -1815,7 +1815,7 @@ Fuentes primarias:
 - `runtime/runtime2.go`, definición interna de `_func` y estructuras adyacentes: https://go.dev/src/runtime/runtime2.go
 - Documentación de plugins: https://pkg.go.dev/plugin
 
-# ## 19.2 What it means for static analysis
+### 19.2 Qué significa para el análisis estático
 
 No se debe deducir que un ELF en disco contiene necesariamente todos los nodos que pueden aparecer en el proceso vivo. Un plugin es otro artefacto cargable, y el estado enlazado de módulos es un estado de proceso después de la carga. Por tanto, hay dos problemas distintos:
 
@@ -1824,7 +1824,7 @@ No se debe deducir que un ELF en disco contiene necesariamente todos los nodos q
 
 No se resuelve el segundo problema concatenando los bytes de dos `pclntab` ni suponiendo que las direcciones de un plugin comparten la base del ejecutable anfitrión.
 
-# ## 19.3 Required data model
+### 19.3 Modelo de datos exigido
 
 El esquema superior debe contener `modules: []`, no `module: {}`. Cada módulo tiene identidad y espacio de direcciones propios:
 
@@ -1863,7 +1863,7 @@ El esquema superior debe contener `modules: []`, no `module: {}`. Cada módulo t
 
 `null` es semánticamente distinto de cero. Cero puede ser un valor real en un campo concreto o un sentinel; `null` significa que el analizador no dispone de evidencia suficiente. `module_index` es un índice local del informe, no un identificador del runtime.
 
-# ## 19.4 String discovery and validation
+### 19.4 Descubrimiento y validación de la cadena
 
 Un lector de memoria (no implementado en el núcleo offline actual) deberá:
 
@@ -1880,7 +1880,7 @@ Un lector de memoria (no implementado en el núcleo offline actual) deberá:
 
 El runtime comprueba solapamientos entre regiones relevantes al cargar plugins y valida hashes de paquetes; la lógica exacta está en `runtime/plugin.go`. Esas comprobaciones son útiles como oráculo, pero no convierten una estructura privada en ABI estable.
 
-# ## 19.5 Symbol attribution rules
+### 19.5 Reglas de atribución de símbolos
 
 - Un nombre extraído del módulo plugin pertenece al espacio de direcciones del plugin.
 - El mismo nombre cualificado puede aparecer en más de un módulo; la clave primaria es `(module_id, start_va)` y no solo `name`.
@@ -1888,7 +1888,7 @@ El runtime comprueba solapamientos entre regiones relevantes al cargar plugins y
 - Los símbolos importados/resueltos del host no deben confundirse con funciones compiladas dentro del plugin.
 - Las referencias cruzadas entre módulos se modelan como edges con origen, destino, relocation/callsite y evidencia, no fusionando ambos grafos.
 
-# ## 19.6 M1 Lab — plugins and multiple modules
+### 19.6 Laboratorio M1 — plugins y múltiples módulos
 
 **Fixture mínimo:** host que importa `plugin`, plugin con métodos, tipos, funciones genéricas y strings embed. Compilar ambos con la misma versión exacta, `GOOS`, `GOARCH`, tags, cgo y flags. Luego:
 
@@ -1905,7 +1905,7 @@ El runtime comprueba solapamientos entre regiones relevantes al cargar plugins y
 
 ## 20. `pctab` y `pcvalue`: especificación exacta del decodificador
 
-# ## 20.1 It is not a linear offset table
+### 20.1 No es una tabla de offsets lineal
 
 Los datos `pcsp`, `pcfile`, `pcln` y las entradas de `pcdata` referencian streams compactos dentro de `moduledata.pctab`. Cada stream codifica tramos de PC con un valor constante, y el valor cambia cuando se consume un par de deltas. Por ello, no es correcto interpretar `pctab[offset:]` como un array de enteros de 32 bits ni escanearlo buscando números que parezcan líneas.
 
@@ -1915,7 +1915,7 @@ La implementación canónica es `step`/`readvarint` en `runtime/symtab.go`:
 - https://go.dev/src/runtime/runtime2.go
 - https://go.dev/src/cmd/link/internal/ld/pcln.go
 
-# ## 20.2 State machine
+### 20.2 Máquina de estados
 
 Estado inicial:
 
@@ -1940,7 +1940,7 @@ Cada iteración:
 
 La primera pareja tiene una regla especial: el primer `uvdelta` cero no termina el stream porque el runtime permite que el primer valor inicial siga siendo `-1`. La condición de terminación solo se aplica tras la primera pareja. Ignorar este detalle causa streams vacíos o truncados.
 
-# ## 20.3 Varint: limits that Rust must impose
+### 20.3 Varint: límites que debe imponer Rust
 
 El `readvarint` del runtime presupone que el stream es válido y opera sobre memoria interna confiable. Un parser forense procesa bytes hostiles y no puede copiar esa función literalmente. Debe imponer:
 
@@ -1991,7 +1991,7 @@ pub fn decode_pcvalue(
 
 No debe devolver una lista parcial como si fuera completa si falta el terminador. Si se desea tolerancia forense, debe existir una variante `decode_partial` cuyo resultado incluya `complete: false`, `consumed_bytes` y causa exacta.
 
-# ## 20.7 Mandatory tests
+### 20.7 Pruebas obligatorias
 
 - primer `uvdelta = 0` seguido de un `pcdelta` válido;
 - terminador cero en segunda posición;
@@ -2005,7 +2005,7 @@ No debe devolver una lista parcial como si fuera completa si falta el terminador
 - límite de número de pares;
 - streams reales exportados por toolchains fijadas para amd64, arm64 y 386.
 
-# ## 20.8 Deployment status in this package
+### 20.8 Estado de implementación en este paquete
 
 El workspace `go-retool` incluye un decodificador `pctab` independiente con varint32 acotado, zig-zag, quantum configurable, terminador post-primer-par y pruebas unitarias de ejemplo. No se ha integrado todavía con la lectura de arrays `pcdata` dentro de `_func` ni se ha probado contra streams extraídos de binarios Go reales en este entorno. Por tanto, es una implementación de núcleo verificable en código, no una certificación de compatibilidad completa con todas las releases.
 
@@ -2013,7 +2013,7 @@ El workspace `go-retool` incluye un decodificador `pctab` independiente con vari
 
 ## 21. Mapas GC, `FUNCDATA` y recuperación parcial de argumentos
 
-# ## 21.1 What they actually contain
+### 21.1 Qué contienen realmente
 
 Las constantes oficiales actuales incluyen:
 
@@ -2030,7 +2030,7 @@ Fuente primaria: https://go.dev/src/internal/abi/symtab.go y https://go.dev/src/
 
 El registro `_func` contiene `args`, `npcdata` y `nfuncdata`; a continuación siguen arrays variables `pcdata[npcdata]uint32` y `funcdata[nfuncdata]uint32`. El `funcdata` se resuelve con respecto a `moduledata.gofunc` (no como puntero absoluto almacenado directamente en cada `_func`). Los valores sentinel importan: `^uint32(0)` indica ausencia de un descriptor de funcdata. Véase https://go.dev/src/runtime/runtime2.go y https://go.dev/src/runtime/symtab.go.
 
-# ## 21.2 What can be inferred
+### 21.2 Qué se puede inferir
 
 Con una estructura `_func` íntegra y el payload `FUNCDATA_ArgsPointerMaps` se puede recuperar información de GC sobre el área de argumentos representada por el mapa: cuántas palabras contiene y qué slots son punteros en el mapa seleccionado. El campo `args` aporta tamaño de argumentos/retornos de acuerdo con la convención interna de esa versión, salvo el sentinel `abi.ArgsSizeUnknown`.
 
@@ -2081,7 +2081,7 @@ Implementación recomendada:
 - enlazar mapas con el PC index correspondiente;
 - exportar evidencia de GC separada de las hipótesis de firma.
 
-# ## 21.5 Signature evidence model
+### 21.5 Modelo de evidencia de firma
 
 No exportar `signature: "func(*T, string) int"` a partir de un mapa GC. Exportar algo como:
 
@@ -2110,7 +2110,7 @@ No exportar `signature: "func(*T, string) int"` a partir de un mapa GC. Exportar
 }
 ```
 
-# ## 21.6 Rules for the LLM
+### 21.6 Reglas para el LLM
 
 El prompt debe decir expresamente:
 
@@ -2126,7 +2126,7 @@ El prompt debe decir expresamente:
 
 ## 22. `//go:embed`: diferencias de representación y reconstrucción de recursos
 
-# ## 22.1 Three different representations
+### 22.1 Tres representaciones distintas
 
 `//go:embed` no genera siempre una tabla uniforme. La salida depende del tipo de variable:
 
@@ -2168,7 +2168,7 @@ No existe una regla universal «todo embed está en `.rodata`»:
 
 La fuente `staticdata/embed.go` muestra que el backing array se marca `RODATA|LOCAL` y que el descriptor de variable apunta al símbolo `.files`. No asumir que el nombre de la sección de ELF/PE/Mach-O conserva el nombre lógico del símbolo Go ni que la región sea idéntica entre linkers.
 
-# ## 22.4 Static reconstruction algorithm
+### 22.4 Algoritmo de reconstrucción estática
 
 **Fase A — localizar símbolos/variables candidatas**
 
@@ -2242,9 +2242,9 @@ No escribir un extractor basado únicamente en buscar cadenas seguidas de bloque
 
 ---
 
-# #23. Rust Workspace Design Delivered
+## 23. Diseño del workspace Rust entregado
 
-# ## 23.1 Objective and limits
+### 23.1 Objetivo y límites
 
 El workspace `go-retool/` incluido en el ZIP es un primer núcleo de investigación escrito para compilar en Rust estable, no un producto final con soporte integral de Go 1.27. Su alcance implementado se declara en su README y no se debe ampliar por interpretación.
 
@@ -2269,7 +2269,7 @@ Incluye:
 
 No incluye todavía mapeo de relocations/ASLR, Wasm container parsing, `moduledata` discovery/lectura versionada, full Go 1.27 V5 type graph, funcdata payload resolution, descubrimiento automático de `embed.FS`, patching ni ejecución automática del binario. Esas tareas están descritas en el roadmap.
 
-# ## 23.2 Types of addresses: formal rules
+### 23.2 Tipos de direcciones: reglas formales
 
 El núcleo evita representar todos los valores como `u64`. Reglas:
 
@@ -2282,7 +2282,7 @@ El núcleo evita representar todos los valores como `u64`. Reglas:
 
 Una suma válida debe ser una operación explícita `base.checked_add(offset)`, y una traducción file-to-VA exige un segmento/mapping que pruebe que el offset cae dentro del rango. No permitir `FileOffset + GoTextOffset` ni conversiones implícitas entre VA y RVA.
 
-# ## 23.3 Current parser contract
+### 23.3 Contrato del parser actual
 
 CLI:
 
@@ -2299,15 +2299,15 @@ go-retool pclntab <file> --offset 0xFILE_OFFSET [--text-base 0xVA] [--module-ind
 - el parser valida magic, padding, `minLC`, pointer size, tamaño de cabecera, `nfunc`, rango de tabla, orden de `entryoff`, `_func` prefix y nombre NUL-terminated.
 - el parser no toma un archivo ejecutable como si `pclntab` empezase en offset cero.
 
-# ## 23.4 Important warning about V5
+### 23.4 Advertencia importante sobre V5
 
 Aceptar una magic no es sinónimo de parsear correctamente todos los datos de una release. Go 1.27 introduce cambios alrededor de metadata de tipos, `moduledata` y `.go.type` que no están implementados en este núcleo. La etiqueta `pclntab_layout` del JSON expresa el layout que el parser pretende leer, no una afirmación de compatibilidad completa con cada versión 1.18–1.27. Antes de etiquetar Go 1.27 como soportado, se requieren fixtures compilados con release oficial fijada y comparación diferencial.
 
-# ## 23.5 Build/test status honest
+### 23.5 Build/test status honesto
 
 En el entorno de generación no estaban instalados `rustc` ni `cargo`; por tanto, el código Rust (incluido el adaptador `object` para contenedores) no pudo compilarse ni ejecutarse aquí. El ZIP incluye tests fuente, instrucciones exactas y fixture generator, pero no contiene un resultado de `cargo test` exitoso. Sí se construyó y ejecutó el fixture Linux/amd64 y se cargó el plugin con su host, ambos con Go 1.23.2. Un checker estructural independiente en Python validó además cuatro targets: Linux/amd64 1.889/1.889; Linux/arm64 1.887/1.887; Windows/amd64 1.939/1.939; Darwin/arm64 1.946/1.946 nombres resueltos, cero errores estructurales en cada uno. Esto valida el layout de `pclntab` moderno en esos fixtures Go 1.23.2, pero no valida la compilación Rust ni Go 1.27. Esta limitación queda registrada deliberadamente.
 
-# ## 23.6 Next required Rust modules
+### 23.6 Siguientes módulos Rust necesarios
 
 1. El adaptador inicial `container.rs` ya inspecciona ELF/PE/Mach-O y reporta rangos de sección; falta mapeo de relocations/ASLR, segmentos cargables y Wasm.
 2. El escaneo de candidatos `pclntab` ya existe para magic little-endian Go 1.18/1.20; falta ampliar formatos históricos y validación específica por release.
@@ -2324,9 +2324,9 @@ En el entorno de generación no estaban instalados `rustc` ni `cargo`; por tanto
 
 ---
 
-# #24. Ghidra Importer Contract
+## 24. Contrato del importador Ghidra
 
-# ## 24.1 Entry
+### 24.1 Entrada
 
 El importador consume el JSON versionado, no busca `pclntab` por su cuenta. El parser y Ghidra no deben duplicar heurísticas. El JSON debe conservar:
 
@@ -2338,7 +2338,7 @@ El importador consume el JSON versionado, no busca `pclntab` por su cuenta. El p
 - `entryoff`, `funcoff`, `nameoff`;
 - `observed_name`, evidencia y estado.
 
-# ## 24.2 Import rules
+### 24.2 Reglas de importación
 
 - Solo crear/renombrar en dirección resuelta y mapeada en memoria del programa abierto.
 - No crear función si `start_va` es null.
@@ -2352,13 +2352,13 @@ El importador consume el JSON versionado, no busca `pclntab` por su cuenta. El p
 
 Ejecutar dos veces el importador debe producir el mismo estado lógico. La segunda ejecución no debe crear símbolos duplicados ni renombrar nombres ya definidos por el usuario. El comentario de procedencia puede actualizarse de forma determinista.
 
-# ## 24.4 External modules/plugins
+### 24.4 Módulos externos/plugins
 
 Un JSON puede contener más de un módulo, pero una instancia Ghidra abierta normalmente representa una imagen concreta. El importador debe verificar que cada VA pertenece al programa actual. Si no, omitirla y reportar que se necesita abrir el artefacto/plugin correspondiente. No importar VAs de un proceso vivo como si fueran VAs estáticas del archivo si ASLR/load bias no se ha reconciliado.
 
 ---
 
-# # 25. Harness of fixtures and scientific laboratory
+## 25. Harness de fixtures y laboratorio científico
 
 ### 25.1 Fixture source
 
@@ -2377,7 +2377,7 @@ El directorio `fixtures/` contiene un programa de prueba que ejerce:
 
 El fixture plugin es un artefacto separado y debe compilarse con el mismo toolchain y configuración del host.
 
-# ## 25.2 Minimum compilation matrix
+### 25.2 Matriz mínima de compilación
 
 No basta con `go build` una vez. Matriz propuesta:
 
@@ -2430,15 +2430,15 @@ Las salidas no se comparan por igualdad textual sin normalización: nombres, off
 - idempotencia del importador Ghidra;
 - divergencia entre parsers independientes.
 
-# ## 25.5 Quality baselines
+### 25.5 Baselines de calidad
 
 No declarar «100 % compatible» por haber parseado un solo binario. Para cada release/arch, publicar un informe con número de fixtures, funciones esperadas, funciones observadas, diferencias, casos no aplicables y errores conocidos. Toda métrica debe incluir denominador y criterios de exclusión.
 
 ---
 
-# #26. Fuzzing, hostile parsers and formal properties
+## 26. Fuzzing, parsers hostiles y propiedades formales
 
-# ## 26.1 Attacks against the parser
+### 26.1 Ataques contra el parser
 
 Entradas maliciosas pueden incluir:
 
@@ -2483,9 +2483,9 @@ Comparar parser propio con `debug/gosym`, GoReSym, GoRE y `gobin`, pero no trata
 
 ---
 
-# #27. Security, integrity and writing architecture
+## 27. Seguridad, integridad y arquitectura de escritura
 
-# ## 27.1 Phase separation
+### 27.1 Separación de fases
 
 La herramienta final debe separar procesos:
 
@@ -2518,13 +2518,13 @@ Aplicar sobre copia temporal, escribir a archivo temporal en el mismo filesystem
 
 `dry-run` nunca debe abrir `MmapMut`, pedir permisos de escritura ni crear el archivo final. Debe producir un diff/plan en memoria o un JSON de plan. Si se necesita mapear, usar mapping inmutable. Los tests deben ejecutar dry-run sobre archivo chmod read-only y comprobar que no se altera ni se intenta abrir en escritura.
 
-# ## 27.4 Signatures and metadata
+### 27.4 Firmas y metadatos
 
 Cualquier cambio en ELF/PE/Mach-O puede invalidar firmas, checksums, Authenticode, code signatures, build IDs o integridad del paquete. La herramienta debe reportar los efectos y no fingir preservar una firma que ya no es válida.
 
 ---
 
-# #28. Runtime Versioning and Snapshot Strategy
+## 28. Estrategia de versiones y snapshots de runtime
 
 ### 28.1 Por qué no existe un `moduledata` universal
 
@@ -2544,7 +2544,7 @@ Pipeline recomendado:
 
 No extraer layouts de `master` para analizarlos como si fueran release estable. Si se usa master, etiquetarlo como nightly/experimental.
 
-# ## 28.3 ABI and architecture
+### 28.3 ABI y arquitectura
 
 La asignación de argumentos/register ABI depende de GOARCH. Las estructuras de runtime pueden variar por pointer size y tags. No basta con `ptrSize=8`: amd64 y arm64 comparten tamaño de puntero, pero no convenciones de registros ni `PCQuantum` necesariamente. El snapshot debe tener al menos `(Go release, GOARCH, GOOS, buildmode, linkmode)` como clave cuando los datos lo requieran.
 
@@ -2552,7 +2552,7 @@ La asignación de argumentos/register ABI depende de GOARCH. Las estructuras de 
 
 ## 29. Integración con análisis de tipos Go 1.27 y `.go.type`
 
-# ## 29.1 Separate function recovery and type recovery
+### 29.1 Separar recuperación de funciones y recuperación de tipos
 
 El éxito del parser `pclntab` no demuestra que `.go.type` esté bien parseado. La arquitectura debe publicar estados independientes:
 
@@ -2563,7 +2563,7 @@ El éxito del parser `pclntab` no demuestra que `.go.type` esté bien parseado. 
 - `dwarf_status`;
 - `runtime_module_chain_status`.
 
-# ## 29.2 Range and offsets
+### 29.2 Rango y offsets
 
 En el layout moderno, los límites de tipo (`types`, `etypes`) y campos asociados a longitud/itabs no deben reinterpretarse como slices clásicos. Los offsets relativos de tipo/name/text tienen bases y sentinels diferentes. Implementar un `OffsetDomain` para cada uno: `TypeOff`, `NameOff`, `TextOff`, `ModuleTypeOffset`, etc.
 
@@ -2597,7 +2597,7 @@ La compatibilidad Go 1.27 V5 solo se marca «verificada» cuando:
 
 ---
 
-# #30. Additional Tools: Integration Matrix and Limits
+## 30. Herramientas adicionales: matriz de integración y límites
 
 | Herramienta | Uso útil | No delegar en ella |
 |---|---|---|
@@ -2634,9 +2634,9 @@ Enlaces de los proyectos auxiliares (mantenerlos solo aquí o en el apartado de 
 
 ---
 
-# #31. Incremental Execution Plan with Exit Criteria
+## 31. Plan de ejecución incremental con criterios de salida
 
-# ## Phase 0 — Reproducibility
+### Fase 0 — Reproducibilidad
 
 - fijar releases y toolchains;
 - generar hashes y manifests;
@@ -2645,7 +2645,7 @@ Enlaces de los proyectos auxiliares (mantenerlos solo aquí o en el apartado de 
 
 **Salida:** corpus reproducible y manifests completos.
 
-# ## Phase 1 — Container and addresses
+### Fase 1 — Contenedor y direcciones
 
 - implementar ELF/PE/Mach-O readers;
 - mapear file offsets, RVA y VA;
@@ -2654,7 +2654,7 @@ Enlaces de los proyectos auxiliares (mantenerlos solo aquí o en el apartado de 
 
 **Salida:** todas las direcciones exportadas llevan mapping evidence o `null`.
 
-# ## Phase 2 — pclntab + pctab
+### Fase 2 — pclntab + pctab
 
 - ampliar parser actual para formatos previos por separado;
 - integrar arrays variables de `_func`;
@@ -2663,7 +2663,7 @@ Enlaces de los proyectos auxiliares (mantenerlos solo aquí o en el apartado de 
 
 **Salida:** funciones y pc ranges exactos en targets explícitos de la matriz.
 
-# ## Phase 3 — multi-product moduledata
+### Fase 3 — moduledata multiproducto
 
 - snapshots por release/arch;
 - discovery estática y runtime;
@@ -2672,7 +2672,7 @@ Enlaces de los proyectos auxiliares (mantenerlos solo aquí o en el apartado de 
 
 **Salida:** módulos separados y reconciliados con artefactos.
 
-# ## Phase 4 — types/GC/ABI
+### Fase 4 — tipos/GC/ABI
 
 - `.go.type` V5;
 - itabs y method sets;
@@ -2681,7 +2681,7 @@ Enlaces de los proyectos auxiliares (mantenerlos solo aquí o en el apartado de 
 
 **Salida:** tipos y restricciones de firma con procedencia granular.
 
-# ## Phase 5 — embed and Garble
+### Fase 5 — embed y Garble
 
 - recuperar `string`, `[]byte`, `embed.FS`;
 - verificar hash16 y estructura;
@@ -2690,7 +2690,7 @@ Enlaces de los proyectos auxiliares (mantenerlos solo aquí o en el apartado de 
 
 **Salida:** recursos recuperados byte a byte o fallo explicado.
 
-# ## Phase 6 — decompilation and names
+### Fase 6 — decompilación y nombres
 
 - CFG fingerprints;
 - reference builds;
@@ -2700,7 +2700,7 @@ Enlaces de los proyectos auxiliares (mantenerlos solo aquí o en el apartado de 
 
 **Salida:** nombres propuestos con precision/recall medidos y procedencia.
 
-# ## Phase 7 — patching
+### Fase 7 — patching
 
 - patch plans;
 - writer transaccional;
@@ -2712,7 +2712,7 @@ Enlaces de los proyectos auxiliares (mantenerlos solo aquí o en el apartado de 
 
 ---
 
-# #32. Explicit record of corrections from this edition
+## 32. Registro explícito de correcciones de esta edición
 
 1. Eliminados los bloques de URLs de herramientas auxiliares que se habían pegado al final de 2.9 y 4.8; esos enlaces quedan agrupados en el catálogo de herramientas auxiliares y referencias.
 2. Corregido el JSON de la sección 10.3: `modules[]`, `start_va`/`end_va` nullable y `text_section_index` nullable; el offset relativo permanece aunque no exista VA.
@@ -2727,7 +2727,7 @@ Enlaces de los proyectos auxiliares (mantenerlos solo aquí o en el apartado de 
 
 ---
 
-# # 33. New primary sources of expansion
+## 33. Fuentes primarias nuevas de la ampliación
 
 Runtime y módulos:
 
@@ -2773,7 +2773,7 @@ Rust ecosystem:
 
 ---
 
-# #34. Edition 2.0 Verdict
+## 34. Veredicto de la edición 2.0
 
 La versión 2.0 corrige los defectos editoriales identificados y añade especificaciones que conectan directamente con una futura implementación. El repositorio adjunto implementa una fracción deliberadamente pequeña del diseño: tipos de direcciones, adaptador inicial de contenedores ELF/PE/Mach-O, escaneo conservador de candidatos, reader acotado, parser moderno de `functab`, resolución de nombre, arrays variables de `_func`, decodificador `pcvalue`, walker genérico de cadena de módulos, stackmap bitmap decoder, decoder condicionado de registros embed, JSON, CLI e importador Ghidra. No implementa aún relocations/ASLR, lectura versionada de `moduledata`, V5 type metadata, selección de mapas por PCDATA/ArgInfo, descubrimiento automático de recursos embed ni patching.
 

@@ -29,7 +29,7 @@ pub fn owned_fd(fd: RawFd) -> OwnedFd {
 }
 
 // / Maps a descriptor read/write and shared, as the driver expectations for the
-// /tensioners.  Returns the mapping or the error of the system.
+// / tensioners.  Returns the mapping or the error of the system.
 pub fn mmap_shared(fd: RawFd, len: usize) -> io::Result<*mut libc::c_void> {
     // SAFETY: the descriptor is open and `len` is the size of the buffer it
     // describes; the mapping is unmapped exactly once, in `munmap`.

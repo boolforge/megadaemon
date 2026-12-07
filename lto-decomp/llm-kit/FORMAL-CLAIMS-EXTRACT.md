@@ -2,7 +2,7 @@
 
 This file extracts only the normative formal statements, lemmas, formulas, and soundness boundaries. It is intended for high-precision agent reasoning.
 
-# # Absolute Guarantee Set
+## Absolute Guarantee Set
 
 ```
 A = { formal_control_flow }
@@ -10,7 +10,7 @@ A = { formal_control_flow }
 
 Only members of A may appear in absolute form on a badge. All other guarantee classes are relational or empirical.
 
-# # Absolute Set Closure Lemma (v3.3/v3.4 §15.2)
+## Absolute Set Closure Lemma (v3.3/v3.4 §15.2)
 
 If G ∉ A then any badge claiming G as absolute is rejected by the grammar.  
 If G ∈ A and the layer’s eligibility predicate and policy walls are satisfied, the absolute form is permitted.  
@@ -50,7 +50,7 @@ x86 CF and AArch64 C are exact complements for every 8-bit (a,b) pair (65 536 ca
 | A′    | [0.30, 0.70)       | Rehabilitated layers only            |
 | B     | < 0.30             | Ranked hypotheses + conformal sets   |
 
-# # Soundness Boundaries (non-exhaustive)
+## Soundness Boundaries (non-exhaustive)
 
 - Rice’s theorem forbids a complete procedure for non-trivial semantic properties over all programs (idealized model).
 - Concrete model is finite-state; equivalence is decidable in principle but intractable; policy walls enforce abandonment.

@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Continue Titanium and
+# Continuar Titanium y
 
 > Sesión `1f302ff8-aede-4125-9e73-dc52b38259bb` · agente **General** · 100 mensajes
 

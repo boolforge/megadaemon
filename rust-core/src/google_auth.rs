@@ -5,17 +5,17 @@
 //! ```text
 //! POST https://oauth2.googleapis.com/token
 //! Content-Type: application/x-www-form-urlencoded
-// ! grant_type=refresh_token&client_id=..&client_secret=..&refresh_token=..
+//! grant_type=refresh_token&client_id=..&client_secret=..&refresh_token=..
 //! -> { "access_token": "...", "expires_in": 3599, "token_type": "Bearer" }
 //! ```
 //!
-// ! Rules of this module:
-// ! * the secret is **never** printed, returned, or left from file 0600;
-// ! * the token is cached in memory with its expiration and refreshes itself
-// !   (60 s before expiring) or on demand (after a 401 from Drive);
-// ! * if the file is not there, the error says **where** it is expected, never the value.
+//! Reglas de este módulo:
+//! * el secreto **nunca** se imprime, ni se devuelve, ni sale del fichero 0600;
+//! * el token se cachea en memoria con su caducidad y se refresca solo
+//!   (60 s antes de expirar) o a petición (tras un 401 de Drive);
+//! * si el fichero no está, el error dice **dónde** se espera, nunca el valor.
 //!
-// ! Credentials file tab (0600):
+//! Ficha del fichero de credenciales (0600):
 //!   `/data/local/tmp/megadaemon/state/gdrive_credentials.json` en el móvil,
 //!   o la ruta que diga `MEGADAEMON_GDRIVE_CREDENTIALS`.
 
@@ -24,51 +24,51 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-// /Google token exchange endpoint.
+/// Endpoint de intercambio de token de Google.
 pub const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
-// / Environment variable with the path of the credentials file.
+/// Variable de entorno con la ruta del fichero de credenciales.
 pub const ENV_CREDENTIALS: &str = "MEGADAEMON_GDRIVE_CREDENTIALS";
 /// Ruta por defecto en el móvil (dentro del `state_dir`).
 pub const DEFAULT_CREDENTIALS: &str = "/data/local/tmp/megadaemon/state/gdrive_credentials.json";
 
-// / LEGACY path of the credentials.
+/// Ruta LEGADA de las credenciales.
 ///
 /// MEASURED (2026-11-23): `/data/local/tmp` es VOLÁTIL en Android (se borra al
-// / restart the mobile) ⇒ the Drive credentials disappeared and the
-// /daemon was left without access to Drive until they were reinstalled.  Now
-// / the default value is the **state dir canonical** (on mobile,
+/// reiniciar el móvil) ⇒ las credenciales de Drive desaparecían y el
+/// daemon se quedaba sin acceso a Drive hasta volver a instalarlas.  Ahora
+/// el valor por defecto es el **state dir canónico** (en el móvil,
 /// `/data/adb/megadaemon/state`, persistente) y esta ruta sólo se usa como
-// / READING alternative.
+/// alternativa de LECTURA.
 pub const LEGACY_CREDENTIALS: &str = DEFAULT_CREDENTIALS;
-// /Margin: Refreshes before it expires.
+/// Margen: se refresca antes de que caduque.
 const RENEW_MARGIN_SECS: u64 = 60;
 
-// / The margin: the token is renewed BEFORE it expires (the knob decides).
+/// The margin: the token is renewed BEFORE it expires (the knob decides).
 fn renew_margin_secs() -> u64 {
     crate::effective_config::u64_de("datos.token_renew_margin_s", RENEW_MARGIN_SECS)
 }
 
-// / The configuration of rclone where a token can be found (the knob decides).
+/// The configuration of rclone where a token can be found (the knob decides).
 fn rclone_conf_path() -> String {
     crate::effective_config::string_de("datos.rclone_conf_path", "/data/local/tmp/rc/rclone.conf")
 }
 
-// / How long the token of rclone is valid (the knob decides).
+/// How long the token of rclone is valid (the knob decides).
 fn rclone_ttl_secs() -> u64 {
     crate::effective_config::u64_de("datos.token_rclone_ttl_s", 1800)
 }
 
-// / Access token with its expiration.
+/// Token de acceso con su caducidad.
 #[derive(Debug, Clone)]
 pub struct GoogleToken {
     /// El `access_token` (Bearer).
     pub access_token: String,
-    // / When it is no longer valid (with the margin applied).
+    /// Cuándo deja de valer (con el margen aplicado).
     pub expires_at: Instant,
 }
 
 impl GoogleToken {
-    // / Expired (or about to expire)?
+    /// ¿Caducado (o a punto de caducar)?
     pub fn is_expired(&self) -> bool {
         self.expires_at <= Instant::now()
     }
@@ -76,49 +76,49 @@ impl GoogleToken {
 
 static CACHE: Mutex<Option<GoogleToken>> = Mutex::new(None);
 
-// / The last failure to renew, with the **credential fingerprint** that was
+/// El último fallo al renovar, con la **huella de la credencial** que se
 /// intentó.
 ///
 /// MEASURED (2026-11-30): sin esto, cada llamada a [`token()`] que encontraba el
 /// token caducado reintentaba el `POST /token` contra Google ⇒ la API
 /// respondía `invalid_grant` una y otra vez (y el daemon, que publica
-// / telemetry every so often, it burned CPU on that).  And, worse: if the boss left a
-// / **new** credential on the mobile, the daemon did not know (the cache
-// / still with the old token) ⇒ without self-repair.
+/// telemetría cada poco, quemaba CPU en eso).  Y, peor: si el jefe dejaba una
+/// credencial **nueva** en el móvil, el daemon no se enteraba (la caché
+/// seguía con el token viejo) ⇒ sin autoreparación.
 ///
-// / With this record:
+/// Con este registro:
 ///
-// /* if the credential **has not changed**, the saved error is returned without
-// /call API (backoff: 1 min → 2 → 5 → 15 → 60 min, cap 60 min);
-// /* if the credential **has changed** (different fingerprint), retry NOW
-// / ⇒ the daemon **only adopts** the new credential, without restarting.
+/// * si la credencial **no ha cambiado**, se devuelve el error guardado sin
+///   llamar a la API (backoff: 1 min → 2 → 5 → 15 → 60 min, tope 60 min);
+/// * si la credencial **ha cambiado** (huella distinta), se reintenta YA
+///   ⇒ el daemon **adopta solo** la credencial nueva, sin reiniciar.
 ///
 /// La huella es el sha16 del fichero (no el secreto): [`credentials_fingerprint`].
 #[derive(Debug, Clone)]
 struct FalloDeRenovacion {
-    // /sha16 of the credential that was attempted.
+    /// sha16 de la credencial que se intentó.
     huella: String,
-    // / Last error (the API literal, without secrets).
+    /// Último error (el literal de la API, sin secretos).
     error: String,
-    // / Epoch of last attempt.
+    /// Epoch del último intento.
     intento: u64,
-    // / Epoch of next attempt allowed.
+    /// Epoch del próximo intento permitido.
     proximo: u64,
-    // / Number of consecutive attempts (for backoff).
+    /// Nº de intentos consecutivos (para el backoff).
     intentos: u32,
 }
 
-// / The crash log (global: the token is global to the process).
+/// El registro de fallos (global: el token es global del proceso).
 static FALLO: Mutex<Option<FalloDeRenovacion>> = Mutex::new(None);
 
-// / Backoff of retries (seconds), per consecutive attempt.
+/// Backoff de los reintentos (segundos), por intento consecutivo.
 const BACKOFF: [u64; 5] = [60, 120, 300, 900, 3600];
 
-// / Seconds to wait before trying again (with a limit of 1 hour).
+/// Segundos que se espera antes de volver a intentar (con tope de 1 hora).
 ///
-// / MEASURED (2026-12-04): the backoff was an array of constants: the owner
-// / of the instance could not tune how long the daemon waits between two
-// / attempts of the renewal.
+/// MEASURED (2026-12-04): the backoff was an array of constants: the owner
+/// of the instance could not tune how long the daemon waits between two
+/// attempts of the renewal.
 fn espera_reintento(intentos: u32) -> u64 {
     let i = (intentos.saturating_sub(1) as usize).min(BACKOFF.len() - 1);
     match i {
@@ -130,13 +130,13 @@ fn espera_reintento(intentos: u32) -> u64 {
     }
 }
 
-// / Should I call the API?
+/// ¿Toca llamar a la API?
 ///
-// / **pure** function (no network, no clock): the bank tests it directly.
-// /* without prior failure ⇒ yes;
-// /* failed with the SAME credential and still within the backoff ⇒ **no** (not
+/// Función **pura** (sin red, sin reloj): el banco la testea directamente.
+/// * sin fallo previo ⇒ sí;
+/// * fallo con la MISMA credencial y aún dentro del backoff ⇒ **no** (no se
 ///   martillea la API);
-// /* failed with ANOTHER credential (boss left a new one) ⇒ **yes** (adoption
+/// * fallo con OTRA credencial (el jefe dejó una nueva) ⇒ **sí** (adopción
 ///   automática).
 fn debe_reintentar(huella: &str, fallo: Option<&FalloDeRenovacion>, ahora: u64) -> bool {
     match fallo {
@@ -145,7 +145,7 @@ fn debe_reintentar(huella: &str, fallo: Option<&FalloDeRenovacion>, ahora: u64) 
     }
 }
 
-// / Epoch in seconds (0 if the clock is before 1970).
+/// Epoch en segundos (0 si el reloj está antes de 1970).
 pub fn now_secs() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -163,16 +163,16 @@ pub fn credentials_path(state_dir: Option<&str>) -> PathBuf {
     }
     match state_dir {
         Some(d) if !d.trim().is_empty() => PathBuf::from(d).join("gdrive_credentials.json"),
-        // Without explicit state_dir: the CANONICAL state dir (which respects
+        // Sin state_dir explícito: el state dir CANÓNICO (que respeta
         // MEGADAEMON_STATE_DIR).  Antes era `/data/local/tmp/…`, volátil.
         _ => PathBuf::from(crate::state_dir::state_dir()).join("gdrive_credentials.json"),
     }
 }
 
-// / Candidates to **read** the credentials: the canonical and the legacy.
+/// Candidatas para **leer** las credenciales: la canónica y la legada.
 ///
-// / They are read in order: if the canonical one is not there, the legacy one is used (so as not to
-// / break a mobile that still has the credentials on the old site).
+/// Se leen en orden: si la canónica no está, se usa la legada (para no
+/// romper un móvil que aún tenga las credenciales en el sitio viejo).
 pub fn credentials_candidates(state_dir: Option<&str>) -> Vec<PathBuf> {
     let mut v = vec![credentials_path(state_dir)];
     let leg = PathBuf::from(LEGACY_CREDENTIALS);
@@ -182,7 +182,7 @@ pub fn credentials_candidates(state_dir: Option<&str>) -> Vec<PathBuf> {
     v
 }
 
-// /Percent-encoding of a form value (form-urlencoded).
+/// Percent-encoding de un valor de formulario (form-urlencoded).
 fn urlencode(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for b in s.bytes() {
@@ -196,7 +196,7 @@ fn urlencode(s: &str) -> String {
     out
 }
 
-// / ureq HTTP agent with limited times (no infinite waits).
+/// Agente HTTP de ureq con tiempos acotados (nada de esperas infinitas).
 fn agent() -> ureq::Agent {
     let cfg = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(crate::effective_config::u64_de(
@@ -212,7 +212,7 @@ fn agent() -> ureq::Agent {
     ureq::Agent::new_with_config(cfg)
 }
 
-// / Refreshes the token from the file (no cache).
+/// Refresca el token desde el fichero (sin caché).
 pub fn refresh_from_file(path: &Path) -> Result<GoogleToken, String> {
     let raw = std::fs::read_to_string(path)
         .map_err(|e| format!("no se puede leer la credencial {}: {}", path.display(), e))?;
@@ -254,8 +254,8 @@ pub fn refresh_from_file(path: &Path) -> Result<GoogleToken, String> {
         .read_to_vec()
         .map_err(|e| format!("no se pudo leer la respuesta de oauth2: {}", e))?;
     if status != 200 {
-        // Google's error body does NOT contain the secret, but it is
-        // trim just in case.
+        // El cuerpo de error de Google NO contiene el secreto, pero se
+        // recorta por si acaso.
         let txt: String = String::from_utf8_lossy(&body).chars().take(200).collect();
         return Err(format!("oauth2 devolvió {}: {}", status, txt));
     }
@@ -307,20 +307,20 @@ pub fn token(state_dir: Option<&str>) -> Result<GoogleToken, String> {
             return Ok(t.clone());
         }
     }
-    // The credential can be in the canonical route or in the legacy
-    // (MEASURED 2026-11-23): Tested in order.
+    // La credencial puede estar en la ruta canónica o en la legada
+    // (MEASURED 2026-11-23): se prueban en orden.
     let candidatas = credentials_candidates(state_dir);
     let path = candidatas
         .iter()
         .find(|p| p.exists())
         .cloned()
         .unwrap_or_else(|| candidatas[0].clone());
-    // The BACKOFF (MEASURED 2026-11-30): if we already failed with THIS credential and
-    // no need to retry, the saved error is returned WITHOUT calling the API
+    // El BACKOFF (MEASURED 2026-11-30): si ya fallamos con ESTA credencial y
+    // no toca reintentar, se devuelve el error guardado SIN llamar a la API
     // (antes se reintentaba en cada llamada => `invalid_grant` una y otra
-    // time and the daemon burning CPU).  If the credential has CHANGED (fingerprint
+    // vez y el daemon quemando CPU).  Si la credencial ha CAMBIADO (huella
     // distinta: el jefe ha dejado una nueva), se reintenta YA => el daemon
-    // adopts only the new credential, without rebooting.
+    // adopta solo la credencial nueva, sin reiniciar.
     let huella = credentials_fingerprint(&path);
     let ahora = now_secs();
     if let Ok(f) = FALLO.lock() {
@@ -340,14 +340,14 @@ pub fn token(state_dir: Option<&str>) -> Result<GoogleToken, String> {
     match t {
         Ok(tok) => {
             *guard = Some(tok.clone());
-            // The fault is cleared: the system is healthy again.
+            // Se limpia el fallo: el sistema vuelve a estar sano.
             if let Ok(mut f) = FALLO.lock() {
                 *f = None;
             }
             Ok(tok)
         }
         Err(e) => {
-            // The failure is recorded with increasing backoff (limit: 1 hour).
+            // Se registra el fallo con backoff creciente (tope: 1 hora).
             let intentos = match FALLO.lock() {
                 Ok(mut f) => {
                     let n = f
@@ -375,20 +375,20 @@ pub fn token(state_dir: Option<&str>) -> Result<GoogleToken, String> {
     }
 }
 
-// / Force the refresh (after a 401 from Drive).
+/// Fuerza el refresco (tras un 401 de Drive).
 pub fn invalidate() {
     if let Ok(mut g) = CACHE.lock() {
         *g = None;
     }
-    // A forced refresh also restarts the backoff: if the boss has just
-    // leave a new credential, try NOW.
+    // Un refresco forzado reinicia también el backoff: si el jefe acaba de
+    // dejar una credencial nueva, se intenta YA.
     if let Ok(mut f) = FALLO.lock() {
         *f = None;
     }
 }
 
-// / Renewal Status: Is there an unrenewed credential? when do you
-// / retry? (without exposing any secrets).
+/// Estado de la renovación: ¿hay una credencial sin renovar? ¿cuándo se
+/// reintenta? (sin exponer ningún secreto).
 pub fn estado_renovacion(state_dir: Option<&str>) -> Value {
     let candidatas = credentials_candidates(state_dir);
     let path = candidatas
@@ -433,7 +433,7 @@ pub fn auth_header(state_dir: Option<&str>) -> Result<(String, String), String> 
     ))
 }
 
-// / Sha16 fingerprint of the credential: allows it to be registered **without** exposing it.
+/// Huella sha16 de la credencial: permite registrarla **sin** exponerla.
 pub fn credentials_fingerprint(path: &Path) -> String {
     use sha2::{Digest, Sha256};
     match std::fs::read(path) {
@@ -450,7 +450,7 @@ pub fn credentials_fingerprint(path: &Path) -> String {
     }
 }
 
-// / Google access status (for the tool and for reports).
+/// Estado del acceso a Google (para la tool y para los informes).
 pub fn status(state_dir: Option<&str>) -> Value {
     let candidatas = credentials_candidates(state_dir);
     let path = candidatas
@@ -471,9 +471,9 @@ pub fn status(state_dir: Option<&str>) -> Value {
         "credentials_fingerprint_sha16": fp,
         "token_cached": cached.is_some(),
         "token_expired": cached.map(|t| t.is_expired()).unwrap_or(true),
-        // MEASURED (2026-11-30): the status of the RENEWAL (backoff and reason),
-        // so that the daemon does not repeat the attempt like crazy and you can see WHY
-        // Drive not publishing (and when will it try again).
+        // MEASURED (2026-11-30): el estado de la RENOVACIÓN (backoff y motivo),
+        // para que el daemon no repita el intento a lo loco y se vea POR QUÉ
+        // Drive no publica (y cuándo lo intentará de nuevo).
         "renovacion": estado_renovacion(state_dir),
         "state_dir": state_dir.unwrap_or(""),
         "oauth2_crate": "oauth2 5.0 (PKCE + Device Flow + Refresh Token via ureq)",
@@ -631,11 +631,11 @@ pub fn start_device_flow(
     }))
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn el_orden_de_precedencia_de_la_ruta_es_env_state_por_defecto() {
         // Sin env y sin state_dir => la ruta por defecto del móvil.
         let p = credentials_path(None);
@@ -649,7 +649,7 @@ mod tests {
         assert!(p2.display().to_string().contains("megadaemon"));
     }
 
-    # [test]
+    #[test]
     fn urlencode_escapa_lo_que_hace_falta() {
         assert_eq!(urlencode("abcXYZ019-_.~"), "abcXYZ019-_.~");
         assert_eq!(urlencode("a b"), "a%20b");
@@ -657,7 +657,7 @@ mod tests {
         assert_eq!(urlencode("a&b=c"), "a%26b%3Dc");
     }
 
-    # [test]
+    #[test]
     fn una_credencial_que_no_es_authorized_user_se_rechaza() {
         let dir = std::env::temp_dir().join(format!("md_gauth_{}", now_secs()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -668,7 +668,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn una_credencial_sin_refresh_token_dice_que_falta() {
         let dir = std::env::temp_dir().join(format!("md_gauth2_{}", now_secs()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -679,7 +679,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn la_huella_no_revela_el_contenido() {
         let dir = std::env::temp_dir().join(format!("md_gauth3_{}", now_secs()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -695,29 +695,29 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    // --- DRIVE SELF-REPAIR (MEASURED 2026-11-30) ----------------------
+    // --- AUTORREPARACION DE DRIVE (MEASURED 2026-11-30) ----------------------
 
-    # [test]
+    #[test]
     fn el_backoff_crece_y_tiene_tope_de_una_hora() {
         assert_eq!(espera_reintento(1), 60);
         assert_eq!(espera_reintento(2), 120);
         assert_eq!(espera_reintento(3), 300);
         assert_eq!(espera_reintento(4), 900);
         assert_eq!(espera_reintento(5), 3600);
-        // Limit: never more than an hour.
+        // Tope: nunca mas de una hora.
         assert_eq!(espera_reintento(99), 3600);
     }
 
-    # [test]
+    #[test]
     fn sin_fallo_previo_siempre_se_reintenta() {
         assert!(debe_reintentar("abc", None, 1000));
     }
 
-    # [test]
+    #[test]
     fn con_la_misma_credencial_no_se_martillea_la_api() {
-        // MEASURED (2026-11-30): Previously, each call retried the POST /token
+        // MEASURED (2026-11-30): antes, cada llamada reintentaba el POST /token
         // y Google respondia `invalid_grant` una y otra vez (el daemon
-        // burned CPU on that).
+        // quemaba CPU en eso).
         let f = FalloDeRenovacion {
             huella: "abc".to_string(),
             error: "oauth2 devolvio 400: invalid_grant".to_string(),
@@ -728,7 +728,7 @@ mod tests {
         assert!(!debe_reintentar("abc", Some(&f), 1010));
     }
 
-    # [test]
+    #[test]
     fn pasado_el_backoff_se_reintenta() {
         let f = FalloDeRenovacion {
             huella: "abc".to_string(),
@@ -741,10 +741,10 @@ mod tests {
         assert!(debe_reintentar("abc", Some(&f), 5000));
     }
 
-    # [test]
+    #[test]
     fn una_credencial_nueva_se_adopta_sola() {
         // El jefe deja una credencial nueva => la huella cambia => se reintenta
-        // NOW (without waiting for the backoff): the daemon recovers on its own.
+        // YA (sin esperar al backoff): el daemon se recupera solo.
         let f = FalloDeRenovacion {
             huella: "abc".to_string(),
             error: "oauth2 devolvio 400: invalid_grant".to_string(),

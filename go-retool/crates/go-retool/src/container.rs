@@ -1,6 +1,6 @@
-// ! Read-only container inspection and conservative modern pclntab discovery.
+//! Read-only container inspection and conservative modern pclntab discovery.
 //! `object` handles ELF/PE/Mach-O and other supported object formats; this
-// ! module never assumes that a section VA is the Go module text base.
+//! module never assumes that a section VA is the Go module text base.
 use serde::Serialize;
 use object::{Object,ObjectSection,SectionKind};
 use crate::{Error,Result};
@@ -21,37 +21,37 @@ pub struct PclnCandidate{
 pub struct ContainerReport{
  pub format:String,pub architecture:String,pub endianness:String,
  pub is_64:bool,pub sections:Vec<SectionInfo>,pub pclntab_candidates:Vec<PclnCandidate>,
- // / Go module text base.
+ /// Base de texto del modulo Go.
  ///
  /// MEASURED 2026-11-23 (liblanguage_server.so de Antigravity, Go 1.28 RC02,
  /// layout 1.20, minLC=4): el `pcHeader.textStart` de una BIBLIOTECA
- // / shared is 0 (the linker cannot know the final VA), so the
+ /// compartida vale 0 (el linker no puede conocer la VA final), asi que la
  /// base hay que sacarla de `moduledata.text`, que el propio binario lleva
  /// en la seccion `.go.module` (ver `crate::moduledata`).
  ///
- // / The actual value is **0x4d0f0b0**.  The estimate by sections (the smallest
+ /// El valor real es **0x4d0f0b0**.  La estimacion por secciones (la menor
  /// direccion ".text*") daba 0x4d06cb8 = `.text.hot`, una seccion de TAMANO
  /// 0 => **error de 0x83F8 bytes en todas las direcciones**.
  ///
  /// `text_base_source` dice de donde sale el valor; si dice "estimated" no
- // / is verified and should not be trusted.
+ /// esta verificado y no se debe confiar en el.
  pub text_base_hint:Option<String>,
  /// De donde sale `text_base_hint` (ver `crate::moduledata`).
  pub text_base_source:Option<String>,
  pub warnings:Vec<String>,
 }
 
-// / ESTIMATES the text base of a Go module from the sections.
+/// ESTIMA la base de texto de un modulo Go a partir de las secciones.
 ///
-// / MEASURED 2026-11-23 in the actual Antigravity binary: this estimate is
+/// MEASURED 2026-11-23 en el binario real de Antigravity: esta estimacion es
 /// **INCORRECTA** (da 0x4d06cb8 en vez de 0x4d0f0b0) porque `.text.hot` es
 /// una seccion de TAMANO 0 que va antes que `.text`.  Se conserva SOLO como
 /// respaldo cuando el binario no tiene `.go.module`; el valor bueno sale de
 /// `crate::moduledata::read_moduledata`.
 ///
-// / NOTICE: two implementations that share this heuristic CONAgree
-// / each other even if both are wrong: compare "go-retool" with
-// / "unstrip" like this does NOT validate anything.  The real validation is
+/// AVISO: dos implementaciones que compartan esta heuristica CONCuerdan
+/// entre si aunque ambas esten equivocadas: comparar "go-retool" con
+/// "unstrip" asi NO valida nada.  La validacion real es
 /// `base+entryoff[0]==moduledata.minpc` y `base+sentinel==moduledata.maxpc`.
 pub fn text_base_hint(sections:&[SectionInfo])->Option<u64>{
  let mut best:Option<u64>=None;
@@ -94,8 +94,8 @@ pub fn scan_container(data:&[u8])->Result<ContainerReport>{
   candidates.push(PclnCandidate{file_offset:format!("0x{off:x}"),magic:format!("0x{magic:08x}"),pointer_size:module.pointer_size,min_lc:module.min_instruction_size,nfunc:module.nfunc,names_resolved:names,section,section_address,address_domain:address_domain.clone(),address_status:"container section address only; Go text base unresolved".into()});
  }
  // Base de texto: PRIMERO el `moduledata` del propio binario (medido y
- // verified with the invariants minpc/maxpc); If not, the estimate
- // by sections, which is NOT verified (measured: failure at 0x83F8 bytes).
+ // verificado con los invariantes minpc/maxpc); si no esta, la estimacion
+ // por secciones, que NO esta verificada (medido: falla en 0x83F8 bytes).
  let md=crate::moduledata::read_moduledata(data);
  let (tbh,tbs)=match md.as_ref(){
   Some(m)=>(Some(m.text),Some(m.source.clone())),

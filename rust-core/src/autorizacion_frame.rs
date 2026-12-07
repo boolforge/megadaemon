@@ -1,121 +1,121 @@
-// ! Authorization per frame: the agent can only act on a frame that the
-// ! engine has ARMED and belongs to the call session.
+//! Autorizacion por frame: el agente solo puede actuar sobre un frame que el
+//! motor ha ARMADO y que pertenece a la sesion de la llamada.
 //!
 //! ORIGEN (campaña de ingeniería inversa, tanda 3): `anomalyco/opencode-rune`,
 //! `apps/browser-engine/src/frame_authority.rs` — `ArmState`, `Frame`,
 //! `WebTarget`, `Access`, `check_frame`, `verify_typed_call`, `arm`.
 //! DESTINO: `rust-core/src/tool_policy.rs`.
 //!
-// ! THE IDEA (what is transplanted):
+//! LA IDEA (lo que se trasplanta):
 //!
-// ! * **ARM before acting**: a tab must be armed (for one
-// !   explicit action) before the engine executes anything on it. If it is not
-// !   armed, the call is REJECTED: the gate is fault closed.
-// ! * **Session rules**: a frame belongs to a session; a call made
-// !   in another session you cannot touch that frame (if you could, the agent
-// !   I would write in the tab that it is not).
-// ! * **Extension pages are left out**: an extension frame is
-// !   distinguishes and rejects itself for its own reason.
-// ! * **Verified objective**: a file upload (or any action with
-// !   objective) requires that the session has been verified by the engine.
+//! * **ARMAR antes de actuar**: una pestana tiene que estar armada (por una
+//!   accion explicita) antes de que el motor ejecute nada en ella. Si no esta
+//!   armada, la llamada se RECHAZA: el gate es de fallo cerrado.
+//! * **La sesion manda**: un frame pertenece a una sesion; una llamada hecha
+//!   en otra sesion no puede tocar ese frame (si pudiera, el agente
+//!   escribiria en la pestana que no es).
+//! * **Las paginas de extension quedan fuera**: un frame de extension se
+//!   distingue y se rechaza con su propio motivo.
+//! * **Objetivo verificado**: una subida de fichero (o cualquier accion con
+//!   objetivo) exige que la sesion la haya verificado el motor.
 //!
 //! ESTE MODULO NO EDITA `tool_policy.rs`: es pieza propia; el modulo
-// ! shared the flame.
+//! compartido la llama.
 
 use std::collections::HashMap;
 
-// / What can be done with a frame.
+/// Que se puede hacer con un frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Acceso {
-    // / Normal Frame: you can act on it.
+    /// Frame normal: se puede actuar sobre el.
     Frame,
-    // /Frame of a page extension: not touched.
+    /// Frame de una pagina de extension: no se toca.
     Extension,
-    // / The engine does not know it (or it does not fit the session).
+    /// El motor no lo conoce (o no encaja con la sesion).
     NoDisponible,
 }
 
-// / Unarmed status of a tab.
+/// Estado de unarmed de una pestana.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum EstadoArmado {
-    // / Navy: you can act.
+    /// Armada: se puede actuar.
     Armado,
-    // / It is an extension page: it is waiting (error closed).
+    /// Es una pagina de extension: se queda a la espera (fallo cerrado).
     ExtensionDiferido,
-    // / Unprepared: everything is rejected.
+    /// Sin preparar: se rechaza todo.
     #[default]
     SinPreparar,
 }
 
-// / A frame of the eyelash tree.
+/// Un frame del arbol de la pestana.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Marco {
-    // /Frame parent, if it has one.
+    /// Frame padre, si lo tiene.
     pub padre: Option<String>,
-    // / Session to which it belongs.
+    /// Sesion a la que pertenece.
     pub sesion: Option<String>,
     /// URL committeada.
     pub url: Option<String>,
-    // / Origin (schema + domain).
+    /// Origen (esquema + dominio).
     pub origen: String,
-    // / If it is an extension page.
+    /// Si es una pagina de extension.
     pub extension: bool,
-    // / Frame revision (changes with each navigation).
+    /// Revision del frame (cambia con cada navegacion).
     pub rev: u64,
 }
 
-// / A web target verified by the engine (a session with its root frame).
+/// Un objetivo web verificado por el motor (una sesion con su frame raiz).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ObjetivoWeb {
-    // /Target of the objective.
+    /// Target del objetivo.
     pub target: String,
-    // / Frame root of the target.
+    /// Frame raiz del objetivo.
     pub frame_raiz: Option<String>,
 }
 
-// / Why an action is rejected.
+/// Por que se rechaza una accion.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Motivo {
-    // / The tab is not armed: nothing is executed.
+    /// La pestana no esta armada: no se ejecuta nada.
     SinArmar,
-    // / The frame is one page long.
+    /// El frame es de una pagina de extension.
     FrameDeExtension,
-    // / The engine does not know that frame or it does not belong to the session.
+    /// El motor no conoce ese frame o no pertenece a la sesion.
     FrameNoDisponible,
-    // / The session has not been verified by the engine.
+    /// La sesion no la ha verificado el motor.
     SesionNoVerificada,
 }
 
-// / What to do after a verified call.
+/// Lo que hay que hacer despues de una llamada verificada.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Poste {
-    // / Nothing else is needed.
+    /// No hace falta nada mas.
     Ninguno,
-    // / The frame must still be alive when the response arrives.
+    /// El frame tiene que seguir vivo cuando llegue la respuesta.
     Frame(String),
     /// El `objectId` devuelto pasa a ser utilizable en esta sesion.
     Resolver(String),
-    // / You have to check the frame where the user clicked.
+    /// Hay que comprobar el frame donde el usuario hizo clic.
     Impacto,
-    // / You have to read the frame tree.
+    /// Hay que leer el arbol de frames.
     Arbol,
 }
 
-// / How the call is dispatched.
+/// Como se despacha la llamada.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Despacho {
-    // / Send the call to the engine, with whatever needs to be checked later.
+    /// Enviar la llamada al motor, con lo que haya que comprobar despues.
     Enviar(Poste),
-    // / Resubmit web targets that were docked late.
+    /// Reenviar los objetivos web que se acoplaron tarde.
     ReprocesarObjetivosWeb {
-        // / Pairs (target, session).
+        /// Pares (target, sesion).
         objetivos: Vec<(String, Option<String>)>,
     },
-    // / Re-enable runtime.
+    /// Volver a habilitar el runtime.
     ReHabilitar,
 }
 
-// / The authority of the engine over the frames of a tab.
+/// La autoridad del motor sobre los frames de una pestana.
 #[derive(Debug, Default)]
 pub struct Autoridad {
     estado: EstadoArmado,
@@ -126,7 +126,7 @@ pub struct Autoridad {
 }
 
 impl Autoridad {
-    // / New authority: unassembled (everything is rejected).
+    /// Autoridad nueva: sin armar (todo se rechaza).
     pub fn nueva() -> Self {
         Self {
             estado: EstadoArmado::SinPreparar,
@@ -137,14 +137,14 @@ impl Autoridad {
         }
     }
 
-    // / unarmed status.
+    /// Estado de unarmed.
     pub fn estado(&self) -> EstadoArmado {
         self.estado
     }
 
-    // / Arm the tab: you must activate the auto-attach, the page and the
-    // / runtime, and read the frame tree. Returns existing messages
-    // / to send to the engine, in order.
+    /// Arma la pestana: hay que activar el auto-attach, la pagina y el
+    /// runtime, y leer el arbol de frames. Devuelve los mensajes que hay
+    /// que enviar al motor, en orden.
     pub fn armar(&mut self) -> Vec<String> {
         self.estado = EstadoArmado::Armado;
         vec![
@@ -155,35 +155,35 @@ impl Autoridad {
         ]
     }
 
-    // / Create an extension page: only the page and the runtime (without
-    // /auto-attach), and stays on deferred until the tab is rooted
-    // /commit a non-extension URL.
+    /// Arma una pagina de extension: solo la pagina y el runtime (sin
+    /// auto-attach), y se queda en diferido hasta que la pestana rooted
+    /// commitee una URL que no sea de extension.
     pub fn armar_extension(&mut self) -> Vec<String> {
         self.estado = EstadoArmado::ExtensionDiferido;
         vec!["Page.enable".to_string(), "Runtime.enable".to_string()]
     }
 
-    // / Register a frame of the tree.
+    /// Registra un frame del arbol.
     pub fn registrar_marco(&mut self, frame_id: &str, marco: Marco) {
         self.marcos.insert(frame_id.to_string(), marco);
     }
 
-    // / Registers a web target verified by the engine.
+    /// Registra un objetivo web verificado por el motor.
     pub fn registrar_sesion(&mut self, sesion: &str, objetivo: ObjetivoWeb) {
         self.sesiones.insert(sesion.to_string(), objetivo);
     }
 
-    // / Sets the main frame of the tab.
+    /// Fija el frame principal de la pestana.
     pub fn fijar_marco_principal(&mut self, frame_id: &str) {
         self.marco_principal = Some(frame_id.to_string());
     }
 
-    // / Write down a target that was attached late (it must be resubmitted).
+    /// Anota un objetivo que se acoplo tarde (hay que reenviarlo).
     pub fn anotar_objetivo_tarde(&mut self, target: &str, sesion: Option<String>) {
         self.objetivos_tarde.push((target.to_string(), sesion));
     }
 
-    // / What can be done with a frame.
+    /// Que se puede hacer con un frame.
     pub fn acceso(&self, frame_id: &str) -> Acceso {
         match self.marcos.get(frame_id) {
             None => Acceso::NoDisponible,
@@ -192,7 +192,7 @@ impl Autoridad {
         }
     }
 
-    // / The root frame of a session (or of the tab if there is no session).
+    /// El frame raiz de una sesion (o de la pestana si no hay sesion).
     pub fn frame_raiz(&self, sesion: Option<&str>) -> Option<String> {
         match sesion {
             None => self.marco_principal.clone(),
@@ -203,7 +203,7 @@ impl Autoridad {
         }
     }
 
-    // / Checks a frame for the call session.
+    /// Comprueba un frame para la sesion de la llamada.
     pub fn comprobar_frame(&self, frame_id: &str, sesion: Option<&str>) -> Result<(), Motivo> {
         let encaja = match self.marcos.get(frame_id) {
             Some(marco) => marco.sesion.as_deref() == sesion,
@@ -219,7 +219,7 @@ impl Autoridad {
         }
     }
 
-    // / Checks the objective of an action with objective (upload a file).
+    /// Comprueba el objetivo de una accion con objetivo (subir un fichero).
     pub fn comprobar_objetivo(
         &self,
         sesion: Option<&str>,
@@ -239,10 +239,10 @@ impl Autoridad {
         Ok(())
     }
 
-    // / Verifies a call before executing it.
+    /// Verifica una llamada antes de ejecutarla.
     ///
     /// Devuelve como se despacha. Si el estado no es `Armado`, se rechaza
-    // / ALWAYS (closed fault).
+    /// SIEMPRE (fallo cerrado).
     pub fn verificar_llamada(
         &mut self,
         metodo: &str,
@@ -278,7 +278,7 @@ impl Autoridad {
     }
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -308,7 +308,7 @@ mod tests {
         autoridad
     }
 
-    # [test]
+    #[test]
     fn sin_armar_se_rechaza_todo() {
         let mut autoridad = Autoridad::nueva();
         assert_eq!(autoridad.estado(), EstadoArmado::SinPreparar);
@@ -318,7 +318,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn armar_devuelve_los_mensajes_en_orden() {
         let mut autoridad = Autoridad::nueva();
         let mensajes = autoridad.armar();
@@ -327,7 +327,7 @@ mod tests {
         assert_eq!(autoridad.estado(), EstadoArmado::Armado);
     }
 
-    # [test]
+    #[test]
     fn la_extension_se_arma_diferida_y_sigue_cerrada() {
         let mut autoridad = Autoridad::nueva();
         autoridad.armar_extension();
@@ -338,7 +338,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn un_frame_ajeno_a_la_sesion_no_se_toca() {
         let autoridad = armada();
         assert_eq!(
@@ -348,7 +348,7 @@ mod tests {
         assert_eq!(autoridad.comprobar_frame("f1", Some("s1")), Ok(()));
     }
 
-    # [test]
+    #[test]
     fn un_frame_que_no_existe_no_se_toca() {
         let autoridad = armada();
         assert_eq!(
@@ -357,7 +357,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn un_frame_de_extension_tiene_su_propio_motivo() {
         let mut autoridad = armada();
         autoridad.registrar_marco("fx", marco(Some("s1"), true));
@@ -367,7 +367,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn una_sesion_no_verificada_se_rechaza() {
         let mut autoridad = armada();
         assert_eq!(
@@ -380,7 +380,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn la_llamada_verificada_se_despacha_con_su_poste() {
         let mut autoridad = armada();
         let despacho = autoridad
@@ -389,7 +389,7 @@ mod tests {
         assert_eq!(despacho, Despacho::Enviar(Poste::Frame("f1".to_string())));
     }
 
-    # [test]
+    #[test]
     fn el_objetivo_verificado_necesita_su_sesion() {
         let mut autoridad = armada();
         autoridad.anotar_objetivo_tarde("t2", None);

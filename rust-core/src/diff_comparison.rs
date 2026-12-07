@@ -1,18 +1,18 @@
-// ! MegaDaemon v13.4 — Differential comparison: two implementations, the same case.
+//! MegaDaemon v13.4 — Comparacion diferencial: dos implementaciones, un mismo caso.
 //!
-// ! What it brings: the piece that makes an EQUIVALENCE gate and not a
-// ! "compile and that's it." The same case is built for two implementations (that of the
-// ! daemon and the reference one), is executed on both and the results are compared.
-// ! results **field by field**, listing each difference with its path instead of
-// ! stay with the first one.
+//! Qué trae: la pieza que hace un gate de EQUIVALENCIA y no un gate de
+//! "compila y ya". Se construye el mismo caso para dos implementaciones (la del
+//! daemon y la de referencia), se ejecuta en las dos y se comparan los
+//! resultados **campo a campo**, listando cada diferencia con su ruta en vez de
+//! quedarse con la primera.
 //!
 //! De donde sale (puerto): `romaine-life/codexguidance`, `rust/src/compare.rs`
 //! (`hex`, `set_readonly`, `run_case`). El upstream monta un caso en disco
-// ! (files + read-only files + arguments), executes it in the
-// ! implementation of Rust and in that of Go, and **prints all the differences**.
-// ! That repo **does not have a LICENSE in the root**: there is no transfer of rights and there is no
-// ! permission to copy, so this is a **reimplementation** of the idea, not
-// ! a copy.
+//! (ficheros + ficheros de solo lectura + argumentos), lo ejecuta en la
+//! implementacion de Rust y en la de Go, y **imprime todas las diferencias**.
+//! Ese repo **no tiene LICENSE en la raiz**: no hay cesion de derechos y no hay
+//! permiso de copiar, asi que esto es una **reimplementacion** de la idea, no
+//! una copia.
 //!
 //! Donde se usa en el daemon: `crates/gates` (un gate que compara la salida
 //! del daemon con la de la referencia) y `rust-core/src/gates.rs`.
@@ -22,32 +22,32 @@
 
 use serde_json::{json, Value};
 
-// / A difference between two results.
+/// Una diferencia entre dos resultados.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Difference {
     /// Ruta del campo que difiere (`plan.steps[0].kind`).
     pub path: String,
-    // / Value in the reference implementation.
+    /// Valor en la implementacion de referencia.
     pub left: String,
-    // / Value in the daemon implementation.
+    /// Valor en la implementacion del daemon.
     pub right: String,
 }
 
-// / Result of an executed case.
+/// Resultado de un caso ejecutado.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CaseResult {
-    // / Case identifier.
+    /// Identificador del caso.
     pub id: String,
-    // / Normalized output of the case.
+    /// Salida normalizada del caso.
     pub output: String,
 }
 
-// / Compares two JSON results and returns the differences.
+/// Compara dos resultados JSON y devuelve las diferencias.
 ///
-// / The recursion is by structure: if both are objects, they are compared field by
-// / field; if they are lists, element by element. One list longer than the other
-// / leaves the leftovers as differences, they are not truncated in silence.
-# [must_use]
+/// La recursion es por estructura: si los dos son objetos, se comparan campo a
+/// campo; si son listas, elemento a elemento. Una lista mas larga que la otra
+/// deja los sobrantes como diferencias, no se truncan en silencio.
+#[must_use]
 pub fn diff_json(left: &Value, right: &Value) -> Vec<Difference> {
     let mut diffs = Vec::new();
     diff_json_at("", left, right, &mut diffs);
@@ -140,11 +140,11 @@ fn render(value: &Value) -> String {
     }
 }
 
-// / Compare two TEXTUAL results line by line.
+/// Compara dos resultados TEXTUALES linea a linea.
 ///
-// / The comparison is by complete line: a line that changes is a
-// / difference, and it says what line number it is on.
-# [must_use]
+/// La comparacion es por linea completa: una linea que cambia es una
+/// diferencia, y se dice en que numero de linea esta.
+#[must_use]
 pub fn diff_lines(left: &str, right: &str) -> Vec<Difference> {
     let left_lines: Vec<&str> = left.lines().collect();
     let right_lines: Vec<&str> = right.lines().collect();
@@ -163,11 +163,11 @@ pub fn diff_lines(left: &str, right: &str) -> Vec<Difference> {
     diffs
 }
 
-// / Compares two sets of cases by identifier.
+/// Compara dos conjuntos de casos por identificador.
 ///
-// / A case that only exists on one side is a difference (not ignored): a case
-// / that is executed in the reference and not in the daemon is a bug, not a detail.
-# [must_use]
+/// Un caso que solo existe en un lado es una diferencia (no se ignora): un caso
+/// que se ejecuta en la referencia y no en el daemon es un fallo, no un detalle.
+#[must_use]
 pub fn compare_cases(left: &[CaseResult], right: &[CaseResult]) -> Vec<Difference> {
     let mut diffs = Vec::new();
     for case in left {
@@ -194,10 +194,10 @@ pub fn compare_cases(left: &[CaseResult], right: &[CaseResult]) -> Vec<Differenc
     diffs
 }
 
-// / API publishes in JSON: the differences and whether the comparison passes or not.
+/// API publica en JSON: las diferencias y si la comparacion pasa o no.
 ///
-// / Happens when there is no difference: the gate is fail-closed.
-# [must_use]
+/// Pasa cuando no hay ninguna diferencia: el gate es fail-closed.
+#[must_use]
 pub fn comparison_json(differences: &[Difference]) -> Value {
     let items: Vec<Value> = differences
         .iter()
@@ -216,11 +216,11 @@ pub fn comparison_json(differences: &[Difference]) -> Value {
     })
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn identical_results_have_no_differences() {
         let left = json!({ "plan": { "steps": [1, 2] } });
         let right = json!({ "plan": { "steps": [1, 2] } });
@@ -228,7 +228,7 @@ mod tests {
         assert_eq!(comparison_json(&[])["ok"], json!(true));
     }
 
-    # [test]
+    #[test]
     fn a_changed_value_is_reported_with_its_path() {
         let left = json!({ "plan": { "steps": [ { "kind": "a" } ] } });
         let right = json!({ "plan": { "steps": [ { "kind": "b" } ] } });
@@ -240,7 +240,7 @@ mod tests {
         assert_eq!(comparison_json(&diffs)["ok"], json!(false));
     }
 
-    # [test]
+    #[test]
     fn a_missing_field_is_a_difference_and_not_a_silence() {
         let left = json!({ "a": 1, "b": 2 });
         let right = json!({ "a": 1 });
@@ -250,7 +250,7 @@ mod tests {
         assert_eq!(diffs[0].right, "<ausente>");
     }
 
-    # [test]
+    #[test]
     fn a_longer_list_leaves_the_extra_items_visible() {
         let left = json!([1, 2]);
         let right = json!([1]);
@@ -259,7 +259,7 @@ mod tests {
         assert_eq!(diffs[0].path, "$[1]");
     }
 
-    # [test]
+    #[test]
     fn the_line_comparison_says_which_line_changed() {
         let diffs = diff_lines("uno\ndos\ntres", "uno\nDOs\ntres");
         assert_eq!(diffs.len(), 1);
@@ -267,7 +267,7 @@ mod tests {
         assert_eq!(diffs[0].right, "DOs");
     }
 
-    # [test]
+    #[test]
     fn a_case_that_only_runs_on_one_side_is_a_difference() {
         let left = vec![CaseResult {
             id: "c1".to_string(),

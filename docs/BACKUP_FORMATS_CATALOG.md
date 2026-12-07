@@ -8,7 +8,7 @@
 > Fecha: 2026-11-20 · Nodo: `dex` (General 659db26c) · Medición en el
 > Samsung S21 Ultra real (Swift Backup 16.0.2 instalada).
 
-# #0. Golden rule
+## 0. Regla de oro
 
 | Licencia | Qué se puede hacer dentro de MegaDaemon |
 |---|---|
@@ -92,7 +92,7 @@
 
 **Qué reimplementar**: el **esquema de derivación por "solicitud de clave"** (nunca guardar la contraseña) y el **formato de repositorio** si queremos que MegaDaemon sea compatible con restic.
 
-# ## 1.7 Borg
+### 1.7 Borg
 
 | Dato | Valor |
 |---|---|
@@ -144,7 +144,7 @@
 
 ---
 
-# #2. What is implemented within MegaDaemon (catalog-derived plan)
+## 2. Qué se implementa dentro de MegaDaemon (plan derivado del catálogo)
 
 | Prioridad | Entregable | Basado en | Licencia del resultado |
 |---|---|---|---|
@@ -156,7 +156,7 @@
 
 **Nunca**: portar código de Swift Backup, Titanium, Neo Backup (AGPL) ni O&O.
 
-# ## 2.1. Actual status (2026-11-21) — what is already in repo
+### 2.1. Estado real (2026-11-21) — lo que ya está en el repo
 
 | Pieza | Módulo | Estado |
 |---|---|---|
@@ -173,7 +173,7 @@ TAR+ZSTD del contenedor de Swift. Lo que **no** se puede todavía es abrir un
 `.dat` cifrado de punta a punta (falta la derivación nativa de nonce/AAD y el
 layout de la cabecera) ⇒ **sigue haciendo falta un `.dat` real**.
 
-# #3. Fonts
+## 3. Fuentes
 
 - Seedvault (Apache-2.0): https://github.com/seedvault-app/seedvault
 - Swift Backup (Play, propietario): https://play.google.com/store/apps/details?id=org.swiftapps.swiftbackup

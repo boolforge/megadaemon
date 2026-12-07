@@ -1,30 +1,30 @@
-// ! MegaDaemon v15 — The daemon side of the assigned tasks: the rotation of
-// ! the FREE providers, the planner that asks one of them and the executor
-// ! that runs the agent loop with the real tools.
+//! MegaDaemon v15 — The daemon side of the assigned tasks: the rotation of
+//! the FREE providers, the planner that asks one of them and the executor
+//! that runs the agent loop with the real tools.
 //!
-// ! WHY THIS FILE EXISTS
+//! WHY THIS FILE EXISTS
 //! ---------------------
 //! `assigned_task.rs` is PURE: the store, the queue, the state machine, the
-// ! rotation and the runner do not know anything about the daemon (that is why
-// ! they can be tested with a fake provider and no network).  This file is
-// ! the WIRING: it builds the rotation out of the vault and the quota of the
-// ! daemon, it asks a provider for the plan and it runs the agent loop
+//! rotation and the runner do not know anything about the daemon (that is why
+//! they can be tested with a fake provider and no network).  This file is
+//! the WIRING: it builds the rotation out of the vault and the quota of the
+//! daemon, it asks a provider for the plan and it runs the agent loop
 //! (`agent_coding`) with the tools of the daemon.
 //!
-// ! THE ROTATION OF THE FREE ACCOUNTS
+//! THE ROTATION OF THE FREE ACCOUNTS
 //! ---------------------------------
-// ! The candidates come from the research of the free accounts
+//! The candidates come from the research of the free accounts
 //! (`/workspace/scratch/research/cuentas-gratuitas/PROPUESTA.md`): only the
-// ! FREE providers enter, a provider that is paused (its quota is gone) does
-// ! NOT enter and the LOCAL engine is the last resort.  The order is NOT a
-// ! round robin: the provider with more quota left goes first.
+//! FREE providers enter, a provider that is paused (its quota is gone) does
+//! NOT enter and the LOCAL engine is the last resort.  The order is NOT a
+//! round robin: the provider with more quota left goes first.
 //!
-// ! NEVER A CASCADE
+//! NEVER A CASCADE
 //! ----------------
-// ! The planner and the executor ask EXACTLY ONE provider (the strict
+//! The planner and the executor ask EXACTLY ONE provider (the strict
 //! candidate list of `providers::build_candidates_strict`): the task has to
-// ! say which provider did the work, so a silent fallback to another provider
-// ! would be a lie.
+//! say which provider did the work, so a silent fallback to another provider
+//! would be a lie.
 
 use crate::assigned_task::{
     plan_with_provider, ExecuteBackend, ExecutionOutcome, PlanBackend, ProviderCandidate, TaskPlan,
@@ -34,25 +34,25 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::time::Duration;
 
-// / The marker that the agent writes when it needs a decision of the owner.
+/// The marker that the agent writes when it needs a decision of the owner.
 pub const NEEDS_INPUT: &str = "NEEDS_INPUT:";
 
-// / Where the store of the assigned tasks lives.
+/// Where the store of the assigned tasks lives.
 pub fn store_path() -> PathBuf {
     PathBuf::from(crate::cockpit_server::state_dir()).join("assigned_tasks.db")
 }
 
-// / Where the traces of the tasks live.
+/// Where the traces of the tasks live.
 pub fn log_dir() -> PathBuf {
     PathBuf::from(crate::cockpit_server::state_dir()).join("assigned-tasks")
 }
 
-// /Opens the store of the assigned tasks.
+/// Opens the store of the assigned tasks.
 pub fn open_store() -> Result<TaskStore, String> {
     TaskStore::open(&store_path())
 }
 
-// / The quota that is left of a provider (in calls, of the share of the plan).
+/// The quota that is left of a provider (in calls, of the share of the plan).
 fn quota_left(provider: &str, quota_total: f64) -> f64 {
     let estados = crate::quota_guard::estado(Some(provider));
     let Some(estado) = estados.first() else {
@@ -68,7 +68,7 @@ fn quota_left(provider: &str, quota_total: f64) -> f64 {
     quota_total * fraction
 }
 
-// / The candidates of the rotation: the free providers that can be used now.
+/// The candidates of the rotation: the free providers that can be used now.
 pub fn candidates() -> Vec<ProviderCandidate> {
     let vault = crate::providers::load_vault();
     let mut out: Vec<ProviderCandidate> = Vec::new();
@@ -111,19 +111,19 @@ pub fn candidates() -> Vec<ProviderCandidate> {
     out
 }
 
-// / Whether a provider of the vault is the local engine.
+/// Whether a provider of the vault is the local engine.
 fn is_local(entry: &crate::providers::ProviderEntry) -> bool {
     entry.auth_type == "local" || entry.auth_type == "hybrid" || entry.id.starts_with("local")
 }
 
-// / The planner of the daemon: it asks ONE provider for a structured plan.
+/// The planner of the daemon: it asks ONE provider for a structured plan.
 pub struct DaemonPlanner {
-    // / The maximum size of the answer of the planner.
+    /// The maximum size of the answer of the planner.
     pub max_tokens: u32,
 }
 
 impl DaemonPlanner {
-    // / A planner with the default budget of the daemon.
+    /// A planner with the default budget of the daemon.
     pub fn new() -> Self {
         DaemonPlanner {
             max_tokens: crate::effective_config::u64_de("agente.max_tokens_backend", 1024) as u32,
@@ -177,10 +177,10 @@ impl PlanBackend for DaemonPlanner {
     }
 }
 
-// / The backend of the agent loop that talks with ONE provider.
+/// The backend of the agent loop that talks with ONE provider.
 ///
 /// The cascade of `providers.rs` is NOT used: the task has to say which
-// / provider did the work.
+/// provider did the work.
 struct SingleProvider {
     provider: String,
     max_tokens: u32,
@@ -226,16 +226,16 @@ impl crate::agent_coding::CodingBackend for SingleProvider {
     }
 }
 
-// / The executor of the daemon: it runs the agent loop with the real tools.
+/// The executor of the daemon: it runs the agent loop with the real tools.
 pub struct DaemonExecutor {
-    // / Where the agent works.
+    /// Where the agent works.
     pub workspace: PathBuf,
-    // / The maximum size of an answer of the model.
+    /// The maximum size of an answer of the model.
     pub max_tokens: u32,
 }
 
 impl DaemonExecutor {
-    // / An executor with the default workspace of the daemon.
+    /// An executor with the default workspace of the daemon.
     pub fn new() -> Self {
         DaemonExecutor {
             workspace: PathBuf::from(crate::cockpit_server::state_dir()).join("workspace"),
@@ -295,7 +295,7 @@ impl ExecuteBackend for DaemonExecutor {
     }
 }
 
-// / The question of the owner, if the agent asked for one.
+/// The question of the owner, if the agent asked for one.
 pub fn needs_input_of(answer: &str) -> Option<String> {
     let at = answer.find(NEEDS_INPUT)?;
     let question = answer[at + NEEDS_INPUT.len()..].trim();
@@ -306,7 +306,7 @@ pub fn needs_input_of(answer: &str) -> Option<String> {
     }
 }
 
-// / Builds the runner of the daemon (the real planner and the real executor).
+/// Builds the runner of the daemon (the real planner and the real executor).
 pub fn runner<'a>(store: &'a TaskStore) -> TaskRunner<'a, DaemonPlanner, DaemonExecutor> {
     TaskRunner {
         store,
@@ -317,43 +317,43 @@ pub fn runner<'a>(store: &'a TaskStore) -> TaskRunner<'a, DaemonPlanner, DaemonE
     }
 }
 
-// / The lease of a running task, in seconds.
+/// The lease of a running task, in seconds.
 pub fn lease_s() -> u64 {
     crate::effective_config::u64_de("agente.task_lease_s", 900).max(60)
 }
 
-// / The default budget of a task when the owner does not say.
+/// The default budget of a task when the owner does not say.
 pub fn default_budget_calls() -> u32 {
     crate::effective_config::u64_de("agente.task_budget_calls", 12).max(1) as u32
 }
 
-// / The default budget of tokens of a task when the owner does not say.
+/// The default budget of tokens of a task when the owner does not say.
 pub fn default_budget_tokens() -> u64 {
     crate::effective_config::u64_de("agente.task_budget_tokens", 120000).max(1)
 }
 
-// / The default number of providers a task may try.
+/// The default number of providers a task may try.
 pub fn default_max_providers() -> usize {
     crate::effective_config::u64_de("agente.task_max_providers", 3).max(1) as usize
 }
 
-// / Runs the next queued task (if there is one) and gives the record back.
+/// Runs the next queued task (if there is one) and gives the record back.
 pub fn run_next_task() -> Result<Option<crate::assigned_task::TaskRecord>, String> {
     let store = open_store()?;
     let mut runner = runner(&store);
     runner.run_next(lease_s())
 }
 
-// / The worker: it takes the queued tasks and runs them, one by one.
+/// The worker: it takes the queued tasks and runs them, one by one.
 ///
-// / It is the daemon working on its own: the owner submits a task and the
-// / daemon responds when it is done.
+/// It is the daemon working on its own: the owner submits a task and the
+/// daemon answers when it is done.
 pub fn spawn_worker() {
     let builder = std::thread::Builder::new().name("assigned-tasks".to_string());
     let _ = builder.spawn(worker_loop);
 }
 
-// / The loop of the worker.
+/// The loop of the worker.
 fn worker_loop() {
     loop {
         let interval = crate::effective_config::u64_de("agente.task_worker_interval_s", 60).max(10);
@@ -364,7 +364,7 @@ fn worker_loop() {
     }
 }
 
-// / The plan of a task, without running it: the owner wants to read it first.
+/// The plan of a task, without running it: the owner wants to read it first.
 pub fn plan_only(spec: &TaskSpec) -> Result<crate::assigned_task::TaskPlan, String> {
     let mut planner = DaemonPlanner::new();
     let free = candidates();
@@ -376,7 +376,7 @@ pub fn plan_only(spec: &TaskSpec) -> Result<crate::assigned_task::TaskPlan, Stri
     }
 }
 
-// / The answer of the planner for the API.
+/// The answer of the planner for the API.
 pub fn plan_json(spec: &TaskSpec) -> Value {
     match plan_only(spec) {
         Ok(plan) => json!({
@@ -397,7 +397,7 @@ pub fn plan_json(spec: &TaskSpec) -> Value {
 // The JSON of the API (the routes of the cockpit and the MCP tools share it)
 // ============================================================================
 
-// / The error of the API when the store cannot be opened.
+/// The error of the API when the store cannot be opened.
 fn store_error(e: String) -> Value {
     json!({
         "ok": false,
@@ -406,10 +406,10 @@ fn store_error(e: String) -> Value {
     })
 }
 
-// / Submits a task and (by default) runs it right away.
+/// Submits a task and (by default) runs it right away.
 ///
 /// The submission is idempotent: the same `idempotency_key` returns the same
-// /task and does NOT run it twice.
+/// task and does NOT run it twice.
 pub fn submit_task(body: &Value) -> Value {
     let mut spec = match crate::assigned_task::parse_spec(body) {
         Ok(s) => s,
@@ -506,7 +506,7 @@ pub fn submit_task(body: &Value) -> Value {
     })
 }
 
-// / The queue of the assigned tasks (the newest first).
+/// The queue of the assigned tasks (the newest first).
 pub fn list_tasks(state: Option<&str>, limit: usize) -> Value {
     let store = match open_store() {
         Ok(s) => s,
@@ -526,7 +526,7 @@ pub fn list_tasks(state: Option<&str>, limit: usize) -> Value {
     }
 }
 
-// / One task of the queue.
+/// One task of the queue.
 pub fn task_status(id: &str) -> Value {
     let store = match open_store() {
         Ok(s) => s,
@@ -553,7 +553,7 @@ pub fn task_status(id: &str) -> Value {
     }
 }
 
-// / The answer of a task, exactly as the contract says:
+/// The answer of a task, exactly as the contract says:
 /// `{ id, state, result, artifacts[], log_path, usage, error }`.
 pub fn task_result(id: &str) -> Value {
     let store = match open_store() {
@@ -582,7 +582,7 @@ pub fn task_result(id: &str) -> Value {
     }
 }
 
-// / Cancels a task (the state machine says whether it may).
+/// Cancels a task (the state machine says whether it may).
 pub fn cancel_task(id: &str) -> Value {
     let store = match open_store() {
         Ok(s) => s,
@@ -637,10 +637,10 @@ pub fn cancel_task(id: &str) -> Value {
     }
 }
 
-// / The answer of the owner to the question of a task that waits for one.
+/// The answer of the owner to the question of a task that waits for one.
 ///
-// / The answer goes to the context of the task and the task goes back to the
-// / queue: the runner takes it again.
+/// The answer goes to the context of the task and the task goes back to the
+/// queue: the runner takes it again.
 pub fn answer_task(id: &str, answer: &str) -> Value {
     let store = match open_store() {
         Ok(s) => s,
@@ -703,7 +703,7 @@ pub fn answer_task(id: &str, answer: &str) -> Value {
     }
 }
 
-// / The plan of a goal, without running it.
+/// The plan of a goal, without running it.
 pub fn plan_task(body: &Value) -> Value {
     let spec = match crate::assigned_task::parse_spec(body) {
         Ok(s) => s,

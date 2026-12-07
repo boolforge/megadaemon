@@ -1,9 +1,9 @@
-# RE — Codex 0.172.0 (OpenAI, native linux-x64 build)
+# RE — Codex 0.172.0 (OpenAI, build nativo linux-x64)
 
 **Fecha de la medición:** 2026-11-27 · **Todo lo que hay aquí está medido**.
 Lo que no se pudo medir va marcado **NOT MEASURED**.
 
-# #1. What was downloaded (with hashes)
+## 1. Qué se descargó (con hashes)
 
 Release `rust-v0.172.0` de `openai/codex` (GitHub):
 
@@ -18,7 +18,7 @@ Release `rust-v0.172.0` de `openai/codex` (GitHub):
 Para un RE simbolado haría falta el asset `codex-symbols-x86_64-unknown-linux-musl.tar.gz`
 (395.260.220 B) ⇒ **NOT MEASURED** (no descargado en esta sesión).
 
-# #2. Subcommands (measured in strings)
+## 2. Subcomandos (medidos en las strings)
 
 | subcomando | apariciones | para qué |
 |---|---:|---|
@@ -29,7 +29,7 @@ Para un RE simbolado haría falta el asset `codex-symbols-x86_64-unknown-linux-m
 | `codex cloud` | 5 | tareas en la nube |
 | `codex logout` / `codex debug` | 1 / 1 | — |
 
-# #3. Configuration and Status (Measured)
+## 3. Configuración y estado (medido)
 
 | ruta | apariciones | qué |
 |---|---:|---|
@@ -45,7 +45,7 @@ Para un RE simbolado haría falta el asset `codex-symbols-x86_64-unknown-linux-m
 Y dentro de la config aparecen `features.multi_agent_v2.tool_namespace` y
 `requirements.toml`: es decir, **Codex tiene multi-agente con namespaced tools**.
 
-# #4. Hooks (measured) — SAME names as Claude Code
+## 4. Hooks (medidos) — los MISMOS nombres que Claude Code
 
 `PreToolUse` (4) · `PostToolUse` (4) · `UserPromptSubmit` (2) · `SessionStart` (2)
 · `SessionEnd` (2) · `Stop` (15) · `Notification` (48) · `ToolCallStarted` (1) ·
@@ -57,7 +57,7 @@ que hay que añadir los de Codex: `ToolCallStarted`, `ToolCallSummary`,
 `ToolCallKind` (Codex expone **la clase y el estado de cada llamada a tool**,
 que Claude Code no expone).
 
-# #5. Sandbox and permissions (metered)
+## 5. Sandbox y permisos (medidos)
 
 | nivel | apariciones | significado |
 |---|---:|---|
@@ -72,7 +72,7 @@ Codex lo llama *sandbox mode* y lo separa de la *approval policy*. MegaDaemon
 tiene las dos cosas en un solo objeto (`tool_policy.rs`): este es el argumento
 medido para **separarlas** (sandbox = aislamiento, approval = decisión).
 
-# #6. Tools (measurements)
+## 6. Tools (medidas)
 
 `shell` (168) · `apply_patch` (53) · `exec_command` (26) · `update_plan` (19) ·
 `view_image` (6) · `web_search` (5) · `write_file` (1)
@@ -83,7 +83,7 @@ El contraste con Claude Code es el dato: **Codex expone `shell` + `apply_patch`
 esto importa: `apply_patch` y `exec_command` son **operaciones diferentes** y no
 deben compartir la misma decisión.
 
-# # 7. Environment variables (measurements, with the exception of point 8)
+## 7. Variables de entorno (medidas, con la salvedad del punto 8)
 
 | variable | apariciones | para qué |
 |---|---:|---|
@@ -104,7 +104,7 @@ deben compartir la misma decisión.
 | `OPENAI_IDENTITY_TOKEN_SOURCE` | 2 | origen del token |
 | `OPENAI_FEDERATION_RULE_ID` | 1 | regla de federación |
 
-# #8. Honest caveat about variables
+## 8. Salvedad honesta sobre las variables
 
 El binario está compilado en Rust y **concatena literales**: en las strings
 aparecen secuencias como `CODEX_THH`, `CODEX_VEI`, `OPENAI_AH` que **no** son
@@ -114,7 +114,7 @@ El recuento bruto de coincidencias con prefijo (`CODEX_`/`OPENAI_` seguidos de
 mayúsculas) es 33, pero **no todas son variables reales** ⇒ el listado
 completo de variables queda **NOT MEASURED**.
 
-# #9. What was NOT measured
+## 9. Lo que NO se midió
 
 * **El RE simbolado con el motor sancionado (Ghidra)**: no importé los binarios
   (321 MB y 249 MB, `stripped`) ⇒ el import+Ghidra de un binario Rust de ese
@@ -125,7 +125,7 @@ completo de variables queda **NOT MEASURED**.
   (v1, `initialize` OK), pero **el RE fino de sus métodos no está medido**.
 * **MiniMax Code y DeepSeek Code**: **NOT MEASURED** (no descargados).
 
-# #10. How to Play
+## 10. Cómo reproducir
 
 ```bash
 B=https://github.com/openai/codex/releases/download/rust-v0.172.0

@@ -6,14 +6,14 @@ El agente DEX midió el escritor **x86_64**; aquí se repite la medición **sobr
 que es la arquitectura del dispositivo ⇒ sirve para responder si el formato cambia
 entre arquitecturas.
 
-# # How it was located (no symbols: the .so is stripped)
+## Cómo se localizó (sin símbolos: el .so va stripped)
 
 1. `magic "SBA1"` en `.rodata`, offset/vaddr **0x11b35** (en este .so vaddr == offset).
 2. Xref en `.text` (AArch64, `adrp` + `add`): **`0x6562c: adrp x2, 0x11000`** /
    **`0x65630: add x2, x2, #0xb35`** ⇒ ése es el escritor de la cabecera.
 3. A partir de ahí se leen las llamadas a los *helpers* de append.
 
-# # What was measured (facts, not inferences)
+## Lo medido (hechos, no inferencias)
 
 | # | Hecho | Evidencia |
 |---|-------|-----------|
@@ -25,7 +25,7 @@ entre arquitecturas.
 | 6 | Hay un helper de **bytes con longitud** (`0x6ae10`) y otro de **bloque (len + bytes)** (`0x6b524`) | `bl 0x6ae10` (x2 puntero, w4 longitud) · `bl 0x6b524` (x2/x3 = puntero+longitud) |
 | 7 | El **orden de campos** leído del escritor ARM64 (tras el magic): `u16` de `[x20+0]`, `u16` headerSize, … `[sp+0x10]`, `[sp+0x14]`, `[x20+4]`, `[x20+8]`, `[x20+0xc]`, tres **diferencias** (`[x20+0x48]-[x20+0x40]`, `[x20+0x60]-[x20+0x58]`, `[x20+0x78]-[x20+0x70]`), un bloque `len+bytes`, dos `u16` a cero, y `[x20+0x18]`, `[x20+0x10]`, `[x20+0x14]`, `[x20+0x1c]`, `[x20+0x20]` | secuencia de `bl 0x6aa00` entre `0x65640` y `0x658d0` |
 
-# # Answers to open questions
+## Respuestas a las preguntas abiertas
 
 * **¿Cambia el layout entre x86_64 y ARM64?** ⇒ **NO en la forma**: la secuencia de campos
   (magic → tamaño → campos `u16` → diferencias → bloque → ceros → campos finales) es la misma
@@ -37,7 +37,7 @@ entre arquitecturas.
   aparece en el propio `.so`) ⇒ ⇒ **no se escribe a ciegas**: la etiqueta
   `SBA1-AEGIS256-entry-chunk-nonce-v1` es una *etiqueta*, no el algoritmo.
 
-# # Second pass (2026-11-21): the integer helper and the BIG-ENDIAN
+## Segunda pasada (2026-11-21): el helper de enteros y el BIG-ENDIAN
 
 * El helper `0x6aa00` **no es un append de ancho fijo**: tiene **varias rutas** de
   escritura ⇒ el **ancho se recibe como argumento** (`x2`/`w2`).
@@ -53,7 +53,7 @@ entre arquitecturas.
   sino un valor calculado (`x25 = x22 - x23`, `0x656cc`) ⇒ ⇒ **de aquí no sale
   el ancho exacto de cada campo**.
 
-# ## Offsets of the native struct read by the writer
+### Offsets del struct nativo leídos por el escritor
 
 `x20` es el struct que Kotlin rellena y pasa a la nativa. El escritor lee:
 
@@ -91,7 +91,7 @@ de las entradas ⇒ ⇒ ⇒ ⇒ por eso el lector debe responder
 `status:"aead_no_replicado"` cuando llega a esa parte, en vez de devolver
 basura.
 
-# ## Why the exact width is still OPEN (and I'm not going to make this up)
+### Por qué el ancho exacto sigue ABIERTO (y no lo voy a inventar)
 
 El escritor **calcula** el ancho en runtime ⇒ ⇒ el mapeo definitivo campo↔nombre
 y ancho↔bytes **no se puede extraer sólo del `.so`**. Sale de una de estas dos
@@ -111,7 +111,7 @@ en tests.
 significado, con la evidencia y `NO DETERMINADO` donde no se pueda) ⇒ ⇒ **el
 lector lo consume de ahí; no se escribe aquí**.
 
-# # Honesty rule (does not freeze in tests)
+## Regla de honestidad (no se congela en tests)
 
 Todo lo de arriba sale del **escritor** ⇒ es el *stream que se escribe* ⇒ ⇒ **un lector debe
 contrastarlo con un export real antes de darlo por bueno**, y el orden de campos debe vivir
@@ -122,14 +122,14 @@ sin reescribir el lector. Hasta ese momento, el lector debe responder
 
 ---
 
-# THIRD PASS (2026-11-21): **complete** layout, exact offsets included
+# TERCERA PASADA (2026-11-21): layout **completo**,offsets exactos incluidos
 
 El escritor de la cabecera se Analizó **instrucción a instrucción**
 (`createArchive+0x2cac` = `0x655b8..0x65920`) y los **helpers de append**
 (`0x6aa00`, `0x6ab6c`, `0x6b140`, `0x6b524`, `0x6ae10`) se identificaron por
 su código. ⇒ ⇒ **Ya no hay "NO DETERMINADO" en los offsets ni en los anchos.**
 
-# # The helpers (the key to everything)
+## Los helpers (la clave de todo)
 
 | Helper | Qué hace | Evidencia |
 |---|---|---|
@@ -143,7 +143,7 @@ su código. ⇒ ⇒ **Ya no hay "NO DETERMINADO" en los offsets ni en los anchos
 mezclados (y un u64 para la fecha). Por eso "el ancho se calcula en runtime"
 era una lectura equivocada: **cada campo tiene su helper fijo**.
 
-# # The header, field by field
+## La cabecera, campo a campo
 
 Tamaño: **96 bytes** (`formato != 2`) o **144 bytes** (`formato == 2`).
 El byte 4..6 (u16 BE) es el `formato`, y **el propio `formato` decide el
@@ -185,7 +185,7 @@ tamaño** (`0x65608: cmp w8,#2` · `csel w23,w9,w8,eq` con `w9=0x90=144`,
 **Cuadre exacto**: 4+2+2+4+8+2+2+2+2+2+2+2+2+16+16+16+2+2+4 = **92**, y luego
 +4 (variante 96) ó +4+2+2+2+2+32+8 (variante 144) ⇒ **96 / 144 exactos**. ✔
 
-# # What is each block
+## Qué es cada bloque
 
 Los tres `byte[]` del marshalling (`createArchive` args 19..22 =
 claveArgon2id, keyCheck, salt, nonce2) se vuelcan en la cabecera **tres**:
@@ -205,7 +205,7 @@ pero el struct no dice cuál es cuál). ⇒ ⇒ el lector **prueba las 6
 permutaciones** y se queda con la que cuadra ⇒ **el orden se descubre solo**
 cuando llegue un `.dat` real (y así queda documentado).
 
-# # What remains native (not replicated)
+## Lo que sí queda nativo (no replicado)
 
 La derivación del **nonce/AAD por trozo** del AEAD es **nativa**
 (`SbaLibaegisCryptoNative_decryptAegis*ChunkedEntryFdRaw`): las etiquetas
@@ -230,7 +230,7 @@ descubrimiento del orden).
 
 ---
 
-# FOURTH PASS: correction of a foreign error ("variable" widths)
+# CUARTA PASADA: corrección de un error ajeno (anchos "variables")
 
 El módulo `rust-core/src/swift_sba1_header.rs` (agente RE, commit `26cc28a`)
 afirma:
@@ -242,7 +242,7 @@ afirma:
 ⇒ **Eso es incorrecto**, y su `Perfil { campo4, campo22, campo23 }` (anchos
 1/2/3) hace que su lector **desalinee la cabecera real**.
 
-# # The test
+## La prueba
 
 `0x6ab6c` escribe **4 bytes fijos**, big-endian, sin ninguna rama de ancho:
 
@@ -263,7 +263,7 @@ eligen entre 0..3), **nunca el ancho**.
 Lo mismo con el hermano `0x6aa00`, que escribe **2 bytes fijos**
 (`lsr #8` y luego el byte bajo) ⇒ **u16 BE**.
 
-# # The 27 “scriptures” do coincide
+## Los 27 «escrituras» sí coinciden
 
 Contando el timestamp como 8 bytes, la secuencia de escrituras del escritor es
 de **27** en la variante de 96 B ⇒ **la misma** que la de esta tercera pasada

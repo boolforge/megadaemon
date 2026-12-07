@@ -6,7 +6,7 @@ Cada línea trae **dirección, símbolo Go y fichero:línea ORIGINAL**: el binar
 **no está ofuscado** (Go conserva los nombres en el `pclntab`), así que esto no es
 una aproximación: es el índice que el programa lleva dentro.
 
-# #1. Architecture
+## 1. Arquitectura
 
 - **161682 funciones** en **1741 paquetes**, 5383 ficheros Go.
 - Antigravity es el producto **Google «Jetski»** (todo bajo `google3/`).
@@ -42,7 +42,7 @@ una aproximación: es el índice que el programa lleva dentro.
 | `google3/third_party/jetski/extension_server_pb/extension_server_go_proto` | 887 |
 | `google3/google/ai/generativelanguage/v1main_content_go_proto` | 859 |
 
-# ## Packages that matter for control
+### Los paquetes que importan para el control
 
 - `google3/third_party/jetski/language_server/language_server` — 907 funciones — **el Language Server** (el proceso que habla con la GUI)
 - `google3/third_party/jetski/gateway/gateway` — 81 funciones — **el gateway**: `admin_settings.go` (catálogo de modelos, rutas) y `auth_provider.go`

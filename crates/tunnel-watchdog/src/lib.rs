@@ -1,50 +1,50 @@
-// ! megadaemon-tunnel-watchdog - the NATIVE WATCHDOG of the public tunnel.
+//! megadaemon-tunnel-watchdog - the NATIVE WATCHDOG of the public tunnel.
 //!
-// ! WHY IT EXISTS
+//! WHY IT EXISTS
 //! -------------
-// ! MEASURED (2026-12-05, the phone of the boss): the tunnel of the phone was
-// ! dead for hours and NOBODY noticed.  The cloudflared process was still
-// ! alive, but its hostname was burnt: the channel kept publishing a URL that
-// ! did not answer, and the whole fleet went blind.  The shell watchdog
-// ! (deploy/tunnel-watchdog.sh, 528 lines) was the only thing that could have
-// ! seen it, and it was the thing that was not running.
+//! MEASURED (2026-12-05, the phone of the boss): the tunnel of the phone was
+//! dead for hours and NOBODY noticed.  The cloudflared process was still
+//! alive, but its hostname was burnt: the channel kept publishing a URL that
+//! did not answer, and the whole fleet went blind.  The shell watchdog
+//! (deploy/tunnel-watchdog.sh, 528 lines) was the only thing that could have
+//! seen it, and it was the thing that was not running.
 //!
-// ! WHAT IT DOES
+//! WHAT IT DOES
 //! -------------
-// ! One round of the watchdog:
+//! One round of the watchdog:
 //!
-// ! 1. It probes the health path of the tunnel with a plain HTTP GET.
-// ! 2. It classifies the answer into THREE states:
-// !    * Alive - the tunnel answered (HTTP 2xx/3xx).  Also 401/403: the
-// !      daemon answered, so the problem is the credential, not the tunnel
-// !      (killing the tunnel would only regenerate the URL and the key).
-// !    * Dead - the tunnel is conclusively broken: HTTP 502/503/504/530 or the
-// !      connection was refused.
-// !    * Inconclusive - we could not tell (timeout, network down, DNS
-// !      failure, TLS failure).  NOTHING is touched.  This is the golden rule
-// !      of the repo: an inconclusive check never changes anything.
-// ! 3. It counts the CONSECUTIVE failures.  After N of them (3 by default)
-// !    the tunnel is relaunched.
-// ! 4. When the tunnel is relaunched and a cloudflared is still alive, that
-// !    process is stopped BY PID (SIGTERM first, SIGKILL after the grace
-// !    period) and a new one is started.  NEVER pkill -f: that kills the
-// !    watchdog's own shell.
+//! 1. It probes the health path of the tunnel with a plain HTTP GET.
+//! 2. It classifies the answer into THREE states:
+//!    * Alive - the tunnel answered (HTTP 2xx/3xx).  Also 401/403: the
+//!      daemon answered, so the problem is the credential, not the tunnel
+//!      (killing the tunnel would only regenerate the URL and the key).
+//!    * Dead - the tunnel is conclusively broken: HTTP 502/503/504/530 or the
+//!      connection was refused.
+//!    * Inconclusive - we could not tell (timeout, network down, DNS
+//!      failure, TLS failure).  NOTHING is touched.  This is the golden rule
+//!      of the repo: an inconclusive check never changes anything.
+//! 3. It counts the CONSECUTIVE failures.  After N of them (3 by default)
+//!    the tunnel is relaunched.
+//! 4. When the tunnel is relaunched and a cloudflared is still alive, that
+//!    process is stopped BY PID (SIGTERM first, SIGKILL after the grace
+//!    period) and a new one is started.  NEVER pkill -f: that kills the
+//!    watchdog's own shell.
 //!
-// ! The state is read with the SAME paths the daemon uses (tunnel.url and
-// ! tunnel.log inside the state directory), so both agree on what the current
+//! The state is read with the SAME paths the daemon uses (tunnel.url and
+//! tunnel.log inside the state directory), so both agree on what the current
 //! public URL is.
 //!
-// ! EVERY DECISION IS JOURNALED
+//! EVERY DECISION IS JOURNALED
 //! ----------------------------
 //! One JSON line per decision in <state-dir>/watchdog-tunel.log, so the phone
-// ! can be audited without a human reading a free-text log.
+//! can be audited without a human reading a free-text log.
 //!
 //! EXIT CODES
 //! ----------
-// ! * 0 - the tunnel responded; nothing to do.
-// ! * 1 - the tunnel is dead (it was relaunched, or it is still counting
-// !   failures toward the threshold).
-// ! * 2 - the check was inconclusive: NOTHING was touched.
+//! * 0 - the tunnel answered; nothing to do.
+//! * 1 - the tunnel is dead (it was relaunched, or it is still counting
+//!   failures toward the threshold).
+//! * 2 - the check was inconclusive: NOTHING was touched.
 
 use serde::Serialize;
 use std::fs::{self, OpenOptions};
@@ -58,85 +58,85 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 // THE CONSTANTS OF THE REPO
 // ---------------------------------------------------------------------
 
-// / The state directory of the daemon on the phone (persistent).
+/// The state directory of the daemon on the phone (persistent).
 pub const DEFAULT_STATE_DIR: &str = "/data/adb/megadaemon/state";
-// / The cloudflared binary that the daemon installs in its own prefix.
+/// The cloudflared binary that the daemon installs in its own prefix.
 pub const DEFAULT_CLOUDFLARED_BIN: &str = "/data/adb/megadaemon/cloudflared";
-// / The local origin of the tunnel (the cockpit of the daemon).
+/// The local origin of the tunnel (the cockpit of the daemon).
 pub const DEFAULT_TUNNEL_TARGET: &str = "http://127.0.0.1:9090";
-// / How many consecutive failures relaunch the tunnel.
+/// How many consecutive failures relaunch the tunnel.
 pub const DEFAULT_FAILURES: u32 = 3;
-// / How long the probe waits for the tunnel (seconds).
+/// How long the probe waits for the tunnel (seconds).
 pub const DEFAULT_TIMEOUT_S: u64 = 25;
-// / The health path of the daemon (the same one the shell used).
+/// The health path of the daemon (the same one the shell used).
 pub const HEALTH_PATH: &str = "/health";
-// / The journal of the decisions (inside the state directory).
+/// The journal of the decisions (inside the state directory).
 pub const JOURNAL_NAME: &str = "watchdog-tunel.log";
-// / The file with the consecutive failure counter (inside the state directory).
+/// The file with the consecutive failure counter (inside the state directory).
 pub const COUNTER_NAME: &str = "watchdog-tunel.state";
-// / The file with the current public URL (inside the state directory).
+/// The file with the current public URL (inside the state directory).
 pub const TUNNEL_URL_NAME: &str = "tunnel.url";
-// / The log of the cloudflared (inside the state directory).
+/// The log of the cloudflared (inside the state directory).
 pub const TUNNEL_LOG_NAME: &str = "tunnel.log";
-// / SIGTERM: the polite stop.
+/// SIGTERM: the polite stop.
 pub const SIGTERM: i32 = 15;
-// / SIGKILL: the last resort.
+/// SIGKILL: the last resort.
 pub const SIGKILL: i32 = 9;
-// /How long SIGTERM is given before SIGKILL (seconds).
+/// How long SIGTERM is given before SIGKILL (seconds).
 pub const GRACE_S: u64 = 5;
-// / How long we wait for the new URL of the tunnel after the relaunch (seconds).
+/// How long we wait for the new URL of the tunnel after the relaunch (seconds).
 pub const WAIT_FOR_URL_S: u64 = 30;
-// / How many bytes of a cmdline are read (the same cap as the shell head -c).
+/// How many bytes of a cmdline are read (the same cap as the shell head -c).
 pub const MAX_CMDLINE: usize = 4096;
-// / The suffix of the host of a quick tunnel of Cloudflare.
+/// The suffix of the host of a quick tunnel of Cloudflare.
 pub const TUNNEL_HOST_SUFFIX: &str = ".trycloudflare.com";
 
 // ---------------------------------------------------------------------
 // THE STATE MACHINE
 // ---------------------------------------------------------------------
 
-// / The state of the public tunnel, as the watchdog sees it.
+/// The state of the public tunnel, as the watchdog sees it.
 ///
-// / Three states, and the third one is the important one: INCONCLUSIVE means
-// / nothing is touched.
+/// Three states, and the third one is the important one: INCONCLUSIVE means
+/// nothing is touched.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TunnelState {
-    // / The tunnel answered.
+    /// The tunnel answered.
     Alive {
-        // / The HTTP status code that came back.
+        /// The HTTP status code that came back.
         code: u16,
     },
-    // / The tunnel is conclusively broken.
+    /// The tunnel is conclusively broken.
     Dead {
-        // / The HTTP status code, when there was one.
+        /// The HTTP status code, when there was one.
         code: Option<u16>,
-        // / Why it is considered dead (for the journal).
+        /// Why it is considered dead (for the journal).
         detail: String,
     },
-    // / We couldn't tell.  NOTHING is touched.
+    /// We could not tell.  NOTHING is touched.
     Inconclusive {
-        // / Why the check was inconclusive.
+        /// Why the check was inconclusive.
         reason: String,
     },
 }
 
 impl TunnelState {
-    // / Is the tunnel alive?
+    /// Is the tunnel alive?
     pub fn is_alive(&self) -> bool {
         matches!(self, TunnelState::Alive { .. })
     }
 
-    // / Is the tunnel conclusively dead?
+    /// Is the tunnel conclusively dead?
     pub fn is_dead(&self) -> bool {
         matches!(self, TunnelState::Dead { .. })
     }
 
-    // / Is the check inconclusive?
+    /// Is the check inconclusive?
     pub fn is_inconclusive(&self) -> bool {
         matches!(self, TunnelState::Inconclusive { .. })
     }
 
-    // / The stable name of the state (for the journal).
+    /// The stable name of the state (for the journal).
     pub fn name(&self) -> &'static str {
         match self {
             TunnelState::Alive { .. } => "alive",
@@ -145,7 +145,7 @@ impl TunnelState {
         }
     }
 
-    // / The HTTP status code, when there was one.
+    /// The HTTP status code, when there was one.
     pub fn http_code(&self) -> Option<u16> {
         match self {
             TunnelState::Alive { code } => Some(*code),
@@ -155,13 +155,13 @@ impl TunnelState {
     }
 }
 
-// /Classifies an HTTP status code.
+/// Classifies an HTTP status code.
 ///
-// / MEASURED (2026-11-25): an HTTP code alone is NOT a reason to kill the
-// /tunnel.  Only the codes that mean "the edge could not reach the origin"
-// / are conclusive; 401/403 mean the daemon answered (the credential is the
-// /problem, not the tunnel), and any other code means the tunnel is alive
-// / and serving.
+/// MEASURED (2026-11-25): an HTTP code alone is NOT a reason to kill the
+/// tunnel.  Only the codes that mean "the edge could not reach the origin"
+/// are conclusive; 401/403 mean the daemon answered (the credential is the
+/// problem, not the tunnel), and any other code means the tunnel is alive
+/// and serving.
 pub fn classify_code(code: u16) -> TunnelState {
     match code {
         502 | 503 | 504 | 530 => TunnelState::Dead {
@@ -172,12 +172,12 @@ pub fn classify_code(code: u16) -> TunnelState {
     }
 }
 
-// / Classifies a transport error of the probe.
+/// Classifies a transport error of the probe.
 ///
-// /* Connection refused - the peer responded with a TCP RST: the tunnel is
+/// * Connection refused - the peer answered with a TCP RST: the tunnel is
 ///   there but nothing serves it => DEAD (conclusive).
 /// * Timeout, network down, DNS failure, TLS failure - we could not tell =>
-// / INCONCLUSIVE (nothing is touched).
+///   INCONCLUSIVE (nothing is touched).
 pub fn classify_error(error: &ureq::Error) -> TunnelState {
     match error {
         // The status code arrived as an error (only when the agent is built
@@ -230,10 +230,10 @@ pub fn classify_error(error: &ureq::Error) -> TunnelState {
     }
 }
 
-// / The URL of the health path of a tunnel.
+/// The URL of the health path of a tunnel.
 ///
-// / If the caller already pointed at a path, that path is kept (the caller
-// / knows what it wants to probe); otherwise the health path of the daemon is
+/// If the caller already pointed at a path, that path is kept (the caller
+/// knows what it wants to probe); otherwise the health path of the daemon is
 /// appended.
 pub fn health_url(url: &str) -> String {
     let base = url.trim().trim_end_matches('/');
@@ -250,22 +250,22 @@ pub fn health_url(url: &str) -> String {
 // THE PROBE
 // ---------------------------------------------------------------------
 
-// / The thing that answers "is the tunnel alive?"
+/// The thing that answers "is the tunnel alive?".
 ///
-// / It is a trait so the tests can decide the state without touching the
+/// It is a trait so the tests can decide the state without touching the
 /// network.
 pub trait Prober {
-    // /Probes the health path of the given URL.
+    /// Probes the health path of the given URL.
     fn probe(&self, url: &str) -> TunnelState;
 }
 
-// / The real probe: one HTTP GET with ureq.
+/// The real probe: one HTTP GET with ureq.
 pub struct HttpProber {
     timeout: Duration,
 }
 
 impl HttpProber {
-    // / A probe that waits at most the given timeout for the answer.
+    /// A probe that waits at most the given timeout for the answer.
     pub fn new(timeout: Duration) -> Self {
         HttpProber { timeout }
     }
@@ -292,49 +292,49 @@ impl Prober for HttpProber {
 // /proc: THE PROCESSES, WITHOUT ps AND WITHOUT pkill
 // ---------------------------------------------------------------------
 
-// / The identity of a process, read from /proc.
+/// The identity of a process, read from /proc.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProcessInfo {
-    // / The PID.
+    /// The PID.
     pub pid: i32,
-    // / The starttime of /proc/PID/stat: it tells a recycled PID from our own
+    /// The starttime of /proc/PID/stat: it tells a recycled PID from our own
     /// process.
     pub starttime: u64,
-    // / The state letter of /proc/PID/stat (R, S, Z, ...).
+    /// The state letter of /proc/PID/stat (R, S, Z, ...).
     pub state: char,
-    // / The argv of the process.
+    /// The argv of the process.
     pub argv: Vec<String>,
 }
 
 /// A reader of /proc.
 ///
-// / The root is a parameter (and not a constant) so the tests can simulate
-// / /proc with a temporary directory.
+/// The root is a parameter (and not a constant) so the tests can simulate
+/// /proc with a temporary directory.
 #[derive(Debug, Clone)]
 pub struct ProcFs {
     root: PathBuf,
 }
 
 impl ProcFs {
-    // / A reader of the /proc tree at the given root.
+    /// A reader of the /proc tree at the given root.
     pub fn new(root: impl Into<PathBuf>) -> Self {
         ProcFs { root: root.into() }
     }
 
-    // / The root of the tree that is being read.
+    /// The root of the tree that is being read.
     pub fn root(&self) -> &Path {
         &self.root
     }
 
-    // / Does the process exist?
+    /// Does the process exist?
     pub fn exists(&self, pid: i32) -> bool {
         self.root.join(pid.to_string()).is_dir()
     }
 
-    // / The argv of a process, with the read capped at MAX_CMDLINE.
+    /// The argv of a process, with the read capped at MAX_CMDLINE.
     ///
-    // / None when it cannot be read (SELinux, or the process is gone): that
-    // / does NOT mean the process is dead.
+    /// None when it cannot be read (SELinux, or the process is gone): that
+    /// does NOT mean the process is dead.
     pub fn read_cmdline(&self, pid: i32) -> Option<Vec<String>> {
         let bytes = leer_acotado(&self.root.join(pid.to_string()).join("cmdline"), MAX_CMDLINE)?;
         Some(
@@ -346,11 +346,11 @@ impl ProcFs {
         )
     }
 
-    // / The starttime and the state letter of /proc/PID/stat.
+    /// The starttime and the state letter of /proc/PID/stat.
     ///
-    // / MEASURED (2026-11-30): the comm of a process can carry parentheses
-    // / inside, so everything up to the LAST ") " is dropped (exactly what the
-    // /shell did).
+    /// MEASURED (2026-11-30): the comm of a process can carry parentheses
+    /// inside, so everything up to the LAST ") " is dropped (exactly what the
+    /// shell did).
     pub fn read_stat(&self, pid: i32) -> Option<(u64, char)> {
         let texto = fs::read_to_string(self.root.join(pid.to_string()).join("stat")).ok()?;
         let (_, resto) = texto.rsplit_once(") ")?;
@@ -365,7 +365,7 @@ impl ProcFs {
         Some((starttime, estado))
     }
 
-    // / The identity of a process (its argv plus its stat).
+    /// The identity of a process (its argv plus its stat).
     pub fn info(&self, pid: i32) -> Option<ProcessInfo> {
         let argv = self.read_cmdline(pid)?;
         let (starttime, state) = self.read_stat(pid).unwrap_or((0, '?'));
@@ -377,7 +377,7 @@ impl ProcFs {
         })
     }
 
-    // / Every PID of the tree.
+    /// Every PID of the tree.
     pub fn pids(&self) -> Vec<i32> {
         let Ok(entradas) = fs::read_dir(&self.root) else {
             return Vec::new();
@@ -396,11 +396,11 @@ impl ProcFs {
         pids
     }
 
-    // / The cloudflared processes of the QUICK TUNNEL that are alive.
+    /// The cloudflared processes of the QUICK TUNNEL that are alive.
     ///
-    // / The processes whose cmdline cannot be read are skipped: not being
-    // / able to read them does not mean they are not there, and the watchdog
-    // / only stops what it can identify.
+    /// The processes whose cmdline cannot be read are skipped: not being
+    /// able to read them does not mean they are not there, and the watchdog
+    /// only stops what it can identify.
     pub fn cloudflared(&self) -> Vec<ProcessInfo> {
         let mut salida = Vec::new();
         for pid in self.pids() {
@@ -420,16 +420,16 @@ impl ProcFs {
     }
 }
 
-// / Is this argv the quick tunnel of Cloudflare?
+/// Is this argv the quick tunnel of Cloudflare?
 ///
-// / MEASURED (2026-11-28): the shell discarded the processes whose cmdline
-// / started with "sh -c " (the wrappers): the same is done here, element by
-// / element, so a shell that merely MENTIONS cloudflared is never touched.
+/// MEASURED (2026-11-28): the shell discarded the processes whose cmdline
+/// started with "sh -c " (the wrappers): the same is done here, element by
+/// element, so a shell that merely MENTIONS cloudflared is never touched.
 pub fn is_cloudflared_tunnel(argv: &[String]) -> bool {
     if argv.len() < 2 {
         return false;
     }
-    // The wrapper: sh -c "cloudflared tunnel...".
+    // The wrapper: sh -c "cloudflared tunnel ...".
     if argv[0].ends_with("sh") && argv[1] == "-c" {
         return false;
     }
@@ -444,33 +444,33 @@ pub fn is_cloudflared_tunnel(argv: &[String]) -> bool {
 // THE SYSTEM (the only thing that touches the phone)
 // ---------------------------------------------------------------------
 
-// / The actions on the phone that the watchdog needs.
+/// The actions on the phone that the watchdog needs.
 ///
-// / It is a trait so the tests can watch (and forbid) every action without
-// / touching a real process.
+/// It is a trait so the tests can watch (and forbid) every action without
+/// touching a real process.
 pub trait System {
-    // / The cloudflared processes that are alive right now.
+    /// The cloudflared processes that are alive right now.
     fn cloudflared_processes(&self) -> Vec<ProcessInfo>;
-    // / The argv of a PID, re-read right before killing it.
+    /// The argv of a PID, re-read right before killing it.
     fn argv(&self, pid: i32) -> Option<Vec<String>>;
-    // / Is the process still doing something (not a zombie)?
+    /// Is the process still doing something (not a zombie)?
     fn is_alive(&self, pid: i32) -> bool;
-    // / The starttime of a PID (it tells a recycled PID from our own process).
+    /// The starttime of a PID (it tells a recycled PID from our own process).
     fn process_starttime(&self, pid: i32) -> Option<u64>;
-    // / The state letter of a PID (None when the process does not exist).
+    /// The state letter of a PID (None when the process does not exist).
     fn process_state(&self, pid: i32) -> Option<char>;
-    // / Send a signal to a PID.  True when the signal was delivered.
+    /// Send a signal to a PID.  True when the signal was delivered.
     fn signal(&self, pid: i32, sig: i32) -> bool;
-    // / Start a new cloudflared and return its PID.
+    /// Start a new cloudflared and return its PID.
     fn spawn_tunnel(&self, bin: &Path, target: &str, log: &Path) -> Result<i32, String>;
-    // / The short fingerprint (first 16 hex chars of the SHA-256) of a binary.
+    /// The short fingerprint (first 16 hex chars of the SHA-256) of a binary.
     fn fingerprint(&self, bin: &Path) -> Option<String>;
 }
 
-// / A system can also be used by reference.
+/// A system can also be used by reference.
 ///
-// / It lets a caller (or a test) keep its handle while the watchdog works
-// / with it.
+/// It lets a caller (or a test) keep its handle while the watchdog works
+/// with it.
 impl<T: System + ?Sized> System for &T {
     fn process_starttime(&self, pid: i32) -> Option<u64> {
         (**self).process_starttime(pid)
@@ -505,8 +505,8 @@ impl<T: System + ?Sized> System for &T {
     }
 }
 
-// / A system can also be shared with an Arc (so the caller keeps its handle
-// / while the watchdog works with it).
+/// A system can also be shared with an Arc (so the caller keeps its handle
+/// while the watchdog works with it).
 impl<T: System + ?Sized> System for Arc<T> {
     fn process_starttime(&self, pid: i32) -> Option<u64> {
         (**self).process_starttime(pid)
@@ -541,21 +541,21 @@ impl<T: System + ?Sized> System for Arc<T> {
     }
 }
 
-// / The real system: /proc, signals and processes.
+/// The real system: /proc, signals and processes.
 #[derive(Debug, Clone)]
 pub struct RealSystem {
     procfs: ProcFs,
 }
 
 impl RealSystem {
-    // / A system that reads /proc at the given root.
+    /// A system that reads /proc at the given root.
     pub fn new(proc_root: impl Into<PathBuf>) -> Self {
         RealSystem {
             procfs: ProcFs::new(proc_root),
         }
     }
 
-    // / The reader of /proc behind this system.
+    /// The reader of /proc behind this system.
     pub fn procfs(&self) -> &ProcFs {
         &self.procfs
     }
@@ -634,10 +634,10 @@ fn send_signal(pid: i32, sig: i32) -> bool {
     unsafe { libc::kill(pid, sig) == 0 }
 }
 
-// / Puts the child in its own session, so it survives the watchdog.
+/// Puts the child in its own session, so it survives the watchdog.
 ///
-// / SAFETY: pre_exec runs in the child between fork and exec.  The closure
-// / only calls setsid, which is async-signal-safe.
+/// SAFETY: pre_exec runs in the child between fork and exec.  The closure
+/// only calls setsid, which is async-signal-safe.
 fn desensillar(cmd: &mut Command) {
     use std::os::unix::process::CommandExt;
     // SAFETY: see the documentation of the function.
@@ -650,7 +650,7 @@ fn desensillar(cmd: &mut Command) {
     }
 }
 
-// / The first 16 characters of the SHA-256 of a file.
+/// The first 16 characters of the SHA-256 of a file.
 pub fn sha16(ruta: &Path) -> Option<String> {
     use sha2::{Digest, Sha256};
     let bytes = fs::read(ruta).ok()?;
@@ -664,39 +664,39 @@ pub fn sha16(ruta: &Path) -> Option<String> {
 // THE CONFIGURATION
 // ---------------------------------------------------------------------
 
-// / Everything the watchdog needs to know.
+/// Everything the watchdog needs to know.
 #[derive(Debug, Clone)]
 pub struct Config {
-    // / The URL to test.  When it is None, the URL is read from
+    /// The URL to probe.  When it is None, the URL is read from
     /// <state-dir>/tunnel.url.
     pub url: Option<String>,
-    // / The state directory of the daemon (persistent).
+    /// The state directory of the daemon (persistent).
     pub state_dir: PathBuf,
-    // / How many consecutive failures relaunch the tunnel.
+    /// How many consecutive failures relaunch the tunnel.
     pub failures: u32,
-    // / How long the probe waits for the answer.
+    /// How long the probe waits for the answer.
     pub timeout: Duration,
-    // / Print the decision as JSON on stdout.
+    /// Print the decision as JSON on stdout.
     pub json: bool,
-    // / Decide, but touch nothing (no kill, no spawn, no file).
+    /// Decide, but touch nothing (no kill, no spawn, no file).
     pub dry_run: bool,
-    // / The cloudflared binary.
+    /// The cloudflared binary.
     pub cloudflared_bin: PathBuf,
-    // / The local origin of the tunnel.
+    /// The local origin of the tunnel.
     pub tunnel_target: String,
-    // / How long we wait for the new URL after the relaunch (seconds).
+    /// How long we wait for the new URL after the relaunch (seconds).
     pub url_wait_s: u64,
-    // /How long SIGTERM is given before SIGKILL (seconds).
+    /// How long SIGTERM is given before SIGKILL (seconds).
     pub grace_s: u64,
-    // / The root of the /proc tree (a parameter so the tests can fake it).
+    /// The root of the /proc tree (a parameter so the tests can fake it).
     pub proc_root: PathBuf,
-    // / The latch of the tunnel (the SAME file the supervisor and the shell
-    // /use: ".lock-cloudflared").
+    /// The latch of the tunnel (the SAME file the supervisor and the shell
+    /// use: ".lock-cloudflared").
     ///
-    // / When it is set, the watchdog takes it before it stops or starts the
-    // / cloudflared: two actors that relaunch the tunnel at the same time
-    // / would leave TWO cloudflareds fighting for the origin (and the fleet
-    // / would go blind again).
+    /// When it is set, the watchdog takes it before it stops or starts the
+    /// cloudflared: two actors that relaunch the tunnel at the same time
+    /// would leave TWO cloudflareds fighting for the origin (and the fleet
+    /// would go blind again).
     pub lock_path: Option<PathBuf>,
 }
 
@@ -720,22 +720,22 @@ impl Default for Config {
 }
 
 impl Config {
-    // /The file with the current public URL.
+    /// The file with the current public URL.
     pub fn tunnel_url_path(&self) -> PathBuf {
         self.state_dir.join(TUNNEL_URL_NAME)
     }
 
-    // / The log of the cloudflared (where it prints its URL).
+    /// The log of the cloudflared (where it prints its URL).
     pub fn tunnel_log_path(&self) -> PathBuf {
         self.state_dir.join(TUNNEL_LOG_NAME)
     }
 
-    // / The journal of the decisions.
+    /// The journal of the decisions.
     pub fn journal_path(&self) -> PathBuf {
         self.state_dir.join(JOURNAL_NAME)
     }
 
-    // / The file with the consecutive failure counter.
+    /// The file with the consecutive failure counter.
     pub fn counter_path(&self) -> PathBuf {
         self.state_dir.join(COUNTER_NAME)
     }
@@ -745,21 +745,21 @@ impl Config {
 // THE DECISION
 // ---------------------------------------------------------------------
 
-// / What the watchdog decided to do.
+/// What the watchdog decided to do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
-    // / The tunnel answered: nothing to do.
+    /// The tunnel answered: nothing to do.
     None,
-    // / The tunnel is dead but the threshold has not been reached yet.
+    /// The tunnel is dead but the threshold has not been reached yet.
     Counted,
-    // / The tunnel was relaunched.
+    /// The tunnel was relaunched.
     Relaunched,
-    // / The check was inconclusive: nothing was touched.
+    /// The check was inconclusive: nothing was touched.
     Inconclusive,
 }
 
 impl Action {
-    // / The stable name of the action (for the journal).
+    /// The stable name of the action (for the journal).
     pub fn name(&self) -> &'static str {
         match self {
             Action::None => "none",
@@ -769,7 +769,7 @@ impl Action {
         }
     }
 
-    // /The exit code of this action.
+    /// The exit code of this action.
     pub fn exit_code(&self) -> i32 {
         match self {
             Action::None => 0,
@@ -779,44 +779,44 @@ impl Action {
     }
 }
 
-// / The full record of one round of the watchdog.
+/// The full record of one round of the watchdog.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Decision {
-    // / alive, dead or inconclusive.
+    /// alive, dead or inconclusive.
     pub state: String,
-    // / The URL that was probed.
+    /// The URL that was probed.
     pub url: Option<String>,
-    // / The HTTP status code, when there was one.
+    /// The HTTP status code, when there was one.
     pub http_code: Option<u16>,
-    // / The consecutive failures seen so far.
+    /// The consecutive failures seen so far.
     pub consecutive_failures: u32,
-    // / How many consecutive failures relaunch the tunnel.
+    /// How many consecutive failures relaunch the tunnel.
     pub threshold: u32,
     /// none, count, relaunch or inconclusive.
     pub action: String,
-    // / The cloudflared processes that were found.
+    /// The cloudflared processes that were found.
     pub cloudflared_pids: Vec<i32>,
-    // / The processes that were stopped (by PID).
+    /// The processes that were stopped (by PID).
     pub stopped_pids: Vec<i32>,
-    // / The PID of the new cloudflared.
+    /// The PID of the new cloudflared.
     pub new_pid: Option<i32>,
-    // / The new public URL, when it was found in the log of the tunnel.
+    /// The new public URL, when it was found in the log of the tunnel.
     pub new_url: Option<String>,
-    // / The fingerprint of the binary that was started.
+    /// The fingerprint of the binary that was started.
     pub binary_sha16: Option<String>,
-    // / Was this a dry run?
+    /// Was this a dry run?
     pub dry_run: bool,
-    // / The human explanation of the decision.
+    /// The human explanation of the decision.
     pub detail: String,
 }
 
 impl Decision {
-    // / The exit code of this decision.
+    /// The exit code of this decision.
     ///
-    // /* 0 - the tunnel responded.
-    // /* 1 - the tunnel is dead (it was relaunched, or it is still counting
-    // / failures toward the threshold).
-    // /* 2 - the check was inconclusive: nothing was touched.
+    /// * 0 - the tunnel answered.
+    /// * 1 - the tunnel is dead (it was relaunched, or it is still counting
+    ///   failures toward the threshold).
+    /// * 2 - the check was inconclusive: nothing was touched.
     pub fn exit_code(&self) -> i32 {
         match self.action.as_str() {
             "none" => 0,
@@ -826,20 +826,20 @@ impl Decision {
     }
 }
 
-// / One line of the journal.
+/// One line of the journal.
 #[derive(Debug, Clone, Serialize)]
 pub struct JournalEntry {
-    // / The moment of the decision (UTC, ISO 8601).
+    /// The moment of the decision (UTC, ISO 8601).
     pub ts: String,
-    // / The kind of event (always watchdog-tunnel).
+    /// The kind of event (always watchdog-tunel).
     pub event: &'static str,
-    // / The decision.
+    /// The decision.
     #[serde(flatten)]
     pub decision: Decision,
 }
 
 impl JournalEntry {
-    // / The journal line of a decision (one line of JSON, not newline inside).
+    /// The journal line of a decision (one line of JSON, no newline inside).
     pub fn line(decision: Decision) -> String {
         let entrada = JournalEntry {
             ts: now_iso8601(),
@@ -856,16 +856,16 @@ impl JournalEntry {
 // THE WATCHDOG
 // ---------------------------------------------------------------------
 
-// / The watchdog: one probe, one decision.
+/// The watchdog: one probe, one decision.
 pub struct Watchdog {
-    // / The configuration of this round.
+    /// The configuration of this round.
     pub config: Config,
     prober: Box<dyn Prober>,
     system: Box<dyn System>,
 }
 
 impl Watchdog {
-    // / A watchdog with its prober and its system.
+    /// A watchdog with its prober and its system.
     pub fn new(config: Config, prober: Box<dyn Prober>, system: Box<dyn System>) -> Self {
         Watchdog {
             config,
@@ -874,7 +874,7 @@ impl Watchdog {
         }
     }
 
-    // / One round: probe, count, and relaunch if the tunnel is really dead.
+    /// One round: probe, count, and relaunch if the tunnel is really dead.
     pub fn run_once(&self) -> Decision {
         let url = self.resolve_url();
         let Some(url) = url else {
@@ -943,7 +943,7 @@ impl Watchdog {
         }
     }
 
-    // / The URL to probe: the one given on the command line, or the one the
+    /// The URL to probe: the one given on the command line, or the one the
     /// daemon published in <state-dir>/tunnel.url.
     fn resolve_url(&self) -> Option<String> {
         if let Some(url) = self.config.url.as_ref() {
@@ -961,7 +961,7 @@ impl Watchdog {
         }
     }
 
-    // / The empty decision of this round (filled by the caller).
+    /// The empty decision of this round (filled by the caller).
     fn base_decision(&self, state: TunnelState, url: Option<String>, action: Action) -> Decision {
         Decision {
             state: state.name().to_string(),
@@ -980,11 +980,11 @@ impl Watchdog {
         }
     }
 
-    // / Stops the cloudflared that is alive (by PID) and starts a new one.
+    /// Stops the cloudflared that is alive (by PID) and starts a new one.
     ///
-    // / It takes the latch of the tunnel first: the supervisor and the shell
-    // / use the SAME file, and two actors relaunching at the same time would
-    // / leave two cloudflareds fighting for the origin (the fleet goes blind).
+    /// It takes the latch of the tunnel first: the supervisor and the shell
+    /// use the SAME file, and two actors relaunching at the same time would
+    /// leave two cloudflareds fighting for the origin (the fleet goes blind).
     fn relaunch(&self, decision: &mut Decision) {
         if let Some(ruta) = self.config.lock_path.as_ref() {
             match lock_toma(ruta, self.system.as_ref()) {
@@ -1008,7 +1008,7 @@ impl Watchdog {
         }
     }
 
-    // / Stops the burnt cloudflared and starts a new one (the latch is taken).
+    /// Stops the burnt cloudflared and starts a new one (the latch is taken).
     fn relanzar_sin_cerrojo(&self, decision: &mut Decision) {
         let vivos = self.system.cloudflared_processes();
         decision.cloudflared_pids = vivos.iter().map(|p| p.pid).collect();
@@ -1057,11 +1057,11 @@ impl Watchdog {
         self.write_counter(0);
     }
 
-    // / Stops the cloudflared processes that are alive.
+    /// Stops the cloudflared processes that are alive.
     ///
-    // / SIGTERM first (the polite stop) and SIGKILL after the grace period.
-    // / The argv is re-read right before the kill: if the PID was recycled,
-    // / the process is not touched.
+    /// SIGTERM first (the polite stop) and SIGKILL after the grace period.
+    /// The argv is re-read right before the kill: if the PID was recycled,
+    /// the process is not touched.
     fn stop_tunnel(&self) -> Vec<i32> {
         let mut parados = Vec::new();
         for proceso in self.system.cloudflared_processes() {
@@ -1089,7 +1089,7 @@ impl Watchdog {
         parados
     }
 
-    // / Waits until the process is gone (or the time runs out).
+    /// Waits until the process is gone (or the time runs out).
     fn wait_gone(&self, pid: i32, seconds: u64) -> bool {
         let deadline = std::time::Instant::now() + Duration::from_secs(seconds);
         loop {
@@ -1103,7 +1103,7 @@ impl Watchdog {
         }
     }
 
-    // / Waits for the new URL of the tunnel to appear in its log.
+    /// Waits for the new URL of the tunnel to appear in its log.
     fn wait_for_new_url(&self, old: Option<&str>) -> Option<String> {
         if self.config.url_wait_s == 0 {
             return None;
@@ -1124,7 +1124,7 @@ impl Watchdog {
         }
     }
 
-    // / The consecutive failures that were seen so far.
+    /// The consecutive failures that were seen so far.
     fn read_counter(&self) -> u32 {
         let Ok(texto) = fs::read_to_string(self.config.counter_path()) else {
             return 0;
@@ -1138,7 +1138,7 @@ impl Watchdog {
             .unwrap_or(0) as u32
     }
 
-    // / Writes the consecutive failure counter.
+    /// Writes the consecutive failure counter.
     fn write_counter(&self, fallos: u32) {
         let texto = format!(
             "{{\"consecutive_failures\":{fallos},\"updated\":\"{}\"}}\n",
@@ -1147,7 +1147,7 @@ impl Watchdog {
         let _ = write_atomic(&self.config.counter_path(), texto.as_bytes(), 0o644);
     }
 
-    // / Journals the decision (one JSON line) and returns it.
+    /// Journals the decision (one JSON line) and returns it.
     fn finish(&self, decision: Decision) -> Decision {
         if self.config.dry_run {
             // A dry run touches nothing at all: not even the journal.
@@ -1163,24 +1163,24 @@ impl Watchdog {
 // THE LATCH OF THE TUNNEL
 // ---------------------------------------------------------------------
 
-// / The result of trying to take the latch of the tunnel.
+/// The result of trying to take the latch of the tunnel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Toma {
     /// Taken by us.
     Tomado,
-    // / Another live actor has it.
+    /// Another live actor has it.
     Ocupado,
     /// It cannot be known who has it => nothing is touched.
     Desconocido,
 }
 
-// / Takes the latch of the tunnel.
+/// Takes the latch of the tunnel.
 ///
-// / It is the same file and the same format that the supervisor and the
+/// It is the same file and the same format that the supervisor and the
 /// shell use ("<pid> <starttime>"): the creation is atomic, so two actors
-// / cannot take the same place.  A latch whose owner is dead can be taken; to
-// / latch that cannot be interpreted is NEVER stolen (the golden rule of the
-// /repo: an inconclusive check never changes anything).
+/// cannot take the same place.  A latch whose owner is dead can be taken; a
+/// latch that cannot be interpreted is NEVER stolen (the golden rule of the
+/// repo: an inconclusive check never changes anything).
 pub fn lock_toma(ruta: &Path, system: &dyn System) -> Toma {
     if let Ok(texto) = fs::read_to_string(ruta) {
         let mut partes = texto.split_whitespace();
@@ -1249,7 +1249,7 @@ pub fn lock_toma(ruta: &Path, system: &dyn System) -> Toma {
     }
 }
 
-// / Releases the latch (only if it is ours).
+/// Releases the latch (only if it is ours).
 pub fn lock_suelta(ruta: &Path) -> bool {
     let Ok(texto) = fs::read_to_string(ruta) else {
         return false;
@@ -1263,10 +1263,10 @@ pub fn lock_suelta(ruta: &Path) -> bool {
     }
 }
 
-// / One round of the watchdog with the real probe and the real system.
+/// One round of the watchdog with the real probe and the real system.
 ///
-// / It is the entry point of the guardian of the daemon (the keeper): the
-// / caller only has to say WHERE the state is and HOW strict it is.
+/// It is the entry point of the guardian of the daemon (the keeper): the
+/// caller only has to say WHERE the state is and HOW strict it is.
 pub fn run_once_real(config: Config) -> Decision {
     let timeout = config.timeout;
     let prober = HttpProber::new(timeout);
@@ -1278,7 +1278,7 @@ pub fn run_once_real(config: Config) -> Decision {
 // THE HELPERS
 // ---------------------------------------------------------------------
 
-// / Reads at most the given number of bytes of a file (the cap of head -c).
+/// Reads at most the given number of bytes of a file (the cap of head -c).
 fn leer_acotado(ruta: &Path, tope: usize) -> Option<Vec<u8>> {
     let mut f = fs::File::open(ruta).ok()?;
     let mut buf: Vec<u8> = Vec::new();
@@ -1304,7 +1304,7 @@ fn leer_acotado(ruta: &Path, tope: usize) -> Option<Vec<u8>> {
     Some(buf)
 }
 
-// / Writes a file atomically (to a temporary, then a rename).
+/// Writes a file atomically (to a temporary, then a rename).
 pub fn write_atomic(ruta: &Path, datos: &[u8], modo: u32) -> Result<(), String> {
     use std::os::unix::fs::OpenOptionsExt;
     if let Some(parent) = ruta.parent() {
@@ -1331,7 +1331,7 @@ pub fn write_atomic(ruta: &Path, datos: &[u8], modo: u32) -> Result<(), String> 
     })
 }
 
-// / Appends a line to a file (creating it if needed).
+/// Appends a line to a file (creating it if needed).
 fn append_line(ruta: &Path, linea: &str) -> Result<(), String> {
     if let Some(parent) = ruta.parent() {
         if !parent.as_os_str().is_empty() {
@@ -1348,12 +1348,12 @@ fn append_line(ruta: &Path, linea: &str) -> Result<(), String> {
         .map_err(|e| format!("write {}: {e}", ruta.display()))
 }
 
-// / Extracts the quick-tunnel URL from the text of the log of the tunnel.
+/// Extracts the quick-tunnel URL from the text of the log of the tunnel.
 ///
-// / MEASURED (2026-11-23): the log also contains the URL of the API of
+/// MEASURED (2026-11-23): the log also contains the URL of the API of
 /// Cloudflare (https://api.trycloudflare.com) => it has to be excluded, or
-// / the watchdog publishes a URL that is not the tunnel.  The LAST match wins
-// / (the newest tunnel is the last one that was started).
+/// the watchdog publishes a URL that is not the tunnel.  The LAST match wins
+/// (the newest tunnel is the last one that was started).
 pub fn extract_tunnel_url(texto: &str) -> Option<String> {
     let mut hallada: Option<String> = None;
     let mut resto = texto;
@@ -1374,7 +1374,7 @@ pub fn extract_tunnel_url(texto: &str) -> Option<String> {
     hallada
 }
 
-// / The current time in UTC, as ISO 8601 (2026-12-06T22:41:16Z).
+/// The current time in UTC, as ISO 8601 (2026-12-06T22:41:16Z).
 pub fn now_iso8601() -> String {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -1396,7 +1396,7 @@ pub fn iso8601_from_unix(secs: u64) -> String {
     )
 }
 
-// / The civil date of a day counted from the epoch (Howard Hinnant's
+/// The civil date of a day counted from the epoch (Howard Hinnant's
 /// algorithm: no dependencies, no leap-year bugs).
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
@@ -1415,12 +1415,12 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
 // TESTS
 // ---------------------------------------------------------------------
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::sync::{Arc, Mutex};
 
-    // / A temporary directory for one test.
+    /// A temporary directory for one test.
     fn temporal(nombre: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
             "md-watchdog-{}-{}-{}",
@@ -1435,7 +1435,7 @@ mod tests {
         dir
     }
 
-    // / A prober that always answers the same thing (no network in the tests).
+    /// A prober that always answers the same thing (no network in the tests).
     struct FakeProber {
         state: TunnelState,
     }
@@ -1452,7 +1452,7 @@ mod tests {
         }
     }
 
-    // / A system that records every action instead of touching the phone.
+    /// A system that records every action instead of touching the phone.
     struct FakeSystem {
         procesos: Mutex<Vec<ProcessInfo>>,
         senales: Mutex<Vec<(i32, i32)>>,
@@ -1470,7 +1470,7 @@ mod tests {
             }
         }
 
-        // / A system whose process ignores SIGTERM (the hard stop is needed).
+        /// A system whose process ignores SIGTERM (the hard stop is needed).
         fn obstinado(procesos: Vec<ProcessInfo>) -> Self {
             FakeSystem {
                 procesos: Mutex::new(procesos),
@@ -1554,7 +1554,7 @@ mod tests {
         }
     }
 
-    // / A cloudflared process, as /proc would show it.
+    /// A cloudflared process, as /proc would show it.
     fn cloudflared(pid: i32) -> ProcessInfo {
         ProcessInfo {
             pid,
@@ -1570,7 +1570,7 @@ mod tests {
         }
     }
 
-    // / The configuration of a test: a temporary state directory and no wait.
+    /// The configuration of a test: a temporary state directory and no wait.
     fn config_en(dir: &Path) -> Config {
         Config {
             state_dir: dir.to_path_buf(),
@@ -1585,7 +1585,7 @@ mod tests {
         }
     }
 
-    // / The state of a tunnel that does not answer.
+    /// The state of a tunnel that does not answer.
     fn muerto() -> TunnelState {
         TunnelState::Dead {
             code: Some(502),
@@ -1593,8 +1593,8 @@ mod tests {
         }
     }
 
-    // / The code of the crate without its comments and without its tests (the
-    // /guards look at it).
+    /// The code of the crate without its comments and without its tests (the
+    /// guards look at it).
     fn solo_codigo(fuente: &str) -> String {
         fuente
             .split("#[cfg(test)]")
@@ -1610,7 +1610,7 @@ mod tests {
     // THE STATE MACHINE
     // ---------------------------------------------------------------
 
-    # [test]
+    #[test]
     fn the_tunnel_is_alive_when_it_answers_200() {
         let estado = classify_code(200);
         assert!(estado.is_alive());
@@ -1618,7 +1618,7 @@ mod tests {
         assert_eq!(estado.name(), "alive");
     }
 
-    # [test]
+    #[test]
     fn the_tunnel_is_dead_on_502_and_503() {
         for code in [502u16, 503, 504, 530] {
             let estado = classify_code(code);
@@ -1628,7 +1628,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn a_401_means_the_daemon_answered() {
         // MEASURED (2026-11-25): the daemon answers 401 without the key.
         // The tunnel is ALIVE: only the credential is wrong.
@@ -1636,7 +1636,7 @@ mod tests {
         assert!(classify_code(403).is_alive());
     }
 
-    # [test]
+    #[test]
     fn a_refused_connection_is_dead_and_a_timeout_is_inconclusive() {
         let refused =
             ureq::Error::Io(std::io::Error::from(std::io::ErrorKind::ConnectionRefused));
@@ -1659,7 +1659,7 @@ mod tests {
         assert!(classify_error(&caida).is_inconclusive());
     }
 
-    # [test]
+    #[test]
     fn the_health_path_is_appended() {
         assert_eq!(
             health_url("https://abc.trycloudflare.com"),
@@ -1684,7 +1684,7 @@ mod tests {
     // THE COUNTER OF CONSECUTIVE FAILURES
     // ---------------------------------------------------------------
 
-    # [test]
+    #[test]
     fn the_consecutive_failures_are_counted_and_the_threshold_relaunches() {
         let dir = temporal("contador");
         fs::write(dir.join("cloudflared"), b"binario falso").unwrap();
@@ -1711,7 +1711,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn a_live_tunnel_resets_the_counter() {
         let dir = temporal("reset");
         fs::write(dir.join("cloudflared"), b"binario falso").unwrap();
@@ -1745,7 +1745,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn the_counter_survives_between_rounds() {
         let dir = temporal("persistente");
         fs::write(dir.join("cloudflared"), b"binario falso").unwrap();
@@ -1776,7 +1776,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn an_inconclusive_check_touches_nothing() {
         let dir = temporal("inconcluso");
         fs::write(dir.join("cloudflared"), b"binario falso").unwrap();
@@ -1806,7 +1806,7 @@ mod tests {
     // THE URL OF THE TUNNEL
     // ---------------------------------------------------------------
 
-    # [test]
+    #[test]
     fn the_url_is_extracted_from_the_log_of_the_tunnel() {
         let texto = "2026-11-23T10:00:00Z INF https://api.trycloudflare.com/dns-query\n\
                      2026-11-23T10:00:01Z INF |  https://abc-def-123.trycloudflare.com  |\n\
@@ -1823,7 +1823,7 @@ mod tests {
         assert_eq!(extract_tunnel_url(""), None);
     }
 
-    # [test]
+    #[test]
     fn the_url_of_the_state_directory_is_used_when_there_is_no_argument() {
         let dir = temporal("urlestado");
         fs::write(
@@ -1846,7 +1846,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn without_a_url_nothing_is_touched() {
         let dir = temporal("nourl");
         let system = Arc::new(FakeSystem::new(vec![cloudflared(1234)]));
@@ -1869,7 +1869,7 @@ mod tests {
     // THE PROCESSES, READ FROM /proc
     // ---------------------------------------------------------------
 
-    // / Writes a fake /proc entry (a cmdline and a stat).
+    /// Writes a fake /proc entry (a cmdline and a stat).
     fn escribir_proc(proc: &Path, pid: i32, cmdline: &[u8], stat: &str) {
         let dir = proc.join(pid.to_string());
         fs::create_dir_all(&dir).unwrap();
@@ -1877,7 +1877,7 @@ mod tests {
         fs::write(dir.join("stat"), stat).unwrap();
     }
 
-    # [test]
+    #[test]
     fn the_live_cloudflared_is_detected_in_proc() {
         let dir = temporal("proc");
         let proc = dir.join("proc");
@@ -1900,7 +1900,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn a_zombie_is_not_a_live_tunnel() {
         let dir = temporal("zombi");
         let proc = dir.join("proc");
@@ -1919,7 +1919,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn a_shell_that_mentions_cloudflared_is_not_the_tunnel() {
         // MEASURED (2026-11-28): the wrappers (sh -c ...) were the source of
         // the false positives: the watchdog killed its own shell.
@@ -1941,7 +1941,7 @@ mod tests {
         assert!(!is_cloudflared_tunnel(&otro));
     }
 
-    # [test]
+    #[test]
     fn the_stat_is_parsed_like_the_kernel_writes_it() {
         // The real /proc of this machine: the parser must agree with it.
         let mio = std::process::id() as i32;
@@ -1956,7 +1956,7 @@ mod tests {
     // THE RELAUNCH
     // ---------------------------------------------------------------
 
-    # [test]
+    #[test]
     fn a_live_cloudflared_is_stopped_by_pid_before_the_relaunch() {
         let dir = temporal("stop");
         fs::write(dir.join("cloudflared"), b"binario falso").unwrap();
@@ -1983,7 +1983,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn a_cloudflared_that_ignores_sigterm_gets_the_hard_stop() {
         let dir = temporal("obstinado");
         fs::write(dir.join("cloudflared"), b"binario falso").unwrap();
@@ -2007,7 +2007,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn the_new_url_is_taken_from_the_log_and_published() {
         let dir = temporal("nuevaurl");
         fs::write(dir.join("cloudflared"), b"binario falso").unwrap();
@@ -2065,7 +2065,7 @@ mod tests {
     // THE JOURNAL
     // ---------------------------------------------------------------
 
-    # [test]
+    #[test]
     fn the_journal_is_one_json_line_per_decision() {
         let dir = temporal("journal");
         let watchdog = Watchdog::new(
@@ -2098,7 +2098,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn the_journal_line_has_no_newline_inside() {
         let decision = Decision {
             state: "dead".to_string(),
@@ -2126,7 +2126,7 @@ mod tests {
     // THE DRY RUN
     // ---------------------------------------------------------------
 
-    # [test]
+    #[test]
     fn the_dry_run_touches_nothing() {
         let dir = temporal("dry");
         fs::write(dir.join("cloudflared"), b"binario falso").unwrap();
@@ -2136,7 +2136,7 @@ mod tests {
         )
         .unwrap();
         // The counter says that two failures were already seen: the dry run
-        // You reach the threshold and decide what it WOULD do.
+        // reaches the threshold and decides what it WOULD do.
         fs::write(
             dir.join(COUNTER_NAME),
             "{\"consecutive_failures\":2}\n",
@@ -2182,7 +2182,7 @@ mod tests {
     // THE GUARDS
     // ---------------------------------------------------------------
 
-    # [test]
+    #[test]
     fn the_watchdog_never_kills_by_pattern() {
         // pkill -f kills the watchdog's own shell: it is FORBIDDEN.
         let codigo = solo_codigo(include_str!("lib.rs"));
@@ -2195,7 +2195,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn the_latch_of_the_tunnel_is_taken_and_released() {
         let dir = temporal("cerrojo");
         let ruta = dir.join(".lock-cloudflared");
@@ -2221,7 +2221,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn a_latch_with_a_pid_and_no_starttime_is_never_stolen() {
         let dir = temporal("cerrojo-desconocido");
         let ruta = dir.join(".lock-cloudflared");
@@ -2233,7 +2233,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn a_latch_with_junk_can_be_taken() {
         let dir = temporal("cerrojo-basura");
         let ruta = dir.join(".lock-cloudflared");
@@ -2243,7 +2243,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn the_probe_does_not_start_any_process() {
         // MEASURED (2026-11-30): the shell probe forked a binary per probe.
         // The native probe only speaks HTTP.

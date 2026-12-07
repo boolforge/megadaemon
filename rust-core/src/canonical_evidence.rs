@@ -1,35 +1,35 @@
-// ! Canonical JSON and SHA-256 fingerprint for daemon evidence.
+//! JSON canonico y huella SHA-256 para la evidencia del daemon.
 //!
-// ! SOURCE (direct port): goldrusher9009-sketch/PickAxe,
-// ! crates/evidence/src/canonical.rs, canonical_json and sha256_hex functions.
-// ! Upstream license: MIT (LICENSE file in the root of the repo).
-// ! Declared target module: rust-core/src/board.rs.
+//! ORIGEN (puerto directo): goldrusher9009-sketch/PickAxe,
+//! crates/evidence/src/canonical.rs, funciones canonical_json y sha256_hex.
+//! Licencia del upstream: MIT (fichero LICENSE en la raiz del repo).
+//! Modulo destino declarado: rust-core/src/board.rs.
 //!
-// ! The idea being carried: the evidence that enters the board has to be
-// ! COMPARABLE byte by byte. If two agents signed the same fact with the
-// ! keys in different order, deduplication would not see them as equal. The JSON
-// ! canonical (keys ordered by UTF-16 units, without spaces) plus the
-// ! SHA-256 fingerprint give a stable identity of the evidence.
+//! La idea que se porta: la evidencia que entra en el board tiene que ser
+//! COMPARABLE byte a byte. Si dos agentes firmaran el mismo hecho con las
+//! claves en distinto orden, la deduplicacion no los veria iguales. El JSON
+//! canonico (claves ordenadas por unidades UTF-16, sin espacios) mas la
+//! huella SHA-256 dan una identidad estable de la evidencia.
 //!
-// ! Daemon conventions: names and documentation in Spanish, without panics,
-// ! and with unit testing.
+//! Convenciones del daemon: nombres y documentacion en espanol, sin panics,
+//! y con test unitario.
 
 use ring::digest;
 use serde_json::Value;
 
-// / Maximum depth: below null is written so that a document
-// /hostile does not drain the battery.
+/// Profundidad maxima: por debajo se escribe null para que un documento
+/// hostil no agote la pila.
 const PROFUNDIDAD_MAXIMA: usize = 64;
 
-// / canonical JSON of the value: keys ordered by UTF-16 units and without
-// / insignificant spaces.
+/// JSON canonico del valor: claves ordenadas por unidades UTF-16 y sin
+/// espacios insignificantes.
 pub fn json_canonico(valor: &Value) -> String {
     let mut salida = String::new();
     escribe_valor(&mut salida, valor, 0);
     salida
 }
 
-// / SHA-256 fingerprint in lowercase hexadecimal.
+/// Huella SHA-256 en hexadecimal en minusculas.
 pub fn huella_sha256(bytes: &[u8]) -> String {
     let resumen = digest::digest(&digest::SHA256, bytes);
     let mut hex = String::with_capacity(resumen.as_ref().len() * 2);
@@ -39,7 +39,7 @@ pub fn huella_sha256(bytes: &[u8]) -> String {
     hex
 }
 
-// / SHA-256 fingerprint of the canonical JSON of a value: the identity of the evidence.
+/// Huella SHA-256 del JSON canonico de un valor: la identidad de la evidencia.
 pub fn huella_de_evidencia(valor: &Value) -> String {
     huella_sha256(json_canonico(valor).as_bytes())
 }
@@ -54,7 +54,7 @@ fn escribe_valor(salida: &mut String, valor: &Value, profundidad: usize) {
         Value::Bool(b) => salida.push_str(if *b { "true" } else { "false" }),
         Value::Number(n) => salida.push_str(&n.to_string()),
         Value::String(s) => {
-            // serde_json escapes the minimum: quote, slash and controls.
+            // serde_json escapa lo minimo: comilla, barra y controles.
             if let Ok(texto) = serde_json::to_string(s) {
                 salida.push_str(&texto);
             } else {
@@ -92,12 +92,12 @@ fn escribe_valor(salida: &mut String, valor: &Value, profundidad: usize) {
     }
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
 
-    # [test]
+    #[test]
     fn ordena_claves_y_quita_espacios() {
         let v = json!({"b": [1, {"z": null, "a": true}], "a": "x\ny"});
         assert_eq!(
@@ -106,13 +106,13 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn ordena_por_utf16_y_no_por_utf8() {
         let v = json!({"\u{1F600}": 1, "\u{FB01}": 2});
         assert_eq!(json_canonico(&v), "{\"\u{1F600}\":1,\"\u{FB01}\":2}");
     }
 
-    # [test]
+    #[test]
     fn la_profundidad_esta_acotada() {
         let mut v = json!(0);
         for _ in 0..200 {
@@ -122,7 +122,7 @@ mod tests {
         assert!(s.contains("null"));
     }
 
-    # [test]
+    #[test]
     fn la_huella_sha256_es_la_conocida() {
         assert_eq!(
             huella_sha256(b"abc"),
@@ -130,7 +130,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn dos_evidencias_con_las_claves_en_otro_orden_tienen_la_misma_huella() {
         let a = json!({"a": 1, "b": 2});
         let b = json!({"b": 2, "a": 1});

@@ -1,4 +1,4 @@
-# ADENDUM to the backlog of the agent INSIDE MegaDaemon — Antigravity (mobile engine)
+# ADENDUM al backlog del agente DENTRO de MegaDaemon — Antigravity (motor del móvil)
 
 > Addendum de `docs/BACKLOG_AGENTE_EN_MEGADAEMON.md` (commit `6d81467`, que
 > **no** está en la rama de este workstream ⇒ va aparte para no chocar con
@@ -9,7 +9,7 @@
 
 ---
 
-# #0. Rules of operation (asked by the boss; from now on, mandatory)
+## 0. Reglas de operación (las pidió el jefe; de aquí en adelante, obligatorias)
 
 1. **Un solo mergers**: los sub-agentes **no** hacen `push` a `main`; publican
    su SHA en `state/mesh_journal.ndjson` y avisan al jefe, que compila,
@@ -49,9 +49,9 @@ Catálogo real: **36 modelos**; `MODEL_PLACEHOLDER_M526` ⇄
 
 ---
 
-# #2. Acceptance Gate Earrings
+## 2. Pendientes con puerta de aceptación
 
-# ## P0-3 · Apply the ANTIG panel to the cockpit — **DONE** (2026-11-30)
+### P0-3 · Aplicar el panel ANTIG al cockpit — **HECHO** (2026-11-30)
 
 * **Qué**: la vista ANTIG del cockpit **v2** (`web/cockpit_v2.html`) ya tiene
   todo el panel (estado, catálogo real con cuota, conversaciones, búsqueda,
@@ -96,7 +96,7 @@ Catálogo real: **36 modelos**; `MODEL_PLACEHOLDER_M526` ⇄
 * **Puerta**: `GetAvailableModels` devuelve un modelo cuyo proveedor no es
   Google/Anthropic/OpenAI **y** el selector de la UI lo muestra.
 
-# ## P1-4 · IDE native BYOK (alternative to gateway)
+### P1-4 · BYOK nativo del IDE (alternativa al gateway)
 
 * **Qué**: el IDE sabe registrar modelos propios: `UserSettings.custom_models`
   (mapa `string → ModelInfo`, con `modelId = MODEL_GOOGLE_GEMINI_INTERNAL_BYOM`,
@@ -117,7 +117,7 @@ Catálogo real: **36 modelos**; `MODEL_PLACEHOLDER_M526` ⇄
 * **Puerta**: un `enqueue` real ⇒ `cascade_id` + la cascada aparece en
   `GetAllCascadeTrajectories` + nº de pasos y cuota consumida anotados.
 
-# ## P2-4 · Catalog monitoring when the mobile returns
+### P2-4 · Vigilancia del catálogo cuando el móvil vuelva
 
 * **Qué**: el catálogo puede cambiar (Google lo empuja desde el servidor).
   Un health-check que compare `nº de modelos` y `sha16` con lo medido
@@ -127,7 +127,7 @@ Catálogo real: **36 modelos**; `MODEL_PLACEHOLDER_M526` ⇄
 
 ---
 
-# #3. Measured restrictions that condition these Ps
+## 3. Restricciones medidas que condicionan estos P
 
 1. **El móvil ya estaba en load 19,85** con el IDE de Google vivo
    (`libloader.so` 251 MB + `com.agy` 156 MB) ⇒ **no** añadir procesos

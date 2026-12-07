@@ -1,4 +1,4 @@
-# Mass RE per app — prioritization, budget and digest
+# RE masivo por app — priorización, presupuesto y digest
 
 > **Estado**: 2026-11-26 · rama `rama/re-masivo-2026-11-26`
 >
@@ -8,7 +8,7 @@
 
 ---
 
-# #1. The problem it solves
+## 1. El problema que resuelve
 
 El repo ya tenía las piezas sueltas:
 
@@ -34,7 +34,7 @@ tercera. Y nadie tenía el "**por qué** esta app es interesante" en una línea.
 
 ---
 
-# #2. The heuristic (scoring) and why it is where it is
+## 2. La heurística (puntaje) y por qué está donde está
 
 `mass_re::puntuar(&Evidencia) -> Puntaje` es una **función pura** (no toca
 disco ni red) → se testea sola y se ajustan los pesos sin tocar el resto.
@@ -67,7 +67,7 @@ Niveles: `>=75` **crítico**, `>=50` **alto**, `>=28` **medio**, resto **bajo**.
 
 ---
 
-# # 3. The budget (why it doesn't crash)
+## 3. El presupuesto (por qué no se cuelga)
 
 ```jsonc
 { "max_apps": 25, "max_por_app_ms": 20000,
@@ -82,7 +82,7 @@ Niveles: `>=75` **crítico**, `>=50` **alto**, `>=28` **medio**, resto **bajo**.
 
 ---
 
-# # 4. The log (the ultra detailed log)
+## 4. La bitácora (el log ultra detallado)
 
 Por app: `<state_dir>/re_masivo/<paquete>.ndjson`, una línea por paso:
 
@@ -98,7 +98,7 @@ resumen).  Y `<state_dir>/re_masivo/digest.md` con la tabla (0600).
 
 ---
 
-# #5. Use
+## 5. Uso
 
 ### Tool MCP `re_masivo`
 
@@ -110,7 +110,7 @@ resumen).  Y `<state_dir>/re_masivo/digest.md` con la tabla (0600).
 { "action": "bitacora", "paquete": "com.bbva.bbvacontigo", "lineas": 100 }
 ```
 
-# ## Digest output (this is what goes to the model)
+### Salida del digest (esto es lo que va al modelo)
 
 ```markdown
 | app | nivel | pts | coste | por que |
@@ -124,7 +124,7 @@ los volcados).
 
 ---
 
-# #6. What's missing (NOT VERIFIED/pending)
+## 6. Qué falta (NO VERIFICADO / pendiente)
 
 | # | qué | cómo se verifica |
 |---|-----|------------------|

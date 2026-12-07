@@ -1,4 +1,4 @@
-# AGENT BENCHMARK — 59 projects and 7 products from RE: what to steal from everyone
+# BENCHMARK AGÉNTICO — 59 proyectos y 7 productos de RE: qué robarle a cada uno
 
 > Fecha: 2026-11-27 · alcance: comparación **medida** (nada de memoria) para
 > decide el **refactor definitivo de MegaDaemon**.
@@ -15,7 +15,7 @@
 
 ---
 
-# #1. The Measured Table (59 of 60 repos)
+## 1. La tabla medida (59 de 60 repos)
 
 | repo | ★ | lang | licencia | KB | qué es |
 |---|---|---|---|---|---|
@@ -82,7 +82,7 @@
 
 ---
 
-# #2. Ranking by feature and **what MegaDaemon is missing**
+## 2. Clasificación por función y **qué falta a MegaDaemon**
 
 MegaDaemon hoy: **249 ficheros `.rs`, 242.317 líneas** en `rust-core/src`
 (medido ✓). Ya tiene módulos de *muchas* de estas áreas (el botín ya está
@@ -106,7 +106,7 @@ parcialmentecollected por la flota ✓):
 
 ---
 
-# # 3. The loot: **what to copy from each one** (with the MegaDaemon file where it lands)
+## 3. El botín: **qué copiar de cada uno** (con el fichero de MegaDaemon donde aterriza)
 
 | # | de dónde | qué se copia | aterriza en |
 |---|---|---|---|
@@ -131,7 +131,7 @@ parcialmentecollected por la flota ✓):
 | B19 | **agentbench** + **toolport** | **worktrees por tarea** y **config común** para todos los agentes ⇒ cada agente trabaja en su worktree y con la misma config | `git_ops.rs` + `tools/` |
 | B20 | **browser/terminator/napaxi/nanocode** | **computer use** como *probe* portable (captura→acción→verificación) y **SDK on-device** | `automation_bridge.rs` |
 
-# ## 3.0b **ACP** (Agent Client Protocol): a standard that must be talked about
+### 3.0b El **ACP** (Agent Client Protocol): un estándar que hay que hablar
 
 Medido en **tres** sitios independientes ⇒ no es una moda de un proyecto, es
 un estándar de facto:
@@ -146,7 +146,7 @@ versionado** — que es exactamente el objetivo de `rust-core/src/protocol.rs`
 decisión a documentar: **ACP como dialecto** de nuestro protocolo, o nuestro
 protocolo como dialecto de ACP.
 
-# ## 3.1 Licenses: **what is read and what is NOT copied**
+### 3.1 Licencias: **qué se lee y qué NO se copia**
 * **Copiar código** ⇒ sólo de **MIT / Apache-2.0** (`jcode`, `rig`, `kernex`,
   `gaze`, `leteo`, `uteke`, `codegraph-rust`, `agent-desktop`, `browser-control`,
   `tact`, `thClaws`, `adk-rust`, `openfang`, `future-os`, `sekai-chisei`,
@@ -159,7 +159,7 @@ protocolo como dialecto de ACP.
 
 ---
 
-# # 4. The **products** to decompile: actual state
+## 4. Los **productos** a decompilar: estado real
 
 | producto | estado | método (medido) |
 |---|---|---|
@@ -187,7 +187,7 @@ exactamente lo que ya hay en `cc-beautified/`.
 
 ---
 
-# # 5. Code quality: checklist that is stolen
+## 5. Calidad de código: checklist que se roba
 
 | fuente | qué se copia |
 |---|---|
@@ -209,51 +209,51 @@ exactamente lo que ya hay en `cc-beautified/`.
 
 ---
 
-# #6. MegaDaemon's **ultimate refactor plan**
+## 6. El **plan de refactor definitivo** de MegaDaemon
 
 Prioridad = (impacto × facilidad) ÷ riesgo. Cada punto con su puerta.
 
-# ## P0 · **Single core and one contract** (days 1-3)
+### P0 · **Un solo núcleo y un contrato** (días 1-3)
 * `rust-core/src/core/` nuevo: `agent_loop` (orquestación con estado, de
   **langgraph-rs**), `tools` (catálogo), `memory` (de **leteo**), `policy`
   (de **praetore**), `provider` (de **broca**), `protocol` (mi `protocol.rs` ✓).
 * Puerta: `cargo test --lib` verde y **el mismo núcleo** sirve al CLI, al MCP
   server, al cockpit y al gateway (`/v1/chat/completions` ✓).
 
-# ## P1 · **True Security** (days 3-7)
+### P1 · **Seguridad de verdad** (días 3-7)
 * `tool_policy.rs` → **sandbox del SO** (de **kernex**) + `trust-boundary.md`.
 * `redact_forma.rs` → **pipeline de PII reversible** (de **gaze**), aplicado
   *antes* del modelo.
 * Puerta: un test que demuestra que una herramienta denegada **no** se ejecuta
   y que el motivo vuelve al cliente; y que una PII del prompt sale tokenizada.
 
-# ## P2 · **Memory and knowledge** (week 2)
+### P2 · **Memoria y conocimiento** (semana 2)
 * `memory.rs` (SQLite + `migrations/` + MCP) de **leteo**/**uteke**.
 * `code_graph.rs` (tree-sitter + FTS5) de **codegraph-rust** ⇒ el agente
   consulta el repo sin leerlo entero.
 * Puerta: "lo que el agente aprendió" sobrevive a una compactación y se puede
   consultar por MCP.
 
-# ## P3 · **Extensibility without recompilation** (week 3)
+### P3 · **Extensibilidad sin recompilar** (semana 3)
 * `plugin.rs`: manifiesto (`.codex-plugin/plugin.json`-compatible ✓), `skills/`,
   `.mcp.json`, `hooks.json` ⇒ instalar una capacidad = soltar una carpeta.
 * Puerta: un plugin de ejemplo instalado desde disco aparece en el catálogo
   **sin recompilar** ✓.
 
-# ## P4 · **Channels, GUI and computer use** (week 4)
+### P4 · **Canales, GUI y computer use** (semana 4)
 * Página de chat con el agente en `webui.rs` hablando `protocol.rs` ✓.
 * `probes/` reutilizables (de **agent-desktop**) para el computer use del
   móvil.
 * Puerta: desde el navegador, una conversación real con el agente del móvil.
 
-# ## P5 · **Quality and evaluation** (continuous)
+### P5 · **Calidad y evaluación** (continuo)
 * `evals.rs` (de **metrixa**) + `fuzz/` de la política (de **praetore**) +
   `.secrets.baseline` (de **trusty-tools**) + **un** `docs/ARCHITECTURE.md`
   que sustituya a los 14 planes sueltos ✓.
 
 ---
 
-# #7. “Transpile to Rust” — where every idea comes from
+## 7. "Transpilar a Rust" — de dónde viene cada idea
 
 Casi todo el botín **ya es Rust** ✓ (los 59 proyectos medidos: Rust en 58 ✓) ⇒
 no hay transpilación que hacer: hay **adaptación de diseño** ✓. Lo no-Rust:
@@ -267,7 +267,7 @@ no hay transpilación que hacer: hay **adaptación de diseño** ✓. Lo no-Rust:
 
 ---
 
-# #8. Risks
+## 8. Riesgos
 
 1. **El crate ya tiene 242.317 líneas en 249 ficheros** ⇒ el mayor riesgo es
    **no** añadir otro módulo suelto, sino **reagrupar** (§6 P0) ✓. Regla: todo

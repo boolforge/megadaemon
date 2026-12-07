@@ -1,4 +1,4 @@
-# GHIDRA_SUPPORT — Ghidra headless support in MegaDaemon
+# GHIDRA_SUPPORT — soporte de Ghidra headless en MegaDaemon
 
 > Rama: `agent/ghidra-support` · Módulo: `rust-core/src/ghidra.rs` ·
 > CLI: `rust-core/src/bin/md-ghidra.rs` · Test: `rust-core/tests/ghidra_smoke.rs`
@@ -9,7 +9,7 @@ se ha ejecutado está marcado explícitamente como **NO PROBADO**.
 
 ---
 
-# #1. What it solves
+## 1. Qué resuelve
 
 El servidor de RE de MegaDaemon tenía un hueco: los binarios ELF/Go grandes
 (el `liblanguage_server.so` de Antigravity son 181 MB y 161.682 funciones)
@@ -27,7 +27,7 @@ JDK y hay queiocluirlo bien para que **no cuelgue el agente**.
 
 ---
 
-# #2. Hard Module Rules (Why It's Safe to Wire It)
+## 2. Reglas duras del módulo (por qué es seguro cablearlo)
 
 1. **Nunca cuelga el agente.** Todo proceso externo se lanza con
    `run_with_timeout()`: si se agota el plazo se mata el **grupo de procesos**
@@ -43,7 +43,7 @@ JDK y hay queiocluirlo bien para que **no cuelgue el agente**.
 4. **Cero dependencias nuevas.** `libc` ya estaba en `Cargo.toml`; sólo se usa
    para `killpg`. Nada de crates añadidos.
 
-# ## The JDK trap (measurement)
+### La trampa del JDK (medida)
 
 `openjdk-17-jre-headless` está instalado en el sandbox, pero:
 
@@ -57,7 +57,7 @@ lo dice con un mensaje que nombra `openjdk-21-jdk-headless`.
 
 ---
 
-# #3. Use
+## 3. Uso
 
 ```bash
 # ¿hay Ghidra y JDK en este entorno?
@@ -86,7 +86,7 @@ que el operador copies ficheros sueltos al móvil.
 
 ---
 
-# #4. What works (TESTED in this sandbox)
+## 4. Lo que funciona (PROBADO en este sandbox)
 
 * **Detección**: encuentra `analyzeHeadless` y el JDK; distingue JRE/JDK.
 * **Import headless** de un ELF de 181 MB: `RC=0`, proyecto de 249 MB.
@@ -96,7 +96,7 @@ que el operador copies ficheros sueltos al móvil.
 * **Cola y timeout**: implementados y cubiertos por test (sin colgarse).
 * **Sin Java**: error con mensaje accionable (test `java_missing_message_names_the_fix`).
 
-# ## Details that cost blood (and that are resolved)
+### Detalles que Costó sangre (y que están resueltos)
 
 1. **El image base del PIE.** Ghidra carga este ELF en `0x100000`, no en 0.
    El export de `unstrip` da *offsets* del ELF, así que **todo va desplazado
@@ -116,7 +116,7 @@ que el operador copies ficheros sueltos al móvil.
 
 ---
 
-# #5. What DOES NOT work / UNTESTED
+## 5. Lo que NO funciona / NO PROBADO
 
 | Cosa | Estado | Nota |
 |---|---|---|
@@ -130,7 +130,7 @@ que el operador copies ficheros sueltos al móvil.
 
 ---
 
-# #6. How to test it
+## 6. Cómo probarlo
 
 ```bash
 cd rust-core
@@ -144,7 +144,7 @@ sólo corre si la detección encuentra la herramienta y un JDK.
 
 ---
 
-# #7. Added in this branch
+## 7. Añadidos en esta rama
 
 * `rust-core/src/ghidra.rs` — módulo (autocontenido, sin tocar `cockpit_server.rs`
   ni `mcp_ext.rs`).

@@ -1,38 +1,38 @@
-// ! **Compaction by era, without erasing** (pattern 4 of
+//! **Compactación por época, sin borrar** (patrón 4 de
 //! `docs/DISENO_PATRONES_CLI_RUST.md`).
 //!
 //! MEASURED en el producto de referencia: `messages.compaction_epoch` +
 //! `sessions.current_epoch`.  La compactación **no borra**: **marca una
-// ! time**.  The previous history is still searchable.
+//! época**.  El historial anterior sigue consultable.
 //!
-// ! MEASURED also the schema (SQL literal reference):
+//! MEASURED también el esquema (SQL literal de la referencia):
 //!
 //! ```sql
 //! CREATE TABLE messages (
-// !   id INTEGER PRIMARY KEY,
-// !   session_id INTEGER NOT NULL,
-// !   compaction_epoch INTEGER NOT NULL DEFAULT 0,
-// !   sequence_number INTEGER NOT NULL,
+//!   id INTEGER PRIMARY KEY,
+//!   session_id INTEGER NOT NULL,
+//!   compaction_epoch INTEGER NOT NULL DEFAULT 0,
+//!   sequence_number INTEGER NOT NULL,
 //!   UNIQUE(session_id, compaction_epoch, sequence_number)
 //! );
 //! CREATE INDEX idx_messages_session_epoch ON messages(session_id, compaction_epoch);
 //! ```
 //!
 //! En MegaDaemon el historial vive en `agent_loop.rs` / `board.rs`; este
-// ! module is the **model** of epochs: the same criteria, but without SQL and
-// ! testable without database.
+//! módulo es el **modelo** de épocas: el mismo criterio, pero sin SQL y
+//! testeable sin base de datos.
 //!
-// ! Why here and not in a script: the rule of the project is that all
-// ! new capability lives in Rust within the daemon and is exposed by CLI and by
+//! Por qué aquí y no en un script: la regla del proyecto es que toda
+//! capacidad nueva vive en Rust dentro del daemon y se expone por CLI y por
 //! tool MCP.
 //!
-// ! MEASURED 2026-11-28: own implementation; the product outline
-// ! reference is proprietary material and has NOT been copied (only the idea and
-// ! form of the DDL, which is the measured part of the analysis).
+//! MEASURED 2026-11-28: implementación propia; el esquema del producto de
+//! referencia es material propietario y NO se ha copiado (sólo la idea y la
+//! forma del DDL, que es la parte medida del análisis).
 
 use serde_json::{json, Value};
 
-// / The DDL measured in the reference (documented, not applied here).
+/// El DDL medido en la referencia (documentado, no aplicado aquí).
 pub const DDL_MEDIDO: &str = "\
 CREATE TABLE messages (
   id INTEGER PRIMARY KEY,
@@ -43,57 +43,57 @@ CREATE TABLE messages (
 );
 CREATE INDEX idx_messages_session_epoch ON messages(session_id, compaction_epoch);";
 
-// / A history message.
+/// Un mensaje del historial.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Mensaje {
-    // / GLOBAL sequence number (always grows; does not reset when
+    /// Número de secuencia GLOBAL (crece siempre; no se reinicia al
     /// compactar).
     pub seq: u64,
-    // / The era to which this message belongs.
+    /// La época a la que pertenece este mensaje.
     pub epoch: u32,
     pub rol: String,
     pub contenido: String,
-    // / If this message is the SUMMARY that opened its era.
+    /// Si este mensaje es el RESUMEN que abrió su época.
     ///
-    // / MEASURED: the summary is what the agent sees at the beginning of the new era.
+    /// MEASURED: el resumen es lo que el agente ve al empezar la época nueva.
     pub es_resumen: bool,
 }
 
 impl Mensaje {
-    // / Characters of the content (what measures the context budget).
+    /// Caracteres del contenido (lo que mide el presupuesto de contexto).
     pub fn chars(&self) -> usize {
         self.contenido.chars().count()
     }
 }
 
-// /What a compaction returned.
+/// Lo que devolvió una compactación.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Compactacion {
-    // / The new era (the previous one is sealed).
+    /// La época nueva (la anterior queda sellada).
     pub epoch_nueva: u32,
-    // / The era that has been sealed.
+    /// La época que se ha sellado.
     pub epoch_sellada: u32,
-    // / How many messages have been moved to the previous era (NOT deleted:
-    // / they stay where they were, with their epoch).
+    /// Cuántos mensajes se han movido a la época anterior (NO se borran:
+    /// se quedan donde estaban, con su epoch).
     pub mensajes_sellados: usize,
-    // / Characters that the summary saves in the prompt.
+    /// Caracteres que el resumen ahorra en el prompt.
     pub chars_ahorrados: usize,
-    // / FULL history remains the same number of messages.
+    /// El historial COMPLETO sigue siendo el mismo número de mensajes.
     pub mensajes_totales: usize,
 }
 
-// / The history of a session, with epochs.
+/// El historial de una sesión, con épocas.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Historial {
     pub session_id: String,
-    // / The time in which you are working NOW.
+    /// La época en la que se está trabajando AHORA.
     pub current_epoch: u32,
     /// Todos los mensajes, en orden de `seq`.  Compactar NO borra ninguno.
     pub mensajes: Vec<Mensaje>,
 }
 
 impl Historial {
-    // / New history (epoch 0).
+    /// Historial nuevo (época 0).
     pub fn nuevo(session_id: impl Into<String>) -> Self {
         Historial {
             session_id: session_id.into(),
@@ -102,7 +102,7 @@ impl Historial {
         }
     }
 
-    // /Adds a message to the current time.
+    /// Añade un mensaje a la época actual.
     pub fn anadir(&mut self, rol: impl Into<String>, contenido: impl Into<String>) -> u64 {
         let seq = self.mensajes.len() as u64 + 1;
         self.mensajes.push(Mensaje {
@@ -115,15 +115,15 @@ impl Historial {
         seq
     }
 
-    // / **Compact WITHOUT DELETING**: seals the current era and opens a new one with
-    // / a summary.
+    /// **Compacta SIN BORRAR**: sella la época actual y abre una nueva con
+    /// un resumen.
     ///
     /// * Los mensajes anteriores **no se borran**: siguen en `mensajes` con
     ///   su `epoch` de siempre ⇒ el historial sigue siendo consultable.
-    // /* The new era begins with the summary, which is what the agent sees.
+    /// * La época nueva empieza con el resumen, que es lo que el agente ve.
     /// * `seq` es global y no se reinicia.
-    // /* If the live view DOES NOT go over budget, it is NOT compacted (create a
-    // / epoch for that you would spend more than you save).
+    /// * Si la vista viva NO pasa del presupuesto, NO se compacta (crear una
+    ///   epoch para eso gastaria mas de lo que ahorra).
     pub fn compactar(
         &mut self,
         resumen: impl Into<String>,
@@ -133,8 +133,8 @@ impl Historial {
         let epoch_sellada = self.current_epoch;
         let chars_vivos = self.chars_vivos();
         if chars_vivos <= presupuesto_chars {
-            // There is no need to compact: creating an epoch for this would cost
-            // more than you save.
+            // No hace falta compactar: crear una epoca para esto gastaria
+            // mas de lo que ahorra.
             return Compactacion {
                 epoch_nueva: epoch_sellada,
                 epoch_sellada,
@@ -145,7 +145,7 @@ impl Historial {
         }
         // MEASURED (2026-11-28): el recuento se hace ANTES del `push` (si no,
         // el prestamo de `sellados` sigue vivo y el `push` no compila:
-        // E0502 "cannot borrow self.messages as mutable").
+        // E0502 "cannot borrow self.mensajes as mutable").
         let (mensajes_sellados, chars_sellados) = {
             let sellados: Vec<&Mensaje> = self
                 .mensajes
@@ -172,20 +172,20 @@ impl Historial {
             epoch_nueva: self.current_epoch,
             epoch_sellada,
             mensajes_sellados,
-            // Savings are what the summary stops spending, less what
-            // the summary costs: if the summary is worse than the history,
-            // The savings is 0 (a number is not invented).
+            // El ahorro es lo que el resumen deja de gastar, menos lo que
+            // el resumen cuesta: si el resumen es peor que el historial,
+            // el ahorro es 0 (no se inventa un numero).
             chars_ahorrados: chars_sellados.saturating_sub(chars_resumen),
             mensajes_totales: self.mensajes.len(),
         }
     }
 
-    // / The messages of a specific era.
+    /// Los mensajes de una época concreta.
     pub fn mensajes_de_epoch(&self, epoch: u32) -> Vec<&Mensaje> {
         self.mensajes.iter().filter(|m| m.epoch == epoch).collect()
     }
 
-    // / The list of epochs that exist (in order).
+    /// La lista de épocas que existen (en orden).
     pub fn epochs(&self) -> Vec<u32> {
         let mut v: Vec<u32> = self.mensajes.iter().map(|m| m.epoch).collect();
         v.sort_unstable();
@@ -193,31 +193,31 @@ impl Historial {
         v
     }
 
-    // / The **living** view: what the agent sees now (the current time).
+    /// La vista **viva**: lo que el agente ve ahora (la época actual).
     pub fn vista_viva(&self) -> Vec<&Mensaje> {
         self.mensajes_de_epoch(self.current_epoch)
     }
 
-    // / The complete history, from start to finish (never lost).
+    /// El historial completo, de principio a fin (nunca se pierde).
     pub fn historial_completo(&self) -> &[Mensaje] {
         &self.mensajes
     }
 
-    // / Characters of the live view (what occupies the prompt).
+    /// Caracteres de la vista viva (lo que ocupa el prompt).
     pub fn chars_vivos(&self) -> usize {
         self.vista_viva().iter().map(|m| m.chars()).sum()
     }
 
-    // / Characters of the entire history (what it would occupy without compacting).
+    /// Caracteres del historial entero (lo que ocuparía sin compactar).
     pub fn chars_totales(&self) -> usize {
         self.mensajes.iter().map(|m| m.chars()).sum()
     }
 
-    // / **Reverts** to a previous epoch: history is still intact, just
-    // / changes the time in which you are working.
+    /// **Revierte** a una epoch anterior: el historial sigue intacto, sólo
+    /// cambia la época en la que se está trabajando.
     ///
-    // / MEASURED: is the operation that pattern 3 (the conversation as forest)
-    // / needs; here it is done at the period level.
+    /// MEASURED: es la operación que el patrón 3 (la conversación como bosque)
+    /// necesita; aquí se hace al nivel de época.
     pub fn revertir_a(&mut self, epoch: u32) -> Result<(), String> {
         if !self.epochs().contains(&epoch) {
             return Err(format!("no existe la epoch {}", epoch));
@@ -226,7 +226,7 @@ impl Historial {
         Ok(())
     }
 
-    // / The measured DDL, as documentation.
+    /// El DDL medido, como documentation.
     pub fn ddl(&self) -> &'static str {
         DDL_MEDIDO
     }
@@ -281,7 +281,7 @@ fn run_cli_res(args: &[String]) -> Result<Value, String> {
 // =============================================================================
 // TESTS
 // =============================================================================
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -293,7 +293,7 @@ mod tests {
         h
     }
 
-    # [test]
+    #[test]
     fn al_principio_todo_esta_en_la_epoch_0() {
         let h = historial_con_turnos();
         assert_eq!(h.current_epoch, 0);
@@ -301,13 +301,13 @@ mod tests {
         assert_eq!(h.vista_viva().len(), 3);
     }
 
-    # [test]
+    #[test]
     fn compactar_no_borra_nada() {
         let h0 = historial_con_turnos();
         let antes = h0.mensajes.len();
         let mut h = h0;
         let c = h.compactar("resumen de la conversacion", 10);
-        // The messages DO NOT disappear: there is one MORE (the summary).
+        // Los mensajes NO desaparecen: hay uno MÁS (el resumen).
         assert_eq!(h.mensajes.len(), antes + 1);
         assert_eq!(c.mensajes_totales, antes + 1);
         assert_eq!(c.epoch_sellada, 0);
@@ -315,7 +315,7 @@ mod tests {
         assert_eq!(c.mensajes_sellados, 3);
     }
 
-    # [test]
+    #[test]
     fn la_epoch_anterior_sigue_consultable() {
         let mut h = historial_con_turnos();
         h.compactar("resumen", 10);
@@ -324,17 +324,17 @@ mod tests {
         assert_eq!(h.mensajes_de_epoch(1)[0].es_resumen, true);
     }
 
-    # [test]
+    #[test]
     fn la_vista_viva_solo_muestra_la_epoch_actual() {
         let mut h = historial_con_turnos();
         h.compactar("resumen", 10);
         assert_eq!(h.vista_viva().len(), 1);
         assert_eq!(h.vista_viva()[0].rol, "resumen");
-        // But the entire history is still there.
+        // Pero el historial entero sigue ahí.
         assert_eq!(h.historial_completo().len(), 4);
     }
 
-    # [test]
+    #[test]
     fn el_seq_es_global_y_no_se_reinicia() {
         let mut h = historial_con_turnos();
         h.compactar("resumen", 10);
@@ -344,7 +344,7 @@ mod tests {
         assert_eq!(h.mensajes[4].epoch, 1);
     }
 
-    # [test]
+    #[test]
     fn compactar_ahorra_contexto_solo_si_el_resumen_merece_la_pena() {
         let mut h = historial_con_turnos();
         h.anadir("assistant", "una respuesta muy larga ".repeat(50));
@@ -354,7 +354,7 @@ mod tests {
         assert!(h.chars_vivos() < h.chars_totales());
     }
 
-    # [test]
+    #[test]
     fn un_resumen_peor_que_el_historial_no_ahorra_nada() {
         let mut h = Historial::nuevo("s2");
         h.anadir("user", "hi");
@@ -362,7 +362,7 @@ mod tests {
         assert_eq!(c.chars_ahorrados, 0);
     }
 
-    # [test]
+    #[test]
     fn revertir_cambia_de_epoch_pero_no_toca_el_historial() {
         let mut h = historial_con_turnos();
         h.compactar("resumen", 10);
@@ -374,18 +374,18 @@ mod tests {
         assert!(h.revertir_a(99).is_err());
     }
 
-    # [test]
+    #[test]
     fn las_epochs_listadas_no_se_repiten() {
         let mut h = historial_con_turnos();
         h.compactar("r1", 10);
-        // MEASURED: for the second compaction to occur, the live view
-        // The budget has to pass (if not, no new epoch is created).
+        // MEASURED: para que la segunda compactacion ocurra, la vista viva
+        // tiene que pasar el presupuesto (si no, no se crea epoch nueva).
         h.anadir("user", "una mensaje larga de verdad");
         h.compactar("r2", 10);
         assert_eq!(h.epochs(), vec![0, 1, 2]);
     }
 
-    # [test]
+    #[test]
     fn bajo_presupuesto_no_se_compacta() {
         let mut h = Historial::nuevo("s4");
         h.anadir("user", "hi");
@@ -398,7 +398,7 @@ mod tests {
         assert_eq!(h.current_epoch, 0);
     }
 
-    # [test]
+    #[test]
     fn el_ddl_medido_esta_documentado() {
         let h = Historial::nuevo("s3");
         assert!(h.ddl().contains("compaction_epoch"));

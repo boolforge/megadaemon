@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# Repatch the CSC module with the value THAT WARNS (legal in Spain).
+# Reparchea el modulo CSC con el valor QUE AVISA (legal en Espana).
 #   sh deploy/repatch_csc_disclaimer.sh
 set -e
 PY=/data/data/com.termux/files/usr/bin/python3

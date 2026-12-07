@@ -1,44 +1,44 @@
-// ! Dating with digest: every self-improvement engine affirmation points to the
-// ! file and to the line from which it comes, with the revision with which it is
-// ! calculation. If the review no longer fits, the appointment is NOT delivered.
+//! Citas con digest: cada afirmacion del motor de auto-mejora apunta al
+//! fichero y a la linea de donde sale, con la revision con la que se
+//! calculo. Si la revision ya no cuadra, la cita NO se entrega.
 //!
-// ! ORIGIN (reverse engineering campaign, wave 3):
+//! ORIGEN (campaña de ingeniería inversa, tanda 3):
 //! `nosliwhtes/ozark-wayfinder-mcp`, `src/tools.rs` — `open_passage`,
 //! `digest_of`, `references`.
 //! DESTINO: `rust-core/src/agent_mejora.rs`.
 //!
-// ! IMPORTANT NOTICE: THIS REPO **DOES NOT HAVE A LICENSE FILE**. There is no transfer
-// ! of rights, so **there is no permission to copy** and this is NOT a copy:
-// ! It is a **REIMPLEMENTATION** of the idea (200-400 lines per idea), written
-// ! for the daemon with its conventions. The idea that is transplanted is:
+//! AVISO IMPORTANTE: ESE REPO **NO TIENE FICHERO LICENSE**. No hay cesion
+//! de derechos, asi que **no hay permiso de copiar** y esto NO es una copia:
+//! es una **REIMPLEMENTACION** de la idea (200-400 lineas por idea), escrita
+//! para el daemon con sus convenciones. La idea que se trasplanta es:
 //!
 //! * una cita es `ruta:inicio-fin` (mas la seccion Markdown que la cubre);
-// ! * the citation carries the REVISION of the file with which it was read (a digest);
-// ! * if a revision is expected and the current one is not the same, the appointment is
-// !   OBSOLETE and not useful: the engine does not affirm anything about a file that
-// !   has changed;
-// ! * the passage is cut by lines, with a size limit, and is said
-// !   honestly when you can't (empty, out of range, too much
-// !   big).
+//! * la cita lleva la REVISION del fichero con la que se leyo (un digest);
+//! * si se espera una revision y la actual no es la misma, la cita esta
+//!   OBSOLETA y no se sirve: el motor no afirma nada sobre un fichero que
+//!   ha cambiado;
+//! * el passage se corta por lineas, con un tope de tamano, y se dice
+//!   con honestidad cuando no se puede (vacio, fuera de rango, demasiado
+//!   grande).
 //!
 //! La revision la calcula el daemon (`self_update::sha256_hex`); este
-// ! I only module COMPARE, which is where the decision is.
+//! modulo solo la COMPARA, que es donde esta la decision.
 //!
 //! ESTE MODULO NO EDITA `agent_mejora.rs`: es pieza propia; el modulo
-// ! shared the flame.
+//! compartido la llama.
 
-// / Top of bytes of a passage (above, not served).
+/// Tope de bytes de un passage (por encima, no se sirve).
 pub const MAXIMO_PASAJE_BYTES: usize = 16_000;
 
-// / A citation to a file: path and range of lines (1-based, both ends
-// / included).
+/// Una cita a un fichero: ruta y rango de lineas (1-based, ambos extremos
+/// incluidos).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cita {
-    // / File path, as mentioned.
+    /// Ruta del fichero, tal como se cita.
     pub ruta: String,
-    // / First line cited (1-based).
+    /// Primera linea citada (1-based).
     pub inicio: u64,
-    // / Last line cited (1-based, included).
+    /// Ultima linea citada (1-based, incluida).
     pub fin: u64,
 }
 
@@ -49,35 +49,35 @@ impl Cita {
     }
 }
 
-// / Because you can't serve a passage.
+/// Por que no se puede servir un passage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Estado {
-    // / The passage is served and its revision fits.
+    /// El passage se sirve y su revision cuadra.
     Verificada,
-    // / The revision is no longer what was expected: the file changed.
+    /// La revision ya no es la que se esperaba: el fichero cambio.
     Obsoleta,
-    // / The requested line is beyond the end of the file.
+    /// La linea pedida esta mas alla del final del fichero.
     FueraDeRango,
-    // / The passage has no content.
+    /// El passage no tiene contenido.
     Vacia,
-    // / The passage is too big to pass in one go.
+    /// El passage es demasiado grande para pasar de una vez.
     PasajeDemasiadoGrande,
 }
 
-// / What is delivered when the appointment is valid.
+/// Lo que se entrega cuando la cita es valida.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Veredicto {
-    // / The appointment, already formatted.
+    /// La cita, ya formateada.
     pub cita: Cita,
-    // / The content of the passage.
+    /// El contenido del passage.
     pub contenido: String,
-    // / Markdown section that covers the passage (line and text), if there is one.
+    /// Seccion Markdown que cubre el passage (linea y texto), si la hay.
     pub seccion: Option<(usize, String)>,
 }
 
 /// Extrae el passage que empieza en `inicio` y tiene `cantidad` lineas.
 ///
-// / Returns the content and the real lines (1-based, inclusive).
+/// Devuelve el contenido y las lineas reales (1-based, inclusivas).
 pub fn extraer_pasaje(
     lineas: &[&str],
     inicio: u64,
@@ -103,10 +103,10 @@ pub fn extraer_pasaje(
     Ok((contenido, inicio, fin as u64))
 }
 
-// / Is the expected revision the one the file has now?
+/// ¿La revision que se espera es la que tiene el fichero ahora?
 ///
-// / If no specific revision is expected, the current one is accepted: the
-// / caller has not requested a guarantee of immobility.
+/// Si no se espera ninguna revision concreta, se acepta la actual: el
+/// llamante no ha pedido garantia de inmovilidad.
 pub fn revision_cuadra(esperada: Option<&str>, actual: &str) -> bool {
     match esperada {
         None => true,
@@ -116,7 +116,7 @@ pub fn revision_cuadra(esperada: Option<&str>, actual: &str) -> bool {
 
 /// La seccion Markdown (encabezado) que cubre la linea `antes_de`.
 ///
-// / Returns the line (1-based) and the header text.
+/// Devuelve la linea (1-based) y el texto del encabezado.
 pub fn seccion_anterior(lineas: &[&str], antes_de: usize) -> Option<(usize, String)> {
     let mut encontrada: Option<(usize, String)> = None;
     for (indice, linea) in lineas.iter().enumerate() {
@@ -134,7 +134,7 @@ pub fn seccion_anterior(lineas: &[&str], antes_de: usize) -> Option<(usize, Stri
     encontrada
 }
 
-// / Review a quote from end to end.
+/// Revisa una cita de punta a punta.
 ///
 /// `lineas` son las lineas del fichero YA LEIDAS, `revision_actual` su
 /// digest y `revision_esperada` el que se esperaba (si lo hay).
@@ -162,10 +162,10 @@ pub fn revisar(
     })
 }
 
-// / Short review of content (64-bit FNV-1a, in hexadecimal).
+/// Revision corta de un contenido (FNV-1a de 64 bits, en hexadecimal).
 ///
-// / It is a COMPARISON review, not cryptographic: it serves to detect that
-// / a file changed between two readings. For the cryptographic guarantee, the
+/// Es una revision DE COMPARACION, no criptografica: sirve para detectar que
+/// un fichero cambio entre dos lecturas. Para la garantia criptografica, el
 /// daemon pasa `self_update::sha256_hex`.
 pub fn revision_de_contenido(contenido: &[u8]) -> String {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
@@ -176,7 +176,7 @@ pub fn revision_de_contenido(contenido: &[u8]) -> String {
     format!("{hash:016x}")
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -188,7 +188,7 @@ mod tests {
         "otra linea",
     ];
 
-    # [test]
+    #[test]
     fn la_cita_se_forma_con_ruta_y_rango() {
         let cita = Cita {
             ruta: "notas/a.md".to_string(),
@@ -198,7 +198,7 @@ mod tests {
         assert_eq!(cita.texto(), "notas/a.md:3-4");
     }
 
-    # [test]
+    #[test]
     fn el_passage_sale_del_rango_pedido() {
         let (contenido, inicio, fin) = extraer_pasaje(FICHERO, 4, 2).expect("passage");
         assert_eq!(contenido, "linea con codigo\notra linea");
@@ -206,7 +206,7 @@ mod tests {
         assert_eq!(fin, 5);
     }
 
-    # [test]
+    #[test]
     fn fuera_de_rango_y_vacio_se_dicen() {
         assert_eq!(extraer_pasaje(FICHERO, 99, 2), Err(Estado::FueraDeRango));
         assert_eq!(extraer_pasaje(FICHERO, 0, 2), Err(Estado::FueraDeRango));
@@ -214,7 +214,7 @@ mod tests {
         assert_eq!(extraer_pasaje(&["   "], 1, 1), Err(Estado::Vacia));
     }
 
-    # [test]
+    #[test]
     fn un_passage_enorme_no_se_sirve() {
         let enorme = "x".repeat(MAXIMO_PASAJE_BYTES + 1);
         assert_eq!(
@@ -223,20 +223,20 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn la_revision_esperada_decide_si_la_cita_sigue_valiendo() {
         assert!(revision_cuadra(Some("abc"), "abc"));
         assert!(!revision_cuadra(Some("abc"), "abd"));
         assert!(revision_cuadra(None, "cualquiera"));
     }
 
-    # [test]
+    #[test]
     fn una_cita_obsoleta_no_se_sirve() {
         let resultado = revisar("notas/a.md", FICHERO, 4, 1, Some("vieja"), "nueva");
         assert_eq!(resultado, Err(Estado::Obsoleta));
     }
 
-    # [test]
+    #[test]
     fn la_cita_verificada_lleva_la_seccion_que_la_cubre() {
         let veredicto = revisar("notas/a.md", FICHERO, 4, 1, None, "rev").expect("veredicto");
         assert_eq!(veredicto.cita.texto(), "notas/a.md:4-4");
@@ -244,7 +244,7 @@ mod tests {
         assert_eq!(veredicto.seccion, Some((3, "## Subtitulo".to_string())));
     }
 
-    # [test]
+    #[test]
     fn la_revision_corta_cambia_cuando_cambia_el_contenido() {
         assert_eq!(
             revision_de_contenido(b"hola"),

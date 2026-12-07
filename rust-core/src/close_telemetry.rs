@@ -1,6 +1,6 @@
-// ! How a petition is CLOSED: the verdict and the use, without inventing data.
+//! Como se CIERRA una peticion: el veredicto y el uso, sin inventar datos.
 //!
-// ! # ORIGIN (direct port, MIT)
+//! # ORIGEN (puerto directo, MIT)
 //!
 //! | upstream | fichero | simbolo |
 //! |---|---|---|
@@ -8,10 +8,10 @@
 //!
 //! La atribucion esta en `docs/PORTES-TANDA6-LICENCIAS.md`.
 //!
-// ! # THAT IS TRANSPLANT (the idea, not the file)
+//! # QUE SE TRASPLANTA (la idea, no el fichero)
 //!
-// ! 1. The end of a request has THREE verdicts (success, canceled, failure)
-// !    and the failure has its REASON, which is not the same:
+//! 1. El final de una peticion tiene TRES veredictos (exito, cancelado, fallo)
+//!    y el fallo tiene su MOTIVO, que no es el mismo:
 //!    * `canceled` / `canceled` -> la cancelo el upstream;
 //!    * el cliente cancelo -> `client_canceled`;
 //!    * una respuesta que no es un objeto -> `invalid_completed_response`;
@@ -21,36 +21,36 @@
 //!    * cualquier otro estado -> `upstream_non_completed`.
 //! 2. Un uso que NO viene NO es un uso de cero: se distinguen `ausente`,
 //!    `null`, `invalido` y `con valor`. Sumar ceros inventa una medida.
-// ! 3. There are two ways to collect usage: OBSERVE (reported value replaces
-// !    to the previous one) and ACCUMULATE (adds), because a converted event can
-// !    produce several pieces and the use of the upstream must be conserved.
-// ! 4. The first token is measured once: the time to the first chunk with
-// !    exit.
+//! 3. Hay dos formas de recoger el uso: OBSERVAR (el valor reportado sustituye
+//!    al anterior) y ACUMULAR (se suma), porque un evento convertido puede
+//!    producir varios trozos y el uso del upstream hay que conservarlo.
+//! 4. El primer token se mide una vez: el tiempo hasta el primer trozo con
+//!    salida.
 //!
-// ! # ADAPTATIONS (because it is not a copy)
+//! # ADAPTACIONES (por que no es una copia)
 //!
-// ! * Without axum, without sqlite, without chrono: here only the verdict, the use and the
-// !   clock.
+//! * Sin axum, sin sqlite, sin chrono: aqui solo el veredicto, el uso y el
+//!   reloj.
 //! * `serde_json::Value` se queda (el daemon ya lo tiene) para leer el cuerpo
-// !   of the answer.
-// ! *The names are in Spanish.
+//!   de la respuesta.
+//! * Los nombres van en español.
 
 use serde_json::Value;
 
-// / The verdict of a petition.
+/// El veredicto de una peticion.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Resultado {
-    // / Be complete.
+    /// Se completo.
     Exito,
-    // / It was canceled (by the client or by the upstream).
+    /// Se cancelo (por el cliente o por el upstream).
     Cancelado,
-    // / Failed.
+    /// Fallo.
     Fallo,
 }
 
 impl Resultado {
-    // / The short name.
-    # [must_use]
+    /// El nombre corto.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Exito => "success",
@@ -60,24 +60,24 @@ impl Resultado {
     }
 }
 
-// / Why a request failed (or was cancelled).
+/// Por que fallo (o se cancelo) una peticion.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Motivo {
-    // / The response was not an object.
+    /// La respuesta no era un objeto.
     RespuestaInvalida,
     /// El upstream cancelo.
     UpstreamCancelado,
-    // / A terminal event arrived that is not that of completeness.
+    /// Llego un evento terminal que no es el de completitud.
     UpstreamTerminado,
-    // / The upstream responded with a non-complete status.
+    /// El upstream respondio con un estado que no es de completitud.
     NoCompletado,
-    // / The client canceled.
+    /// El cliente cancelo.
     ClienteCancelo,
 }
 
 impl Motivo {
-    // / The short name.
-    # [must_use]
+    /// El nombre corto.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::RespuestaInvalida => "invalid_completed_response",
@@ -89,7 +89,7 @@ impl Motivo {
     }
 }
 
-// / The types of events that DO have completeness.
+/// Los tipos de evento que SI son de completitud.
 const TIPOS_TERMINALES: [&str; 4] = [
     "",
     "response.completed",
@@ -97,10 +97,10 @@ const TIPOS_TERMINALES: [&str; 4] = [
     "image_edit.completed",
 ];
 
-// / The verdict of a request based on the response and the type of event.
+/// El veredicto de una peticion a partir de la respuesta y del tipo de evento.
 ///
 /// Devuelve el veredicto y el motivo (el motivo es `None` si fue un exito).
-# [must_use]
+#[must_use]
 pub fn clasifica_fin(respuesta: &Value, tipo: &str) -> (Resultado, Option<Motivo>) {
     if !respuesta.is_object() {
         return (Resultado::Fallo, Some(Motivo::RespuestaInvalida));
@@ -121,24 +121,24 @@ pub fn clasifica_fin(respuesta: &Value, tipo: &str) -> (Resultado, Option<Motivo
     (Resultado::Fallo, Some(Motivo::NoCompletado))
 }
 
-// / The status of a use field: absent, null, invalid or with a value.
+/// El estado de un campo de uso: ausente, nulo, invalido o con valor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EstadoUso {
-    // / The field does not come.
+    /// El campo no viene.
     Ausente,
     /// El campo viene en `null`.
     Nulo,
-    // / The field comes but it is not a usable number.
+    /// El campo viene pero no es un numero usable.
     Invalido,
-    // / The field has value.
+    /// El campo tiene valor.
     Valor(i64),
 }
 
-// /The state of a field using the response body.
+/// El estado de un campo de uso del cuerpo de la respuesta.
 ///
-// / A data that does not arrive is NOT a zero: it is distinguished so that the telemetry does not
-// / make up measurements.
-# [must_use]
+/// Un dato que no llega NO es un cero: se distingue para que la telemetria no
+/// invente medidas.
+#[must_use]
 pub fn estado_uso(campo: Option<&Value>) -> EstadoUso {
     match campo {
         None => EstadoUso::Ausente,
@@ -150,24 +150,24 @@ pub fn estado_uso(campo: Option<&Value>) -> EstadoUso {
     }
 }
 
-// / The use of a request, in tokens.
+/// El uso de una peticion, en tokens.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Uso {
-    // / Entry tokens.
+    /// Tokens de entrada.
     pub entrada: Option<i64>,
-    // / Output tokens.
+    /// Tokens de salida.
     pub salida: Option<i64>,
     /// Tokens leidos de la cache.
     pub lectura_cache: Option<i64>,
-    // / Tokens written to the cache.
+    /// Tokens escritos en la cache.
     pub escritura_cache: Option<i64>,
-    // / Reasoning Tokens.
+    /// Tokens de razonamiento.
     pub razonamiento: Option<i64>,
 }
 
 impl Uso {
-    // / Reported usage (replaces the above).
-    # [must_use]
+    /// El uso Reported (sustituye lo anterior).
+    #[must_use]
     pub fn observado(cuerpo: &Value) -> Self {
         let uso = cuerpo.get("usage");
         let entrada = uso.and_then(|u| u.get("input_tokens"));
@@ -187,11 +187,11 @@ impl Uso {
         }
     }
 
-    // / ACCUMULATED use: the reported replaces, and what doesn't come stays.
+    /// El uso ACUMULADO: el reported sustituye, y lo que no viene se queda.
     ///
-    // / A converted event can produce multiple chunks and use the upstream
-    // / we must preserve it; What does not arrive is not invented.
-    # [must_use]
+    /// Un evento convertido puede producir varios trozos y el uso del upstream
+    /// hay que conservarlo; lo que no llega no se inventa.
+    #[must_use]
     pub fn acumulado(anterior: &Uso, cuerpo: &Value) -> Self {
         let nuevo = Self::observado(cuerpo);
         Self {
@@ -219,43 +219,43 @@ fn combina(anterior: Option<i64>, nuevo: Option<i64>) -> Option<i64> {
     }
 }
 
-// / The closing of a request: what is reported at the end.
+/// El cierre de una peticion: lo que se reporta al final.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Cierre {
-    // / The model that responded.
+    /// El modelo que respondio.
     pub modelo: String,
-    // / The verdict.
+    /// El veredicto.
     pub resultado: Option<Resultado>,
-    // / The reason for the failure or cancellation.
+    /// El motivo del fallo o de la cancelacion.
     pub motivo: Option<Motivo>,
-    // /Milliseconds until the first token (if measured).
+    /// Milisegundos hasta el primer token (si se midio).
     pub primer_token_ms: Option<u64>,
-    // / The use.
+    /// El uso.
     pub uso: Uso,
 }
 
 impl Cierre {
-    // / An empty closure.
-    # [must_use]
+    /// Un cierre vacio.
+    #[must_use]
     pub fn nuevo() -> Self {
         Self::default()
     }
 
-    // / Write down the first token with output (only once: the first one rules).
+    /// Anota el primer token con salida (una sola vez: el primero manda).
     pub fn primer_token(&mut self, ms: u64) {
         if self.primer_token_ms.is_none() {
             self.primer_token_ms = Some(ms);
         }
     }
 
-    // / Classifies the end of the request.
+    /// Clasifica el final de la peticion.
     pub fn clasifica(&mut self, respuesta: &Value, tipo: &str) {
         let (resultado, motivo) = clasifica_fin(respuesta, tipo);
         self.resultado = Some(resultado);
         self.motivo = motivo;
     }
 
-    // / The client canceled: the verdict is cancelled, and it is not stepped on if it already was.
+    /// El cliente cancelo: el veredicto es cancelado, y no se pisa si ya lo estaba.
     pub fn cancela(&mut self) {
         if self.resultado != Some(Resultado::Cancelado) {
             self.resultado = Some(Resultado::Cancelado);
@@ -263,23 +263,23 @@ impl Cierre {
         }
     }
 
-    // / Observed use (replaces).
+    /// El uso observado (sustituye).
     pub fn observa(&mut self, respuesta: &Value) {
         self.uso = Uso::observado(respuesta);
     }
 
-    // / Accumulated usage.
+    /// El uso acumulado.
     pub fn acumula(&mut self, respuesta: &Value) {
         self.uso = Uso::acumulado(&self.uso, respuesta);
     }
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
 
-    # [test]
+    #[test]
     fn el_veredicto_distingue_los_motivos() {
         let ok = json!({"status": "completed"});
         assert_eq!(
@@ -308,7 +308,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn un_uso_que_no_viene_no_es_un_uso_de_cero() {
         assert_eq!(estado_uso(None), EstadoUso::Ausente);
         assert_eq!(estado_uso(Some(&Value::Null)), EstadoUso::Nulo);
@@ -320,7 +320,7 @@ mod tests {
         assert_ne!(vacio.entrada, Some(0));
     }
 
-    # [test]
+    #[test]
     fn observar_sustituye_y_acumular_suma() {
         let uno = json!({"usage": {"input_tokens": 10, "output_tokens": 2}});
         let dos = json!({"usage": {"input_tokens": 5}});
@@ -329,12 +329,12 @@ mod tests {
         let acumulado = Uso::acumulado(&observado, &dos);
         assert_eq!(acumulado.entrada, Some(15));
         assert_eq!(acumulado.salida, Some(2));
-        // What does not arrive is not invented or erased.
+        // Lo que no llega no se inventa ni se borra.
         let sin_uso = Uso::acumulado(&acumulado, &json!({}));
         assert_eq!(sin_uso.entrada, Some(15));
     }
 
-    # [test]
+    #[test]
     fn el_cierre_toma_el_primer_token_y_el_motivo() {
         let mut c = Cierre::nuevo();
         c.primer_token(120);
@@ -346,7 +346,7 @@ mod tests {
         c.cancela();
         assert_eq!(c.resultado, Some(Resultado::Cancelado));
         assert_eq!(c.motivo, Some(Motivo::ClienteCancelo));
-        // A cancellation already decided is not followed by another cancellation.
+        // Una cancelacion ya decidida no se pisa con otra cancelacion.
         c.cancela();
         assert_eq!(c.motivo, Some(Motivo::ClienteCancelo));
         assert_eq!(Resultado::Exito.as_str(), "success");

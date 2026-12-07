@@ -1,18 +1,18 @@
-// ! MegaDaemon v13.4 — Pure Rust DAAD (Adventure Designer AD) Harvester & Parser.
+//! MegaDaemon v13.4 — Pure Rust DAAD (Diseñador de Aventuras AD) Harvester & Parser.
 //!
-// ! Evidence-led parser and extractor for DAAD databases across all official targets:
-// ! ZX Spectrum, Amstrad CPC, Commodore 64, Commodore Plus/4, MSX, MSX2,
-// ! Amstrad PCW, Atari ST, Amiga, and PC/DOS.
+//! Evidence-led parser and extractor for DAAD databases across all official targets:
+//! ZX Spectrum, Amstrad CPC, Commodore 64, Commodore Plus/4, MSX, MSX2,
+//! Amstrad PCW, Atari ST, Amiga, and PC/DOS.
 //!
-// ! Fully compliant with the DAAD Harvester specification (DRC v2/v3 and historical
-// ! legacy v1/v2 layouts derived from MSX2DAAD).
+//! Fully compliant with the DAAD Harvester specification (DRC v2/v3 and historical
+//! legacy v1/v2 layouts derived from MSX2DAAD).
 
 use rusqlite::{Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-// / Machine target definition: platform, memory base address, pointer endianness.
+/// Machine target definition: platform, memory base address, pointer endianness.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TargetSpec {
     pub machine_id: u8,
@@ -751,7 +751,7 @@ impl DAADBytecodeParser {
     }
 }
 
-// / Opcode specification: opcode byte (0..127), canonical mnemonic name, and parameter arity.
+/// Opcode specification: opcode byte (0..127), canonical mnemonic name, and parameter arity.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpcodeDef {
     pub opcode: u8,
@@ -1968,7 +1968,7 @@ pub fn condact_name(opcode: u8, version: u8) -> &'static str {
         .unwrap_or("CONDACT")
 }
 
-// / Disassembled CondAct instruction with source offsets and parameter format.
+/// Disassembled CondAct instruction with source offsets and parameter formatting.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct DisassembledCondAct {
     pub offset: usize,
@@ -2056,7 +2056,7 @@ impl CondActDisassembler {
     }
 }
 
-// / Structural retro-computing media inspection result.
+/// Structural retro-computing media inspection result.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MediaInspection {
     pub parser: String,
@@ -2068,7 +2068,7 @@ pub struct MediaInspection {
 pub struct MediaInspector;
 
 impl MediaInspector {
-    // / Inspect Commodore 64 / C16 raw tape containers (.tap).
+    /// Inspect Commodore 64 / C16 raw tape containers (.tap).
     pub fn inspect_cbm_tap(data: &[u8]) -> MediaInspection {
         if data.len() < 20 {
             return MediaInspection {
@@ -2199,7 +2199,7 @@ impl MediaInspector {
             blocks += 1;
             match block_id {
                 0x10 => {
-                    // Standard Speed ​​Data Block
+                    // Standard Speed Data Block
                     if pos + 4 > data.len() {
                         break;
                     }
@@ -2207,7 +2207,7 @@ impl MediaInspector {
                     pos += 4 + len;
                 }
                 0x11 => {
-                    // Turbo Speed ​​Data Block
+                    // Turbo Speed Data Block
                     if pos + 0x12 > data.len() {
                         break;
                     }
@@ -2314,7 +2314,7 @@ impl MediaInspector {
         }
     }
 
-    // / Inspect Amiga ADF floppy disk images (AmigaDOS OFS/FFS).
+    /// Inspect Amiga ADF floppy disk images (AmigaDOS OFS/FFS).
     pub fn inspect_amiga_adf(data: &[u8]) -> MediaInspection {
         if data.len() < 2048 || !data.len().is_multiple_of(512) || !data.starts_with(b"DOS") {
             return MediaInspection {
@@ -2405,7 +2405,7 @@ pub struct CatalogStats {
     pub unique_platforms: Vec<String>,
 }
 
-// / Game entry from DAAD preservation catalog.
+/// Game entry from DAAD preservation catalog.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct CatalogGame {
     pub id: i64,
@@ -2418,7 +2418,7 @@ pub struct CatalogGame {
     pub author: Option<String>,
 }
 
-// / Artifact entry from DAAD preservation catalog.
+/// Artifact entry from DAAD preservation catalog.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct CatalogArtifact {
     pub id: i64,
@@ -2438,7 +2438,7 @@ pub struct DAADCatalog {
 }
 
 impl DAADCatalog {
-    // / Attempts to open the preservation database at default location.
+    /// Attempts to open the preservation database at default location.
     pub fn open_default() -> Result<Self, String> {
         let candidates = [
             "daad/preservation_corpus/state.db",
@@ -2454,7 +2454,7 @@ impl DAADCatalog {
         Err("state.db not found in standard preservation paths".into())
     }
 
-    // / Opens SQLite catalog at specified path with read-only flags.
+    /// Opens SQLite catalog at specified path with read-only flags.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, String> {
         let p = path.as_ref().to_path_buf();
         if !p.exists() {
@@ -2511,7 +2511,7 @@ impl DAADCatalog {
         })
     }
 
-    // / Query preserved games with optional platform and title filter.
+    /// Query preserved games with optional platform and title filter.
     pub fn query_games(
         &self,
         platform: Option<&str>,
@@ -2567,11 +2567,11 @@ impl DAADCatalog {
     }
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn test_rejection_rules() {
         let (rej, reason) =
             DAADBytecodeParser::is_explicit_rejection(b"<html></html>", "index.html");
@@ -2582,7 +2582,7 @@ mod tests {
         assert!(rej);
     }
 
-    # [test]
+    #[test]
     fn test_synthetic_drc_ddb_validation() {
         // Build a minimal, structurally valid DRC v2 Spectrum DDB
         let mut data = vec![0u8; 1024];

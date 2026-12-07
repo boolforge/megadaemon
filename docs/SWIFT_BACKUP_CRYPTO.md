@@ -1,4 +1,4 @@
-# Swift Backup (org.swiftapps.swiftbackup) — container encryption and formatting
+# Swift Backup (org.swiftapps.swiftbackup) — criptografía y formato del contenedor
 
 Documento de ingeniería **medido**, no inferido. Cada afirmación lleva la
 clase/método (ofuscados, R8) o el symbol/export donde se obtuvo. Lo que no
@@ -8,7 +8,7 @@ se pudo determinar está marcado explícitamente como pendiente.
 > `d.apkpure.net`. El **túnel al móvil estaba caído** (530) y la API key
 > del MCP estaba revocada para toda la flota: no hizo falta el móvil.
 
-# #1. Analyzed artifacts
+## 1. Artefactos analizados
 
 | Artefacto | Tamaño | sha256 |
 |---|---|---|
@@ -41,7 +41,7 @@ Java_com_swiftapps_sba_SbaSwiftTarNative_{createTarToFdWithWriteStatsRaw,extract
 Java_com_swiftapps_sba_SbaZstdNative_{compressZstdBytes,compressZstdFdToFdRaw,...}
 ```
 
-# #2. P5 — the key derivation (this is what W3 was asking for)
+## 2. P5 — la derivación de la clave (esto es lo que pedía W3)
 
 ### 2.1 El KDF es **Argon2id**, NO PBKDF2
 
@@ -79,7 +79,7 @@ Argon2id parallelism must be in 1..8
 4. Si no coincide ⇒ `IOException("Invalid SBA archive key")`.
    Si el archivo está cifrado y no hay clave ⇒ `"Archive key required for encrypted SBA payload"`.
 
-# ## 2.3 It is not a key: it is a **key tree**
+### 2.3 No es una clave: es un **árbol de claves**
 
 `Ly87;.<clinit>` inicializa **ocho etiquetas** (info-strings) distintas:
 
@@ -99,7 +99,7 @@ SBA2-index-metadata-mac-v1
 `HmacSHA256` sobre `SecretKeySpec` y `Ly87;.c`/`Ly87;.e` son los helpers
 SHA-256 (con `e` devolviendo 8 bytes a partir de un índice).
 
-# ## 2.4 ⚠️ False friends (don't use them)
+### 2.4 ⚠️ Falsos amigos (no los uses)
 
 * `Argon2-Salt`, `Argon2-Memory`, `Argon2-Passes`, `Argon2-Parallelism`,
   `Key-Derivation` ⇒ **no** son la config de Swift Backup: pertenecen a
@@ -114,7 +114,7 @@ SHA-256 (con `e` devolviendo 8 bytes a partir de un índice).
 * `Aegis256(password=<redacted>)` ⇒ aparece en `com.jcraft.jsch` (KEX de JSch),
   no en Swift Backup.
 
-# # 3. AEGIS: native implementation and AEAD **piecewise**
+## 3. AEGIS: implementación nativa y AEAD **por trozos**
 
 * El AEGIS-256 **no está en Java**: vive en `libsba_archive.so`
   (`SbaLibaegisCryptoNative`).
@@ -135,7 +135,7 @@ SHA-256 (con `e` devolviendo 8 bytes a partir de un índice).
 * Compresión: **zstd** (`SbaZstdNative`, y `SbaSwiftTarNative` con rutas
   `…Zstd…`) ⇒ el tar interior va comprimido con zstd.
 
-# #4. Container Format (Measured)
+## 4. Formato del contenedor (medido)
 
 ### 4.1 Cabecera (`SbaArchiveHeaderInfo` = `Lk87;`, `SbaRootArchiveHeaderInfo` = `Lmb7;`)
 
@@ -164,7 +164,7 @@ máximo de índice                         (1048576 = 0x100000)
 "Trailing bytes after SBA index records: "
 ```
 
-# ## 4.3 The header is a **"SBA info page" of 128 bytes**
+### 4.3 La cabecera es una **"SBA info page" de 128 bytes**
 
 Medido en el lector `Lt97;.u`:
 
@@ -187,7 +187,7 @@ readSbaInfoPage(fd, offset=0, size=128)   # "Lsf4;->readSbaInfoPage"
   `kdf` ⇒ ⇒ **el lector no necesita conocer ningún valor por defecto**: todo
   (método, iteraciones, sal) está en el propio archivo.
 
-# ## 4.4 Numeric IDs (those in the header)
+### 4.4 Ids numéricos (los que van en la cabecera)
 
 | Enum | ids |
 |---|---|
@@ -196,7 +196,7 @@ readSbaInfoPage(fd, offset=0, size=128)   # "Lsf4;->readSbaInfoPage"
 
 ⇒ `encryptionMethodId=4` ⇒ AEGIS-256; `kdfMethodId=1` ⇒ Argon2id.
 
-# ## 4.5 What is native (and why it matters to the reader)
+### 4.5 Qué es nativo (y por qué importa para el lector)
 
 | Parte | Dónde vive |
 |---|---|
@@ -213,7 +213,7 @@ derivación de nonce/AAD.** Lo que sí es escribible sin suposiciones: el
 **Argon2id** (medido), el **modelo de cabecera** y los **ids**, y el interior
 **tar+zstd**. El resto necesita **un `.dat` real** (o RE del parser nativo).
 
-# ## 4.7 Wired layout of the info page — **measured in the native writer**
+### 4.7 Layout en cable de la info page — **medido en el escritor nativo**
 
 El escritor (`libsba_archive.so`, `x86_64`) serializa la página con un
 *builder* de append. Helpers identificados por desensamblado:
@@ -266,7 +266,7 @@ Orden de escritura **medido** (x86_64, función que referencia el magic):
   orden de campos aunque el *stream* sea idéntico ⇒ contrastar siempre con
   un fichero real antes de fiarse.
 
-# ## 4.8 Interoperability with what the fleet already has
+### 4.8 Interoperabilidad con lo que ya tiene la flota
 
 * El interior es un **tar** (rutas `extractTarFromFdRaw`, `listTarEntries…`),
   comprimido con **zstd** ⇒ encaja con `backup_formats.rs` (TAR + zstd) y con
@@ -288,7 +288,7 @@ Orden de escritura **medido** (x86_64, función que referencia el magic):
    (HKDF? SHA-256 encadenado?): las 8 etiquetas están medidas, la función no.
 5. `metadata.json` real de `appconfigs/data/`: el conjunto real de claves.
 
-# #6. Recipe for the Rust reader (what can be implemented now)
+## 6. Receta para el lector Rust (lo que puede implementarse ya)
 
 ```
 clave_maestra = Argon2id(

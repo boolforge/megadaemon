@@ -1,23 +1,23 @@
-// ! **Option B: RAW of partitions** (forensic dump, block by block).
+//! **Opción B: RAW de particiones** (volcado forense, bloque a bloque).
 //!
-// ! This is **not** a user backup: it is the *bit by bit* copy of the
-// ! partitions, for later forensic analysis (deletion recovery,
-// ! data analysis that no app sees, Wear Leveling…).
+//! Esto **no** es un backup de usuario: es la copia *bit a bit* de las
+//! particiones, para análisis forense posterior (recuperación de borrados,
+//! análisis de datos que ninguna app ve, Wear Leveling…).
 //!
-// ! ## The rules of the game (non-negotiable)
+//! ## Las reglas del juego (no negociables)
 //!
 //! * **Sólo lectura.** Todo el módulo abre ficheros con [`std::fs::File::open`]
-// !   (reading mode). **Never** written, formatted, deleted or resized
-// !   nothing: the dump *overwrites the block in the destination*, not the source.
+//!   (modo lectura). **Nunca** se escribe, formatea, borra ni redimensiona
+//!   nada: el volcado *sobrescribe el bloque en el destino*, no el origen.
 //! * **No cabe en el móvil.** Medido: `/data` tiene **10 GB libres** y la
 //!   partición `userdata` mide **225 GB**. Por eso el diseño es
-// !   **source = partition, destination = Drive, piecewise, resumable and
-// !   verified** (never "dump to a local file").
-// ! * **Prior notice.** The plan says how many bytes are going to be output **before**
-// !   start: 225 GB against 10 GB free ⇒ without that notice, the operation
-// !   It would destroy the cell phone itself that you want to back up.
+//!   **origen = partición, destino = Drive, por trozos, reanudable y
+//!   verificado** (nunca "volcar a un fichero local").
+//! * **Aviso previo.** El plan dice cuántos bytes van a salir **antes** de
+//!   empezar: 225 GB contra 10 GB libres ⇒ sin ese aviso, la operación
+//!   destruiría el propio móvil que se quiere respaldar.
 //!
-// ! ## What is measured from the device
+//! ## Lo que se mide del dispositivo
 //!
 //! * `/proc/partitions` ⇒ lista real de dispositivos y tamaño (en bloques de
 //!   1 KiB).
@@ -26,15 +26,15 @@
 //! * `/dev/block/by-name/` ⇒ los nombres lógicos de Samsung (`userdata`,
 //!   `super`, `efs`, `metadata`…).
 //! * `/proc/mounts` ⇒ qué partición está montada donde y con qué FS.
-// ! * The **superblock** of each partition ⇒ the actual file system,
+//! * El **superbloque** de cada partición ⇒ el sistema de ficheros real,
 //!   leído del propio bloque (sin `blkid`, que no existe en Android).
 //!
-// ! ## Dump format
+//! ## Formato del volcado
 //!
-// ! The content is the raw block, **untransformed**: concatenate the
-// ! chunks rebuilds the disk byte by byte. The manifest (JSON) carries the
-// ! SHA-256 of each chunk and the global SHA-256, so verification is
-// ! exact and does not depend on Drive.
+//! El contenido es el bloque crudo, **sin transformar**: concatenar los
+//! trozos reconstruye el disco byte a byte. El manifiesto (JSON) lleva el
+//! SHA-256 de cada trozo y el SHA-256 global, así que la verificación es
+//! exacta y no depende de Drive.
 
 use crate::backup_stream::{ChunkRecord, Pipeline};
 use serde::{Deserialize, Serialize};
@@ -46,10 +46,10 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 // ---------------------------------------------------------------------------
-// Filesystems (detected by reading the superblock)
+// Sistemas de ficheros (detectados leyendo el superbloque)
 // ---------------------------------------------------------------------------
 
-// / File system detected in the superblock.
+/// Sistema de ficheros detectado en el superbloque.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FsKind {
     /// ext2/ext3/ext4.
@@ -58,22 +58,22 @@ pub enum FsKind {
     F2fs,
     /// exFAT (la sdcard).
     ExFat,
-    // /FAT12/16/32.
+    /// FAT12/16/32.
     Vfat,
     /// NTFS.
     Ntfs,
     /// XFS.
     Xfs,
-    // /SquashFS (boot partition images).
+    /// SquashFS (las imágenes de partición de arranque).
     Squashfs,
     /// EROFS (Android 12+).
     Erofs,
-    // / Unknown (could not be read or not recognized).
+    /// Desconocido (no se ha podido leer o no se reconoce).
     Unknown,
 }
 
 impl FsKind {
-    // / Stable name.
+    /// Nombre estable.
     pub fn as_str(self) -> &'static str {
         match self {
             FsKind::Ext4 => "ext4",
@@ -88,7 +88,7 @@ impl FsKind {
         }
     }
 
-    // / Is it a data FS (system ones are read-only)?
+    /// ¿Es un FS de datos (los de sistema son de sólo lectura)?
     pub fn is_data_fs(self) -> bool {
         matches!(
             self,
@@ -96,15 +96,15 @@ impl FsKind {
         )
     }
 
-    // / Does the name correspond to a data FS?
+    /// ¿El nombre corresponde a un FS de datos?
     fn is_data_fs_str(s: &str) -> bool {
         matches!(s, "ext4" | "f2fs" | "exfat" | "vfat")
     }
 }
 
-// / Reads the superblock of a device or file and tells what FS it is.
+/// Lee el superbloque de un dispositivo o fichero y dice qué FS es.
 ///
-// / Read the first 8 KiB (read only) and compare the known magics:
+/// Lee los primeros 8 KiB (sólo lectura) y compara las magias conocidas:
 /// * ext2/3/4 → `0xEF53` en el offset 1024+56
 /// * f2fs → `0xF2F52010` en el offset 1024
 /// * exFAT → `"EXFAT   "` en el offset 1024
@@ -130,7 +130,7 @@ pub fn probe_fs(path: &Path) -> FsKind {
         if m == [0xF2, 0xF5, 0x20, 0x10] {
             return FsKind::F2fs;
         }
-        // erofs (magic is at 1024+40)
+        // erofs (el magic está en 1024+40)
         if b.len() >= 1024 + 44 {
             let m = &b[1024 + 40..1024 + 44];
             if m == [0xE0, 0xF5, 0xE1, 0xE2] {
@@ -157,11 +157,11 @@ pub fn probe_fs(path: &Path) -> FsKind {
             return FsKind::Ntfs;
         }
     }
-    // fat: bytes 510-512 are "FAT12", "FAT16" or "FAT32"
+    // fat: los bytes 510-512 son "FAT12 ", "FAT16 " o "FAT32 "
     if b.len() >= 513 && b[510] == b'F' && b[511] == b'A' && b[512] == b'T' {
         return FsKind::Vfat;
     }
-    // xfs / squashfs (header)
+    // xfs / squashfs (cabecera)
     if b.len() >= 4 {
         if &b[0..4] == b"XFSB" {
             return FsKind::Xfs;
@@ -177,26 +177,26 @@ pub fn probe_fs(path: &Path) -> FsKind {
 // Particiones
 // ---------------------------------------------------------------------------
 
-// / An actual partition of the device.
+/// Una partición real del dispositivo.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PartitionInfo {
     /// Nombre lógico (`userdata`) o de dispositivo (`sda34`).
     pub name: String,
     /// Ruta del dispositivo (`/dev/block/sda34`).
     pub device: String,
-    // / major of the device.
+    /// major del dispositivo.
     pub major: u32,
-    // /minor of the device.
+    /// minor del dispositivo.
     pub minor: u32,
     /// Tamaño en bytes.
     pub size_bytes: u64,
-    // / File system (read from superblock).
+    /// Sistema de ficheros (leído del superbloque).
     pub fs: Option<String>,
-    // /Mount point (if mounted).
+    /// Punto de montaje (si está montada).
     pub mount: Option<String>,
-    // / Is it read-only?
+    /// ¿Es de sólo lectura?
     pub read_only: bool,
-    // / Is it a disk block (and not a normal file)?
+    /// ¿Es un bloque de disco (y no un fichero normal)?
     pub is_block: bool,
 }
 
@@ -206,7 +206,7 @@ impl PartitionInfo {
         self.size_bytes / (1024 * 1024)
     }
 
-    // / JSON report.
+    /// Informe JSON.
     pub fn to_json(&self) -> Value {
         json!({
             "name": self.name,
@@ -226,13 +226,13 @@ impl PartitionInfo {
 /// Una línea de `/proc/partitions`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProcPartition {
-    // / Device name.
+    /// Nombre del dispositivo.
     pub name: String,
-    // /major.
+    /// major.
     pub major: u32,
     /// minor.
     pub minor: u32,
-    // / Size in 1 KiB blocks.
+    /// Tamaño en bloques de 1 KiB.
     pub blocks: u64,
 }
 
@@ -274,14 +274,14 @@ pub fn parse_proc_partitions(text: &str) -> Vec<ProcPartition> {
     out
 }
 
-// / A mount point.
+/// Un punto de montaje.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MountEntry {
-    // / Device.
+    /// Dispositivo.
     pub device: String,
-    // /Mount point.
+    /// Punto de montaje.
     pub mount: String,
-    // / Type of FS.
+    /// Tipo de FS.
     pub fstype: String,
 }
 
@@ -305,9 +305,9 @@ pub fn parse_mounts(text: &str) -> Vec<MountEntry> {
 /// Información de `/sys/class/block/<dev>`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct SysBlockInfo {
-    // / Size in sectors of 512 B.
+    /// Tamaño en sectores de 512 B.
     pub sectors: u64,
-    // / Read-only?
+    /// ¿De sólo lectura?
     pub read_only: bool,
 }
 
@@ -353,7 +353,7 @@ pub fn read_by_name(root: &str) -> BTreeMap<String, String> {
     out
 }
 
-// /Lists the actual partitions of the device.
+/// Lista las particiones reales del dispositivo.
 ///
 /// `root` es `/` en el móvil (o un directorio de pruebas).
 pub fn list_partitions(root: &str) -> Vec<PartitionInfo> {
@@ -366,7 +366,7 @@ pub fn list_partitions(root: &str) -> Vec<PartitionInfo> {
     let sys = read_sys_block(root);
     let by_name = read_by_name(root);
 
-    // Logical name of each device.
+    // Nombre lógico de cada dispositivo.
     let mut logical: BTreeMap<String, String> = BTreeMap::new();
     for (name, dev) in by_name.iter() {
         logical.insert(dev.clone(), name.clone());
@@ -380,7 +380,7 @@ pub fn list_partitions(root: &str) -> Vec<PartitionInfo> {
             Some(s) if s.sectors > 0 => s.sectors * 512,
             _ => p.blocks * 1024,
         };
-        // Is it mounted?
+        // ¿Está montada?
         let mut mount: Option<String> = None;
         for m in &mounts {
             if m.device.ends_with(&p.name) || m.device == real {
@@ -388,9 +388,9 @@ pub fn list_partitions(root: &str) -> Vec<PartitionInfo> {
                 break;
             }
         }
-        // Read-only?
+        // ¿De sólo lectura?
         let ro = sys.get(&p.name).map(|s| s.read_only).unwrap_or(false);
-        // The FS is read from the superblock (read-only).
+        // El FS se lee del superbloque (sólo lectura).
         let fs = if Path::new(&device).exists() {
             Some(probe_fs(Path::new(&device)).as_str().to_string())
         } else {
@@ -415,22 +415,22 @@ pub fn list_partitions(root: &str) -> Vec<PartitionInfo> {
 }
 
 // ---------------------------------------------------------------------------
-// The raw plan
+// El plan del raw
 // ---------------------------------------------------------------------------
 
-// / The plan of a raw dump.
+/// El plan de un volcado raw.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RawPlan {
-    // / Partitions that enter.
+    /// Particiones que entran.
     pub partitions: Vec<PartitionInfo>,
-    // / Total bytes that will be output.
+    /// Bytes totales que van a salir.
     pub total_bytes: u64,
-    // / Notices (size vs. free space, etc.).
+    /// Avisos (tamaño frente a espacio libre, etc.).
     pub warnings: Vec<String>,
 }
 
 impl RawPlan {
-    // / JSON report.
+    /// Informe JSON.
     pub fn to_json(&self) -> Value {
         json!({
             "ok": true,
@@ -442,13 +442,13 @@ impl RawPlan {
     }
 }
 
-// / Build the raw plan.
+/// Construye el plan del raw.
 ///
 /// `selection` son los nombres de partición (lógicos o de dispositivo). Vacío
-// / = all those that have data (those mounted with a data FS).
+/// = todas las que tengan datos (las montadas con un FS de datos).
 ///
 /// `free_bytes` son los bytes libres del móvil: si el volcado no cabe, se
-// / warn **before** starting (which is the requirement: 225 GB versus 10 GB).
+/// avisa **antes** de empezar (que es el requisito: 225 GB contra 10 GB).
 pub fn plan_raw(root: &str, selection: &[String], free_bytes: u64) -> RawPlan {
     let all = list_partitions(root);
     let mut partitions = Vec::new();
@@ -461,7 +461,7 @@ pub fn plan_raw(root: &str, selection: &[String], free_bytes: u64) -> RawPlan {
         if !wanted {
             continue;
         }
-        // If none in particular has been requested, only the data ones.
+        // Si no se ha pedido ninguna en concreto, sólo las de datos.
         if selection.is_empty() {
             let is_data = p.fs.as_deref().map(FsKind::is_data_fs_str).unwrap_or(false);
             if !is_data {
@@ -497,20 +497,20 @@ pub fn plan_raw(root: &str, selection: &[String], free_bytes: u64) -> RawPlan {
 // El volcado
 // ---------------------------------------------------------------------------
 
-// / Dump options.
+/// Opciones del volcado.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RawOptions {
-    // / Source device.
+    /// Dispositivo de origen.
     pub device: String,
-    // / Chunk size (multiple of 256 KiB).
+    /// Tamaño de trozo (múltiplo de 256 KiB).
     pub chunk_bytes: u64,
-    // / Byte cap (0 = the entire partition).
+    /// Tope de bytes (0 = la partición entera).
     pub max_bytes: u64,
-    // / Label.
+    /// Etiqueta.
     pub label: String,
 }
 
-// / The size of the chunk of the streaming upload (the knob decides it).
+/// The size of the chunk of the streaming upload (the knob decides it).
 fn stream_chunk_bytes() -> u64 {
     crate::effective_config::u64_de(
         "backups.stream_chunk_bytes",
@@ -529,29 +529,29 @@ impl Default for RawOptions {
     }
 }
 
-// /Dump report.
+/// Informe del volcado.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RawReport {
-    // / Source device.
+    /// Dispositivo de origen.
     pub device: String,
-    // / Label.
+    /// Etiqueta.
     pub label: String,
     /// Bytes volcados.
     pub bytes: u64,
-    // / Total device size.
+    /// Tamaño total del dispositivo.
     pub size_bytes: u64,
-    // / Chunks (with their SHA-256).
+    /// Trozos (con su SHA-256).
     pub chunks: Vec<ChunkRecord>,
-    // / global SHA-256 (from dumped content).
+    /// SHA-256 global (del contenido volcado).
     pub sha256: String,
-    // /FS detected.
+    /// FS detectado.
     pub fs: Option<String>,
     /// Epoch de creación.
     pub created_at: u64,
 }
 
 impl RawReport {
-    // / JSON report.
+    /// Informe JSON.
     pub fn to_json(&self) -> Value {
         json!({
             "ok": true,
@@ -567,12 +567,12 @@ impl RawReport {
     }
 }
 
-// / Dumps a device **block by block** to the pipe.
+/// Vuelca un dispositivo **bloque a bloque** a la tubería.
 ///
 /// * Abre el dispositivo en **sólo lectura** (`File::open`): no se escribe
-// / never at the origin.
-// /* Each block goes with its SHA-256 (manifest) and is **pushed** to the
-// /pipe - Uploads to Drive while the disk is being read.
+///   nunca en el origen.
+/// * Cada bloque va con su SHA-256 (manifiesto) y se **empuja** a la
+///   tubería: se sube a Drive mientras se lee el disco.
 /// * `max_bytes` permite acotar el volcado (pruebas).
 pub fn dump_to_stream(
     device: &Path,
@@ -631,11 +631,11 @@ pub fn dump_to_stream(
     })
 }
 
-// / Verifies a dump by rereading the device and comparing hashes.
+/// Verifica un volcado releyendo el dispositivo y comparando los hashes.
 ///
-// / It is **strong** verification: if the mobile has changed since the dump
-// / (files modified while backing up), the hashes do not match and
-// / you know exactly which blocks changed.
+/// Es la verificación **fuerte**: si el móvil ha cambiado desde el volcado
+/// (ficheros modificados mientras se respaldaba), los hashes no cuadran y
+/// se sabe exactamente qué bloques cambiaron.
 pub fn verify_raw(device: &Path, report: &RawReport) -> Result<RawVerify, String> {
     let mut file = File::open(device).map_err(|e| format!("abrir {}: {e}", device.display()))?;
     let mut buf = vec![0u8; 1024 * 1024];
@@ -678,22 +678,22 @@ pub fn verify_raw(device: &Path, report: &RawReport) -> Result<RawVerify, String
     })
 }
 
-// / Dump verification report.
+/// Informe de la verificación de un volcado.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RawVerify {
-    // / Does everything fit?
+    /// ¿Todo cuadra?
     pub ok: bool,
-    // / Checked blocks.
+    /// Bloques comprobados.
     pub blocks_checked: usize,
-    // / Blocks that don't fit.
+    /// Bloques que no cuadran.
     pub blocks_bad: Vec<String>,
     /// Bytes releídos.
     pub bytes: u64,
-    // / Legible detail.
+    /// Detalle legible.
     pub detail: String,
 }
 
-// / Writes the dump manifest to disk.
+/// Escribe el manifiesto del volcado en disco.
 pub fn write_report(path: &Path, report: &RawReport) -> Result<(), String> {
     if let Some(p) = path.parent() {
         std::fs::create_dir_all(p).map_err(|e| format!("crear {}: {e}", p.display()))?;
@@ -704,7 +704,7 @@ pub fn write_report(path: &Path, report: &RawReport) -> Result<(), String> {
 }
 
 // ---------------------------------------------------------------------------
-// Free space
+// Espacio libre
 // ---------------------------------------------------------------------------
 
 /// Espacio libre de un punto de montaje (statvfs, sin `df`).
@@ -712,33 +712,33 @@ pub fn write_report(path: &Path, report: &RawReport) -> Result<(), String> {
 /// En el móvil `/` es la partición de sistema (sólo lectura): para el
 /// volcado raw lo que importa es el sitio donde vive `/data`.
 pub fn free_space(path: &str) -> u64 {
-    // The system call (statvfs) lives on the common crate border.
+    // La llamada al sistema (statvfs) vive en la frontera común del crate.
     crate::sys::espacio_libre(std::path::Path::new(path)).unwrap_or(0)
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn se_parsean_las_particiones_reales() {
         let txt = "major minor  #blocks  name\n\n   8        0 249892864 sda\n   8        1     20480 sda1\n   8       34 235732992 sda34\n 253        0   8192000 dm-0\n   7        0     111972 loop0\n";
         let p = parse_proc_partitions(txt);
-        // MEASURED (2026-11-25): the test expected 2 partitions, but the
+        // MEASURED (2026-11-25): el test esperaba 2 particiones, pero el
         // parser EXCLUYE a proposito los `dm-` (son volúmenes de RAM/VM, no
         // discos que se volquen) y `loop`.  Con el texto real quedan 3:
-        // sda, sda1 and sda34.  The test was expired, the parser was not.
+        // sda, sda1 y sda34.  El test estaba caducado, el parser no.
         assert_eq!(p.len(), 3);
         assert_eq!(p[0].name, "sda");
-        // sda1 (20480 blocks) and sda34 (235732992) follow, in order.
+        // sda1 (20480 bloques) y sda34 (235732992) siguen, en orden.
         assert_eq!(p[1].blocks, 20480);
         assert_eq!(p[2].blocks, 235732992);
         assert_eq!(p[2].name, "sda34");
-        // Neither loop nor dm- are discs that tip over.
+        // ni los loop ni los dm- son discos que se volquen.
         assert!(p.iter().all(|x| !x.name.starts_with("loop")));
     }
 
-    # [test]
+    #[test]
     fn se_parsean_los_montajes() {
         let txt = "/dev/block/dm-0 / ext4 ro,seclabel 0 0\n/dev/block/by-name/metadata /metadata ext4 rw 0 0\n";
         let m = parse_mounts(txt);
@@ -747,7 +747,7 @@ mod tests {
         assert_eq!(m[1].fstype, "ext4");
     }
 
-    # [test]
+    #[test]
     fn el_fs_se_detecta_por_el_superbloque() {
         let d = std::env::temp_dir().join(format!("md-raw-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
@@ -759,7 +759,7 @@ mod tests {
         let f = d.join("img.ext4");
         std::fs::write(&f, &sb).unwrap();
         assert_eq!(probe_fs(&f), FsKind::Ext4);
-        // And one from f2fs.
+        // Y uno de f2fs.
         let mut sb = vec![0u8; 4096];
         sb[1024..1024 + 4].copy_from_slice(&[0xF2, 0xF5, 0x20, 0x10]);
         let f2 = d.join("img.f2fs");
@@ -768,10 +768,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    # [test]
+    #[test]
     fn el_plan_avisa_si_no_cabe_en_el_movil() {
-        // A test directory: no /proc/partitions ⇒ empty plan with
-        // notice (nothing is invented).
+        // Un directorio de pruebas: no hay /proc/partitions ⇒ plan vacío con
+        // aviso (no se inventa nada).
         let p = plan_raw("/tmp/md-raw-no-existe", &[], 1024);
         assert!(p.partitions.is_empty());
         assert!(!p.warnings.is_empty());

@@ -22,7 +22,7 @@ Dependencias **nuevas**: ninguna.  Todo lo que hace falta ya estaba en `Cargo.to
 (`zip 2.2`, `flate2`, `sha2`, `serde_json`).  crates.io no es visible desde el sandbox, así que
 `Cargo.toml` **no se ha tocado**.
 
-# #2. Public API (contract)
+## 2. API pública (contrato)
 
 Las dos funciones que el resto del código llama **no cambian de firma**:
 
@@ -77,7 +77,7 @@ Además de las claves de siempre (`entries`, `dex_files`, `native_libs`, `abis`,
 | `exported_without_permission` | Componentes exportados sin permiso (ver §10) |
 | `security_findings` | Hallazgos del manifiesto con severidad (`debuggable`, `allowBackup`, cleartext…) |
 
-# ## 3.1 Manifest structure (extended, backward compatible)
+### 3.1 Estructura del manifiesto (ampliada, retro-compatible)
 
 `manifest_axml` **añade** claves; `manifest_canonical` (y por tanto `manifest_fingerprint`) **no
 cambia**, así que las huellas guardadas siguen siendo comparables:
@@ -131,7 +131,7 @@ Todo se mide sobre el DEX parseado con `crate::dex_decompile`:
 - `source_file_ratio < 0,05` con más de 50 clases ⇒ se suma +10 al score (típico R8).  No
   distingue R8 de ProGuard ni de un build con `strip`.
 
-# #5. Packagers and patch frameworks
+## 5. Empaquetadores y frameworks de parche
 
 Dos tablas de marcadores literales (id, nombre, marcador).  El marcador se busca en el texto
 minúsculas de: nombres de entrada del ZIP + strings del DEX + nombres de assets + `meta-data`.
@@ -174,7 +174,7 @@ minúsculas de: nombres de entrada del ZIP + strings del DEX + nombres de assets
 **Límite**: un marcador prueba que el artefacto **está dentro** del APK, no que esté activo.
 `patcher_toolkit` (de `app_intel`) añade el detalle de severidad del caso Lucky Patcher.
 
-# #6. Risk Permissions
+## 6. Permisos por riesgo
 
 | Clase | Significado | Ejemplos |
 |---|---|---|
@@ -222,7 +222,7 @@ El parser ELF es propio (≈100 líneas) y **sólo** little-endian: es el único
 `.so` de Android.  Se leen como mucho `MAX_SO_ANALYZED` (8) `.so` por APK; el resto se lista
 sin abrir (`stripped`/`exports` quedan `null`).
 
-# #9. APK Signing
+## 9. Firma de la APK
 
 | Clave | Significado |
 |---|---|
@@ -251,7 +251,7 @@ certificado, no se verifica que la firma sea válida.  El `cert_sha256` es el de
 lo que Android expone en `PackageManager` (y por eso el inventario lo guarda truncado a 4
 bytes).
 
-# #10. Components exported without permission
+## 10. Componentes exportados sin permiso
 
 Un componente con `android:exported="true"` y **sin** `android:permission` (o, en un
 `provider`, sin `readPermission`/`writePermission`) lo puede invocar **cualquier** app
@@ -311,7 +311,7 @@ Módulos destino ya existentes en el repo: `recording_vault.rs`, `backup_formats
 `signing_vault.rs`, `root_stealth.rs`, `csc_verify.rs`, `messaging.rs`, `npu_cv.rs`,
 `lab_kit.rs`.  Los marcados **(nuevo)** (`backup_engine.rs`) son la pieza que falta.
 
-# #13. Budget upload on mobile
+## 13. Presupuesto de carga en el móvil
 
 El móvil va cargado (load 17,6) ⇒ el escáner es **acotado por diseño**:
 
@@ -328,7 +328,7 @@ Topes: `MAX_SCAN_APPS = 60` apps por barrido (o el `limit` que se pase, siempre 
 `scan_installed` **no** calcula el hash de las APK ni lee los DEX: es un barrido de
 *riesgo*, no de *contenido*.  El hash completo es trabajo de `inventory`.
 
-# #14. Testing
+## 14. Pruebas
 
 Deterministas, sin red y sin dispositivo (`cargo test --lib`):
 
@@ -357,7 +357,7 @@ CARGO_PROFILE_DEV_LTO=false CARGO_PROFILE_DEV_CODEGEN_UNITS=16 \
 cargo test --lib -j 1 --offline apk_inventory app_intel
 ```
 
-# # 15. What is left out (and who should you ask for it)
+## 15. Lo que queda fuera (y a quién hay que pedirlo)
 
 | Necesidad | Estado | Dónde va |
 |---|---|---|
@@ -366,7 +366,7 @@ cargo test --lib -j 1 --offline apk_inventory app_intel
 | Tamaño exacto por APK | El escáner lo tiene (`size` de la entrada del ZIP) pero el volcado W2 no lo guardaba | `scan_installed` lo rellena cuando vuelva el canal |
 | Telemetría por app (quién llama a quién) | `endpoints` da los candidatos; falta correlación con el tráfico real | Requeriría captura de red en vivo |
 
-# ## 15.1 Exact patch for the MCP dispatcher (cockpit/web does it)
+### 15.1 Parche exacto para el dispatcher MCP (lo hace cockpit/web)
 
 Hoy `rust-core/src/mcp_ext.rs:435` despacha las acciones `analyze`, `dump` y `drift`, y el
 `default` cae en `inventory`.  Para añadir las tres acciones nuevas basta con **tres brazos**
@@ -398,7 +398,7 @@ acciones nuevas en la descripción (el `action` ya es un parámetro libre):
 y leer 1.262 APK no es una opción.
 
 
-# #16. Change history
+## 16. Historial de cambios
 
 | Fecha | Cambio |
 |---|---|

@@ -1,66 +1,66 @@
-// ! Account quota regime: before delegating you must know HOW
-// ! That account counts, because one regime and another are measured differently.
+//! Regimen de cuota de una cuenta: antes de delegar hay que saber COMO
+//! cuenta esa cuenta, porque un regimen y otro se miden distinto.
 //!
 //! ORIGEN (campaña de ingeniería inversa, tanda 3): `roviix/nexus`,
 //! `crates/nexus-accounts/src/usage.rs` — `AccountUsage`, `UsageWindow`,
 //! `PlanRegime`, `plan_regime`, `includes_third_party_models`.
 //! DESTINO: `rust-core/src/quota_guard.rs`.
 //!
-// ! THE IDEA (what is transplanted): an account can be in a regime
-// ! "legacy" (monthly fee with separate buckets for automatic and API usage) or
-// ! in a unified subscription regime (single bucket, with short cycle).
+//! LA IDEA (lo que se trasplanta): una cuenta puede estar en un regimen
+//! "legacy" (cuota mensual con cubos separados de uso automatico y de API) o
+//! en un regimen de suscripcion unificada (un solo cubo, con ciclo corto).
 //! Medir el % gastado de una cuenta sin saber su regimen da numeros que no
 //! significan nada: el 90 % de un ciclo semanal no es el 90 % de uno mensual.
 //!
 //! El regimen se deduce de:
 //!
-// ! * if the account entered by API key: UNKNOWN regime (no cycle);
-// ! * if you have separate automatic/API buckets: LEGACY;
+//! * si la cuenta entro por clave de API: regimen DESCONOCIDO (no hay ciclo);
+//! * si tiene cubos automatico/API separados: LEGACY;
 //! * si el nombre del plan es de los antiguos (`pro`, `hobby`, `start`...):
 //!   LEGACY;
 //! * si el nombre del plan es de los nuevos (`plus`, `premium`, `super`) o
 //!   empieza por `x_`/`grok_`: suscripcion unificada;
 //! * si el nombre es compartido (`ultra`, `enterprise`, `team`): se decide por
-// !   the DURATION of the cycle (10 days or less = unified, 20 or more = legacy).
+//!   la DURACION del ciclo (10 dias o menos = unificada, 20 o mas = legacy).
 //!
 //! ESTE MODULO NO EDITA `quota_guard.rs`: es pieza propia; el modulo
-// ! shared the flame.
+//! compartido la llama.
 
-// / How the quota of an account is measured.
+/// Como se mide la cuota de una cuenta.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Regimen {
-    // / Monthly cycle with separate buckets (automatic use and API).
+    /// Ciclo mensual con cubos separados (uso automatico y API).
     Legacy,
-    // / Unified subscription: a single bucket with short cycle.
+    /// Suscripcion unificada: un solo cubo con ciclo corto.
     SuscripcionUnificada,
-    // / Cannot know (no cycle or no data).
+    /// No se puede saber (no hay ciclo o no hay datos).
     Desconocido,
 }
 
-// / Milliseconds of a day.
+/// Milisegundos de un dia.
 pub const DIA_MS: i64 = 86_400_000;
 
-// / The quota data for an account, as returned by the provider.
+/// Los datos de cuota de una cuenta, tal y como los devuelve el proveedor.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Cuenta {
-    // / Name of the plan, as given by the provider.
+    /// Nombre del plan, tal cual lo da el proveedor.
     pub plan: Option<String>,
     /// Via de entrada (`apiKey` si entro con clave de API).
     pub via: Option<String>,
-    // / Spent percentage of the automatic use cube, if any.
+    /// Porcentaje gastado del cubo de uso automatico, si lo hay.
     pub porcentaje_automatico: Option<f64>,
-    // / API bucket spent percentage, if any.
+    /// Porcentaje gastado del cubo de API, si lo hay.
     pub porcentaje_api: Option<f64>,
-    // / Percentage spent of the total, if any.
+    /// Porcentaje gastado del total, si lo hay.
     pub porcentaje_total: Option<f64>,
-    // / Start of the cycle (epoch in milliseconds).
+    /// Inicio del ciclo (epoch en milisegundos).
     pub inicio_ciclo: Option<i64>,
-    // / End of cycle (epoch in milliseconds).
+    /// Fin del ciclo (epoch en milisegundos).
     pub fin_ciclo: Option<i64>,
 }
 
 impl Cuenta {
-    // / The quota regime of this account.
+    /// El regimen de cuota de esta cuenta.
     pub fn regimen(&self) -> Regimen {
         if self.via.as_deref() == Some("apiKey") {
             return Regimen::Desconocido;
@@ -107,7 +107,7 @@ impl Cuenta {
         Regimen::Desconocido
     }
 
-    // / If the account pool includes quota for third-party models.
+    /// Si el pool de la cuenta incluye cuota de modelos de terceros.
     ///
     /// `linea_api` es el umbral de agotamiento del cubo de API (por ejemplo
     /// `99.5`). `None` significa que todavia no se ha consultado el uso.
@@ -137,11 +137,11 @@ impl Cuenta {
     }
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn una_cuenta_por_clave_de_api_tiene_regimen_desconocido() {
         let cuenta = Cuenta {
             via: Some("apiKey".to_string()),
@@ -151,7 +151,7 @@ mod tests {
         assert_eq!(cuenta.regimen(), Regimen::Desconocido);
     }
 
-    # [test]
+    #[test]
     fn los_cubos_separados_son_del_regimen_legacy() {
         let cuenta = Cuenta {
             porcentaje_api: Some(12.0),
@@ -160,7 +160,7 @@ mod tests {
         assert_eq!(cuenta.regimen(), Regimen::Legacy);
     }
 
-    # [test]
+    #[test]
     fn los_nombres_de_plan_dicen_el_regimen() {
         let legacy = Cuenta {
             plan: Some("Pro".to_string()),
@@ -175,7 +175,7 @@ mod tests {
         assert_eq!(unificada.regimen(), Regimen::SuscripcionUnificada);
     }
 
-    # [test]
+    #[test]
     fn con_nombre_compartido_manda_la_duracion_del_ciclo() {
         let semanal = Cuenta {
             plan: Some("ultra".to_string()),
@@ -196,13 +196,13 @@ mod tests {
         assert_eq!(mensual.regimen(), Regimen::Legacy);
     }
 
-    # [test]
+    #[test]
     fn sin_datos_no_se_inventa_un_regimen() {
         assert_eq!(Cuenta::default().regimen(), Regimen::Desconocido);
         assert_eq!(Cuenta::default().incluye_modelos_de_terceros(99.5), None);
     }
 
-    # [test]
+    #[test]
     fn la_suscripcion_unificada_no_trae_modelos_de_terceros() {
         let cuenta = Cuenta {
             plan: Some("super".to_string()),
@@ -211,7 +211,7 @@ mod tests {
         assert_eq!(cuenta.incluye_modelos_de_terceros(99.5), Some(false));
     }
 
-    # [test]
+    #[test]
     fn el_legacy_mira_el_cubo_de_api() {
         let cuenta = Cuenta {
             plan: Some("pro".to_string()),

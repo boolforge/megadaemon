@@ -35,7 +35,7 @@ pub struct Sha256 {
 }
 
 impl Sha256 {
-    // /A new hash.
+    // / A new hash.
     pub fn nuevo() -> Sha256 {
         Sha256 {
             h: [

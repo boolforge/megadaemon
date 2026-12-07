@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Certificates and venues
+# Certificados y sedes
 
 > Sesión `371c8b0a-086a-4ae1-9493-9e11ec104613` · agente **General** · 100 mensajes
 
@@ -201,7 +201,7 @@ Let me copy the changed files.
 
 AEAD por trozos **replicado y medido**. Commit listo (sin push).
 
-# #3 lines per block
+## 3 líneas por bloque
 
 **1 · RE de la nativa** — Medido en `libsba_archive.so` (x86_64; ARM64 coincide): el helper de enteros **es SHA-256** (los H0..H7 en `.rodata` son `6a09e667…5be0cd19` y el relleno final usa la longitud en bits **big-endian**). **nonce = SHA-256(`SBA1-AEGIS256-entry-chunk-nonce-v1` ‖ salt)**, **AAD = SHA-256(`SBA1-AEGIS256-entry-chunk-aad-v1` ‖ salt)** — mismo bloque, etiquetas distintas (separación de dominio). `D` = **16 bytes = el salt**. Tamaño de trozo `1..=0x10000` (64 KiB), **etiqueta AEAD de 16 B**, y el AEAD es un **flujo continuo por entrada** (el contexto se construye una vez ⇒ el relleno va al final ⇒ el `aegis.rs` del repo sirve tal cual). **Tocado:** sólo la nativa (lectura). **No bloquea.**
 
@@ -236,7 +236,7 @@ swift-verify --file /tmp/swift.dat --passphrase '<la del backup>' --dump /tmp/sw
 
 ⇒ Si el encuadre cuadra, el JSON traerá `"descifrado": {"status":"ok", …}` y `/tmp/swift_plano.bin` será el contenido **descifrado y verificado** (etiqueta AEAD correcta). Si no cuadra, el `intentos` dirá **cuántas geometrías** se probaron ⇒ así sé qué campo de la cabecera falta.
 
-# # What is left open (written in the code and in the doc, not hidden)
+## Lo que queda abierto (escrito en el código y en el doc, no escondido)
 
 | Pieza | Estado |
 |---|---|

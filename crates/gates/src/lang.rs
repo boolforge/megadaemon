@@ -519,7 +519,7 @@ pub fn parsear_catalogo(texto: &str) -> Result<Catalogo, String> {
 ///
 /// ONLY a name that looks like an identifier is a placeholder (`{nombre}`).
 /// A `{...}` that carries prose (the body of a request, for example) is not:
-// / comparing those across languages ​​​​would accuse the translation of
+// / comparing those across languages ​​would accuse the translation of
 /// translating the EXAMPLE (MEASURED 2026-12-01: `[[old, new]]` vs
 /// `[[viejo, nuevo]]` is not a broken placeholder, it is a translation).
 pub fn huecos(texto: &str) -> BTreeSet<String> {

@@ -1,4 +1,4 @@
-# P2P RESILIENCE — identity, bus and reconnection subsystem design
+# RESILIENCIA P2P — diseño del subsistema de identidad, bus y reconexión
 
 > **Estado: DISEÑO. Nada de esto está implementado.**
 > Fecha: 2026-11-26 · Rama: `integracion/todas` · Base: `b8de8e9`.
@@ -14,7 +14,7 @@
 
 ---
 
-# #0. Executive Summary
+## 0. Resumen ejecutivo
 
 El problema **no** es "el túnel se cae". Es:
 
@@ -48,7 +48,7 @@ Lo que **no** se va a hacer, y por qué:
 
 ---
 
-# # 1. The problem, measured
+## 1. El problema, medido
 
 | # | Síntoma | Causa | Dónde |
 |---|---|---|---|
@@ -83,7 +83,7 @@ estar apagado, y porque el `raw` de GitHub cachea y da la URL de *ayer*.
 antemano** (Nivel 1). Y, como la ruta puede estar caída en ese instante,
 **el móvil debe tirar (pull) de las órdenes** (Nivel 2).
 
-# ## 1.1 What already exists and must be reused
+### 1.1 Lo que ya existe y hay que reutilizar
 
 | Pieza | Fichero | Líneas | Qué aporta |
 |---|---|---|---|
@@ -107,7 +107,7 @@ resultado posible (dos formatos, dos carpetas en Drive, dos "outward-facing").
 
 ---
 
-# #2. State of the art
+## 2. Estado del arte
 
 La pregunta que ordena esta sección: **¿qué problema resuelve cada mecanismo?**
 Hay que distinguir tres familias:
@@ -204,7 +204,7 @@ Fuentes: <https://www.wireguard.com/protocol/> ·
 | Criptokey routing (`AllowedIPs` = rutas + ACL) | **No como descubrimiento** | `AllowedIPs` es ACL local; no resuelve "quién es este nodo" |
 | El data plane | **Opcional (§5)** | Requiere `wireguard-tools` en el móvil (**NO VERIFICADO**) |
 
-# ## 2.3 QUIC/HTTP3 and connection migration — (A) another way
+### 2.3 QUIC / HTTP3 y la migración de conexión — (A) por otra vía
 
 Fuentes: <https://www.rfc-editor.org/rfc/rfc9000.html> (§5.1, §8.2, §9, §9.1-9.3,
 §9.5) · <https://www.rfc-editor.org/rfc/rfc9001.html> (§4.5, §5.8, §9.1) ·
@@ -243,7 +243,7 @@ Nivel 1 usa un **identificador de sesión estable e independiente de la
 dirección** (§3.1) = el CID de QUIC convertido en "identidad de nodo + endpoint
 reubicable".
 
-# ## 2.4 MPTCP (RFC 8684) and its actual use in mobile networks
+### 2.4 MPTCP (RFC 8684) y su uso real en redes móviles
 
 Fuente: <https://www.rfc-editor.org/rfc/rfc8684.html>.
 
@@ -315,7 +315,7 @@ Fuentes: <https://tailscale.com/docs/reference/derp-servers> ·
 y el relay es un **piso de degradación**, no la arquitectura. El Nivel 1 es el
 *plano de control* de MegaDaemon; el Nivel 3 es el *plano de datos*.
 
-# ## 2.6 Relays and discovery: Syncthing, TURN/ICE, BitTorrent DHT — (C)
+### 2.6 Relés y descubrimiento: Syncthing, TURN/ICE, BitTorrent DHT — (C)
 
 - **Syncthing Relay v1** (<https://docs.syncthing.net/specs/relay-v1.html>):
   dos modos — *protocol mode* (TLS, con `Device ID` de 32 bytes; el relé
@@ -377,7 +377,7 @@ Fuentes: <https://en.wikibooks.org/wiki/OpenSSH/Cookbook/Multiplexing> ·
   ⇒ **Ésta es la pieza que falta**: el **túnel inverso persistente** (el móvil
   mantiene el socket abierto; el emisor entra por el lado que puede).
 
-# ## 2.8 Xray / V2Ray / sing-box — (A)+(C), with another objective
+### 2.8 Xray / V2Ray / sing-box — (A)+(C), con otro objetivo
 
 Fuentes: <https://github.com/TrayBer/Mochi/blob/lx/docs-lx/xray-protocols-explained.md>
 (documentación de un *fork* de sing-box que describe el comportamiento de Xray) ·
@@ -415,7 +415,7 @@ es de censura sino de **descubrimiento**. Lo que sí se toma de esta familia es
 la idea de **tunelizar dentro de un protocolo que los proxies ya dejan pasar**
 (§3.3.6).
 
-# ## 2.9 Summary table: the three families
+### 2.9 Tabla resumen: las tres familias
 
 | | **(A) Transporte con reconexión** | **(B) VPN con identidad estable** | **(C) Relé que reencamina** |
 |---|---|---|---|
@@ -433,9 +433,9 @@ después el (A) para no perder el contexto, y el bus por debajo de todo.
 
 ---
 
-# #3. Proposed design
+## 3. Diseño propuesto
 
-# ## 3.0 Overview
+### 3.0 Vista general
 
 ```
                  ┌──────────────────────────────────────────┐
@@ -474,7 +474,7 @@ funciona, el bus entrega en el siguiente pull. Si Drive no funciona, el repo
 entrega. Si el repo cachea, el relé entrega. **El trabajo nunca depende de que
 un canal esté vivo.**
 
-# ## 3.1 Level 1 — Identity and relocatable endpoint
+### 3.1 Nivel 1 — Identidad y endpoint reubicable
 
 **Identidad.** **Ya existe** (`resonance.rs:515-549`): clave Ed25519 por nodo
 en `<state_dir>/tablón/clave-<nodo>.ed25519` (0600), generada con
@@ -578,7 +578,7 @@ define el tipo de carta `"latido"` (`TIPOS[0]`) con cuerpo libre. El Nivel 1
    además se mira `state/channel.json` del repo (cuyo push es inmediato).
    **Éste es el número que hay que bajar**, y es el motivo del Nivel 3.
 
-# ## 3.2 Level 2 — PULL control bus
+### 3.2 Nivel 2 — Bus de control PULL
 
 **Por qué PULL y no PUSH.** Un bus PUSH exige que el emisor **encuentre** al
 móvil **y** que el móvil esté en línea en el instante de la orden. Con un
@@ -771,7 +771,7 @@ espera al pull.
 plano" no significa "en tiempo real", significa "sin canal de control
 dedicado". El bus es ese canal.
 
-# ## 3.3 Level 3 — End-to-end reconnection
+### 3.3 Nivel 3 — Reconexión extremo a extremo
 
 **Modelo de sesión.** Inspirado en SSP de mosh, pero **invertido** (el emisor
 es el que rota).
@@ -1045,7 +1045,7 @@ X %** (2 % por defecto) en 24 h con el móvil **en reposo y la pantalla apagada*
 
 ---
 
-# #5. Optional integration with WireGuard
+## 5. Integración opcional con WireGuard
 
 **Qué es**: un **cuarto transporte opcional**. El daemon sabe generar su par de
 claves WireGuard, publicarlo en el bus (Nivel 1) y consumir configs de peers.
@@ -1108,7 +1108,7 @@ ya existe para el beacon (`lan.rs:266-275`, `el_beacon_no_lleva_ningun_secreto`)
 
 ---
 
-# #6. Phased implementation plan
+## 6. Plan de implementación por fases
 
 **Regla de convivencia** (`docs/COORDINATION.md` §2): *"Un agente = un módulo
 Rust. Nadie toca `lib.rs`, `main.rs`, `Cargo.toml` ni módulos de otro agente sin
@@ -1152,7 +1152,7 @@ proceso más, no un cambio del supervisor).
 
 ---
 
-# #7. Risks
+## 7. Riesgos
 
 | # | Riesgo | Impacto | Mitigación |
 |---|---|---|---|
@@ -1188,7 +1188,7 @@ encargo no existe con ese nombre (§2.1); (12) **coste en binario** del Nivel 3
 
 ---
 
-# #8. References
+## 8. Referencias
 
 **Primarias (leídas):**
 

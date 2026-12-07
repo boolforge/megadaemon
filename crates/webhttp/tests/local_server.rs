@@ -1,17 +1,17 @@
-// ! The tests of the HTTP and SSE core, against a LOCAL server.
+//! The tests of the HTTP and SSE core, against a LOCAL server.
 //!
-// ! MEASURED (2026-12-04): the sandbox has no network and no device, and the
-// ! daemon may not talk to a real service from here.  The tests therefore
+//! MEASURED (2026-12-04): the sandbox has no network and no device, and the
+//! daemon may not talk to a real service from here.  The tests therefore
 //! speak to a \`TcpListener\` of the loopback: no name is resolved, no port
-// ! leaves the machine and nothing is sent to any service.
+//! leaves the machine and nothing is sent to any service.
 //!
-// ! WHAT IS PROVEN HERE
+//! WHAT IS PROVEN HERE
 //! -------------------
-// ! * a POST arrives with its body and its headers;
-// ! * a stream of events arrives in pieces and is read event by event;
-// ! * the deadline of a request is respected;
-// ! * the cap of the bytes that may be read is respected;
-// ! * no cookie and no token ever reach an error or a log.
+//! * a POST arrives with its body and its headers;
+//! * a stream of events arrives in pieces and is read event by event;
+//! * the deadline of a request is respected;
+//! * the cap of the bytes that may be read is respected;
+//! * no cookie and no token ever reach an error or a log.
 
 use megadaemon_webhttp::{
     describe_headers, describe_request, parse_range, post, post_sse, sha16, HttpError, Limits,
@@ -23,10 +23,10 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::thread;
 use std::time::Duration;
 
-// / A server that answers ONE request and returns its URL.
+/// A server that answers ONE request and returns its URL.
 ///
-// / The handler receives the socket and the channel where it can send back
-// / what it read (so the test can assert on what the server really got).
+/// The handler receives the socket and the channel where it can send back
+/// what it read (so the test can assert on what the server really got).
 fn servidor<F>(handler: F) -> (String, Receiver<String>)
 where
     F: FnOnce(&mut TcpStream, Sender<String>) + Send + 'static,
@@ -44,7 +44,7 @@ where
     (format!("http://{}", addr), rx)
 }
 
-// / What a request looked like when it arrived.
+/// What a request looked like when it arrived.
 fn leer_peticion(stream: &mut TcpStream) -> (String, String) {
     let mut buf: Vec<u8> = Vec::new();
     let mut chunk = [0u8; 1024];
@@ -81,7 +81,7 @@ fn leer_peticion(stream: &mut TcpStream) -> (String, String) {
     (head, String::from_utf8_lossy(&rest).into_owned())
 }
 
-// / A POST arrives with its body and its headers, and the answer comes back.
+/// A POST arrives with its body and its headers, and the answer comes back.
 # [test]
 fn un_post_devuelve_el_cuerpo_y_el_estado() {
     let (url, rx) = servidor(|stream, tx| {
@@ -118,7 +118,7 @@ fn un_post_devuelve_el_cuerpo_y_el_estado() {
     );
 }
 
-// / A stream of events arrives in pieces and is read event by event.
+/// A stream of events arrives in pieces and is read event by event.
 # [test]
 fn el_stream_sse_llega_en_trozos_y_se_lee_evento_a_evento() {
     let (url, _rx) = servidor(|stream, _tx| {
@@ -151,7 +151,7 @@ fn el_stream_sse_llega_en_trozos_y_se_lee_evento_a_evento() {
     assert!(reader.error().is_none(), "the stream must not fail");
 }
 
-// / The deadline of a request is respected.
+/// The deadline of a request is respected.
 # [test]
 fn el_tiempo_se_agota() {
     let (url, _rx) = servidor(|stream, _tx| {
@@ -169,7 +169,7 @@ fn el_tiempo_se_agota() {
     );
 }
 
-// / The cap of the bytes that may be read is respected.
+/// The cap of the bytes that may be read is respected.
 # [test]
 fn el_tope_de_bytes_se_respeta() {
     let (url, _rx) = servidor(|stream, _tx| {
@@ -190,7 +190,7 @@ fn el_tope_de_bytes_se_respeta() {
     }
 }
 
-// / A stream that goes over the cap stops and says why.
+/// A stream that goes over the cap stops and says why.
 # [test]
 fn el_tope_de_bytes_tambien_corta_un_stream() {
     let (url, _rx) = servidor(|stream, _tx| {
@@ -214,7 +214,7 @@ fn el_tope_de_bytes_tambien_corta_un_stream() {
     );
 }
 
-// / No cookie and no token ever reach an error or a log.
+/// No cookie and no token ever reach an error or a log.
 # [test]
 fn ninguna_credencial_aparece_en_los_errores_ni_en_los_logs() {
     const COOKIE: &str = "sessionKey=VALOR-SECRETO-DE-LA-COOKIE";
@@ -279,7 +279,7 @@ fn ninguna_credencial_aparece_en_los_errores_ni_en_los_logs() {
     assert!(!msg.contains(COOKIE));
 }
 
-// / The range of a request: the bytes that a player asks for.
+/// The range of a request: the bytes that a player asks for.
 # [test]
 fn el_rango_de_la_peticion_se_interpreta() {
     assert_eq!(
@@ -332,7 +332,7 @@ fn el_rango_de_la_peticion_se_interpreta() {
     assert_eq!(r.len(), 10);
 }
 
-// / The fingerprint of a secret is 16 hex digits and it is NOT the secret.
+/// The fingerprint of a secret is 16 hex digits and it is NOT the secret.
 # [test]
 fn la_huella_de_un_secreto_no_es_el_secreto() {
     let huella = sha16(b"sessionKey=valor");

@@ -1,20 +1,20 @@
-// ! MegaDaemon - the HTTP and SSE core of the conversations.
+//! MegaDaemon - the HTTP and SSE core of the conversations.
 //!
-// ! WHY A CRATE OF ITS OWN
+//! WHY A CRATE OF ITS OWN
 //! ----------------------
-// ! MEASURED (2026-12-04): the module that talks to the cloud only had a GET:
-// ! without a POST and without a reader of streams NOTHING could be sent to
-// ! any service.  The rules that decide how a request is built, how much of
-// ! the answer may be read and how a secret is shown live in a layer that
-// ! does NOT need the device: this crate is that layer, and it is tested
+//! MEASURED (2026-12-04): the module that talks to the cloud only had a GET:
+//! without a POST and without a reader of streams NOTHING could be sent to
+//! any service.  The rules that decide how a request is built, how much of
+//! the answer may be read and how a secret is shown live in a layer that
+//! does NOT need the device: this crate is that layer, and it is tested
 //! with a local server (`tests/local_server.rs`) that never touches the
 //! network.
 //!
-// ! WHAT IT OFFERS
+//! WHAT IT OFFERS
 //! --------------
 //! * `Request`: a method, a URL, headers, cookies and a body.
 //! * `Transport`: where the bytes come from.  `TcpTransport` speaks plain
-// !   HTTP/1.1 (the tests use it); the daemon plugs its own transport (the
+//!   HTTP/1.1 (the tests use it); the daemon plugs its own transport (the
 //!   `curl` of the device, whose TLS fingerprint Cloudflare accepts).
 //! * `SseReader`: an iterator over the events of a `text/event-stream`.
 //! * `describe_headers`: the names of the headers and, for the secrets,
@@ -28,12 +28,12 @@ use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::time::{Duration, Instant};
 
-// / The limits of a request: how long it can take and how much it can read.
+/// The limits of a request: how long it may take and how much it may read.
 #[derive(Clone, Debug)]
 pub struct Limits {
-    // / The deadline of the whole request, in milliseconds.
+    /// The deadline of the whole request, in milliseconds.
     pub timeout_ms: u64,
-    // / The cap of the bytes that may be read from the answer.
+    /// The cap of the bytes that may be read from the answer.
     pub max_bytes: usize,
 }
 
@@ -47,7 +47,7 @@ impl Default for Limits {
 }
 
 impl Limits {
-    // / The limits of a request.
+    /// The limits of a request.
     pub fn new(timeout_ms: u64, max_bytes: usize) -> Limits {
         Limits {
             timeout_ms,
@@ -56,25 +56,25 @@ impl Limits {
     }
 }
 
-// / The failures of a request.
+/// The failures of a request.
 ///
-// /IMPORTANT: no variant of this error ever carries the request.  The
-// / message of a failure names the host and the reason; a cookie, a token or
-// / a key never reach a log through it.
+/// IMPORTANT: no variant of this error ever carries the request.  The
+/// message of a failure names the host and the reason; a cookie, a token or
+/// a key never reach a log through it.
 #[derive(Clone, Debug)]
 pub enum HttpError {
-    // / The deadline passed before the answer arrived.
+    /// The deadline passed before the answer arrived.
     Timeout,
-    // / The answer was bigger than the cap.
+    /// The answer was bigger than the cap.
     TooLarge {
-        // / The cap that was exceeded.
+        /// The cap that was exceeded.
         limit: usize,
     },
-    // /The connection failed.
+    /// The connection failed.
     Io(String),
-    // / The URL cannot be used.
+    /// The URL cannot be used.
     BadUrl(String),
-    // / The answer is not an HTTP answer.
+    /// The answer is not an HTTP answer.
     BadResponse(String),
 }
 
@@ -94,21 +94,21 @@ impl std::fmt::Display for HttpError {
 
 impl std::error::Error for HttpError {}
 
-// / A request: a method, a URL, headers, cookies and a body.
+/// A request: a method, a URL, headers, cookies and a body.
 #[derive(Clone, Debug, Default)]
 pub struct Request {
-    // /The method (POST, GET, ...).
+    /// The method (POST, GET, ...).
     pub method: String,
-    // /The URL.
+    /// The URL.
     pub url: String,
-    // / The headers, in the order they are sent.
+    /// The headers, in the order they are sent.
     pub headers: Vec<(String, String)>,
-    // / The body.
+    /// The body.
     pub body: Vec<u8>,
 }
 
 impl Request {
-    // / A POST with no body.
+    /// A POST with no body.
     pub fn post(url: &str) -> Request {
         Request {
             method: "POST".to_string(),
@@ -118,7 +118,7 @@ impl Request {
         }
     }
 
-    // / A GET with no body.
+    /// A GET with no body.
     pub fn get(url: &str) -> Request {
         Request {
             method: "GET".to_string(),
@@ -134,7 +134,7 @@ impl Request {
         self
     }
 
-    // / Adds a JSON body (and the content type that goes with it).
+    /// Adds a JSON body (and the content type that goes with it).
     pub fn json(mut self, body: &str) -> Request {
         self.body = body.as_bytes().to_vec();
         self.header("Content-Type", "application/json")
@@ -146,14 +146,14 @@ impl Request {
         self
     }
 
-    // / The name of a header (case does not matter).
+    /// The name of a header (case does not matter).
     pub fn has_header(&self, name: &str) -> bool {
         self.headers
             .iter()
             .any(|(n, _)| n.eq_ignore_ascii_case(name))
     }
 
-    // / The request in the wire format (HTTP/1.1).
+    /// The request in the wire format (HTTP/1.1).
     pub fn render(&self) -> Vec<u8> {
         let (host, port, path) =
             partir_url(&self.url).unwrap_or((String::new(), 80, "/".to_string()));
@@ -184,9 +184,9 @@ impl Request {
     }
 }
 
-// / Splits a URL into (host, port, path).
+/// Splits a URL into (host, port, path).
 ///
-// / The reason of a failure NEVER carries the URL itself: a URL may hold a
+/// The reason of a failure NEVER carries the URL itself: a URL may hold a
 /// token in its query.
 pub fn partir_url(url: &str) -> Result<(String, u16, String), HttpError> {
     let rest = if let Some(r) = url.strip_prefix("http://") {
@@ -223,17 +223,17 @@ pub fn partir_url(url: &str) -> Result<(String, u16, String), HttpError> {
     Ok((host, port, path.to_string()))
 }
 
-// / The head of an answer: the status and the headers.
+/// The head of an answer: the status and the headers.
 #[derive(Clone, Debug, Default)]
 pub struct Head {
-    // / The status code.
+    /// The status code.
     pub status: u16,
-    // / The headers of the answer.
+    /// The headers of the answer.
     pub headers: Vec<(String, String)>,
 }
 
 impl Head {
-    // / The value of a header (case does not matter).
+    /// The value of a header (case does not matter).
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers
             .iter()
@@ -242,24 +242,24 @@ impl Head {
     }
 }
 
-// / A whole answer: the status, the headers and the body.
+/// A whole answer: the status, the headers and the body.
 #[derive(Clone, Debug, Default)]
 pub struct Response {
-    // / The status code.
+    /// The status code.
     pub status: u16,
-    // / The headers of the answer.
+    /// The headers of the answer.
     pub headers: Vec<(String, String)>,
-    // / The body.
+    /// The body.
     pub body: Vec<u8>,
 }
 
 impl Response {
-    // / The body as text.
+    /// The body as text.
     pub fn text(&self) -> String {
         String::from_utf8_lossy(&self.body).into_owned()
     }
 
-    // / The value of a header (case does not matter).
+    /// The value of a header (case does not matter).
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers
             .iter()
@@ -268,19 +268,19 @@ impl Response {
     }
 }
 
-// / A source of bytes: the body of an answer, chunk by chunk.
+/// A source of bytes: the body of an answer, chunk by chunk.
 pub trait ChunkReader {
     /// The next chunk of the body.  `Ok(None)`: the body ended.
     fn read_chunk(&mut self, max: usize) -> Result<Option<Vec<u8>>, HttpError>;
 }
 
-// /Where the bytes of a request come from.
+/// Where the bytes of a request come from.
 ///
 /// The daemon plugs here its own transport (the `curl` of the device: the
-// / fingerprint of its TLS is the one Cloudflare accepts).  The tests use
+/// fingerprint of its TLS is the one Cloudflare accepts).  The tests use
 /// `TcpTransport`, which speaks plain HTTP/1.1 against a local server.
 pub trait Transport {
-    // / Opens the request and returns the head of the answer and the stream of
+    /// Opens the request and returns the head of the answer and the stream of
     /// its body.
     fn open(
         &self,
@@ -289,7 +289,7 @@ pub trait Transport {
     ) -> Result<(Head, Box<dyn ChunkReader>), HttpError>;
 }
 
-// / The transport of plain HTTP/1.1 over TCP.
+/// The transport of plain HTTP/1.1 over TCP.
 pub struct TcpTransport;
 
 impl Transport for TcpTransport {
@@ -370,7 +370,7 @@ pub fn find_head_end(raw: &[u8]) -> Option<usize> {
     raw.windows(4).position(|w| w == b"\r\n\r\n")
 }
 
-// / Parses the head of an answer (the bytes up to the blank line).
+/// Parses the head of an answer (the bytes up to the blank line).
 pub fn parse_head(raw: &[u8]) -> Result<Head, HttpError> {
     let text = String::from_utf8_lossy(raw).into_owned();
     let mut lines = text.split("\r\n");
@@ -396,7 +396,7 @@ pub fn parse_head(raw: &[u8]) -> Result<Head, HttpError> {
     Ok(Head { status, headers })
 }
 
-// / The body of an answer, over TCP.
+/// The body of an answer, over TCP.
 struct TcpChunkReader {
     stream: TcpStream,
     pending: Vec<u8>,
@@ -409,7 +409,7 @@ struct TcpChunkReader {
 }
 
 impl TcpChunkReader {
-    // / Reads one line (without the end of line) from the body.
+    /// Reads one line (without the end of line) from the body.
     fn read_line(&mut self) -> Result<String, HttpError> {
         loop {
             if let Some(i) = self.pending.iter().position(|b| *b == b'\n') {
@@ -531,14 +531,14 @@ impl ChunkReader for TcpChunkReader {
     }
 }
 
-// / A body that is already in memory.
+/// A body that is already in memory.
 pub struct MemoryChunkReader {
     data: Vec<u8>,
     pos: usize,
 }
 
 impl MemoryChunkReader {
-    // / A reader over a body that is already in memory.
+    /// A reader over a body that is already in memory.
     pub fn new(data: Vec<u8>) -> MemoryChunkReader {
         MemoryChunkReader { data, pos: 0 }
     }
@@ -556,9 +556,9 @@ impl ChunkReader for MemoryChunkReader {
     }
 }
 
-// / Turns an IO error into the error of the crate.
+/// Turns an IO error into the error of the crate.
 ///
-// / A read that runs out of time is a timeout and nothing else.
+/// A read that runs out of time is a timeout and nothing else.
 fn io_error(e: std::io::Error) -> HttpError {
     match e.kind() {
         std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut => HttpError::Timeout,
@@ -566,7 +566,7 @@ fn io_error(e: std::io::Error) -> HttpError {
     }
 }
 
-// / Sends a request and reads the whole answer.
+/// Sends a request and reads the whole answer.
 pub fn post(t: &dyn Transport, req: &Request, limits: &Limits) -> Result<Response, HttpError> {
     let (head, mut body) = t.open(req, limits)?;
     let mut buf: Vec<u8> = Vec::new();
@@ -589,8 +589,8 @@ pub fn post(t: &dyn Transport, req: &Request, limits: &Limits) -> Result<Respons
     })
 }
 
-// / Sends a request and returns the head of the answer plus the iterator of
-// / the events of its stream.
+/// Sends a request and returns the head of the answer plus the iterator of
+/// the events of its stream.
 pub fn post_sse(
     t: &dyn Transport,
     req: &Request,
@@ -600,7 +600,7 @@ pub fn post_sse(
     Ok((head, SseReader::new(body, limits.clone())))
 }
 
-// / The headers that carry a secret: their value is NEVER printed.
+/// The headers that carry a secret: their value is NEVER printed.
 pub const CABECERAS_SECRETAS: &[&str] = &[
     "cookie",
     "set-cookie",
@@ -612,16 +612,16 @@ pub const CABECERAS_SECRETAS: &[&str] = &[
     "x-csrf-token",
 ];
 
-// / True when a header carries a secret.
+/// True when a header carries a secret.
 pub fn es_secreta(name: &str) -> bool {
     CABECERAS_SECRETAS
         .iter()
         .any(|s| name.eq_ignore_ascii_case(s))
 }
 
-// / The fingerprint of a secret: the first 16 hex digits of its SHA-256.
+/// The fingerprint of a secret: the first 16 hex digits of its SHA-256.
 ///
-// / It tells one secret from another without showing any of them.
+/// It tells one secret from another without showing any of them.
 pub fn sha16(data: &[u8]) -> String {
     use sha2::{Digest, Sha256};
     let mut h = Sha256::new();
@@ -634,10 +634,10 @@ pub fn sha16(data: &[u8]) -> String {
     out
 }
 
-// / A safe rendering of the headers: the name of each header and, for the
-// / secrets, only their fingerprint.
+/// A safe rendering of the headers: the name of every header and, for the
+/// secrets, only their fingerprint.
 ///
-// / This is what a log may show: the NAME of the cookie and its
+/// This is what a log may show: the NAME of the cookie and its
 /// `sha16`, never its value.
 pub fn describe_headers(headers: &[(String, String)]) -> Vec<(String, String)> {
     headers
@@ -655,11 +655,11 @@ pub fn describe_headers(headers: &[(String, String)]) -> Vec<(String, String)> {
         .collect()
 }
 
-// / Removes the secrets of a text.
+/// Removes the secrets of a text.
 ///
-// / It is the last line of defense: a body of an error, a message of the
-// /server, to log.  A secret shorter than four characters is left alone (it
-// / would empty half the text and it is not a secret).
+/// It is the last line of defense: a body of an error, a message of the
+/// server, a log.  A secret shorter than four characters is left alone (it
+/// would empty half the text and it is not a secret).
 pub fn redact(text: &str, secrets: &[&str]) -> String {
     let mut out = text.to_string();
     for secret in secrets {
@@ -673,32 +673,32 @@ pub fn redact(text: &str, secrets: &[&str]) -> String {
     out
 }
 
-// / A range of bytes of a file (the answer of a "Range: bytes=..." header).
+/// A range of bytes of a file (the answer of a "Range: bytes=..." header).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rango {
-    // / The first byte of the range (included).
+    /// The first byte of the range (included).
     pub inicio: usize,
-    // / The last byte of the range (included).
+    /// The last byte of the range (included).
     pub fin: usize,
 }
 
 impl Rango {
-    // /How many bytes the range has.
+    /// How many bytes the range has.
     pub fn len(&self) -> usize {
         self.fin - self.inicio + 1
     }
 
-    // / True when the range is empty (it never is: it is born with two ends).
+    /// True when the range is empty (it never is: it is born with two ends).
     pub fn is_empty(&self) -> bool {
         false
     }
 }
 
-// / Parses the header "Range" of a request and returns the bytes to response.
+/// Parses the header "Range" of a request and returns the bytes to answer.
 ///
-// / The rules are the ones of the RFC 9110: "bytes=0-1023" (a range), "bytes=1024-"
-// / (up to the end) and "bytes=-500" (the last 500 bytes).  A range that does
-// / not make sense is None: the caller answers the whole file.
+/// The rules are the ones of the RFC 9110: "bytes=0-1023" (a range), "bytes=1024-"
+/// (up to the end) and "bytes=-500" (the last 500 bytes).  A range that does
+/// not make sense is None: the caller answers the whole file.
 pub fn parse_range(header: &str, total: usize) -> Option<Rango> {
     let spec = header.trim().strip_prefix("bytes=")?;
     // A multipart range is not supported: the whole file is answered.
@@ -738,8 +738,8 @@ pub fn parse_range(header: &str, total: usize) -> Option<Rango> {
     Some(Rango { inicio, fin })
 }
 
-// / The safe rendering of a request: the method, the URL, the headers (with
-// / the secrets redacted) and the size of the body.
+/// The safe rendering of a request: the method, the URL, the headers (with
+/// the secrets redacted) and the size of the body.
 pub fn describe_request(req: &Request) -> String {
     let headers = describe_headers(&req.headers)
         .iter()

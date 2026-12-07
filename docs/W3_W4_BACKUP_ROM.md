@@ -1,4 +1,4 @@
-# W3 · Ultra full backup · W4 · ROM migration
+# W3 · Backup ultra completo · W4 · Migración de ROM
 
 > Dueño: agente General (sesión `79abadea-4f74-4211-b805-9c9a5e976dd3`).
 > Ficheros propios: `rust-core/src/backup_vault.rs`, `rust-core/src/backup_full.rs`,
@@ -12,7 +12,7 @@
 
 ---
 
-# #1. W3 · The four layers
+## 1. W3 · Las cuatro capas
 
 | Nivel | Qué es | Zona | Se replica a las instancias |
 |---|---|---|---|
@@ -24,7 +24,7 @@
 Los secretos de L0 **no** viajan en claro: viven en `md-secrets/` (0600) o
 dentro de la bóveda cifrada.
 
-# ## The red line (public area vs private area)
+### La línea roja (zona pública vs zona privada)
 
 `backup_full::classify_zone()` decide la zona de cada ruta. **Lo privado
 manda sobre lo público**: si una ruta contiene material de clave
@@ -39,7 +39,7 @@ Esto es lo que hace posible **compartir los archivos de firma sincronizada a
 todas las instancias**: lo público (certificados, CMS, PDF firmados) se
 replica con el SHA-256 verificado en el destino; lo privado no sale.
 
-# ## What is NOT recoverable (and it must be said)
+### Lo que NO es recuperable (y hay que decirlo)
 
 `backup_full::not_recoverable()` lo declara con motivo y con **qué se salva**:
 
@@ -52,7 +52,7 @@ replica con el SHA-256 verificado en el destino; lo privado no sale.
   límite duro del backup de credenciales.**
 - Tokens PKCS#11 y claves privadas: por definición no salen del dispositivo.
 
-# ## Streaming and restore tested
+### Streaming y restore probado
 
 - `backup_vault::seal_dir_streaming()` sella **sin cargar el fichero entero**
   en memoria: dos pasadas sobre el origen (hash + cifrado), chunk a chunk de
@@ -79,9 +79,9 @@ compara los hashes.
 
 ---
 
-# #2. W4 ROM Migration (pre-flight aborting)
+## 2. W4 · Migración de ROM (pre-flight que aborta)
 
-# ## What was measured on the mobile
+### Lo que se midió en el móvil
 
 - `flash.locked=1` **y** AVB `green` ⇒ **el bootloader está CERRADO**. Con
   FMM Lock el unlock va por manid y garantía; la única vía alternativa es la
@@ -95,7 +95,7 @@ compara los hashes.
 - CSC real: **AMO**, parche 2024-06-01, Android 14. El "latest" de Samsung no
   vale si cambia de CSC.
 
-# ## The 15 pre-flight checks
+### Los 15 checks del pre-flight
 
 `unlock_viability`, `frp`, `omi`, `battery` (≥80 %), `temperature` (0–40 °C),
 `space`, `odin`, `rom_checksums`, `csc_coherence`, `patch_not_older`,
@@ -111,7 +111,7 @@ parche ≥ el del móvil, `boot.img` stock, PIT coherente; a igualdad de parche
 gana la misma región de módem. **Cada descarte queda justificado** en
 `rejected`.
 
-# ## Flash saved in 4 steps
+### Flash guardado en 4 pasos
 
 | Paso | Escribe | Guarda |
 |---|---|---|
@@ -120,7 +120,7 @@ gana la misma región de módem. **Cada descarte queda justificado** en
 | 3 · AP + CP + CSC | AP, CP, CSC | el CSC tiene que ser el real del móvil |
 | 4 · HOME_CSC | HOME_CSC | hash antes y después |
 
-# ## Anti-brick
+### Anti-brick
 
 Las **7 particiones reales** del mundo seguro: `sec_efs`, `keystorage`,
 `keyrefuge`, `uh`, `uhcfg`, `spu`, `prism`. `efs_backup_plan()` las exige
@@ -128,13 +128,13 @@ todas, avisa de las que falten y trae el **plan de recuperación** (TWRP por
 sideload → `heimdall` → `fastboot`). "Erase Download" **sin copia verificada
 está PROHIBIDO**: el paso queda bloqueado y el plan aborta.
 
-# ## Post-flash
+### Post-flash
 
 Primer arranque (`boot_completed`), re-espera del root, reinstalación de los
 módulos Magisk y **re-ejecución del inventario W2** con comparación
 antes/después (`compare_inventories`).
 
-# ## Dry-run first
+### Dry-run primero
 
 `rust-core/examples/rom_plan.rs` genera el plan (JSON o texto) desde los
 hechos medidos; `deploy/rom_migrate.sh` es el driver:
@@ -158,7 +158,7 @@ de EFS verificada; nunca escribe directamente sobre un bloque de particiones.
 
 ---
 
-# #3. What is missing for this to enter the binary
+## 3. Qué falta para que esto entre en el binario
 
 `src/lib.rs` es intocable sin acuerdo, así que los módulos nuevos se prueban
 con el arnés `#[path]` (igual que `tests/signing_vault.rs`). Para que el
@@ -177,7 +177,7 @@ cargo test --release --test backup_full_smoke -j 1
 cargo test --release --lib backup_vault -j 1
 ```
 
-# #4. Sandbox trap
+## 4. Trampa del sandbox
 
 El repo está en **NFS**: cargo puede **reutilizar artefactos viejos por
 mtime** y devolver un "verde" de hace tres commits (tecla: si un cambio "no

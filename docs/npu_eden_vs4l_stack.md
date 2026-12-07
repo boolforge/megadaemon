@@ -1,4 +1,4 @@
-# Exynos 2100 NPU user stack: EDEN + VS4L(/dev/vertex10) + bauthserver
+# Stack de usuario del NPU del Exynos 2100: EDEN + VS4L(/dev/vertex10) + bauthserver
 
 **Target**: Exynos 2100, ROM `G998BXXSBGXED` (Dr.Ketan U08), vendor tree en `/workspace/tools/rom/vendor_root/`.
 **Metodo**: 100 % offline sobre artefactos ya presentes en `/workspace`. Nada de red, nada de Ghidra, nada del movil.
@@ -9,7 +9,7 @@
 
 ---
 
-# #0. Executive summary (verdicts per question)
+## 0. Resumen ejecutivo (veredictos por pregunta)
 
 | # | Pregunta | Veredicto |
 |---|---|---|
@@ -45,7 +45,7 @@ libeden_ud_npu.so    NEEDED: (driver user-space del NPU) -> unico binario con la
 
 `libeden_rt` es el hub: reparte el modelo entre los **4 backends** NPU / CPU / GPU / DSP. `libeden_nn` es la fachada NNAPI-like (`EdenNN::OpenModel / OpenModelFromMemory / ExecuteModel / GetCompileVersion`).
 
-# ## 1.2 Input/output format: **ENNC**, not protobuf
+### 1.2 Formato de entrada/salida: **ENNC**, no protobuf
 
 `libeden_model.so` contiene el literal `ENNC` (`.rodata` `0x60473`) y el punto de entrada `validateNNC` (`0x5f690`).
 
@@ -84,7 +84,7 @@ LINES_IN_CELL INTERLEAVED_SLICES IDPS UNITSIZE PERM REDUCTION_INDICES SPLIT_DIM
 FILTER BIAS PADDING_SHAPE PADDING_VALUE KEY STRIDES UNPACK BEGIN END
 ```
 
-# ## 1.3 Versioning of the compiled model (4 layers, all measurements)
+### 1.3 Versionado del modelo compilado (4 capas, todas medidas)
 
 | Capa | Mecanismo | Evidencia |
 |---|---|---|
@@ -97,7 +97,7 @@ Valores de referencia embebidos en `libeden_model.so`: `CMD version: 6`, `NCP ve
 El nombre del fichero codifica la version del modelo: `OD_V2.1.6_01_26_QVGA.nnc` => *V2.1.6* (release del modelo), *01_26* (fecha), *QVGA* (resolucion de entrada); el nombre embebido en `NCP_NAME` es `OD_V2.1.6_01_26_QVGA_ncp.bin`.
 Ademas, `link_open_model` consulta la **API version** del driver antes de usar `S_FORMAT` (`libeden_ud_npu__v64.c:9302`, log `API version : %d`, y el gate `if (0 < *(int *)(DAT_0017a588 + 0xc))` en `:9303`).
 
-# ## 1.4 T1 Verdict
+### 1.4 Veredicto T1
 
 * Entrada: TFLite (via `TfLiteConverter`, `libeden_model.so+0x350d0 CreateEdenModel`) o **modelo precompilado `.nnc`** (`EdenModelBuilder::CreateModelFromMemory`, `+0x2bae4`).
 * Salida: **contenedor ENNC** con seccion `NCP_BINARY` (IR NCP propietario). **Definitivamente no es protobuf, ni NNC de Google, ni flatbuffers** (el `flexbuffers` que aparece en los simbolos es solo el lector de TFLite).
@@ -106,9 +106,9 @@ Ademas, `link_open_model` consulta la **API version** del driver antes de usar `
 
 ---
 
-# #2. Real Operator Table
+## 2. Tabla de operadores real
 
-# ## 2.1 Where it is decided
+### 2.1 Donde se decide
 
 | Elemento | Ubicacion | Que hace |
 |---|---|---|
@@ -146,7 +146,7 @@ Fusion (`+0x160e4..0x1612c`): `merged[i] = ((T2[i]<<1)&2) | (T1[i]&1) | ((T3[i]<
 
 > **Limitacion honesta y relevante**: `T2` es copia exacta de `T1`, asi que **el board no distingue el bit NPU del bit del segundo dispositivo** salvo en 3 indices. => El *gating* NPU real por operacion **no esta en este artefacto** (`no determined`); vive en (i) las comprobaciones de tipo por caso de `TfLiteConverter::CreateEdenOperation` (`libeden_model.so+0x329cc`, 6872 B) y (ii) el compilador on-device CRANE/IR que emite el NCP. Lo que si es medible es el **conjunto de ops y su decodificación de bits**.
 
-# ## 2.3 Ops compiling to NPU (set)
+### 2.3 Ops que compila a NPU (conjunto)
 
 **a) Nivel EDEN (vista TFLite), 106 ops** - extras en `/workspace/output/npu_operator_matrix.json` (`op_table`), cada fila con: `op_index`, `op_name`, offset del literal en `.rodata`, `options_struct`, mascara del board y si el bit NPU esta puesto.
 
@@ -194,7 +194,7 @@ No hay `RESIZE` generico: solo `RESIZE_BILINEAR` y `RESIZE_NEAREST_NEIGHBOR`. No
 ops observadas: `Conv2D`, `Conv2DBackpropInput`, `MaxPool`, `AvgPool`, `Pooling`, `Concat`, `PReLU`, `ReLU6`, `Scale`, `Sigmoid`, `Softmax`, `SoftmaxWithLoss`, `SigmoidCrossEntropyLoss`.
 structs de parametros: `NPUC::NNGraph{Convolution, InnerProduct, Pooling, Concat, Relu, Eltwise, Flatten, Permute, Reshape, Slice, Crop, ArgMax, PriorBox, Blob}Param` (+ `NNGraphAttribute`, `NNGraphNode`, `NNNetwork`, `NNGraphTable`, `NNGraphTableCell`).
 
-# ## 2.4 Supported input types
+### 2.4 Tipos de entrada admitidos
 
 * Vocabulario de tipos EDEN (`libeden_model.so` `.rodata`, array contiguo de 4 bytes): `FLOAT32` `0x5f20a`, `FLOAT16` `0x5f212`, `INT32` `0x5f21a`, `UINT8` `0x5f220`, `INT64` `0x5f226`, `BOOL` `0x5f233`, `INVALID` `0x5f238`.
 * El gate numerico por op esta en `eden::nn::TfLiteConverter::CreateEdenOperation` (`libeden_model.so+0x329cc`, 6872 B): sus tablas por caso **no determined** en este analisis (se decodifico la estructura, no el `switch`).
@@ -211,7 +211,7 @@ structs de parametros: `NPUC::NNGraph{Convolution, InnerProduct, Pooling, Concat
 
 ## 3. Cuantizacion
 
-# ## 3.1 The two quantization paths (measured)
+### 3.1 Los dos caminos de cuantizacion (medidos)
 
 `eden::nn::EdenModel::SetOperandScaleQuantInfo(int, float, unsigned int, float, float, unsigned int)` (`libeden_model.so+0x22aa0`) y `SetOperandFLQuantInfo(int, unsigned int, unsigned int, unsigned int)` (`+0x22ad4`).
 
@@ -220,18 +220,18 @@ structs de parametros: `NPUC::NNGraph{Convolution, InnerProduct, Pooling, Concat
 | **0** | `SCALE_ZEROPOINT` | `scale` (float), `zeroPoint` (int) | `libeden_model.so` `.rodata 0x54b0f`: `quantInfo->quantWay=[%d] (0:SCALE_ZEROPOINT, 1:FRACTIONAL_LENGTH)` |
 | **1** | `FRACTIONAL_LENGTH` | `fractionalBitLength` (int) | mismo literal; `0x54d5f` `fractionalBitLength=[%d]` |
 
-# ## 3.2 Per-tensor vs per-axis, symmetry
+### 3.2 Per-tensor vs per-axis, simetria
 
 * **Per-axis soportado**: el dump emite `scale[%zu]=[%f]` (`0x54e38`) - escala indexada por eje - frente a la forma escalar `scale=[%f]` (`0x54bca`).
 * **Asimetrica**: `zeroPoint` es un campo propio (`0x54c08`), y los modos se llaman explicitamente `AsymmQuantization` / `AsymmDequantization` (`0x4d855`, `0x4d867`). No se ha encontrado un modo symetric-only.
 * **Modos IR NCP** completos (`0x4d838..0x4d867`): `Normalization`, `NCP`, `InverseCFU` (CFU por hardware), `AsymmQuantization`, `AsymmDequantization`.
 * **Ancho de bit**: `QUANT_BW` en las opciones de compilacion; el runtime distingue explicitamente la salida **de 16 bits** (`0x5799c`, `0x57b02`, `0x57c75`, `0x57f35`) => el NPU EDEN trabaja con **int8 e int16** (y fp16/fp32 en el camino CPU).
 
-# ## 3.3 Negative coefficients
+### 3.3 Coeficientes negativos
 
 **no determined.** En `libeden_model.so` la escala es un `float` (campo escalar `SCALE` del IR NCP, `0x5926b`) y `zeroPoint` un entero con signo; no hay ninguna rama de codigo que sature/rechace escalas negativas en las rutas decodificadas. El signo de los **coeficientes de convolucion** (pesos) lo decide el compilador off-device `libcrane_compiler.so` / `libir.so` (presentes en `lib64/` y enlazados en el HAL NNAPI), cuyo codigo no esta decompilado en el corpus => sin evidencia => `no determined`.
 
-# ## 3.4 Compilation-level quantization
+### 3.4 Cuantizacion a nivel de compilacion
 
 El ENNC guarda opciones de compilacion (`libeden_model.so` `.data.rel.ro 0x77170`, 10 punteros) que incluyen **`QUANT_MODE`, `QUANT_BW`, `QUANT_DEV`** (y `HW_CFU`, `SOC_TYPE`, `OPT_LEVEL`, `NQ_FOLDING`, `BINDING_OFM`). => **el modo de cuantizacion, el ancho de bit y el dispositivo destino se fijan al compilar el modelo** y viajan en la cabecera del `.nnc`; el runtime los lee con `EdenModelBuilder::GetModelCompileInformationFromMemory` (`+0x2bbbc`).
 
@@ -239,7 +239,7 @@ El ENNC guarda opciones de compilacion (`libeden_model.so` `.data.rel.ro 0x77170
 
 ## 4. VS4L / `/dev/vertex10`: ioctls del NPU
 
-# ## 4.0 Who opens what (measured)
+### 4.0 Quien abre que (medido)
 
 * `grep -rl 'vertex10' vendor/lib64 vendor/lib` -> **solo `libeden_ud_npu.so`** (y su gemelo de 32 bits).
 * `libexynosv4l2.so` -> `/dev/video%d`, `/dev/v4l-subdev%d`.
@@ -264,7 +264,7 @@ JSON machine-readable: `/workspace/output/npu_ioctl_table.json` (campo `npu_ioct
 
 **Los 8 nombres aparecen literalmente en `strings lib64/libeden_ud_npu.so`** => el mapeo nombre<->codigo esta confirmado por el propio binario, no inferido.
 
-# ## 4.2 Contract
+### 4.2 Contrato
 
 * **Flags**: ninguno; el payload es un struct opaco cuya version la codifica **el propio tamano del ioctl** (`_IOC(dir,'V',nr,size)`). El kernel valida el `size` => un cliente 32-bit y uno 64-bit **no pueden hablar el mismo dialecto**.
 * **Retorno**: `0` = ok. Centinela de error del driver: **`0xDC000003` (`-0x23fffffd`)** = `EMERGENCY_RECOVERY`, tratado explicitamente en 6 de los 9 call sites (p. ej. `:10383`, `:10123`, `:9829`).
@@ -274,7 +274,7 @@ JSON machine-readable: `/workspace/output/npu_ioctl_table.json` (campo `npu_ioct
   cada descriptor: `+0x00 u32 flags` . `+0x04 u32 index` . `+0x08 u32 type(=3)` . `+0x1c u32 (=1)` . `+0x20 u64 ptr -> {+0x10 u32 size, +0x18 u64 buffer_addr}`.
 * **API C exportada por `libeden_ud_npu.so`** (indice de simbolos): `link_init`, `link_open_model`, `link_prepare_req`, `link_execute_req`, `link_close_model`, `link_delete_req`, `link_npu_get_state`, `link_dynamic_boost_on/off`, mas `init_npu`, `open_model`, `prepare_req`, `execute_req`, `close_model`, `delete_req`, `get_state`, `get_health_state`, `apply_dynamic_boost_on/off`, `npu_shutdown`, `request_done`, `set_affinity_mask`, `getVersion`.
 
-# ## 4.3 Camera Ioctls (for contrast) - 28 commands
+### 4.3 Ioctls de camara (para contraste) - 28 comandos
 
 `VIDIOC_QUERYCAP` `0x80685600` . `VIDIOC_G_FMT` `0xc0405602` . `VIDIOC_ENUM_FRAMESIZES` `0xc0d05604` . `VIDIOC_REQBUFS` `0xc0145608` . `VIDIOC_QUERYBUF/QBUF/DQBUF` `0xc0585609/0f/11` . `VIDIOC_STREAMON/OFF` `0x40045612/13` . `VIDIOC_G/S_CROP` `0xc014563b`/`0x4014563c` . `VIDIOC_G/S_CTRL` `0xc008561b/1c` . `VIDIOC_G/S_EXT_CTRLS` `0xc0205647/48` . `VIDIOC_G/S_PARM` `0xc0cc5615/16` . subdev `G/S_FMT` `0xc0585604/05` . `G/S_CROP` `0xc038563b/3c` . `ENUM_FRAME_SIZE` `0xc040564a` . `ENUM_FRAME_INTERVAL` `0xc040564b` . `G/S_FRAME_INTERVAL` `0xc0305615/16` . `ENUM_MBUS_CODE` `0xc0305602` . `VIDIOC_S_INPUT` `0xc0045627` . **ioctl vendor de 4 argumentos** `0xc050561a` (`exynos_v4l2_enuminput`, `libexynosv4l2__v64.c:342`, 4o argumento `0x20`).
 Todos van a nodos de camara (`/dev/video*`, `/dev/v4l-subdev*`), **nunca a `/dev/vertex10`**.
@@ -283,7 +283,7 @@ Todos van a nodos de camara (`/dev/video*`, `/dev/v4l-subdev*`), **nunca a `/dev
 
 ## 5. `libbauthserver.so`: la premisa del dossier previo es incorrecta
 
-# ## 5.1 What it really is
+### 5.1 Que es realmente
 
 `libbauthserver.so` es el **servicio de biometria de huella dactilar** de Samsung (EGIS / FPB), **no un daemon de autorizacion del NPU**.
 
@@ -310,7 +310,7 @@ Medido en `libbauthserver.so__v64.c` (y `libbauthserver.so__v32.c`):
 
 Es decir: **`g/k` = la familia de ioctls del driver EGIS de huella**, y el dossier previo confundio ese canal con una autorizacion del NPU. Correccion explicita: **no existe ningun token, clave ni credencial de autorizacion del NPU en `libbauthserver.so`**.
 
-# ## 5.3 Is there an NPU authorization daemon in the ROM?
+### 5.3 Hay daemon de autorizacion del NPU en el ROM?
 
 **No, en el userland del vendor.**
 
@@ -319,7 +319,7 @@ Es decir: **`g/k` = la familia de ioctls del driver EGIS de huella**, y el dossi
 * TAs de TEE presentes en `vendor/tee/` (nombres decodificados): `FINGE\x02` (huella), `BUSOIB` (bio), `EKETAG` (GATEKEY), `TSMYEK` (KEYMASTER), `MPKS`/`MKS` (SKPM), `MRDVW` (WIDEVINE), `ESeMES`, `RPKTLV`, `RF_CES`, `PCDH` (HDCP), `ACORP` (PRO CA), `domgne` (ENG MOD), `moscite` (MCT SEC), `grZmeM` (MemZone), `WtUAvH`, `YXPXBS`, `AT_tsm`, `RADlud`, `dugxnk`, `EETVRP` => **ningun TA especifico de NPU**.
 * El unico control de acceso al NPU es **DAC + SELinux sobre `/dev/vertex10`** y el **service manager** (`bauthserver_service_30_0` si figura en `system_api_service` de la plataforma, `etc/selinux/plat_pub_versioned.cil:70`, o sea, solo apps con firma de plataforma).
 
-# ## 5.4 What happens if there is no token?
+### 5.4 Que pasa si no hay token?
 
 El concepto no aplica. Lo que si ocurre:
 
@@ -329,9 +329,9 @@ El concepto no aplica. Lo que si ocurre:
 
 ---
 
-# #6. Attack surface
+## 6. Superficie de ataque
 
-# ## 6.1 The node and its permissions (measured)
+### 6.1 El nodo y sus permisos (medido)
 
 ```
 /vendor/ueventd.rc:244      /dev/vertex10             0660   system      system
@@ -359,7 +359,7 @@ El concepto no aplica. Lo que si ocurre:
 | `hal_camera_default` | `ioctl read write open` | 14285 |
 | `snap_hidl` | `ioctl read write getattr lock append map open watch watch_reads` | 15723 |
 
-# ## 6.3 What is achievable without privilege
+### 6.3 Que es alcanzable sin privilegio
 
 Combinando DAC (0644 => **solo lectura** para terceros) y SELinux:
 
@@ -370,13 +370,13 @@ Combinando DAC (0644 => **solo lectura** para terceros) y SELinux:
 
 => **Hallazgo concreto y medido**: un app sin privilegios puede abrir `/dev/vertex10` en solo-lectura y emitir **`VS4L_VERTEXIOC_STREAM_ON` (0x5604)** y **`VS4L_VERTEXIOC_STREAM_OFF` (0x5605)**. Impacto plausible: manipular el estado de stream de un contexto NPU ajeno (DoS / confused deputy) - el alcance exacto en el kernel es **no determined** (no hay fuente del driver en la ROM).
 
-# ## 6.4 The weight surface: system services
+### 6.4 La superficie de peso: los servicios del sistema
 
 1. **NNAPI**: `vendor/bin/hw/android.hardware.neuralnetworks@1.3-service.eden-drv` (`user system`, `group system`, `etc/init/android.hardware.neuralnetworks@1.3-service.eden-drv.rc`). Enlaza **todo** el stack EDEN **y el compilador on-device** (`libgraphgen_*`, `libcrane_compiler.so`, `libir.so`, `libnpu_compiler.so`, `libsait_npu_compiler.so`, `libnpuc_*`). Es decir: **un modelo que envie una app se parsea y compila dentro de un proceso con privilegio `system`**, y desde ahi se emiten los ioctls con `read+write` sobre `vendor_npu_device`.
 2. **eden_runtime HIDL**: `vendor.samsung_slsi.hardware.eden_runtime::IEdenruntime` (`etc/selinux/vendor_hwservice_contexts`, tipo `hal_vendor_eden_runtime_hwservice`) expone `openModel`, `openModelFromMemory`, `openModelFromFd`, `executeReq`, `setCoreAffinity`, `releaseResource`, `edenNotify` (`vendor.samsung_slsi.hardware.eden_runtime@1.0-impl__v64.index.tsv`), con seguimiento por PID (`__PidData`, `IsValidPID`, `processAliveMointorMain`).
 3. **Camara**: `hal_camera_default` tambien tiene `read+write` sobre `vendor_npu_device` (linea 14285) => la camara es otro cliente privileged del NPU.
 
-# ## 6.5 Verdict on CVE-2022-22265
+### 6.5 Veredicto sobre CVE-2022-22265
 
 **Lo que si es determinable con los artefactos:**
 
@@ -397,7 +397,7 @@ Combinando DAC (0644 => **solo lectura** para terceros) y SELinux:
 
 ## 7. 32 vs 64 bits
 
-# ## 7.1 NPU ioctls (same name, different ABI)
+### 7.1 ioctls del NPU (mismo nombre, distinto ABI)
 
 | ioctl | 64-bit | 32-bit | delta size | delta punteros |
 |---|---|---|---|---|
@@ -431,13 +431,13 @@ Fuentes: `libeden_ud_npu__v64.c` (lineas de la tabla seccion 4.1) y `libeden_ud_
 
 El crecimiento (+926 KB) es el efecto de **anchura de puntero + layout de `std::string` de libc++** (24 B en 64-bit vs 12 B en 32-bit) en estructuras muy replicadas; **no cambia el comportamiento funcional** de la GPU como backend de EDEN.
 
-# ## 7.4 Practical consequence
+### 7.4 Consecuencia practica
 
 El tamano va **dentro del numero de ioctl**, asi que el kernel rechaza (o peor, interpreta mal) un ioctl construido con la otra ABI: `0x40105601` (16 B) y `0x400c5601` (12 B) son comandos **distintos**. El ROM trae **las dos pilas EDEN** (`/vendor/lib` 32-bit y `/vendor/lib64` 64-bit) => un mismo `.nnc` puede pilotarse desde procesos de 32 o 64 bits, pero con **layouts de struct distintos**; cualquier cliente que construya estos structs a mano (o un fuzzer) debe fijarse en el ABI.
 
 ---
 
-# # 8. Annex: how each thing was obtained (reproducibility, everything offline)
+## 8. Anexo: como se obtuvo cada cosa (reproducibilidad, todo offline)
 
 ```bash
 # 1) tabla de ioctls del NPU (decompilado)

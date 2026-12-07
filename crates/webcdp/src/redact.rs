@@ -1,23 +1,23 @@
-// ! The rules that keep a secret out of a log and out of an error.
+//! The rules that keep a secret out of a log and out of an error.
 //!
 // ! WHY
 //! ---
-// ! MEASURED (2026-12-04): the daemon writes a lot of logs and the cockpit
-// ! shows a lot of things.  A browser holds the cookies of EVERY account of
-// ! the owner, so the risk of printing one by accident is real.
+//! MEASURED (2026-12-04): the daemon writes a lot of logs and the cockpit
+//! shows a lot of things.  A browser holds the cookies of EVERY account of
+//! the owner, so the risk of printing one by accident is real.
 //!
-// ! THE RULES
+//! THE RULES
 //! ---------
-// ! * A cookie comes back with its name, its size and its FINGERPRINT
+//! * A cookie comes back with its name, its size and its FINGERPRINT
 //!   (`sha16`), never with its value.
-// ! * A header whose value is a secret is shown as
+//! * A header whose value is a secret is shown as
 //!   `[redacted sha16:....]`.
-// ! * A text that contains a secret that the client KNOWS is scrubbed before
-// !   it reaches an error or a log.
+//! * A text that contains a secret that the client KNOWS is scrubbed before
+//!   it reaches an error or a log.
 
 use sha2::{Digest, Sha256};
 
-// / The headers whose value is a secret.
+/// The headers whose value is a secret.
 pub const SECRET_HEADERS: &[&str] = &[
     "authorization",
     "proxy-authorization",
@@ -43,11 +43,11 @@ pub fn is_secret_header(name: &str) -> bool {
     SECRET_HEADERS.iter().any(|s| *s == n)
 }
 
-// / The fingerprint of a secret: the first 16 hexadecimal characters of its
-// / SHA-256.
+/// The fingerprint of a secret: the first 16 hexadecimal characters of its
+/// SHA-256.
 ///
-// / It is NOT a protection: it only tells one secret from another one, so a
-// / log can say "the cookie changed" without saying what it is.
+/// It is NOT a protection: it only tells one secret from another one, so a
+/// log can say "the cookie changed" without saying what it is.
 pub fn fingerprint(value: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(value.as_bytes());
@@ -55,12 +55,12 @@ pub fn fingerprint(value: &str) -> String {
     digest[..8].iter().map(|b| format!("{:02x}", b)).collect()
 }
 
-// / The text that is shown instead of a secret.
+/// The text that is shown instead of a secret.
 pub fn redacted(value: &str) -> String {
     format!("[redacted sha16:{}]", fingerprint(value))
 }
 
-// / The headers with the secrets already hidden.
+/// The headers with the secrets already hidden.
 pub fn describe_headers(headers: &[(String, String)]) -> Vec<(String, String)> {
     headers
         .iter()
@@ -74,7 +74,7 @@ pub fn describe_headers(headers: &[(String, String)]) -> Vec<(String, String)> {
         .collect()
 }
 
-// / Hides the secrets that are known inside a text.
+/// Hides the secrets that are known inside a text.
 pub fn scrub(text: &str, secrets: &[String]) -> String {
     let mut out = text.to_string();
     for secret in secrets {

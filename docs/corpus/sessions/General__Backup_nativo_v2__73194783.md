@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Native Backup v2
+# Backup nativo v2
 
 > Sesión `73194783-0958-4d0d-96f5-a0b273c7a4bb` · agente **General** · 46 mensajes
 

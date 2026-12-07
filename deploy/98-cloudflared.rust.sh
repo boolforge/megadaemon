@@ -1,12 +1,12 @@
 #!/system/bin/sh
 # =============================================================================
-# 98-cloudflared.sh — TUNNEL, now in RUST
+# 98-cloudflared.sh — el TÚNEL, ahora en RUST
 # -----------------------------------------------------------------------------
-# MEASURED (2026-12-04, the boss): the tunnel (cloudflared + the watchdog + the
-# channel post) were 460 + 528 shell lines; its Rust equivalent already
+# MEASURED (2026-12-04, el jefe): el túnel (cloudflared + el watchdog + la
+# publicación del canal) eran 460 + 528 líneas de shell; su equivalente Rust ya
 # existe (`movil/supervisor.rs::correr_tunel`, con `asegurar_tunel` y
 # `publicar_canal`).  Ahora es `megadaemon-core tunel`.
-# REVERSIBLE: with MD_TUNEL_SHELL=1, or without binary, the full script is used.
+# REVERSIBLE: con MD_TUNEL_SHELL=1, o sin binario, se usa el script completo.
 # =============================================================================
 PREFIX="${MEGADAEMON_PREFIX:-/data/adb/megadaemon}"
 BIN="$PREFIX/megadaemon-core"

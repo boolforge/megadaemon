@@ -1,30 +1,30 @@
 #!/system/bin/sh
 # ---------------------------------------------------------------------------
-# INSTALL THE PENDING ARM64 BINARIES (already uploaded to the mobile, it is NOT compiled here)
+# INSTALA LOS BINARIOS ARM64 PENDIENTES (ya subidos al móvil, NO se compila aquí)
 #
-# Run as root on mobile, AFTER having channel:
-# su -mm -c 'sh /data/local/tmp/megadaemon/install_pending.sh'
+# Ejecutar como root en el móvil, DESPUÉS de tener canal:
+#     su -mm -c 'sh /data/local/tmp/megadaemon/install_pending.sh'
 #
-# Wait for these two files in /data/local/tmp/megadaemon/ (uploaded with
+# Espera estos dos ficheros en /data/local/tmp/megadaemon/ (subidos con
 # push_to_phone.py o adb):
-# megadaemon-core.d93fa217 (remote swap fixed)
-# md-coord.0a7734e7 (board WAL fix)
+#     megadaemon-core.d93fa217   (canje remoto arreglado)
+#     md-coord.0a7734e7          (fix de WAL del tablero)
 #
-# Rules:
+# Reglas:
 #   * `mv` NUNCA `cp` sobre un binario en ejecución ("Text file busy");
-# * sha256 before and after installing;
-# * restart ONLY the daemon (not the supervisor, not the bridge) and wait;
-# * check /health and /api/status at 3000 and 9090;
-# * DOES NOT compile anything and DOES NOT restart cloudflared (tunnel survives reboot
-# of the daemon because it proxies to 127.0.0.1:9090).
+#   * sha256 antes y después de instalar;
+#   * reinicia SÓLO el daemon (no el supervisor, no el puente) y espera;
+#   * verifica /health y /api/status en 3000 y 9090;
+#   * NO compila nada y NO reinicia cloudflared (el túnel sobrevive al reinicio
+#     del daemon porque proxya a 127.0.0.1:9090).
 # ---------------------------------------------------------------------------
 LOG=/data/local/tmp/megadaemon
 cd "$LOG" || exit 1
 
 sha() { sha256sum "$1" 2>/dev/null | cut -c1-16; }
 
-# The expected sha arrives in a .sha256 file along with the binary (it is written by whoever
-# upload it). If it does not exist, the default value from the list below is used.
+# El sha esperado llega en un fichero .sha256 junto al binario (lo escribe quien
+# lo sube). Si no existe, se usa el valor por defecto de la lista de abajo.
 install_one() {
   src="$1"; want="$2"; dest="$3"
   [ -f "$src" ] || { echo "   FALTA $src (no se instala $dest)"; return 1; }

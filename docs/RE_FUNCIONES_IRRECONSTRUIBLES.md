@@ -1,4 +1,4 @@
-# The 103 functions that NO engine can decompile
+# Las 103 funciones que NINGÚN motor puede decompilar
 
 **Fecha:** 2026-11-27 · **Binario:** `liblanguage_server.so` (Go 1.28.0-20260921,
 aarch64, stripped) · **Módulo de referencia:** `mdl.local/go-regenerado`
@@ -51,7 +51,7 @@ wrappers del compilador) y que no tiene pseudocódigo en el árbol regenerado.
 
 ---
 
-# #2. The figures
+## 2. Las cifras
 
 | magnitud | valor |
 |---|---:|
@@ -68,9 +68,9 @@ wrappers del compilador) y que no tiene pseudocódigo en el árbol regenerado.
 
 ---
 
-# #3. Why they fail (MEASURED)
+## 3. Por qué fallan (MEASURED)
 
-# ## 3.1 The exact errors of the motors
+### 3.1 Los errores exactos de los motores
 
 Las 103 están en `out_md/motor_propio_437/_decompile_report.tsv` con
 `dec_ok=false`. El reparto por clase de error es:
@@ -92,7 +92,7 @@ ninguna de estas 103. El barrido usa la extensión correcta
 (`afb+ <addr> <addr> <tam>`, con `tam` = tamaño real), o sea que **no** es un
 problema de extensión del cuerpo (ver §3.2).
 
-# ## 3.2 It is NOT a harness problem: it is the decompiler
+### 3.2 NO es un problema del arnés: es el decompilador
 
 Prueba directa con **r2ghidra** (el mismo decompilador de Ghidra compilado a
 C++, sin JVM), forzando la extensión **correcta** del cuerpo con `afb+`:
@@ -107,7 +107,7 @@ bash /workspace/re-tools/r2.sh -q -N -e scr.color=0 -i /tmp/one.r2 liblanguage_s
 El error es **idéntico** al de la JVM. Cambiar de arnés y darle el cuerpo
 correcto **no** lo arregla ⇒ el límite está en el núcleo del decompilador.
 
-# ## 3.3 The mechanism: Ghidra's function limits are wrong
+### 3.3 El mecanismo: los límites de función de Ghidra son erróneos
 
 | | 103 que fallan | control (`dec_ok=true`, mismo informe) |
 |---|---:|---:|
@@ -138,7 +138,7 @@ Es decir: **no son mini-thunks** (la mediana son 112 B), **no** son colas
 compartidas con la función anterior, y **no** hay otro sitio donde mirar su
 símbolo.
 
-# ## 3.5 Fourth and fifth motor (MEASURED)
+### 3.5 Cuarto y quinto motor (MEASURED)
 
 Con los motores que ya había, las 103 no salían. Se han buscado y medido dos
 vías más:
@@ -180,7 +180,7 @@ export SLEIGHHOME=/workspace/.home/.local/share/radare2/plugins/r2ghidra_sleigh
 
 ---
 
-# #4. Verdict by feature
+## 4. Veredicto por función
 
 > **CORRECCIÓN (2026-11-27, 2.ª tanda).** La primera versión de este
 > informe decía *IRRECONSTRUIBLE* para 84 de las 103. **Era incorrecto**: con un
@@ -204,7 +204,7 @@ Su cuerpo es una sola rama a otra función, así que su semántica es la del
 destino; el destino (`0x66e4950`) **no** tiene entrada en el export del
 pclntab (§4.2), de modo que no se le puede poner nombre desde aquí.
 
-# ## 4.2 The 18 rebuildables with track
+### 4.2 Las 18 reconstruibles con pista
 
 - `net_http.__Transport_.http2NewClientConnFromContext.deferwrap1` (`0x527c958`) — net/http.(*Transport).http2NewClientConnFromContext.deferwrap1 · third_party/go/gc/src/net/http/http2.go:406
 - `net_http.NewRequestWithContext.func1` (`0x527ce48`) — net/http.NewRequestWithContext.func1 · third_party/go/gc/src/net/http/request.go:934
@@ -232,7 +232,7 @@ que el destino de las llamadas `BL` no se puede nombrar: **0 de 34** destinos
 `BL` de estas 103 tienen entrada exacta en el export. **El grupo control da
 también 0 %**, o sea que es una limitación del *export*, no de las funciones.
 
-# ## 4.3 Concrete reconstruction of the wrappers
+### 4.3 Reconstrucción concreta de los wrappers
 
 El "pista" de los 18 wrappers es **accionable**: el pclntab da fichero y línea
 del call site, y el fuente Go de esa línea está en el GOROOT o en la caché de
@@ -250,7 +250,7 @@ Las 5 sin fuente son de módulos que no están en la caché local
 (`github.com/pion/ice/v4`, `github.com/go-git/go-git/v5`); su call site sigue
 siendo real y basta con el módulo para reconstruir el wrapper.
 
-# ## 4.4 The relay: r2dec sweep over the real gap
+### 4.4 El relévo: barrido de r2dec sobre el hueco real
 
 Las 103 no eran el hueco de cobertura: lo eran las ~99.800 funciones de
 **protobuf generado y wrappers del compilador** (1,11 % y 0,15 %). Para ese
@@ -287,7 +287,7 @@ Dos detalles que hay que respetar (los dos dan errores silenciosos):
 
 ---
 
-# # 5. Complete table (all 103, with their evidence)
+## 5. Tabla completa (las 103, con su evidencia)
 
 | # | dirección | función | categoría | bytes | error del motor | primera instr. | veredicto |
 |---:|---|---|---|---:|---|---|---|
@@ -397,7 +397,7 @@ Dos detalles que hay que respetar (los dos dan errores silenciosos):
 
 ---
 
-# #6. What would it take to get them back?
+## 6. Qué haría falta para recuperarlas
 
 1. **Un cuarto motor.** Los tres que hay son el mismo decompilador (Ghidra, en
    JVM y en C++). `tools-out/retdec/` tiene retdec compilado, pero **no se ha
@@ -412,7 +412,7 @@ Dos detalles que hay que respetar (los dos dan errores silenciosos):
 
 ---
 
-# # 7. What has NOT been measured
+## 7. Lo que NO se ha medido
 
 * El nombre del destino de las llamadas `BL` de estas funciones (huecos del
   export del pclntab, §4.1).

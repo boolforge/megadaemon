@@ -11,7 +11,7 @@
 
 ---
 
-# #1. The problem it solves
+## 1. El problema que resuelve
 
 MEASURED (2026-11-26): el **cuello de botella del enjambre no es el protocolo,
 es el canal**.
@@ -34,7 +34,7 @@ quiera el estado, lo tira de Drive, desde donde esté.
 
 ---
 
-# # 2. What is collected
+## 2. Qué se recoge
 
 `recoger()` devuelve un JSON **sin secretos**:
 
@@ -51,7 +51,7 @@ quiera el estado, lo tira de Drive, desde donde esté.
 | `conexion` | URL viva, relé, puerto, build, **sha16 de las claves** | `datos_conexion()` |
 | `diagnostico` | el diagnóstico completo que ya existía | `diagnostics.rs` |
 
-# ## 2.1 WiFi vs mobile data (the key to Jazztel's spending)
+### 2.1 WiFi vs datos móviles (la clave para el gasto de Jazztel)
 
 MEASURED en el Samsung: la interfaz de **datos móviles** es `rmnet_data0`
 (o `rmnet_data1`, `ccmni0`… según el módem) y la de **WiFi** es `wlan0`.
@@ -75,7 +75,7 @@ y facturar.
 
 ---
 
-# # 3. The connection data (which removes the "you connect")
+## 3. Los datos de conexión (lo que quita el "conéctate tú")
 
 `datos_conexion()` publica:
 
@@ -99,7 +99,7 @@ build, sin tener que descubrir el túnel.
 
 ---
 
-# #4. Auto-detection of “ready”
+## 4. Auto-detección de "listo"
 
 `estado_listo()` exige **las tres** condiciones:
 
@@ -132,14 +132,14 @@ health-check real en vez de "esperar 10 s y suponer".
 `drive_native` (Rust puro, `uploadType=resumable`, trozos de 16 MiB, reintentos
 con backoff y jitter).
 
-# ## 5.1 If Drive crashes, nothing is lost
+### 5.1 Si Drive falla, no se pierde nada
 
 `publicar()` **escribe primero en disco** (`<state_dir>/telemetria/ultimo.json`
 y `.md`) y sólo después sube. Si la subida falla, el estado local queda y el
 siguiente ciclo reintenta. El disco es la fuente de verdad; Drive es la
 ventana al exterior.
 
-# ## 5.2 Why Drive and not GitHub
+### 5.2 Por qué a Drive y no a GitHub
 
 El repo es **PÚBLICO**. Un NDJSON con procesos, rutas y redes del móvil no
 debe acabar ahí. Los artefactos sensibles (binarios de instrumentación,
@@ -148,7 +148,7 @@ informes de RE, volcados) van a la carpeta **privada** de Drive
 
 ---
 
-# #6. Interface
+## 6. Interfaz
 
 ### Tool MCP
 
@@ -163,7 +163,7 @@ informes de RE, volcados) van a la carpeta **privada** de Drive
 }
 ```
 
-# ## CLI (on mobile, without MCP)
+### CLI (en el móvil, sin MCP)
 
 ```sh
 megadaemon-core telemetria estado      # el JSON completo
@@ -186,7 +186,7 @@ megadaemon-core telemetria artefacto RUTA [NOMBRE]
 
 ---
 
-# #8. Verification (MEASURED, not assumed)
+## 8. Verificación (MEASURED, no supuesto)
 
 Verificado **ejecutando** el binario real (`cargo build --bin megadaemon-core`,
 x86_64 en el sandbox) contra la API de Drive de verdad:
@@ -221,7 +221,7 @@ x86_64 en el sandbox) contra la API de Drive de verdad:
 
 ---
 
-# #9. The command bus (control without direct connection)
+## 9. El bus de órdenes (control sin conexión directa)
 
 Este módulo es el **Nivel 0** (empujar el estado). El **Nivel 2** (tirar
 órdenes) lo implementa `rust-core/src/bus_ejecutor.rs`, y ambos se apoyan en
@@ -262,7 +262,7 @@ megadaemon-core bus --maximo 3     # presupuesto
 
 ---
 
-# # 10. Relationship with others
+## 10. Relación con el resto
 
 | pieza | fichero | relación |
 |---|---|---|

@@ -1,19 +1,19 @@
-// ! # Pattern 10 — The session SQLite schema (10 tables), measured literal
+//! # Patrón 10 — El esquema SQLite de sesiones (10 tablas), medido literal
 //!
 //! Implementa el **patrón 10** de `docs/PATRONES_CLI_RUST_DEFINICION.md:331-347`:
-// ! the reference CLI session store schema, with a
-// ! **idempotent** migration and with **introspection** helpers that allow
-// ! verify, table by table, that what was created is what was measured.
+//! el esquema del almacén de sesiones de la CLI de referencia, con una
+//! migración **idempotente** y con helpers de **introspección** que permiten
+//! comprobar, tabla por tabla, que lo creado es lo medido.
 //!
-// ! ## Source MEASUREMENT
+//! ## Fuente MEDIDA
 //!
 //! Todo el DDL de este módulo sale de `docs/RE_DEVIN_CLI_RUST.md:217-286`
-// ! (§4.1, "The SQLite schema (measured from binary)"), transcribed **literally**
+//! (§4.1, "El esquema SQLite (medido del binario)"), transcrito **literalmente**
 //! en [`DDL_MEDIDO`] (10 tablas + 4 índices).  Los comentarios del bloque
 //! original (`-- ← EL BOSQUE`, etc.) se conservan porque son parte de la
-// ! reading the reference.
+//! lectura de la referencia.
 //!
-// ! | # | table | key / UNIQUE measured | measured indices |
+//! | # | tabla | clave / UNIQUE medido | índices medidos |
 //! |---|---|---|---|
 //! | 1 | `sessions` | `id` PK, `current_epoch` | `idx_sessions_activity`, `idx_sessions_hidden` |
 //! | 2 | `messages` | `UNIQUE(session_id, compaction_epoch, sequence_number)` | `idx_messages_session_epoch` |
@@ -26,61 +26,61 @@
 //! | 9 | `session_window_tools` | `session_id` PK | — |
 //! | 10 | `app_state` | `key` PK | — |
 //!
-// ! ## What this module DOES NOT do (and why)
+//! ## Lo que este módulo NO hace (y por qué)
 //!
 //! * **NO** migra datos de los tablones legacy (`board.sqlite`, `mesh_board.json`,
 //!   `task_queue.json`): eso es de `board.rs` y su migración va en otro sitio.
-// !   This module only creates the **measured schema** and **checks** it.
-// ! * **NOT** decides the session backend (SQLite or files): the reference
-// !   has both and an import between them in progress
+//!   Este módulo sólo crea el **esquema medido** y lo **comprueba**.
+//! * **NO** decide el backend de sesiones (SQLite o ficheros): la referencia
+//!   tiene los dos y una importación entre ellos en curso
 //!   (`docs/RE_DEVIN_CLI_RUST.md:299-312`); aquí sólo vive el SQLite.
 //!
-// ! ## Decisions about what is NOT MEASURED (and why)
+//! ## Decisiones sobre lo NOT MEASURED (y por qué)
 //!
 //! 1. **`sessions.hidden` — NOT MEASURED (columna), MEASURED (el índice que la exige).**
 //!    El `CREATE TABLE sessions` medido **no** declara `hidden`, pero el índice
 //!    medido `idx_sessions_hidden ON sessions(hidden)` **sí** lo usa: SQLite
 //!    responde `no such column: hidden` (medido aquí con SQLite 3.40).  Las dos
 //!    cosas no pueden ser verdad a la vez ⇒ el bloque medido del `CREATE TABLE`
-// !    is incomplete (normally the column came from a
+//!    está incompleto (lo normal es que la columna viniera de un
 //!    `ALTER TABLE ... ADD COLUMN` de una migración posterior que no se
-// !    captured).  **Conservative decision**: declared
+//!    capturó).  **Decisión conservadora**: se declara
 //!    `hidden INTEGER NOT NULL DEFAULT 0` como **extensión propia** (marcada
 //!    [`OrigenColumna::Extension`]) para que el índice medido exista tal y como
-// !    is measured.  The alternative (not creating that index) would break the set
+//!    está medido.  La alternativa (no crear ese índice) rompería el conjunto
 //!    de índices medidos.
 //! 2. **`IF NOT EXISTS` en cada `CREATE`**: es lo único que se añade al DDL
-// !    measured to be able to repeat the migration.  It does not change the resulting schema.
+//!    medido para poder repetir la migración.  No cambia el esquema resultante.
 //! 3. **La versión del esquema** se guarda en `app_state` (tabla **medida**,
 //!    `key`/`value`), con la clave `board_schema.version`.  El nombre de la
-// !    key is **our**, not the reference: NOT MEASURED.
+//!    clave es **nuestro**, no de la referencia: NOT MEASURED.
 //! 4. **El formato del contenido de `chat_message`** (lo usa
 //!    `message_tree.rs`, patrón 3) es **nuestro** (JSON): NOT MEASURED.  La
 //!    referencia sólo medimos que la columna es `TEXT NOT NULL`.
 //!
-// ! What is **NOT** measured and therefore **NOT** invented: the exact types
-// ! of the parameters of the tables that do not have a key, the content of
+//! Lo que **NO** está medido y por tanto **NO** se inventa: los tipos exactos
+//! de los parámetros de las tablas que no tienen clave, el contenido de
 //! `live_row_times`, el formato de `tool_calls_json` y el comportamiento del
-// ! product when a migration finds a *different* schema from the one measured
-// ! (here it is reported as a deviation, it is not corrected blindly).
+//! producto cuando una migración encuentra un esquema *distinto* del medido
+//! (aquí se reporta como desviación, no se corrige a ciegas).
 
 use rusqlite::{params, Connection};
 
-// / Version of the session scheme applied by this module.
+/// Versión del esquema de sesiones que aplica este módulo.
 pub const VERSION_ESQUEMA: i64 = 1;
 
-// / The SQLite file of the instance.
+/// El fichero SQLite de la instancia.
 ///
-// /MEASURED (2026-11-28, pattern 10): The instance has **a** SQLite base:
+/// MEASURED (2026-11-28, patrón 10): la instancia tiene **una** base SQLite:
 /// el tablón (`board.rs`) y las sesiones (`acp_sesion_store.rs`) comparten
-// /file, so the measured schematic is the actual schematic and not a module
-// / dead.  The name comes from here (a single source of truth).
+/// fichero, así que el esquema medido es el esquema real y no un módulo
+/// muerto.  El nombre sale de aquí (una sola fuente de verdad).
 pub const DB_FILE: &str = "board.sqlite";
 
 /// Clave de `app_state` (tabla **medida**) donde se guarda la versión aplicada.
 pub const CLAVE_VERSION: &str = "board_schema.version";
 
-// / Names of the 10 **measured** tables (in the order of the measured DDL).
+/// Nombres de las 10 tablas **medidas** (en el orden del DDL medido).
 pub const TABLAS_MEDIDAS: [&str; 10] = [
     "sessions",
     "messages",
@@ -94,7 +94,7 @@ pub const TABLAS_MEDIDAS: [&str; 10] = [
     "app_state",
 ];
 
-// / Names of the 4 **measured** indices.
+/// Nombres de los 4 índices **medidos**.
 pub const INDICES_MEDIDOS: [&str; 4] = [
     "idx_message_nodes_session",
     "idx_messages_session_epoch",
@@ -276,15 +276,15 @@ const DDL_IDX_SESSIONS_ACTIVITY: &str =
 const DDL_IDX_SESSIONS_HIDDEN: &str =
     "CREATE INDEX IF NOT EXISTS idx_sessions_hidden ON sessions(hidden);";
 
-// ── What you expect to find (for comparison) ─────────────────────────────
+// ── Lo que se espera encontrar (para comparar) ─────────────────────────────
 
-// / Where does a column come from in the expected schema.
+/// De dónde viene una columna del esquema esperado.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OrigenColumna {
-    // / Column transcribed **literally** from the measured DDL.
+    /// Columna transcrita **literalmente** del DDL medido.
     Medido,
-    // / Column **our** (not in the measured DDL).  It exists for a reason
-    // / written in the module's doc-comment.
+    /// Columna **nuestra** (no está en el DDL medido).  Existe por un motivo
+    /// escrito en el doc-comment del módulo.
     Extension,
 }
 
@@ -307,32 +307,32 @@ pub struct ColumnaEsperada {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct IndiceEsperado {
     pub nombre: &'static str,
-    // / Columns, in order.
+    /// Columnas, en orden.
     pub columnas: &'static [&'static str],
     pub unico: bool,
 }
 
-// / A table of the expected schema.
+/// Una tabla del esquema esperado.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TablaEsperada {
     pub nombre: &'static str,
     /// El `CREATE TABLE` que se aplica (medido + `IF NOT EXISTS`).
     pub ddl: &'static str,
     pub columnas: &'static [ColumnaEsperada],
-    // / Explicit indexes that live on this table.
+    /// Índices explícitos que viven en esta tabla.
     pub indices: &'static [IndiceEsperado],
     /// Restricciones `UNIQUE` declaradas **dentro** del `CREATE TABLE`
     /// (SQLite las materializa como índices automáticos de origen `u`).
     pub unicos: &'static [&'static [&'static str]],
-    // / Primary key columns, in order.
+    /// Columnas de la clave primaria, en orden.
     pub pk: &'static [&'static str],
 }
 
-// / The complete measured scheme, table by table.
+/// El esquema medido completo, tabla por tabla.
 ///
 /// Es la **fuente de verdad** de la comprobación: [`verificar_esquema`] compara
-// / what is in the database with this list, so a test can validate the
-// / schema created **without** the reference at runtime.
+/// lo que hay en la base con esta lista, así que un test puede validar el
+/// esquema creado **sin** la referencia en runtime.
 pub const ESQUEMA_ESPERADO: &[TablaEsperada] = &[
     TablaEsperada {
         nombre: "sessions",
@@ -839,7 +839,7 @@ pub const ESQUEMA_ESPERADO: &[TablaEsperada] = &[
     },
 ];
 
-// / An **explicit** index that is created with the migration.
+/// Un índice **explícito** que se crea con la migración.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct IndiceAplicado {
     pub nombre: &'static str,
@@ -880,7 +880,7 @@ pub struct Columna {
     pub tipo: String,
     pub not_null: bool,
     pub default: Option<String>,
-    // / Position within the primary key (0 = not part).
+    /// Posición dentro de la clave primaria (0 = no forma parte).
     pub pk: i64,
 }
 
@@ -892,11 +892,11 @@ pub struct Indice {
     pub unico: bool,
     /// `c` = `CREATE INDEX`, `u` = `UNIQUE` del `CREATE TABLE`, `pk` = clave primaria.
     pub origen: String,
-    // / Index columns, in order.
+    /// Columnas del índice, en orden.
     pub columnas: Vec<String>,
 }
 
-// / All database tables (includes internal SQLite ones, e.g.
+/// Todas las tablas de la base (incluye las internas de SQLite, p. ej.
 /// `sqlite_sequence`, que aparece por el `AUTOINCREMENT` medido).
 pub fn listar_tablas(conn: &Connection) -> Result<Vec<String>, rusqlite::Error> {
     let mut stmt =
@@ -911,7 +911,7 @@ pub fn listar_tablas(conn: &Connection) -> Result<Vec<String>, rusqlite::Error> 
 
 /// Las columnas de una tabla, en el orden del `CREATE TABLE`.
 ///
-// / If the table does not exist, the list is empty (not an error).
+/// Si la tabla no existe, la lista sale vacía (no es un error).
 pub fn listar_columnas(conn: &Connection, tabla: &str) -> Result<Vec<Columna>, rusqlite::Error> {
     let sql = format!("PRAGMA table_info({})", quoted(tabla)?);
     let mut stmt = conn.prepare(&sql)?;
@@ -932,7 +932,7 @@ pub fn listar_columnas(conn: &Connection, tabla: &str) -> Result<Vec<Columna>, r
 }
 
 /// Los índices de una tabla (los explícitos, los `UNIQUE` del `CREATE TABLE`
-// / and that of the primary key).
+/// y el de la clave primaria).
 pub fn listar_indices(conn: &Connection, tabla: &str) -> Result<Vec<Indice>, rusqlite::Error> {
     let sql = format!("PRAGMA index_list({})", quoted(tabla)?);
     let mut stmt = conn.prepare(&sql)?;
@@ -963,7 +963,7 @@ pub fn listar_indices(conn: &Connection, tabla: &str) -> Result<Vec<Indice>, rus
     Ok(out)
 }
 
-// / Does the table exist?
+/// ¿Existe la tabla?
 pub fn tabla_existe(conn: &Connection, tabla: &str) -> Result<bool, rusqlite::Error> {
     let n: i64 = conn.query_row(
         "SELECT COUNT(*) FROM sqlite_master WHERE type IN ('table','view') AND name=?1",
@@ -973,7 +973,7 @@ pub fn tabla_existe(conn: &Connection, tabla: &str) -> Result<bool, rusqlite::Er
     Ok(n > 0)
 }
 
-// / Does the index exist (by name, whether explicit or automatic)?
+/// ¿Existe el índice (por nombre, sea explícito o automático)?
 pub fn indice_existe(conn: &Connection, indice: &str) -> Result<bool, rusqlite::Error> {
     let n: i64 = conn.query_row(
         "SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name=?1",
@@ -983,7 +983,7 @@ pub fn indice_existe(conn: &Connection, indice: &str) -> Result<bool, rusqlite::
     Ok(n > 0)
 }
 
-// / The columns of an index, in order.
+/// Las columnas de un índice, en orden.
 fn columnas_de_indice(conn: &Connection, indice: &str) -> Result<Vec<String>, rusqlite::Error> {
     let sql = format!("PRAGMA index_info({})", quoted(indice)?);
     let mut stmt = conn.prepare(&sql)?;
@@ -997,7 +997,7 @@ fn columnas_de_indice(conn: &Connection, indice: &str) -> Result<Vec<String>, ru
     Ok(out)
 }
 
-// / A quoted SQLite identifier, **validated**: only supported
+/// Un identificador SQLite entrecomillado, **validado**: sólo se admiten
 /// letras, dígitos y `_` (nada de comillas ni de `;`).
 fn quoted(nombre: &str) -> Result<String, rusqlite::Error> {
     if nombre.is_empty()
@@ -1012,23 +1012,23 @@ fn quoted(nombre: &str) -> Result<String, rusqlite::Error> {
 
 // ── La migración ──────────────────────────────────────────────────────────
 
-// / What the migration did.
+/// Lo que hizo la migración.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ResumenMigracion {
-    // / Tables that **did not** exist and have been created.
+    /// Tablas que **no** existían y se han creado.
     pub tablas_creadas: Vec<String>,
-    // / Tables that already existed (have not been touched).
+    /// Tablas que ya existían (no se han tocado).
     pub tablas_existentes: Vec<String>,
-    // /Indices that did not exist and have been created.
+    /// Índices que no existían y se han creado.
     pub indices_creados: Vec<String>,
-    // / Indices that already existed.
+    /// Índices que ya existían.
     pub indices_existentes: Vec<String>,
     /// Columnas añadidas con `ALTER TABLE` (sólo las que se pueden añadir sin
     /// inventar un valor: las que tienen `DEFAULT`).
     pub columnas_creadas: Vec<String>,
-    // / What **could not** be done (with the reason).
+    /// Lo que **no** se ha podido hacer (con el motivo).
     pub desviaciones: Vec<String>,
-    // / Scheme version applied.
+    /// Versión del esquema aplicada.
     pub version_esquema: i64,
 }
 
@@ -1040,17 +1040,17 @@ impl ResumenMigracion {
         }
     }
 
-    // /How many tables have been created in this run.
+    /// Cuántas tablas se han creado en esta ejecución.
     pub fn nuevas_tablas(&self) -> usize {
         self.tablas_creadas.len()
     }
 
-    // / How many tables already existed.
+    /// Cuántas tablas ya existían.
     pub fn tablas_previas(&self) -> usize {
         self.tablas_existentes.len()
     }
 
-    // /How many indexes have been created in this run.
+    /// Cuántos índices se han creado en esta ejecución.
     pub fn nuevos_indices(&self) -> usize {
         self.indices_creados.len()
     }
@@ -1060,48 +1060,48 @@ impl ResumenMigracion {
         self.indices_existentes.len()
     }
 
-    // / Is everything in its place (without deviations)?
+    /// ¿Ha quedado todo en su sitio (sin desviaciones)?
     pub fn limpio(&self) -> bool {
         self.desviaciones.is_empty()
     }
 }
 
-// / Applies the measured scheme **idempotently**.
+/// Aplica el esquema medido **de forma idempotente**.
 ///
-// / Serves **both for a new state and for an existing one**: it can be
-// / call as many times as necessary; the second time it doesn't fail, it doesn't duplicate anything
-// / and it doesn't touch what was already there.
+/// Sirve **tanto para un estado nuevo como para uno existente**: se puede
+/// llamar las veces que haga falta; la segunda vez no falla, no duplica nada
+/// y no toca lo que ya estaba.
 ///
 /// * Las tablas se crean con `CREATE TABLE IF NOT EXISTS`.
 /// * Las columnas que falten se añaden con `ALTER TABLE ... ADD COLUMN`
 ///   **sólo** si su DDL medido trae `DEFAULT` (añadir una `NOT NULL` sin
 ///   `DEFAULT` obligaría a inventar un valor: eso se reporta como desviación,
-// / is not done).
+///   no se hace).
 /// * Los índices se crean con `CREATE INDEX IF NOT EXISTS`; si un índice no se
-// / can create (e.g. because your table has another shape), is reported as
-// /deviation and the migration does **not** fall.
+///   puede crear (p. ej. porque su tabla tiene otra forma), se reporta como
+///   desviación y la migración **no** se cae.
 /// * La versión aplicada se guarda en `app_state` (tabla medida).
 ///
-// / The migration goes in an **IMMEDIATE** transaction when possible; if the
-// /connection already has a transaction open, it continues **without** it
-// / (idempotence by sentence, not by atomicity).
+/// La migración va en una transacción **IMMEDIATE** cuando se puede; si la
+/// conexión ya tiene una transacción abierta, se sigue **sin** ella
+/// (idempotencia por sentencia, no por atomicidad).
 ///
-// /MEASURED (2026-11-28): IMMEDIATE and not DEFERRED because the migration
+/// MEASURED (2026-11-28): IMMEDIATE y no DEFERRED porque la migración
 /// **escribe** (`CREATE TABLE`): con DEFERRED, una transacción que empieza
-// / reading and then going up to write encounters "database is locked"
-// / **without waiting** (the busy handler does not help in that upload).  With IMMEDIATE
+/// leyendo y luego sube a escritura se encuentra con "database is locked"
+/// **sin esperar** (el busy handler no ayuda en esa subida).  Con IMMEDIATE
 /// el bloqueo se pide al principio y el `busy_timeout` sí espera.
 pub fn aplicar(conn: &Connection) -> Result<ResumenMigracion, rusqlite::Error> {
     let mut resumen = ResumenMigracion::nuevo();
 
     // MEASURED (2026-11-28): `BEGIN IMMEDIATE` **a mano** (rusqlite 0.32 no
     // tiene `unchecked_transaction_with_behavior`): la migración escribe, así
-    // that the lock is requested AT THE BEGINNING.  With DEFERRED, a reading
-    // followed by a write collides with "database is locked" **without
-    // wait** (the busy handler does not help in that rise) ⇒ with two
-    // concurrent writers the second failed.  If the connection already has
+    // que el bloqueo se pide AL PRINCIPIO.  Con DEFERRED, una lectura
+    // seguida de una escritura choca con "database is locked" **sin
+    // esperar** (el busy handler no ayuda en esa subida) ⇒ con dos
+    // escritores concurrentes el segundo fallaba.  Si la conexión ya tiene
     // una transacción abierta, el `BEGIN` falla y se sigue **dentro** de
-    // her (idempotence by sentence, not by atomicity).
+    // ella (idempotencia por sentencia, no por atomicidad).
     let propia = conn.execute_batch("BEGIN IMMEDIATE").is_ok();
     let resultado = aplicar_dentro(conn, &mut resumen);
     if propia {
@@ -1113,7 +1113,7 @@ pub fn aplicar(conn: &Connection) -> Result<ResumenMigracion, rusqlite::Error> {
     resultado.map(|_| resumen)
 }
 
-// / The body of the migration (with the transaction already open or not).
+/// El cuerpo de la migración (con la transacción ya abierta o no).
 fn aplicar_dentro(c: &Connection, resumen: &mut ResumenMigracion) -> Result<(), rusqlite::Error> {
     for tabla in ESQUEMA_ESPERADO {
         if tabla_existe(c, tabla.nombre)? {
@@ -1163,7 +1163,7 @@ fn aplicar_dentro(c: &Connection, resumen: &mut ResumenMigracion) -> Result<(), 
     Ok(())
 }
 
-// / Add a missing column, **only** if you can without inventing a value.
+/// Añade una columna que falta, **sólo** si se puede sin inventar un valor.
 fn anadir_columna(
     conn: &Connection,
     tabla: &str,
@@ -1187,14 +1187,14 @@ fn anadir_columna(
 
 // ── La comprobación ───────────────────────────────────────────────────────
 
-// / Compare the base schema with the **measured** one, table by table.
+/// Compara el esquema de la base con el **medido**, tabla por tabla.
 ///
 /// `Ok(())` ⇒ lo que hay en la base es exactamente lo esperado.
 /// `Err(desviaciones)` ⇒ la lista de diferencias (tabla que falta, columna que
 /// no está, tipo que no cuadra, índice que falta, `UNIQUE` que no existe...).
 ///
-// / It is the verification that allows a test that validates the created scheme against
-// / the DDL transcribed **without** the reference in runtime.
+/// Es la comprobación que permite un test que valide el esquema creado contra
+/// el DDL transcrito **sin** la referencia en runtime.
 pub fn verificar_esquema(conn: &Connection) -> Result<(), Vec<String>> {
     match desviaciones(conn) {
         Ok(d) if d.is_empty() => Ok(()),
@@ -1203,7 +1203,7 @@ pub fn verificar_esquema(conn: &Connection) -> Result<(), Vec<String>> {
     }
 }
 
-// / Deviations from what was expected (same content as
+/// Las desviaciones respecto de lo esperado (mismo contenido que
 /// [`verificar_esquema`], pero sin envolver en `Result`).
 pub fn desviaciones(conn: &Connection) -> Result<Vec<String>, rusqlite::Error> {
     let mut d: Vec<String> = Vec::new();
@@ -1298,7 +1298,7 @@ pub fn desviaciones(conn: &Connection) -> Result<Vec<String>, rusqlite::Error> {
     Ok(d)
 }
 
-// / Two lists of equal columns.
+/// Dos listas de columnas iguales.
 fn columnas_coinciden(real: &[String], esperado: &[&str]) -> bool {
     real.len() == esperado.len() && real.iter().zip(esperado.iter()).all(|(a, b)| a == b)
 }
@@ -1312,9 +1312,9 @@ fn mismo_default(real: Option<&str>, esperado: Option<&str>) -> bool {
     }
 }
 
-// ── TESTS ──────────────────────────────── ─────────────────────────────────
+// ── TESTS ─────────────────────────────────────────────────────────────────
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1324,7 +1324,7 @@ mod tests {
         conn
     }
 
-    # [test]
+    #[test]
     fn el_ddl_medido_tiene_las_diez_tablas_y_los_cuatro_indices() {
         for t in TABLAS_MEDIDAS.iter() {
             assert!(
@@ -1344,7 +1344,7 @@ mod tests {
         assert_eq!(INDICES_MEDIDOS.len(), 4);
     }
 
-    # [test]
+    #[test]
     fn aplicar_crea_las_diez_tablas_y_los_cuatro_indices() {
         let conn = bd();
         let r = aplicar(&conn).expect("la migración");
@@ -1361,7 +1361,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn aplicar_dos_veces_no_falla_ni_duplica() {
         let conn = bd();
         let primera = aplicar(&conn).expect("primera migración");
@@ -1374,7 +1374,7 @@ mod tests {
         assert_eq!(segunda.indices_previos(), 4);
         assert!(segunda.limpio(), "desviaciones: {:?}", segunda.desviaciones);
 
-        // Not one extra board.
+        // Ni una tabla de más.
         let tablas = listar_tablas(&conn).unwrap();
         for t in TABLAS_MEDIDAS.iter() {
             assert_eq!(
@@ -1384,11 +1384,11 @@ mod tests {
                 t
             );
         }
-        // And the scheme is still as expected.
+        // Y el esquema sigue siendo el esperado.
         assert!(verificar_esquema(&conn).is_ok());
     }
 
-    # [test]
+    #[test]
     fn el_esquema_verificado_coincide_con_el_esperado_tabla_por_tabla() {
         let conn = bd();
         aplicar(&conn).expect("migración");
@@ -1419,7 +1419,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn los_indices_medidos_existen_con_sus_columnas() {
         let conn = bd();
         aplicar(&conn).expect("migración");
@@ -1435,7 +1435,7 @@ mod tests {
                 indice.nombre
             );
         }
-        // Explicit verification of the four measurements.
+        // Comprobación explícita de los cuatro medidos.
         let por_nombre = |t: &str, n: &str| -> Vec<String> {
             listar_indices(&conn, t)
                 .unwrap()
@@ -1462,7 +1462,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn el_unique_de_messages_impide_dos_mensajes_iguales() {
         let conn = bd();
         aplicar(&conn).expect("migración");
@@ -1478,7 +1478,7 @@ mod tests {
             [],
         );
         assert!(segundo.is_err(), "el UNIQUE medido no se está aplicando");
-        // With another era it does enter (the UNIQUE includes the era).
+        // Con otra época sí entra (el UNIQUE incluye la época).
         let otra = conn.execute(
             "INSERT INTO messages(session_id,sequence_number,role,content,timestamp,compaction_epoch)
              VALUES('s1',1,'user','otro',100,1)",
@@ -1487,7 +1487,7 @@ mod tests {
         assert!(otra.is_ok(), "el UNIQUE debe incluir compaction_epoch");
     }
 
-    # [test]
+    #[test]
     fn las_epochs_medidas_valen_cero_por_defecto() {
         let conn = bd();
         aplicar(&conn).expect("migración");
@@ -1505,17 +1505,17 @@ mod tests {
         assert_eq!(epoch.not_null, true);
     }
 
-    # [test]
+    #[test]
     fn hidden_es_una_extension_declarada_y_no_esta_en_el_ddl_medido() {
-        // The column is NOT in the measured block...
+        // La columna NO está en el bloque medido...
         assert!(
             !DDL_MEDIDO.contains("hidden INTEGER"),
             "el DDL medido no declara la columna hidden"
         );
-        // ...but the measured index does use it.
+        // ...pero el índice medido sí la usa.
         assert!(DDL_MEDIDO.contains("idx_sessions_hidden"));
         assert!(DDL_MEDIDO.contains("sessions(hidden)"));
-        // And in the expected schema it is marked as an extension.
+        // Y en el esquema esperado está marcada como extensión.
         let sesiones = ESQUEMA_ESPERADO
             .iter()
             .find(|t| t.nombre == "sessions")
@@ -1526,7 +1526,7 @@ mod tests {
             .find(|c| c.nombre == "hidden")
             .expect("la columna hidden");
         assert_eq!(hidden.origen, OrigenColumna::Extension);
-        // It is the **only** extension of the scheme.
+        // Es la **única** extensión del esquema.
         let extensiones: Vec<&str> = ESQUEMA_ESPERADO
             .iter()
             .flat_map(|t| t.columnas.iter())
@@ -1536,10 +1536,10 @@ mod tests {
         assert_eq!(extensiones, vec!["hidden"]);
     }
 
-    # [test]
+    #[test]
     fn un_estado_existente_no_se_toca_ni_se_duplica() {
         let conn = bd();
-        // A table of the measured schema is already there (created by hand, anyway).
+        // Una tabla del esquema medido ya está (creada a mano, igual).
         conn.execute_batch(
             "CREATE TABLE app_state (key TEXT PRIMARY KEY, value TEXT);
              INSERT INTO app_state(key,value) VALUES('mio','1');",
@@ -1550,7 +1550,7 @@ mod tests {
         assert!(r.tablas_existentes.contains(&"app_state".to_string()));
         assert!(!r.tablas_creadas.contains(&"app_state".to_string()));
         assert_eq!(r.nuevas_tablas(), 9);
-        // The previous data is still there.
+        // El dato previo sigue ahí.
         let v: String = conn
             .query_row("SELECT value FROM app_state WHERE key='mio'", [], |r| {
                 r.get(0)
@@ -1560,16 +1560,16 @@ mod tests {
         assert!(verificar_esquema(&conn).is_ok());
     }
 
-    # [test]
+    #[test]
     fn un_esquema_distinto_se_reporta_como_desviacion() {
         let conn = bd();
         // `sessions` con otra forma (sin `working_directory`).
         conn.execute_batch("CREATE TABLE sessions (id TEXT PRIMARY KEY);")
             .expect("tabla con otra forma");
         let r = aplicar(&conn).expect("la migración no debe caerse");
-        // The table exists: it is not recreated or duplicated.
+        // La tabla existe: no se recrea ni se duplica.
         assert!(r.tablas_existentes.contains(&"sessions".to_string()));
-        // Columns that are missing and do not have DEFAULT are reported.
+        // Las columnas que faltan y no tienen DEFAULT se reportan.
         assert!(
             r.desviaciones
                 .iter()
@@ -1577,17 +1577,17 @@ mod tests {
             "desviaciones: {:?}",
             r.desviaciones
         );
-        // And the final check says so.
+        // Y la comprobación final lo dice.
         let d = desviaciones(&conn).unwrap();
         assert!(d.iter().any(|x| x.contains("working_directory")));
-        // Columns with DEFAULT are added.
+        // Las columnas con DEFAULT sí se añaden.
         assert!(r
             .columnas_creadas
             .iter()
             .any(|c| c == "sessions.current_epoch"));
     }
 
-    # [test]
+    #[test]
     fn la_version_aplicada_se_guarda_en_app_state() {
         let conn = bd();
         aplicar(&conn).expect("migración");
@@ -1599,7 +1599,7 @@ mod tests {
             )
             .expect("la versión");
         assert_eq!(v, VERSION_ESQUEMA.to_string());
-        // And repeating the migration does not duplicate the row.
+        // Y al repetir la migración no se duplica la fila.
         aplicar(&conn).expect("segunda migración");
         let n: i64 = conn
             .query_row(
@@ -1611,7 +1611,7 @@ mod tests {
         assert_eq!(n, 1);
     }
 
-    # [test]
+    #[test]
     fn la_introspeccion_rechaza_nombres_de_tabla_invalidos() {
         let conn = bd();
         let malo = listar_columnas(&conn, "x; DROP TABLE sessions").unwrap_err();
@@ -1620,7 +1620,7 @@ mod tests {
         assert!(matches!(malo2, rusqlite::Error::InvalidParameterName(_)));
     }
 
-    # [test]
+    #[test]
     fn la_introspeccion_ve_las_tablas_y_las_columnas() {
         let conn = bd();
         aplicar(&conn).expect("migración");
@@ -1641,7 +1641,7 @@ mod tests {
                 "created_at"
             ]
         );
-        // The UNIQUE (session_id, node_id) is an automatic index of origin 'u'.
+        // El UNIQUE (session_id, node_id) es un índice automático de origen 'u'.
         let indices = listar_indices(&conn, "message_nodes").unwrap();
         let unico = indices
             .iter()

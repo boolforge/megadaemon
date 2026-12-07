@@ -1,9 +1,9 @@
-# Board v1 — a single task board
+# Board v1 — un solo tablón de tareas
 
 > 2026-11-21.  Decisión del principal y del usuario: **un tablón**, **un
 > formato**, **una** máquina de estados, **un** modelo de bloqueo.
 
-# # 1. The problem, measured
+## 1. El problema, medido
 
 El enjambre tenía **tres** tableros de tareas coexistiendo:
 
@@ -37,7 +37,7 @@ Consecuencias medidas:
 * **Bloqueo**: dos reglas y sólo dos: `lease` (dueño + caducidad) y `deps`
   (dependencias insatisfechas, tabla `task_deps`).
 
-# #3. Architecture
+## 3. Arquitectura
 
 ```
         board::BoardStore  (trait: el backend es reemplazable)
@@ -64,7 +64,7 @@ un KV embebido, un tablón remoto o un servidor **sin tocar a quien lo usa**.
 Además, **todo** cambio de estado deja un evento en `task_events`: auditoría,
 reconstrucción de proyecciones y diagnóstico forense.
 
-# #5. Migration of the three boards
+## 5. Migración de los tres tableros
 
 `board::migrate_legacy_*` — **idempotente** (cada fila legacy lleva
 `legacy_id` + `legacy_board`; se puede repetir sin duplicar) y con
@@ -79,7 +79,7 @@ reconstrucción de proyecciones y diagnóstico forense.
 
 El **original no se borra** ⇒ la migración es reversible.
 
-# #6. What changes in each module (NOT my lane)
+## 6. Qué cambia en cada módulo (NO es mi carril)
 
 * `coordination.rs`: pasa a ser cliente del tablón unificado.
 * `mesh.rs`: su JSON pasa a réplica (o queda deprecado).
@@ -92,7 +92,7 @@ El **original no se borra** ⇒ la migración es reversible.
 > `coordination.rs`/`mesh.rs`/`task_scheduler.rs` son de sus dueños.  Yo
 > dejo el módulo `board` y la CLI, que son **aditivos**.
 
-# #7. Future Ready
+## 7. Preparado para el futuro
 
 * **Esquema versionado**: `schema_version` + cadena de migraciones **lineal y
   transaccional**; añadir una columna es un `ALTER TABLE` idempotente.
@@ -116,7 +116,7 @@ vista JSON no inventa nada.
 CLI: `md-board --help` (tasks, ready, stats, events, add, claim, start,
 report, renew, reclaim, **migrate --dry-run**, snapshot, doctor).
 
-# #9. Risks and reversal
+## 9. Riesgos y reversión
 
 | Riesgo | Mitigación |
 |---|---|

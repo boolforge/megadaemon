@@ -1,4 +1,4 @@
-# RE methods and tools: what there is, what has been measured and what is missing
+# Métodos y herramientas de RE: lo que hay, lo que se ha medido y lo que falta
 
 > Regla del proyecto: **MegaDaemon siempre**. El motor propio es
 > `rust-core/src/ghidra.rs` (script Ghidra embebido), `rust-core/src/re_*.rs`,
@@ -9,7 +9,7 @@
 
 ---
 
-# #1. The underlying problem
+## 1. El problema de fondo
 
 `liblanguage_server.so` (181.358.800 B, ELF64 aarch64 PIE, Go 1.28-RC,
 stripped) tiene **161.682 funciones** en su `pclntab`. Al 2026-11-27 el corpus
@@ -18,7 +18,7 @@ tenía **59.151** decompiladas por Ghidra (96,90 % de las 61.896 "reales"; las
 allá**: ninguna función sin pseudocódigo, más tipos Go, más strings, más el
 módulo que compile.
 
-# ## 1.1 Fact that cost blood: Ghidra's base image
+### 1.1 Dato que costó sangre: el image base de Ghidra
 
 Ghidra carga este ELF con **image base 0x100000**, así que sus direcciones son
 `vaddr + 0x100000`. **Medido en 12/12 muestras** (comparando el `_index.tsv` de
@@ -34,7 +34,7 @@ Ghidra con `go.funcs.tsv`):
 
 ---
 
-# # 2. MegaDaemon's own engine (the sanctioned one)
+## 2. Motor propio de MegaDaemon (el sancionado)
 
 ### 2.1 `rust-core/src/ghidra.rs` (1.407 líneas)
 
@@ -57,7 +57,7 @@ y tres modos:
 * El informe `_decompile_report.tsv` se escribe **con flush por fila** ⇒ el
   barrido es **reanudable** quitando del anchors lo ya reportado.
 
-# ## 2.2 The rest of the engine (already in repo)
+### 2.2 El resto del motor (ya en el repo)
 
 | módulo | qué aporta |
 |---|---|
@@ -96,7 +96,7 @@ DiE/Binwalk, Kaitai, CFG, diff y MBA.
 
 ---
 
-# #3. Environment measured today (2026-11-27)
+## 3. Entorno medido hoy (2026-11-27)
 
 | pieza | dónde | nota |
 |---|---|---|
@@ -111,7 +111,7 @@ DiE/Binwalk, Kaitai, CFG, diff y MBA.
 | RetDec | `/workspace/agy-re/tools-out/retdec.tar.xz` | descargado, **NOT MEASURED** en este binario |
 | proyectos Ghidra de los workers | `tools-out/proj-w0`, `proj-w1`, `proj-w2` | los 3 workers |
 
-# ## 3.1 The Ghidra import that previously died from OOM
+### 3.1 El import de Ghidra que antes moría por OOM
 
 El import anterior murió con `Killed` (OOM) a los 8 m 41 s. **Clave medida**:
 `MAXMEM=1600M` + `-max-cpu 1` ⇒ import **OK** en 85 s, **pico de RSS 1.636 MB**,
@@ -120,7 +120,7 @@ Script reproducible: `tools-out/decomp100/import_gh.sh`.
 
 ---
 
-# # 4. Second engine (check, not replacement): r2ghidra 6.2.6
+## 4. Segundo motor (verificación, no sustitución): r2ghidra 6.2.6
 
 **Por qué**: decompilar 102.531 funciones con la JVM son ~22 h a 0,8 s/función;
 r2ghidra es **el mismo decompilador de Ghidra en C++**, sin JVM.
@@ -153,7 +153,7 @@ export SLEIGHHOME=/workspace/.home/.local/share/radare2/plugins/r2ghidra_sleigh
    - `afb+ <fcn_at> <bbat> <bbsz>`: el orden importa; con el tamaño equivocado
      r2 avisa "Unaligned function".
 
-# ## 4.1 Measured comparison (200 functions, same, Antigravity Go binary)
+### 4.1 Comparativa medida (200 funciones, mismas, binario Go de Antigravity)
 
 Herramienta: `tools/regenerar-go/comparar-decompiladores.py` → datos en
 `docs/medidas/comparativa_decompiladores.json`.
@@ -184,12 +184,12 @@ completa quedó pendiente de corregir el emparejamiento por el desfase
 
 ---
 
-# #6. Alternative RE tools and decompilers (API search, 2026-11-27)
+## 6. Decompiladores y herramientas de RE alternativas (búsqueda por API, 2026-11-27)
 
 Búsqueda con la API de GitHub (sin `web_search`): 107 repos únicos medidos en
 `docs/medidas/busqueda_decompiladores.json`.
 
-# ## 6.1 Alternatives to the decompiler (the ones that really matter)
+### 6.1 Alternativas al decompilador (las que de verdad importan)
 
 | proyecto | ★ | lenguaje | qué es | para MegaDaemon |
 |---|---:|---|---|---|
@@ -206,7 +206,7 @@ Búsqueda con la API de GitHub (sin `web_search`): 107 repos únicos medidos en
 | `TheAutomatic/antigravity-context-autofix` | 44 | Python | localizador/parcheador de pclntab **multi-versión** | relevante: el binario es Go 1.28-RC |
 | RetDec | — | C++ | ya en `tools-out/retdec.tar.xz` | **NOT MEASURED** en este binario; soporte de Go flojo |
 
-# ## 6.2 RE Agents (patterns that can be copied to MegaDaemon)
+### 6.2 Agentes de RE (patrones que se pueden copiar a MegaDaemon)
 
 | proyecto | ★ | qué aporta |
 |---|---:|---|
@@ -223,7 +223,7 @@ Búsqueda con la API de GitHub (sin `web_search`): 107 repos únicos medidos en
 
 ---
 
-# #7. Rules to be/learned (measures)
+## 7. Reglas que se/learned (medidas)
 
 1. **Ghidra con `MAXMEM` y `-max-cpu 1`**: sin eso, OOM.
 2. **Desfase 0x100000** entre direcciones de Ghidra y del pclntab.

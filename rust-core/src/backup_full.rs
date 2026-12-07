@@ -1,28 +1,28 @@
-// ! MegaDaemon v13.4 — Full chat backup inventory.
+//! MegaDaemon v13.4 — Inventario de backup completo de chats.
 //!
 //! Recorre el state dir (y su subdirectorio `backup/`) y produce un
-// ! inventory per file with: origin, size, SHA-256, if encrypted, its
-// ! status and **why**.
+//! inventario por fichero con: origen, tamaño, SHA-256, si está cifrado, su
+//! estado y **por qué**.
 //!
-// ! STATES (they are the important part of the module):
+//! ESTADOS (son la parte importante del módulo):
 //!
 //! * `exportable`        — se puede extraer el contenido útil ahora mismo.
 //! * `encrypted_keystore`— el dato está cifrado con una clave que vive en el
-// !   Android Keystore (hardware-backed). You can copy the ciphertext,
-// !   **not** the content: without the key there is no usable backup.
+//!   Android Keystore (hardware-backed). Se puede copiar el texto cifrado,
+//!   **no** el contenido: sin la clave no hay backup utilizable.
 //! * `needs_hook`        — hace falta interceptar el proceso de la app
-// !   (Frida/Xposed) to get to the content.
+//!   (Frida/Xposed) para llegar al contenido.
 //! * `not_present`       — la fuente no está en el dispositivo.
 //!
-// ! What is NOT done here (and cannot be done without hook):
+//! Lo que NO se hace aquí (y no se puede hacer sin hook):
 //!
 //! * WhatsApp: `msgstore.db` está cifrado con clave del keystore → sólo
 //!   metadata (interlocutor, timestamps, tamaño) y ficheros multimedia.
 //! * Telegram: `tdata/` está cifrado con AES-IGE y clave derivada del
 //!   keystore → los `.db` de sesión sí son texto plano, pero sin el `auth_key`
-// !   They cannot be reimported.
+//!   no se pueden reimportar.
 //! * Signal: la base local está cifrada con clave del keystore; el `.backup`
-// !   uses the user's backup password (which can be used).
+//!   usa la contraseña de backup del usuario (que sí se puede usar).
 
 use crate::util_fs::walk_files;
 use serde::{Deserialize, Serialize};
@@ -31,41 +31,41 @@ use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-// / Status: the content can be extracted without further ado.
+/// Estado: el contenido se puede extraer sin más.
 pub const STATUS_EXPORTABLE: &str = "exportable";
-// / Status: encrypted with keystore key → useless without the key.
+/// Estado: cifrado con clave del keystore → inservible sin la clave.
 pub const STATUS_ENCRYPTED_KEYSTORE: &str = "encrypted_keystore";
-// / Status: hook is required in process.
+/// Estado: hace falta hook en proceso.
 pub const STATUS_NEEDS_HOOK: &str = "needs_hook";
-// / Status: The font does not exist on the device.
+/// Estado: la fuente no existe en el dispositivo.
 pub const STATUS_NOT_PRESENT: &str = "not_present";
 
-// / Backup subdirectory within the state dir.
+/// Subdirectorio de backup dentro del state dir.
 pub const BACKUP_SUBDIR: &str = "backup";
 
-// / A backup inventory item.
+/// Un elemento del inventario de backup.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackupItem {
-    // / Stable identifier (origin + relative path hash).
+    /// Identificador estable (origen + hash de la ruta relativa).
     pub id: String,
     /// Origen lógico (`whatsapp`, `telegram`, `signal`, `discord`, `nostr`,
     /// `sms`, `generic`).
     pub source: String,
-    // / Absolute path on the device (or expected path if not present).
+    /// Ruta absoluta en el dispositivo (o ruta esperada si no está presente).
     pub path: String,
     /// Tamaño en bytes.
     pub bytes: u64,
-    // / SHA-256 in hexadecimal of the file (empty if it does not exist).
+    /// SHA-256 en hexadecimal del fichero (vacío si no existe).
     pub sha256: String,
-    // / Whether the content is encrypted.
+    /// Si el contenido está cifrado.
     pub encrypted: bool,
     /// Uno de `exportable|encrypted_keystore|needs_hook|not_present`.
     pub status: String,
-    // / Honest explanation of what can and cannot be removed.
+    /// Explicación honesta de qué se puede y qué no se puede sacar.
     pub notes: String,
 }
 
-// / Sources that are always searched, to be able to report those that are missing.
+/// Fuentes que se buscan siempre, para poder reportar las que faltan.
 const EXPECTED: [(&str, &str, bool, &str); 7] = [
     (
         "whatsapp",
@@ -119,8 +119,8 @@ const EXPECTED: [(&str, &str, bool, &str); 7] = [
     ),
 ];
 
-// /Classifies a path (relative or absolute) by returning
-// / (origin, encryption, status, notes).
+/// Clasifica una ruta (relativa o absoluta) devolviendo
+/// (origen, cifrado, estado, notas).
 fn classify(path: &str) -> (&'static str, bool, &'static str, String) {
     let p = path.to_ascii_lowercase();
 
@@ -261,7 +261,7 @@ fn classify(path: &str) -> (&'static str, bool, &'static str, String) {
         );
     }
 
-    // --- SMS/MMS -----------------------------------------------------------
+    // --- SMS / MMS -----------------------------------------------------------
     if p.contains("sms")
         || p.contains("mms")
         || p.contains("telephony")
@@ -287,7 +287,7 @@ fn classify(path: &str) -> (&'static str, bool, &'static str, String) {
     )
 }
 
-// / SHA-256 in hexadecimal from a buffer.
+/// SHA-256 en hexadecimal de un buffer.
 pub fn sha256_hex(data: &[u8]) -> String {
     let digest = Sha256::digest(data);
     let mut s = String::with_capacity(64);
@@ -297,7 +297,7 @@ pub fn sha256_hex(data: &[u8]) -> String {
     s
 }
 
-// / SHA-256 in hexadecimal of a file (streaming).
+/// SHA-256 en hexadecimal de un fichero (streaming).
 pub fn sha256_file(path: &Path) -> Option<String> {
     let mut f = fs::File::open(path).ok()?;
     let mut hasher = Sha256::new();
@@ -315,13 +315,13 @@ pub fn sha256_file(path: &Path) -> Option<String> {
     Some(sha256_hex(&hasher.finalize()))
 }
 
-// / Goes through a directory collecting regular files (without following symlinks).
+/// Recorre un directorio recogiendo ficheros regulares (sin seguir symlinks).
 /// Construye el inventario completo de backup del `state_dir`.
 ///
 /// Recorre el state dir y su subdirectorio `backup/` (sin duplicar los
-// / files that are already inside the first one) and adds an entry
+/// ficheros que ya están dentro del primero) y añade una entrada
 /// `not_present` por cada fuente conocida que no se encuentre, para que el
-// /report explicitly say what is missing and why.
+/// informe diga explícitamente qué falta y por qué.
 pub fn inventory(state_dir: &str) -> Vec<BackupItem> {
     let mut items: Vec<BackupItem> = Vec::new();
     let root = Path::new(state_dir);
@@ -362,7 +362,7 @@ pub fn inventory(state_dir: &str) -> Vec<BackupItem> {
         }
     }
 
-    // Absent sources.
+    // Fuentes ausentes.
     for (source, expected_path, encrypted, note) in EXPECTED.iter() {
         let found = items.iter().any(|i| &i.source == source);
         if found {
@@ -384,9 +384,9 @@ pub fn inventory(state_dir: &str) -> Vec<BackupItem> {
     items
 }
 
-// / Canonical state of an element.
+/// Estado canónico de un elemento.
 ///
-// / If the element already brings a state of the four canonicals, it is respected.
+/// Si el elemento ya trae un estado de los cuatro canónicos, se respeta.
 /// Si no, se deriva de la ruta y del flag `encrypted`.
 pub fn status_of(item: &BackupItem) -> &str {
     let explicit = item.status.as_str();
@@ -400,7 +400,7 @@ pub fn status_of(item: &BackupItem) -> &str {
     status
 }
 
-// / Summary by state and by origin (for reports and cockpit).
+/// Resumen por estado y por origen (para informes y cockpit).
 pub fn summarize(items: &[BackupItem]) -> serde_json::Value {
     use serde_json::json;
     let mut by_status = serde_json::Map::new();
@@ -423,23 +423,23 @@ pub fn summarize(items: &[BackupItem]) -> serde_json::Value {
 }
 
 // ---------------------------------------------------------------------------
-// W3 · Ultra complete backup: levels, zones and pack plan
+// W3 · Backup ultra completo: niveles, zonas y plan de pack
 // ---------------------------------------------------------------------------
 
-// / Backup level.
+/// Nivel del backup.
 ///
-// / Separation matters: the volatile is regenerated, the ROM is material of
-// /factory, user data is what the user notices if it is lost, and
-// / credentials are the only thing that **can't** travel in the clear.
+/// La separación importa: lo volátil se regenera, el ROM es material de
+/// fábrica, los datos de usuario son lo que el usuario nota si se pierde, y
+/// las credenciales son lo único que **no puede** viajar en claro.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Level {
-    // /L0 · volatile: state dir, board, journal, audit, UI config.
+    /// L0 · volátil: state dir, tablón, journal, audit, config de la UI.
     L0Volatile,
-    // / L1 · ROM: boot/init/etc, read-only partitions and secure world.
+    /// L1 · ROM: boot/init/etc, particiones de sólo lectura y el mundo seguro.
     L1Rom,
-    // / L2 · user data: DCIM, Downloads, Documents, /sdcard, apps.
+    /// L2 · datos de usuario: DCIM, Downloads, Documents, /sdcard, apps.
     L2UserData,
-    // / L3 · credentials: only encrypted, with key linked to the hardware.
+    /// L3 · credenciales: sólo cifradas, con clave ligada al hardware.
     L3Credentials,
 }
 
@@ -464,7 +464,7 @@ impl Level {
         }
     }
 
-    // / The four levels, in order.
+    /// Los cuatro niveles, en orden.
     pub fn all() -> [Level; 4] {
         [
             Level::L0Volatile,
@@ -475,21 +475,21 @@ impl Level {
     }
 }
 
-// / Zone of a data.
+/// Zona de un dato.
 ///
 /// * `Public`  — se replica a **todas** las instancias (con SHA-256 verificado
-// / at destination): certificates, CMS, signed PDFs, public material
-// /   signature.
+///   en el destino): certificados, CMS, PDF firmados, el material público de
+///   firma.
 /// * `Private` — **nunca sale del dispositivo**: claves privadas, tokens
-// / PKCS#11, material linked to hardware.
+///   PKCS#11, material ligado al hardware.
 ///
 /// Los nombres coinciden con los de `signing_vault::Zone` (`public`/`private`)
-// / so that the manifests of the two modules are understood.
+/// para que los manifiestos de los dos módulos se entiendan.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Zone {
-    // / It is replicated to all instances.
+    /// Se replica a todas las instancias.
     Public,
-    // /Never leaves the device.
+    /// Nunca sale del dispositivo.
     Private,
 }
 
@@ -503,10 +503,10 @@ impl Zone {
     }
 }
 
-// / The **7 real partitions** of the world are safe in this firmware.
+/// Las **7 particiones reales** del mundo seguro en este firmware.
 ///
 /// `init_boot`, `vbmeta_vendor` y `sec` **no existen** aquí (la cadena AVB
-// / has 2 levels, not 3): inventing them would be promising an impossible backup.
+/// tiene 2 niveles, no 3): inventarlas sería prometer un backup imposible.
 pub const EFS_SAFE_WORLD: [&str; 7] = [
     "sec_efs",
     "keystorage",
@@ -517,7 +517,7 @@ pub const EFS_SAFE_WORLD: [&str; 7] = [
     "prism",
 ];
 
-// / Partitions that would be appreciated in a dump but **do not exist** in this one
+/// Particiones que se agradecerían en un volcado pero **no existen** en este
 /// firmware.
 pub const EFS_NON_EXISTENT: [&str; 3] = ["init_boot", "vbmeta_vendor", "sec"];
 
@@ -525,26 +525,26 @@ pub const EFS_NON_EXISTENT: [&str; 3] = ["init_boot", "vbmeta_vendor", "sec"];
 /// seguro**: está en `/system/bin`. Sin él, una copia de EFS está incompleta.
 pub const KEYSTORE2_ENGINE: &str = "/system/bin/keystore2";
 
-// / SHA-256 **measured** from the key engine on this S21 Ultra.
+/// SHA-256 **medido** del motor de claves en este S21 Ultra.
 pub const KEYSTORE2_ENGINE_SHA256: &str =
     "3012205acc44a8c7d077fdeea398488f2c783802fd6679763b9120e8c8f6eac0";
 
-// / Keystore data directory (Android's key system).
+/// Directorio de datos del keystore (el sistema de claves de Android).
 pub const KEYSTORE_DATA_DIR: &str = "/data/misc/keystore";
 
-// / Plan what to back up from the key engine.
+/// Plan de lo que hay que respaldar del motor de claves.
 ///
-// / The **binary** of the engine is backed up (with its hash) because without it the keys
-// /partitions are not usable; the **data** of the keys, in
-// / change, they are a private area: they do not leave the device and are not portable
-// / (they are tied to the TEE).
+/// El **binario** del motor se respalda (con su hash) porque sin él las claves
+/// de las particiones no son utilizables; los **datos** de las claves, en
+/// cambio, son zona privada: no salen del dispositivo y no son portables
+/// (están atados al TEE).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct KeystorePlan {
-    // / Key engine path.
+    /// Ruta del motor de claves.
     pub engine_path: String,
-    // / SHA-256 measured motor.
+    /// SHA-256 medido del motor.
     pub engine_sha256: String,
-    // / Key data path.
+    /// Ruta de los datos de claves.
     pub data_dir: String,
     /// `false`: los datos de claves nunca salen del dispositivo.
     pub data_portable: bool,
@@ -567,21 +567,21 @@ pub fn keystore2_plan() -> KeystorePlan {
     }
 }
 
-// / Something that is **not** recoverable, with the reason.
+/// Algo que **no** es recuperable, con el motivo.
 ///
-// / A backup without this lies: it says "it is backed up" when in reality it only
-// / A ciphertext has been copied that is useless without the key.
+/// Un backup sin esto miente: dice "está respaldado" cuando en realidad sólo
+/// se ha copiado un ciphertext que sin la clave no sirve para nada.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NotRecoverable {
     /// Qué es.
     pub what: String,
-    // / Why it can't be recovered.
+    /// Por qué no se puede recuperar.
     pub reason: String,
-    // / What can be gotten out of it.
+    /// Qué sí se puede sacar de él.
     pub salvage: String,
 }
 
-// / What cannot be recovered from this mobile, explicitly stated.
+/// Lo que no se puede recuperar de este móvil, declarado explícitamente.
 pub fn not_recoverable() -> Vec<NotRecoverable> {
     vec![
         NotRecoverable {
@@ -625,20 +625,20 @@ pub fn not_recoverable() -> Vec<NotRecoverable> {
     ]
 }
 
-// / Specification of a level: what it includes and what it excludes.
+/// Especificación de un nivel: qué incluye y qué excluye.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LevelSpec {
-    // / The level.
+    /// El nivel.
     pub level: Level,
-    // / Default zone of this level.
+    /// Zona por defecto de este nivel.
     pub zone: Zone,
-    // / What is included.
+    /// Qué incluye.
     pub includes: Vec<String>,
-    // / What always excludes.
+    /// Qué excluye siempre.
     pub excludes: Vec<String>,
 }
 
-// / The specifications of the four levels.
+/// Las especificaciones de los cuatro niveles.
 pub fn level_specs() -> Vec<LevelSpec> {
     vec![
         LevelSpec {
@@ -693,7 +693,7 @@ pub fn level_specs() -> Vec<LevelSpec> {
     ]
 }
 
-// / Words that reveal key material (always private area).
+/// Palabras que delatan material de clave (siempre zona privada).
 const PRIVATE_HINTS: [&str; 16] = [
     "private",
     "privkey",
@@ -713,14 +713,14 @@ const PRIVATE_HINTS: [&str; 16] = [
     "master_key",
 ];
 
-// / Words that reveal public material (certificates, CMS, signed PDFs).
+/// Palabras que delatan material público (certificados, CMS, PDF firmados).
 const PUBLIC_HINTS: [&str; 10] = [
     "cert", ".cer", ".crt", ".pem", "cms", "signed", "firma", "public", "chain", ".pdf",
 ];
 
-// / Decide the area of ​​a route.
+/// Decide la zona de una ruta.
 ///
-// / **The order matters**: first the private (just in case), then the
+/// **El orden importa**: primero lo privado (por si acaso), después el
 /// prefijo `public/` y por último las pistas públicas. Ante la duda, lo
 /// sensible va a `private`.
 pub fn classify_zone(rel_path: &str) -> Zone {
@@ -737,31 +737,31 @@ pub fn classify_zone(rel_path: &str) -> Zone {
     Zone::Public
 }
 
-// / A pack file with its hash.
+/// Un fichero del pack con su hash.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PackItem {
-    // / Route within the pack.
+    /// Ruta dentro del pack.
     pub rel_path: String,
-    // / Level from which it comes.
+    /// Nivel del que viene.
     pub level: Level,
-    // / Zone.
+    /// Zona.
     pub zone: Zone,
     /// Tamaño en bytes.
     pub size_bytes: u64,
-    // / SHA-256 of the entire file.
+    /// SHA-256 del fichero completo.
     pub sha256: String,
 }
 
-// / A pack plan: what is uploaded, at what level and from what area.
+/// Un plan de pack: qué se sube, en qué nivel y de qué zona.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PackPlan {
-    // / Pack level.
+    /// Nivel del pack.
     pub level: Level,
-    // / The included files (the private ones are already filtered).
+    /// Los ficheros incluidos (los privados ya están filtrados).
     pub items: Vec<PackItem>,
     /// Bytes totales.
     pub total_bytes: u64,
-    // / The private ones that have been **excluded** (constant: they are never uploaded).
+    /// Los privados que se han **excluido** (constante: nunca se suben).
     pub excluded_private: Vec<String>,
 }
 
@@ -772,16 +772,16 @@ impl PackPlan {
     }
 }
 
-// / Build the pack plan for a level.
+/// Construye el plan de pack de un nivel.
 ///
-// / **Hard rule**: private zone files **do not enter** the plan; HE
+/// **Regla dura**: los ficheros de zona privada **no entran** en el plan; se
 /// listan en `excluded_private` para que quede constancia. El nivel L3 es
-// / private integer: your plan is for encryption, not for uploading in the clear.
+/// privado entero: su plan sirve para cifrar, no para subir en claro.
 pub fn build_pack(level: Level, items: Vec<PackItem>) -> PackPlan {
     let mut included: Vec<PackItem> = Vec::new();
     let mut excluded: Vec<String> = Vec::new();
     for mut it in items {
-        // In L3 everything is private by definition.
+        // En L3 todo es privado por definición.
         if level == Level::L3Credentials {
             it.zone = Zone::Private;
         }
@@ -800,22 +800,22 @@ pub fn build_pack(level: Level, items: Vec<PackItem>) -> PackPlan {
     }
 }
 
-// / A piece of a file, with its hash: the unit uploaded to Drive.
+/// Un trozo de un fichero, con su hash: la unidad de subida a Drive.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ChunkRef {
-    // / File path.
+    /// Ruta del fichero.
     pub rel_path: String,
-    // / Chunk index (0 = first).
+    /// Índice del trozo (0 = primero).
     pub index: u32,
-    // / Movement within the file.
+    /// Desplazamiento dentro del fichero.
     pub offset: u64,
-    // / Length of the piece.
+    /// Longitud del trozo.
     pub len: u64,
-    // /SHA-256 stub.
+    /// SHA-256 del trozo.
     pub sha256: String,
 }
 
-// / Calculates the SHA-256 of a piece of the file without loading the entire file into memory.
+/// Calcula el SHA-256 de un trozo del fichero sin cargarlo entero en memoria.
 pub fn chunk_sha256(path: &Path, offset: u64, len: u64) -> Option<String> {
     use std::io::{Read, Seek, SeekFrom};
     let mut f = fs::File::open(path).ok()?;
@@ -835,12 +835,12 @@ pub fn chunk_sha256(path: &Path, offset: u64, len: u64) -> Option<String> {
     Some(sha256_hex(&hasher.finalize()))
 }
 
-// / Divide the pack into pieces to upload them **by streaming** to Drive.
+/// Divide el pack en trozos para subirlos **por streaming** a Drive.
 ///
-// / Each chunk has its SHA-256 and its offset: none is necessary
-// / intermediate local copy (the mobile has 5.9 GB free and the pack is
+/// Cada trozo lleva su SHA-256 y su desplazamiento: no hace falta ninguna
+/// copia local intermedia (el móvil tiene 5,9 GB libres y el pack son
 /// decenas de GB). `source_dir` es el directorio donde viven los ficheros; si
-// / a file is missing, the chunk is marked with an empty hash instead of inventing one.
+/// un fichero no está, el trozo se marca con hash vacío en vez de inventar uno.
 pub fn plan_chunks(plan: &PackPlan, source_dir: &Path, chunk_size: u64) -> Vec<ChunkRef> {
     let mut out: Vec<ChunkRef> = Vec::new();
     if chunk_size == 0 {
@@ -873,14 +873,14 @@ pub fn plan_chunks(plan: &PackPlan, source_dir: &Path, chunk_size: u64) -> Vec<C
     out
 }
 
-// / Result of verifying the pack at the destination.
+/// Resultado de verificar el pack en el destino.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DestinationReport {
-    // / How many files were combined.
+    /// Cuántos ficheros casaron.
     pub verified: usize,
-    // / Those who did not marry: (path, expected, obtained).
+    /// Los que no casaron: (ruta, esperado, obtenido).
     pub mismatched: Vec<(String, String, String)>,
-    // / Those that could not be verified (were not at the destination).
+    /// Los que no se pudieron comprobar (no estaban en el destino).
     pub missing: Vec<String>,
 }
 
@@ -891,11 +891,11 @@ impl DestinationReport {
     }
 }
 
-// / Verify the pack **on the destination** (another instance, another disk, Drive).
+/// Verifica el pack **en el destino** (otra instancia, otro disco, Drive).
 ///
 /// `lookup` recibe la ruta relativa y devuelve el SHA-256 que tiene el
 /// destino (o `None` si no está). Es la comprobación que hace falta para
-// / to be able to say that the public area is truly replicated.
+/// poder decir que la zona pública está replicada de verdad.
 pub fn verify_at_destination(
     plan: &PackPlan,
     lookup: impl Fn(&str) -> Option<String>,
@@ -917,7 +917,7 @@ pub fn verify_at_destination(
     }
 }
 
-// / Summary by level and by zone (for the backup report).
+/// Resumen por nivel y por zona (para el informe del backup).
 pub fn level_report(plan: &PackPlan) -> serde_json::Value {
     use serde_json::json;
     let public: usize = plan.items.iter().filter(|i| i.zone == Zone::Public).count();
@@ -935,10 +935,10 @@ pub fn level_report(plan: &PackPlan) -> serde_json::Value {
 }
 
 // ---------------------------------------------------------------------------
-// W3 · Browsers: real inventory and copy and sync strategy
+// W3 · Navegadores: inventario real y estrategia de copia y sincronización
 // ---------------------------------------------------------------------------
 
-// / A browser engine: decides where the data is and what can be carried.
+/// Motor de un navegador: decide dónde están los datos y qué se puede llevar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BrowserEngine {
     /// Chromium (Chrome, Thorium, Edge, Brave…). Perfil en `app_chrome/Default`.
@@ -947,12 +947,12 @@ pub enum BrowserEngine {
     Gecko,
     /// Samsung Internet. Perfil en `app_sbrowser/Default`.
     SamsungInternet,
-    // / App with WebView but without its own browser profile.
+    /// App con WebView pero sin perfil de navegador propio.
     WebViewOnly,
 }
 
 impl BrowserEngine {
-    // / Stable name.
+    /// Nombre estable.
     pub fn as_str(&self) -> &'static str {
         match self {
             BrowserEngine::Chromium => "chromium",
@@ -991,19 +991,19 @@ impl BrowserEngine {
     }
 }
 
-// / What can be taken to another instance.
+/// Qué se puede llevar a otra instancia.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Portability {
-    // / Bookmarks and history: Unencrypted SQLite/JSON, portable.
+    /// Marcadores e historial: SQLite/JSON sin cifrar, portables.
     BookmarksHistory,
-    // / Profile almost complete, but passwords are tied to the keystore.
+    /// Perfil casi entero, pero las contraseñas están atadas al keystore.
     ProfileWithBoundSecrets,
-    // / Cache and regenerable data only: **not worth backing up**.
+    /// Sólo caché y datos regenerables: **no merece la pena respaldarlo**.
     CacheOnly,
 }
 
 impl Portability {
-    // / Stable name.
+    /// Nombre estable.
     pub fn as_str(&self) -> &'static str {
         match self {
             Portability::BookmarksHistory => "bookmarks_history",
@@ -1013,37 +1013,37 @@ impl Portability {
     }
 }
 
-// / An installed browser and its strategy.
+/// Un navegador instalado y su estrategia.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BrowserProfile {
-    // /Android package.
+    /// Paquete Android.
     pub package: String,
-    // / Legible name.
+    /// Nombre legible.
     pub label: String,
-    // / Engine.
+    /// Motor.
     pub engine: BrowserEngine,
-    // / Native sync available (best way to replicate).
+    /// Sincronización nativa disponible (la mejor vía para replicar).
     pub native_sync: Option<String>,
-    // / Bookmark export format.
+    /// Formato de exportación de marcadores.
     pub export: Option<String>,
-    // / What can be taken to another instance.
+    /// Qué se puede llevar a otra instancia.
     pub portability: Portability,
-    // / Routes that are tied to the Android Keystore (not portable).
+    /// Rutas que están atadas al Android Keystore (no portables).
     pub keystore_bound: Vec<String>,
-    // / Honest note about this browser on this device.
+    /// Nota honesta sobre este navegador en este dispositivo.
     pub note: String,
 }
 
-// / **Actual** browsers on this device, measured.
+/// Los navegadores **reales** de este dispositivo, medidos.
 ///
-// / Inventory of the S21 Ultra (Samsung SM-G998B, Android 14) obtained from
+/// Inventario del S21 Ultra (Samsung SM-G998B, Android 14) obtenido del
 /// resolver table de `dumpsys package` y de las firmas de perfil en
 /// `/data/user/0/<pkg>`: los que tienen `app_chrome/Default/Bookmarks`
 /// (Chromium), `files/mozilla/` (Gecko) o `app_sbrowser/` (Samsung).
 ///
 /// Los ~500 `app_webview/` que hay en el móvil **no** son navegadores: son
-// / the WebView profile of apps that open links. Its mass is almost all cache
-// / regenerable and does not enter the plan.
+/// el perfil WebView de apps que abren enlaces. Su masa es casi todo caché
+/// regenerable y no entra en el plan.
 pub fn browser_profiles() -> Vec<BrowserProfile> {
     let chromium_bound = vec![
         "app_chrome/Local State (os_crypt.encrypted_key)".to_string(),
@@ -1215,10 +1215,10 @@ pub fn browser_profiles() -> Vec<BrowserProfile> {
     ]
 }
 
-// / Routes that **do not** need to be backed up: they are regenerable cache.
+/// Rutas que **no** hay que respaldar: son caché regenerable.
 ///
-// / With 5.9 GB free and more than 20 GB of browser data, copying the cache is
-// / the difference between a backup that fits and one that doesn't.
+/// Con 5,9 GB libres y más de 20 GB de datos de navegador, copiar la caché es
+/// la diferencia entre un backup que cabe y uno que no.
 pub fn browser_exclude_paths() -> Vec<&'static str> {
     vec![
         "cache",
@@ -1240,10 +1240,10 @@ pub fn browser_exclude_paths() -> Vec<&'static str> {
     ]
 }
 
-// / Copy and synchronization strategy per browser.
+/// Estrategia de copia y sincronización por navegador.
 ///
-// / Prioritizes the **native** path (which truly replicates between instances) and only
-// / falls into the root copy when there is none.
+/// Prioriza la vía **nativa** (que replica de verdad entre instancias) y sólo
+/// cae en la copia root cuando no la hay.
 pub fn browser_sync_strategy(profile: &BrowserProfile) -> Vec<String> {
     let mut steps: Vec<String> = Vec::new();
     match &profile.native_sync {
@@ -1288,7 +1288,7 @@ pub fn browser_sync_strategy(profile: &BrowserProfile) -> Vec<String> {
     steps
 }
 
-// / Browsers that **should not** be supported (cache only) and why.
+/// Los navegadores que **no** se deben respaldar (sólo caché) y el motivo.
 pub fn browser_backup_exclusions() -> Vec<(String, String)> {
     vec![
         (
@@ -1311,7 +1311,7 @@ pub fn browser_backup_exclusions() -> Vec<(String, String)> {
     ]
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -1331,7 +1331,7 @@ mod tests {
         p.to_string_lossy().to_string()
     }
 
-    # [test]
+    #[test]
     fn inventory_detecta_whatsapp_y_marca_keystore() {
         let dir = tmpdir("wa");
         let dbdir = format!("{}/com.whatsapp/databases", dir);
@@ -1351,7 +1351,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn inventory_marca_como_ausentes_las_fuentes_no_encontradas() {
         let dir = tmpdir("vacio");
         let items = inventory(&dir);
@@ -1361,7 +1361,7 @@ mod tests {
         assert!(items
             .iter()
             .any(|i| i.source == "nostr" && i.status == STATUS_NOT_PRESENT));
-        // All states must be within the canonical set.
+        // Todos los estados deben estar dentro del conjunto canónico.
         for it in &items {
             assert!(matches!(
                 it.status.as_str(),
@@ -1374,7 +1374,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn inventory_incluye_el_subdirectorio_backup() {
         let dir = tmpdir("bdir");
         let bdir = format!("{}/{}", dir, BACKUP_SUBDIR);
@@ -1384,12 +1384,12 @@ mod tests {
         let sms = items.iter().find(|i| i.source == "sms").expect("sms");
         assert_eq!(sms.status, STATUS_EXPORTABLE);
         assert!(sms.path.contains(BACKUP_SUBDIR));
-        // The file must not appear duplicated.
+        // El fichero no debe aparecer duplicado.
         assert_eq!(items.iter().filter(|i| i.source == "sms").count(), 1);
         let _ = fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn status_of_deriva_cuando_el_estado_no_es_canonico() {
         let mut item = BackupItem {
             id: "x".into(),
@@ -1402,12 +1402,12 @@ mod tests {
             notes: String::new(),
         };
         assert_eq!(status_of(&item), STATUS_ENCRYPTED_KEYSTORE);
-        // If the state is canonical, the explicit one is sent.
+        // Si el estado es canónico, manda el explícito.
         item.status = STATUS_NOT_PRESENT.to_string();
         assert_eq!(status_of(&item), STATUS_NOT_PRESENT);
     }
 
-    # [test]
+    #[test]
     fn classify_distingue_tdata_de_los_db_planos() {
         let (_s, enc, st, _n) = classify("/data/data/org.telegram.messenger/files/tdata/D877");
         assert!(enc);
@@ -1418,7 +1418,7 @@ mod tests {
         assert_eq!(st, STATUS_EXPORTABLE);
     }
 
-    // --- W3 · levels, zones and pack plan ---------------------------------
+    // --- W3 · niveles, zonas y plan de pack ---------------------------------
 
     fn item(rel: &str, bytes: u64) -> PackItem {
         PackItem {
@@ -1430,9 +1430,9 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn la_zona_privada_manda_sobre_la_publica() {
-        // A key inside a "public/" path is still private.
+        // Una clave dentro de una ruta "public/" sigue siendo privada.
         assert_eq!(classify_zone("public/privkey.pem"), Zone::Private);
         assert_eq!(classify_zone("keys/pkcs11.token"), Zone::Private);
         assert_eq!(classify_zone("public/cert-chain.pem"), Zone::Public);
@@ -1440,7 +1440,7 @@ mod tests {
         assert_eq!(classify_zone("dcim/IMG_0001.jpg"), Zone::Public);
     }
 
-    # [test]
+    #[test]
     fn el_plan_excluye_lo_privado_y_lo_deja_constancia() {
         let plan = build_pack(
             Level::L2UserData,
@@ -1456,7 +1456,7 @@ mod tests {
         assert_eq!(plan.total_bytes, 120);
     }
 
-    # [test]
+    #[test]
     fn el_nivel_l3_es_privado_entero() {
         let plan = build_pack(
             Level::L3Credentials,
@@ -1467,15 +1467,15 @@ mod tests {
         assert!(!level_report(&plan)["replicable"].as_bool().unwrap());
     }
 
-    # [test]
+    #[test]
     fn los_cuatro_niveles_declaran_incluye_y_excluye() {
         let specs = level_specs();
         assert_eq!(specs.len(), 4);
         assert_eq!(specs[0].level, Level::L0Volatile);
         assert_eq!(specs[3].level, Level::L3Credentials);
         assert_eq!(specs[3].zone, Zone::Private);
-        // L1 has to declare the 7 partitions of the world safe and that
-        // those in the dump do not exist.
+        // L1 tiene que declarar las 7 particiones del mundo seguro y que
+        // las del volcado no existen.
         let l1 = specs.iter().find(|s| s.level == Level::L1Rom).unwrap();
         let txt = l1.includes.join(" ");
         for p in EFS_SAFE_WORLD.iter() {
@@ -1484,7 +1484,7 @@ mod tests {
         assert!(l1.excludes.join(" ").contains("vbmeta_vendor"));
     }
 
-    # [test]
+    #[test]
     fn las_particiones_inexistentes_no_se_inventan() {
         for p in EFS_NON_EXISTENT.iter() {
             assert!(
@@ -1496,7 +1496,7 @@ mod tests {
         assert_eq!(EFS_SAFE_WORLD.len(), 7);
     }
 
-    # [test]
+    #[test]
     fn lo_no_recuperable_se_declara_con_motivo_y_rescate() {
         let nr = not_recoverable();
         assert!(nr.len() >= 4);
@@ -1506,15 +1506,15 @@ mod tests {
         assert!(nr
             .iter()
             .any(|n| n.what.contains("keystore2") || n.what.contains("Keystore")));
-        // The irrecoverable must explain what is saved.
+        // Lo irrecuperable debe explicar qué se salva.
         assert!(nr.iter().all(|n| !n.salvage.is_empty()));
     }
 
-    # [test]
+    #[test]
     fn el_plan_de_chunks_divide_sin_copia_local() {
         let dir = tmpdir("chunks");
-        // NON-uniform data: with a uniform file the first two pieces
-        // they would have the same hash and the check would not distinguish anything.
+        // Datos NO uniformes: con un fichero uniforme los dos primeros trozos
+        // tendrían el mismo hash y la comprobación no distinguiría nada.
         let datos: Vec<u8> = (0..2500).map(|i| (i % 251) as u8).collect();
         fs::write(format!("{}/datos.bin", dir), &datos).unwrap();
         let plan = build_pack(
@@ -1532,10 +1532,10 @@ mod tests {
         assert_eq!(chunks[0].offset, 0);
         assert_eq!(chunks[0].len, 1000);
         assert_eq!(chunks[2].len, 500);
-        // Each piece has its hash and are different.
+        // Cada trozo lleva su hash y son distintos.
         assert_eq!(chunks[0].sha256.len(), 64);
         assert_ne!(chunks[0].sha256, chunks[1].sha256);
-        // The last piece must match the end of the file.
+        // El último trozo debe coincidir con el final del fichero.
         assert_eq!(
             chunk_sha256(Path::new(&format!("{}/datos.bin", dir)), 2000, 500).unwrap(),
             chunks[2].sha256
@@ -1543,7 +1543,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn verificar_en_el_destino_detecta_que_no_casa() {
         let plan = build_pack(
             Level::L2UserData,
@@ -1565,7 +1565,7 @@ mod tests {
 
     // --- W3 · navegadores ----------------------------------------------------
 
-    # [test]
+    #[test]
     fn el_inventario_de_navegadores_cubre_los_cuatro_motores() {
         let b = browser_profiles();
         assert!(b.len() >= 12, "el móvil tiene más de 12 navegadores reales");
@@ -1574,7 +1574,7 @@ mod tests {
         assert!(motores.contains(&"gecko"));
         assert!(motores.contains(&"samsung"));
         assert!(motores.contains(&"webview"));
-        // Those that the user really has.
+        // Los que el usuario tiene de verdad.
         for p in [
             "com.android.chrome",
             "org.chromium.thorium",
@@ -1587,7 +1587,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn la_sincronizacion_nativa_tiene_prioridad_sobre_la_copia_root() {
         let b = browser_profiles();
         let firefox = b.iter().find(|x| x.package == "org.mozilla.fenix").unwrap();
@@ -1595,7 +1595,7 @@ mod tests {
         assert!(pasos.len() >= 4);
         assert!(pasos[0].contains("Firefox Sync"));
 
-        // Thorium and Tor do not have it: the strategy says that you have to copy.
+        // Thorium y Tor no la tienen: la estrategia dice que hay que copiar.
         for pkg in ["org.chromium.thorium", "org.torproject.torbrowser"] {
             let p = b.iter().find(|x| x.package == pkg).unwrap();
             let pasos = browser_sync_strategy(p);
@@ -1608,7 +1608,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn la_cache_y_lo_atado_al_keystore_quedan_fuera_del_plan() {
         let exc = browser_exclude_paths();
         assert!(exc.iter().any(|p| p.contains("cache")));
@@ -1620,14 +1620,14 @@ mod tests {
         assert!(exclusiones.iter().any(|(_, r)| r.contains("keystore")));
     }
 
-    # [test]
+    #[test]
     fn el_motor_de_claves_entra_en_el_plan_pero_sus_datos_no() {
         let p = keystore2_plan();
         assert_eq!(p.engine_path, "/system/bin/keystore2");
         assert_eq!(p.engine_sha256.len(), 64);
         assert!(!p.data_portable, "los datos de claves nunca salen");
         assert!(p.note.contains("TEE"));
-        // And it has to be declared at the L1 level.
+        // Y tiene que estar declarado en el nivel L1.
         let l1 = level_specs()
             .into_iter()
             .find(|s| s.level == Level::L1Rom)
@@ -1635,7 +1635,7 @@ mod tests {
         assert!(l1.includes.join(" ").contains("keystore2"));
     }
 
-    # [test]
+    #[test]
     fn el_perfil_de_cada_motor_apunta_a_sus_rutas_reales() {
         let chromium = BrowserEngine::Chromium.profile_paths();
         assert!(chromium.contains(&"app_chrome/Default/Bookmarks"));

@@ -1,30 +1,30 @@
-// ! MegaDaemon v15 — the SEND lane: messages, attachments and voice notes.
+//! MegaDaemon v15 — the SEND lane: messages, attachments and voice notes.
 //!
-// ! WHAT THIS IS
+//! WHAT THIS IS
 //! ------------
-// ! The daemon READS the conversations of the phone; this module is the
-// ! other half: it SENDS a message, an attachment or a voice note from the
-// ! daemon itself, driving the OFFICIAL client of the phone with the deep
-// ! links and the share intents that the official clients use.
+//! The daemon READS the conversations of the phone; this module is the
+//! other half: it SENDS a message, an attachment or a voice note from the
+//! daemon itself, driving the OFFICIAL client of the phone with the deep
+//! links and the share intents that the official clients use.
 //!
 //! THE GATE (the same one of `claude_reply`)
 //! ----------------------------------------
 //! NOTHING is sent without `confirm=true`.  Without it the answer is the
-// ! PLAN: the intents and the taps that WOULD run, with the secrets masked.
-// ! The plan is what the owner reads before he says yes.
+//! PLAN: the intents and the taps that WOULD run, with the secrets masked.
+//! The plan is what the owner reads before he says yes.
 //!
-// ! THE SHAPE: a PURE CORE and a THIN EXECUTOR (the shape of
+//! THE SHAPE: a PURE CORE and a THIN EXECUTOR (the shape of
 //! `crates/login`)
 //! -------------------------------------------------------------------
 //! `plan_*` builds the steps of the send without touching the phone, and
 //! `ejecuta` runs them with `root_exec`.  The tests check the plan, the
-// ! gate and the editorial staff without a phone.
+//! gate and the redaction without a phone.
 //!
-// ! MEASURED (2026-12-04, lane send, phone of the owner)
+//! MEASURED (2026-12-04, lane enviar, phone of the owner)
 //! -------------------------------------------------------
-// ! The clients that are installed and what they accept:
+//! The clients that are installed and what they accept:
 //!
-// ! | client | deep link / VIEW | SEND (EXTRA_STREAM) |
+//! | client                     | deep link / VIEW              | SEND (EXTRA_STREAM)                                  |
 //! |----------------------------|-------------------------------|------------------------------------------------------|
 //! | `com.whatsapp`             | `whatsapp://send?phone=&text=` | `com.whatsapp/.contact.ui.picker.ExternalShareAlias` |
 //! | `org.telegram.messenger`   | `tg://openmessage?user_id=`   | `org.telegram.ui.LaunchActivity`                     |
@@ -36,71 +36,71 @@
 //! MEASURED: `uiautomator dump` does NOT work on this phone (the ART
 //! runtime dies silently in the shell that `su` opens), so the hierarchy
 //! comes from the ActivityManager (`dumpsys activity top`): it HAS the
-// ! resource ids and the bounds of the views but NOT their text.  To selector
-// ! that needs the text cannot be resolved and the driver stops and says what
-// ! the owner has to tap (the same rule as the login lane).
+//! resource ids and the bounds of the views but NOT their text.  A selector
+//! that needs the text cannot be resolved and the driver stops and says what
+//! the owner has to tap (the same rule as the login lane).
 //!
-// ! THE SAFETY RULES (they are code, not a habit)
+//! THE SAFETY RULES (they are code, not a habit)
 //! ---------------------------------------------
 //! 1. NOTHING is sent without `confirm=true`.
-// ! 2. The peer of the send NEVER comes from the caller: it comes from the
-// !    store the daemon (the phone of the other party).
+//! 2. The peer of the send NEVER comes from the caller: it comes from the
+//!    store of the daemon (the phone of the other party).
 //! 3. A password or a 2FA code is NEVER typed (`megadaemon_login::safety`).
-// ! 4. The vocabulary of the commands is CLOSED: an intent, a copy, a dump,
+//! 4. The vocabulary of the commands is CLOSED: an intent, a copy, a dump,
 //!    a tap, a text and a wait.  There is no `curl` and no `rm`.
 
 use megadaemon_login::hier::{self, Node};
 use megadaemon_login::selector::Selector;
 use serde_json::{json, Value};
 
-// / How long the driver waits between two dumps of the hierarchy.
+/// How long the driver waits between two dumps of the hierarchy.
 pub const POLL_MS: u64 = 800;
 
-// / How long the driver waits for the client to open the chat.
+/// How long the driver waits for the client to open the chat.
 pub const TIMEOUT_MS: u64 = 20_000;
 
-// / The directory of the phone where the file to send is copied.
+/// The directory of the phone where the file to send is copied.
 pub const PREPARADOS: &str = "/data/local/tmp/megadaemon/enviar";
 
 // ---------------------------------------------------------------------------
 // The clients
 // ---------------------------------------------------------------------------
 
-// / What the daemon knows of one app of the phone.
+/// What the daemon knows of one app of the phone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct App {
     /// The service of the store that this app serves (`whatsapp`, ...).
     pub servicio: &'static str,
-    // / The name that the owner sees.
+    /// The name that the owner sees.
     pub label: &'static str,
-    // / The package of the app on the phone.
+    /// The package of the app on the phone.
     pub paquete: &'static str,
-    // / The deep link that opens a chat with the text prefilled.
+    /// The deep link that opens a chat with the text prefilled.
     ///
     /// The placeholders are `{tel}` (the phone of the other party),
     /// `{id}` (the id of the peer) and `{text}` (the text).
     pub deep_link: Option<&'static str>,
-    // / The activity that receives the deep link.
+    /// The activity that receives the deep link.
     ///
-    // / MEASURED: without it the system may show the chooser of the
-    // / intents (the interceptor of another app answers the same VIEW), so
-    // / the driver names the activity of the client.
+    /// MEASURED: without it the system may show the chooser of the
+    /// intents (the interceptor of another app answers the same VIEW), so
+    /// the driver names the activity of the client.
     pub deep_link_activity: Option<&'static str>,
     /// The activity that receives the share intent (`EXTRA_STREAM`).
     pub compartir: Option<&'static str>,
-    // / The resource ids of the send button, in the order of preference.
+    /// The resource ids of the send button, in the order of preference.
     pub enviar: &'static [&'static str],
-    // / The resource ids of the composer (the field of the text).
+    /// The resource ids of the composer (the field of the text).
     pub compositor: &'static [&'static str],
-    // /The resource ids of the attach button.
+    /// The resource ids of the attach button.
     pub adjuntar: &'static [&'static str],
-    // / The client receives a voice note as an audio.
+    /// The client receives a voice note as an audio.
     pub audio: bool,
-    // / Why the client cannot do something (the report shows it).
+    /// Why the client cannot do something (the report shows it).
     pub nota: &'static str,
 }
 
-// / The apps that the daemon knows, in the order of preference.
+/// The apps that the daemon knows, in the order of preference.
 pub const APPS: &[App] = &[
     App {
         servicio: "whatsapp",
@@ -206,16 +206,16 @@ pub const APPS: &[App] = &[
     },
 ];
 
-// / The apps of a service, in the order of preference.
+/// The apps of a service, in the order of preference.
 pub fn apps_de(servicio: &str) -> Vec<&'static App> {
     APPS.iter().filter(|a| a.servicio == servicio).collect()
 }
 
-// / The app of a service that is installed on the phone.
+/// The app of a service that is installed on the phone.
 ///
 /// The packages that are installed are read with `pm list packages`: the
-// / owner can have several clients of the same family and the daemon drives
-// / the first one that is there.
+/// owner can have several clients of the same family and the daemon drives
+/// the first one that is there.
 pub fn app_instalado(servicio: &str) -> Option<&'static App> {
     let instalados = paquetes_instalados();
     apps_de(servicio)
@@ -223,7 +223,7 @@ pub fn app_instalado(servicio: &str) -> Option<&'static App> {
         .find(|a| instalados.iter().any(|p| p == a.paquete))
 }
 
-// / The packages that are installed on the phone.
+/// The packages that are installed on the phone.
 pub fn paquetes_instalados() -> Vec<String> {
     let r = crate::android::root_exec("pm list packages 2>/dev/null", 30_000, 64 * 1024);
     r.stdout
@@ -238,113 +238,113 @@ pub fn paquetes_instalados() -> Vec<String> {
 // The plan
 // ---------------------------------------------------------------------------
 
-// / What the owner asks to send.
+/// What the owner asks to send.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Contenido {
     /// A text.
     Texto(String),
-    // / A file: an image, a document or a voice note.
+    /// A file: an image, a document or a voice note.
     Archivo {
-        // / The path of the file on the phone.
+        /// The path of the file on the phone.
         ruta: String,
-        // / The mime of the file.
+        /// The mime of the file.
         mime: String,
-        // / The length of the voice note, in seconds.
+        /// The length of the voice note, in seconds.
         duracion_s: Option<u32>,
     },
 }
 
-// / What the driver has to find on the screen to tap it.
+/// What the driver has to find on the screen to tap it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Objetivo {
-    // / The node with this resource id (or one of these).
+    /// The node with this resource id (or one of these).
     Id(Vec<String>),
-    // / The clickable button of the bottom-right corner of the screen.
+    /// The clickable button of the bottom-right corner of the screen.
     InferiorDerecho,
-    // / The editable field of the bottom-left corner of the screen (the
-    // / composer of the text).
+    /// The editable field of the bottom-left corner of the screen (the
+    /// composer of the text).
     InferiorIzquierdo,
-    // / The node whose text is this one.
+    /// The node whose text is this one.
     Texto(String),
 }
 
-// / One step of the plan.
+/// One step of the plan.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Paso {
-    // / Copies the file where the app can read it (its own directory).
+    /// Copies the file where the app can read it (its own directory).
     Preparar {
-        // / The path of the file as it is now.
+        /// The path of the file as it is now.
         origen: String,
-        // /The path where it is copied.
+        /// The path where it is copied.
         destino: String,
     },
-    // / Opens the client with a deep link (the text goes prefilled).
+    /// Opens the client with a deep link (the text goes prefilled).
     Abrir {
-        // / The url of the deep link.
+        /// The url of the deep link.
         url: String,
-        // / The activity that receives it (MEASURED: without it the system
-        // / may show the chooser of the intents).
+        /// The activity that receives it (MEASURED: without it the system
+        /// may show the chooser of the intents).
         componente: Option<String>,
     },
-    // / Tap the send button of the chat.
+    /// Taps the send button of the chat.
     ///
-    // / When the button is NOT on the screen (the deep link did not prefill
-    // / the text), the driver taps the composer, writes the text and taps
-    // /the button again.  That is the fallback of the clients whose deep
-    // /link does not prefill the text.
+    /// When the button is NOT on the screen (the deep link did not prefill
+    /// the text), the driver taps the composer, writes the text and taps
+    /// the button again.  That is the fallback of the clients whose deep
+    /// link does not prefill the text.
     Enviar {
-        // /The text of the message.
+        /// The text of the message.
         texto: String,
-        // /The objective of the send button.
+        /// The objective of the send button.
         boton: Objetivo,
-        // / The objective of the composer.
+        /// The objective of the composer.
         compositor: Objetivo,
     },
-    // / Starts the share intent with the file.
+    /// Starts the share intent with the file.
     Compartir {
-        // / The component that receives the intent.
+        /// The component that receives the intent.
         componente: String,
-        // / The mime of the file.
+        /// The mime of the file.
         mime: String,
-        // /The uri of the file.
+        /// The uri of the file.
         uri: String,
     },
-    // / Reads the hierarchy of the screen.
+    /// Reads the hierarchy of the screen.
     Leer,
-    // / Taps the node that matches the objective.
+    /// Taps the node that matches the objective.
     Tocar {
-        // / What to tap.
+        /// What to tap.
         objetivo: Objetivo,
     },
-    // / Writes a text in the focused field.
+    /// Writes a text in the focused field.
     Escribir {
-        // / The text to write.
+        /// The text to write.
         texto: String,
     },
     /// Waits.
     Esperar {
-        // / The milliseconds to wait.
+        /// The milliseconds to wait.
         ms: u64,
     },
-    // / Waits for the owner: the screen of the client asks HIM to pick the
-    // / chat (the share sheet shows the chats of the owner and the hierarchy
-    // / of this phone does not give the text of the views, so the driver
+    /// Waits for the owner: the screen of the client asks HIM to pick the
+    /// chat (the share sheet shows the chats of the owner and the hierarchy
+    /// of this phone does not give the text of the views, so the driver
     /// cannot pick a row).
     ///
-    // / The driver polls the screen until the node of the objective appears
-    // / and it reports what the owner has to do when the time runs out.
+    /// The driver polls the screen until the node of the objective appears
+    /// and it reports what the owner has to do when the time runs out.
     EsperarOwner {
-        // / What the owner has to do, in plain words.
+        /// What the owner has to do, in plain words.
         que: String,
-        // / The node that appears when the owner is done.
+        /// The node that appears when the owner is done.
         objetivo: Objetivo,
-        // / How long the driver waits, in milliseconds.
+        /// How long the driver waits, in milliseconds.
         timeout_ms: u64,
     },
 }
 
 impl Paso {
-    // / A short description of the step, for the plan and for the log.
+    /// A short description of the step, for the plan and for the log.
     pub fn descripcion(&self) -> String {
         match self {
             Paso::Preparar { origen, destino } => {
@@ -394,7 +394,7 @@ impl Paso {
     }
 
     /// The shell command of the step, or `None` when the driver does it
-    // / itself (the hierarchy and the taps that need it).
+    /// itself (the hierarchy and the taps that need it).
     pub fn comando(&self) -> Option<String> {
         match self {
             Paso::Preparar { origen, destino } => Some(format!(
@@ -434,7 +434,7 @@ impl Paso {
     }
 }
 
-// /The directory of a path.
+/// The directory of a path.
 fn directorio_de(ruta: &str) -> String {
     match ruta.rfind('/') {
         Some(0) => "/".to_string(),
@@ -443,11 +443,11 @@ fn directorio_de(ruta: &str) -> String {
     }
 }
 
-// / The plan of a text message.
+/// The plan of a text message.
 ///
-// / The text goes to the deep link prefilled: the official client opens the
-// / chat with it ready to send, and the owner only has to tap the send
-// / button (which is the last step of the plan).
+/// The text goes to the deep link prefilled: the official client opens the
+/// chat with it ready to send, and the owner only has to tap the send
+/// button (which is the last step of the plan).
 pub fn plan_texto(app: &App, destino: &Destino, texto: &str) -> Vec<Paso> {
     let mut pasos = Vec::new();
     let Some(deep) = app.deep_link else {
@@ -473,11 +473,11 @@ pub fn plan_texto(app: &App, destino: &Destino, texto: &str) -> Vec<Paso> {
     pasos
 }
 
-// / The plan of a file (an attachment or a voice note).
+/// The plan of a file (an attachment or a voice note).
 ///
-// / The file is copied where the app can read it (its own directory of the
-// / external storage), and the share intent of the official client is
-// / started with it.
+/// The file is copied where the app can read it (its own directory of the
+/// external storage), and the share intent of the official client is
+/// started with it.
 pub fn plan_archivo(app: &App, destino: &Destino, ruta: &str, mime: &str) -> Vec<Paso> {
     let mut pasos = Vec::new();
     let Some(componente) = app.compartir else {
@@ -500,7 +500,7 @@ pub fn plan_archivo(app: &App, destino: &Destino, ruta: &str, mime: &str) -> Vec
     pasos.push(Paso::Esperar { ms: 2500 });
     // MEASURED: the share sheet of the client shows the chats of the owner
     // and the hierarchy of this phone does NOT give the text of the views,
-    // so the driver cannot pick the row: the owner does it.  driver
+    // so the driver cannot pick the row: the owner does it.  The driver
     // waits for the chat (the send button appears when the file is there).
     pasos.push(Paso::EsperarOwner {
         que: format!(
@@ -517,7 +517,7 @@ pub fn plan_archivo(app: &App, destino: &Destino, ruta: &str, mime: &str) -> Vec
     pasos
 }
 
-// / The objective that taps the send button of a client.
+/// The objective that taps the send button of a client.
 pub fn objetivo_de_enviar(app: &App) -> Objetivo {
     if app.enviar.is_empty() {
         Objetivo::InferiorDerecho
@@ -526,7 +526,7 @@ pub fn objetivo_de_enviar(app: &App) -> Objetivo {
     }
 }
 
-// / The objective that finds the composer of a client (the field of the text).
+/// The objective that finds the composer of a client (the field of the text).
 pub fn objetivo_de_compositor(app: &App) -> Objetivo {
     if app.compositor.is_empty() {
         Objetivo::InferiorIzquierdo
@@ -535,7 +535,7 @@ pub fn objetivo_de_compositor(app: &App) -> Objetivo {
     }
 }
 
-// / The name of a file, without its directory.
+/// The name of a file, without its directory.
 pub fn nombre_de(ruta: &str) -> String {
     let n = ruta.rsplit('/').next().unwrap_or("archivo").trim();
     if n.is_empty() {
@@ -545,7 +545,7 @@ pub fn nombre_de(ruta: &str) -> String {
     }
 }
 
-// /Percent-encodes the text of a deep link.
+/// Percent-encodes the text of a deep link.
 pub fn percent(texto: &str) -> String {
     let mut out = String::with_capacity(texto.len());
     for b in texto.as_bytes() {
@@ -560,18 +560,18 @@ pub fn percent(texto: &str) -> String {
     out
 }
 
-// / The other party of a conversation, as the clients need it.
+/// The other party of a conversation, as the clients need it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Destino {
-    // / The phone of the other party (WhatsApp).
+    /// The phone of the other party (WhatsApp).
     pub telefono: String,
-    // / The id of the peer (Telegram).
+    /// The id of the peer (Telegram).
     pub id: String,
 }
 
 impl Destino {
-    // / The peer of the conversation, as the owner sees it (the phone when
-    // / there is one, the id otherwise).
+    /// The peer of the conversation, as the owner sees it (the phone when
+    /// there is one, the id otherwise).
     pub fn etiqueta(&self) -> String {
         if self.telefono.trim().is_empty() {
             self.id.trim().to_string()
@@ -585,8 +585,8 @@ impl Destino {
 // The redaction
 // ---------------------------------------------------------------------------
 
-// / Masks what must not be shown: the long runs of digits (a phone, a code)
-// / and the tokens that look like a secret.
+/// Masks what must not be shown: the long runs of digits (a phone, a code)
+/// and the tokens that look like a secret.
 pub fn redacta(texto: &str) -> String {
     let mut out = String::with_capacity(texto.len());
     let chars: Vec<char> = texto.chars().collect();
@@ -615,10 +615,10 @@ pub fn redacta(texto: &str) -> String {
 // The tools
 // ---------------------------------------------------------------------------
 
-// / Sends a text inside a conversation of the client of the phone.
+/// Sends a text inside a conversation of the client of the phone.
 ///
 /// SAFETY: without `confirm=true` NOTHING is sent: the answer is the plan
-// / of the intents and the taps that WOULD run, with the secrets masked.
+/// of the intents and the taps that WOULD run, with the secrets masked.
 pub fn send_message(args: &Value) -> Value {
     let texto = args
         .get("text")
@@ -686,9 +686,9 @@ pub fn send_attachment(args: &Value) -> Value {
     )
 }
 
-// / Sends a voice note inside a conversation.
+/// Sends a voice note inside a conversation.
 ///
-// / The voice note is a file of the phone: the one of the recorder of the
+/// The voice note is a file of the phone: the one of the recorder of the
 /// daemon (`call_recorder.rs`) or the one that the owner chose.
 pub fn send_audio(args: &Value) -> Value {
     let ruta = args
@@ -732,7 +732,7 @@ pub fn send_audio(args: &Value) -> Value {
     )
 }
 
-// / The paths that the daemon does not send (the private areas of the system).
+/// The paths that the daemon does not send (the private areas of the system).
 fn ruta_prohibida(ruta: &str) -> Option<&'static str> {
     for (prefijo, motivo) in [
         ("/data/data", "the private data of the apps is not sent"),
@@ -749,7 +749,7 @@ fn ruta_prohibida(ruta: &str) -> Option<&'static str> {
     None
 }
 
-// / The mime of a file, from its extension.
+/// The mime of a file, from its extension.
 pub fn mime_de(ruta: &str) -> String {
     let ext = ruta
         .rsplit('.')
@@ -786,7 +786,7 @@ pub fn mime_de(ruta: &str) -> String {
     .to_string()
 }
 
-// / The common part of the three tools: the client, the peer and the plan.
+/// The common part of the three tools: the client, the peer and the plan.
 fn envio(args: &Value, contenido: Contenido) -> Value {
     let servicio = args
         .get("service")
@@ -897,9 +897,9 @@ fn envio(args: &Value, contenido: Contenido) -> Value {
     }
 }
 
-// / What the daemon can do: the clients, what is installed and the rules.
+/// What the daemon can do: the clients, what is installed and the rules.
 ///
-// / It is what the UI shows to decide whether the box of the send appears.
+/// It is what the UI shows to decide whether the box of the send appears.
 pub fn estado() -> Value {
     let instalados = paquetes_instalados();
     let clientes: Vec<Value> = APPS
@@ -943,7 +943,7 @@ pub fn estado() -> Value {
     })
 }
 
-// / The peer of a conversation, read from the store of the daemon.
+/// The peer of a conversation, read from the store of the daemon.
 fn destino_de(servicio: &str, conversacion: &str) -> Result<Destino, Value> {
     let guardada = crate::sync::get_conversation(servicio, conversacion, None);
     let Some(conv) = guardada.get("conversation") else {
@@ -965,12 +965,12 @@ fn destino_de(servicio: &str, conversacion: &str) -> Result<Destino, Value> {
     Ok(Destino { telefono, id })
 }
 
-// / The id of the peer, taken from the id of the conversation.
+/// The id of the peer, taken from the id of the conversation.
 ///
 /// The id of a conversation of Telegram is "telegram:chat_<peer>" and the
-// /peer is the number that follows.  The other services do not have a peer
-// / id in the id of the conversation: their peer is the phone, and the phone
-// / comes from the store.
+/// peer is the number that follows.  The other services do not have a peer
+/// id in the id of the conversation: their peer is the phone, and the phone
+/// comes from the store.
 pub fn peer_id_de(servicio: &str, conversacion: &str) -> String {
     if servicio != "telegram" {
         return String::new();
@@ -986,7 +986,7 @@ pub fn peer_id_de(servicio: &str, conversacion: &str) -> String {
     String::new()
 }
 
-// / The plan as the answer shows it: every step and its command.
+/// The plan as the answer shows it: every step and its command.
 pub fn describe_plan(pasos: &[Paso]) -> Vec<Value> {
     pasos
         .iter()
@@ -1000,7 +1000,7 @@ pub fn describe_plan(pasos: &[Paso]) -> Vec<Value> {
         .collect()
 }
 
-// / Runs the plan on the phone.
+/// Runs the plan on the phone.
 fn ejecuta(pasos: &[Paso], app: &App) -> Result<Vec<String>, String> {
     let mut log: Vec<String> = Vec::new();
     for paso in pasos {
@@ -1097,7 +1097,7 @@ fn ejecuta(pasos: &[Paso], app: &App) -> Result<Vec<String>, String> {
     Ok(log)
 }
 
-// / Taps the center of a node.
+/// Taps the center of a node.
 fn toca(nodo: &Node) -> Result<(), String> {
     let (x, y) = nodo.bounds.center();
     let r = crate::android::root_exec(&format!("input tap {} {}", x, y), 15_000, 4096);
@@ -1107,13 +1107,13 @@ fn toca(nodo: &Node) -> Result<(), String> {
     Ok(())
 }
 
-// / Reads the hierarchy of the screen and finds the node of the objective.
+/// Reads the hierarchy of the screen and finds the node of the objective.
 fn busca_nodo(app: &App, objetivo: &Objetivo) -> Result<Node, String> {
     let raiz = jerarquia(app)?;
     busca_en(&raiz, objetivo).ok_or_else(|| format!("the node {:?} is not on the screen", objetivo))
 }
 
-// / Finds the node of an objective in a hierarchy that is already parsed.
+/// Finds the node of an objective in a hierarchy that is already parsed.
 pub fn busca_en(raiz: &Node, objetivo: &Objetivo) -> Option<Node> {
     let texto = raiz.has_text();
     match objetivo {
@@ -1137,14 +1137,14 @@ pub fn busca_en(raiz: &Node, objetivo: &Objetivo) -> Option<Node> {
     }
 }
 
-// / The editable field (left) or the clickable button (right) of the bottom
-// / of the screen.
+/// The editable field (left) or the clickable button (right) of the bottom
+/// of the screen.
 ///
-// / The rule is CONSERVATIVE: it only looks at the visible nodes of the
-// / bottom band and it takes the smallest one of the band, because a tap in
-// / the wrong place can do something else.  The screen is measured from the
-// / hierarchy itself (the bounds of the root), so it does not depend on the
-// / resolution of the phone.
+/// The rule is CONSERVATIVE: it only looks at the visible nodes of the
+/// bottom band and it takes the smallest one of the band, because a tap in
+/// the wrong place can do something else.  The screen is measured from the
+/// hierarchy itself (the bounds of the root), so it does not depend on the
+/// resolution of the phone.
 fn esquina(raiz: &Node, derecha: bool) -> Option<Node> {
     let ancho = raiz.all().iter().map(|n| n.bounds.right).max().unwrap_or(0);
     let alto = raiz
@@ -1178,11 +1178,11 @@ fn esquina(raiz: &Node, derecha: bool) -> Option<Node> {
     candidatos.first().map(|n| (*n).clone())
 }
 
-// / The hierarchy of the screen of the client.
+/// The hierarchy of the screen of the client.
 ///
 /// MEASURED: `uiautomator dump` does NOT work on this phone, so the
-// / hierarchy comes from the ActivityManager.  That source has the ids and
-// / the bounds of the views but NOT their text.
+/// hierarchy comes from the ActivityManager.  That source has the ids and
+/// the bounds of the views but NOT their text.
 fn jerarquia(app: &App) -> Result<Node, String> {
     let cmd = format!(
         "dumpsys activity top 2>/dev/null | awk -v pkg={} '/^TASK /{{ keep = (index($0, pkg) > 0); in_views = 0 }} keep && /View Hierarchy:/{{ in_views = 1 }} keep && in_views {{ print }}'",
@@ -1195,7 +1195,7 @@ fn jerarquia(app: &App) -> Result<Node, String> {
     hier::parse_dumpsys(&r.stdout).map_err(|e| e.to_string())
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1203,7 +1203,7 @@ mod tests {
         APPS.iter().find(|a| a.paquete == "com.whatsapp").unwrap()
     }
 
-    # [test]
+    #[test]
     fn el_plan_del_texto_abre_el_chat_y_toca_el_boton() {
         let destino = Destino {
             telefono: "34600111222".to_string(),
@@ -1226,7 +1226,7 @@ mod tests {
         assert!(matches!(ultimo, Paso::Enviar { .. }));
     }
 
-    # [test]
+    #[test]
     fn el_texto_del_plan_va_codificado() {
         let destino = Destino {
             telefono: "34600111222".to_string(),
@@ -1240,7 +1240,7 @@ mod tests {
         assert!(url.contains("text=a+b%26c"));
     }
 
-    # [test]
+    #[test]
     fn el_plan_del_archivo_copia_y_comparte() {
         let destino = Destino::default();
         let pasos = plan_archivo(
@@ -1255,7 +1255,7 @@ mod tests {
         assert!(matches!(&pasos[1], Paso::Compartir { mime, .. } if mime == "image/png"));
     }
 
-    # [test]
+    #[test]
     fn sin_confirm_no_se_envia_nada() {
         let args = json!({
             "service": "whatsapp",
@@ -1271,14 +1271,14 @@ mod tests {
         assert!(r.get("sent").is_none() || r["sent"] == json!(false));
     }
 
-    # [test]
+    #[test]
     fn la_redaccion_mascara_los_digitos_largos() {
         assert_eq!(redacta("34600111222"), "<11 digitos>");
         assert_eq!(redacta("a 123 b"), "a 123 b");
         assert_eq!(redacta("code 123456"), "code <6 digitos>");
     }
 
-    # [test]
+    #[test]
     fn el_id_del_peer_se_saca_de_la_conversacion() {
         assert_eq!(
             peer_id_de("telegram", "telegram:chat_-1411853941"),
@@ -1288,7 +1288,7 @@ mod tests {
         assert_eq!(peer_id_de("telegram", "telegram:12345"), "12345");
     }
 
-    # [test]
+    #[test]
     fn los_clientes_sin_entrada_no_tienen_plan() {
         let signal = APPS
             .iter()
@@ -1301,14 +1301,14 @@ mod tests {
         assert!(!plan_archivo(molly, &Destino::default(), "/a.png", "image/png").is_empty());
     }
 
-    # [test]
+    #[test]
     fn el_mime_se_saca_de_la_extension() {
         assert_eq!(mime_de("/a/b.png"), "image/png");
         assert_eq!(mime_de("/a/b.ogg"), "audio/ogg");
         assert_eq!(mime_de("/a/b"), "application/octet-stream");
     }
 
-    # [test]
+    #[test]
     fn las_rutas_privadas_no_se_envian() {
         assert!(ruta_prohibida("/data/data/com.whatsapp/databases/msgstore.db").is_some());
         assert!(ruta_prohibida("/sdcard/Download/a.png").is_none());

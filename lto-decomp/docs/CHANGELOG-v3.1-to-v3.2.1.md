@@ -7,7 +7,7 @@
 
 ---
 
-# #WhatHappened
+## What Happened
 
 1. **v3.1 → v3.2** (initial pass): 16 findings identified, 16 claimed closed.
 2. **Adversarial critique of v3.2** (2026-10-16): correctly identified 27 new defects in v3.2 and that 4 of the 16 "closed" findings were only partially closed.
@@ -15,9 +15,9 @@
 
 ---
 
-# # v3.1 → v3.2.1 (full delta)
+## v3.1 → v3.2.1 (full delta)
 
-# ## P0 (must fix before any claim of closure)
+### P0 (must fix before any claim of closure)
 
 | Finding | v3.2.1 locus | v3.2.1 fix | Verify |
 |---------|--------------|------------|--------|
@@ -38,7 +38,7 @@
 | F-15 (ledger/hypothesis ordering) | Appendix A, §16, §31.1 | Reordered | `python3 scripts/lint_spec_v321.py v3.2.1.md` → 0 C-LM |
 | F-16 (external citation re-verification) | Appendix A | V-04/L-04/L-07 updated | Reading |
 
-# ## N1–N27 (v3.2 new defects, from adversarial criticism)
+### N1–N27 (v3.2 new defects, from adversarial critique)
 
 | N# | Defect | v3.2.1 fix | Verify |
 |----|--------|------------|--------|
@@ -72,7 +72,7 @@
 
 ---
 
-# #FinalState
+## Final State
 
 | Metric | v3.1 | v3.2 (claimed) | v3.2 (actual) | v3.2.1 |
 |--------|------|---------------|--------------|--------|

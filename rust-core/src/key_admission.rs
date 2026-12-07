@@ -1,7 +1,7 @@
-// ! The admission of a key: what is checked BEFORE using it and what scope
-// ! concede.
+//! La admision de una clave: que se comprueba ANTES de usarla y que ambito
+//! concede.
 //!
-// ! # ORIGIN (direct port, MIT)
+//! # ORIGEN (puerto directo, MIT)
 //!
 //! | upstream | fichero | simbolo |
 //! |---|---|---|
@@ -10,56 +10,56 @@
 //!
 //! La atribucion esta en `docs/PORTES-TANDA6-LICENCIAS.md`.
 //!
-// ! # THAT IS TRANSPLANT (the idea, not the file)
+//! # QUE SE TRASPLANTA (la idea, no el fichero)
 //!
-// ! 1. A key is CHECKED before being valid: id and principal with form
+//! 1. Una clave se COMPRUEBA antes de valer: id y principal con forma
 //!    (alfanumerico y `-._`, 64 bytes como maximo), revision en 1..=1.000.000,
-// !    valid instants and limits in 1..=1,000,000,000,000.
+//!    instantes validos y limites en 1..=1.000.000.000.000.
 //! 2. Si ALGO de eso no cuadra, el fallo es `almacen no disponible` (el
 //!    registro esta corrupto), NO `no autorizado`: son dos cosas distintas y
-// !    confusing them hides a broken piece of information.
+//!    confundirlas esconde un dato roto.
 //! 3. Una clave deshabilitada o archivada es `no autorizada`.
 //! 4. Una clave caducada es `caducada`: un tercer motivo, para que quien llama
-// !    can replace it.
-// ! 5. Politics is translated into the SCOPE that is granted to it: models, vision,
-// !    image generation, images by model and reasoning efforts.
+//!    pueda reponerla.
+//! 5. La politica se traduce al AMBITO que se le concede: modelos, vision,
+//!    generacion de imagenes, imagenes por modelo y esfuerzos de razonamiento.
 //!
-// ! # ADAPTATIONS (because it is not a copy)
+//! # ADAPTACIONES (por que no es una copia)
 //!
 //! * SQLite (`rusqlite`) fuera: aqui solo se comprueba la clave ya leida; el
-// !   warehouse belongs to the caller.
+//!   almacen es del llamante.
 //! * `ExecutionError` del upstream -> `ErrorClave` con tres casos y su
-// !   message.
+//!   mensaje.
 //! * `Nullable<T>` (que distingue `null` de ausente) se conserva como
 //!   `Anulable<T>`.
 
 use serde::Deserialize;
 use std::collections::HashMap;
 
-// / The limit of any amount (instants, limits, tokens).
+/// El tope de cualquier cantidad (instantes, limites, tokens).
 pub const MAX_CANTIDAD: i64 = 1_000_000_000_000;
-// / The revision limit of a key.
+/// El tope de la revision de una clave.
 pub const MAX_REVISION: i64 = 1_000_000;
-// / The limit of the length of an id.
+/// El tope del largo de un id.
 pub const MAX_ID: usize = 64;
-// / The maximum length of a model name.
+/// El tope del largo de un nombre de modelo.
 pub const MAX_MODELO: usize = 128;
 
-// / Why a key is rejected.
+/// Por que se rechaza una clave.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ErrorClave {
-    // / The registry is corrupt or incomplete: the store did not serve a key
-    // /usable (not the same as an unauthorized key).
+    /// El registro esta corrupto o incompleto: el almacen no sirvio una clave
+    /// utilizable (no es lo mismo que una clave no autorizada).
     AlmacenNoDisponible,
-    // / The key is invalid: it is disabled, archived or does not exist.
+    /// La clave no vale: esta deshabilitada, archivada o no existe.
     NoAutorizada,
-    // / The key has expired.
+    /// La clave ha caducado.
     Caducada,
 }
 
 impl ErrorClave {
-    // / The reason, in text.
-    # [must_use]
+    /// El motivo, en texto.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::AlmacenNoDisponible => "almacen no disponible",
@@ -74,81 +74,81 @@ impl ErrorClave {
 #[serde(transparent)]
 pub struct Anulable<T>(pub Option<T>);
 
-// / The default image list: empty, but present.
+/// La lista de imagenes por defecto: vacia, pero presente.
 fn lista_imagenes_vacia() -> Anulable<Vec<String>> {
     Anulable(Some(Vec::new()))
 }
 
-// / The key, as stored by the warehouse.
+/// La clave, tal y como la guarda el almacen.
 #[derive(Debug, Clone, Deserialize)]
-# [serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct Clave {
     /// Su id.
     pub id: String,
-    // / Who uses it.
+    /// Quien la usa.
     pub principal: String,
-    // / Your review (goes up when policy changes).
+    /// Su revision (sube cuando cambia la politica).
     pub revision: i64,
-    // / If enabled.
+    /// Si esta habilitada.
     pub enabled: bool,
-    // / When expires (epoch, seconds).
+    /// Cuando caduca (epoch, segundos).
     pub expires_at_unix_seconds: Option<i64>,
-    // / When archived (epoch, seconds).
+    /// Cuando se archivo (epoch, segundos).
     pub archived_at_unix_seconds: Option<i64>,
-    // / His politics.
+    /// Su politica.
     pub policy: PoliticaClave,
 }
 
-// / The politics of a key.
+/// La politica de una clave.
 #[derive(Debug, Clone, Deserialize)]
-# [serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct PoliticaClave {
     /// Los modelos que puede usar (`None` = todos).
     #[serde(default)]
     pub models: Anulable<Vec<String>>,
-    // / Whether it supports image input.
+    /// Si admite entrada de imagen.
     #[serde(default)]
     pub vision_input: bool,
-    // / Yes, it supports image generation.
+    /// Si admite generacion de imagenes.
     #[serde(default)]
     pub image_generation: bool,
-    // / The image models you can use.
-    # [serde(default = "empty_image_list")]
+    /// Los modelos de imagen que puede usar.
+    #[serde(default = "lista_imagenes_vacia")]
     pub image_models: Anulable<Vec<String>>,
-    // / Reasoning efforts by model.
+    /// Esfuerzos de razonamiento por modelo.
     #[serde(default)]
     pub reasoning_efforts: Option<HashMap<String, Vec<String>>>,
-    // / Its limits.
+    /// Sus limites.
     pub limits: LimitesClave,
 }
 
-// / The limits of a key.
+/// Los limites de una clave.
 #[derive(Debug, Clone, Deserialize)]
-# [serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct LimitesClave {
-    // / How many active executions it supports.
+    /// Cuantas ejecuciones activas admite.
     pub active: Anulable<i64>,
-    // / How many tokens it supports.
+    /// Cuantos tokens admite.
     pub tokens: Option<i64>,
 }
 
-// / The scope granted to a supported key.
+/// El ambito que se le concede a una clave admitida.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AmbitoClave {
     /// Los modelos que puede usar (`None` = todos).
     pub models: Option<Vec<String>>,
-    // / Whether it supports image input.
+    /// Si admite entrada de imagen.
     pub vision_input: bool,
-    // / Yes, it supports image generation.
+    /// Si admite generacion de imagenes.
     pub image_generation: bool,
-    // / The image models you can use.
+    /// Los modelos de imagen que puede usar.
     pub image_models: Option<Vec<String>>,
-    // / Reasoning efforts by model.
+    /// Esfuerzos de razonamiento por modelo.
     pub reasoning_efforts: Option<HashMap<String, Vec<String>>>,
 }
 
 /// Un texto con forma de id: alfanumerico y `-._`, hasta 64 bytes.
-# [must_use]
+#[must_use]
 pub fn id_valido(valor: &str) -> bool {
     texto_valido(valor, MAX_ID)
         && valor
@@ -157,7 +157,7 @@ pub fn id_valido(valor: &str) -> bool {
 }
 
 /// Un texto con forma de modelo: alfanumerico y `-./:_`, hasta 128 bytes.
-# [must_use]
+#[must_use]
 pub fn modelo_valido(valor: &str) -> bool {
     texto_valido(valor, MAX_MODELO)
         && valor
@@ -165,21 +165,21 @@ pub fn modelo_valido(valor: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"-./:_".contains(&b))
 }
 
-// / A non-empty text, without nulls, of limited length.
-# [must_use]
+/// Un texto no vacio, sin nulos, de largo acotado.
+#[must_use]
 pub fn texto_valido(valor: &str, max: usize) -> bool {
     !valor.is_empty() && valor.len() <= max && !valor.as_bytes().contains(&0)
 }
 
 /// Un instante utilizable (1..=`MAX_CANTIDAD`).
-# [must_use]
+#[must_use]
 pub fn instante_valido(instante: i64) -> bool {
     (1..=MAX_CANTIDAD).contains(&instante)
 }
 
-// / Checks the key and returns the scope granted to it.
+/// Comprueba la clave y devuelve el ambito que se le concede.
 ///
-// /* form of id/principal, revision, times and limits: if something doesn't add up,
+/// * forma de id/principal, revision, instantes y limites: si algo no cuadra,
 ///   el registro esta corrupto -> `AlmacenNoDisponible`;
 /// * deshabilitada o archivada -> `NoAutorizada`;
 /// * caducada -> `Caducada`.
@@ -209,8 +209,8 @@ pub fn comprobar_clave(clave: &Clave, ahora: i64) -> Result<AmbitoClave, ErrorCl
     Ok(ambito(clave))
 }
 
-// / The scope granted by the key policy.
-# [must_use]
+/// El ambito que concede la politica de la clave.
+#[must_use]
 pub fn ambito(clave: &Clave) -> AmbitoClave {
     AmbitoClave {
         models: clave.policy.models.0.clone(),
@@ -221,7 +221,7 @@ pub fn ambito(clave: &Clave) -> AmbitoClave {
     }
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -247,7 +247,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn una_clave_valida_da_su_ambito() {
         let c = clave();
         let a = comprobar_clave(&c, 1_000).expect("la clave vale");
@@ -257,31 +257,31 @@ mod tests {
         assert_eq!(a.image_models, Some(vec![]));
     }
 
-    # [test]
+    #[test]
     fn deshabilitada_o_archivada_es_no_autorizada() {
         let mut c = clave();
         c.enabled = false;
         assert_eq!(comprobar_clave(&c, 1_000), Err(ErrorClave::NoAutorizada));
         let mut c = clave();
         c.archived_at_unix_seconds = Some(500);
-        // Archived and enabled at the same time: the record contradicts itself.
+        // Archivada y habilitada a la vez: el registro se contradice.
         assert_eq!(
             comprobar_clave(&c, 1_000),
             Err(ErrorClave::AlmacenNoDisponible)
         );
-        // Truly Archived (Disabled): Unauthorized.
+        // Archivada de verdad (deshabilitada): no autorizada.
         c.enabled = false;
         assert_eq!(comprobar_clave(&c, 1_000), Err(ErrorClave::NoAutorizada));
     }
 
-    # [test]
+    #[test]
     fn caducada_es_un_motivo_distinto() {
         let c = clave();
         assert_eq!(comprobar_clave(&c, 10_000), Err(ErrorClave::Caducada));
         assert_eq!(comprobar_clave(&c, 9_999).is_ok(), true);
     }
 
-    # [test]
+    #[test]
     fn un_registro_corrupto_no_es_una_clave_no_autorizada() {
         let mut c = clave();
         c.id = "no vale".to_string();
@@ -315,7 +315,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn las_formas_de_id_y_de_modelo() {
         assert!(id_valido("clave-1"));
         assert!(id_valido("a.b_c"));

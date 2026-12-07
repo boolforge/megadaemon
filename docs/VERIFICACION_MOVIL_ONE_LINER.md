@@ -1,4 +1,4 @@
-# Check the one-liner on the mobile (checklist for the boss)
+# Verificar el one-liner en el móvil (checklist para el jefe)
 
 > Los **7 bugs** del instalador se han arreglado y **verificado en local**
 > con el banco de 134 escenarios (`docs/BANCO_INSTALADOR.md`).  Lo que **no**
@@ -20,7 +20,7 @@
 > root.  Leídos como usuario normal dan **falsos negativos** (que es
 > exactamente lo que pasaba antes del fix).
 
-# #1. Run
+## 1. Ejecutar
 
 En el móvil (Termux, Magisk o el shell admin de Android):
 
@@ -51,14 +51,14 @@ sh -c 'curl -fsSL --retry 3 https://raw.githubusercontent.com/boolforge/megadaem
 > ls -l /data/local/tmp/mdo.sh; df -h /data/local/tmp | tail -1; du -sh /data/local/tmp 2>/dev/null
 > ```
 
-# # 2. What has to come out (7 checks)
+## 2. Lo que tiene que salir (7 comprobaciones)
 
-# ## 2.1 The installer **finishes without errors**
+### 2.1 El instalador **termina sin errores**
 
 Lo último que imprime es el resumen del instalador.  Si se para con un
 error, **eso es un fallo nuevo**: pásame la salida **entera**.
 
-# ## 2.2 The daemon **lives** ("daemon DOES NOT RUN" bug)
+### 2.2 El daemon **vive** (bug de "daemon NO CORRE")
 
 ```sh
 ps -A | grep megadaemon-core
@@ -93,7 +93,7 @@ menos que la función).  Si sale `not found`, el typo sigue ahí.
 ⇒ la primera línea tiene que **parsear** como JSON.  El bug anterior
 scribía `{,` al principio y el informe entero era inservible.
 
-# ## 2.5 **watchdog** does not relaunch a live daemon
+### 2.5 El **watchdog** no relanza un daemon vivo
 
 ```sh
 ps -A | grep -c megadaemon-core
@@ -131,7 +131,7 @@ muriera siempre con "el sha256 NO cuadra".
 > **aborta**.  Si tu móvil no tiene `sha256sum`, dime sólo si el instalador
 > **termina**.
 
-# ## 2.7 The **tunnel** rises and its **URL** is on the site
+### 2.7 El **túnel** levanta y su **URL** está en el sitio
 
 ```sh
 ls -l /data/adb/megadaemon/state/tunnel.url /data/adb/megadaemon/state/tunnel.log
@@ -205,7 +205,7 @@ su -mm -c "cat /proc/<PID>/cmdline | tr '\0' ' '"
 
 ⇒ tiene que devolver la ruta del daemon.
 
-# ## 3.3 The channel is published in the repo (bug of the 4 token routes)
+### 3.3 El canal se publica en el repo (bug de las 4 rutas del token)
 
 El bucle de publicación buscaba el token del canal en **4** rutas y la
 función `token_github_ruta` en **5** ⇒ con el token en
@@ -313,7 +313,7 @@ Y para el proceso viejo (borrar el fichero no mata el proceso ya arrancado):
 su -mm -c "for p in /proc/[0-9]*; do c=\$(tr '\\0' ' ' < \$p/cmdline 2>/dev/null); case \"\$c\" in *99-megadaemon.sh.bak*) kill -9 \${p##*/};; esac; done"
 ```
 
-# #4. If something goes wrong
+## 4. Si algo falla
 
 Pásame:
 
@@ -323,7 +323,7 @@ Pásame:
 Con eso se acota: el banco tiene 134 escenarios y cada bug tiene su
 escenario, así que se reproduce en local sin tocar el móvil.
 
-# # 5. Antigravity: hooking and the model (2026-11-28)
+## 5. Antigravity: el hooking y el modelo (2026-11-28)
 
 Estas 5 comprobaciones son **nuevas**: cubren los fallos que el jefe
 mandó en capturas el 2026-11-27 (`ERR_LLM_UNREACHABLE:127.0.0.1:8080`,
@@ -333,7 +333,7 @@ de cada una está en `docs/ANTIGRAVITY_HOOKING.md`.
 El shell de Android **no tiene `curl`/`wget`/`pgrep`/`sha256sum`**: las
 comprobaciones van por el MCP del móvil, por la Web UI o por `busybox`.
 
-# ## 5.1 The daemon serves 8080 (the port used by the app)
+### 5.1 El daemon sirve el 8080 (el puerto que usa la app)
 
 Por el MCP: tool `antigravity_endpoint`, acción `estado` ⇒
 `puertos_con_listener` tiene que incluir **8080** y **9090**.
@@ -347,7 +347,7 @@ busybox netstat -ltn | grep -E ':(8080|9090)[[:space:]]'
 ⇒ los dos en `LISTEN`.  Si el 8080 no sale, el móvil corre un binario
 **viejo**: re-ejecuta el one-liner (§1) y comprueba `build.desfasado`.
 
-# ## 5.2 Hooking is active **and** on a port with a listener
+### 5.2 El hooking está activo **y** en un puerto con listener
 
 Por el MCP: `antigravity_endpoint` acción `estado` ⇒
 
@@ -368,7 +368,7 @@ Haz una pregunta en la app de Antigravity.  Si sale
 el LS sigue apuntando a un puerto sin listener ⇒ vuelve a 5.2 (el estado
 dice si hay listener) y comprueba 5.1.
 
-# ## 5.4 The paused quota says WHY and UNTIL WHEN
+### 5.4 La cuota en pausa dice POR QUÉ y HASTA CUÁNDO
 
 La línea de estado del cockpit (nivel **cuota**) ahora trae el motivo de
 cada proveedor:
@@ -381,7 +381,7 @@ reached (HTTP 429); vuelve en 14 min), pollinations-free (…)
 En JSON, `cuota.por_proveedor[]` trae `proveedor`, `detalle` y
 `vuelve_en_s`.
 
-# ## 5.5 The trace tells what happened with the prompt and the tools
+### 5.5 La traza dice qué pasó con el prompt y las tools
 
 En la traza del gateway (Web UI → logs, o el log del daemon):
 
@@ -391,7 +391,7 @@ En la traza del gateway (Web UI → logs, o el log del daemon):
 * `gemini nativo: …` ⇒ el proveedor es `google-ai-studio` y la
   conversación se ha reconstruido con la estructura que exige Gemini.
 
-# # 6. What the bank already guarantees (no need to repeat on your mobile)
+## 6. Lo que el banco ya garantiza (no hace falta repetir en el móvil)
 Los 134 escenarios pasan en local:
 
 ```sh
@@ -407,11 +407,11 @@ Lo que el banco **no** puede comprobar es lo que depende del **dispositivo**:
 root real de Samsung, el túnel de Cloudflare con la red del móvil y el
 arranque tras un reinicio.
 
-# # 7. What's new in this section (2026-11-28): the bus, the real MCP and the scheme
+## 7. Lo nuevo de este tramo (2026-11-28): el bus, el MCP real y el esquema
 
 Tres cosas que se pueden mirar **en el móvil** y que antes no se veían.
 
-# ## 7.1 The bus already knows the daemon's own capabilities
+### 7.1 El bus ya conoce las capacidades propias del daemon
 
 Por el MCP: tool `service_bus` (o `/api/service_bus` del cockpit) ⇒ tiene
 que haber **una** entrada con `id` = `capacidades` y de tipo `local_tool`, y
@@ -433,7 +433,7 @@ estén apagados.
   daemon no tiene permiso: es información, no un fallo del producto.
 * La tool está en el **catálogo** MCP (`tools/list` ⇒ `mcp_control`).
 
-# ## 7.3 The instance base carries the **measured schema**
+### 7.3 La base de la instancia lleva el **esquema medido**
 
 La instancia tiene **una** base SQLite: `<state_dir>/board.sqlite`.  En ella
 conviven las tablas del tablón y las **10 tablas medidas** de las sesiones
@@ -452,7 +452,7 @@ ls -l /data/adb/megadaemon/state/board.sqlite
 Si el fichero **no** existe tras arrancar el daemon, el binario del móvil es
 **viejo**: re-ejecuta el one-liner (§1) y mira `build.desfasado`.
 
-# # 8. What the one-liner **checks alone** (2026-11-28)
+## 8. Lo que el one-liner **comprueba solo** (2026-11-28)
 
 Desde este tramo el instalador **no dice "terminado" sin comprobar**: al
 final (paso 8/8) hace **8 comprobaciones** sobre lo que se puede mirar en el
@@ -497,12 +497,12 @@ Además, el instalador ahora:
 > primero `s#/cmdline$##` y **después** `s#.*/##` (al revés, el voraz se
 > comía el PID y devolvía `cmdline` ⇒ `kill -9 cmdline` no mataba nada).
 
-# # 9. What the mobile phone uncovered (2026-11-28, afternoon)
+## 9. Lo que el móvil destapó (2026-11-28, tarde)
 
 El jefe ejecutó el one-liner en el móvil (Samsung + Magisk, build `4a51e82`)
 **dos veces**. Lo que salió:
 
-# ## What was PROVEN (good)
+### Lo que quedó PROBADO (bien)
 * La limpieza de duplicados **mata de verdad** (2 daemons, 4 supervisores,
   3 keepers, 3 watchdogs, 2 cloudflared) ⇒ confirma que los bugs del `sed`
   voraz y del `kill` builtin estaban también en el móvil.
@@ -510,7 +510,7 @@ El jefe ejecutó el one-liner en el móvil (Samsung + Magisk, build `4a51e82`)
   listener` · `8080 y 9090 con listener` · **`board.sqlite` presente** ·
   `stack en linea` · `/health` 200 con el build correcto.
 
-# ## The 4 remaining bugs (and their cause)
+### Los 4 fallos que quedaban (y su causa)
 1. **`tunnel.url = https://api.trycloudflare.com`** (la URL de la API, NO un
    túnel) ⇒ la sonda falla ⇒ veredicto `ko` **con el túnel VIVO**. Causa: el
    regex `https://[a-z0-9-]+\.trycloudflare\.com` **también casa `api.`**.
@@ -530,7 +530,7 @@ El jefe ejecutó el one-liner en el móvil (Samsung + Magisk, build `4a51e82`)
    `EstadoSupervisores` (`total`, `hay_canonico`, `fiable`) y comparación
    del argv **elemento a elemento**.
 
-# ## The restorer (without reboot)
+### El restaurador (sin reiniciar)
 ```sh
 curl -fsSL https://raw.githubusercontent.com/boolforge/megadaemon/main/tools/restaurar-movil.sh -o $HOME/restaurar.sh
 su -mm -c "sh $HOME/restaurar.sh"
@@ -544,7 +544,7 @@ script lo busca en `/data/data/com.termux/files/usr/bin`.
 > publicada era **ciega** (ver §11): no veía ni un supervisor ⇒ no paraba
 > los duplicados y no dejaba uno de cada.
 
-# # 10. One pass: the INSIDE mobile checker
+## 10. Una sola pasada: el verificador de DENTRO del móvil
 
 Hay **dos** verificadores y no se confunden:
 
@@ -586,7 +586,7 @@ ni `sqlite3`; este script no usa ninguno de los cuatro (los puertos se leen
 de `/proc/net/tcp` con `awk`, los procesos de `/proc/<pid>/cmdline` y las
 tablas del binario SQLite con `grep`).
 
-# # 11. What the BANK revealed on 2026-11-28 (afternoon): the restaurateur was blind
+## 11. Lo que destapó el BANCO el 2026-11-28 (tarde): el restaurador era ciego
 
 El restaurador se publicó sin que nadie lo ejecutara en el móvil. Al meterlo
 en el banco (series E: `tools/test-oneliner-casos-e.sh`) se vio que **no
@@ -621,9 +621,9 @@ sólo define funciones, no ejecuta las fases) contra un `/proc` falso
 (`MD_PROC`), así que se puede probar sin root y sin matar nada.
 
 
-# # 12. The 3rd pass: install REALLY (2026-11-28, night)
+## 12. La 3ª pasada: que instale DE VERDAD (2026-11-28, noche)
 
-# ## 12.0 What was fixed before this pass
+### 12.0 Lo que se arregló antes de esta pasada
 
 En la 2ª pasada la instalación **no ocurrió**, y el restaurador **no lo dijo**.
 La causa era doble y las dos están arregladas:
@@ -637,7 +637,7 @@ Lo segundo lo blinda `caso_e_06` del banco (9 aserciones): descarga rota ⇒
 error visible; descarga que no es el one-liner ⇒ error visible; descarga
 buena ⇒ el one-liner se ejecuta y se ve su salida.
 
-# ## 12.1 Commands (from Termux, on mobile)
+### 12.1 Los comandos (desde Termux, en el móvil)
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/boolforge/megadaemon/main/tools/restaurar-movil.sh -o $HOME/restaurar.sh
@@ -652,7 +652,7 @@ los de `main` (SHA-256), así que lo que se descarga es lo que hay aquí.
 El `tee` deja el log en `$HOME` (Termux) para poder pegarlo: el `tee` va
 FUERA del `su`, así que captura también el stderr del proceso root.
 
-# ## 12.2 What to see at the restorer's exit
+### 12.2 Qué hay que ver en la salida del restaurador
 
 1. `=== 0/5 espacio` con **~26.000 MB libres** (MEASURED: había 26.522 MB) y
    **sin podar** (nada de `dex/`, `sync_snap/`, `.prev`).
@@ -666,7 +666,7 @@ FUERA del `su`, así que captura también el stderr del proceso root.
 4. La **URL del túnel** buena (no `api.trycloudflare.com`) y el binario con
    el tamaño de la release (**36.571.384 B**).
 
-# ## 12.3 What to see in the verifier output
+### 12.3 Qué hay que ver en la salida del verificador
 
 * la línea final `=== VEREDICTO: N PASA / M FALLA / K SIN DATOS (de T) ===`
   ⇒ se busca **0 FALLA** (o sólo el de carga, si el móvil sigue saturado);
@@ -676,9 +676,9 @@ FUERA del `su`, así que captura también el stderr del proceso root.
 * el desglose de `$STATE` (los 8 mayores): dice **de quién** son los 434 MB
   que ocupaba el `state_dir`.
 
-# #13. The UNIQUE script and the one-liner command (2026-11-29)
+## 13. El script ÚNICO y el comando one-liner (2026-11-29)
 
-# ## 13.0 What the 3rd pass uncovered
+### 13.0 Lo que destapó la 3ª pasada
 
 El jefe ejecutó los scripts de **`407f494`** (los de **antes** de los
 arreglos) ⇒ dos síntomas que ya no existen en `main`:
@@ -730,7 +730,7 @@ probadas de `tools/restaurar-movil.sh` y `tools/verificar-movil-dentro.sh`
 (`tools/generar-movil.py`), y el banco (`caso_g_09`) comprueba que el fichero
 del repo está **al día** ⇒ no puede quedar viejo por accidente.
 
-# ## 13.2 What the bank shields from the single script
+### 13.2 Lo que el banco blinda del script único
 
 | Caso | Qué blinda |
 |---|---|
@@ -744,7 +744,7 @@ del repo está **al día** ⇒ no puede quedar viejo por accidente.
 | `caso_g_08` | la instalación **no puede fallar en silencio** (descarga a fichero + rc) |
 | `caso_g_09` | el script único está al día con sus fuentes |
 
-# #14. The 4th round: why the one-liner said "0 MB" with 32 GB actually
+## 14. La 4ª vuelta: por qué el one-liner decía "0 MB" con 32 GB de verdad
 
 El jefe ejecutó el **script único** (`tools/megadaemon-movil.sh`, `9bfc0be`) y
 todo el mechanisms funcionó: descargó el one-liner (87.492 B), lo validó, lo
@@ -761,7 +761,7 @@ quedó atrás. Pero la instalación **sigue sin ocurrir**, y el culpable es otro
 Y el **restaurador, en la misma línea de tiempo, medía 32.681 MB**. Dos
 medidas del mismo disco, en el mismo segundo, con resultados opuestos.
 
-# ## 14.1 The cause (MEASURED 2026-11-29)
+### 14.1 La causa (MEASURED 2026-11-29)
 
 El shell de Android (mksh) escribe **`fc: history functions not available`**
 en **stderr** al salir de cada subshell. En el log del jefe aparece con el
@@ -782,7 +782,7 @@ e_kb=$(printf '%s\n' "$_out" | awk ... 'NR > 1 && NF >= 4 {print $4}' | tail -1)
 (o nada, si el `df` no devolvía nada). De ahí el **"0 MB" con 32 GB de
 verdad**, y de ahí el `die` que abortaba la instalación.
 
-# ## 14.2 The three arrangements (this round)
+### 14.2 Los tres arreglos (esta vuelta)
 
 1. **La medida ya no usa "la última línea"**: se toma la **primera línea de
    DATOS** de `df` (6 campos, el 5º con `%` y el 6º una ruta) ⇒ el ruido no
@@ -796,7 +796,7 @@ verdad**, y de ahí el `die` que abortaba la instalación.
    que avise si el disco está lleno. Antes, una medida falsa impedía
    instalar y el móvil se quedaba con el binario viejo **sin avisar**.
 
-# ## 14.3 What the bank protects (MEASURED 2026-11-29)
+### 14.3 Lo que el banco blinda (MEASURED 2026-11-29)
 
 | Caso | Qué blinda | Con el código viejo |
 |---|---|---|
@@ -835,7 +835,7 @@ mktemp, wc) sí.
 **Arreglo**: si ya somos root, `r()` ejecuta la orden **en este shell**
 (`eval`), sin hijo de por medio; si no, sigue usando `su`.
 
-# ## 15.1 What the bank protects
+### 15.1 Lo que el banco blinda
 
 | Caso | Qué blinda | Con el código viejo |
 |---|---|---|
@@ -844,7 +844,7 @@ mktemp, wc) sí.
 Con el `r()` viejo, `caso_b_40` falla con las 2 aserciones; con el arreglo,
 0.
 
-# # 16. The 6th round: from guessing to MEASURE (2026-11-30)
+## 16. La 6ª vuelta: de adivinar a MEDIR (2026-11-30)
 
 El jefe repitió el comando único y la instalación volvió a fallar **igual**,
 aunque el one-liner ya era el nuevo (89.778 B). El log del jefe:
@@ -872,7 +872,7 @@ con un `df` DIRECTO sobre el mismo path**.
 mismo... salvo que **el entorno del one-liner no es el mismo** (PATH, uid,
 namespace).
 
-# ## 16.1 What is done now (MEASURED 2026-11-30)
+### 16.1 Qué se hace ahora (MEASURED 2026-11-30)
 
 1. **Se deja de adivinar**: el one-liner **DICE** su entorno y su capacidad
    antes de instalar:
@@ -891,14 +891,14 @@ namespace).
 4. **El PATH** lleva `/system/bin` **primero** (las herramientas de Android),
    por si el shell root venía sin él y usaba las de Termux.
 
-# ## 16.2 Why it matters
+### 16.2 Por qué importa
 
 Tres vueltas seguidas fallando "igual" significan que **faltaba el
 diagnóstico**, no el arreglo: sin ver el error real no se puede saber si es
 el path, el uid, el binario o el namespace. Con la prueba de escritura y el
 PATH impresos, la próxima vuelta trae **datos**, no conjeturas.
 
-# # 17. The 7th round: the mechanism is MEASURED and the DIRECT route rules (2026-11-30)
+## 17. La 7ª vuelta: el mecanismo se MIDE y la vía DIRECTA manda (2026-11-30)
 
 La 6ª vuelta trajo el dato que faltaba (MEASURED, en el móvil):
 
@@ -920,7 +920,7 @@ El último error es la prueba: el bundle **sí** traía `bin/megadaemon-core`
 (13.643.622 B, sha256 OK, MEASURED en el release), pero la búsqueda del binario
 iba por `r()` → vacío → "el bundle no trae el binario".
 
-# ## 17.1 What to do now (MEASURED 2026-11-30, bank)
+### 17.1 Qué se hace ahora (MEASURED 2026-11-30, banco)
 
 1. **El mecanismo de ejecución se MIDE en el propio teléfono.** Al arrancar, el
    instalador escribe un fichero y lo lee de vuelta por cada mecanismo
@@ -959,7 +959,7 @@ iba por `r()` → vacío → "el bundle no trae el binario".
    es un error FATAL en POSIX → el shell muere en silencio. El toque del
    fichero de prueba va en un subshell.
 
-# ## 17.2 idempotence shortcut now knows VERSION (MEASURED 2026-11-30)
+### 17.2 El atajo de idempotencia ahora sabe VERSIÓN (MEASURED 2026-11-30)
 
 El atajo viejo ("si hay binario y el túnel responde, no toco nada") **era un
 bloqueo de la actualización**: el móvil del jefe tenía el binario VIEJO y el
@@ -975,7 +975,7 @@ compara **esa versión con la del release que se va a instalar**:
 * versión distinta ⇒ **actualiza**, y el túnel NO se relanza (cloudflared vivo
   ⇒ se respeta su hostname).
 
-# ## 17.3 The probe measured the WRONG shape (MEASURED 2026-11-30)
+### 17.3 La sonda medía la forma EQUIVOCADA (MEASURED 2026-11-30)
 
 El log del móvil resolvió el enredo que quedaba: la sonda decía
 `mecanismo de ejecucion: eval` y, dos líneas después, `via r=NO`. **Las dos
@@ -1004,7 +1004,7 @@ El banco lo ata con `caso_h_07`: un `su` de mentira que solo admite la forma
 `orden && cat` (la de la sonda vieja) ⇒ la sonda nueva tiene que decir que
 **no** sirve, con el error literal. Con la sonda vieja, ese caso falla.
 
-# ## 17.4 The bank proves it (MEASURED 2026-11-30)
+### 17.4 El banco lo demuestra (MEASURED 2026-11-30)
 
 Serie nueva `caso_h_*` (`tools/test-oneliner-casos-h.sh`), con dos knobs que
 rompen el mecanismo a propósito:
@@ -1022,7 +1022,7 @@ rompen el mecanismo a propósito:
 Con el código de antes, `caso_h_01` falla exactamente como el móvil: "el
 bundle no trae el binario" con el bundle delante.
 
-# # 18. The SELF-CONTAINED one-liner (2026-11-30)
+## 18. El one-liner AUTOCONTENIDO (2026-11-30)
 
 Lo que faltaba era el último salto: **una sola descarga**. La instalación
 normal son TRES pasos de red (el script del `raw`, el bundle y su sha256), y
@@ -1061,7 +1061,7 @@ curl -fsSL https://github.com/boolforge/megadaemon/releases/latest/download/mega
 | contenido instalado | el de la release | el **mismo** (el sha256 va dentro y se comprueba) |
 | tamaño | 107 KB + 13,6 MB | 13,7 MB (un solo fichero) |
 
-# ## 18.3 What was added to be able to do it
+### 18.3 Lo que se añadió para poder hacerlo
 
 * el instalador acepta `--bundle-dir=<dir>`: no resuelve release, no descarga
   nada y usa el paquete tal cual (`deploy/megadaemon-oneliner.sh`);
@@ -1072,14 +1072,14 @@ curl -fsSL https://github.com/boolforge/megadaemon/releases/latest/download/mega
 * el CI lo construye y lo publica como asset de la release, y **verifica**
   que el payload va dentro y que su sha256 cuadra.
 
-# ## 18.4 The bank proves it (MEASURED 2026-11-30)
+### 18.4 El banco lo prueba (MEASURED 2026-11-30)
 
 `caso_h_06_el_autocontenido_instala_sin_red`: construye el autocontenido con
 el paquete de mentira del laboratorio y lo ejecuta **sin red**
 (`MD_NET=down`): el binario se instala **desde el paquete local**, el
 instalador dice "paquete local" y **no intenta resolver ningún release**.
 
-# ## 18.5 What the boss's log uncovered (and is now fixed)
+### 18.5 Lo que el log del jefe destapó (y ya está arreglado)
 
 * el mensaje "informe de instalación subido a Drive" **mentía**: el token de
   Drive está revocado (`invalid_grant`) y la subida fallaba. Ahora se mira el
@@ -1092,9 +1092,9 @@ instalador dice "paquete local" y **no intenta resolver ningún release**.
 * el atajo de idempotencia era **ciego a la versión** (§17.2): con el túnel
   vivo el móvil se quedaba en la versión anterior para siempre.
 
-# # 19. RENEW Drive token ON MOBILE (2026-11-30)
+## 19. RENOVAR el token de Drive EN EL MÓVIL (2026-11-30)
 
-# ## 19.1 The problem (MEASURED 2026-11-30)
+### 19.1 El problema (MEASURED 2026-11-30)
 
 El `refresh_token` de Drive está **revocado en los dos lados**:
 
@@ -1111,7 +1111,7 @@ Y como **ADB está bloqueado a nivel de `adbd`**, el jefe no puede empujar
 un fichero nuevo al móvil desde fuera ⇒ hacía falta un camino que se cerrara
 **dentro** del teléfono.
 
-# ## 19.2 What is NOT useful (and is measured, not assumed)
+### 19.2 Lo que NO sirve (y está medido, no supuesto)
 
 * **device code** (el automático de Google): con NUESTRO cliente da
   `invalid_client` / "Invalid client type." — el cliente OAuth de este
@@ -1122,7 +1122,7 @@ un fichero nuevo al móvil desde fuera ⇒ hacía falta un camino que se cerrara
 
 Por eso el script tiene **dos modos** y el `pega` es el que vale aquí.
 
-# ## 19.3 The native binary
+### 19.3 El binario nativo
 
 `md-drive-oauth` (crate `crates/drive-oauth`; Rust puro: sin `curl`, sin `sed`,
 sin `jq`, sin `python3`).  MEASURED (2026-12-07): sustituye a
@@ -1160,7 +1160,7 @@ Hace, en este orden:
 El `refresh_token`, el `client_secret` y el token de acceso **no se
 imprimen nunca**: del token de acceso sólo se imprime su huella (sha16).
 
-# ## 19.4 The bank
+### 19.4 El banco
 
 `crates/drive-oauth/tests/banco.rs` (RUST, MEASURED 2026-12-07): **8
 escenarios** contra un **Google falso** en localhost (sin red, sin `curl`, sin
@@ -1177,7 +1177,7 @@ se imprime, que se imprime **una sola** url y que es **idempotente**— y que
 > obtiene el `invalid_client` real, monta la URL real y **no toca** el
 > fichero de credenciales.
 
-# ## 19.5 What the boss has to do
+### 19.5 Lo que el jefe tiene que hacer
 
 1. Mirar en la **consola de Google Cloud** los *URIs de redirección
    autorizados* del cliente OAuth (si no hay ninguno `localhost`, añadir

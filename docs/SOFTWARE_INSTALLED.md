@@ -1,4 +1,4 @@
-# Software installed on the mobile — audit and absorption plan in Rust
+# Software instalado en el móvil — auditoría y plan de absorción en Rust
 
 > **Dispositivo**: Samsung Galaxy S21 Ultra (SM-G998B), Exynos 2100, Android 14,
 > Magisk **v27.02 (27002)**, root real (`su -mm -c` ⇒ `uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0`).
@@ -13,7 +13,7 @@
 
 ---
 
-# #0. How it was measured (exact commands)
+## 0. Cómo se midió (comandos exactos)
 
 Todo por `root_exec` (MCP del móvil), que ejecuta como root real:
 
@@ -63,7 +63,7 @@ Salida completa de las mediciones: `state/` del repo + copia local en
 
 ---
 
-# # 1. Measured figures (summary)
+## 1. Cifras medidas (resumen)
 
 | Magnitud | Valor medido | Cómo |
 |---|---|---|
@@ -86,7 +86,7 @@ Salida completa de las mediciones: `state/` del repo + copia local en
 
 ---
 
-# # 2. Automators: what there is and what to do with it
+## 2. Automatizadores: lo que hay y lo que se hace con ello
 
 Veredicto: **KEEP** = se deja como está · **REIMPLEMENTAR EN RUST** = su
 función pasa a MegaDaemon (nativo) · **DESINSTALAR** = muerto, duplicado o
@@ -112,7 +112,7 @@ sin sentido (recomendación, no ejecutado).
 
 ---
 
-# #3. Magisk Modules (25 active) — verdict by module
+## 3. Módulos Magisk (25 activos) — veredicto por módulo
 
 Medido con `cat /data/adb/modules/<m>/module.prop`, `find … -type f | wc -l`
 y `du -sk`.
@@ -158,7 +158,7 @@ y `du -sk`.
 
 ---
 
-# #4. Shell tools: what's there and what's missing
+## 4. Herramientas de shell: qué hay y qué falta
 
 Medido con `command -v <tool>` en el PATH real del móvil.
 
@@ -211,7 +211,7 @@ dónde vivir hoy ⇒ de ahí el módulo `cron`.
 
 ## 6. Apps instaladas (1 719)
 
-# ## 6.1 Distribution and origin (measured)
+### 6.1 Reparto y procedencia (medido)
 
 | Dato | Valor | Cómo |
 |---|---|---|
@@ -235,7 +235,7 @@ Versiones medidas (muestra de las 339 con `dumpsys` resuelto):
 | `app.universal.revanced.manager` | 1.10.0-dev.2 | me.timschneeberger.shizustore |
 | `app.renovateai` | 5.7.0 | com.android.vending |
 
-# ## 6.2 Apps that **detect root** (measured with real APK strings)
+### 6.2 Apps que **detectan root** (medido con cadenas reales del APK)
 
 Comando: `pm path <pkg>` → `grep -a -o -E "test-keys|ro\.debuggable|ro\.build\.tags|com\.topjohnwu\.magisk|com\.noshufou\.android\.su|eu\.chainfire\.supersu|/system/xbin/su|/system/bin/su|busybox|frida-server|xposed|libsuperuser|which su"` sobre el APK.
 
@@ -251,7 +251,7 @@ Comando: `pm path <pkg>` → `grep -a -o -E "test-keys|ro\.debuggable|ro\.build\
 > Para el detalle por app, `megadaemon-core root_detectors` da la tabla
 > (extracción de cadenas del DEX de cada APK, no heurísticas).
 
-# ## 6.3 What to do with apps
+### 6.3 Qué hacer con las apps
 
 | Grupo | Veredicto | Motivo |
 |---|---|---|
@@ -264,7 +264,7 @@ Comando: `pm path <pkg>` → `grep -a -o -E "test-keys|ro\.debuggable|ro\.build\
 
 ---
 
-# # 7. Energy and thermal: the real state that needs to be automated
+## 7. Energía y térmica: el estado real que hay que automatizar
 
 Medido (`dumpsys battery`, `/sys/class/thermal/*`, `/sys/class/power_supply/*`):
 
@@ -286,7 +286,7 @@ thermal_zone6 CP  63000   thermal_zone7 ac  40000   thermal_zone8 battery 33800
 
 ---
 
-# # 8. What is reimplemented in Rust within MegaDaemon (INVESTMENT 2)
+## 8. Qué se reimplementa en Rust dentro de MegaDaemon (ENTREGA 2)
 
 Rama `agent/automacion-software`. Cada módulo: **CLI + herramienta MCP +
 superficie de agente + tests**.
@@ -382,7 +382,7 @@ superficie de agente + tests**.
 
 ---
 
-# #9. How to reproduce the audit
+## 9. Cómo reproducir la auditoría
 
 ```bash
 # Desde el sandbox, contra el móvil (root real por MCP)
@@ -398,7 +398,7 @@ flota.
 
 ---
 
-# #10. Executive summary
+## 10. Resumen ejecutivo
 
 1. **No hay automatizador real en el móvil**: AutoTasker está instalada pero
    con **0 tareas** y sin ninguna acción de disparo; Tasker, MacroDroid y

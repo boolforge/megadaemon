@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Native backup engine
+# Motor backup nativo 
 
 > Sesión `80f1e15d-f6a7-4387-b47a-558e441eeb9b` · agente **General** · 100 mensajes
 

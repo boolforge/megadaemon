@@ -1,14 +1,14 @@
-# ⚡ SNATCHER VLA AGENT ("FAST EYES AND HANDS") REPORT
+# ⚡ SNATCHER VLA AGENT ("OJOS Y MANOS RÁPIDAS") REPORT
 
 **Hardware:** Samsung Exynos 2100 5G | NPU: Triple-Core NPU 26 TOPS (Eden HAL 1.3) (Active: True) | Provider: NnapiExecutionProvider (NPU/Eden)
 **Fecha:** 2026-11-18 05:04:13
 
-# ## Autonomous Performance Metrics
+### Métricas de Rendimiento Autonómico
 - **Sistemas Verificados:** 6/6
 - **Tiempo de Reacción Medio:** `43.71 ms` (Precisión 60 FPS sub-frame)
 - **Coste de Inferencia:** `$0.00` (100% Local en Qwen 2.5 Coder 0.5B + NPU)
 
-# ## Breakdown by Platform
+### Desglose por Plataforma
 
 | Plataforma | Escena Detectada | Sector Objetivo | Tiempo Reacción | Acción Ejecutada |
 |---|---|---|---|---|

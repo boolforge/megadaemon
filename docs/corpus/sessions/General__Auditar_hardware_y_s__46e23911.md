@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Audit hardware and s
+# Auditar hardware y s
 
 > Sesión `46e23911-da1e-491e-9973-0abe36da5c1d` · agente **General** · 100 mensajes
 
@@ -170,7 +170,7 @@ Let me do that.
 
 ## [6] assistant · 1795115880736
 
-# # Coordination: my answer (a)(b)(c)
+## Coordinación: mi respuesta (a)(b)(c)
 
 Ya he contestado por canal directo a la sesión principal `464802478674020` (confirmada como peer alcanzable). Resumen:
 
@@ -180,7 +180,7 @@ Ya he contestado por canal directo a la sesión principal `464802478674020` (con
 
 **(c) Bloqueos:** (1) no puedo leer `docs/COORDINATION.md` / `docs/MASTER_PLAN.md` → no puedo escribir mi fila ni la cremallera en el tablón; (2) no sé qué `src/<nombre>.rs` es mío — `apk_inventory.rs`, `repo_updates.rs` y `deobfuscate.rs` no están aquí, así que no puedo deducirlo por exclusión; (3) no sé rama base ni commit de partida. **Necesito una decisión de alcance:** ¿este sesión sigue con el paquete Switch (no es MegaDaemon y no debería pasar por ese plan), o la paso a Rust? Si es B, necesito clon accesible + módulo exacto + rama/commit base. Dejé mi fila lista en el formato que pides.
 
-# # What I have closed: the 8 GB ceiling, with the NVIDIA TRM
+## Lo que sí he cerrado: el techo de 8 GB, con el TRM de NVIDIA
 
 El TRM **DP-07225-001 v1.3p** (2 977 pp.) llega al paquete con PDF, extracción de texto y **7 PNGs de página** de cada registro citado.
 
@@ -2631,7 +2631,7 @@ Let me run a final inventory check.
 
 ZIP final entregado en la ruta que pediste y verificado desde extracción limpia.
 
-# # What this turn added (v10.1)
+## Lo que este turno añadió (v10.1)
 
 **1. La foto viva de compra, refrescada hoy.** Refetch de las 18 fuentes LCSC + FX del BCE (2026-11-19: **1,0992 USD/EUR**; el recargo de **2 €/línea ya está en vigor** desde el 01-11). El cambio que decide: `K4UBE3D4AB-MGCL` (C5827966) pasó de **2 a 392 unidades** y bajó de precio ($82,5424 → **$80,1525**). Es la única pieza de 4 GB, 32 Gb, DDP, 200-ball LPDDR4X **con stock real** en este canal.
 
@@ -2644,11 +2644,11 @@ ZIP final entregado en la ruta que pediste y verificado desde extracción limpia
 
 **4. Cinco defectos de la herramienta, cinco con test de regresión.** El enumerador de códigos **caminaba el espacio equivocado** (padding sobre los dígitos del prefijo: `C2920200049` en vez de `C2920249`, devolviendo resistencias); un `--force` fallido **destruía la evidencia previa** (oferta y puntero al HTML crudo) sin avisar; `--landed` leía `fx.asOf`, clave inexistente, y por tanto **nunca cobraba el recargo de 2 €**; las **trampas de tier** aplicaban precios de 200/1000 unidades a un pedido de 2 (el "más barato" salía a 11,15 € por 1000 piezas de una pieza de 2 GB); y el titular no exigía que la pieza cumpliera el pliego. **Tests: 24 → 41.**
 
-# # The purchase verdict, as requested by a buyer
+## El veredicto de compra, tal y como lo pide un comprador
 
 Las piezas que **cumplen el pliego** (4 GB/paquete, LPDDR4X, 200-ball) **y tienen stock hoy** son exactamente dos: `K4UBE3D4AB-MGCL` (392) y `H9HCNNNCPMMLXR-NEE` (27). Ambas **necesitan un código de configuración de Hekate**; ninguna pieza nombrada por Hekate es comprable en toda esta base de evidencia. **El problema es firmware, no compra** — y por eso el siguiente paso es escribir el plan del config code para la revisión de die B, no buscar otro vendedor.
 
-# # Verification (clean extraction)
+## Verificación (extracción limpia)
 
 `node --test` **41/41** · `--self-test` **40/40, 0 fallos** · `--run --offline` **64 fuentes / 15 ofertas / 0 fallidos** · `--ballmap` **22/22 y 17/22** · `ORIGINAL_PACKAGE_v4/` **byte a byte idéntico** al adjunto original · ZIP íntegro, **337 ficheros**.
 

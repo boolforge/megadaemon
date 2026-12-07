@@ -1,34 +1,34 @@
-// ! The network: the HTTPS client, the retries and the downloads.
+//! The network: the HTTPS client, the retries and the downloads.
 //!
-// ! WHY THE DOWNLOADS ARE TRIED AGAIN
+//! WHY THE DOWNLOADS ARE TRIED AGAIN
 //! --------------------------------
-// ! The phone has a tight network: a connection that dies in the middle of
-// ! a 43 MB download is normal, not an exception.  A failure that may be
-// ! transient (a timeout, a 5xx, a broken connection) is tried again with a
-// ! growing pause; a failure that will never succeed (a 404) is NOT tried
-// ! again (it only wastes the battery of the phone).
+//! The phone has a tight network: a connection that dies in the middle of
+//! a 43 MB download is normal, not an exception.  A failure that may be
+//! transient (a timeout, a 5xx, a broken connection) is tried again with a
+//! growing pause; a failure that will never succeed (a 404) is NOT tried
+//! again (it only wastes the battery of the phone).
 //!
-// ! WHY THE TOKEN IS OPTIONAL
+//! WHY THE TOKEN IS OPTIONAL
 //! -------------------------
-// ! The releases are PUBLIC: without a credential the assets are downloaded
-// ! from the public URL of GitHub.  When the vault of the phone carries a
+//! The releases are PUBLIC: without a credential the assets are downloaded
+//! from the public URL of GitHub.  When the vault of the phone carries a
 //! token (or the environment exports `GITHUB_TOKEN`), the assets are
-// ! downloaded through the API, which is the only way that works with a
-// ! private repository.  The token NEVER travels in the URL and is NEVER
-// ! written to the journal.
+//! downloaded through the API, which is the only way that works with a
+//! private repository.  The token NEVER travels in the URL and is NEVER
+//! written to the journal.
 
 use std::path::Path;
 use std::time::Duration;
 
 use crate::release::Asset;
 
-// / How many times a transient failure is tried again.
+/// How many times a transient failure is tried again.
 pub const DEFAULT_RETRIES: u32 = 3;
 
-// / The budget of the connection.
+/// The budget of the connection.
 pub const CONNECT_TIMEOUT_S: u64 = 20;
 
-// / An HTTP agent with the budgets of the rescue.
+/// An HTTP agent with the budgets of the rescue.
 pub fn agent(timeout: Duration) -> ureq::Agent {
     ureq::Agent::config_builder()
         .timeout_global(Some(timeout))
@@ -38,20 +38,20 @@ pub fn agent(timeout: Duration) -> ureq::Agent {
         .new_agent()
 }
 
-// / Why a request failed and whether it is worth trying again.
+/// Why a request failed and whether it is worth trying again.
 enum FetchError {
-    // / It will never work (the asset does not exist).
+    /// It will never work (the asset does not exist).
     NotFound(String),
-    // / The network gave up: it may work the next time.
+    /// The network gave up: it may work the next time.
     Transient(String),
-    // / It is not the network: the request itself is wrong.
+    /// It is not the network: the request itself is wrong.
     Fatal(String),
 }
 
 /// Reads the token of the phone (`<state>/.gh_token`).
 ///
-// / The file is 0600 on the phone.  A missing or empty file means "no
-// /credential": the releases are public.
+/// The file is 0600 on the phone.  A missing or empty file means "no
+/// credential": the releases are public.
 pub fn read_token_file(path: &Path) -> Option<String> {
     let text = std::fs::read_to_string(path).ok()?;
     let token = text.trim().to_string();
@@ -62,7 +62,7 @@ pub fn read_token_file(path: &Path) -> Option<String> {
     }
 }
 
-// / Classifies an error of the HTTP client.
+/// Classifies an error of the HTTP client.
 fn classify(error: ureq::Error) -> FetchError {
     match error {
         ureq::Error::StatusCode(code) if code == 404 || code == 410 => {
@@ -79,7 +79,7 @@ fn classify(error: ureq::Error) -> FetchError {
     }
 }
 
-// / One request, without retries.
+/// One request, without retries.
 fn fetch_text_once(
     url: &str,
     token: Option<&str>,
@@ -128,7 +128,7 @@ pub fn get_text(
     }
 }
 
-// /The JSON of the latest release.
+/// The JSON of the latest release.
 pub fn get_latest_release(
     repo: &str,
     token: Option<&str>,
@@ -145,7 +145,7 @@ pub fn get_latest_release(
 }
 
 /// Downloads a file to `dest` (through `dest.part`, so a broken download
-// / never leaves a half file where the real one is expected).
+/// never leaves a half file where the real one is expected).
 pub fn download_to_file(
     url: &str,
     dest: &Path,
@@ -173,7 +173,7 @@ pub fn download_to_file(
     }
 }
 
-// / One download, without retries.
+/// One download, without retries.
 fn download_once(
     url: &str,
     dest: &Path,
@@ -230,7 +230,7 @@ fn download_once(
     Ok(total)
 }
 
-// / The temporary name of a download.
+/// The temporary name of a download.
 fn part_path(dest: &Path) -> std::path::PathBuf {
     let mut name = dest.file_name().unwrap_or_default().to_os_string();
     name.push(".part");
@@ -239,8 +239,8 @@ fn part_path(dest: &Path) -> std::path::PathBuf {
 
 /// Downloads an asset of a release.
 ///
-// /Without a token the public URL is used; with a token the API is used
-// / (the only way that works with a private repository).
+/// Without a token the public URL is used; with a token the API is used
+/// (the only way that works with a private repository).
 pub fn download_asset(
     repo: &str,
     asset: &Asset,

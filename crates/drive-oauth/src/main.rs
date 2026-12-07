@@ -1,7 +1,7 @@
-// ! The command line of md-drive-oauth.
+//! The command line of md-drive-oauth.
 //!
-// ! It is a thin wrapper: every decision lives in the library
-// ! (megadaemon_drive_oauth), which is the part with the tests.
+//! It is a thin wrapper: every decision lives in the library
+//! (megadaemon_drive_oauth), which is the part with the tests.
 
 use megadaemon_drive_oauth::{
     resolve_paths, run_authorize, run_token, run_verify, AuthorizeOutcome, Cli, Command,
@@ -10,13 +10,13 @@ use megadaemon_drive_oauth::{
 };
 use serde_json::{json, Map, Value};
 
-// / The exit code of a successful run.
+/// The exit code of a successful run.
 const EXIT_OK: i32 = 0;
-// / The exit code when the credential has to be renewed (or the renewal failed).
+/// The exit code when the credential has to be renewed (or the renewal failed).
 const EXIT_NEEDS_RENEWAL: i32 = 1;
-// / The exit code when the state of the credential is unknown (network, IO...).
+/// The exit code when the state of the credential is unknown (network, IO...).
 const EXIT_UNKNOWN: i32 = 2;
-// / The exit code of a bad command line.
+/// The exit code of a bad command line.
 const EXIT_USAGE: i32 = 64;
 
 fn main() {

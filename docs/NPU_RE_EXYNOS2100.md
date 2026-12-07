@@ -4,7 +4,7 @@
 > sobre artefactos del ROM/vendor reconstruidos, no inferido de documentación pública.
 > Dossier completo (26 KB, nivel CS/CE): `port/exynos2100/docs/NPU_DOSSIER_V2.md`.
 
-# #1. The actual execution path (previously undocumented)
+## 1. La ruta de ejecución real (antes no documentada)
 
 ```text
 app → libneuralnetworks.so (APEX com.google.android.neuralnetworks)
@@ -20,7 +20,7 @@ Claves: el runtime NNAPI vive en un **APEX** (no en `/system/lib`), el HAL es la
 y el **compilador está en el dispositivo** (`libnpu_compiler.so`, `libsait_npu_compiler.so`):
 el parsing de modelos ocurre en un proceso `system`.
 
-# #2. ENNC – The Compiled Model Container
+## 2. ENNC: el contenedor de modelo compilado
 
 `tools/nnc_parse.py` (parser reproducible). Layout medido:
 
@@ -75,7 +75,7 @@ el reset decodifica `SUB SP,SP,#0x104` / `STMDB` / `LDR`). Los magics del protoc
 mailbox/NCP (`0x534E4154`, `0xDEADCAFE`, `0xF3CD03ED`) **no están en el firmware**:
 pertenecen al lado host (driver kernel y `libnpuc_cmdq.so`).
 
-# #6. Corrections to previous audits
+## 6. Correcciones a auditorías previas
 
 * `libbauthserver.so` **no** es un daemon de autenticación del NPU: es el stack de
   huella **EGIS/FPB** (`/dev/esfp0`, `/dev/goodix_fp`); los "g/k" son los tipos de ioctl
@@ -84,7 +84,7 @@ pertenecen al lado host (driver kernel y `libnpuc_cmdq.so`).
   del código del repo son **correctos** (verificados contra el header AOSP); la variante
   CPU=0/GPU=1/ACCELERATOR=2 que circula en la NDK es la que se cita mal.
 
-# #7. Measurable slope
+## 7. Pendiente medible
 
 Mapa opcode→handler del firmware (`478 funciones indexadas) y desensamblado del payload
 **NCP** (el programa que realmente corre en el NPU). Es el siguiente paso de RE de mayor valor.

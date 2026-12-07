@@ -1,4 +1,4 @@
-# Traceability: from discovery to code (what is integrated and what is missing)
+# Trazabilidad: de hallazgo a código (qué está integrado y qué falta)
 
 > La regla de la flota: un hallazgo que no acaba en código (o en una tool) es un hallazgo a medias.
 > Esta matriz es el contrato: cada fila dice **dónde vive** y **quién lo cierra**.
@@ -23,14 +23,14 @@
 | Swift Backup: lector del contenedor `SBA1` | `rust-core/src/swift_archive.rs` (+ CLI `rust-core/src/bin/swift-verify.rs`) | **INTEGRADO (KDF + key-check + layout MEASURED + clave HMAC del payload)** | `swift-hmac-key` | usa el **Argon2id verificado del repo** (`crate::argon2::derive_key`; una sola implementacion del KDF) => el estado `kdf_no_verificado` ya no existe (`kdf_error` si los parametros se salen de los rangos que impone la app: salt 16 B, iter 1..100, 16384..65536 KiB, par 1..8). El **key-check se replica exacto** (medido en el DEX, re-verificado con el lector ya arreglado): `SHA-256(etiqueta || salt || nonce2 || clave)[:16]` con las etiquetas `SBA1-AEGIS256-key-check-v1`… El **layout de la cabecera esta MEASURED** en el escritor ARM64 (`0x655b8..0x65920`): 96 B (formato!=2) / 144 B (formato=2), u16/u32/u64 big-endian, 3 bloques de bytes con longitud delante => `sba1_layout(formato)` + `sba1_detectar(bytes)`. El lector **prueba las 6 permutaciones** de los bloques => **descubre el orden** real. Ademas calcula la **clave HMAC del payload** (`SHA-256("SBA1-payload-hmac-key-v1" || salt || nonce2 || clave)`, 32 B, sin truncar) => clave de autenticacion del contenido. CLI `swift-verify` para probarlo desde la shell. **NO** replica el AEAD por trozos (nonce/AAD nativos). Pendiente: un `.dat` real para contrastar |
 | Resiliencia del canal (tunel 530) | `tools/phone_url.py + state/tunnel.url` | **PARCIAL** | `-` | el MCP sigue hardcodeando URL en md-secrets/instance.env => leerla en RUNTIME y preferir la LAN http://<IP_DEL_MOVIL>:3000/mcp |
 
-# # The 4 that remain open (with owner and closing condition)
+## Los 4 que quedan abiertos (con dueño y condición de cierre)
 
 1. ~~**Sonda VS4L como tool**~~ — **CERRADO**: `rust-core/src/npu_vs4l.rs` (`npu-probe --vs4l` / `npu_vs4l_probe`) ya está en `main` ⇒ emite `ioctl(fd, code)` sin argumento y devuelve `{code, live, driver_size}`.
 2. ~~**Verificador post-parche del CSC**~~ — **CERRADO**: `rust-core/src/csc_verify.rs` (`csc-verify` / `csc_verify`) ⇒ comprueba el valor **exacto** de la feature (`--expect` / `expect_value`, veredicto `MISMATCH`), lo contrasta con `contents.db`, detecta copias en claro y da la matriz de los 126 CSC ⇒ **queda pendiente sólo ejecutarlo en el móvil tras el parche** (canal caído).
 3. **EFS/mundo-seguro en el backup** — la **deteccion** ya esta integrada (`7e37d77`: `parse_encrypted_mounts`, `classify_source_encryption` con `EFS|CLARO|DESCONOCIDO`, `efs_state` con el indicador de mundo seguro) ⇒ ⇒ **queda la COBERTURA**: que el backup cubra `FLL.bin` (anti-rollback), `/DAK/` y `/tee/srt/`, y avise de que sin `keystore2` el backup es incompleto ⇒ ⇒ **y** el lector DER de Swift, que **consume** `argon2::derive_key` (API canonica del signer) y **degrada con honestidad** a `status:"kdf_no_verificado"` mientras `argon2.rs` no este verde.
 4. **P5 Swift Backup (lector DER)** — el DEX ya está analizado (`/workspace/swift/classes.dex` + `classes2.dex`) ⇒ la derivación de clave está en **código nativo** (`libconceal.so`: PBKDF2 + AES-256-GCM) ⇒ *queda*: extraer un `.dat` real del móvil (canal caído) y escribir el **lector de sólo lectura** con round-trip; el tool `dexorigins.py` (arreglado) sirve para el resto de clases.
 
-# # What NOT to redo (it's already in the repo)
+## Qué NO hay que rehacer (ya está en el repo)
 
 · `tools/omc_codec.py` — decodificador OMC (Python, sin deps) + su equivalente Rust en `rom_migration.rs`.
 · `tools/re/dexorigins.py` — de qué clase/método sale cada cadena (para la derivación AEGIS).

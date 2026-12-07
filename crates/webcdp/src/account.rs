@@ -1,44 +1,44 @@
-// ! The account of a session: WHO is signed in.
+//! The account of a session: WHO is signed in.
 //!
 // ! WHY
 //! ---
-// ! MEASURED (2026-12-04, the boss): "every synced account must be
-// ! distinguished by its identifier (user, phone, id of the Google account,
-// ! e-mail).  There can be several accounts of every service and without that
-// ! the store is chaos.  The harvest keeps the accounts apart and nothing is
+//! MEASURED (2026-12-04, the boss): "every synced account must be
+//! distinguished by its identifier (user, phone, id of the Google account,
+//! email).  There can be several accounts of every service and without that
+//! the store is chaos.  The harvest keeps the accounts apart and nothing is
 //! merged across accounts."
 //!
-// ! The web makes it worse: a browser holds the cookies of EVERY account at
-// ! the same time, and the same service can be signed in with two accounts
-// ! (two profiles, two devices, two sessions in the same browser).
+//! The web makes it worse: a browser holds the cookies of EVERY account at
+//! the same time, and the same service can be signed in with two accounts
+//! (two profiles, two devices, two sessions in the same browser).
 //!
-// ! WHAT AN ACCOUNT IS
+//! WHAT AN ACCOUNT IS
 //! -----------------
-// ! * the SERVICE it belongs to,
-// ! * the KIND of the identifier (so that two services never mix),
-// ! * the ID: a FINGERPRINT of the session cookie of the service, never the
-// !   cookie itself.  Two accounts of the same service have two different
-// !   fingerprints and the secret never leaves the browser,
-// ! * the LABEL that the owner sees: the email when the page shows it.
+//! * the SERVICE it belongs to,
+//! * the KIND of the identifier (so that two services never mix),
+//! * the ID: a FINGERPRINT of the session cookie of the service, never the
+//!   cookie itself.  Two accounts of the same service have two different
+//!   fingerprints and the secret never leaves the browser,
+//! * the LABEL that the owner sees: the email when the page shows it.
 
 use crate::cdp::{CdpError, Session};
 use crate::redact;
 
-// / The account of a session.
+/// The account of a session.
 #[derive(Clone, Debug, Default)]
 pub struct AccountRef {
-    // / The service of the account.
+    /// The service of the account.
     pub service: String,
     /// The kind of the identifier (`google_session`, `session`, ...).
     pub kind: String,
-    // / The id of the account (a fingerprint, never the secret).
+    /// The id of the account (a fingerprint, never the secret).
     pub id: String,
-    // / The label that the owner sees (the email when the page shows it).
+    /// The label that the owner sees (the email when the page shows it).
     pub label: String,
 }
 
 impl AccountRef {
-    // /The account as JSON.
+    /// The account as JSON.
     pub fn to_json(&self) -> serde_json::Value {
         serde_json::json!({
             "service": self.service,
@@ -48,7 +48,7 @@ impl AccountRef {
         })
     }
 
-    // / A line that says who the account is (for the notes of the store).
+    /// A line that says who the account is (for the notes of the store).
     pub fn line(&self) -> String {
         format!(
             "account: {} ({} id={}, label={})",
@@ -57,12 +57,12 @@ impl AccountRef {
     }
 }
 
-// / The cookie that identifies the account of each service.
+/// The cookie that identifies the account of every service.
 ///
-// / The flag says whether the NAME of the cookie is DOCUMENTED: it comes from
-// / the code of the daemon or from the research of the native interface
+/// The flag says whether the NAME of the cookie is DOCUMENTED: it comes from
+/// the code of the daemon or from the research of the native interface
 /// (`/workspace/scratch/research/nativo`).  A name that is not documented
-// / is a GUESS: nobody has run it against the real page.
+/// is a GUESS: nobody has run it against the real page.
 ///
 /// * Gemini: `__Secure-1PSID` is named by the daemon itself
 ///   (`sync_web.rs`) and by the research (`gemini.md`).
@@ -70,10 +70,10 @@ impl AccountRef {
 ///   (`app_intel.rs`).
 /// * Claude, DeepSeek and Grok: the research names them (`claude.md`,
 ///   `deepseek.md`, `grok.md`); the daemon harvests every cookie of those
-// /WebViews but does not name them.
+///   WebViews but does not name them.
 /// * Kimi: the research says that the token lives in the `localStorage`,
-// / NOT in a cookie: the name of a cookie here is a guess.
-// /* MiniMax and Manus: nothing documents them: the names are guesses.
+///   NOT in a cookie: the name of a cookie here is a guess.
+/// * MiniMax and Manus: nothing documents them: the names are guesses.
 pub const IDENTITY_COOKIES: &[(&str, &str, &str, bool)] = &[
     // (service, cookie, kind, documented)
     ("gemini", "__Secure-1PSID", "google_session", true),
@@ -92,11 +92,11 @@ pub const IDENTITY_COOKIES: &[(&str, &str, &str, bool)] = &[
 ];
 
 impl Session {
-    // / The account of the page.
+    /// The account of the page.
     ///
-    // / The id of the account is the fingerprint of the cookie that
-    // / identifies it, so two accounts of the same service NEVER share an id
-    // / and nothing is merged across accounts.
+    /// The id of the account is the fingerprint of the cookie that
+    /// identifies it, so two accounts of the same service NEVER share an id
+    /// and nothing is merged across accounts.
     pub fn account(&self, service: &str) -> Result<AccountRef, CdpError> {
         let cookies = self.cookies()?;
         let mut result = AccountRef {
@@ -117,7 +117,7 @@ impl Session {
         }
         if result.id.is_empty() {
             // There is no identity cookie: the fingerprint of ALL the
-            // cookies of the page identify the session well enough to keep
+            // cookies of the page identifies the session well enough to keep
             // two accounts apart.
             let mut parts: Vec<String> = cookies
                 .iter()
@@ -131,11 +131,11 @@ impl Session {
         Ok(result)
     }
 
-    // / The label of the account: the email that the page shows.
+    /// The label of the account: the email that the page shows.
     ///
-    // / It is a best effort: the page may show the email of someone else
-    // / (in a conversation).  When the page does not show any, the label is
-    // / empty and the id is the only thing that tells the accounts apart.
+    /// It is a best effort: the page may show the email of somebody else
+    /// (in a conversation).  When the page does not show any, the label is
+    /// empty and the id is the only thing that tells the accounts apart.
     pub fn account_label(&self) -> Option<String> {
         let expression = "(function(){ var t = document.body ? (document.body.innerText || '') : ''; var m = t.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/); return m ? m[0] : ''; })()";
         let value = self.evaluate(expression).ok()?;

@@ -1,4 +1,4 @@
-# RE — **Multi-ecosystem loader** of rules, skills and MCP
+# RE — **Cargador multi-ecosistema** de reglas, skills y MCP
 
 > MegaDaemon · subagente de RE de productos · 2026‑11‑27
 >
@@ -14,9 +14,9 @@
 
 ---
 
-# #1. The two measured lists
+## 1. Las dos listas medidas
 
-# ## 1.1 Devin (10 sources)
+### 1.1 Devin (10 fuentes)
 
 | Fuente | Tipo | Dónde lo dice |
 |---|---|---|
@@ -40,7 +40,7 @@ MCP: `.devin/mcp_config.json`, `.devin/mcp_config.local.json`,
 `~/.config/devin/mcp_config.json`; **más importación** de Cursor, Claude Code,
 OpenCode y Zed (`config-file.mdx:394-409`).
 
-# ## 1.2 Cursor (12 fonts)
+### 1.2 Cursor (12 fuentes)
 
 `.cursor/rules/*.md`, `.cursor/rules/*.mdc`, `~/.cursor/rules/`,
 `.cursor/skills/`, `~/.cursor/skills/`, `~/.cursor/skills-cursor/<id>/`,
@@ -50,7 +50,7 @@ OpenCode y Zed (`config-file.mdx:394-409`).
 `~/.cursor/agents/`, `.cursor/commands/*.md`, `~/.cursor/hooks.json`,
 `.cursor/sandbox.json`, `.cursor/settings.json`, `.cursor/environment.json`.
 
-# ## 1.3 The **unified** list to implement
+### 1.3 La lista **unificada** que hay que implementar
 
 | # | Ruta | Tipo | Ámbito |
 |---|---|---|---|
@@ -85,11 +85,11 @@ OpenCode y Zed (`config-file.mdx:394-409`).
 
 ---
 
-# #2. **unified** rule format
+## 2. Formato de regla **unificado**
 
 Los tres formatos coexisten. El interno debe **normalizar a uno**.
 
-# ## 2.1 Fields that exist somewhere
+### 2.1 Campos que existen en algún sitio
 
 | Campo | Cursor | Claude Code | Devin/Windsurf | Tipo |
 |---|---|---|---|---|
@@ -104,7 +104,7 @@ Los tres formatos coexisten. El interno debe **normalizar a uno**.
 | `metadata.surfaces` | ✔ | — | — | lista |
 | `environments` / `metadata.environments` | ✔ | — | — | lista |
 
-# ## 2.2 The internal model
+### 2.2 El modelo interno
 
 ```rust
 pub struct Rule {
@@ -129,7 +129,7 @@ pub enum Activation {
 }
 ```
 
-# ## 2.3 Normalization table
+### 2.3 Tabla de normalización
 
 | Origen | Condición | → `Activation` | `globs` |
 |---|---|---|---|
@@ -149,7 +149,7 @@ pub enum Activation {
 | **Claude** | `allowedTools:` presente | — | → `allowed_tools` |
 | **genérico** | sin frontmatter en formato Devin | `AlwaysOn` | `[]` |
 
-# ## 2.4 ⚠️ **Measured semantic divergence** — you have to decide
+### 2.4 ⚠️ **Divergencia semántica medida** — hay que decidir
 
 El **mismo fichero** `.cursor/rules/x.md` **sin frontmatter** se interpreta de
 **dos formas distintas** por los dos productos:
@@ -164,7 +164,7 @@ comportamiento de Cursor, que es el que manda sobre el formato) — porque un
 `.md` sin frontmatter es lo más común y tratarlo como manual perdería reglas.
 Pero conviene exponerlo como **configurable**.
 
-# ## 2.5 ⚠️ **Second divergence**: two names for the same thing
+### 2.5 ⚠️ **Segunda divergencia**: dos nombres para lo mismo
 
 `model_decision` (doc de Devin) vs `agent_decided` (binario de Devin). El
 **binario manda** sobre la doc (es el código que corre). ⇒ **soportar ambos
@@ -178,7 +178,7 @@ Claude" en `02_rules_skills_modes.md:180-189`).
 
 ---
 
-# #3. **precedence** and merge rules
+## 3. Reglas de **precedencia** y merge
 
 Medido en los dos productos.
 
@@ -218,7 +218,7 @@ Medido en los dos productos.
 
 ---
 
-# # 5. Precedence rules for **merge** (proposal)
+## 5. Reglas de precedencia para el **merge** (propuesta)
 
 1. **Nunca** se pierde una regla: si dos fuentes traen la misma `id`, gana la de
    mayor `precedence` y **se registra el conflicto** en el log (no se descarta en

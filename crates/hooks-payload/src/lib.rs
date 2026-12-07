@@ -25,7 +25,7 @@
 //!
 // ! # Rules
 //!
-// ! * **note, do not modify**: hooks only read and record;
+// ! * **observe, do not modify**: hooks only read and record;
 //! * **nada de credenciales**: todo pasa por [`redact`];
 //! * **nunca panic**: cada hook va envuelto en `catch_unwind`;
 // ! * **never deadlock**: the NDJSON writer has a re-entry watchdog;

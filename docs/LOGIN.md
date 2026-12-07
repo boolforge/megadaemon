@@ -1,6 +1,6 @@
-# DESIGN: the login of the native apps
+# DISENO: the login of the native apps
 
-# #What it is
+## What it is
 
 The owner has a Google account for every app of the phone (Gemini, MiniMax,
 Grok, ChatGPT, Kimi, Claude, Manus) and wants the login of the native apps
@@ -11,7 +11,7 @@ daemon already has (`harvest_sessions`, the WebView cookie stores,
 This is the design of that automation: a PURE CORE that decides and a THIN
 EXECUTOR that moves.
 
-# # The shape
+## The shape
 
 ```
 crates/login/                     the pure core (megadaemon-login, ZERO deps)
@@ -39,7 +39,7 @@ has to build in seconds, to have no dependencies and to be testable without
 a phone.  `rust-core` is a 200-module crate: a `cargo test` of it takes
 minutes and 2 GB of RAM.
 
-# # The flow
+## The flow
 
 ```
 recipe (data)  ->  driver  ->  hierarchy (pure)  ->  plan (pure)  ->  executor
@@ -59,7 +59,7 @@ The driver reads the hierarchy BEFORE every step, and that is where the
 safety rule lives: if a secret field is on the screen, the run stops there
 and it never types.
 
-# # The commands
+## The commands
 
 The vocabulary is CLOSED (`plan::Command`): `uiautomator dump`, `monkey`,
 `input tap`, `input text`, `input keyevent`, `screencap` and the harvest of
@@ -69,7 +69,7 @@ there is only ONE escaping in the repository.  A test checks that no
 template runs a program that is not in the allowed list: there is no way to
 smuggle a `curl` or a `rm` through the driver.
 
-# # The recipes are data
+## The recipes are data
 
 `crates/login/data/recetas.json` holds one recipe per app: the package, the
 steps and the selectors.  The texts of the buttons change with the version
@@ -83,7 +83,7 @@ the owner configured.  If there is no configured account, the run stops
 (`no_account_configured`): the driver never guesses an account and never
 taps the first row of the picker.
 
-# # The safety rules (in the code)
+## The safety rules (in the code)
 
 | Rule | Where | What it does |
 ||---|---|---|
@@ -96,7 +96,7 @@ The mask had a bug that the tests caught: the loop that walks the text did
 not advance with a dot or a slash and the driver hung on the first log line
 (`crates/login/src/safety.rs`, MEASURED 2026-12-04).
 
-# # The account
+## The account
 
 MEASURED (2026-12-04, the boss): "every synced account has to be
 distinguished by its identifier".  The identity of an account is:
@@ -111,7 +111,7 @@ and the harvest tags EVERY session with the account of ITS service.  Two
 accounts of the same service never end up in the same place: the vault, the
 reports and the tools carry the account of every session.
 
-# #The attachments
+## The attachments
 
 MEASURED (2026-12-04, the boss): "every attachment of every conversation
 (his and the other party's) has to be extracted and saved, and everything
@@ -129,7 +129,7 @@ it writes the manifest with the account of every conversation.
 The attachments of the conversations of the AI apps are NOT extracted: they
 are not on the disk (see NO-VERIFICADO.md).
 
-# # The tools and the routes
+## The tools and the routes
 
 | Where | Name | What it does |
 ||---|---|---|
@@ -143,7 +143,7 @@ are not on the disk (see NO-VERIFICADO.md).
 The routes are NOT in the public list of `requires_auth`: they demand the
 token like the rest of the API (they drive the phone: they are not a read).
 
-# # The account of the owner
+## The account of the owner
 
 The email comes from the argument of the call or from the file
 `<state_dir>/login-account` (the owner writes it once; it is an email, not

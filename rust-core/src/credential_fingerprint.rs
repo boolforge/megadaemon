@@ -1,48 +1,48 @@
-// ! Credential fingerprint with salt: identify an account without saving the password.
+//! Huella de credencial con sal: identificar una cuenta sin guardar la clave.
 //!
-// ! SOURCE (direct port): BarryAllen53/barry-harness,
+//! ORIGEN (puerto directo): BarryAllen53/barry-harness,
 //! crates/bh-auth/src/fingerprint.rs, simbolos FingerprintSalt, load_or_create,
-// ! account_fingerprint and compatible_fingerprint.
-// ! Upstream license: MIT (LICENSE file in the root of the repo).
-// ! Declared destination module: rust-core/src/api_key.rs (destination not yet
-// ! had an owner in the bell).
+//! account_fingerprint y compatible_fingerprint.
+//! Licencia del upstream: MIT (fichero LICENSE en la raiz del repo).
+//! Modulo destino declarado: rust-core/src/api_key.rs (destino que aun no
+//! tenia dueño en la campana).
 //!
-// ! The idea behind it: a credential is identified by a salty fingerprint
-// ! (SHA-256 truncated), never by the clear key. Furthermore, the salt is loaded or
-// ! is created: if the file is damaged or unreadable, another one is generated and the daemon
-// ! still works (recoverable failure, not boot failure).
+//! La idea que se porta: una credencial se identifica por una huella con sal
+//! (SHA-256 truncado), nunca por la clave en claro. Ademas la sal se carga o
+//! se crea: si el fichero esta danado o ilegible se genera otra y el daemon
+//! sigue funcionando (fallo recuperable, no fallo de arranque).
 //!
-// ! Daemon conventions: names and documentation in Spanish, without panics,
-// ! and with unit testing.
+//! Convenciones del daemon: nombres y documentacion en espanol, sin panics,
+//! y con test unitario.
 
 use ring::digest;
 use ring::rand::{SecureRandom, SystemRandom};
 
-// /Length of the salt in bytes.
+/// Longitud de la sal en bytes.
 pub const LONGITUD_SAL: usize = 32;
 
-// / Length of the fingerprint in bytes (returned in hexadecimal: 24 characters).
+/// Longitud de la huella en bytes (se devuelve en hexadecimal: 24 caracteres).
 pub const BYTES_HUELLA: usize = 12;
 
-// / Exit the credentials catalog.
+/// Sal del catalogo de credenciales.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SalHuella([u8; LONGITUD_SAL]);
 
 impl SalHuella {
-    // / Create a new salt with system entropy.
+    /// Crea una sal nueva con entropia del sistema.
     pub fn nueva() -> SalHuella {
         let mut bytes = [0_u8; LONGITUD_SAL];
         let rng = SystemRandom::new();
-        // If the system does not give entropy, it is left with the salt of zeros: the
-        // daemon keeps starting and the warning is given by the caller.
+        // Si el sistema no da entropia se queda con la sal de ceros: el
+        // daemon sigue arrancando y el aviso lo dice el que llama.
         let _ = rng.fill(&mut bytes);
         SalHuella(bytes)
     }
 
-    // / Loads the salt from the disk and, if there is none or is damaged, generates another one.
+    /// Carga la sal del disco y, si no hay o esta danada, genera otra.
     ///
-    // / Returns the salt and if it had to be regenerated: a damaged file will not
-    // / is a hard failure, it only changes the footprint of the accounts.
+    /// Devuelve la sal y si ha tenido que regenerarla: un fichero danado no
+    /// es un fallo duro, solo cambia la huella de las cuentas.
     pub fn carga_o_crea(ruta: &std::path::Path) -> (SalHuella, bool) {
         match std::fs::read(ruta) {
             Ok(bytes) => match <[u8; LONGITUD_SAL]>::try_from(bytes.as_slice()) {
@@ -57,7 +57,7 @@ impl SalHuella {
         }
     }
 
-    // / Salt bytes.
+    /// Bytes de la sal.
     pub fn bytes(&self) -> &[u8; LONGITUD_SAL] {
         &self.0
     }
@@ -70,21 +70,21 @@ fn escribe_sal(ruta: &std::path::Path, sal: &SalHuella) -> std::io::Result<()> {
     std::fs::write(ruta, sal.0)
 }
 
-// / What kind of credential is being identified.
+/// Que clase de credencial se esta identificando.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClaseCredencial {
-    // / Credential with account token (OAuth).
+    /// Credencial con token de cuenta (OAuth).
     Cuenta,
-    // /API key credential.
+    /// Credencial de clave de API.
     ClaveApi,
-    // / Credential-free service (URL only).
+    /// Servicio sin credencial (solo URL).
     SinClave,
 }
 
-// / Fingerprint of an account credential.
+/// Huella de una credencial de cuenta.
 ///
-// / Returns None when there is no data to identify the account (for example
-// / example a token without an account identifier).
+/// Devuelve None cuando no hay dato con el que identificar la cuenta (por
+/// ejemplo un token sin identificador de cuenta).
 pub fn huella_cuenta(
     sal: &SalHuella,
     proveedor: &str,
@@ -104,7 +104,7 @@ pub fn huella_cuenta(
     Some(resumen_corto(&contexto, sal))
 }
 
-// / Fingerprint of a compatible endpoint (provider, URL and optional key).
+/// Huella de un endpoint compatible (proveedor, URL y clave opcional).
 pub fn huella_compatible(
     sal: &SalHuella,
     proveedor: &str,
@@ -128,7 +128,7 @@ pub fn huella_compatible(
 }
 
 impl ClaseCredencial {
-    // / Stable name of the class.
+    /// Nombre estable de la clase.
     pub fn as_str(&self) -> &'static str {
         match self {
             ClaseCredencial::Cuenta => "cuenta",
@@ -150,7 +150,7 @@ fn resumen_corto(contexto: &[u8], sal: &SalHuella) -> String {
     hex
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::path::PathBuf;
@@ -161,7 +161,7 @@ mod tests {
         ruta
     }
 
-    # [test]
+    #[test]
     fn la_sal_se_crea_sin_fichero_y_se_vuelve_a_leer() {
         let ruta = ruta_temporal("crear");
         let _ = std::fs::remove_file(&ruta);
@@ -174,7 +174,7 @@ mod tests {
         let _ = std::fs::remove_file(&ruta);
     }
 
-    # [test]
+    #[test]
     fn una_sal_danada_se_regenera_sin_tirar_el_daemon() {
         let ruta = ruta_temporal("danada");
         std::fs::write(&ruta, b"basura").expect("fichero danado");
@@ -184,7 +184,7 @@ mod tests {
         let _ = std::fs::remove_file(&ruta);
     }
 
-    # [test]
+    #[test]
     fn la_huella_es_estable_para_la_misma_credencial() {
         let sal = SalHuella::nueva();
         let a = huella_cuenta(&sal, "openai", "cuenta-1", ClaseCredencial::Cuenta);
@@ -193,7 +193,7 @@ mod tests {
         assert_eq!(a.expect("huella").len(), BYTES_HUELLA * 2);
     }
 
-    # [test]
+    #[test]
     fn una_sal_distinta_cambia_la_huella() {
         let a = huella_cuenta(
             &SalHuella::nueva(),
@@ -210,13 +210,13 @@ mod tests {
         assert_ne!(a, b, "sin la misma sal las huellas no son comparables");
     }
 
-    # [test]
+    #[test]
     fn sin_dato_de_cuenta_no_hay_huella() {
         let sal = SalHuella::nueva();
         assert!(huella_cuenta(&sal, "openai", "  ", ClaseCredencial::Cuenta).is_none());
     }
 
-    # [test]
+    #[test]
     fn la_clave_y_el_endpoint_dan_huellas_distintas() {
         let sal = SalHuella::nueva();
         let con_clave =

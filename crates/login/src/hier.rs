@@ -382,7 +382,7 @@ fn attributes(text: &str) -> Vec<(String, String)> {
     out
 }
 
-// / The value of a boolean attribute.
+/// The value of a boolean attribute.
 fn boolean(value: &str) -> bool {
     value.eq_ignore_ascii_case("true")
 }
@@ -405,7 +405,7 @@ fn read_bounds(value: &str) -> Rect {
     }
 }
 
-// / The entities of the XML.
+/// The entities of the XML.
 fn unescape(text: &str) -> String {
     if !text.contains('&') {
         return text.to_string();
@@ -451,19 +451,19 @@ fn unescape(text: &str) -> String {
 
 /// Reads the view hierarchy of `dumpsys activity top`.
 ///
-// / MEASURED (2026-12-04, lane login, phone Samsung SM-G998B, Android 14):
-// /the lines look like this:
+/// MEASURED (2026-12-04, lane login, phone Samsung SM-G998B, Android 14):
+/// the lines look like this:
 ///
 /// ```text
-// /View Hierarchy:
+///     View Hierarchy:
 ///         android.widget.LinearLayout{6ccac47 V.E...... .......D 0,0-1440,3200}
 ///           android.view.ViewStub{78d2c74 G.E...... ......I. 0,0-0,0 #10201cc android:id/action_mode_bar_stub}
 ///             androidx.appcompat.widget.FitWindowsLinearLayout{2e91a12 V.E...... .......D 0,0-1440,3200 #7f0a0048 app:id/action_bar_root aid=1073741825}
 /// ```
 ///
-// / The INDENTATION is the tree, the flags are the state of the view, the
+/// The INDENTATION is the tree, the flags are the state of the view, the
 /// numbers are the bounds and the name after the `#` is the resource id.
-// / THE TEXT OF THE VIEW IS NOT THERE.
+/// THE TEXT OF THE VIEW IS NOT THERE.
 pub fn parse_dumpsys(dump: &str) -> Result<Node, Error> {
     // The stack of the views that are open: (indentation, node).
     let mut stack: Vec<(usize, Node)> = Vec::new();
@@ -530,11 +530,11 @@ pub fn parse_dumpsys(dump: &str) -> Result<Node, Error> {
     Ok(root)
 }
 
-// / Builds a node of the view hierarchy of the ActivityManager.
+/// Builds a node of the view hierarchy of the ActivityManager.
 ///
 /// The flags are the two groups of eight characters of `ViewDebug`:
-// / the first one says if the view is visible (V), enabled (E) and
-// /clickable(C); the second one says if it has the focus (F).
+/// the first one says if the view is visible (V), enabled (E) and
+/// clickable (C); the second one says if it has the focus (F).
 fn build_dumpsys_node(class: &str, body: &str) -> Node {
     let mut node = Node {
         class: class.to_string(),
@@ -559,7 +559,7 @@ fn build_dumpsys_node(class: &str, body: &str) -> Node {
             node.focused = chars[1] == 'F';
         }
     }
-    // The bounds are the group that looks like "0.0-1440.3200": the
+    // The bounds are the group that looks like "0,0-1440,3200": the
     // ActivityManager writes them WITHOUT the brackets of uiautomator.
     for field in &fields {
         if field.contains('-') && field.contains(',') && field.split('-').count() == 2 {
@@ -577,7 +577,7 @@ fn build_dumpsys_node(class: &str, body: &str) -> Node {
     node
 }
 
-// / Reads the bounds of the ActivityManager: "0.0-1440.3200".
+/// Reads the bounds of the ActivityManager: "0,0-1440,3200".
 fn read_dumpsys_bounds(value: &str) -> Rect {
     let Some((left_top, right_bottom)) = value.split_once('-') else {
         return Rect::default();

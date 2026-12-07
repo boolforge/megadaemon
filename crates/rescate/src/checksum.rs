@@ -4,20 +4,20 @@
 // ! spaces, and the name of the file may be a path).  The parser is tolerant
 //! on purpose (one space, the `*` marker of the binary mode, CRLF and a file
 // ! without a name are all accepted) but it NEVER accepts a checksum that is
-// ! not 64 hexadecimal characters: a checksum that cannot be understood is a
-// ! checksum that cannot be verified.
+//! not 64 hexadecimal characters: a checksum that cannot be understood is a
+//! checksum that cannot be verified.
 
 use sha2::{Digest, Sha256};
 use std::path::Path;
 
-// / The SHA-256 of a chunk of bytes, in lowercase hexadecimal.
+/// The SHA-256 of a chunk of bytes, in lowercase hexadecimal.
 pub fn sha256_bytes(data: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(data);
     hex(&hasher.finalize())
 }
 
-// / The SHA-256 of a file, in lowercase hexadecimal.
+/// The SHA-256 of a file, in lowercase hexadecimal.
 pub fn sha256_file(path: &Path) -> Result<String, String> {
     use std::io::Read;
     let mut file =
@@ -36,7 +36,7 @@ pub fn sha256_file(path: &Path) -> Result<String, String> {
     Ok(hex(&hasher.finalize()))
 }
 
-// / The hexadecimal form of a digest.
+/// The hexadecimal form of a digest.
 fn hex(digest: &[u8]) -> String {
     let mut out = String::with_capacity(digest.len() * 2);
     for byte in digest {
@@ -46,24 +46,24 @@ fn hex(digest: &[u8]) -> String {
     out
 }
 
-// / Whether a string is a SHA-256 (64 hexadecimal characters).
+/// Whether a string is a SHA-256 (64 hexadecimal characters).
 pub fn is_sha256(text: &str) -> bool {
     text.len() == 64 && text.chars().all(|c| c.is_ascii_hexdigit())
 }
 
-// / A published checksum: the hash and the name of the file it belongs to.
+/// A published checksum: the hash and the name of the file it belongs to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Checksum {
-    // / The expected SHA-256, in lowercase hexadecimal.
+    /// The expected SHA-256, in lowercase hexadecimal.
     pub sha256: String,
-    // / The name of the file (when the published line carries one).
+    /// The name of the file (when the published line carries one).
     pub file_name: Option<String>,
 }
 
 /// Reads a `.sha256` file (the format of `sha256sum`).
 ///
-// / The first line with content wins: a release may append a comment.  TO
-// / line with only a hash is accepted (the name is then unknown).
+/// The first line with content wins: a release may append a comment.  A
+/// line with only a hash is accepted (the name is then unknown).
 pub fn parse_checksum(text: &str) -> Result<Checksum, String> {
     for line in text.lines() {
         let line = line.trim();
@@ -89,19 +89,19 @@ pub fn parse_checksum(text: &str) -> Result<Checksum, String> {
     Err("the checksum file is empty".to_string())
 }
 
-// / The result of comparing a file with the expected checksum.
+/// The result of comparing a file with the expected checksum.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Verification {
-    // /The expected SHA-256.
+    /// The expected SHA-256.
     pub expected: String,
-    // / The SHA-256 that was computed.
+    /// The SHA-256 that was computed.
     pub actual: String,
-    // / Whether both are the same.
+    /// Whether both are the same.
     pub ok: bool,
 }
 
 impl Verification {
-    // / A short description for the journal and for the terminal.
+    /// A short description for the journal and for the terminal.
     pub fn summary(&self) -> String {
         let short = |s: &str| s.chars().take(16).collect::<String>();
         if self.ok {
@@ -116,7 +116,7 @@ impl Verification {
     }
 }
 
-// / Compares a chunk of bytes with the expected checksum.
+/// Compares a chunk of bytes with the expected checksum.
 pub fn verify_bytes(data: &[u8], expected: &str) -> Verification {
     let actual = sha256_bytes(data);
     let expected = expected.trim().to_lowercase();
@@ -127,7 +127,7 @@ pub fn verify_bytes(data: &[u8], expected: &str) -> Verification {
     }
 }
 
-// / Compares a file with the expected checksum.
+/// Compares a file with the expected checksum.
 pub fn verify_file(path: &Path, expected: &str) -> Result<Verification, String> {
     let actual = sha256_file(path)?;
     Ok(Verification {

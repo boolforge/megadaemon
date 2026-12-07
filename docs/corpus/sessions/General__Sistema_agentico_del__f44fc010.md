@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# agentic system
+# Sistema agentico del
 
 > Sesión `f44fc010-c2bb-4827-9b87-a18937ef9917` · agente **General** · 83 mensajes
 
@@ -1111,7 +1111,7 @@ Let me verify `Gum` is Send+Sync: `pub struct Gum { inner: GumSingletonHandle }`
 
 OK.
 
-# ## Fix 3: sink try_lock (never block the app thread)
+### Fix 3: sink try_lock (never block the app thread)
 Change `escribir_interno` to use `try_lock`; if it fails, drop the event and count it.
 
 But careful: `Sink::ruta()`, `error()`, `lineas()` use `self.lock()` — those are called from install-time and from the tool, not from hooks. Keep blocking lock there.
@@ -1124,10 +1124,10 @@ Let me restructure:
 
 And add a `descartadas: u64` counter.
 
-# ## Fix 4: IN_WRITE save with Drop
+### Fix 4: EN_ESCRITURA guard with Drop
 Use a small RAII guard struct.
 
-# ## Fix 5: 512-byte cap
+### Fix 5: 512-byte cap
 - `lee_cstr` clamps to 512 internally.
 - Call sites: `lee_cstr(ctx.arg(0), 4096)` → pass 512 or let it clamp.
 

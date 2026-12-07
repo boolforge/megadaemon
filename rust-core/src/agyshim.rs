@@ -1,31 +1,31 @@
-// ! SHIM between Antigravity and the world.
+//! SHIM between Antigravity and the world.
 //!
-// ! WHAT THE USER ASKS FOR (2026-11-22): *"instrument MegaDaemon to
-// ! put a shim between that binary so that MegaDaemon sees EVERYTHING that is
-// ! inside, intercepts and lies about the rest, and collects information to
-// ! decompile and deobfuscate better"*.
+//! WHAT THE USER ASKS FOR (2026-11-22): *"instrument MegaDaemon to
+//! put a shim between that binary so that MegaDaemon sees EVERYTHING that is
+//! inside, intercepts and lies about the rest, and collects information to
+//! decompile and deobfuscate better"*.
 //!
-// ! WHAT THIS MODULE DOES (all local, no external dependencies):
+//! WHAT THIS MODULE DOES (all local, no external dependencies):
 //!
-// ! 1. **SEE**: every request that the Antigravity *language server* makes
-// !    (to the Google gateway or to the daemon itself) goes through the shim, which
-// !    records the method, the route, the requested model, the size, the tools and the
-// !    response ⇒ an auditable NDJSON plus in-memory statistics.
-// ! 2. **INTERCEPT**: rules that fire on a condition (route, model,
-// !    body) and that can (a) let it pass, (b) **replace** the body,
-// !    (c) **inject** a JSON field, (d) **block** it with its own error.
-// ! 3. **LIE**: the shim is the point where the response can be
-// !    **rewritten** before the GUI sees it.  It is the slightest that makes
-// !    Antigravity believe what MegaDaemon wants it to believe (model
-// !    catalog, tools, feature flags) ⇒ it is the assimilation, with control.
-// ! 4. **COLLECT FOR THE RE**: the captured traffic feeds the RE engine
+//! 1. **SEE**: every request that the Antigravity *language server* makes
+//!    (to the Google gateway or to the daemon itself) goes through the shim, which
+//!    records the method, the route, the requested model, the size, the tools and the
+//!    response ⇒ an auditable NDJSON plus in-memory statistics.
+//! 2. **INTERCEPT**: rules that fire on a condition (route, model,
+//!    body) and that can (a) let it pass, (b) **replace** the body,
+//!    (c) **inject** a JSON field, (d) **block** it with its own error.
+//! 3. **LIE**: the shim is the point where the response can be
+//!    **rewritten** before the GUI sees it.  It is the lever that makes
+//!    Antigravity believe what MegaDaemon wants it to believe (model
+//!    catalog, tools, feature flags) ⇒ it is the assimilation, with control.
+//! 4. **COLLECT FOR THE RE**: the captured traffic feeds the RE engine
 //!    (`re_engine`): the endpoints, the model names and the payloads
-// !    are material to deobfuscate/decompile.
+//!    are material to deobfuscate/decompile.
 //!
-// ! SECURITY: the shim does **not** forward to any weird place by default: the
+//! SECURITY: the shim does **not** forward to any weird place by default: the
 //! upstream is configured explicitly (`AGYSHIM_UPSTREAM`) and, if there is no
-// ! upstream, the shim answers with the canonical MegaDaemon route (the
-// ! gateway).  Credentials are never written to the log: the bodies are
+//! upstream, the shim answers with the canonical MegaDaemon route (the
+//! gateway).  Credentials are never written to the log: the bodies are
 //! redacted by default (`AGYSHIM_REDACT=1`).
 
 use serde::{Deserialize, Serialize};
@@ -34,43 +34,43 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
-// / What to do with a request that matches a rule.
+/// What to do with a request that matches a rule.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-# [serde(tag = "action", rename_all = "lowercase")]
+#[serde(tag = "accion", rename_all = "lowercase")]
 pub enum Accion {
-    // / Let it pass as it is.
+    /// Let it pass as is.
     Pasar,
-    // / Return this body with this status.
+    /// Return this body with this status.
     Sustituir { status: u16, cuerpo: String },
     /// Set a value at a JSON path of the body (`a.b.c`).
     InyectarJson { ruta: String, valor: Value },
-    // / Rewrite one text with another inside the body.
+    /// Rewrite one text with another inside the body.
     SustituirTexto { de: String, a: String },
-    // / Cut with its own JSON error.
+    /// Cut with its own JSON error.
     Bloquear { status: u16, mensaje: String },
 }
 
-// / Condition that fires a rule.
+/// Condition that fires a rule.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-# [serde(tag = "type", rename_all = "lowercase")]
+#[serde(tag = "tipo", rename_all = "lowercase")]
 pub enum Condicion {
-    // /The route contains this text.
+    /// The route contains this text.
     RutaContiene { texto: String },
-    // / The requested model is this one.
+    /// The requested model is this one.
     Modelo { nombre: String },
-    // /The body contains this text.
+    /// The body contains this text.
     CuerpoContiene { texto: String },
-    // /Always.
+    /// Always.
     Siempre,
 }
 
-// / A rule of the shim.
+/// A rule of the shim.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Regla {
     pub id: String,
     pub cuando: Condicion,
     pub hacer: Accion,
-    # [serde(default = "default_true")]
+    #[serde(default = "por_defecto_true")]
     pub activa: bool,
     #[serde(default)]
     pub veces: u64,
@@ -89,45 +89,45 @@ pub struct Entrada {
     /// Body (redacted if `AGYSHIM_REDACT=1`, which is the default).
     #[serde(default)]
     pub cuerpo: Option<String>,
-    // / Body of the response (also redacted).
+    /// Body of the response (also redacted).
     #[serde(default)]
     pub respuesta: Option<String>,
     pub ms: u64,
     /// The model the client asked for (`megadaemon`, `gemini-2.5-pro`...).
     ///
-    // / MEASURED (2026-11-23): without this the NDJSON did not tell apart "what the
-    // / GUI believes it uses" from "what really answered".
+    /// MEASURED (2026-11-23): without this the NDJSON did not tell apart "what the
+    /// GUI believes it uses" from "what really answered".
     #[serde(default)]
     pub requested_model: Option<String>,
-    // / The **real** model that answered (provider id).
+    /// The **real** model that answered (provider id).
     #[serde(default)]
     pub real_model: Option<String>,
-    // / Is the real model DIFFERENT from the requested one?
+    /// Is the real model DIFFERENT from the requested one?
     #[serde(default)]
     pub substituted: bool,
-    // / Did the shim serve it as a real proxy (not only intercepted)?
+    /// Did the shim serve it as a real proxy (not only intercepted)?
     #[serde(default)]
     pub proxy: bool,
-    // / The **REAL** route that was asked to the backend (after normalizing).
+    /// The **REAL** route that was asked to the backend (after normalizing).
     ///
-    // / MEASURED (2026-11-25, phone): the NDJSON saved the route AS ASKED by the
+    /// MEASURED (2026-11-25, phone): the NDJSON saved the route AS ASKED by the
     /// client and not the one that ended up in Google => with a 404 it was
-    // / impossible to know what was really asked.  With this field the route
-    // / that worked (or the ones that were tried) is visible.
+    /// impossible to know what was really asked.  With this field the route
+    /// that worked (or the ones that were tried) is visible.
     #[serde(default)]
     pub ruta_real: Option<String>,
-    // / How many route variants were tried (1 = the first one).
+    /// How many route variants were tried (1 = the first one).
     #[serde(default)]
     pub variantes: u32,
     /// The **query string** the client asked for (without the `?`).
     ///
-    // / MEASURED (2026-11-26, phone, raw capture): the NDJSON saved the route
-    // / but NOT the query, and without it there is no way to know what the LS asks.  In the
+    /// MEASURED (2026-11-26, phone, raw capture): the NDJSON saved the route
+    /// but NOT the query, and without it there is no way to know what the LS asks.  In the
     /// case that motivated this (`GET /v1internal/`) the query came **empty**:
-    // / the name of the operation was missing in the URL because the response of
+    /// the name of the operation was missing in the URL because the response of
     /// `POST /v1internal:onboardUser` never arrived (the POST router of the
-    // / cockpit had no shim arm).  With the query recorded, any
-    // / anomaly is visible without having to instrument the phone.
+    /// cockpit had no shim arm).  With the query recorded, any
+    /// anomaly is visible without having to instrument the phone.
     #[serde(default)]
     pub query: Option<String>,
 }
@@ -140,15 +140,15 @@ pub struct Estadisticas {
     pub mentidas: u64,
     pub bloqueadas: u64,
     pub bytes: u64,
-    // / Models requested and how many times (what the GUI believes it uses).
+    /// Models requested and how many times (what the GUI believes it uses).
     pub modelos: std::collections::BTreeMap<String, u64>,
-    // / Requests served as a **real proxy** (forwarded to the gateway).
+    /// Requests served as a **real proxy** (forwarded to the gateway).
     #[serde(default)]
     pub proxys: u64,
-    // / Requests in which the real model was NOT the requested one.
+    /// Requests in which the real model was NOT the requested one.
     #[serde(default)]
     pub sustituciones: u64,
-    // / **Real** models that answered and how many times.
+    /// **Real** models that answered and how many times.
     #[serde(default)]
     pub modelos_reales: std::collections::BTreeMap<String, u64>,
 }
@@ -192,7 +192,7 @@ fn ruta_log() -> PathBuf {
     ))
 }
 
-// /Loads the rules from disk.
+/// Loads the rules from disk.
 pub fn restaurar(v: &mut Vec<Regla>) -> Result<(), String> {
     let txt = std::fs::read_to_string(ruta_reglas()).map_err(|e| e.to_string())?;
     let arr: Vec<Regla> = serde_json::from_str(&txt).map_err(|e| e.to_string())?;
@@ -200,13 +200,13 @@ pub fn restaurar(v: &mut Vec<Regla>) -> Result<(), String> {
     Ok(())
 }
 
-// / Saves the rules.
+/// Saves the rules.
 ///
 /// MEASURED (2026-11-23, quality audit): it wrote with `fs::write` (which
 /// TRUNCATES the destination) and **ignored the error** (`let _ =`) ⇒ a cut
 /// halfway left the rules file corrupted (and `restaurar` failed ⇒ the
-// / shim stopped intercepting) without anyone noticing.  Now the
-// / write is atomic and the error is reported on stderr.
+/// shim stopped intercepting) without anybody noticing.  Now the
+/// write is atomic and the error is reported on stderr.
 pub fn guardar() {
     let m = reglas_mapa().lock().unwrap_or_else(|p| p.into_inner());
     let txt = serde_json::to_string_pretty(&*m).unwrap_or_default();
@@ -218,7 +218,7 @@ pub fn guardar() {
     }
 }
 
-// / Current rules.
+/// Reglas actuales.
 pub fn reglas() -> Vec<Regla> {
     reglas_mapa()
         .lock()
@@ -238,7 +238,7 @@ pub fn poner_regla(r: Regla) -> Result<(), String> {
     Ok(())
 }
 
-// / Activates/deactivates a rule.
+/// Activa/desactiva una regla.
 pub fn activar_regla(id: &str, activa: bool) -> Result<bool, String> {
     let mut m = reglas_mapa().lock().unwrap_or_else(|p| p.into_inner());
     match m.iter_mut().find(|x| x.id == id) {
@@ -255,7 +255,7 @@ pub fn activar_regla(id: &str, activa: bool) -> Result<bool, String> {
     }
 }
 
-// / Delete a rule.
+/// Borra una regla.
 pub fn borrar_regla(id: &str) -> bool {
     let mut m = reglas_mapa().lock().unwrap_or_else(|p| p.into_inner());
     let antes = m.len();
@@ -268,7 +268,7 @@ pub fn borrar_regla(id: &str) -> bool {
     b
 }
 
-// / Are the bodies redacted? (by default yes).
+/// Are the bodies redacted? (by default yes).
 pub fn redacta() -> bool {
     std::env::var("AGYSHIM_REDACT")
         .ok()
@@ -276,26 +276,26 @@ pub fn redacta() -> bool {
         .unwrap_or(true)
 }
 
-// / Redacts what looks like a credential.
+/// Redacts what looks like a credential.
 ///
-// / MEASURED (2026-11-23): the implementation moved to the shared crate
+/// MEASURED (2026-11-23): the implementation moved to the shared crate
 /// `megadaemon-redact` (`crates/redact/`) because the **hooks payload** that
-// / is injected inside the app (Antigravity) needs EXACTLY the same
-// /redaction policy: if the payload leaked a token that this shim does
-// / cover, the NDJSON on the phone would end up on the bus.  Here it is only **delegated**:
-// / same behavior, same test cases (the ones of the shared crate).
+/// is injected inside the app (Antigravity) needs EXACTLY the same
+/// redaction policy: if the payload leaked a token that this shim does
+/// cover, the NDJSON on the phone would end up on the bus.  Here it is only **delegated**:
+/// same behavior, same test cases (the ones of the shared crate).
 ///
-// / The bug that motivated the crate (MEASURED 2026-11-23, red test
+/// The bug that motivated the crate (MEASURED 2026-11-23, red test
 /// `redacta_credenciales`): the credential DID LEAK into the log because the
-// / NAME of the key was redacted but its VALUE was not.
+/// NAME of the key was redacted but its VALUE was not.
 pub fn redactar(texto: &str) -> String {
     // UNION (2026-11-23): the SHARED crate (`crates/redact`, which is already the
     // single source for the shim, the hooks payload and the injector one) PLUS
-    // the second pass by SHAPE token that the MITM branch contributes.
+    // the second pass by token SHAPE that the MITM branch contributes.
     crate::redact_forma::redactar_por_forma(&megadaemon_redact::redactar(texto))
 }
 
-// / Extracts the requested model from the body (JSON or text).
+/// Extracts the requested model from the body (JSON or text).
 pub fn modelo_de(cuerpo: &str) -> Option<String> {
     if let Ok(v) = serde_json::from_str::<Value>(cuerpo) {
         for ruta in ["model", "modelId", "chat_model_name", "modelVersion"] {
@@ -323,7 +323,7 @@ pub fn modelo_de(cuerpo: &str) -> Option<String> {
     None
 }
 
-// / Is the condition met?
+/// Is the condition met?
 pub fn cumple(c: &Condicion, ruta: &str, modelo: Option<&str>, cuerpo: &str) -> bool {
     match c {
         Condicion::Siempre => true,
@@ -333,10 +333,10 @@ pub fn cumple(c: &Condicion, ruta: &str, modelo: Option<&str>, cuerpo: &str) -> 
     }
 }
 
-// / Applies an action to the response.
+/// Applies an action to the response.
 ///
 /// `cuerpo` = body of the request (for the conditions), `respuesta` =
-// / body of the real response.
+/// body of the real response.
 pub fn aplicar(accion: &Accion, ruta: &str, cuerpo: &str, respuesta: &str) -> (u16, String) {
     match accion {
         Accion::Pasar => (200, respuesta.to_string()),
@@ -389,7 +389,7 @@ pub fn set_json(v: &mut Value, ruta: &str, valor: Value) {
         .insert(partes[partes.len() - 1].to_string(), valor);
 }
 
-// / Records an entry (NDJSON) and updates the statistics.
+/// Records an entry (NDJSON) and updates the statistics.
 pub fn registrar(e: &Entrada) {
     {
         let mut s = estadisticas_mapa()
@@ -443,7 +443,7 @@ pub fn estadisticas() -> Estadisticas {
         .clone()
 }
 
-// / Last entries of the log (for the agent).
+/// Last entries of the log (for the agent).
 pub fn ultimas(n: usize) -> Vec<Value> {
     let Ok(txt) = std::fs::read_to_string(ruta_log()) else {
         return Vec::new();
@@ -456,7 +456,7 @@ pub fn ultimas(n: usize) -> Vec<Value> {
         .collect()
 }
 
-// / **Core of the shim**: you decide what to do with a request.
+/// **Core of the shim**: decides what to do with a request.
 ///
 /// Returns `(status, body, applied_rule)`.
 pub fn decidir(
@@ -483,7 +483,7 @@ pub fn decidir(
     (200, respuesta_real.to_string(), None)
 }
 
-// / Configured upstream (where it is forwarded to).
+/// Configured upstream (where it is forwarded to).
 pub fn upstream() -> String {
     std::env::var("AGYSHIM_UPSTREAM").unwrap_or_default()
 }
@@ -493,72 +493,72 @@ pub fn upstream() -> String {
 // =========================================================================
 //
 // UNTIL NOW the shim **intercepted and recorded**: it read the request,
-// wrote it to the NDJSON and returned... whatever came back.  It didn't
+// wrote it to the NDJSON and returned... whatever came back.  It did not
 // forward anything: it was a mirror, not a proxy.
 //
 // NOW the shim **is a real proxy**:
 //
 //   Antigravity (language server)
-// │ POST /v1internal:generateContent (Gemini dialect)
+//        │  POST /v1internal:generateContent   (Gemini dialect)
 //        ▼
 //   shim (agyshim::proxy)
-// │ records (NDJSON, redacted) · applies the rules
+//        │  records (NDJSON, redacted) · applies the rules
 //        ▼
 //   CANONICAL GATEWAY (llm_gateway)
-// │ you decide the provider · real fallback · vault credentials
+//        │  decides the provider · real fallback · vault credentials
 //        ▼
-// real provider (Gemini/Claude/OpenAI-compatible)
+//   real provider (Gemini / Claude / OpenAI-compatible)
 //
 // The shim NEVER sees the provider credential: the daemon's vault holds it
 // (0600) and `providers::execute_chat` uses it.  The NDJSON carries the
 // REQUESTED model and the REAL model, redacted.
 
-// / Canonical model of the gateway (the alias that means "full routing").
+/// Canonical model of the gateway (the alias that means "full routing").
 pub const MODELO_CANONICO: &str = "megadaemon";
 
 /// REAL Antigravity backend (MEASURED in `liblanguage_server.so`: the
 /// default `baseUrl` is `https://daily-cloudcode-pa.googleapis.com`).
 ///
-// / MEASURED (2026-11-24): besides the MODEL routes, the language server
+/// MEASURED (2026-11-24): besides the MODEL routes, the language server
 /// asks for **account/session** routes (`/v1internal/buildWithGooglePlugins`,
 /// `/v1internal/loadCodeAssist`, `/v1internal/userInfo`…).  Those are NOT
-// / model routes: they are the Google account of the user.  If the shim rejects them
-// / with 404, the app cannot even load its cascade ⇒ the MegaDaemon model
-// / never gets used.
+/// model routes: they are the Google account of the user.  If the shim rejects them
+/// with 404, the app cannot even load its cascade ⇒ the MegaDaemon model
+/// never gets used.
 ///
-// / For those it does **passthrough**: the request is forwarded to the real
+/// For those it does **passthrough**: the request is forwarded to the real
 /// backend AS IS (with the `Authorization` the app already sends) and the
-// / response is returned verbatim.  The MODEL is intercepted, not the account.
+/// response is returned verbatim.  The MODEL is intercepted, not the account.
 pub const BACKEND_REAL: &str = "https://daily-cloudcode-pa.googleapis.com";
 
-// / Is this route passed as is to the real backend?
+/// Is this route passed as is to the real backend?
 pub fn es_ruta_passthrough(ruta: &str) -> bool {
     let r = normalizar_ruta_proxy(ruta);
     r.starts_with("/v1internal") || r.starts_with("/v1beta")
 }
 
-// / Route prefixes that the shim serves as a **real proxy**.
+/// Route prefixes that the shim serves as a **real proxy**.
 ///
 /// MEASURED (2026-11-22, `liblanguage_server.so`): the language server uses
 /// `/v1internal:generateContent` and `/v1internal:streamGenerateContent`
 /// (Gemini dialect, Google `genai` SDK).  `/proxy` is the generic
-// /prefix for the clients that do not speak Gemini.
+/// prefix for the clients that do not speak Gemini.
 pub const PREFIJOS_PROXY: &[&str] = &["/v1internal", "/v1beta", "/proxy"];
 
-// / The canonical model of the gateway (the alias that means "full routing").
+/// The canonical model of the gateway (the alias that means "full routing").
 ///
-// / MEASURED (2026-12-04): the model, the backend and the timeouts of the
-// / shim were constants; now the configuration decides them.
+/// MEASURED (2026-12-04): the model, the backend and the timeouts of the
+/// shim were constants; now the configuration decides them.
 pub fn modelo_canonico() -> String {
     crate::effective_config::string_de("instrumentacion_agy.shim_modelo", MODELO_CANONICO)
 }
 
-// / The REAL backend of Antigravity.
+/// The REAL backend of Antigravity.
 pub fn backend_real() -> String {
     crate::effective_config::string_de("instrumentacion_agy.shim_backend", BACKEND_REAL)
 }
 
-// / The route prefixes that the shim serves as a real proxy.
+/// The route prefixes that the shim serves as a real proxy.
 pub fn prefijos_proxy() -> Vec<String> {
     let v = crate::effective_config::vector_de("instrumentacion_agy.shim_prefijos_proxy")
         .unwrap_or_default();
@@ -569,27 +569,27 @@ pub fn prefijos_proxy() -> Vec<String> {
     }
 }
 
-// / The characters of the body kept in the log of the shim.
+/// The characters of the body kept in the log of the shim.
 pub fn log_chars() -> usize {
     crate::effective_config::u64_de("instrumentacion_agy.shim_log_chars", 400) as usize
 }
 
-// / The timeout of the passthrough to the real backend (seconds).
+/// The timeout of the passthrough to the real backend (seconds).
 pub fn timeout_s() -> u64 {
     crate::effective_config::u64_de("instrumentacion_agy.shim_timeout_s", 90)
 }
 
-// / The timeout of the connect of the passthrough (seconds).
+/// The timeout of the connect of the passthrough (seconds).
 pub fn connect_s() -> u64 {
     crate::effective_config::u64_de("instrumentacion_agy.shim_connect_s", 10)
 }
 
-// / The timeout of the upstream of the shim (seconds).
+/// The timeout of the upstream of the shim (seconds).
 pub fn upstream_timeout_s() -> u64 {
     crate::effective_config::u64_de("instrumentacion_agy.shim_upstream_timeout_s", 300)
 }
 
-// / Does the shim serve this route as a real proxy?
+/// Does the shim serve this route as a real proxy?
 pub fn es_ruta_proxy(path: &str) -> bool {
     let p = path.trim();
     prefijos_proxy().iter().any(|pref| {
@@ -613,10 +613,10 @@ pub fn normalizar_ruta_proxy(path: &str) -> String {
     p.to_string()
 }
 
-// / Routes of the internal API that **do not exist in Google** and that the shim has
+/// Routes of the internal API that **do not exist in Google** and that the shim has
 /// to resolve by itself.
 ///
-// /MEASURED (2026-11-25, against the real Google backend, without credentials):
+/// MEASURED (2026-11-25, against the real Google backend, without credentials):
 /// ```text
 /// GET  /v1internal/                     -> 404 (Google HTML)
 /// GET  /v1internal                      -> 404
@@ -632,11 +632,11 @@ pub fn normalizar_ruta_proxy(path: &str) -> String {
 /// variants (see [`variantes_de_ruta`]).
 ///
 /// And a bare `/v1internal/` does not exist in any form ⇒ the passthrough to
-// / the backend ALWAYS gives 404. The shim is **transparent**: it returns that same
-// / 404 (what the app would see if it talked to Google directly).
+/// the backend ALWAYS gives 404.  The shim is **transparent**: it returns that same
+/// 404 (what the app would see if it talked to Google directly).
 ///
 /// MEASURED (2026-11-26, phone): the MODEL routes (`:fetchAvailableModels`
-// / and the generation ones) are served by MegaDaemon, but that is decided in
+/// and the generation ones) are served by MegaDaemon, but that is decided in
 /// [`dialecto_de`], not here.
 pub fn es_ruta_resoluble_local(ruta: &str) -> bool {
     let r = normalizar_ruta_proxy(ruta);
@@ -666,7 +666,7 @@ pub fn es_ruta_resoluble_local(ruta: &str) -> bool {
     false
 }
 
-// / The dialect a route speaks.
+/// The dialect a route speaks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Dialecto {
     /// Gemini (`genai`): `/v1internal:generateContent`, `/v1beta/models/x:…`.
@@ -703,8 +703,8 @@ pub fn dialecto_de(ruta: &str) -> Option<Dialecto> {
     // and the LS parses it with protojson ⇒ it blew up **exactly** on the key:
     //
     //   E1126 01:52:15 cache.go:135] Cache(availableModels): Singleflight
-    // refresh failed: proto: syntax error (line 1:11): unexpected token [
-    // E1126 01:52:15 errorreport.go:224] proto: syntax error (line 1:11):
+    //   refresh failed: proto: syntax error (line 1:11): unexpected token [
+    //   E1126 01:52:15 errorreport.go:224] proto: syntax error (line 1:11):
     //   unexpected token [
     //
     // ⇒ every 60 s the LS reported a session error and the app asked for the
@@ -733,16 +733,16 @@ pub fn dialecto_de(ruta: &str) -> Option<Dialecto> {
     None
 }
 
-// / Dialect **sensitive to the method**.
+/// Dialect **sensitive to the method**.
 ///
 /// MEASURED 2026-11-26 (phone): `:fetchAvailableModels` arrives via **POST** (the
-// / one the LS consumes for its model cache) and via **GET** (the one the UI
+/// one the LS consumes for its model cache) and via **GET** (the one the UI
 /// consumes).  The POST expects the **Google protojson** (`models` = MAP) and the
-// / GET tolerates the local Gemini-style list.
+/// GET tolerates the local Gemini-style list.
 ///
-// / With the local catalog in the POST, the LS failed **every 60 s** with
+/// With the local catalog in the POST, the LS failed **every 60 s** with
 /// `proto: syntax error (line 1:11): unexpected token [` and the app asked for the
-// / Google login in a loop.
+/// Google login in a loop.
 pub fn dialecto_de_segun_metodo(metodo: &str, ruta: &str) -> Option<Dialecto> {
     let m = metodo.trim().to_ascii_uppercase();
     let r = normalizar_ruta_proxy(ruta);
@@ -753,7 +753,7 @@ pub fn dialecto_de_segun_metodo(metodo: &str, ruta: &str) -> Option<Dialecto> {
     dialecto_de(ruta)
 }
 
-// / A request that enters the shim.
+/// A request that enters the shim.
 #[derive(Debug, Clone, Default)]
 pub struct Peticion {
     pub metodo: String,
@@ -762,47 +762,47 @@ pub struct Peticion {
     pub cuerpo: String,
     /// Query string (without the `?`).
     ///
-    // / MEASURED (2026-11-24): without this the passthrough lost the parameters
+    /// MEASURED (2026-11-24): without this the passthrough lost the parameters
     /// (`?alt=json&…`) and Google answered 404 ⇒ the LS could not get neither the
-    // / session status nor the catalog.
+    /// session status nor the catalog.
     pub query: String,
 }
 
-// / The response that the shim returns (already in the dialect of the client).
+/// The response that the shim returns (already in the dialect of the client).
 #[derive(Debug, Clone)]
 pub struct Respuesta {
     pub status: u16,
     pub content_type: String,
     pub cuerpo: String,
-    // / The model the client asked for.
+    /// The model the client asked for.
     pub requested_model: String,
-    // / The REAL model that answered (empty if it could not be known).
+    /// The REAL model that answered (empty if it could not be known).
     pub real_model: String,
-    // / Is the real model different from the requested one?
+    /// Is the real model different from the requested one?
     pub substituted: bool,
-    // / The rule that was applied (if any).
+    /// The rule that was applied (if any).
     pub regla: Option<String>,
-    // / The REAL route that was asked to the backend (after trying the variants).
+    /// The REAL route that was asked to the backend (after trying the variants).
     ///
     /// MEASURED (2026-11-25, CI): `Respuesta` does not derive serde, so here there
     /// cannot be a `#[serde(default)]` (error: "cannot find attribute
     /// `serde` in this scope").
     pub ruta_real: String,
-    // / How many variants were tried.
+    /// How many variants were tried.
     pub variantes: u32,
 }
 
-// / The forms in which a route of the internal Google API can be asked for.
+/// The forms in which a route of the internal Google API can be asked for.
 ///
 /// MEASURED (2026-11-25, phone): the LS asks for `/v1internal/` (slash, without
 /// method) and `/v1internal/buildWithGooglePlugins` (slash), and the Google backend
 /// (`daily-cloudcode-pa`) uses the TWO-COLON dialect
 /// (`/v1internal:method`).  With the conversion to two colons, `/v1internal/`
-// / stays as it is (there is no method to translate) and Google answers 404.
+/// stays as it is (there is no method to translate) and Google answers 404.
 ///
-// / Instead of guessing, the shim TRIES the variants in order and keeps the
-// / first one that does not return 404. So it does not matter whether the LS uses a slash,
-// / two colons or the bare route: there is always one that works.
+/// Instead of guessing, the shim TRIES the variants in order and keeps the
+/// first one that does not return 404.  So it does not matter whether the LS uses a slash,
+/// two colons or the bare route: there is always one that works.
 pub fn variantes_de_ruta(ruta: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut anadir = |s: String| {
@@ -831,18 +831,18 @@ pub fn variantes_de_ruta(ruta: &str) -> Vec<String> {
     out
 }
 
-// / Forwards the request to the real Antigravity backend and returns the
+/// Forwards the request to the real Antigravity backend and returns the
 /// response as is.
 ///
 /// The authentication comes from the APP (its own `Authorization` header): the
-// /daemon does not store nor see Google credentials, it only forwards them.
+/// daemon does not store nor see Google credentials, it only forwards them.
 pub fn passthrough(req: &Peticion) -> Result<Respuesta, String> {
     let ruta = normalizar_ruta_proxy(&req.ruta);
     // MEASURED (2026-11-25, phone): the real Google backend (cloudcode-pa)
     // does NOT understand the form with a SLASH (`/v1internal/loadCodeAssist`): its
     // internal dialect uses TWO COLONS (`/v1internal:loadCodeAssist`).  When
     // forwarding the route as is, Google answered 404 and Antigravity died
-    // with "There was an unexpected issue setting up your account."
+    // with "There was an unexpected issue setting up your account".
     //
     // `normalizar_ruta_gemini` already knows how to translate slash -> two colons (and it
     // does it conservatively: only if the rest does not already carry ':' nor '/').
@@ -911,7 +911,7 @@ pub fn passthrough(req: &Peticion) -> Result<Respuesta, String> {
         let resp = match resp {
             Ok(r) => r,
             Err(e) => {
-                // If there is no network, there are no variants to try.
+                // Si no hay red, no hay variantes que probar.
                 return Err(format!("passthrough a {}: {}", backend_real(), e));
             }
         };
@@ -971,7 +971,7 @@ pub fn passthrough(req: &Peticion) -> Result<Respuesta, String> {
     })
 }
 
-// / HTTP agent for the passthrough (TLS verified: it is really Google).
+/// HTTP agent for the passthrough (TLS verified: it is really Google).
 fn agente_passthrough() -> ureq::Agent {
     use std::time::Duration;
     let tls = ureq::tls::TlsConfig::builder()
@@ -986,20 +986,20 @@ fn agente_passthrough() -> ureq::Agent {
     ureq::Agent::new_with_config(cfg)
 }
 
-// / **Real proxy**: serves the route and forwards it to the real provider.
+/// **Real proxy**: serves the route and forwards it to the real provider.
 ///
 /// It forwards it **through the canonical gateway** (`llm_gateway`), which is
-// / the one that decides the provider, does the real *fallback* and uses the
-// / vault credentials (the shim never sees them).
+/// the one that decides the provider, does the real *fallback* and uses the
+/// vault credentials (the shim never sees them).
 ///
-// / It returns the response **in the dialect the client asked for** (Gemini
+/// It returns the response **in the dialect the client asked for** (Gemini
 /// ⇒ `candidates`, OpenAI ⇒ `choices`) with the `megadaemon` traceability block
 /// (`requested_model`, `real_model`, `substituted`).
 pub fn proxy(req: &Peticion) -> Result<Respuesta, String> {
     let ruta = normalizar_ruta_proxy(&req.ruta);
     // MEASURED (2026-11-25): the bare `/v1internal/` does NOT exist in the Google
     // backend (404 with any form) ⇒ the passthrough was a guaranteed
-    // 404. It is resolved HERE with the MegaDaemon catalog.
+    // 404.  It is resolved HERE with the MegaDaemon catalog.
     if es_ruta_resoluble_local(&ruta) {
         let v = crate::antigravity_endpoint::catalogo_gemini();
         let cuerpo = v.to_string();
@@ -1285,7 +1285,7 @@ pub fn proxy(req: &Peticion) -> Result<Respuesta, String> {
     })
 }
 
-// / Proxy state for the agent/MCP: what it knows and what it has seen.
+/// Proxy state for the agent/MCP: what it knows and what it has seen.
 pub fn estado_proxy() -> Value {
     let s = estadisticas();
     json!({
@@ -1304,10 +1304,10 @@ pub fn estado_proxy() -> Value {
     })
 }
 
-// / Processes an LS request **end to end**:
-// / it records, applies the rules and returns the response Antigravity will see.
+/// Processes an LS request **end to end**:
+/// it records, applies the rules and returns the response Antigravity will see.
 ///
-// / If there is no upstream configured, it returns the real response untouched.
+/// If there is no upstream configured, it returns the real response untouched.
 pub fn procesar(metodo: &str, ruta: &str, cuerpo: &str) -> (u16, String) {
     let t0 = std::time::Instant::now();
     let up = upstream();
@@ -1350,12 +1350,12 @@ pub fn procesar(metodo: &str, ruta: &str, cuerpo: &str) -> (u16, String) {
         query: None,
         // MEASURED (2026-11-23, quality audit): the ROUTE was saved in
         // clear while the body and the response went through the
-        // editor.  The route of an API call can carry the
+        // redactor.  The route of an API call can carry the
         // credential (the providers put it in the query: `?key=...`,
         // `?api_key=...`) ⇒ the shim NDJSON ended up with the secret.
-        // Now the route goes through the SAME editor as the rest.
+        // Now the route goes through the SAME redactor as the rest.
         //
-        // ⚠️ NOT VERIFIED: the current editor only knows the
+        // ⚠️ NOT VERIFIED: the current redactor only knows the
         // "name: value" (JSON) and "name value" shapes; it does NOT cover the
         // query-string shape (`?key=value`), which stays as it is.  It is left
         // noted in docs/AUDITORIA-CALIDAD-2026-11-23.md.
@@ -1383,13 +1383,13 @@ pub fn procesar(metodo: &str, ruta: &str, cuerpo: &str) -> (u16, String) {
     (status, final_cuerpo)
 }
 
-# [cfg(test)]
+#[cfg(test)]
 
-// / MEASURED 2026-11-25 (phone): the Google backend uses the TWO-COLON
+/// MEASURED 2026-11-25 (phone): the Google backend uses the TWO-COLON
 /// dialect (`/v1internal:loadCodeAssist`).  If the passthrough
-// / forwards the route with a SLASH, Google answers 404 and Antigravity dies
-// / with "unexpected issue setting up your account".
-# [test]
+/// forwards the route with a SLASH, Google answers 404 and Antigravity dies
+/// with "unexpected issue setting up your account".
+#[test]
 fn el_passthrough_traduce_la_ruta_al_dialecto_de_google() {
     // The shape that reaches the backend (what is seen in the real URL).
     assert_eq!(
@@ -1409,7 +1409,7 @@ fn el_passthrough_traduce_la_ruta_al_dialecto_de_google() {
         crate::llm_gateway::normalizar_ruta_gemini("/v1internal:loadCodeAssist"),
         "/v1internal:loadCodeAssist"
     );
-    // And a model path doesn't break either.
+    // Y una ruta de modelo tampoco se rompe.
     assert_eq!(
         crate::llm_gateway::normalizar_ruta_gemini("/v1internal/generateContent"),
         "/v1internal:generateContent"
@@ -1428,15 +1428,15 @@ mod tests {
         }
     }
 
-    // / MEASURED (2026-11-24 (phone): the language server asks for the Gemini routes
+    /// MEASURED (2026-11-24 (phone): the language server asks for the Gemini routes
     /// **with a slash** (`/v1internal/generateContent`) and the catalog as
     /// `/v1internal/listModels`.  The shim only recognized the two-colon
     /// shape => it returned 404 {"error":"the shim does not serve the path
     /// /v1internal/"} => the LS gave up => the core exited with **exit 135**.
     ///
-    // / This test is the gate of that regression: the shim must NOT return 404 again
-    // / on the routes the LS really asks for.
-    # [test]
+    /// This test is the gate of that regression: the shim must NOT return 404 again
+    /// on the routes the LS really asks for.
+    #[test]
     fn el_shim_no_puede_devolver_404_en_la_ruta_del_language_server() {
         for ruta in [
             "/v1internal/generateContent",
@@ -1463,7 +1463,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn el_modelo_se_extrae_del_cuerpo() {
         assert_eq!(
             modelo_de(r#"{"model":"models/gemini-2.5-pro"}"#).as_deref(),
@@ -1476,14 +1476,14 @@ mod tests {
         assert_eq!(modelo_de(r#"{"otra":"cosa"}"#), None);
     }
 
-    # [test]
+    #[test]
     fn redacta_credenciales() {
         let t = redactar(r#"{"api_key":"sk-cp-MUY-SECRETO"}"#);
         assert!(!t.contains("MUY-SECRETO"), "the key must not leak: {t}");
         assert!(t.contains("REDACTADO"));
     }
 
-    # [test]
+    #[test]
     fn la_condicion_se_evalua_bien() {
         assert!(cumple(
             &Condicion::RutaContiene {
@@ -1511,7 +1511,7 @@ mod tests {
         ));
     }
 
-    # [test]
+    #[test]
     fn inyectar_json_crea_el_ruta() {
         let mut v = json!({ "a": { "b": 1 } });
         set_json(&mut v, "a.c", json!(42));
@@ -1519,7 +1519,7 @@ mod tests {
         assert_eq!(v["a"]["b"], 1);
     }
 
-    # [test]
+    #[test]
     fn sustituir_texto_mantiene_el_json_valido() {
         let (st, c) = aplicar(
             &Accion::SustituirTexto {
@@ -1535,7 +1535,7 @@ mod tests {
         assert_eq!(v["model"], "gemini-3");
     }
 
-    # [test]
+    #[test]
     fn bloquear_devuelve_error_propio() {
         let (st, c) = aplicar(
             &Accion::Bloquear {
@@ -1550,7 +1550,7 @@ mod tests {
         assert!(c.contains("BLOCKED_BY_MEGADAEMON"));
     }
 
-    # [test]
+    #[test]
     fn una_regla_activa_cambia_la_respuesta() {
         // the real map is used: it is cleaned at the end
         let id = format!("test-{}", ahora());
@@ -1580,10 +1580,10 @@ mod tests {
     }
 
     // -----------------------------------------------------------------
-    // REAL PROXY (2026-11-23)
+    // PROXY REAL (2026-11-23)
     // -----------------------------------------------------------------
 
-    # [test]
+    #[test]
     fn el_shim_sirve_las_rutas_del_language_server() {
         // MEASURED (2026-11-22, `liblanguage_server.so`).
         assert!(es_ruta_proxy("/v1internal:generateContent"));
@@ -1600,7 +1600,7 @@ mod tests {
         assert!(!es_ruta_proxy("/proxyxyz"));
     }
 
-    # [test]
+    #[test]
     fn la_ruta_pelada_no_se_resuelve_en_local() {
         // MEASURED (2026-11-26, phone): the shim has to be TRANSPARENT.
         // Resolving `/v1internal/` locally with the catalog made the LS ask for it
@@ -1613,7 +1613,7 @@ mod tests {
         assert!(es_ruta_passthrough("/v1internal"));
     }
 
-    # [test]
+    #[test]
     fn las_rutas_de_cuenta_del_ls_se_pasan_a_google() {
         // MEASURED (2026-11-26, phone, raw capture of the LS requests):
         // these POSTs are the ones that bring the account and, above all, the NAME of
@@ -1640,12 +1640,12 @@ mod tests {
 
     /// MEASURED 2026-11-26 (phone, LS log): `Cache(availableModels)` failed
     /// with `proto: syntax error (line 1:11): unexpected token [` every 60 s
-    // / ⇒ the app asked for the login in a loop.
+    /// ⇒ the app asked for the login in a loop.
     ///
     /// The cause: the **POST** of `:fetchAvailableModels` returns a
     /// **protojson** (`FetchAvailableModelsResponse.models` is a **MAP**), and
-    // / the shim served it the MegaDaemon catalog, which is a **list**.
-    # [test]
+    /// the shim served it the MegaDaemon catalog, which is a **list**.
+    #[test]
     fn el_catalogo_de_cuenta_va_a_google_y_el_de_gemini_sigue_siendo_local() {
         let r = "/v1internal:fetchAvailableModels";
         assert!(es_ruta_proxy(r), "{r} must go through the shim");
@@ -1675,7 +1675,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn el_prefijo_proxy_se_normaliza() {
         assert_eq!(
             normalizar_ruta_proxy("/proxy/v1internal:generateContent"),
@@ -1687,7 +1687,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn el_dialecto_se_reconoce() {
         assert_eq!(
             dialecto_de("/v1internal:generateContent"),
@@ -1708,7 +1708,7 @@ mod tests {
         assert_eq!(dialecto_de("/otra/cosa"), None);
     }
 
-    # [test]
+    #[test]
     fn el_passthrough_conserva_la_query_string() {
         // MEASURED (2026-11-24): without the query, Google returned 404 and the LS could
         // get neither the session status nor the catalog.
@@ -1723,12 +1723,12 @@ mod tests {
         let ruta = normalizar_ruta_proxy(&p.ruta);
         assert_eq!(ruta, "/v1internal/operationStatus");
         assert!(!p.query.trim().is_empty());
-        // And with an empty query the "?" is not included (it would be a different URL).
+        // And with an empty query the "?" is not added (it would be a different URL).
         let q = "";
         assert!(q.trim().is_empty());
     }
 
-    # [test]
+    #[test]
     fn las_rutas_de_cuenta_se_pasan_al_backend_real() {
         // MEASURED (2026-11-24): the LS asks for `/v1internal/buildWithGooglePlugins`
         // (the agent cascade) and `/v1internal/` (loadCodeAssist): they are
@@ -1739,8 +1739,8 @@ mod tests {
 
     /// MEASURED (2026-11-25, phone): the LS asks for `/v1internal/` (slash, without
     /// method) and `/v1internal/buildWithGooglePlugins`, and Google uses the
-    // / TWO-COLON dialect.  With a single shape, the 404 was inevitable.
-    # [test]
+    /// TWO-COLON dialect.  With a single shape, the 404 was inevitable.
+    #[test]
     fn las_variantes_cubren_barra_dos_puntos_y_la_ruta_pelada() {
         let v = variantes_de_ruta("/v1internal/loadCodeAssist");
         assert!(
@@ -1754,7 +1754,7 @@ mod tests {
         // The first one is the canonical one (two colons).
         assert_eq!(v[0], "/v1internal:loadCodeAssist");
 
-        // The bare route: the LS asks for it as it is and Google does not have it.
+        // The bare route: the LS asks for it as is and Google does not have it.
         let v2 = variantes_de_ruta("/v1internal/");
         assert!(v2.contains(&"/v1internal".to_string()), "{v2:?}");
         assert!(v2.contains(&"/v1internal/".to_string()), "{v2:?}");
@@ -1764,7 +1764,7 @@ mod tests {
         assert_eq!(variantes_de_ruta("/otra/ruta").len(), 1);
     }
 
-    # [test]
+    #[test]
     fn las_rutas_de_cuenta_pasan_al_backend() {
         assert!(es_ruta_passthrough("/v1internal/loadCodeAssist"));
         // The MODEL ones are intercepted by the gateway (they never reach Google).
@@ -1773,7 +1773,7 @@ mod tests {
         assert!(dialecto_de("/v1internal:fetchAvailableModels").is_some());
     }
 
-    # [test]
+    #[test]
     fn la_redaccion_cubre_las_credenciales_por_forma() {
         // MEASURED (2026-11-23): the first pass only knew the NAMES
         // of the fields; a loose credential slipped into the NDJSON.
@@ -1785,7 +1785,7 @@ mod tests {
         assert!(t2.contains("sk-3"), "it must not redact normal text: {t2}");
     }
 
-    # [test]
+    #[test]
     fn la_redaccion_por_forma_vive_en_un_modulo_propio() {
         // The `redact_forma` module is the one that must end up in the shared
         // crate `megadaemon-redact` (single source of the policy).
@@ -1793,7 +1793,7 @@ mod tests {
         assert!(!t.contains("ABCDEFGHIJKLMNOP"));
     }
 
-    # [test]
+    #[test]
     fn la_traza_del_modelo_distingue_pedido_de_real() {
         // The canonical alias is ALWAYS a substitution (the alias is not a
         // model: it is the router).
@@ -1815,7 +1815,7 @@ mod tests {
         assert_eq!(v3["megadaemon"]["real_model"], "groq-free");
     }
 
-    # [test]
+    #[test]
     fn los_alias_del_gateway_se_reconocen() {
         assert!(crate::llm_gateway::es_alias_megadaemon("megadaemon"));
         assert!(crate::llm_gateway::es_alias_megadaemon("MEGADAEMON"));
@@ -1826,7 +1826,7 @@ mod tests {
         assert!(!crate::llm_gateway::es_alias_megadaemon(""));
     }
 
-    # [test]
+    #[test]
     fn un_fallo_del_gateway_deja_traza_en_el_ndjson() {
         // MEASURED (2026-11-26, phone): the gateway returned 502 and left
         // NO line in the NDJSON ⇒ the diagnosis was a black box
@@ -1856,7 +1856,7 @@ mod tests {
         assert!(hay, "the gateway failure must be recorded in the NDJSON");
     }
 
-    # [test]
+    #[test]
     fn la_ruta_de_stream_del_ls_es_dialecto_gemini() {
         // MEASURED (2026-11-26, phone, capture): the LS asks for
         // `/v1internal:streamGenerateContent?alt=sse`.
@@ -1871,7 +1871,7 @@ mod tests {
         assert!(es_ruta_proxy("/v1internal:streamGenerateContent"));
     }
 
-    # [test]
+    #[test]
     fn las_reglas_se_persisten() {
         let id = format!("test-persistencia-{}", ahora());
         let mut r = r_tmp(&id);

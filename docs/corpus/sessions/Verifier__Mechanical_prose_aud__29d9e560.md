@@ -1441,7 +1441,7 @@ Let me draft section by section.
 
 Section 1 output:
 ```
-# #1. Phrase Statistics
+## 1. Estadísticas de frases
 
 | Métrica | Valor |
 |---|---|
@@ -2275,7 +2275,7 @@ def cita(s, n=110):
     return s
 
 
-# ------------------------------------------------------ 3. filling and IA marks
+# ------------------------------------------------------ 3. relleno y marcas IA
 MULETILLAS = {
     "además": r"\bademás\b",
     "sin embargo": r"\bsin embargo\b",
@@ -2329,7 +2329,7 @@ RE_TRIO = re.compile(
     r"((?:[^\s,.]+\s+){0,1}[^\s,.]+)\b")
 
 # --------------------------------------------------------- 6. ortografia
-# Words that never go without an accent in Spanish. They can be marked without context.
+# Palabras que en espanol nunca van sin tilde. Se pueden marcar sin contexto.
 ACCENT_INCOND = {}
 for _a, _b in """
 asi así | aqui aquí | ahi ahí | alli allí | alla allá | alla allá | segun según |
@@ -2382,7 +2382,7 @@ declaracion declaración | convocatoria convocatoria | prolongacion prolongació
     if _a and _b:
         ACCENT_INCOND[_a] = _b
 
-# Valid words with and without accent. They are only marked with context.
+# Palabras validas con y sin tilde. Solo se marcan con contexto.
 ACCENT_AMBIG = {
     "critico": "crítico", "critica": "crítica", "criticos": "críticos",
     "criticas": "críticas", "publico": "público", "politica": "política",
@@ -2391,7 +2391,7 @@ ACCENT_AMBIG = {
     "hacia": "hacía", "mias": "mías",
 }
 
-# Spurious accents (the RAE does not want them).
+# Acentos espurios (la RAE no los quiere).
 ACCENT_ESPURIO = {"sólo": "solo", "éste": "este", "ésta": "esta",
                    "éstos": "estos", "éstas": "estas", "dió": "dio"}
 
@@ -2411,7 +2411,7 @@ RE_MAYUS_MAL = re.compile(r"\b[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+\b")
 RE_DUP = re.compile(r"\b(\w+)\s+\1\b", re.IGNORECASE)
 RE_ESPACIO_MAL = re.compile(r"\s+[,.;:!?]|[,.;:!?]\s{2,}")
 
-# Verbs: markers and endings.
+# Verbos: marcadores y terminaciones.
 RE_VERBO = re.compile(
     r"\b(?:ser|son|soy|fui|fue|fos|eras|era|eran|hay|he|ha|han|había|habia|"
     r"haya|hayan|está|están|estaba|estaban|hace|hacían|hacer|puede|pueden|"
@@ -2425,7 +2425,7 @@ RE_FIN_VERBO = re.compile(
     r"\b\w{3,}(?:ando|iendo|ado|ida|idos|idas|aba|ían|aron|ieron|aba|ía|ó|ió)\b",
     re.IGNORECASE)
 
-# QWERTY keyboard to detect stepped letter
+# teclado QWERTY para detectar letra pisada
 TECLADO = ["qwertyuiop", "asdfghjklñ", "zxcvbnm,.", "1234567890"]
 
 
@@ -2441,7 +2441,7 @@ def vecinos_teclado():
 
 VECINOS = vecinos_teclado()
 
-# ------------------------------------------------------------ 7. dates
+# ------------------------------------------------------------ 7. fechas
 RE_FECHA_LARGA = re.compile(
     r"\b(\d{1,2})\s+de\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|"
     r"septiembre|setiembre|octubre|noviembre|diciembre)\s+de(?:l)?\s+(\d{4})\b", re.I)
@@ -2506,7 +2506,7 @@ RE_SUSPENSE = re.compile(
     r"(nunca sabr[eé]|sin saber|cuando llegu|hasta que|lo que vendr|habr[ií]a de|"
     r"y entonces|\.\.\.|nadie sabr[ií]a|a[uú]n no sabr[ií]a|por qu[eé]\s*$)", re.I)
 
-# ================================================================== Engine
+# ================================================================== motor
 def analizar(txt):
     d = {}
     parrafos, n_bloq, n_lin = split_parrafos(txt)
@@ -2517,7 +2517,7 @@ def analizar(txt):
     d["parrafos"] = parrafos
     d["palabras_total"] = len(palabras(txt))
 
-    # 1. phrases
+    # 1. frases
     frases = []
     for i, p in enumerate(parrafos, 1):
         for j, f in enumerate(split_frases(p), 1):
@@ -2548,7 +2548,7 @@ def analizar(txt):
     d["largo"] = [(i, w) for i, w in enumerate(pp, 1) if w > 120]
     d["corto"] = [(i, w) for i, w in enumerate(pp, 1) if w < 25]
 
-    # 3. filling
+    # 3. relleno
     def buscar_lista(dic):
         res = []
         for etiqueta, rx in dic.items():
@@ -2586,7 +2586,7 @@ def analizar(txt):
                 tr.append((i, cita(txt)))
     d["trios"] = tr
 
-    # repetition of idea (almost duplicates due to keyword overlap)
+    # repeticion de idea (casi duplicados por solapamiento de palabras clave)
     reps = []
     for a in range(len(frases)):
         ca = clave(frases[a]["t"])
@@ -2619,7 +2619,7 @@ def analizar(txt):
     d["pp_pys"] = sorted(((i, p.count(";")) for i, p in enumerate(parrafos, 1)),
                          key=lambda x: -x[1])[:8]
 
-    # 5. vocabulary
+    # 5. vocabulario
     vocab = ["dolor", "destrozo", "arrastrar", "triturar", "suplica", "nadie",
              "siempre", "jamás", "nunca", "mucho", "muy", "terrible", "horrible",
              "auténtico", "enorme", "brutal"]
@@ -2667,7 +2667,7 @@ def analizar(txt):
             if lw in ACCENT_INCOND:
                 errores.append((i, "tilde perdida", w, ACCENT_INCOND[lw],
  "falta la tilde en \"%s\"" % w))
-        # 6.2 ambiguous accent marks with context
+        # 6.2 tildes ambiguas con contexto
         for m in RE_MAS.finditer(p):
             errores.append((i, "tilde perdida", m.group(0), m.group(0).replace("mas", "más", 1),
                             "contexto de cantidad: \"%s\"" % m.group(0)))
@@ -2721,16 +2721,16 @@ def analizar(txt):
         if p and p[0].islower():
             errores.append((i, "minuscula inicial", p.split()[0], p.split()[0].capitalize(),
                             "el párrafo empieza en minúscula"))
-        # 6.5 repeated words
+        # 6.5 palabras repetidas
         for m in RE_DUP.finditer(p):
             a = m.group(1)
             if a.lower() not in ("que", "de", "la", "el", "no", "y", "a", "en"):
                 errores.append((i, "palabra repetida", m.group(0), a, "duplicación"))
-        # 6.6 spaces and commas
+        # 6.6 espacios y comas
         for m in RE_ESPACIO_MAL.finditer(p):
             errores.append((i, "espaciado", cita(m.group(0), 30), "corregir espaciado",
                             "espacio antes o depues de signo"))
-        # 6.7 corrupted characters
+        # 6.7 caracteres corruptos
         for ch in p:
             if ord(ch) > 127 and sin_tildes(ch) not in "aeiounyAEIOUNY¡¿“”‘’…–—°" \
                     and ch not in "áéíóúüñÁÉÍÓÚÜÑ":
@@ -2739,7 +2739,7 @@ def analizar(txt):
             if unicodedata.category(ch) in ("Cf", "Co", "Cs"):
                 errores.append((i, "caracter invisible", repr(ch), "eliminar",
  "carácter de control o formato"))
-    # 6.8 stepped/substituted letters (letter's own dictionary)
+    # 6.8 letras pisadas / sustituidas (diccionario propio de la carta)
     for i, p in enumerate(parrafos, 1):
         for w in RE_PAL.findall(p):
             lw = w.lower()
@@ -2764,7 +2764,7 @@ def analizar(txt):
                         else "letra sustituida")
             errores.append((i, tipo, w, c,
                             "aparece una sola vez y se parece a \"%s\"" % c))
-    # 6.9 words stuck
+    # 6.9 palabras pegadas
     for i, p in enumerate(parrafos, 1):
         for w in RE_PAL.findall(p):
             lw = w.lower()
@@ -2776,7 +2776,7 @@ def analizar(txt):
                     errores.append((i, "palabra pegada", w, a + " " + b,
                                     "dos palabras del texto escritas juntas"))
                     break
-    # 6.10 phrases without verb
+    # 6.10 frases sin verbo
     sin_verbo = []
     for f in frases:
         t = f["t"]
@@ -2785,7 +2785,7 @@ def analizar(txt):
     d["sin_verbo"] = sin_verbo
     d["errores"] = errores
 
-    # 7. facts
+    # 7. hechos
     fechas = []
     for i, p in enumerate(parrafos, 1):
         for m in RE_FECHA_LARGA.finditer(p):
@@ -2923,7 +2923,7 @@ def analizar(txt):
     return d
 
 
-# ================================================================== report
+# ================================================================ informe
 def tabla(cab, filas):
     out = ["| " + " | ".join(cab) + " |",
            "|" + "|".join(["---"] * len(cab)) + "|"]
@@ -3376,9 +3376,9 @@ if __name__ == "__main__":
 **Nota de integridad sobre el script:** el bloque `ACCENT_INCOND` que he pegado arriba contiene dos líneas corruptas por un error de transcripción mío (`"psicologos knuckles"` y `"| prolongacion prolongación` sin cerrar). Tal como está, el script **no arranca**. Debo señalarlo en vez de colgarlo: corrígelo así antes de ejecutarlo.
 
 ```python
-# in ACCENT_INCOND, replace:
+# en ACCENT_INCOND, sustituir:
 "psicologos knuckles"   ->   "psicologos IBS"
-# and close the last entry:
+# y cerrar la ultima entrada:
 "declaracion declaración | convocatoria convocatoria | prolongacion prolongación"
 ```
 

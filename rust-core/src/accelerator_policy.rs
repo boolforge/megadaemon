@@ -1,36 +1,36 @@
-// ! MegaDaemon v13.2 — REAL accelerator policy.
+//! MegaDaemon v13.2 — Política REAL de aceleradores.
 //!
 //! Sustituye al string de la v13.0 ("Prefill Batch (N>=32): Exynos NPU
-// ! (EDEN/NNAPI) + Mali-G78 Vulkan | Decode (N=1): KleidiAI SDOT..."), which
-// ! described a policy that NO module executed.
+//! (EDEN/NNAPI) + Mali-G78 Vulkan | Decode (N=1): KleidiAI SDOT..."), que
+//! describía una política que NINGÚN módulo ejecutaba.
 //!
-// ! # What really accelerated, and with what evidence
+//! # Qué se aceleró de verdad, y con qué evidencia
 //!
-// ! | Load | Device | Evidence |
+//! | Carga | Dispositivo | Evidencia |
 //! |---|---|---|
-// ! | LLM decode (Qwen2.5-0.5B Q4_K_M) | **CPU** (Cortex-X1 + A78, dotprod) | Galaxy S21 (Exynos 2100 / Mali-G78 MP14): CPU 46-47 tok/s vs GPU Vulkan 22.8-23.1 tok/s → GPU is **2x slower** (ameva-runtime, physical measurement 2026-10-04) |
-// ! | LLM prefill | **CPU** (same 4 big cores) | same study: CPU 115-119 tok/s vs GPU 227 tok/s (GPU wins prefill, but.decode loses twice as much) |
+//! | LLM decode (Qwen2.5-0.5B Q4_K_M) | **CPU** (Cortex-X1 + A78, dotprod) | Galaxy S21 (Exynos 2100 / Mali-G78 MP14): CPU 46-47 tok/s vs GPU Vulkan 22,8-23,1 tok/s → la GPU es **2x más lenta** (ameva-runtime, medición física 2026-10-04) |
+//! | LLM prefill | **CPU** (mismos 4 núcleos grandes) | mismo estudio: CPU 115-119 tok/s vs GPU 227 tok/s (GPU gana prefill, pero.decode pierde el doble) |
 //! | Visión (bordes/estructura UI) | **NPU** (NNAPI INT8) | implementado en `npu_nnapi`; el NPU del Exynos 2100 es INT8-only (ETH Zürich AIM'21) |
-// ! | Heavy Vision (YOLO/OCR/CLIP) | NPU possible, **NOT implemented** | the quantized model and the NMS are missing |
+//! | Visión pesada (YOLO/OCR/CLIP) | NPU posible, **NO implementado** | falta el modelo cuantizado y el NMS |
 //!
-// ! # Hard rules
+//! # Reglas duras
 //!
-// ! * The **NPU does not execute the LLM**: NNAPI does not have service operations or
-// !   supports dynamic shapes; llama.cpp has no Exynos backend.  He
+//! * El **NPU no ejecuta el LLM**: NNAPI no tiene operaciones de atención ni
+//!   admite formas dinámicas; llama.cpp no tiene backend Exynos.  El
 //!   precedente más cercano (RK3588, NPU con `MUL_MAT` nativo) midió decode
-// !   **slower** on NPU than on CPU due to tensor ping-pong.
-// ! * **Vulkan/Mali NOT for LLM**: measured 2x slower in decode on the
-// !   own Galaxy S21, and 8-22x slower on other Mali (llama.cpp#22682,
-// !   rk-llama.cpp benchmarks).
+//!   **más lento** en NPU que en CPU por el ping-pong de tensores.
+//! * **Vulkan/Mali NO para el LLM**: medido 2x más lento en decode en el
+//!   propio Galaxy S21, y 8-22x más lento en otros Mali (llama.cpp#22682,
+//!   rk-llama.cpp benchmarks).
 //! * El LLM va a la CPU con **dotprod + i8mm** (`armv8.2-a+dotprod+i8mm`) y
 //!   **KleidiAI** (`GGML_CPU_KLEIDIAI=ON`, kernels ARM para SDOT/INT8), y
-// !   fixed to the large cores (4-7 = 1x X1 + 3x A78).
-// ! * The vision remains in the NPU (INT8) so as not to compete with the LLM for the
-// !   large nuclei.
+//!   fijo a los núcleos grandes (4-7 = 1x X1 + 3x A78).
+//! * La visión se queda en el NPU (INT8) para no competir con el LLM por los
+//!   núcleos grandes.
 
 use serde::{Deserialize, Serialize};
 
-// / An acceleration rule with its verdict and its reason.
+/// Una regla de aceleración con su veredicto y su motivo.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AccelRule {
     /// "llm-decode", "llm-prefill", "vision", ...
@@ -39,31 +39,31 @@ pub struct AccelRule {
     pub device: String,
     /// `true` si el repo implementa realmente este camino.
     pub implemented: bool,
-    // / Reason (with measurement or technical reason).
+    /// Motivo (con la medición o la razón técnica).
     pub reason: String,
-    // / Measured figure that supports the decision (if it exists).
+    /// Cifra medida que sustenta la decisión (si existe).
     pub measured: String,
 }
 
-// / Complete accelerator policy.
+/// Política completa de aceleradores.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AcceleratorPolicy {
     pub soc: String,
     pub rules: Vec<AccelRule>,
-    // / Llama.cpp compilation flags recommended on this SoC.
+    /// Flags de compilación de llama.cpp recomendados en este SoC.
     pub llama_build_flags: Vec<String>,
-    // / Llama-server execution flags.
+    /// Flags de ejecución de llama-server.
     pub llama_server_flags: Vec<String>,
-    // / Nuclei where the LLM lives (big cluster).
+    /// Núcleos donde vive el LLM (big cluster).
     pub llm_cores: Vec<u32>,
     pub llm_threads: u32,
-    // / Nuclei where the vision lives (little cluster: does not compete with the LLM).
+    /// Núcleos donde vive la visión (little cluster: no compite con el LLM).
     pub vision_cores: Vec<u32>,
-    // / Version of the evidence document.
+    /// Versión del documento de evidencia.
     pub evidence_version: String,
 }
 
-// / Returns the accelerator policy with justified verdicts.
+/// Devuelve la política de aceleradores con los veredictos justificados.
 pub fn policy() -> AcceleratorPolicy {
     AcceleratorPolicy {
         soc: "Samsung Exynos 2100 (S5E9840) — 1x Cortex-X1 + 3x Cortex-A78 + 4x Cortex-A55 + NPU INT8 (26 TOPS)".into(),
@@ -131,18 +131,18 @@ pub fn policy() -> AcceleratorPolicy {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// CPU/GPU routing decision for LLM, based on Galaxy S21 MEASUREMENTS
+// Decisión de ruta CPU/GPU para el LLM, basada en MEDICIONES del Galaxy S21
 // ─────────────────────────────────────────────────────────────────────────────
 
-// / Performances measured on the Galaxy S21 (Exynos 2100 / Mali-G78 MP14) with
-// /Qwen2.5-0.5B-Instruct Q4_K_M, 4 threads (ameva-runtime, 2026-10-04).
-// / Tokens per second.
+/// Rendimientos medidos en el Galaxy S21 (Exynos 2100 / Mali-G78 MP14) con
+/// Qwen2.5-0.5B-Instruct Q4_K_M, 4 hilos (ameva-runtime, 2026-10-04).
+/// Tokens por segundo.
 pub const S21_CPU_PREFILL_TPS: f64 = 117.0;
 pub const S21_CPU_DECODE_TPS: f64 = 46.5;
 pub const S21_GPU_PREFILL_TPS: f64 = 227.0;
 pub const S21_GPU_DECODE_TPS: f64 = 23.1;
 
-// / Route verdict for local LLM.
+/// Veredicto de ruta para el LLM local.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RouteDecision {
     /// "cpu" | "gpu"
@@ -153,33 +153,33 @@ pub struct RouteDecision {
     pub est_gpu_ms: f64,
     /// `true` si conviene GPU (y se puede: `--n-gpu-layers`).
     pub gpu_preferred: bool,
-    // / Minimum prompt (for the given output) from which the GPU wins.
+    /// Prompt mínimo (para la salida dada) a partir del cual la GPU gana.
     pub gpu_threshold_prompt_tokens: u32,
-    // / Threshold as prompt/output ratio (5.26x with S21 figures).
+    /// Umbral como ratio prompt/salida (5,26x con las cifras del S21).
     pub gpu_threshold_ratio: f64,
     pub reason: String,
 }
 
-// / Decide CPU vs GPU for the local LLM with the measured figures.
+/// Decide CPU vs GPU para el LLM local con las cifras medidas.
 ///
 /// El modelo de coste es `t = prompt/prefill_tps + output/decode_tps`.
-// / With the S21 figures, the GPU wins when the prompt is more than
+/// Con las cifras del S21, la GPU gana cuando el prompt es más de
 /// `5.26x` la salida (prefill 2x más rápido, decode 2x más lento).
-// / In the SEERE episodes (prompt ~200 tok, exit ~40 tok) **wins the
-// /CPU**, which is why the default path is CPU.
+/// En los episodios del SEERE (prompt ~200 tok, salida ~40 tok) **gana la
+/// CPU**, que es por lo que la ruta por defecto es CPU.
 pub fn llm_route_decision(prompt_tokens: u32, output_tokens: u32) -> RouteDecision {
     let p = prompt_tokens as f64;
     let o = output_tokens as f64;
     let est_cpu = (p / S21_CPU_PREFILL_TPS + o / S21_CPU_DECODE_TPS) * 1000.0;
     let est_gpu = (p / S21_GPU_PREFILL_TPS + o / S21_GPU_DECODE_TPS) * 1000.0;
 
-    // Analytical threshold: GPU wins when
+    // Umbral analítico: la GPU gana cuando
     //   p*(1/pp_gpu - 1/pp_cpu) > o*(1/dec_cpu - 1/dec_gpu)
     // es decir, cuando el prompt es más de `ratio` veces la salida.
     let a = (1.0 / S21_GPU_PREFILL_TPS - 1.0 / S21_CPU_PREFILL_TPS).abs();
     let b = (1.0 / S21_CPU_DECODE_TPS - 1.0 / S21_GPU_DECODE_TPS).abs();
     let ratio = if a > 0.0 { b / a } else { f64::MAX };
-    // Minimum prompt for the given output (rounded up).
+    // Prompt mínimo para la salida dada (redondeado al alza).
     let threshold = (ratio * output_tokens as f64).ceil().max(1.0) as u32;
 
     let gpu_preferred = (prompt_tokens as f64) > ratio * output_tokens as f64;
@@ -204,11 +204,11 @@ pub fn llm_route_decision(prompt_tokens: u32, output_tokens: u32) -> RouteDecisi
     }
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod unit {
     use super::*;
 
-    # [test]
+    #[test]
     fn ninguna_regla_promete_npu_para_llm() {
         let p = policy();
         let llm_npu = p
@@ -220,11 +220,11 @@ mod unit {
         assert!(!llm_npu.implemented);
     }
 
-    # [test]
+    #[test]
     fn la_ruta_por_defecto_es_cpu_para_episodios_cortos() {
-        // Typical SEERE episode (207 prompt tok, 40 output): CPU wins,
-        // but by LITTLE (≈2.63 s vs ≈2.64 s: technical tie).  The defect
-        // It's always the CPU because the decoding in Mali is twice as slow.
+        // Episodio SEERE típico (207 tok de prompt, 40 de salida): gana la CPU,
+        // pero por POCO (≈2,63 s vs ≈2,64 s: empate técnico).  El defecto
+        // siempre es la CPU porque el decode en Mali es el doble de lento.
         let d = llm_route_decision(207, 40);
         assert_eq!(d.device, "cpu");
         assert!(!d.gpu_preferred);
@@ -235,33 +235,33 @@ mod unit {
         );
     }
 
-    # [test]
+    #[test]
     fn la_gpu_gana_con_contexto_largo() {
-        // Long context and short output: GPU (prefill) wins.
+        // Contexto largo y salida corta: la GPU (prefill) gana.
         let d = llm_route_decision(2000, 40);
         assert!(d.gpu_preferred);
         assert_eq!(d.device, "gpu");
         assert!(d.est_gpu_ms < d.est_cpu_ms);
     }
 
-    # [test]
+    #[test]
     fn el_umbral_es_coherente_con_las_medidas() {
         // prompt == salida -> claramente CPU (el decode es 2x mas lento en GPU).
         let d = llm_route_decision(100, 100);
         assert!(!d.gpu_preferred);
-        // The threshold is a prompt/output RATIO (5.26x), not an absolute number.
+        // El umbral es un RATIO prompt/salida (5,26x), no un número absoluto.
         assert!(
             (d.gpu_threshold_ratio - 5.26).abs() < 0.2,
             "ratio={}",
             d.gpu_threshold_ratio
         );
         assert_eq!(d.gpu_threshold_prompt_tokens, 526);
-        // With the long output, the GPU does win.
+        // Con la salida larga, la GPU sí gana.
         let g = llm_route_decision(2000, 100);
         assert!(g.gpu_preferred);
     }
 
-    # [test]
+    #[test]
     fn vision_si_declara_npu_implementado() {
         let p = policy();
         let v = p
@@ -282,16 +282,16 @@ mod unit {
 //
 // * CPU - the only one that works: llama.cpp with KleidiAI and dotprod.
 // * GPU - llama.cpp DOES load its Vulkan and OpenCL backends, but the Vulkan
-// one prints "No devices found" and the OpenCL one "platform IDs not
-// available": this device has NO ICD registered (/etc/vulkan/icd.d and
-// /etc/OpenCL/vendors do not exist), so NOT ONE layer can be offloaded.
-// The flag "-ngl N" is a no-op here; the GPU is reachable only through GLES.
+//   one prints "No devices found" and the OpenCL one "platform IDs not
+//   available": this device has NO ICD registered (/etc/vulkan/icd.d and
+//   /etc/OpenCL/vendors do not exist), so NOT ONE layer can be offloaded.
+//   The flag "-ngl N" is a no-op here; the GPU is reachable only through GLES.
 // * NPU - alive (the Eden HAL service runs, /dev/vertex10 is there, NCP
-// version 24) but UNREACHABLE for the LLM: the NNAPI NDK library
-// (/system/lib64/libneuralnetworks.so) is NOT on this device, llama.cpp
-// has no Exynos backend, and the Eden operator board gives the NPU bit
-// only to SOFTMAX, TRANSPOSE and LAYER_NORM_LSTM - NOT to
-// FULLY_CONNECTED (the matrix of the weights), ADD or MUL.
+//   version 24) but UNREACHABLE for the LLM: the NNAPI NDK library
+//   (/system/lib64/libneuralnetworks.so) is NOT on this device, llama.cpp
+//   has no Exynos backend, and the Eden operator board gives the NPU bit
+//   only to SOFTMAX, TRANSPOSE and LAYER_NORM_LSTM - NOT to
+//   FULLY_CONNECTED (the matmul of the weights), ADD or MUL.
 //
 // So the hybrid that is REAL today is the CPU (the LLM) plus the NPU (the
 // vision, so it does not compete for the big cores).  The GPU joins the day
@@ -299,27 +299,27 @@ mod unit {
 
 use std::path::Path;
 
-// / The accelerators that the engine found at runtime, and what they can do.
+/// The accelerators that the engine found at runtime, and what they can do.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Aceleradores {
-    // / The CPU: always there, it is the engine.
+    /// The CPU: always there, it is the engine.
     pub cpu: bool,
-    // / A GPU backend that llama.cpp can REALLY use.
+    /// A GPU backend that llama.cpp can REALLY use.
     pub gpu: bool,
     /// Which GPU backend: "vulkan", "opencl" or "" (none).
     pub gpu_backend: String,
-    // / The NPU is reachable (NNAPI with the library, or the Eden runtime).
+    /// The NPU is reachable (NNAPI with the library, or the Eden runtime).
     pub npu: bool,
-    // / The NPU can run the LLM. Today: never (measured).
+    /// The NPU can run the LLM. Today: never (measured).
     pub npu_para_llm: bool,
 }
 
-// / The path of the NNAPI NDK library (the public Android API).
+/// The path of the NNAPI NDK library (the public Android API).
 pub const NNAPI_LIB: &str = "system/lib64/libneuralnetworks.so";
-// / The path of the Eden NPU user driver (the vendor route to /dev/vertex10).
+/// The path of the Eden NPU user driver (the vendor route to /dev/vertex10).
 pub const EDEN_NPU_LIB: &str = "vendor/lib64/libeden_ud_npu.so";
 
-// / Is there an ICD (a driver manifest) in this folder?
+/// Is there an ICD (a driver manifest) in this folder?
 fn hay_icd(p: &Path) -> bool {
     let Ok(entradas) = std::fs::read_dir(p) else {
         return false;
@@ -327,8 +327,8 @@ fn hay_icd(p: &Path) -> bool {
     entradas.flatten().any(|e| e.path().is_file())
 }
 
-// / The accelerators of this device, as measured (the paths are relative to
-// / "base", so the reader can be tested with a FAKE tree).
+/// The accelerators of this device, as measured (the paths are relative to
+/// "base", so the reader can be tested with a FAKE tree).
 pub fn detectar_en(base: &Path) -> Aceleradores {
     let vulkan =
         hay_icd(&base.join("etc/vulkan/icd.d")) || hay_icd(&base.join("vendor/etc/vulkan/icd.d"));
@@ -359,83 +359,83 @@ pub fn detectar_en(base: &Path) -> Aceleradores {
     }
 }
 
-// / The accelerators of this device (the real one).
+/// The accelerators of this device (the real one).
 pub fn detectar() -> Aceleradores {
     detectar_en(Path::new("/"))
 }
 
-// / The state that decides the plan of the engine.
+/// The state that decides the plan of the engine.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct EstadoPlan {
-    // / What the device has.
+    /// What the device has.
     pub aceleradores: Aceleradores,
-    // / The layers of the model (0 = unknown).
+    /// The layers of the model (0 = unknown).
     pub capas_totales: u32,
-    // / The size of the model in bytes (0 = unknown).
+    /// The size of the model in bytes (0 = unknown).
     pub modelo_bytes: u64,
-    // / The tokens of the prompt of the episode.
+    /// The tokens of the prompt of the episode.
     pub prompt_tokens: u32,
-    // / The tokens of the answer.
+    /// The tokens of the answer.
     pub output_tokens: u32,
-    // / The hottest zone of the system, in Celsius.
+    /// The hottest zone of the system, in Celsius.
     pub temp_cpu_c: Option<f32>,
-    // / The temperature of the battery, in Celsius.
+    /// The temperature of the battery, in Celsius.
     pub temp_bat_c: Option<f32>,
-    // / The battery, in percent.
+    /// The battery, in percent.
     pub bateria_pct: Option<u8>,
-    // / Whether the phone is charging.
+    /// Whether the phone is charging.
     pub cargando: bool,
-    // / The free RAM, in MB.
+    /// The free RAM, in MB.
     pub ram_libre_mb: Option<u32>,
 }
 
-// / The plan of the engine: which backend, how many layers, how many threads.
+/// The plan of the engine: which backend, how many layers, how many threads.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Plan {
     /// "cpu", "vulkan" or "opencl".
     pub backend: String,
-    // / The layers that go to the GPU (the flag "-ngl").
+    /// The layers that go to the GPU (the flag "-ngl").
     pub capas_gpu: u32,
-    // /The threads (the flag "-t").
+    /// The threads (the flag "-t").
     pub hilos: u32,
-    // / The context (the flag "-c").
+    /// The context (the flag "-c").
     pub contexto: u32,
-    // / The type of the K cache (the flag "--cache-type-k").
+    /// The type of the K cache (the flag "--cache-type-k").
     pub cache_k: String,
-    // / The type of the V cache (the flag "--cache-type-v").
+    /// The type of the V cache (the flag "--cache-type-v").
     pub cache_v: String,
-    // / the flash attention is asked for (the flag "--whetherflash-attn").
+    /// Whether the flash attention is asked for (the flag "--flash-attn").
     pub flash_attn: bool,
-    // / The reason, in one line (the user reads it).
+    /// The reason, in one line (the user reads it).
     pub motivo: String,
 }
 
-// / The temperature of the system at which the GPU is NOT used.
+/// The temperature of the system at which the GPU is NOT used.
 ///
-// / MEASURED (2026-12-05, the phone): the big cluster was at 66 C with the
-// / engine busy and the G3D zone at 62 C. A GPU that is already hot costs
-// / more heat than it saves.
+/// MEASURED (2026-12-05, the phone): the big cluster was at 66 C with the
+/// engine busy and the G3D zone at 62 C.  A GPU that is already hot costs
+/// more heat than it saves.
 pub const TEMP_GPU_MAX_C: f32 = 55.0;
-// / The free RAM that the engine keeps for the KV cache, the compute buffers
-// / and the OS (in MB).
+/// The free RAM that the engine keeps for the KV cache, the compute buffers
+/// and the OS (in MB).
 pub const RAM_RESERVA_MB: u32 = 512;
-// / The layers below which the GPU is not worth it: the transfer of the
-// / tensors between the two accelerators costs more than it saves.
+/// The layers below which the GPU is not worth it: the transfer of the
+/// tensors between the two accelerators costs more than it saves.
 pub const CAPAS_GPU_MINIMAS: u32 = 4;
-// / The temperature above which the engine uses fewer threads.
+/// The temperature above which the engine uses fewer threads.
 pub const TEMP_HILOS_C: f32 = 50.0;
-// / The free RAM below which the KV cache is quantized to 8 bits.
+/// The free RAM below which the KV cache is quantized to 8 bits.
 pub const RAM_CUANTIZABLE_MB: u32 = 1400;
-// / The free RAM below which the context is halved.
+/// The free RAM below which the context is halved.
 pub const RAM_CONTEXTO_MB: u32 = 1000;
-// / The temperature of the battery at which the GPU is NOT used.
+/// The temperature of the battery at which the GPU is NOT used.
 pub const TEMP_BAT_MAX_C: f32 = 45.0;
 
-// / The threads of the engine for this state of the phone.
+/// The threads of the engine for this state of the phone.
 ///
-// / MEASURED (2026-12-05, the phone): 4 threads (the big cluster: 1 Cortex-X1
-// / plus 3 Cortex-A78) is the fastest; more threads than big cores are
-// / slower because of the big.LITTLE barrier.
+/// MEASURED (2026-12-05, the phone): 4 threads (the big cluster: 1 Cortex-X1
+/// plus 3 Cortex-A78) is the fastest; more threads than big cores are
+/// slower because of the big.LITTLE barrier.
 fn hilos_para(e: &EstadoPlan) -> u32 {
     match e.temp_cpu_c {
         Some(t) if t >= 58.0 => 2,
@@ -444,7 +444,7 @@ fn hilos_para(e: &EstadoPlan) -> u32 {
     }
 }
 
-// / The context of the engine for this state of the phone.
+/// The context of the engine for this state of the phone.
 fn contexto_para(e: &EstadoPlan) -> u32 {
     let ram = e.ram_libre_mb.unwrap_or(0);
     match e.temp_cpu_c {
@@ -461,11 +461,11 @@ fn contexto_para(e: &EstadoPlan) -> u32 {
     }
 }
 
-// / The type of the KV cache for this state of the phone.
+/// The type of the KV cache for this state of the phone.
 ///
-// / MEASURED: the KV cache of Qwen3-0.6B at a context of 4096 is about 115 MB
-// / in f16 and about 57 MB in q8_0.  When the RAM is tight, half of it is
-// / half of the phone.
+/// MEASURED: the KV cache of Qwen3-0.6B at a context of 4096 is about 115 MB
+/// in f16 and about 57 MB in q8_0.  When the RAM is tight, half of it is
+/// half of the phone.
 fn cache_para(e: &EstadoPlan) -> String {
     if e.ram_libre_mb.unwrap_or(0) < RAM_CUANTIZABLE_MB {
         "q8_0".to_string()
@@ -474,20 +474,20 @@ fn cache_para(e: &EstadoPlan) -> String {
     }
 }
 
-// / You decide the plan of the engine: the backend, the layers of the GPU, the
-// /threads, the context and the KV cache.
+/// Decides the plan of the engine: the backend, the layers of the GPU, the
+/// threads, the context and the KV cache.
 ///
-// / The rules, in order:
+/// The rules, in order:
 ///
-// / 1. Without a GPU backend that llama.cpp can use, everything is CPU.
-// / 2. With a GPU, it is only worth it when the episode is PREFILL-heavy:
-// / the GPU doubles the prefill and halves the decode (measured on this
-// / Galaxy S21), so it wins only when the prompt is much longer than the
+/// 1. Without a GPU backend that llama.cpp can use, everything is CPU.
+/// 2. With a GPU, it is only worth it when the episode is PREFILL-heavy:
+///    the GPU doubles the prefill and halves the decode (measured on this
+///    Galaxy S21), so it wins only when the prompt is much longer than the
 ///    answer.
-// / 3. The GPU is not used when the phone is hot or the battery is low and
-// / discharging: the GPU costs heat and RAM, and the decode is what it pays.
-// / 4. The layers that go to the GPU are the ones that fit in the RAM that is
-// / left, minus one: the output layer and the samples stay on the CPU.
+/// 3. The GPU is not used when the phone is hot or the battery is low and
+///    discharging: the GPU costs heat and RAM, and the decode is what pays.
+/// 4. The layers that go to the GPU are the ones that fit in the RAM that is
+///    left, minus one: the output layer and the sampling stay on the CPU.
 pub fn plan_llm(e: &EstadoPlan) -> Plan {
     let base = Plan {
         backend: "cpu".to_string(),
@@ -589,17 +589,17 @@ pub fn plan_llm(e: &EstadoPlan) -> Plan {
     }
 }
 
-// / The tokens of the prompt of a typical episode of the agent.
+/// The tokens of the prompt of a typical episode of the agent.
 ///
-// / MEASURED (2026-12-04, the phone): the prompt of SEERE is 187-207 tokens
-// / and the answer 40-64.  This is the shape that the engine is started for
-// / (the supervisor does not know the episode before the engine is up).
+/// MEASURED (2026-12-04, the phone): the prompt of SEERE is 187-207 tokens
+/// and the answer 40-64.  This is the shape that the engine is started for
+/// (the supervisor does not know the episode before the engine is up).
 pub const PROMPT_TIPICO: u32 = 200;
-// / The tokens of the answer of a typical episode of the agent.
+/// The tokens of the answer of a typical episode of the agent.
 pub const OUTPUT_TIPICO: u32 = 48;
 
-// / The ratio of prompt to answer above which the GPU wins (with the measured
-// / numbers of the Galaxy S21).
+/// The ratio of prompt to answer above which the GPU wins (with the measured
+/// numbers of the Galaxy S21).
 pub fn s21_gpu_threshold_ratio() -> f64 {
     let a = (1.0 / S21_GPU_PREFILL_TPS - 1.0 / S21_CPU_PREFILL_TPS).abs();
     let b = (1.0 / S21_CPU_DECODE_TPS - 1.0 / S21_GPU_DECODE_TPS).abs();
@@ -614,16 +614,16 @@ pub fn s21_gpu_threshold_ratio() -> f64 {
 // The GGUF: how many layers the model has (the policy needs it for the RAM)
 // ============================================================================
 
-// / The metadata of a GGUF that the policy needs.
+/// The metadata of a GGUF that the policy needs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GgufInfo {
-    // / The architecture ("qwen3", "llama", ...).
+    /// The architecture ("qwen3", "llama", ...).
     pub arquitectura: String,
-    // / The number of layers of the model.
+    /// The number of layers of the model.
     pub capas: u32,
 }
 
-// / A reader of the bytes of a GGUF header.
+/// A reader of the bytes of a GGUF header.
 struct Lector<'a> {
     b: &'a [u8],
     i: usize,
@@ -655,7 +655,7 @@ impl<'a> Lector<'a> {
         let b = self.bytes(n)?;
         Some(String::from_utf8_lossy(b).to_string())
     }
-    // / Skips a value of this type (None when the type is unknown).
+    /// Skips a value of this type (None when the type is unknown).
     fn valor_omitir(&mut self, tipo: u32) -> Option<()> {
         match tipo {
             0 | 1 => {
@@ -690,7 +690,7 @@ impl<'a> Lector<'a> {
     }
 }
 
-// / The value of a GGUF metadata key, when it is an integer.
+/// The value of a GGUF metadata key, when it is an integer.
 fn valor_entero(cuerpo: &[u8], tipo: u32) -> Option<u64> {
     let mut l = Lector::nuevo(cuerpo);
     match tipo {
@@ -705,10 +705,10 @@ fn valor_entero(cuerpo: &[u8], tipo: u32) -> Option<u64> {
     }
 }
 
-// / Reads the architecture and the number of layers of a GGUF file.
+/// Reads the architecture and the number of layers of a GGUF file.
 ///
-// / The GGUF header is: the magic, the version, the number of tensors, the
-// / number of metadata pairs and the pairs themselves.
+/// The GGUF header is: the magic, the version, the number of tensors, the
+/// number of metadata pairs and the pairs themselves.
 pub fn leer_gguf(p: &Path) -> Option<GgufInfo> {
     use std::io::Read;
     let mut f = std::fs::File::open(p).ok()?;
@@ -753,16 +753,16 @@ pub fn leer_gguf(p: &Path) -> Option<GgufInfo> {
     })
 }
 
-// / The size of a file in bytes (0 when it cannot be read).
+/// The size of a file in bytes (0 when it cannot be read).
 pub fn tamano(p: &Path) -> u64 {
     std::fs::metadata(p).map(|m| m.len()).unwrap_or(0)
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod plan_tests {
     use super::*;
 
-    // / A fake tree of the device (the reader is tested with it).
+    /// A fake tree of the device (the reader is tested with it).
     fn arbol(base: &Path, vulkan: bool, opencl: bool, nnapi: bool, eden: bool) {
         let _ = std::fs::remove_dir_all(base);
         if vulkan {
@@ -794,7 +794,7 @@ mod plan_tests {
         d
     }
 
-    # [test]
+    #[test]
     fn sin_icd_no_hay_gpu_que_llama_cpp_pueda_usar() {
         // MEASURED (2026-12-05, the phone SM-G998B): this device has NO ICD
         // registered, so the Vulkan backend finds no device and the OpenCL
@@ -810,7 +810,7 @@ mod plan_tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    # [test]
+    #[test]
     fn con_un_icd_de_vulkan_la_gpu_aparece() {
         let d = tmp("vulkan");
         arbol(&d, true, false, false, false);
@@ -820,7 +820,7 @@ mod plan_tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    # [test]
+    #[test]
     fn con_un_icd_de_opencl_la_gpu_aparece_como_opencl() {
         let d = tmp("opencl");
         arbol(&d, false, true, false, false);
@@ -851,7 +851,7 @@ mod plan_tests {
         }
     }
 
-    # [test]
+    #[test]
     fn sin_gpu_el_plano_es_la_cpu_y_lo_dice() {
         let p = plan_llm(&estado(false));
         assert_eq!(p.backend, "cpu");
@@ -861,7 +861,7 @@ mod plan_tests {
         assert!(p.motivo.contains("no GPU backend"), "{}", p.motivo);
     }
 
-    # [test]
+    #[test]
     fn con_gpu_y_un_episodio_de_decode_el_plano_es_la_cpu() {
         // MEASURED (S21): the GPU halves the decode, so a decode-bound
         // episode (200 tokens of prompt, 48 of answer) stays on the CPU.
@@ -874,7 +874,7 @@ mod plan_tests {
         assert!(p.motivo.contains("decode-bound"), "{}", p.motivo);
     }
 
-    # [test]
+    #[test]
     fn con_gpu_y_un_episodio_de_prefill_el_plano_manda_capas_a_la_gpu() {
         // A long prompt and a short answer: the prefill is what pays.
         let mut e = estado(true);
@@ -883,12 +883,12 @@ mod plan_tests {
         let p = plan_llm(&e);
         assert_eq!(p.backend, "vulkan", "{}", p.motivo);
         assert!(p.capas_gpu > 0, "{}", p.motivo);
-        // The output layer and the samples stay on the CPU.
+        // The output layer and the sampling stay on the CPU.
         assert!(p.capas_gpu <= e.capas_totales - 1);
         assert!(p.motivo.contains("GPU"), "{}", p.motivo);
     }
 
-    # [test]
+    #[test]
     fn la_gpu_no_se_usa_con_el_movil_caliente() {
         // MEASURED (2026-12-05): the big cluster was at 66 C.
         let mut e = estado(true);
@@ -899,7 +899,7 @@ mod plan_tests {
         assert!(p.motivo.contains("C"), "{}", p.motivo);
     }
 
-    # [test]
+    #[test]
     fn la_gpu_no_se_usa_con_la_bateria_baja_sin_cargador() {
         let mut e = estado(true);
         e.prompt_tokens = 4_000;
@@ -910,7 +910,7 @@ mod plan_tests {
         assert!(p.motivo.contains("battery"), "{}", p.motivo);
     }
 
-    # [test]
+    #[test]
     fn las_capas_de_la_gpu_caben_en_la_ram_que_queda() {
         // 2 GB of free RAM and a 397 MB model: the budget is 2 GB - 512 MB.
         let mut e = estado(true);
@@ -927,7 +927,7 @@ mod plan_tests {
         );
     }
 
-    # [test]
+    #[test]
     fn con_poca_ram_la_gpu_solo_toma_las_capas_que_caben() {
         // 600 MB of free RAM: the budget is 600 - 512 = 88 MB, and a layer of
         // Qwen3-0.6B is about 13.5 MB, so 6 layers fit and the other 22 stay
@@ -941,7 +941,7 @@ mod plan_tests {
         assert!(p.capas_gpu < e.capas_totales - 1, "the CPU keeps the head");
     }
 
-    # [test]
+    #[test]
     fn sin_ram_la_gpu_no_compensa() {
         let mut e = estado(true);
         e.prompt_tokens = 4_000;
@@ -951,7 +951,7 @@ mod plan_tests {
         assert_eq!(p.capas_gpu, 0);
     }
 
-    # [test]
+    #[test]
     fn el_calor_reduce_los_hilos_y_el_contexto() {
         let mut e = estado(false);
         e.temp_cpu_c = Some(59.0);
@@ -963,7 +963,7 @@ mod plan_tests {
         assert_eq!(p.hilos, 3);
     }
 
-    # [test]
+    #[test]
     fn con_poca_ram_el_cache_se_cuantiza_y_el_contexto_baja() {
         let mut e = estado(false);
         e.ram_libre_mb = Some(1_200);
@@ -977,7 +977,7 @@ mod plan_tests {
         assert_eq!(p.contexto, 4096);
     }
 
-    # [test]
+    #[test]
     fn la_lectura_del_gguf_dice_la_arquitectura_y_las_capas() {
         // A synthetic GGUF: the magic, the version, the tensors, the keys.
         let mut b: Vec<u8> = Vec::new();
@@ -1010,7 +1010,7 @@ mod plan_tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    # [test]
+    #[test]
     fn un_fichero_que_no_es_gguf_no_inventa_capas() {
         let d = tmp("noguf");
         let f = d.join("modelo.bin");

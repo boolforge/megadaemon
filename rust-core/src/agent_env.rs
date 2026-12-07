@@ -1,29 +1,29 @@
-// ! The environment profile the agent LEARNS: what this device is and how
-// ! things were installed on it.
+//! The environment profile the agent LEARNS: what this device is and how
+//! things were installed on it.
 //!
-// ! MEASURED (2026-12-04, the boss): the agent has to be able to install what
-// ! it needs and to do it EFFICIENTLY.  Trying ten package managers on every
-// ! call is slow and noisy, so the profile is detected ONCE, persisted in
+//! MEASURED (2026-12-04, the boss): the agent has to be able to install what
+//! it needs and to do it EFFICIENTLY.  Trying ten package managers on every
+//! call is slow and noisy, so the profile is detected ONCE, persisted in
 //! `<state>/agent_env.json` and enriched with every install that worked:
-// ! the next time the agent goes straight to the manager and the package
-// ! that already worked here.  That is the learning, applied to installs.
+//! the next time the agent goes straight to the manager and the package
+//! that already worked here.  That is the learning, applied to installs.
 
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-// / The path of the learned profile.
+/// The path of the learned profile.
 fn ruta() -> PathBuf {
     PathBuf::from(crate::cockpit_server::state_dir()).join("agent_env.json")
 }
 
 static CACHE: Mutex<Option<Value>> = Mutex::new(None);
 
-// / The package managers the agent knows, with their family.
+/// The package managers the agent knows, with their family.
 ///
-// / The order is the order of preference when several exist: the system
-// / manager first (it is the one that keeps the system coherent), then the
-// / AUR helpers of Arch, then the language ecosystems.
+/// The order is the order of preference when several exist: the system
+/// manager first (it is the one that keeps the system coherent), then the
+/// AUR helpers of Arch, then the language ecosystems.
 pub const GESTORES: &[(&str, &str)] = &[
     ("pacman", "arch"),
     ("apt-get", "debian"),
@@ -58,7 +58,7 @@ pub const GESTORES: &[(&str, &str)] = &[
     ("composer", "php"),
 ];
 
-// / Is this command on the PATH?
+/// Is this command on the PATH?
 pub fn existe(cmd: &str) -> bool {
     std::process::Command::new("sh")
         .arg("-c")
@@ -68,7 +68,7 @@ pub fn existe(cmd: &str) -> bool {
         .unwrap_or(false)
 }
 
-// / The version a command reports (its first line), or an empty string.
+/// The version a command reports (its first line), or an empty string.
 pub fn version(cmd: &str) -> String {
     let salida = std::process::Command::new("sh")
         .arg("-c")
@@ -93,7 +93,7 @@ pub fn distribucion() -> String {
     "unknown".to_string()
 }
 
-// / The managers that really exist on this device, in order of preference.
+/// The managers that really exist on this device, in order of preference.
 pub fn gestores_disponibles() -> Vec<String> {
     GESTORES
         .iter()
@@ -102,8 +102,8 @@ pub fn gestores_disponibles() -> Vec<String> {
         .collect()
 }
 
-// / The package that provides a command in a family (the name of the
-// /package is NOT always the name of the command).
+/// The package that provides a command in a family (the name of the
+/// package is NOT always the name of the command).
 pub fn paquete_para(comando: &str, familia: &str) -> String {
     let c = comando.to_lowercase();
     let tabla: &[(&str, &str, &str)] = &[
@@ -180,8 +180,8 @@ fn guardar(v: &Value) {
     }
 }
 
-// / The profile of this device: the detected environment plus what the agent
-// / you have LEARNED (the installs that worked).
+/// The profile of this device: the detected environment plus what the agent
+/// has LEARNED (the installs that worked).
 pub fn perfil() -> Value {
     let mut v = leer_fichero();
     if !v.is_object() {
@@ -195,13 +195,13 @@ pub fn perfil() -> Value {
     v
 }
 
-// / What the agent learned about how a command was installed here.
+/// What the agent learned about how a command was installed here.
 pub fn recordar(comando: &str) -> Option<Value> {
     let v = leer_fichero();
     v.get("instalados").and_then(|m| m.get(comando)).cloned()
 }
 
-// / Learns an install that WORKED: the next time it goes straight to it.
+/// Learns an install that WORKED: the next time it goes straight to it.
 pub fn aprender(comando: &str, gestor: &str, paquete: &str, version: &str) {
     let mut v = leer_fichero();
     if !v.is_object() {
@@ -219,7 +219,7 @@ pub fn aprender(comando: &str, gestor: &str, paquete: &str, version: &str) {
     guardar(&v);
 }
 
-// / The whole learned profile (for the API and for the agent).
+/// The whole learned profile (for the API and for the agent).
 pub fn resumen() -> Value {
     let p = perfil();
     json!({
@@ -236,7 +236,7 @@ pub fn resumen() -> Value {
 // (system, AUR helpers, language ecosystems) and the AUR by hand.
 // ========================================================================= //
 
-// / Am I root? (the system managers need it).
+/// Am I root? (the system managers need it).
 fn es_root() -> bool {
     std::process::Command::new("id")
         .arg("-u")
@@ -247,7 +247,7 @@ fn es_root() -> bool {
         .unwrap_or(false)
 }
 
-// / The command that installs a package with a manager.
+/// The command that installs a package with a manager.
 fn comando_instalar(gestor: &str, paquete: &str) -> Option<String> {
     let p = paquete;
     let base = match gestor {
@@ -283,7 +283,7 @@ fn comando_instalar(gestor: &str, paquete: &str) -> Option<String> {
     Some(base)
 }
 
-// / The command that SEARCHES a package with a manager.
+/// The command that SEARCHES a package with a manager.
 fn comando_buscar(gestor: &str, paquete: &str) -> Option<String> {
     let p = paquete;
     // MEASURED (2026-12-04): the number of lines that the search of a
@@ -308,7 +308,7 @@ fn comando_buscar(gestor: &str, paquete: &str) -> Option<String> {
     })
 }
 
-// / The AUR by hand, when there is no helper: clone + makepkg.
+/// The AUR by hand, when there is no helper: clone + makepkg.
 fn aur_a_mano(paquete: &str) -> String {
     format!(
         "set -e; d=$(mktemp -d); cd \"$d\"; git clone --depth 1 https://aur.archlinux.org/{}.git . && makepkg -si --noconfirm --needed",
@@ -373,7 +373,7 @@ fn ejecutar(cmd: &str, timeout_s: u64) -> (i32, String) {
                     break;
                 }
                 // MEASURED (2026-12-04): the poll of the process was
-                // every 50ms; now the knob decides.
+                // every 50 ms; now the knob decides.
                 let paso =
                     crate::effective_config::u64_de("agente.entorno_sondeo_paso_ms", 50).max(1);
                 std::thread::sleep(Duration::from_millis(paso));
@@ -386,7 +386,7 @@ fn ejecutar(cmd: &str, timeout_s: u64) -> (i32, String) {
     (code, format!("{}{}", a, b))
 }
 
-// / The tail of an output (the report remains readable).
+/// The tail of an output (the report stays readable).
 fn cola(s: &str) -> String {
     // MEASURED (2026-12-04): the tail of the output was 600 characters;
     // now the knob decides.
@@ -404,7 +404,7 @@ fn cola(s: &str) -> String {
     format!("...{}", s[desde..].trim())
 }
 
-// / The first package of a search output.
+/// The first package of a search output.
 fn primer_paquete(salida: &str, gestor: &str) -> Option<String> {
     for linea in salida.lines() {
         let l = linea.trim();
@@ -434,13 +434,13 @@ fn primer_paquete(salida: &str, gestor: &str) -> Option<String> {
     None
 }
 
-// /Installs ONE command and LEARNS how it was done.
+/// Installs ONE command and LEARNS how it was done.
 ///
-// / The order is the efficient one: what was learned first, then the managers
-// / that really exists here (system, AUR helpers, language ecosystems) and, on
-// / Arch without a helper, the AUR by hand (git + makepkg).  When a manager
-// / does not know the package, its own search is used and the first hit is
-// /tried.  Every attempt goes into the report.
+/// The order is the efficient one: what was learned first, then the managers
+/// that really exist here (system, AUR helpers, language ecosystems) and, on
+/// Arch without a helper, the AUR by hand (git + makepkg).  When a manager
+/// does not know the package, its own search is used and the first hit is
+/// tried.  Every attempt goes into the report.
 pub fn instalar(comando: &str) -> Value {
     let limpio = comando.trim();
     if limpio.is_empty()
@@ -592,7 +592,7 @@ pub fn instalar(comando: &str) -> Value {
     }
 }
 
-// / Installs SEVERAL commands in one call (the efficient path for the agent).
+/// Installs SEVERAL commands in one call (the efficient path for the agent).
 pub fn instalar_varios(nombres: &[String]) -> Value {
     let mut resultados: Vec<Value> = Vec::new();
     let mut ok = 0usize;

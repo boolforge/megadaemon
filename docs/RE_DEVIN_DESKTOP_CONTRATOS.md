@@ -1,4 +1,4 @@
-# RE — Product contracts: **Devin Desktop 3.15.14** (ex-Windsurf), linux-x64
+# RE — Contratos de producto: **Devin Desktop 3.15.14** (ex‑Windsurf), linux‑x64
 
 > Subagente de RE de productos · MegaDaemon · 2026‑11‑27
 > Todo lo afirmado aquí está **medido** en el paquete. Lo que no lo está va marcado
@@ -9,13 +9,13 @@
 
 ---
 
-# #1. The Renowned: Windsurfing → **Devin Desktop** (Tested)
+## 1. El renombrado: Windsurf → **Devin Desktop** (probado)
 
 **Confirmado.** Cognition renombró el producto; el código interno conserva la marca
 vieja en muchísimos sitios (motivo por el que el paquete sigue siendo "Windsurf" por
 dentro).
 
-# ## 1.1 Primary test — update API response
+### 1.1 Prueba primaria — la respuesta de la API de actualización
 
 `artifacts/vendor/devin.json` (566 B), servido por
 `https://windsurf-stable.codeium.com/api/update/linux-x64/stable/latest`:
@@ -46,7 +46,7 @@ El `sha256hash` del JSON **coincide byte a byte** con el tarball descargado:
 
 ⇒ integridad verificada, no es un artefacto reconstruido.
 
-# ## 1.2 Test in the package itself
+### 1.2 Prueba en el propio paquete
 
 | Evidencia | Ruta exacta dentro del paquete | Valor medido |
 |---|---|---|
@@ -123,7 +123,7 @@ manifiesto de tamaños en `artifacts/devin/asar_manifest.tsv`.
 > Nota: `resources/app` **no** es un asar (es un directorio). El único asar del paquete
 > es `node_modules.asar`.
 
-# ## 2.2 The biggest finding: the product **ships its own documentation and CLI**
+### 2.2 El hallazgo mayor: el producto **embarca su propia documentación y su CLI**
 
 `extensions/windsurf/devin/` contiene un **bundle completo de la CLI Devin**:
 
@@ -141,7 +141,7 @@ propio paquete, en formato legible. Eso cambia la calidad de esta RE de "RE" a
 
 ---
 
-# #3. Table by category
+## 3. Tabla por categoría
 
 Rutas relativas a la raíz del tarball (`Devin/`). Tamaño = bytes del fichero.
 
@@ -163,9 +163,9 @@ Rutas relativas a la raíz del tarball (`Devin/`). Tamaño = bytes del fichero.
 
 ---
 
-# #4. Contracts, in detail
+## 4. Contratos, en detalle
 
-# ## 4.a — Manifest of extensions and entry points
+### 4.a — Manifiesto de extensiones y puntos de entrada
 
 `resources/app/extensions/windsurf/package.json` →
 `contributes` = `commands` (52), `configuration` (2), `menus` (1), `keybindings` (22),
@@ -202,7 +202,7 @@ Rutas relativas a la raíz del tarball (`Devin/`). Tamaño = bytes del fichero.
 `windsurf.acp.*` ≡ `devin.acp.*`. **Copia de la lista completa en
 `artifacts/devin/contratos/desktop/comandos-devin.md`.**
 
-# ## 4.b — Rules: exact format
+### 4.b — Reglas: formato exacto
 
 Fuente: `…/docs/extensibility/rules.mdx`.
 
@@ -355,7 +355,7 @@ ausente antes del primer prompt).
   los hooks de plugin son **best effort / fail open**.
 - `SessionStart` en local: el agente **espera** al hook; un `block` rechaza la sesión.
 
-# ## 4.e — Agent Prompts
+### 4.e — Prompts del agente
 
 **Prompt de sistema** — embebido como literales `&str` en
 `extensions/windsurf/devin/bin/devin`, ancla `"You are Devin, a powerful agentic"`
@@ -405,7 +405,7 @@ Todas con frontmatter `name` + `description` y el marcador:
 ⇒ **son overridables** por el usuario (copia en `.devin/skills/<n>/SKILL.md`).
 Lista y descripciones literales en `artifacts/devin/contratos/prompts/PROMPTS-INTEGRADOS.md`.
 
-# ## 4.f — Agent Tools Catalog
+### 4.f — Catálogo de herramientas del agente
 
 Fuente primaria: `…/docs/extensibility/hooks/lifecycle-hooks.mdx` líneas 356‑375.
 
@@ -452,7 +452,7 @@ pidiendo).
 **Precedencia**: `deny`/`ask` de organización **no** los anulan `smart`/`bypass`/`autonomous`.
 Permisos de skill **aditivos** a los de sesión.
 
-# ## 4.g — Network Endpoints
+### 4.g — Endpoints de red
 
 Detalle completo en `artifacts/devin/contratos/endpoints/endpoints.md`.
 Resumen:
@@ -481,7 +481,7 @@ collector por defecto `http://localhost:4318`), Unleash, y estado local en
 (`windsurf` | `openai` para OpenRouter), `OPENAI_API_BASE`, `OPENAI_API_KEY`,
 `USE_COMPLETIONS`, `GATEWAY_URL`, `DEVIN_WORKER_CACHE_DIR`.
 
-# ## 4.h — Licenses, prices and conditions
+### 4.h — Licencias, precios y condiciones
 
 - `resources/app/LICENSE.txt` (833 B) — **Microsoft** (fork de VS Code).
 - `resources/app/extensions/windsurf/LICENSE.txt` (783 B) — la extensión.
@@ -494,7 +494,7 @@ collector por defecto `http://localhost:4318`), Unleash, y estado local en
   — controles de organización, auth dual (**Devin auth** y **Windsurf auth** conviven),
   Team Settings (restricción de modelos, denegaciones a nivel org, sandbox obligatorio).
 
-# ## 4.i — CLI Protocol
+### 4.i — Protocolo de la CLI
 
 `extensions/windsurf/devin/bin/devin` es una CLI Rust (clap 4.5.60) con **204 man
 pages**. Árbol de comandos medido (`devin-help-*.1`):
@@ -534,7 +534,7 @@ agentes locales), `-h/--help`.
 (`config-file.mdx` / strings `SessionStoreSettingsqlitefiles`).
 **NOT MEASURED**: el esquema de la tabla SQLite y el layout exacto de los ficheros.
 
-# ## 4.j — ACP layer (the deepest contract)
+### 4.j — Capa ACP (el contrato más profundo)
 
 Fuente: `resources/app/extensions/windsurf/dist/acp/AGENTS.md` (31.656 B), que es
 **documentación de arquitectura escrita por el propio equipo** (Cognition).
@@ -571,7 +571,7 @@ Fuente: `resources/app/extensions/windsurf/dist/acp/AGENTS.md` (31.656 B), que e
 
 ## 5. Contrato → ¿copiable? → fichero destino en `rust-core/src/`
 
-# ## 5.0 Work table: the 10 contracts
+### 5.0 Tabla de trabajo: los 10 contratos
 
 | # | Contrato | ¿Copiable? | Fichero destino | ¿Nuevo o extiende? | Qué hay que escribir | Tamaño est. | Quién |
 |---|---|---|---|---|---|---|---|
@@ -596,7 +596,7 @@ más de `agent_loop.rs`, `providers.rs`, `automation_runtime.rs` y `board.rs`.
 `automation_bridge.rs` 20.686 B · `agent_core.rs` 25.337 B ·
 `mcp_ext.rs` · `mcp_server.rs`.
 
-# ## 5.1 Modes: Devin ∪ Cursor union
+### 5.1 Los modos: unión Devin ∪ Cursor
 
 | Modo | Devin (binario, línea 446.057) | Cursor | Nota |
 |---|---|---|---|
@@ -611,7 +611,7 @@ más de `agent_loop.rs`, `providers.rs`, `automation_runtime.rs` y `board.rs`.
 el `ask` de Devin es un ámbito de permiso ⇒ **no son el mismo concepto**: hay que
 soportar ambos sin colisionar.
 
-# ## 5.2 The hooks: union of 22 events
+### 5.2 Los hooks: unión de 22 eventos
 
 | Evento Devin (8) | Evento Cursor equivalente (22) | Unificación |
 |---|---|---|
@@ -644,7 +644,7 @@ allow|deny|ask"`); Devin usa un `hookSpecificOutput` **genérico** con
 `_meta`) es la más fácil de extender; la de Cursor es más fina. Empezar por la de
 Devin y añadir los campos de Cursor como alias.
 
-# ## 5.3 Copyable/non-copyable table (summary)
+### 5.3 Tabla copiable / no copiable (resumen)
 
 | Contrato | ¿Copiable? | Nota |
 |---|---|---|
@@ -665,7 +665,7 @@ Devin y añadir los campos de Cursor como alias.
 
 ---
 
-# #6. Differences with the Cursor bundle (measured)
+## 6. Diferencias con el bundle de Cursor (medido)
 
 | Eje | Cursor 3.32.4 (`artifacts/cursor/`) | Devin Desktop 3.15.14 |
 |---|---|---|
@@ -703,7 +703,7 @@ pero tiene los *custom modes* más explícitos como concepto de usuario.
 
 ---
 
-# # 8. Origin of measurements
+## 8. Procedencia de las medidas
 
 | Afirmación | Evidencia |
 |---|---|
@@ -723,7 +723,7 @@ pero tiene los *custom modes* más explícitos como concepto de usuario.
 
 ---
 
-# #9. Annex — extracted files
+## 9. Anexo — ficheros extraídos
 
 - `artifacts/devin/INVENTARIO.tsv` — 7.013 filas (`ruta` TAB `bytes`), 1,23 GB.
 - `artifacts/devin/contratos/` — 175 ficheros: docs por categoría, 204 man pages,
@@ -738,7 +738,7 @@ pero tiene los *custom modes* más explícitos como concepto de usuario.
 > Drive privada. Al repo público sólo va este documento de análisis (rutas + hechos),
 > no el texto de terceros.
 
-# #10. Addendum — provenance in the private Drive
+## 10. Anexo — procedencia en la Drive privada
 
 Carpeta `15FRlRwDQdAicoZcfKFOTzeWqJQMjXIC0`:
 
@@ -755,7 +755,7 @@ En el repo: rama `re/productos-cierre-2026-11-27`, commits `dfb83e0` (el informe
 `ceaeb8a` (corrección del anexo). Sólo se versiona este documento; el resto del
 material de terceros queda fuera del repo.
 
-# ## Related documents
+### Documentos relacionados
 
 | Documento | Qué contiene |
 |---|---|

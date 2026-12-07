@@ -1,10 +1,10 @@
-# Inventory: Private Drive, worktrees and RE corpus
+# Inventario: Drive privado, worktrees y corpus de RE
 
 > Todo lo de aquí está **medido el 2026-11-27** con la API de Drive v3
 > (`tools/drive-listar.py`) y con `git worktree list`. Lo que no se ha abierto
 > dice **NO REVISADO**.
 
-# #0. Private Drive Folder
+## 0. Carpeta privada de Drive
 
 * Carpeta: `megadaemon-backup`, id `15FRlRwDQdAicoZcfKFOTzeWqJQMjXIC0`.
 * Credencial: `/workspace/md-secrets/gdrive_credentials.json` (o
@@ -39,7 +39,7 @@ Ficheros sueltos en la raíz (los que **no** son de RE):
 | `RE_DEVIN_DESKTOP_CONTRATOS_2026-11-27.md` | 39.186 |
 | `kernel-backup-20261122-*.img` | 65.536 … 67.108.864 |
 
-# ## 0.1 What is already uploaded and **wasn't** in the repo
+### 0.1 Lo que ya está subido y **no** estaba en el repo
 
 * Los contratos de **Cursor 3.32.4** (10 documentos + verbatim) y de
   **Devin Desktop 3.15.14** (zip + informe): los produjeron los workers de
@@ -64,7 +64,7 @@ Ficheros sueltos en la raíz (los que **no** son de RE):
 ⇒ **El esqueleto completo del binario ya es legible al 100 %** (161.682/161.682
 con su origen Go). Lo que faltaba era el *cuerpo* de las funciones.
 
-# # 2. What was missing and today has been done (2026-11-27)
+## 2. Lo que faltaba y hoy se ha hecho (2026-11-27)
 
 | pieza | antes | ahora |
 |---|---|---|
@@ -116,7 +116,7 @@ en 83 sesiones** (medido en `FACTS.md`).
 | `go.funcs.tsv` (161.682), `go.funcs.real.tsv` (61.896) | el `pclntab` completo y su parte "real" |
 | `anchors*.tsv`, `anchors_gateway.tsv` | las anclas que alimentan al decompilador |
 
-# #6. What I **haven't** reviewed yet (NOT REVIEWED)
+## 6. Lo que **no** he revisado todavía (NO REVISADO)
 
 * `tablon-resiliencia`: 133 cartas de coordinación (no están indexadas en el `FACTS.md`).
 * `ANTIGRAVITY_CONSOLIDATED_2026-11-26`: los 340 `.so` del móvil y

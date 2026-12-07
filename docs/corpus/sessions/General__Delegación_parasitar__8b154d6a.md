@@ -872,13 +872,13 @@ Los 3 tests de la auditoría que **afirmaban que el RCE se reproducía** estaban
 
 Commits en `main`: `34d38f9` (fix) · `32592da` (AOSP) · `2328162` (test A-03) — pushed desde un **clon aislado con rebase**, así que no piso el trabajo de nadie ni me lo pueden borrar con un `checkout`.
 
-# # 2. AOSP reference (the task that the principal asked for) ✅
+## 2. Referencia AOSP (la tarea que pedía el principal) ✅
 
 `docs/aosp_ref/` con las fuentes **oficiales** de ADB (Android 11 y **Android 14**, el de tu S21) + `README.md` con procedencia y comandos reproducibles. `googlesource` y `github-raw` dan 404 desde el proxy ⇒ los bajé con clones git parciales de los mirrors y extraje los blobs con `git show`.
 
 **La respuesta que buscaba el agente de hardware**: el campo se llama **`data_crc32`** (no `data_check`) y **AOSP no lo rellena ni lo verifica** — 1 mención en el doc, **0 en el código** ⇒ un cliente no puede exigir CRC en el handshake. Y el `calculate_apacket_checksum` clásico es una **suma aditiva**, no un CRC32. Ya lo está usando: `144910b fix(adb): el CRC solo se exige si el campo viene informado (ref AOSP)`.
 
-# # 3. The MCP 403: diagnosis closed ⚠️
+## 3. El 403 del MCP: diagnóstico cerrado ⚠️
 
 El móvil está **bien**; lo que caducó es la credencial, y **ningún agente con acceso puede refrescarla**: los tres lo verificaron (el sandbox se come el SYN ⇒ `192.168.1.124` no es alcanzable desde fuera). **Hace falta alguien con acceso físico al Samsung**:
 ```

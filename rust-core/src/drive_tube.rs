@@ -1,13 +1,13 @@
-// ! THE PIPE: Google Drive as **external storage** of the daemon.
+//! EL TUBO: Google Drive como **almacen externo** del daemon.
 //!
-// ! BECAUSE
+//! POR QUE
 //! -------
-// ! The workspace (and the mobile) have a **disk quota** and the artifacts
-// ! that are downloaded are from GB.  Drive is the way out: what goes down, goes up
-// ! to the PRIVATE folder, it is **verified** and deleted locally; locally it is
-// ! only the INVENTORY (what is there, what type, with what sha256).
+//! El workspace (y el movil) tienen una **cuota de disco** y los artefactos
+//! que se descargan son de GB.  Drive es la salida: lo que se baja, se sube
+//! a la carpeta PRIVADA, se **verifica** y se borra en local; en local queda
+//! solo el INVENTARIO (que hay, de que tipo, con que sha256).
 //!
-// ! WHAT THIS MODULE DOES (all in Rust, without external scripts)
+//! QUE HACE ESTE MODULO (todo en Rust, sin scripts externos)
 //! -------------------------------------------------------
 //! * `listar`      - el contenido de una carpeta de Drive (nombre, id, tamaño).
 //! * `subir`      - un fichero o una CARPETA (empaquetada en `.tar.gz`).
@@ -15,12 +15,12 @@
 //! * `inventario` - que hay en la carpeta, con tipo y sha256.
 //! * `tubo`       - la orquestacion: subir + verificar + **borrar local**.
 //!
-// ! HARD RULES
+//! REGLAS DUROS
 //! ------------
-// ! * The credential goes in a file **0600** (if not, error) and the token
+//! * La credencial va en un fichero **0600** (si no, error) y el token
 //!   **nunca** se imprime: solo su `sha16`.
-// ! * Nothing is deleted locally until the upload is **verified** (the
-// !   sha256 returned by Drive has to match the local one).
+//! * Nada se borra en local hasta que la subida esta **verificada** (el
+//!   sha256 que devuelve Drive tiene que coincidir con el del local).
 //! * Todo el trabajo pesado va por `drive_native` (Rust puro: `ureq`), sin
 //!   `curl` ni `tar` externos.
 //!
@@ -38,13 +38,13 @@ use std::path::{Path, PathBuf};
 /// Carpeta de Drive por defecto (la PRIVADA `megadaemon-backup`).
 pub const CARPETA_POR_DEFECTO: &str = "megadaemon-backup";
 
-// / The folder of Drive where the tube uploads (the knob decides it).
+/// The folder of Drive where the tube uploads (the knob decides it).
 fn carpeta_por_defecto() -> String {
     crate::effective_config::string_de("drive.tube_folder", CARPETA_POR_DEFECTO)
 }
 
-// / The ID of the remote folder where it is uploaded (if not given, it is searched by
-// / name in the root).
+/// El ID de la carpeta remota donde se sube (si no se da, se busca por
+/// nombre en la raiz).
 pub fn resolver_carpeta(
     nombre: &str,
     folder_id: Option<&str>,
@@ -56,7 +56,7 @@ pub fn resolver_carpeta(
     }
 }
 
-// /Lists the contents of a Drive folder.
+/// Lista el contenido de una carpeta de Drive.
 ///
 /// `limit` corta la lista (el VFS de Drive pagina con `pageToken`).
 pub fn listar(folder_id: &str, limit: usize, state_dir: Option<&str>) -> Result<Value, String> {
@@ -80,10 +80,10 @@ pub fn listar(folder_id: &str, limit: usize, state_dir: Option<&str>) -> Result<
     }))
 }
 
-// / **Inventory** of a folder: what is there, what type and with what sha256.
+/// **Inventario** de una carpeta: qué hay, de qué tipo y con qué sha256.
 ///
-// /MEASURED: the sha256 is calculated from the CONTENT already uploaded, not from the remote: Drive
-// / does not provide it for user files.  That is why the inventory is kept
+/// MEASURED: el sha256 se calcula del CONTENIDO ya subido, no del remoto: Drive
+/// no lo da para ficheros de usuario.  Por eso el inventario se guarda
 /// localmente cuando se sube (ver `tubo`).
 pub fn inventario(folder_id: &str, limit: usize, state_dir: Option<&str>) -> Result<Value, String> {
     let items = listar(folder_id, limit, state_dir)?;
@@ -113,14 +113,14 @@ pub fn inventario(folder_id: &str, limit: usize, state_dir: Option<&str>) -> Res
 /// Se usa `tar` de Rust (`flate2` + `tar`), no el binario del sistema: el
 /// daemon tiene que funcionar en un movil sin `tar`.
 fn empaquetar(dir: &Path) -> Result<(PathBuf, u64, String), String> {
-    // MEASURED (2026-12-04): name was seconds + PID: two packaged
-    // in the SAME second of the same process they shared the tar.
+    // MEASURED (2026-12-04): el nombre era segundos + PID: dos empaquetados
+    // en el MISMO segundo del mismo proceso compartian el tar.
     let destino = std::env::temp_dir().join(format!(
         "md_tubo_{}_{}.tar.gz",
         crate::google_auth::now_secs(),
         crate::util_fs::nonce()
     ));
-    // The tar is made in memory and then compressed (the same pattern as
+    // El tar se hace en memoria y luego se comprime (el mismo patron que
     // `bundle.rs`): `tar::Builder` sobre `File` + `GzEncoder` encima obliga
     // a encadenar dos `Write` con tipos distintos.
     let mut ar = tar::Builder::new(Vec::new());
@@ -144,7 +144,7 @@ fn empaquetar(dir: &Path) -> Result<(PathBuf, u64, String), String> {
     Ok((destino, bytes, sha))
 }
 
-// / Upload a file or folder to Drive and return the JSON with what was uploaded.
+/// Sube un fichero o una carpeta a Drive y devuelve el JSON con lo subido.
 ///
 /// * fichero  -> se sube tal cual.
 /// * carpeta  -> se empaqueta en `.tar.gz` y se sube el tar.
@@ -196,16 +196,16 @@ pub fn subir(
     }))
 }
 
-// / Download a file from Drive to disk and **verify** the sha256.
+/// Baja un fichero de Drive a disco y **verifica** el sha256.
 ///
 /// `destino` puede ser un directorio (se usa el nombre remoto) o la ruta
-// / complete file.
+/// completa del fichero.
 pub fn bajar(file_id: &str, destino: &str, state_dir: Option<&str>) -> Result<Value, String> {
     let dest = PathBuf::from(destino);
     let final_path = if dest.is_dir() {
         // El nombre remoto no se puede pedir por id con `stat_path` (que
-        // searches by VFS route), so the id is used: it is unique and the
-        // caller can rename later.
+        // busca por ruta VFS), asi que se usa el id: es univoco y el
+        // llamador puede renombrar despues.
         dest.join(format!("drive_{}", file_id))
     } else {
         dest.clone()
@@ -224,12 +224,12 @@ pub fn bajar(file_id: &str, destino: &str, state_dir: Option<&str>) -> Result<Va
     }))
 }
 
-// / Delete a disk tree in a **robust** way.
+/// Borra un arbol de disco de forma **robusta**.
 ///
 /// MEASURED 2026-11-27: un `rm -rf` a pelo devuelve "Directory not empty" y
 /// deja el arbol a medias (los ficheros se crean mientras se borra) => el
-// /process gets STUCK.  Here it is retried and, if it continues to fail, it is
-// / **renames** the tree (which always works) and the renamed is deleted.
+/// proceso se queda ATASCADO.  Aqui se reintenta y, si sigue fallando, se
+/// **renombra** el arbol (que siempre funciona) y se borra el renombrado.
 pub fn borrar_arbol(dest: &Path) -> Result<(), String> {
     if !dest.exists() {
         return Ok(());
@@ -249,11 +249,11 @@ pub fn borrar_arbol(dest: &Path) -> Result<(), String> {
     std::fs::remove_dir_all(&tmp).map_err(|e| format!("borrar renombrado: {}", e))
 }
 
-// / The TUBE orchestration: **upload + verify + delete local**.
+/// La orquestacion del TUBO: **subir + verificar + borrar local**.
 ///
-// / Returns the JSON with what remains: the remote id, the sha256 and the
-// / inventory.  If the upload does NOT verify, **it does not delete anything** (the local data
-// / is the only original).
+/// Devuelve el JSON con lo que queda: el id remoto, el sha256 y el
+/// inventario.  Si la subida NO verifica, **no borra nada** (el dato local
+/// es el unico original).
 pub fn tubo(
     ruta: &str,
     nombre: Option<&str>,
@@ -295,12 +295,12 @@ pub fn tubo(
     Ok(out)
 }
 
-// /sha256 of a file.
+/// sha256 de un fichero.
 pub fn sha256_file(path: &Path) -> Result<String, String> {
     drive_native::sha256_file(path)
 }
 
-// / Reads an entire file into memory (with cap).
+/// Lee un fichero entero a memoria (con tope).
 pub fn leer_con_tope(path: &Path, tope: usize) -> Result<Vec<u8>, String> {
     let f = File::open(path).map_err(|e| format!("abrir: {}", e))?;
     let mut buf = Vec::new();
@@ -313,7 +313,7 @@ pub fn leer_con_tope(path: &Path, tope: usize) -> Result<Vec<u8>, String> {
     Ok(buf)
 }
 
-// /sha256 of a byte vector (for tests).
+/// sha256 de un vector de bytes (para tests).
 pub fn sha256_bytes(datos: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(datos);
@@ -331,7 +331,7 @@ pub fn sha256_bytes(datos: &[u8]) -> String {
 pub fn run_cli(args: &[String]) -> i32 {
     // MEASURED 2026-11-27: `run_cli` devuelve `i32`, asi que no admitia el `?`
     // (E0277).  El trabajo real va en `run_cli_res` (que SI devuelve Result)
-    // and here only the result is translated into the output code.
+    // y aqui solo se traduce el resultado al codigo de salida.
     match run_cli_res(args) {
         Ok(v) => {
             println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
@@ -344,7 +344,7 @@ pub fn run_cli(args: &[String]) -> i32 {
     }
 }
 
-// /The CLI job: returns the JSON or the error.
+/// El trabajo del CLI: devuelve el JSON o el error.
 fn run_cli_res(args: &[String]) -> Result<Value, String> {
     let st = crate::cockpit_server::state_dir();
     let carpeta_defecto = carpeta_por_defecto();
@@ -424,7 +424,7 @@ fn run_cli_res(args: &[String]) -> Result<Value, String> {
     res
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -435,7 +435,7 @@ mod tests {
         d
     }
 
-    # [test]
+    #[test]
     fn sha256_de_bytes_conocidos() {
         // MEASURED: sha256("abc") = ba7816bf...
         assert_eq!(
@@ -444,7 +444,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn sha256_de_un_fichero() {
         let d = tmp("sha");
         let f = d.join("a.txt");
@@ -456,7 +456,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    # [test]
+    #[test]
     fn empaquetar_una_carpeta_produce_un_tar_gz_legible() {
         let d = tmp("pack");
         let sub = d.join("codigo");
@@ -465,7 +465,7 @@ mod tests {
         let (tgz, bytes, sha) = empaquetar(&sub).unwrap();
         assert!(bytes > 0);
         assert_eq!(sha.len(), 64);
-        // the tar can be opened and contains the file
+        // el tar se puede abrir y contiene el fichero
         let f = File::open(&tgz).unwrap();
         let mut ar = tar::Archive::new(flate2::read::GzDecoder::new(f));
         let nombres: Vec<String> = ar
@@ -482,7 +482,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    # [test]
+    #[test]
     fn borrar_arbol_borra_de_verdad() {
         let d = tmp("borrar");
         let sub = d.join("x");
@@ -495,7 +495,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    # [test]
+    #[test]
     fn leer_con_tope_rechaza_lo_que_pasa_del_tope() {
         let d = tmp("tope");
         let f = d.join("a.bin");

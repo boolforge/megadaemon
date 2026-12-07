@@ -1,20 +1,20 @@
-// ! MegaDaemon v13.4 — Alert system.
+//! MegaDaemon v13.4 — Sistema de alertas.
 //!
-// ! A daemon that works alone needs to be able to **warn**: low battery, thermal,
-// ! disk full, task queue overflowing, medical appointment tomorrow, pharmacological
-// ! reminder, app that has been updated with manifest changes, etc.
+//! Un demonio que trabaja solo necesita poder **avisar**: batería baja, thermal,
+//! disco lleno, cola de tareas desbordada, cita médica mañana, pharmacological
+//! recordatorio, app que se ha actualizado con cambios de manifiesto, etc.
 //!
-// ! Design rules:
+//! Reglas de diseño:
 //!
-// ! * **deduplication by key**: the same repeated condition does not generate a
-// !   barrage of alerts; increments a counter and updates the last time;
+//! * **deduplicación por clave**: la misma condición repetida no genera un
+//!   aluvión de alertas; incrementa un contador y actualiza la última vez;
 //! * **severidad** (`info`/`warn`/`crit`) y **ventana de silenciado**;
-// ! * **acknowledge**: The user (or agent) can acknowledge an alert and it is
-// !   recorded, not deleted;
-// ! * **delivered** in three destinations: memory, NDJSON file (persistent) and
+//! * **acuse**: el usuario (o el agente) puede acusar una alerta y queda
+//!   registrada, no borrada;
+//! * **entrega** en tres destinos: memoria, fichero NDJSON (persistente) y
 //!   webhook opcional (`MEGADAEMON_ALERT_WEBHOOK`);
 //! * **reglas evaluables**: `check_rules()` corre reglas reales contra el
-// !   device status (power, disk, queue, appointments detected).
+//!   estado del dispositivo (energía, disco, cola, citas detectadas).
 
 use serde_json::{json, Value};
 use std::io::Write;
@@ -45,7 +45,7 @@ impl Severity {
     }
 }
 
-// / An alert issued.
+/// Una alerta emitida.
 #[derive(Clone, Debug)]
 pub struct Alert {
     pub id: String,
@@ -78,10 +78,10 @@ fn now() -> u64 {
         .unwrap_or(0)
 }
 
-// / Default mute window (seconds) for the same key.
+/// Ventana de silenciado por defecto (segundos) para la misma clave.
 const DEDUP_WINDOW: u64 = 3600;
 
-// / Issues an alert. Returns the id (same id if the key already existed).
+/// Emite una alerta. Devuelve el id (mismo id si ya existía la clave).
 pub fn raise(rule: &str, severity: Severity, title: &str, body: &str, dedup_key: &str) -> String {
     let key = if dedup_key.is_empty() {
         rule
@@ -135,7 +135,7 @@ pub fn raise(rule: &str, severity: Severity, title: &str, body: &str, dedup_key:
     id
 }
 
-// / Acknowledges an alert.
+/// Acusa una alerta.
 pub fn acknowledge(id: &str) -> bool {
     let mut s = store().lock().unwrap_or_else(|p| p.into_inner());
     if let Some(a) = s.iter_mut().find(|a| a.id == id) {
@@ -147,7 +147,7 @@ pub fn acknowledge(id: &str) -> bool {
     }
 }
 
-// / List of alerts (optionally filtered by minimum severity).
+/// Lista de alertas (opcionalmente filtrada por severidad mínima).
 pub fn list(min_severity: Option<Severity>, include_ack: bool, limit: usize) -> Value {
     let s = store().lock().unwrap_or_else(|p| p.into_inner());
     let mut items: Vec<Value> = s
@@ -186,7 +186,7 @@ pub fn list(min_severity: Option<Severity>, include_ack: bool, limit: usize) -> 
     json!({ "ok": true, "total": total, "returned": items.len(), "alerts": items })
 }
 
-// / Status of the alert system.
+/// Estado del sistema de alertas.
 pub fn status() -> Value {
     let s = store().lock().unwrap_or_else(|p| p.into_inner());
     let crit = s
@@ -211,7 +211,7 @@ pub fn status() -> Value {
     })
 }
 
-// / Eliminates accused alerts (cleaning).
+/// Elimina las alertas acusadas (limpieza).
 pub fn prune() -> usize {
     let mut s = store().lock().unwrap_or_else(|p| p.into_inner());
     let before = s.len();
@@ -219,7 +219,7 @@ pub fn prune() -> usize {
     before - s.len()
 }
 
-// / Write to the persistent file.
+/// Escribe en el fichero persistente.
 fn append_disk(entry: &Value) {
     let _ = std::fs::create_dir_all(crate::cockpit_server::state_dir());
     if let Ok(mut f) = std::fs::OpenOptions::new()
@@ -231,14 +231,14 @@ fn append_disk(entry: &Value) {
     }
 }
 
-// / Optional external delivery (webhook). It does not block the broadcast.
+/// Entrega externa opcional (webhook). No bloquea la emisión.
 ///
 /// MEASURED (2026-12-03): la entrega usaba el binario `curl` de Termux
 /// (`/data/data/com.termux/files/usr/bin/curl`) y el movil NO TIENE curl
 /// ni wget (medido el 2026-11-21) => la entrega NUNCA funciono en el movil,
-// / even if the channel seemed configured.  Now the delivery is done by
-// /own daemon with its HTTP client (ureq + rustls): no processes
-// / external and with TLS.
+/// aunque el canal pareciera configurado.  Ahora la entrega la hace el
+/// propio daemon con su cliente HTTP (ureq + rustls): sin procesos
+/// externos y con TLS.
 fn deliver(entry: &Value) {
     let Some(url) = webhook_efectivo() else {
         return;
@@ -249,21 +249,21 @@ fn deliver(entry: &Value) {
     });
 }
 
-// / The file with the configuration of the delivery channel.
+/// El fichero con la configuracion del canal de entrega.
 const CHANNEL_FILE: &str = "alerts-channel.json";
 
-// / The path of the channel configuration file.
+/// La ruta del fichero de configuracion del canal.
 fn channel_path() -> String {
     format!("{}/{}", crate::cockpit_server::state_dir(), CHANNEL_FILE)
 }
 
-// / The delivery channel: WHERE alerts go outside of MegaDaemon.
+/// El canal de entrega: DONDE van las alertas fuera de MegaDaemon.
 ///
-// / MEASURED (2026-12-03): the channel could only be configured with the env
+/// MEASURED (2026-12-03): el canal solo se podia configurar con la env
 /// `MEGADAEMON_ALERT_WEBHOOK` (que solo pone el servicio) => en la UI
-// / it said "Channel none / Configured no" and the boss: "it must be fixed yes or
-// / yes". Now there is a PERSISTED configuration that is set from the UI; the
-// / env continues sending if it is set (it is the system one).
+/// ponia "Channel none / Configured no" y el jefe: "hay que arreglarlo si o
+/// si".  Ahora hay una configuracion PERSISTIDA que se pone desde la UI; la
+/// env sigue mandando si esta puesta (es la del sistema).
 pub fn channel_config() -> Value {
     if let Ok(url) = std::env::var("MEGADAEMON_ALERT_WEBHOOK") {
         let url = url.trim().to_string();
@@ -304,7 +304,7 @@ pub fn channel_config() -> Value {
     })
 }
 
-// /The host of a URL (without the credentials).
+/// El host de una URL (sin las credenciales).
 fn host_de(url: &str) -> String {
     url.split("//")
         .nth(1)
@@ -313,7 +313,7 @@ fn host_de(url: &str) -> String {
         .to_string()
 }
 
-// / Save the delivery channel (the webhook URL).  Returns the state.
+/// Guarda el canal de entrega (la URL del webhook).  Devuelve el estado.
 pub fn set_channel(url: &str) -> Result<Value, String> {
     let url = url.trim();
     if url.is_empty() {
@@ -327,12 +327,12 @@ pub fn set_channel(url: &str) -> Result<Value, String> {
     let path = channel_path();
     let body = serde_json::to_string_pretty(&json!({ "url": url, "saved_at": now() }))
         .map_err(|e| e.to_string())?;
-    // 0600: The URL can carry a token.
+    // 0600: la URL puede llevar un token.
     write_0600(&path, body.as_bytes())?;
     Ok(channel_config())
 }
 
-// /Deletes the saved delivery channel.
+/// Borra el canal de entrega guardado.
 pub fn clear_channel() -> Result<Value, String> {
     let p = channel_path();
     if std::path::Path::new(&p).exists() {
@@ -341,7 +341,7 @@ pub fn clear_channel() -> Result<Value, String> {
     Ok(channel_config())
 }
 
-// / Write a file with permissions 0600.
+/// Escribe un fichero con permisos 0600.
 fn write_0600(path: &str, data: &[u8]) -> Result<(), String> {
     use std::io::Write as _;
     use std::os::unix::fs::OpenOptionsExt;
@@ -357,7 +357,7 @@ fn write_0600(path: &str, data: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-// / The effective URL of the webhook (sent first, then saved).
+/// La URL efectiva del webhook (la env primero, luego la guardada).
 fn webhook_efectivo() -> Option<String> {
     if let Ok(url) = std::env::var("MEGADAEMON_ALERT_WEBHOOK") {
         let u = url.trim().to_string();
@@ -380,7 +380,7 @@ fn webhook_efectivo() -> Option<String> {
     }
 }
 
-// / Send a JSON to a URL with the daemon's own HTTP client.
+/// Envia un JSON a una URL con el cliente HTTP del propio daemon.
 fn enviar_webhook(url: &str, entry: &Value) -> Result<u16, String> {
     let config = ureq::Agent::config_builder()
         .timeout_global(Some(std::time::Duration::from_secs(15)))
@@ -396,7 +396,7 @@ fn enviar_webhook(url: &str, entry: &Value) -> Result<u16, String> {
     Ok(resp.status().as_u16())
 }
 
-// / Send a test alert through the channel (and say if it worked).
+/// Envia una alerta de prueba por el canal (y dice si ha funcionado).
 pub fn test_channel() -> Value {
     let cfg = channel_config();
     if cfg["configured"] != json!(true) {
@@ -423,12 +423,12 @@ pub fn test_channel() -> Value {
     }
 }
 
-// /Battery percentage (0 if could not be read).
+/// Porcentaje de batería (0 si no se pudo leer).
 fn batt(p: &crate::power_policy::PowerState) -> u8 {
     p.capacity_pct.unwrap_or(0)
 }
 
-// / Rules evaluable against the actual state of the device.
+/// Reglas evaluables contra el estado real del dispositivo.
 pub fn check_rules() -> Value {
     let mut raised = vec![];
 
@@ -464,7 +464,7 @@ pub fn check_rules() -> Value {
         ));
     }
 
-    // 2) Disk.
+    // 2) Disco.
     let df = crate::android::root_exec("df -P /data | tail -1", 15_000, 2048);
     if let Some(pct) = df
         .stdout
@@ -491,7 +491,7 @@ pub fn check_rules() -> Value {
         }
     }
 
-    // 3) Task queue overflowing or stuck.
+    // 3) Cola de tareas desbordada o atascada.
     let st = crate::task_scheduler::stats();
     let failed = st["by_state"]["failed"].as_u64().unwrap_or(0);
     if failed > 0 {
@@ -514,7 +514,7 @@ pub fn check_rules() -> Value {
         ));
     }
 
-    // 4) Appointments/reminders detected by the messaging module.
+    // 4) Citas/recordatorios detectados por el módulo de mensajería.
     if let Some(cands) = crate::messaging::alert_candidates()
         .get("candidates")
         .cloned()
@@ -551,11 +551,11 @@ pub fn check_rules() -> Value {
     })
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn la_severidad_se_parsea_y_se_ordena() {
         assert_eq!(Severity::parse("crit"), Severity::Crit);
         assert_eq!(Severity::parse("aviso"), Severity::Warn);
@@ -564,7 +564,7 @@ mod tests {
         assert!(Severity::Warn > Severity::Info);
     }
 
-    # [test]
+    #[test]
     fn deduplica_por_clave() {
         let a = raise("test.dedup", Severity::Info, "A", "b", "k1");
         let b = raise("test.dedup", Severity::Info, "A", "b", "k1");
@@ -574,7 +574,7 @@ mod tests {
         assert_eq!(al.count, 2, "el contador debeCREMENTar");
     }
 
-    # [test]
+    #[test]
     fn acuse_marca_y_filtra() {
         let id = raise("test.ack", Severity::Warn, "T", "B", "k-ack");
         assert!(list(None, false, 100)["alerts"]
@@ -595,7 +595,7 @@ mod tests {
             .any(|a| a["id"] == json!(id)));
     }
 
-    # [test]
+    #[test]
     fn el_filtro_por_severidad_respeta_el_minimo() {
         raise("test.sev.info", Severity::Info, "i", "b", "k-info");
         raise("test.sev.crit", Severity::Crit, "c", "b", "k-crit");

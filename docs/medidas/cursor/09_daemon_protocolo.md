@@ -1,4 +1,4 @@
-# CONTRACT 9 — THE "AGENT HOST DAEMON": LOCAL PROTOCOL (JSON-RPC / MCP stateless)
+# CONTRATO 9 — EL "AGENT HOST DAEMON": PROTOCOLO LOCAL (JSON-RPC / MCP stateless)
 
 Este es **el contrato más copiable de todo el paquete**: un daemon Node que
 implementa un **servidor MCP stateless sobre JSON-RPC 2.0** y habla con el backend de Cursor.
@@ -15,14 +15,14 @@ Copiados en `contratos/ficheros/`.
 
 ---
 
-# #9.1 How to boot
+## 9.1 Cómo se arranca
 
 `dist/bin/daemon.js`:
 ```js
 > [recortado: 13 lineas; la copia integra esta en la Drive privada, `cursor-3.32.4-contratos/`]
 ```
 
-# ## Flags and variables
+### Flags y variables
 
 | Flag / variable | Fichero | Significado |
 |---|---|---|
@@ -72,16 +72,16 @@ MegaDaemon (que también reparte claves a workers).
 
 ---
 
-# #9.2 The protocol: JSON-RPC 2.0 + MCP
+## 9.2 El protocolo: JSON-RPC 2.0 + MCP
 
-# ## Transport
+### Transporte
 
 `daemon.cjs:14993` — el daemon implementa un endpoint **stateless** (Streamable HTTP MCP):
 ```js
 > [recortado: 6 lineas; la copia integra esta en la Drive privada, `cursor-3.32.4-contratos/`]
 ```
 
-# ## Messages
+### Mensajes
 
 `daemon.cjs:14906` — esquemas Zod exactos:
 ```js
@@ -89,7 +89,7 @@ RequestIdSchema = union([string(), number().int()])
 > [recortado: 6 lineas; la copia integra esta en la Drive privada, `cursor-3.32.4-contratos/`]
 ```
 
-# ## Own JSON-RPC error codes
+### Códigos de error JSON-RPC propios
 
 `daemon.cjs:14907`:
 ```js
@@ -154,7 +154,7 @@ MegaDaemon debería adoptar: el deadline viaja en el mensaje, no se recalcula en
 
 ---
 
-# #9.4 Retry / retry budget
+## 9.4 Retry / presupuesto de reintentos
 
 `daemon.cjs:3647` — constantes literales:
 ```js
@@ -200,7 +200,7 @@ NOT MEASURED** (no está en el paquete).
 
 ---
 
-# #9.6 What the daemon does NOT have (NOT MEASURED)
+## 9.6 Lo que el daemon NO tiene (NOT MEASURED)
 
 - No hay binario `cursor-agent` en el `.deb`: `usr/share/cursor/bin/` solo contiene
   `cursor`, `cursor-tunnel`, `code-tunnel`. El CLI `cursor-agent` se distribuye aparte
@@ -212,7 +212,7 @@ NOT MEASURED** (no está en el paquete).
 
 ---
 
-# #9.7 Rating for MegaDaemon
+## 9.7 Valoración para MegaDaemon
 
 | Aspecto | Valoración | Motivo |
 |---|---|---|

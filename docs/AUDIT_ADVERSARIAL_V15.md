@@ -30,9 +30,9 @@
 
 ---
 
-# #0. Executive Summary
+## 0. Resumen ejecutivo
 
-# ## 0.1 The three discoveries that change the plan — and where they are **today** (07:2x)
+### 0.1 Los tres hallazgos que cambian el plan — y dónde están **hoy** (07:2x)
 
 > **Los tres están arreglados.** Lo que queda es *durable*: que no se pierdan.
 
@@ -62,7 +62,7 @@
    entrega del token root está cerrada, pero la **exención de token en los
    `GET`** sigue ⇒ de ahí el punto 1.
 
-# ## 0.2 Count per class
+### 0.2 Recuento por clase
 
 | Clase | P0 | P1 | P2 | P3 | Total |
 |---|---:|---:|---:|---:|---:|
@@ -81,7 +81,7 @@ A-01, A-02, A-03, A-04, A-07, A-15, B-01, B-02, B-06, C-06, D-01, D-02, D-09,
 D-10, **D-11**, G-05, I-01, **I-08** — + 7 límites honestos en §J, que no son
 defectos.)*
 
-# ## 0.3 Count by severity
+### 0.3 Recuento por severidad
 
 > **Actualizado el 2026-11-22** (§0.7): A-18 (resto) pasa a **CERRADO** ⇒
 > **59 defectos abiertos** (19 P1 / 36 P2 / 4 P3) y **22 cerrados** (los P0
@@ -96,7 +96,7 @@ defectos.)*
 | **P2** | 37 | degradación, coste o mentira técnica que se nota a la semana |
 | **P3** | 4 | higiene |
 
-# ## 0.4 The P0 — **ALL CLOSED** (none open!)
+### 0.4 Los P0 — **TODOS CERRADOS** (¡ninguno abierto!)
 
 | ID | Qué era | Cómo se cerró | Commiteado |
 |---|---|---|---|
@@ -113,7 +113,7 @@ defectos.)*
 > intercambio) ⇒ los endpoints de datos **exigen token** ⇒ **A-18 entero =
 > cerrado**. Ver **§0.7.1**.
 
-# ## 0.5 Repo health in one sentence
+### 0.5 Salud del repo en una frase
 
 64.918 líneas de Rust, 69 módulos, **31 módulos sin un solo test**, un
 `Cargo.toml` que desde v15 **desenrolla** (sin `panic = "abort"`, decisión
@@ -126,7 +126,7 @@ su tamaño en tres días** y ni el plan ni la suite lo han detectado.
 
 ---
 
-# #0.6 Test Harness Tab
+## 0.6 Ficha del arnés de pruebas
 
 `rust-core/tests/audit_adversarial_v15.rs` (nuevo, de esta auditoría,
 **no cableado en `lib.rs`**):
@@ -191,7 +191,7 @@ fix/mobile-web-bridge, `d87f0ba` fix/stability, `eacc9f0` cockpit-robust). Eso
 cambia **tres** cosas de este informe. Todas verificadas contra el código, no
 contra la memoria:
 
-# ## 0.7.1 A-18 (rest) → **CLOSED** ✅
+### 0.7.1 A-18 (resto) → **CERRADO** ✅
 
 El P1 abierto más grave de este informe (fuga de datos: cualquier app del móvil
 leía `/api/providers`, `/api/status`, `/api/live_frame`… **sin credencial**)
@@ -213,7 +213,7 @@ sigue decidiendo "local" por el `Host` + ausencia de cabeceras de proxy ⇒ un
 cliente local puede leer **la página** y las **sondas** sin credencial. Eso es
 información pública por diseño, no una fuga. **A-18 se cierra.**
 
-# ## 0.7.2 This report's line citations have been re-verified (tool)
+### 0.7.2 Las citas de línea de este informe se han re-verificado (herramienta)
 
 Las referencias `fichero.rs:línea` de este documento se comprueban contra `main`
 con `tools/verificar_citas_audit.py` (nuevo): para cada cita se busca el
@@ -225,7 +225,7 @@ identificador citado (`local_browser_request`, `requires_auth`,
 > herramienta para volver a comprobarlo (`--refrescar` reescribe las citas
 > desplazadas).
 
-# ## 0.7.3 **BUILD-01 (P0, NEW, already closed)** — the repo did not compile
+### 0.7.3 **BUILD-01 (P0, NUEVO, ya cerrado)** — el repo no compilaba
 
 No lo encontró esta auditoría: lo encontró el **CI**, y lo medí leyendo el
 log del job (los logs de Actions se descargan con
@@ -255,7 +255,7 @@ pero el log entero es el que dice el error real).
 * **Cerrado** en `8a29b80` (6 errores) + `eec5ecb` (E0432) + `20a37b4` (los
   22 arneses).
 
-# ## 0.7.4 The repeating pattern: **fleet merges roll back work**
+### 0.7.4 El patrón que se repite: **los merges de flota revierten el trabajo**
 
 Medido el 2026-11-22: un merge posterior ("unify local changes with v15
 fleet-convergence") **revirtió** la transformación de los arneses y la §0.7 de
@@ -271,7 +271,7 @@ seguido de un run COMPLETO en verde. Y el gate que falta es de proceso:
 con verde), no sólo "que el job de calidad avise".
 
 
-# # A. SECURITY
+## A. SEGURIDAD
 
 | ID | Sev | Ubicación | Defecto | Verificación | Impacto en el móvil | Corrección propuesta | Coste |
 |---|---|---|---|---|---|---|---|
@@ -295,7 +295,7 @@ con verde), no sólo "que el job de calidad avise".
 
 ---
 
-# # B. CLEAR CREDENTIALS
+## B. CREDENCIALES EN CLARO
 
 | ID | Sev | Ubicación | Defecto | Verificación | Impacto | Corrección | Coste |
 |---|---|---|---|---|---|---|---|
@@ -343,7 +343,7 @@ con verde), no sólo "que el job de calidad avise".
 
 ---
 
-# # E. PERFORMANCE AND RESOURCES (the S21 Ultra has JUST RAM)
+## E. RENDIMIENTO Y RECURSOS (el S21 Ultra va JUSTO de RAM)
 
 | ID | Sev | Ubicación | Defecto | Verificación | Impacto | Corrección | Coste |
 |---|---|---|---|---|---|---|---|
@@ -358,7 +358,7 @@ con verde), no sólo "que el job de calidad avise".
 
 ---
 
-# # F. ARCHITECTURE
+## F. ARQUITECTURA
 
 | ID | Sev | Ubicación | Defecto | Verificación | Impacto | Corrección | Coste |
 |---|---|---|---|---|---|---|---|
@@ -374,7 +374,7 @@ con verde), no sólo "que el job de calidad avise".
 
 ---
 
-# # G. TEST COVERAGE
+## G. COBERTURA DE TESTS
 
 | ID | Sev | Ubicación | Defecto | Verificación | Impacto | Corrección | Coste |
 |---|---|---|---|---|---|---|---|
@@ -387,7 +387,7 @@ con verde), no sólo "que el job de calidad avise".
 
 ---
 
-# # H. THE EXTERNAL AGENT AND THE FINDINGS CONVERTER
+## H. EL AGENTE EXTERNO Y EL CONVERSOR DE FINDINGS
 
 | ID | Sev | Ubicación | Defecto | Verificación | Impacto | Corrección | Coste |
 |---|---|---|---|---|---|---|---|
@@ -417,7 +417,7 @@ con verde), no sólo "que el job de calidad avise".
 
 ---
 
-# # J. WHAT YOU CAN'T DO (honest limits)
+## J. LO QUE NO SE PUEDE HACER (límites honestos)
 
 Esto **no son defectos**: son límites del sistema. Se listan porque el plan los
 hereda y porque el usuario debe saber qué **no** se puede prometer.
@@ -434,12 +434,12 @@ hereda y porque el usuario debe saber qué **no** se puede prometer.
 
 ---
 
-# # DERIVED IMPROVEMENT PLAN (4 waves)
+## PLAN DE MEJORA DERIVADO (4 olas)
 
 > Orden de ataque pensado para el **S21 Ultra** (10,2/10,5 GB, 78 % iow) y para
 > el **canal de despliegue** (el móvil tiene v13.3.0; el repo v14).
 
-# ## Wave 1 — CONSOLIDATE WHAT'S ALREADY FIXED (day 0-1, ~2 hours) — *not to be missed*
+### Ola 1 — CONSOLIDAR LO YA ARREGLADO (día 0-1, ~2 h) — *que no se pierda*
 
 > **Los 6 P0 están cerrados** (§0.4). Esta ola ya **no es arreglar**, es
 > **consolidar**: hacer durable lo que se arregló y cerrar lo que quedó a medias.
@@ -468,7 +468,7 @@ hereda y porque el usuario debe saber qué **no** se puede prometer.
 > en verde ⇒ los P0 están de verdad cerrados) y la web del móvil pintando datos
 > con el binario nuevo.
 
-# ## Wave 2 — ROBUSTNESS (days 2-5, ~3 days) — *system self-sustaining*
+### Ola 2 — ROBUSTEZ (días 2-5, ~3 días) — *que el sistema se sostenga solo*
 
 - **A-03/A-06/A-11**: **una sola política de destructividad** en todo el daemon
   (`Arsenal::exec_root` → `android::root_exec_tool`), y `confirm` para `/data/adb`.
@@ -496,7 +496,7 @@ hereda y porque el usuario debe saber qué **no** se puede prometer.
   errores propagados (no `unwrap_or_default`).
 - **C-10 + I-03**: subida por trozos (para que el agente externo pueda subir APKs).
 
-# ## Wave 3 — PERFORMANCE AND EXPERIENCE (week 1-2, ~4 days)
+### Ola 3 — RENDIMIENTO Y EXPERIENCIA (semana 1-2, ~4 días)
 
 - **E-01/E-02/E-08**: **cachés** para la config de la API key, la bóveda de
   proveedores y el resumen de estado; un endpoint "resumen" para la UI.
@@ -510,7 +510,7 @@ hereda y porque el usuario debe saber qué **no** se puede prometer.
   rotación de `audit.ndjson`, cachear el runner de root.
 - **F-05**: cablear (o borrar) `webui.rs` y `signing_vault.rs`.
 
-# ## Wave 4 — EXPANSION (week 2-4, ~2 weeks) — *what was missing*
+### Ola 4 — EXPANSIÓN (semana 2-4, ~2 semanas) — *lo que faltaba*
 
 - **F-01**: decidir el tablero único (`coordination.rs` = estado, `mesh.rs` =
   transporte) y **apagar** el segundo. Sin esto, la Ola 0 de "que el sistema se
@@ -541,7 +541,7 @@ G-01 (arneses versionados) ───────────► todas (nada se p
 
 ---
 
-# # TOP 10 (those that remain open — **there is no longer P0**)
+## TOP 10 (los que quedan abiertos — **ya no hay P0**)
 
 | # | ID | Sev | Defecto | Evidencia |
 |---|---|---|---|---|
@@ -556,7 +556,7 @@ G-01 (arneses versionados) ───────────► todas (nada se p
 | **9** | **C-01** | P1 | La estimación de tokens es `chars/4`; el propio repo dice que está entre un 15 % y un 30 % mal ⇒ el presupuesto de contexto se desborda (o se recorta de más) | `delegate.rs:864-872` + `tools/token_budget.py:6-8` |
 | **10** | **C-02** | P2 | `/api/hw_mmio` convierte "no se pudo leer" en "fichero vacío" ⇒ el análisis responde "no hay MMIO" en vez de "no existe ese fichero" | `cockpit_server.rs:1244-1251` |
 
-# # PROPOSED OWNERS (assignment of what remains without an owner)
+## DUEÑOS PROPUESTOS (asignación de lo que queda sin dueño)
 
 Actualizado a las **07:2x**: los P0 ya tienen dueño y **están arreglados**;
 esto es lo que **queda abierto** y quién debería tomarlo. **Propongo dueño, no
@@ -582,7 +582,7 @@ lo toco**: los ficheros de otros agentes son intocables para mí.
 
 ---
 
-# # Annex — How to reproduce
+## Anexo — Cómo reproducir
 
 ```bash
 cd /workspace/megadaemon/rust-core

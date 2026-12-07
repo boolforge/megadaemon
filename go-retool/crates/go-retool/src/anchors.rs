@@ -1,27 +1,27 @@
-// ! Anchors: milestone functions that are decompiled by hand.
+//! Anclajes ("anchors"): funciones hito que se decompilan a mano.
 //!
-// ! WHAT ARE THEY
-// ! An anchor is not just any symbol: it is a *milestone function* chosen at
-// ! hand to have a readable entry point to the binary.  In the binary of
+//! QUE SON
+//! Un anchor no es un simbolo cualquiera: es una *funcion hito* elegida a
+//! mano para tener un punto de entrada legible al binario.  En el binario de
 //! Antigravity (`liblanguage_server.so`, Go 1.28) el juego de anclajes cubre
-// ! three families:
+//! tres familias:
 //!
 //! * `entry`    -> los dos puntos de entrada del programa (`runtime.main` y
 //!   `main.main`).  Desde `main.main` se ve todo el arranque.
 //! * `mcp`      -> el SDK MCP de Google (`modelcontextprotocol/go-sdk`), que
-// !   is the language server transport (NewClient, Connect, discover,
-// !   AddTool, callTool, ListTools...).  It is the backbone of the binary.
+//!   es el transporte del language server (NewClient, Connect, discover,
+//!   AddTool, callTool, ListTools...).  Es la columna vertebral del binario.
 //! * `provider` -> los clientes de modelo (Gemini API, Google GenAI, los
-// !   Anthropic and OpenAI converters).  They are where you look like you
-// !   build the request to the model.
+//!   conversores de Anthropic y de OpenAI).  Son donde se ve como se
+//!   construye la peticion al modelo.
 //!
-// ! WHAT THEY POINT OUT
-// ! Each anchor points to an *observation point* of the binary: where
-// ! starts, where you speak MCP and where you speak with the model supplier.
-// ! An anchor is NOT a function that the binary "calls in a special way": it is
-// ! a function whose body allows us to understand a part of the program.  That's why
-// ! The go-retool export saves, for each anchor, the REAL address, the
-// ! size (extent) that gives the pclntab, the file and the source line, and a
+//! QUE SENALAN
+//! Cada anchor senala un *punto de observacion* del binario: donde se
+//! arranca, donde se habla MCP y donde se habla con el proveedor del modelo.
+//! Un anchor NO es una funcion que el binario "llame de forma especial": es
+//! una funcion cuyo cuerpo permite entender una parte del programa.  Por eso
+//! el export de go-retool guarda, para cada anchor, la direccion REAL, el
+//! tamano (extent) que da la pclntab, el fichero y la linea de origen, y una
 //! descripcion legible.
 //!
 //! FORMATO EN DISCO (`anchors.tsv`)
@@ -31,17 +31,17 @@
 //! La 2ª columna es el nombre "de simbolo" (el de la tabla `go.funcs.tsv`, con
 //! los `/` y los parentesis sustituidos por `_`) y la 3ª el nombre real de Go
 //! (`google3/third_party/.../mcp.NewClient`).  Este modulo lo lee, lo cruza
-// ! with the export of symbols (to add package, file, line and size) and
-// ! he writes it again.
+//! con el export de simbolos (para anadir paquete, fichero, linea y tamano) y
+//! lo vuelve a escribir.
 
 use crate::symbols::{Symbol,SymbolExport};
 use crate::{Error,Result};
 use serde::{Deserialize,Serialize};
 
-// / Version of the anchors document.
+/// Version del documento de anclajes.
 pub const ANCHORS_SCHEMA_VERSION:&str="1.0";
 
-// / A milestone function.
+/// Una funcion hito.
 #[derive(Debug,Clone,Serialize,Deserialize,PartialEq,Eq)]
 pub struct Anchor{
  /// Direccion virtual real (`0x...`).
@@ -50,27 +50,27 @@ pub struct Anchor{
  pub name:String,
  /// Nombre de simbolo original (columna 2 de `anchors.tsv`).
  pub symbol:String,
- // / Go package, if you can tell from the name.
+ /// Paquete Go, si se deduce del nombre.
  pub package:Option<String>,
- // / Source file.
+ /// Fichero fuente.
  pub file:Option<String>,
- // / Source line.
+ /// Linea fuente.
  pub line:Option<i32>,
  /// Tamano en bytes (extent de la pclntab: `end_va - va`).
  pub size:Option<u64>,
  /// Etiqueta de la familia (`entry`, `mcp`, `provider`, ...).
  pub tag:String,
- // / Which marks this anchor.
+ /// Que senala este anclaje.
  pub description:String,
 }
 
-// / Exported anchors document.
+/// Documento de anclajes exportado.
 #[derive(Debug,Clone,Serialize,Deserialize)]
 pub struct AnchorExport{
  pub schema_version:String,
  pub generator:Generator,
  pub count:u64,
- // / Checksum FNV-1a 64 of the rows (same mechanism as in the symbols).
+ /// Checksum FNV-1a 64 de las filas (mismo mecanismo que en los simbolos).
  pub rows_fnv1a64:String,
  pub anchors:Vec<Anchor>,
 }
@@ -78,7 +78,7 @@ pub struct AnchorExport{
 #[derive(Debug,Clone,Serialize,Deserialize)]
 pub struct Generator{ pub name:String, pub version:String }
 
-// / Known anchor families and their meaning.
+/// Familias de anclajes conocidas y su significado.
 pub const TAG_DESCRIPTIONS:&[(&str,&str)]=&[
  ("entry","Punto de entrada del programa (runtime.main / main.main): aqui se ve el arranque completo."),
  ("mcp","Cliente/servidor del SDK MCP de Google: el transporte del language server."),
@@ -87,13 +87,13 @@ pub const TAG_DESCRIPTIONS:&[(&str,&str)]=&[
  ("config","Lectura de ficheros de configuracion (admin_settings.json y similares)."),
 ];
 
-// / Readable description of a label.
+/// Descripcion legible de una etiqueta.
 pub fn describe_tag(tag:&str)->String{
  for (t,d) in TAG_DESCRIPTIONS{ if *t==tag { return d.to_string(); } }
  format!("Anclaje de la familia '{tag}'.")
 }
 
-// / TSV row of an anchor (without line break).
+/// Fila TSV de un anclaje (sin salto de linea).
 pub fn tsv_row(a:&Anchor)->String{
  let loc=match (&a.file,a.line){
   (Some(f),Some(l))=>format!("{f}:{l}"),
@@ -105,7 +105,7 @@ pub fn tsv_row(a:&Anchor)->String{
  format!("{}\t{}\t{}\t{}\t{}\t{}",a.addr,a.name,a.symbol,loc,a.tag,size)
 }
 
-// / Complete TSV anchor document.
+/// Documento TSV completo de anclajes.
 pub fn to_tsv(exp:&AnchorExport)->String{
  let mut out=String::new();
  for a in &exp.anchors{ out.push_str(&tsv_row(a)); out.push('\n'); }
@@ -128,8 +128,8 @@ pub fn parse_tsv(text:&str)->Result<AnchorExport>{
    Some((f,l))=>match l.parse::<i32>(){Ok(v)=>(Some(f.to_string()),Some(v)),Err(_)=>(Some(p[3].to_string()),None)},
    None=>if p[3]=="?"||p[3].is_empty(){(None,None)}else{(Some(p[3].to_string()),None)},
   };
-  // Column 2 = symbol name (mangled); column 3 = real name of Go.
-  // If the 3rd is empty, the 2nd is used (case of names without characters
+  // Columna 2 = nombre de simbolo (mangled); columna 3 = nombre real de Go.
+  // Si la 3ª viene vacia, se usa la 2ª (caso de los nombres sin caracteres
   // especiales, como `runtime.main`, donde ambas coinciden).
   let symbol=p[1].to_string();
   let real=if p[2].is_empty(){symbol.clone()}else{p[2].to_string()};
@@ -149,7 +149,7 @@ pub fn parse_tsv(text:&str)->Result<AnchorExport>{
  Ok(build_export(&anchors))
 }
 
-// / Builds the export document from a list of anchors.
+/// Construye el documento de export a partir de una lista de anclajes.
 pub fn build_export(anchors:&[Anchor])->AnchorExport{
  let mut rows=Vec::new();
  for a in anchors{ rows.extend_from_slice(tsv_row(a).as_bytes()); }
@@ -162,8 +162,8 @@ pub fn build_export(anchors:&[Anchor])->AnchorExport{
  }
 }
 
-// / Cross the anchors with the symbol export: add package, file,
-// / line and size (extent) that are in the pclntab.
+/// Cruza los anclajes con el export de simbolos: anade paquete, fichero,
+/// linea y tamano (extent) que si estan en la pclntab.
 pub fn enrich(anchors:&mut [Anchor],symbols:&SymbolExport){
  let by_addr:std::collections::HashMap<&str,&Symbol>=
   symbols.functions.iter().map(|s|(s.va.as_str(),s)).collect();
@@ -178,10 +178,10 @@ pub fn enrich(anchors:&mut [Anchor],symbols:&SymbolExport){
  }
 }
 
-// / Default anchors: the "milestones" that always interest you.
+/// Anclajes por defecto: los "hitos" que siempre interestsan.
 ///
-// / They are selected by the actual Go name (not by address), so the
-// / The same set works for any build of the same product.
+/// Se seleccionan por el nombre real de Go (no por direccion), de modo que el
+/// mismo conjunto sirve para cualquier build del mismo producto.
 pub fn select_default(symbols:&SymbolExport)->Vec<Anchor>{
  let mut out=Vec::new();
  for s in &symbols.functions{
@@ -197,7 +197,7 @@ pub fn select_default(symbols:&SymbolExport)->Vec<Anchor>{
  out
 }
 
-// / Anchors of known families (MCP and suppliers) by package pattern.
+/// Anclajes de las familias conocidas (MCP y proveedores) por patron de paquete.
 pub fn select_by_pattern(symbols:&SymbolExport,tag:&str,needles:&[&str])->Vec<Anchor>{
  let mut out=Vec::new();
  for s in &symbols.functions{
@@ -209,7 +209,7 @@ pub fn select_by_pattern(symbols:&SymbolExport,tag:&str,needles:&[&str])->Vec<An
  out
 }
 
-// / Builds an anchor from an exported symbol.
+/// Construye un anclaje a partir de un simbolo exportado.
 pub fn anchor_from_symbol(s:&Symbol,tag:&str)->Anchor{
  Anchor{
   addr:s.va.clone(),
@@ -224,7 +224,7 @@ pub fn anchor_from_symbol(s:&Symbol,tag:&str)->Anchor{
  }
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests{
  use super::*;
  use crate::symbols::{Source,SymbolExport,Generator,Symbol};

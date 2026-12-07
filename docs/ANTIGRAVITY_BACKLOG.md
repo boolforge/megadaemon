@@ -1,4 +1,4 @@
-# Antigravity backlog (recovered from S21 Ultra) — 2026-11-22
+# Backlog de Antigravity (recuperado del S21 Ultra) — 2026-11-22
 
 > **Qué es esto**: el backlog real del cliente Antigravity (`com.agy`) del S21
 > Ultra, **leído del dispositivo por root** el 2026-11-22 (01:00–01:12 CET),
@@ -18,7 +18,7 @@
 
 ---
 
-# #0. Executive Summary
+## 0. Resumen ejecutivo
 
 | | |
 |---|---|
@@ -36,7 +36,7 @@
 
 ---
 
-# #1. The recovered backlog (entire)
+## 1. El backlog recuperado (íntegro)
 
 `tasks.json` son **2091 B** y contiene un **array JSON de 2 tareas**, no una.
 La segunda estaba oculta porque el `last_output` de la primera (1.039 B) se
@@ -121,9 +121,9 @@ task_553653     minimax_bootstrap               true    delay    -       (nunca)
 
 ---
 
-# #2. What work is kept and what was lost
+## 2. Qué trabajo se conserva y qué se perdió
 
-# ## 2.1 Conserved (measured)
+### 2.1 Se conserva (medido)
 
 | dónde | qué | tamaño / fecha |
 |---|---|---|
@@ -179,9 +179,9 @@ ciclo #38.
 
 ---
 
-# # 3. Diagnosis of the cut (with evidence)
+## 3. Diagnóstico del corte (con evidencia)
 
-# ## 3.1 VERIFIED — the micro-daemon died silently, with a "Worker started" as the last trace
+### 3.1 VERIFICADO — el micro-daemon murió en silencio, con un "Worker started" como último rastro
 
 `daemon.log` termina **exactamente** en el arranque del ciclo #38:
 
@@ -198,7 +198,7 @@ ciclo #38.
   sobre las 860 líneas ⇒ **0**. El daemon murió **sin registrar un error**.
   (Cada línea sale duplicada en el log: el logger escribe dos veces.)
 
-# ## 3.2 VERIFIED — it was not an app crash (no crash)
+### 3.2 VERIFICADO — no fue un crash de la app (no hay volcado)
 
 * `crashes/` sólo contiene **2 ficheros de 0 bytes**:
   `crash_4221_…log` (2026-11-20 02:18) y `crash_3492_…log` (2026-11-21 19:23).
@@ -211,7 +211,7 @@ ciclo #38.
 
 ⇒ **No hay crash dump ⇒ fue un KILL (SIGKILL), no una excepción.**
 
-# ## 3.3 VERIFIED — the process no longer exists and its PID was recycled
+### 3.3 VERIFICADO — el proceso ya no existe y su PID se recicló
 
 * `daemon/daemon.pid` contiene **`6905`** (4 B, escrito 2026-11-19 10:16).
 * El PID **6905** hoy es **`io.github.mekhontsev.magicdesk`** (otra app) ⇒ el
@@ -222,7 +222,7 @@ ciclo #38.
 ⇒ **El planificador de tareas vive DENTRO del proceso de la app.** Cuando ese
 proceso muere, el backlog se queda colgado para siempre.
 
-# ## 3.4 VERIFIED — reboots don't save it either (and the reboot was manual)
+### 3.4 VERIFICADO — los reinicios tampoco lo salvan (y el reboot fue manual)
 
 * `dropbox` registra **4 reinicios** posteriores:
   `SYSTEM_BOOT@1795156980589` (20-Nov 07:23), `@1795202713076` (20-Nov 20:25),
@@ -243,7 +243,7 @@ proceso muere, el backlog se queda colgado para siempre.
   una** de las dos tareas, con el móvil **reiniciado 4 veces** y la app
   **viva** desde el 21-Nov 19:23.
 
-# ## 3.5 VERIFIED — the log cut: two windows and a 27-hour gap
+### 3.5 VERIFICADO — el corte del log: dos ventanas y un hueco de 27 h
 
 Histograma de marcas de tiempo en `daemon.log` (860 líneas):
 
@@ -262,7 +262,7 @@ Histograma de marcas de tiempo en `daemon.log` (860 líneas):
 completo antes de morir ⇒ no es un proceso estable, es un proceso **que cae
 y nadie lo levanta**.
 
-# ## 3.6 VERIFIED (resource context, **not** causality) — memory and load
+### 3.6 VERIFICADO (contexto de recursos, **no** causalidad) — memoria y carga
 
 Medido a las 01:00 del 22-Nov:
 
@@ -279,7 +279,7 @@ swap usada: 3.341 MB de 4.095 MB        load average: 22.41 23.04 21.14
 * El propio ciclo del backlog es un trabajo pesado (RE + builds + Frida): es
   el mismo perfil que ya consumía el móvil 37 veces.
 
-# ## 3.7 NOT VERIFIED
+### 3.7 NO VERIFICADO
 
 * **La señal concreta que mató al proceso el 19-Nov 10:21:33.** No hay
   `dmesg` de ese arranque (el buffer de kernel retenido por el dropbox sólo
@@ -300,7 +300,7 @@ swap usada: 3.341 MB de 4.095 MB        load average: 22.41 23.04 21.14
 
 ---
 
-# #4. Measured design defects (the technical backlog)
+## 4. Defectos medidos del diseño (el backlog técnico)
 
 | # | defecto | evidencia | arreglado en esta rama |
 |---|---|---|---|
@@ -314,7 +314,7 @@ swap usada: 3.341 MB de 4.095 MB        load average: 22.41 23.04 21.14
 
 ---
 
-# #5. Boot proposed and applied in this branch
+## 5. Arranque propuesto y aplicado en esta rama
 
 Tres ficheros nuevos (nada existente tocado):
 
@@ -324,7 +324,7 @@ Tres ficheros nuevos (nada existente tocado):
 | `deploy/antigravity-tasks.py` | vuelca `tasks.json` en TSV/JSON **sin credenciales** y en modo `--pending` saca las tareas `delay` con `run_at` pasado que **nunca corrieron** (detecta `task_553653`) |
 | `deploy/antigravity-task-supervisor.sh` | bucle que (a) hace **catch-up** de las pendientes, (b) lanza el runner cada N s, (c) **no pisa** al daemon de la app si está vivo (`daemon.log` tocado hace poco ⇒ el daemon es el dueño), y (d) `--install` deja un `service.d` de Magisk (`/data/adb/service.d/97-antigravity-tasks.sh`) ⇒ **arranca solo tras cada reinicio**, que es el mecanismo que ya usa este móvil (`91-adb-tcp.sh`, `98-cloudflared.sh`, `99-megadaemon.sh`) |
 
-# ## 5.1 Verified on mobile (by root, 2026-11-22)
+### 5.1 Verificado en el móvil (por root, 2026-11-22)
 
 | prueba | resultado |
 |---|---|
@@ -342,7 +342,7 @@ Tres ficheros nuevos (nada existente tocado):
 > `flock -n fichero -c cmd` (`Unknown option 'c'`). Por eso el lock es un
 > **`mkdir` atómico** con detección de lock huérfano por antigüedad.
 
-# ## 5.2 How the swarm reads it
+### 5.2 Cómo lo lee el enjambre
 
 ```bash
 # estado del último ciclo (JSON)
@@ -356,7 +356,7 @@ ls -t /data/local/tmp/megadaemon/antigravity/logs/ | head
   /data/local/tmp/megadaemon/antigravity/antigravity-tasks.py
 ```
 
-# ## 5.3 How to activate (owner's decision)
+### 5.3 Cómo se activa (decisión del dueño)
 
 ```bash
 # 1) instalar (copia + service.d + arranca el bucle)
@@ -376,7 +376,7 @@ sh /data/local/tmp/megadaemon/antigravity/antigravity-task-supervisor.sh --statu
 
 ---
 
-# # 6. Earrings that I leave marked (I don't do them)
+## 6. Pendientes que dejo señalados (no los hago yo)
 
 1. **`task_553653` (`minimax_bootstrap`)** sigue sin correr: su `run_at`
    (2026-11-19 12:09:13) ya pasó, así que el catch-up la Coggerá en cuanto se

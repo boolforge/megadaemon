@@ -3,7 +3,7 @@
 **Date:** 2026-10-16  
 **Mode:** Adversarial zero-trust, recursive closure
 
-# # Blue-Team Merits (retained + strengthened)
+## Blue-Team Merits (retained + strengthened)
 
 - Three-tier MAS routing remains the strongest available architecture for LTO decompilation under Rice’s bound.
 - Multi-ISA parametric core (ArchProfile) is now guarded by a normative completeness checklist.
@@ -13,7 +13,7 @@
 - Pure-Python verification suite (overlap, polarity, alignment, conformal, badges) passes exhaustively.
 - Implementation obligations are now contracts with acceptance criteria rather than soft roadmap statements.
 
-# # Red-Team Residual (honest)
+## Red-Team Residual (honest)
 
 - O-1 (CIRX Stage-1 lifter) and O-4 (Layer-5 relational harness) are still unbuilt. The document correctly forbids absolute data-flow and formal-trace-equivalence claims until those obligations are discharged.
 - Empirical figures for Layers 2/3 remain carried-forward (P0 verification debt).

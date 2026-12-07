@@ -1,4 +1,4 @@
-# Cockpit API v2 — MegaDaemon v14
+# API v2 del cockpit — MegaDaemon v14
 
 > Especificación de la capa `rust-core/src/webui.rs` (agregadores JSON) y de los
 > endpoints que consume la UI nueva `web/cockpit_v2.html`.
@@ -11,7 +11,7 @@
 
 ---
 
-# #1. Why it exists
+## 1. Por qué existe
 
 La UI v1 hace ~40 peticiones sueltas (una por dato) y sólo pinta lo que su
 HTML sabe pintar.  De ahí las quejas reales:
@@ -60,7 +60,7 @@ pub mod webui;
 `webui::dispatch` devuelve `None` para cualquier ruta que no sea `/api/v2/*`,
 así que **no interfiere** con el flujo actual.
 
-# ## UI v2 can be updated **without recompiling**
+### La UI v2 se puede actualizar **sin recompilar**
 
 `GET /v2` (y `/ui`) y `GET /webui_v2.css` se sirven así:
 
@@ -114,7 +114,7 @@ UI pueda documentarla (panel "Sistema").
 
 ---
 
-# #4. Route table
+## 4. Tabla de rutas
 
 Fuente de verdad: `webui::api_v2_routes() -> Vec<(&'static str, &'static str)>`.
 Un test de Rust comprueba que **la UI llama exactamente a estas rutas** y que
@@ -167,7 +167,7 @@ proveedor), `POST /api/sync/harvest` (forzar sync) y `POST /api/session/exchange
 
 ---
 
-# #5. JSON Contract
+## 5. Contrato JSON
 
 ### 5.1 Envoltura común
 
@@ -264,7 +264,7 @@ proveedor), `POST /api/sync/harvest` (forzar sync) y `POST /api/session/exchange
 }
 ```
 
-# ## 5.4 Bus actions
+### 5.4 Acciones del bus
 
 ```jsonc
 // POST /api/v2/nodes/assign
@@ -516,7 +516,7 @@ condiciones; el motor cruza oferta y demanda y reparte.  Si un nodo no puede
 compartir (batería, calor, modo *dedicada*, sin cargador) **no se le ofrece
 nada**: la regla manda antes que la urgencia.
 
-# ## Types of work
+### Tipos de trabajo
 
 `inference` (LLM/embeddings) · `build` (compilación, DEX, firma) ·
 `compute` (CPU genérica) · `network` (scrape, sincronización) ·
@@ -544,7 +544,7 @@ Se guardan en `<cockpit_state>/mesh_rules.json`
 (`{"version":1,"nodes":{"<id>":{…},"*":{…}}}`); la clave `"*"` es la política
 común para los nodos que no tienen reglas propias.
 
-# ## Capacity offered
+### Capacidad ofrecida
 
 ```
 capacidad = (1 − reserved_ratio) × (1 − carga)
@@ -555,7 +555,7 @@ Si la capacidad baja del 5 % o hay un bloqueo (dedicada, sin cargador,
 batería baja, térmico, temperatura alta) el nodo **no comparte** y la
 respuesta explica por qué.
 
-# ## Puntuação (equity: everyone must contribute)
+### Puntuação (equidad: todos deben contribuir)
 
 ```
 puntuación = capacidad × (1 + priority_bias/100) × equidad
@@ -565,7 +565,7 @@ equidad    = 1 + (1 − %contribución/100) × 0.5
 Quien menos ha contribuido recibe hasta un ×1.5 de empujón: el reparto
 empuja a que **todos los nodos aporten** trabajo en vez de que uno se coma todo.
 
-# ##JSON contract
+### Contrato JSON
 
 ```jsonc
 // GET /api/v2/market
@@ -713,7 +713,7 @@ Markdown se genera en memoria y se devuelve.
 
 ---
 
-# #5.15 Bus dashboard, voice and administration
+## 5.15 Tablero del bus, voz y administración
 
 ### `POST /api/v2/tasks/claim` · `/release` · `/report`
 
@@ -755,7 +755,7 @@ el móvil necesite un PAT de GitHub** (ninguna credencial de escritura en el
 dispositivo).  Si el móvil aún no ha publicado estado ⇒ `404`
 `{"error":"channel_state_missing"}`.
 
-# ## Policy on actions that **publish mobile data outside**
+### Política de acciones que **publican datos del móvil fuera**
 
 Regla (aplicada ya por `channel_publish` y por las acciones de esta API):
 
@@ -832,7 +832,7 @@ pub fn share_root() -> std::path::PathBuf;
 
 ---
 
-# #7. State Paths on Disk
+## 7. Rutas de estado en disco
 
 | Qué | Dónde | Variable de entorno |
 |---|---|---|
@@ -844,7 +844,7 @@ pub fn share_root() -> std::path::PathBuf;
 
 ---
 
-# #8. Tests
+## 8. Tests
 
 `rust-core/src/webui.rs` lleva **23 tests** (`cargo test --release webui` → *23 passed, 0 failed*):
 
@@ -876,7 +876,7 @@ pub fn share_root() -> std::path::PathBuf;
 
 ---
 
-# #9. Honest Limitations
+## 9. Limitaciones honestas
 
 * **El bus puede no existir**: sin `mesh_board.json` compartido, la vista Nodos
   lo dice y las acciones fallan con `bus_not_deployed`.  La v2 no crea el bus

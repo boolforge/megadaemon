@@ -1,22 +1,22 @@
-// ! The test of the downloaded binary, in a sandbox.
+//! The test of the downloaded binary, in a sandbox.
 //!
-// ! WHAT THE TEST PROVES
+//! WHAT THE TEST PROVES
 //! --------------------
-// ! That the binary that was just downloaded is not a broken build: it is
-// ! started with ITS OWN state directory and on a FREE port, and it has to
+//! That the binary that was just downloaded is not a broken build: it is
+//! started with ITS OWN state directory and on a FREE port, and it has to
 //! answer `/health` with 200 and with the SHA-256 of the file that was
 //! downloaded.
 //!
-// ! The binary in service is NOT involved: it keeps running with the file it
-// ! had.  That is the whole point: the new binary is proven BEFORE it
-// ! replaces the old one.
+//! The binary in service is NOT involved: it keeps running with the file it
+//! had.  That is the whole point: the new binary is proved BEFORE it
+//! replaces the old one.
 //!
-// ! WHY A SANDBOX
+//! WHY A SANDBOX
 //! -------------
-// ! The daemon writes in its state directory (the tunnel URL, the channel,
-// ! the logs) and it opens the port of the cockpit.  Both are pointed to a
+//! The daemon writes in its state directory (the tunnel URL, the channel,
+//! the logs) and it opens the port of the cockpit.  Both are pointed to a
 //! temporary directory inside `<state>/tmp`, so the test does not disturb
-// ! the phone and the temporaries are removed at the end.
+//! the phone and the temporals are removed at the end.
 
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -28,36 +28,36 @@ use crate::probe::Probe;
 /// How often the `/health` of the sandbox is asked.
 pub const POLL_INTERVAL: Duration = Duration::from_millis(500);
 
-// / What the test needs to run.
+/// What the test needs to run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SmokeRequest {
-    // / The binary that was downloaded (the one to test).
+    /// The binary that was downloaded (the one to test).
     pub binary: PathBuf,
-    // / The SHA-256 that the binary has to publish.
+    /// The SHA-256 that the binary has to publish.
     pub expected_sha256: String,
-    // / The port of the sandbox (a free one).
+    /// The port of the sandbox (a free one).
     pub port: u16,
-    // / How long the binary has to answer.
+    /// How long the binary has to answer.
     pub timeout: Duration,
-    // / The temporary directory of the test.
+    /// The temporary directory of the test.
     pub sandbox: PathBuf,
 }
 
-// /How the test ended.
+/// How the test ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SmokeReport {
-    // / Whether the binary passed the test.
+    /// Whether the binary passed the test.
     pub ok: bool,
-    // / Why it passed or why it failed.
+    /// Why it passed or why it failed.
     pub reason: String,
-    // / The SHA-256 that the binary published.
+    /// The SHA-256 that the binary published.
     pub reported_sha256: Option<String>,
-    // / The HTTP status that the binary answered.
+    /// The HTTP status that the binary answered.
     pub http_status: Option<u16>,
 }
 
 impl SmokeReport {
-    // / A failed test.
+    /// A failed test.
     pub fn failed(reason: impl Into<String>) -> SmokeReport {
         SmokeReport {
             ok: false,
@@ -68,24 +68,24 @@ impl SmokeReport {
     }
 }
 
-// / A free port of the loopback.
+/// A free port of the loopback.
 ///
-// / The port is free NOW: between this moment and the start of the binary
-// / another process could take it (it is a race that does not happen in the
-// / practice of the phone, and the test fails loudly if it does).
+/// The port is free NOW: between this moment and the start of the binary
+/// another process could take it (it is a race that does not happen in the
+/// practice of the phone, and the test fails loudly if it does).
 pub fn free_port() -> Option<u16> {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").ok()?;
     listener.local_addr().ok().map(|addr| addr.port())
 }
 
-// / Stops the binary of the sandbox (it is killed, not asked to stop: the
-// / test does not care about what it is doing with the state directory).
+/// Stops the binary of the sandbox (it is killed, not asked to stop: the
+/// test does not care about what it is doing with the state directory).
 fn stop(child: &mut Child) {
     let _ = child.kill();
     let _ = child.wait();
 }
 
-// / The last lines of the log of the sandbox (for the reason of a failure).
+/// The last lines of the log of the sandbox (for the reason of a failure).
 fn log_tail(sandbox: &Path) -> String {
     let mut tail = String::new();
     for name in ["daemon.err", "daemon.out"] {
@@ -112,7 +112,7 @@ fn log_tail(sandbox: &Path) -> String {
     tail.trim().to_string()
 }
 
-// / Runs the test of the downloaded binary.
+/// Runs the test of the downloaded binary.
 pub fn run(request: &SmokeRequest, probe: &dyn Probe) -> SmokeReport {
     let sandbox = &request.sandbox;
     let state = sandbox.join("state");

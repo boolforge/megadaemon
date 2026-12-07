@@ -1,10 +1,10 @@
-# Conversation corpus — all agents
+# Corpus de conversaciones — todos los agentes
 
 Todo lo dicho en las sesiones de todos los agentes, volcado a notas legibles,
 decodibles e indexables. Este directorio es el entregable; se regenera con
 `python3 tools/corpus_build.py` + `python3 tools/corpus_facts.py`.
 
-# # Measured status
+## Estado medido
 
 | magnitud | valor |
 |---|---|
@@ -31,7 +31,7 @@ decodibles e indexables. Este directorio es el entregable; se regenera con
 | `INDEX.md` | tabla de sesiones con enlace al fichero correspondiente |
 | `inline/*.json` | respuestas que el harness dejó en línea (no persistidas) y sehado a mano |
 
-# # MEASUREMENT LIMITATION (important)
+## LIMITACIÓN MEDIDA (importante)
 
 `session_messages` **no pagina**. Medido en esta sesión:
 
@@ -53,7 +53,7 @@ del principio** y no hay forma de obtenerlos con la herramienta expuesta.
 `msg_id` y no por `timestamp`) que la herramienta no expone. La API pública
 `session_messages(session_id, limit, before)` no lo ofrece.
 
-# # How the distribution was resolved page → session
+## Cómo se resolvió el reparto página → sesión
 
 Como `before` no pagina, **cada sesión aporta como mucho una página** ⇒ el
 reparto es una biyección. El asignador (`tools/corpus_build.py`,
@@ -69,7 +69,7 @@ páginas se deduplican por hash de contenido antes de asignar (45 de 153
 artefactos iniciales eran duplicados: cada llamada MCP genera un artefacto
 nuevo aunque la página sea la misma).
 
-# ## Which artifacts are read
+### Qué artefactos se leen
 
 | fuente | qué aporta |
 |---|---|
@@ -77,7 +77,7 @@ nuevo aunque la página sea la misma).
 | `/workspace/.mavis/tool-results/*/call_*/chunks/*.txt` | artefactos crudos de una sesión anterior (25 `session_messages`, hasta 5,4 MB, truncados con estrategia `global_head_tail`) |
 | `docs/corpus/inline/*.json` | respuestas pequeñas que el harness dejó en línea y no persistió, recopiladas a mano |
 
-# # Play
+## Reproducir
 
 ```bash
 cd /workspace/antigravity

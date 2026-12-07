@@ -5,7 +5,7 @@ Binario nativo que sustituye a `tools/renovar-drive.sh` (429 líneas de shell, b
 (ADB está bloqueado: nadie puede empujar un fichero desde fuera), guiando al jefe por
 el flujo OAuth.
 
-# # Why (the problem, boss's verbatim)
+## Por qué (el problema, verbatim del jefe)
 
 > «El Google Drive falla dentro de megadaemon, al menos en el movil, me pide hacer el
 > login puerco con 29 URLs que da que ninguna va»
@@ -18,7 +18,7 @@ la que está registrada (`http://localhost`).
 El cliente OAuth del proyecto es de tipo **WEB** (lleva `client_secret`), así que el
 flujo `device_code` de Google **no puede funcionar** (`invalid_client`): no se ofrece.
 
-# # Commands
+## Comandos
 
 | comando | qué hace |
 |---|---|
@@ -40,7 +40,7 @@ en la línea de comandos queda en `/proc/*/cmdline`.
 - Un error OAuth (4xx) **no** se reintenta: es determinista.
 - Idempotente: con el token vivo no se pide nada.
 
-# # Evidence
+## Pruebas
 
 ```sh
 cd crates/drive-oauth && CARGO_TARGET_DIR=../../target cargo test --manifest-path Cargo.toml

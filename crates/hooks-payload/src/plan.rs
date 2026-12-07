@@ -42,7 +42,7 @@ pub struct Objetivo {
     /// Qué se hace con la llamada (`observar`, `sustituir_url`, ...).
     pub tarea: String,
     // / Value to RETURN (in hexadecimal) when the task replaces: is the
-    // /content with which the function returns is replaced.
+    // /content with which the function return is replaced.
     ///
     /// Para una `string` de Go el retorno son **dos** registros (puntero +
     // / length): the payload writes the bytes to the process memory and

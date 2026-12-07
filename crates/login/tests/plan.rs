@@ -216,7 +216,7 @@ fn an_optional_tap_of_a_node_that_is_not_there_does_nothing() {
 # [test]
 fn the_account_is_not_tapped_when_the_screen_cannot_be_checked() {
     // MEASURED (2026-12-04, lane login): the hierarchy of the ActivityManager
-    // has no text, so the row of the account cannot be verified.  drivers
+    // has no text, so the row of the account cannot be verified.  driver
     // does NOT tap a row that it cannot check: it stops and says what the
     // owner has to tap.
     const VIEWS: &str = include_str!("fixtures/dumpsys_chatgpt.xml");

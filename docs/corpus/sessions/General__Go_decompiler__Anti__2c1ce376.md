@@ -741,13 +741,13 @@ Let me check the symbols task + list deliverables.
 
 Hecho. Resumen de lo que cambió respecto a mi respuesta anterior (y era un error real de partida, no un matiz).
 
-# # What was missing and that's it
+## Lo que faltaba y ya está
 
 **El artefacto NO era "no encontrado": estaba en Drive y yo no miré.** El volcado del móvil (`tools/drive_ls.py`, carpeta pública `1L-XKLJKy68Jmjf0K8uIRXOklL4gUIdO1`) tiene `com.agy.app` = **103.469.317 B**, sha256 `c43b4adbc20050619dc441522385cd78500d3b8fd00a525b3d15f0ee258411b8` → **idéntico al que ya declaraba `docs/ANTIGRAVITY_INTEL.md` §1.1** ⇒ es el APK del móvil. De ahí: `liblanguage_server.so`, **181.358.800 B**, sha256 `f25135e4b4a2c4a8e4cb319dc36b13eb98fa4718fa80aaae5a7819935370ff27`.
 
 **Medido (todo con `readelf`/`file`/parseo real):** ELF64 **AArch64 PIE**, **stripped** (sin `.symtab`; sólo symtab dinámico de 12.713 B), `.go.buildinfo` presente, **sin `.gopclntab`** (el `pclntab` vive dentro de **`.lrodata`** @0x1449ff0), **Go `go1.28-20260921-RC02 cl/985595000`** (build **interno** de Google), layout 1.20, **161.682 funciones**. No ofuscado (nombres `google3/...` legibles).
 
-# # The 5 conclusions
+## Las 5 conclusiones
 
 1. **La herramienta de referencia se invierte en este caso**: **GoReSym v3.4.1 devuelve salida VACÍA (rc=0)** con este binario, incluso con `-v 1.28`; **`unstrip` 2.0.0 (crate Rust, MIT/Apache-2.0) sí lo lee** (161.682 funciones, `--buildinfo` correcto, exportadores Ghidra/IDA/Binja, `--symbols-as elf`). ⇒ El tope real es el **layout del `pclntab`**, no el número de versión ⇒ el motor Rust debe **embeber el parser de pclntab 1.20**, no "llamar a GoReSym".
 2. **El script definitivo ya está publicado** por el principal: `deploy/instalador-megadaemon.sh` (35 KB, los **dos caminos** móvil/PC, `--diagnostico/--instalar/--selftest/--build`, release por URL estable `releases/latest/download/<asset>` **sin API ni cuota**, sha256 verificado, rollback) + `fix-movil.sh`/`fix-entorno.sh` como wrappers. **Está en `main` (commit `e3b7202`)** y se baja en el móvil con una línea (ver abajo). Mi `md-repair-definitivo.sh` es el ORIGINAL de sus piezas únicas (build con NDK, release sin API, selftest, relay, veredicto).

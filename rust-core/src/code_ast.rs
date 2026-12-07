@@ -1,7 +1,7 @@
-// ! Structural Code Intelligence via Tree-sitter (PoC 2).
+//! Structural Code Intelligence via Tree-sitter (PoC 2).
 //!
 //! Provides exact AST symbol extraction (fn, struct, enum, trait, impl, mod)
-// ! and post-edit syntax error detection for Rust source files.
+//! and post-edit syntax error detection for Rust source files.
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -127,11 +127,11 @@ pub fn analyze_file(path: &Path) -> Result<AstReport, String> {
     analyze_rust_source(&src)
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn extracts_rust_symbols_and_detects_syntax_errors() {
         let valid = r#"
             pub struct Engine { port: u16 }

@@ -1,36 +1,36 @@
-// ! **CSC patch in pure Rust** (without Python on mobile).
+//! **Parche del CSC en Rust puro** (sin Python en el móvil).
 //!
-// ! # What are you doing
+//! # Qué hace
 //!
-// ! Samsung's CSC (Customer Specific Customization) saves its features
+//! El CSC (Customer Specific Customization) de Samsung guarda sus "features"
 //! en un `cscfeature.xml` comprimido con un contenedor **OMC** (rotación +
 //! XOR posicional + gzip; ver `rom_migration::omc_decode_gzip`).  Este módulo
-// ! reads it, lists it, patches it, and writes it back to the container.
-// ! Magisk** module (bind-mount systemless: the original file is not touched and
-// ! revert is to deactivate the module).
+//! lo lee, lo lista, lo parchea y lo vuelve a escribir **en el contenedor del
+//! módulo Magisk** (bind-mount systemless: el fichero original no se toca y
+//! revertir es desactivar el módulo).
 //!
 //! Es el equivalente Rust de `deploy/patch_csc_value.py` + `tools/omc_codec.py`,
 //! con dos ventajas medidas: no hace falta `python3` en el móvil (que no
-// ! always is) and discovery does not depend on an external interpreter.
+//! siempre está) y el discovery no depende de un intérprete externo.
 //!
-// ! # What it contributes compared to the Python script
+//! # Lo que aporta frente al script Python
 //!
 //! * `list_features`: **descubre TODAS** las `CscFeature_*` del CSC activo y
-// !   its values ​​(to know what else can be played), not just the recording.
+//!   sus valores (para saber qué más se puede tocar), no sólo la de grabación.
 //! * `set_feature`: escribe **cualquier** valor del esquema del fabricante
 //!   (`RecordingAllowed`, `RecordingAllowedByMenu,disclaimer_latin`,
 //!   `RecordingNotAllowed`, …) en **cualquier** feature y **cualquier** CSC.
 //! * `update_contents_db`: actualiza el `fileSize` de `contents.db`, que el
-// !   framework compares with the served file (if it doesn't match, the CSC is
+//!   framework compara con el fichero servido (si no cuadra, el CSC se
 //!   descarta).
 //!
 //! Uso (CLI `megadaemon-core csc`):
 //!
 //! ```text
 //! megadaemon-core csc list
-// ! megadaemon-core csc set RecordingAllowed
-// ! megadaemon-core csc set RecordingAllowed --feature CscFeature_VoiceCall_ConfigRecording
-// ! megadaemon-core csc set RecordingAllowed --csc TPA
+//! megadaemon-core csc set RecordingAllowed
+//! megadaemon-core csc set RecordingAllowed --feature CscFeature_VoiceCall_ConfigRecording
+//! megadaemon-core csc set RecordingAllowed --csc TPA
 //! ```
 
 use serde::{Deserialize, Serialize};
@@ -40,19 +40,19 @@ use crate::rom_migration::{
     csc_feature_get, omc_decode_gzip, omc_encode_gzip, CSC_ROOT, CSC_SYSTEM_ROOT, MPS_CODE_PATH,
 };
 
-// / Magisk module (systemless) where the patched file is written.
+/// Módulo Magisk (systemless) donde se escribe el fichero parcheado.
 pub const MODULE_DIR: &str = "/data/adb/modules/megadaemon_csc_recording";
-// / Feature by default: call recording.
+/// Feature por defecto: la de grabación de llamadas.
 pub const FEATURE_RECORDING: &str = "CscFeature_VoiceCall_ConfigRecording";
 
-// / A CSC feature with its current value.
+/// Una feature del CSC con su valor actual.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CscFeature {
     pub name: String,
     pub value: String,
 }
 
-// / Result of applying a patch.
+/// Resultado de aplicar un parche.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PatchReport {
     pub csc: String,
@@ -67,9 +67,9 @@ pub struct PatchReport {
 
 /// Extrae **todas** las features `CscFeature_*` del XML con su valor.
 ///
-// / MEASURED on 2026-11-21 on the S21 Ultra (CSC AMO): the XML brings a dozen
+/// MEASURED el 2026-11-21 en el S21 Ultra (CSC AMO): el XML trae una decena de
 /// `CscFeature_*`; sólo una (`..._ConfigRecording`) es la de grabación, pero
-// / the others are as patchable as this one (the CSC is plain XML).
+/// las demás son tan parcheables como ésta (el CSC es XML plano).
 pub fn list_features(xml: &str) -> Vec<CscFeature> {
     let mut out: Vec<CscFeature> = Vec::new();
     // <CscFeature_Name>valor</CscFeature_Name>
@@ -98,8 +98,8 @@ pub fn list_features(xml: &str) -> Vec<CscFeature> {
 
 /// Devuelve el XML con `feature` puesta a `valor` (o la añade si no existe).
 ///
-// / It is not an XML parser: the CSC file is a flat and flat XML.
-// / remains (MEASURED: the framework reads it as is; re-serializing it would change
+/// No es un parser de XML: el fichero del CSC es un XML plano y plano se
+/// queda (MEASURED: el framework lo lee tal cual; re-serializarlo cambiaría
 /// el `fileSize` y el formato).
 pub fn set_feature(xml: &str, feature: &str, valor: &str) -> String {
     let tag_open = format!("<{feature}>");
@@ -158,7 +158,7 @@ pub fn active_csc() -> Option<String> {
     carriers().into_iter().next()
 }
 
-// / All CSCs present in the firmware.
+/// Todos los CSC presentes en el firmware.
 pub fn carriers() -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for root in [CSC_SYSTEM_ROOT, CSC_ROOT] {
@@ -188,7 +188,7 @@ pub fn xml_candidates(csc: &str) -> Vec<PathBuf> {
     ]
 }
 
-// / CSC XML Content: prefers that of the module (if already patched) and
+/// Contenido XML del CSC: prefiere el del módulo (si ya está parcheado) y
 /// si no, el de la partición.
 pub fn read_csc_xml(csc: &str) -> Result<(String, PathBuf), String> {
     let modulo = Path::new(MODULE_DIR).join("cscfeature.xml");
@@ -212,8 +212,8 @@ pub fn read_csc_xml(csc: &str) -> Result<(String, PathBuf), String> {
 
 /// Actualiza el `fileSize` de `cscfeature.xml` en `contents.db`.
 ///
-// / The framework compares the declared size with the file served: if not
-// /block, the patched CSC is discarded (MEASURED: thus the patch is lost).
+/// El framework compara el tamaño declarado con el fichero servido: si no
+/// cuadra, el CSC parcheado se descarta (MEASURED: así se pierde el parche).
 pub fn update_contents_db(csc: &str, nuevo_tamano: u64) -> Result<usize, String> {
     let db = format!("{CSC_ROOT}/{csc}/contents.db");
     if !Path::new(&db).exists() {
@@ -229,7 +229,7 @@ pub fn update_contents_db(csc: &str, nuevo_tamano: u64) -> Result<usize, String>
     Ok(n)
 }
 
-// / Apply full patch: read, patch, re-encode to OMC, write the
+/// Aplica el parche completo: lee, parchea, re-codifica a OMC, escribe el
 /// módulo y cuadra el `contents.db`.
 ///
 /// `modulo` permite probar en un directorio aparte (tests).
@@ -240,7 +240,7 @@ pub fn patch(csc: &str, feature: &str, valor: &str, modulo: &Path) -> Result<Pat
 
 /// Igual que [`patch`], pero con el XML **ya leído**.
 ///
-// / Separate so that tests can exercise the entire patch
+/// Separate para que los tests puedan ejercitar el parche completo
 /// (OMC -> gzip -> OMC) sin el movil.
 pub fn patch_con_xml(
     xml: &str,
@@ -252,19 +252,19 @@ pub fn patch_con_xml(
 ) -> Result<PatchReport, String> {
     let fuente = fuente.to_path_buf();
     let valor_anterior = csc_feature_get(xml, feature);
-    // MEASURED (2026-11-22): the module installed on the mobile was a NO-OP.
+    // MEASURED (2026-11-22): el modulo instalado en el movil era un NO-OP.
     // El XML de fabrica ya traia `RecordingAllowedByMenu,disclaimer_latin`
-    // (the disclaimed is the legal notice that Samsung puts when recording from
-    // the menu) and the patch was applied to an XML that did NOT contain the
+    // (el disclaimed es el aviso legal que Samsung pone al grabar desde
+    // el menu) y el parche se aplico sobre un XML que NO contenia la
     // feature pedida => el fichero re-codificado salia IDENTICO al
-    // original (same sha256) and the module did not change ANYTHING.  That's why:
-    // * if the feature does not exist in the XML, it is warned and can be inserted;
-    // * after re-encoding, it is VERIFIED that the value has changed
-    // really (re-decoding what was written), and if not, there was an error.
+    // original (mismo sha256) y el modulo no cambiaba NADA.  Por eso:
+    //   * si la feature no existe en el XML, se avisa y se puede insertar;
+    //   * despues de re-codificar, se VERIFICA que el valor ha cambiado
+    //     de verdad (re-decodificando lo escrito), y si no, se error.
     // `rom_migration::csc_feature_set` sustituye la feature si existe y la
     // INSERTA dentro de <FeatureSet> si no (y falla si no hay <FeatureSet>).
     let nuevo_xml = crate::rom_migration::csc_feature_set(xml, feature, valor)?;
-    // Hot check: The new XML must contain the new value.
+    // Verificacion en caliente: el XML nuevo debe contener el valor nuevo.
     if csc_feature_get(&nuevo_xml, feature).as_deref() != Some(valor) {
         return Err(format!(
             "el parche NO se aplico: tras parchear, '{feature}' sigue siendo {:?} (se esperaba {:?})",
@@ -273,8 +273,8 @@ pub fn patch_con_xml(
         ));
     }
     let datos = omc_encode_gzip(nuevo_xml.as_bytes())?;
-    // Cold verification: what is written, re-decoded, must contain the
-    // worth.  Thus a no-op module is IMPOSSIBLE (fails here).
+    // Verificacion en frio: lo escrito, re-decodificado, debe contener el
+    // valor.  Asi un modulo no-op es IMPOSIBLE (falla aqui).
     let releido = omc_decode_gzip(&datos).map_err(|e| format!("re-decodificar lo escrito: {e}"))?;
     if csc_feature_get(&releido, feature).as_deref() != Some(valor) {
         return Err(format!(
@@ -308,10 +308,10 @@ pub struct CscInventoryRow {
 /// Inventario completo del CSC (`contents.db`): TODOS los ficheros que
 /// contiene el CSC y su `fileSize`.
 ///
-// / This is the map of "what else can be patched": the CSC is not just the
+/// Esto es el mapa de "qué más se puede parchear": el CSC no es sólo el
 /// `cscfeature.xml`, es un contenedor con decenas de ficheros (build.prop,
-// /init scripts, overlays…).  Each one can be removed, edited and re-created.
-// / insert with the same OMC wrapper.
+/// init scripts, overlays…).  Cada uno se puede sacar, editar y volver a
+/// meter con el mismo envoltorio OMC.
 pub fn inventory(csc: &str) -> Result<Vec<CscInventoryRow>, String> {
     let db = format!("{CSC_ROOT}/{csc}/contents.db");
     if !Path::new(&db).exists() {
@@ -337,7 +337,7 @@ pub fn inventory(csc: &str) -> Result<Vec<CscInventoryRow>, String> {
     Ok(out)
 }
 
-// / Row comparison between CSC.
+/// Fila de la comparación entre CSC.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CscMatrixRow {
     pub csc: String,
@@ -347,12 +347,12 @@ pub struct CscMatrixRow {
     pub features: Vec<CscFeature>,
 }
 
-// / COMPARE ALL CSCs present in the firmware: for each one, decode
+/// COMPARA TODOS los CSC presentes en el firmware: para cada uno, decodifica
 /// su `cscfeature.xml` y lista sus features y valores.
 ///
-// / MEASURED on 2026-11-21: in the S21 Ultra firmware there are 126 CSCs and only
-// / a dozen bring the recording feature; the rest is used to know what
-// / more you can touch (and to choose a CSC with more features).
+/// MEASURED el 2026-11-21: en el firmware del S21 Ultra hay 126 CSC y sólo
+/// una decena traen la feature de grabación; el resto sirve para saber qué
+/// más se puede tocar (y para elegir un CSC con más features).
 pub fn matrix() -> Vec<CscMatrixRow> {
     let mut out = Vec::new();
     for csc in carriers() {
@@ -378,13 +378,13 @@ pub fn matrix() -> Vec<CscMatrixRow> {
     out
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
     const XML: &str = "<root><CscFeature_VoiceCall_ConfigRecording>RecordingNotAllowed</CscFeature_VoiceCall_ConfigRecording><CscFeature_Otro>x</CscFeature_Otro></root>";
 
-    # [test]
+    #[test]
     fn lista_todas_las_features() {
         let f = list_features(XML);
         assert_eq!(f.len(), 2, "{f:?}");
@@ -393,44 +393,44 @@ mod tests {
         assert_eq!(f[1].name, "CscFeature_Otro");
     }
 
-    # [test]
+    #[test]
     fn cambia_el_valor_de_una_feature() {
         let nuevo = set_feature(XML, FEATURE_RECORDING, "RecordingAllowed");
         assert!(nuevo.contains("<CscFeature_VoiceCall_ConfigRecording>RecordingAllowed<"));
         assert!(!nuevo.contains("RecordingNotAllowed"));
-        // the rest of the XML is not touched
+        // el resto del XML no se toca
         assert!(nuevo.contains("<CscFeature_Otro>x</CscFeature_Otro>"));
     }
 
-    # [test]
+    #[test]
     fn anade_una_feature_que_no_existe() {
         let nuevo = set_feature(XML, "CscFeature_Nueva", "1");
         assert!(nuevo.contains("<CscFeature_Nueva>1</CscFeature_Nueva>"));
         assert!(nuevo.ends_with("</root>"));
     }
 
-    # [test]
+    #[test]
     fn round_trip_omc_conserva_el_xml() {
         let gz = omc_encode_gzip(XML.as_bytes()).expect("encode");
         let vuelta = omc_decode_gzip(&gz).expect("decode");
         assert_eq!(vuelta, XML);
     }
 
-    # [test]
+    #[test]
     fn la_matriz_no_falla_sin_dispositivo() {
-        // in the sandbox there is no CSC: the array must return an empty list
-        // and DON'T panic.
+        // en el sandbox no hay CSC: la matriz debe devolver una lista vacía
+        // y NO entrar en panic.
         let m = matrix();
         assert!(m.iter().all(|r| !r.legible || r.num_features >= 0));
     }
 
-    # [test]
+    #[test]
     fn el_inventario_erre_limpiamente_sin_csc() {
         let e = inventory("NOEXISTE");
         assert!(e.is_err());
     }
 
-    # [test]
+    #[test]
     fn el_valor_por_defecto_es_el_de_grabacion() {
         assert_eq!(FEATURE_RECORDING, "CscFeature_VoiceCall_ConfigRecording");
     }

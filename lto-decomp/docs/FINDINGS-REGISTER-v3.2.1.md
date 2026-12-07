@@ -6,7 +6,7 @@
 
 ---
 
-# # Part A — Original 16 findings (v3.1 → v3.2)
+## Part A — Original 16 findings (v3.1 → v3.2)
 
 | ID | Severity | Title | v3.2 status | v3.2.1 status |
 |----|----------|-------|-------------|--------------|
@@ -31,7 +31,7 @@
 
 ---
 
-# # Part B — 27 new findings (v3.2 → v3.2.1, from the adversarial criticism)
+## Part B — 27 new findings (v3.2 → v3.2.1, from the adversarial critique)
 
 Severity legend: C1 central mechanism; C2 internal inconsistency; C3 schema/pipeline; C4 linter blind spot; C5 external verification overclaim; D1 cosmetic; D2 disclosure.
 
@@ -70,7 +70,7 @@ Severity legend: C1 central mechanism; C2 internal inconsistency; C3 schema/pipe
 | N19 | §10.1 | `abi-id` closed enum. | **No defect** — kept. |
 | N20 | §10.1 | `verdict-with-source` defined. | **No defect** — kept. |
 
-# ## C4 — Linter blind spot
+### C4 — Linter blind spot
 
 | ID | Locus | Finding | v3.2.1 status |
 |----|-------|---------|---------------|
@@ -83,7 +83,7 @@ Severity legend: C1 central mechanism; C2 internal inconsistency; C3 schema/pipe
 | N22 | F-16, Appendix A | Appendix A now reflects v3.2 re-verification. | **Closed** (same as N8). |
 | N23 | HYPER-CRITIQUE | "0 linter issues" claim was based on the old linter. | **Closed** — extended linter now runs on the spec; 0 issues confirmed. |
 
-# ## D1/D2 — Cosmetic and disclosure
+### D1/D2 — Cosmetic and disclosure
 
 | ID | Locus | Finding | v3.2.1 status |
 |----|-------|---------|---------------|
@@ -94,7 +94,7 @@ Severity legend: C1 central mechanism; C2 internal inconsistency; C3 schema/pipe
 
 ---
 
-# # Part C — Final status
+## Part C — Final status
 
 | Tier | v3.2 claimed | v3.2 actual (critique) | v3.2.1 final |
 |------|-------------|----------------------|-------------|

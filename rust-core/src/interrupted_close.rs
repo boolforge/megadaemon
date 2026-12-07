@@ -1,56 +1,56 @@
-// ! MegaDaemon v13.4 — Closing of what was left in flight and spendable balance.
+//! MegaDaemon v13.4 — Cierre de lo que quedo en vuelo y saldo gastable.
 //!
-// ! What it brings: two rules of a server that boots.
+//! Qué trae: dos reglas de un servidor que arranca.
 //!
-// ! 1. **What a previous process left in flight is closed, it is not billed.** After
-// !    a crash or a kill, there are half-finished requests whose consumption is
-// !    **unknown**. Closing them with an error (500) and **without charging anything** is
-// !    preferable to pretending they have not happened: the cost is declared unknown.
-// ! 2. **The spendable balance is the credit that has not expired minus the debt.**
-// !    It can be negative: the debt is real and you can see it.
+//! 1. **Lo que un proceso anterior dejo en vuelo se cierra, no se factura.** Tras
+//!    un crash o un kill quedan peticiones a medio hacer cuyo consumo se
+//!    **desconoce**. Cerrarlas con error (500) y **sin cobrar nada** es
+//!    preferible a fingir que no han pasado: el coste se declara desconocido.
+//! 2. **El saldo gastable es el credito que no ha caducado menos la deuda.**
+//!    Puede ser negativo: la deuda es real y se ve.
 //!
 //! De donde sale (puerto): `reseller-rs/reseller`, `src/db.rs`
 //! (`close_interrupted_requests`, `balance`). El upstream lo hace en SQL; aqui
-// ! **the pure part** is carried (which rows are closed and how the balance is calculated)
-// ! so that the planner can use it on their journal.
+//! se porta **la parte pura** (que filas se cierran y como se calcula el saldo)
+//! para que el planificador la pueda usar sobre su journal.
 //!
 //! Donde se usa en el daemon: `crate::task_scheduler` (cerrar las tareas que
 //! quedaron en vuelo al arrancar) y `crate::quota_guard` (el saldo gastable).
 //!
 //! Convenciones: nada de `panic` ni de `unwrap` fuera de los tests; los
-// ! Identifiers are in English and the doc comments are in Spanish.
+//! identificadores van en ingles y los doc comments en espanol.
 
 use crate::lotes_credito::Lot;
 
-// / State with which an interrupted request is closed.
+/// Estado con el que se cierra una peticion interrumpida.
 pub const INTERRUPTED_STATUS: u16 = 500;
 
-// / Reason for closing an interrupted request.
+/// Motivo con el que se cierra una peticion interrumpida.
 pub const INTERRUPTED_ERROR: &str = "interrupted by server restart";
 
-// / A request (or task) from the journal.
+/// Una peticion (o tarea) del journal.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RequestRow {
     /// Identificador de la peticion.
     pub id: String,
-    // / Is it finished?
+    /// ¿Esta terminada?
     pub finished: bool,
-    // / Status code.
+    /// Codigo de estado.
     pub status: u16,
-    // / Reason for the error, if any.
+    /// Motivo del error, si lo hubo.
     pub error: Option<String>,
-    // / Has your consumption been accounted for? If consumption is unknown, **no**.
+    /// ¿Se ha contabilizado su consumo? Si el consumo se desconoce, **no**.
     pub billed: bool,
 }
 
-// / Closes requests that a previous process left in flight.
+/// Cierra las peticiones que un proceso anterior dejo en vuelo.
 ///
-// / Returns how many have been closed. Those that were already finished are not touched.
-// / What is closed is marked as failed and **is not billed**: the consumption is
-// / unknown and not invented.
+/// Devuelve cuantas se han cerrado. Las que ya estaban terminadas no se tocan.
+/// Lo que se cierra se marca como fallida y **no se factura**: el consumo se
+/// desconoce y no se inventa.
 ///
-// / The call goes **before** accepting work: if not, the closure can step on a
-// / live request of this same process.
+/// La llamada va **antes** de aceptar trabajo: si no, el cierre puede pisar una
+/// peticion viva de este mismo proceso.
 pub fn close_interrupted(rows: &mut [RequestRow]) -> u64 {
     let mut closed = 0u64;
     for row in rows.iter_mut() {
@@ -60,16 +60,16 @@ pub fn close_interrupted(rows: &mut [RequestRow]) -> u64 {
         row.finished = true;
         row.status = INTERRUPTED_STATUS;
         row.error = Some(INTERRUPTED_ERROR.to_string());
-        // The consumption of an interrupted request is unknown: it is not charged.
+        // El consumo de una peticion interrumpida es desconocido: no se cobra.
         row.billed = false;
         closed += 1;
     }
     closed
 }
 
-// / Spendable balance in micro-units: the credit that has not expired minus the
-// / outstanding debt. It can be negative (the debt is real).
-# [must_use]
+/// Saldo gastable en micro-unidades: el credito que no ha caducado menos la
+/// deuda pendiente. Puede ser negativo (la deuda es real).
+#[must_use]
 pub fn spendable_balance(lots: &[Lot], debt_micro: i64, now: i64) -> i64 {
     let credit: i64 = lots
         .iter()
@@ -80,7 +80,7 @@ pub fn spendable_balance(lots: &[Lot], debt_micro: i64, now: i64) -> i64 {
     credit - debt_micro
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -94,7 +94,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn only_the_unfinished_rows_are_closed() {
         let mut rows = vec![
             row("a", false, false),
@@ -112,7 +112,7 @@ mod tests {
         assert_eq!(rows[1].status, 200, "no se toca una peticion ya terminada");
     }
 
-    # [test]
+    #[test]
     fn an_interrupted_row_is_closed_as_failed_and_is_not_billed() {
         let mut rows = vec![row("a", false, true)];
         close_interrupted(&mut rows);
@@ -124,7 +124,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn the_balance_counts_only_the_credit_that_has_not_expired() {
         let lots = vec![
             Lot {

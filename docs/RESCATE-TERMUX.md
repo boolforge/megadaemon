@@ -1,4 +1,4 @@
-# Rescue of a mobile phone with a damaged Termux — MEASURED dossier
+# Rescate de un móvil con el Termux averiado — dossier MEASURED
 
 > Fecha: 2026-12-01 · Móvil: Samsung (Exynos 2100, Android, Magisk) · Nodo `samsung`
 > Fuentes: `megadaemon.log` (595.002 B), `megadaemon.state` (63 B), `megadaemon.url` (539 B)
@@ -8,7 +8,7 @@
 
 ---
 
-# #1. The command
+## 1. El comando
 
 ```sh
 # EN EL MÓVIL (Termux, aunque esté averiado).  NO reinicia el móvil.
@@ -34,7 +34,7 @@ móvil) y lo dice; lo demás queda pendiente.
 Magisk (`/data/adb/service.d`), **no en Termux**: un Termux averiado no tiene
 por qué ser un móvil averiado.
 
-# ## What it does, in phases
+### Qué hace, por fases
 
 | fase | qué | cómo (reutilización) |
 |---|---|---|
@@ -70,9 +70,9 @@ que corta lo que se cuelga en vez de dejar el rescate colgado para siempre.
 
 ---
 
-# # 2. The 8 MEASURED defects of the mobile
+## 2. Los 8 defectos MEASURED del móvil
 
-# ## 2.1 The daemon hangs every 10 minutes (does not crash)
+### 2.1 El daemon se cuelga cada 10 minutos (no se cae)
 
 `megadaemon.log`: **146 reinicios en 49 h** (2026-11-29 11:52 → 2026-12-01 02:13).
 Intervalo mediano: **620 s** (mínimo 608 s, máximo 621 s — una reloj, no un azar).
@@ -82,7 +82,7 @@ y el supervisor lo mata) y el resto por *"megadaemon no está corriendo: relanza
 ⇒ El proceso **vive pero deja de responder**: un cuelgue (o un mutex envenenado
 por un panic), no un crash. Por eso ningún reinicio lo arregla.
 
-# ## 2.2 The loading guard prevents recovery of the tunnel
+### 2.2 El guard de carga impide recuperar el túnel
 
 `state/tunnel-watchdog.log`:
 
@@ -105,7 +105,7 @@ candidatos (y por eso el proceso arranca), pero **el watchdog no**.
 ⇒ **Éste es el nudo**: con Termux averiado el watchdog no puede relanzar nada.
 Por eso "el Termux roto" y "el móvil caído" son el mismo problema.
 
-# ## 2.4 The tunnel had been dead for days
+### 2.4 El túnel llevaba días muerto
 
 `tunnel.log`: **2.194** veces `dial tcp 127.0.0.1:9090: connect: connection refused`
 — el origen del túnel (el cockpit) no contestaba. Una URL de quick-tunnel es
@@ -126,7 +126,7 @@ en `crate::salud::leer_tunel` pero no en el watchdog.
 La URL real sí estaba en `/data/adb/megadaemon/tunnel.url`
 (`https://computer-trivia-cnet-null.trycloudflare.com`).
 
-# ## 2.6 Google Drive credential is REVOKED
+### 2.6 La credencial de Google Drive está REVOCADA
 
 `state/gdrive_credentials.json` (386 B, pretty-printed) tiene `client_id`
 (72), `client_secret` (35) y `refresh_token` (127). Pero contra
@@ -160,7 +160,7 @@ marcador. Consecuencia medida: `instalacion.json` → paso `canal_repo`:
 **"sin token o fallo"**. El canal (`state/channel.json`) nunca se publica ⇒ la
 flota no ve el móvil.
 
-# ## 2.8 The installation was left half done and the verifications were lying
+### 2.8 La instalación quedó a medias y las verificaciones mentían
 
 `state/instalacion.json`: `release: "local"`, `bundle_bytes: 0`,
 **6/8 verificaciones OK, resultado "ko"**. Fallan `health_check` ("el túnel no
@@ -176,7 +176,7 @@ Además, `state/auto_update.log` termina en `instalado d71bb5e` pero
 `reinicios.log` muestra tres sha16 posteriores (`3e16acae`, `87bb5086`,
 `9006dcf3`): el auto-update **no** es quien cambió el binario la última vez.
 
-# ## 2.9 The coroner was looking in the wrong route (false negatives)
+### 2.9 El forense miraba en la ruta equivocada (falsos negativos)
 
 MEASURED (2026-12-01, móvil del jefe, con `mddoctor` en el móvil): el forense
 resolvía sus rutas por defecto a sitios donde el daemon **no está**:
@@ -210,7 +210,7 @@ medido de 2.1: 68 veces en 49 h). Si responde, se dice y no se toca.
 
 ---
 
-# # 3. What WAS good (so as not to throw away the entire phone)
+## 3. Lo que SÍ estaba bien (para no tirar el móvil entero)
 
 Del diagnóstico que el propio daemon publicó (`state/diagnostico/samsung-1796087630.md`):
 
@@ -230,7 +230,7 @@ Y el contexto físico: `com.agy` 151 MB + `llama-server` 99 MB, `load1` hasta
 
 ---
 
-# #4. What the script does with each defect
+## 4. Qué hace el script con cada defecto
 
 | defecto | lo que hace el script |
 |---|---|
@@ -248,7 +248,7 @@ sitio correcto para estos ajustes.
 
 ---
 
-# # 5. What the boss has to do (2 gestures, no more)
+## 5. Lo que tiene que hacer el jefe (2 gestos, no más)
 
 1. **Drive**: el binario `md-drive-oauth` imprime **una** URL de autorización de
    Google; se approve en el navegador y se pega el `code`. El fichero bueno
@@ -276,7 +276,7 @@ sitio correcto para estos ajustes.
 
 ---
 
-# # 7. What was found along the way (and fixed)
+## 7. Lo que se encontró de paso (y se arregló)
 
 Al construir el comando de rescate salieron **dos bugs que lo habrían hecho
 inútil**, ambos del lado del forense:
@@ -301,7 +301,7 @@ Y dos bugs del propio comando, cazados por el banco y la prueba end-to-end:
    nada (ni token, ni publicación).
 4. La escalada a root podía meterse en **bucle** si `su` no daba root.
 
-# #8. What it DON'T do (and why)
+## 8. Lo que NO hace (y por qué)
 
 * **No reinicia el móvil.** Todo es en caliente: por eso `phone-recover.sh`
   evita relanzar el daemon si `/health` ya responde.
@@ -313,7 +313,7 @@ Y dos bugs del propio comando, cazados por el banco y la prueba end-to-end:
 
 ---
 
-# #9. What was added later (boss request, 2026-12-01)
+## 9. Lo que se añadió después (petición del jefe, 2026-12-01)
 
 > *"antigravity tiene un entorno y está instalado megadaemon. Hay que hacer
 > que el entorno de Antigravity y cualquier otro tengan presente y puedan
@@ -325,7 +325,7 @@ Y dos bugs del propio comando, cazados por el banco y la prueba end-to-end:
 > nodos. Pero que sea fácil, muy fácil, se integre automáticamente en
 > MegaDaemon."*
 
-# ## 9.1 The shim: the stack present in ANY environment
+### 9.1 El shim: el stack presente en CUALQUIER entorno
 
 MEASURED: el stack vive en `/data/adb/megadaemon` (Magisk, root) y **ese
 directorio no está en el PATH de ningún entorno de app**: ni en el de
@@ -343,7 +343,7 @@ de todos los entornos que encuentra y, al ejecutarse:
 Además se enlazan en esos mismos directorios los binarios reales
 (`mddoctor`, `channel-publish`, `megadaemon-core`).
 
-# ## 9.2 "Sack": 30 strategies and the system dump
+### 9.2 "A saco": 30 estrategias y el volcado del sistema
 
 La fase 10 del comando prueba **30 estrategias** de recuperación (prefijo,
 estado, binario, daemon vivo, `/health`, RSS, puerto, cloudflared, URL del
@@ -360,7 +360,7 @@ auto-update), **`logcat`** (el log del sistema), **`dmesg`**, los SHA-256 de
 los binarios y los servicios de Magisk. Todo a stdout (que es lo que pide el
 jefe) y también a un fichero.
 
-# ## 9.3 The Google token: refreshed, saved and published
+### 9.3 El token de Google: refrescado, guardado y publicado
 
 * **Refrescado**: se pregunta a `oauth2.googleapis.com/token` de verdad.
 * **Guardado bien**: MEASURED, la respuesta de Google traía un `refresh_token`
@@ -373,7 +373,7 @@ jefe) y también a un fichero.
   la flota no tenía forma de saber que un móvil tenía la credencial de Drive
   revocada.
 
-# ## 9.4 Let it integrate itself
+### 9.4 Que se integre solo
 
 `deploy/96-megadaemon-cuidado.sh` (Magisk `service.d`, arranca con el móvil)
 deja el shim en todos los entornos, refresca la credencial de Drive (y
@@ -381,7 +381,7 @@ guarda el token si Google lo rota) y publica el estado de las credenciales.
 El comando de rescate lo instala en `service.d` y lo ejecuta de inmediato, sin
 esperar al siguiente reinicio.
 
-# ## 9.5 All this, also from the browser
+### 9.5 Todo esto, también desde el navegador
 
 > *"Que todo esto se pueda hacer por web ui… poder configurar por web el
 > Google Drive, el GitHub etc."* (jefe, 2026-12-01)
@@ -416,7 +416,7 @@ un estado (`ok` / `revocada` / `no_sirve`). Los tokens se **verifican
 contra la API real antes de plantarse**: si no valen, no se escribe nada y
 el fichero bueno se conserva intacto.
 
-# ## 9.6 The Web UI stops being chaos
+### 9.6 La Web UI deja de ser un caos
 
 MEASURED (2026-12-01) sobre `web/cockpit_v2.html`:
 

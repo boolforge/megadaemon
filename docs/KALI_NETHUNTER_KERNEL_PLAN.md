@@ -1,4 +1,4 @@
-# Kali NetHunter + modern kernel + UN1CA for the S21 Ultra (Exynos 2100)
+# Kali NetHunter + kernel moderno + UN1CA para el S21 Ultra (Exynos 2100)
 
 > Pedido del usuario (2026-11-20): *"Also Kali NetHunter kernel, newest kernels for my system, and
 > keep porting older kernel drivers to newer Linux kernel versions"* + *"coger lo mejor de UN1CA,
@@ -7,7 +7,7 @@
 > los mejores y si hay alternativas mejores el lsposed si mrepo mmrl u otra cosa mejor"*.
 > Todo lo aquí está **verificado** contra el dispositivo y contra la documentación oficial.
 
-# #1. Actual Device Inventory (Measured)
+## 1. Inventario real del dispositivo (medido)
 
 | dato | valor |
 |---|---|
@@ -20,7 +20,7 @@
 | espacio | `/data` 225 GB, **1,9 GB libres** (100 %) |
 | DNS | **roto para apps** (ver `docs/DNS_DIAG_20261120.md`) |
 
-# #2. The three editions of NetHunter and which one applies
+## 2. Las tres ediciones de NetHunter y cuál aplica
 
 | edición | qué necesita | ¿aplica aquí? |
 |---|---|---|
@@ -41,7 +41,7 @@ Hechos verificados:
   (`BASE_URL=https://kali.download/nethunter-images/current/rootfs`).
 - Dependencias del instalador: `proot tar axel xz-utils` + `wget` (falta `proot` en el móvil).
 
-# ## 2.1 The plan that works **today, without unlocking the bootloader**
+### 2.1 El plan que funciona **hoy, sin desbloquear el bootloader**
 
 ```
 Kali NetHunter (rootfs minimal) dentro de Termux  +  Magisk (ya instalado)
@@ -64,7 +64,7 @@ Alternativa sin `proot`: como el móvil **ya es root**, se puede extraer el root
 `busybox chroot` con binds de `/proc /sys /dev /data` + un `/etc/resolv.conf` propio. Es lo que
 probamos en `tools/nh_chroot_install.sh` (se detiene aquí hasta que el usuario lo autorice).
 
-# ## 2.2 NetHunter Full (own kernel) — the real cost
+### 2.2 NetHunter Full (kernel propio) — el coste real
 
 El kernel NetHunter añade: **USB gadget HID/CDC-ECM/CDROM** (teclado/ratón/pendrive sobre USB),
 **monitor mode + inyección** en chips WiFi compatibles, **HID-4**, y drivers de SDR/BT extras.
@@ -83,7 +83,7 @@ Samsung 5.4 ⇒ **semanas** de trabajo y, para instalarlo, **desbloquear el boot
   `vendor_boot` con módulos de vendor **compatibles** con la versión del kernel, que es
   precisamente el cuello de botella del S21.
 
-# # 3. "The most modern kernel" — what is really possible
+## 3. "El kernel más moderno" — qué es realmente posible
 
 | opción | kernel | requisitos | veredicto |
 |---|---|---|---|
@@ -95,7 +95,7 @@ Samsung 5.4 ⇒ **semanas** de trabajo y, para instalarlo, **desbloquear el boot
 Magisk**, no mainline. Mainline 7.3 es el **destino de la reimplementación** (este repo), no una
 imagen flasheable.
 
-# #4. NetHunter vs “the best of UN1CA” vs what you already have
+## 4. NetHunter vs "lo mejor de UN1CA" vs lo que ya tiene
 
 | capacidad | UN1CA | NetHunter | decisión |
 |---|---|---|---|
@@ -114,7 +114,7 @@ que **no** hay es HCE de usuario: el NFC va por el secure element del TEE y las 
 `NfcAdapter` + `TagManager`, no con `HostApduService`. Para pruebas de NFC con tarjeta real hace
 falta hardware externo (Proxmark), no un módulo Magisk.
 
-# #5. What NetHunter adds to the kernel and is **not** applied here
+## 5. Lo que NetHunter añade al kernel y **no** está aplicado aquí
 
 | feature | estado en el móvil | cómo llegar |
 |---|---|---|
@@ -127,7 +127,7 @@ falta hardware externo (Proxmark), no un módulo Magisk.
 ⇒ **El 90 % del "NetHunter" se consigue sin kernel custom**: rootfs + `.ko` externos para el
 adaptador WiFi. El kernel custom sólo añade el **USB gadget**, y eso exige GKI.
 
-# #6. Magisk Modules: What's there, what's viability, and alternatives
+## 6. Módulos Magisk: qué hay, qué viability, y alternativas
 
 Inventario **medido** en el móvil (21 módulos):
 
@@ -179,7 +179,7 @@ Inventario **medido** en el móvil (21 módulos):
 - Regla: **cambiar CSC no cambia el kernel**; el plan de kernel (GKI) es independiente y no debe
   mezclarse con el de CSC.
 
-# #8. "Porting old drivers to newer kernels" (the part I'm already doing)
+## 8. "Porting old drivers to newer kernels" (la parte que ya estoy haciendo)
 
 Objetivo: llevar lo que el 2100 hace hoy en 5.4 con binarios propietarios a **5.10/5.15/6.1/6.6/7.3**
 en código abierto.

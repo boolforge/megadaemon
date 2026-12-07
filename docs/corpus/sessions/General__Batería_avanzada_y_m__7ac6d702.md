@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Advanced battery and m
+# Batería avanzada y m
 
 > Sesión `7ac6d702-647f-42fb-ac24-ebd3c83dc326` · agente **General** · 100 mensajes
 
@@ -385,7 +385,7 @@ Let me check the files quickly and then answer.
 
 Sí, está terminado y verificado.
 
-# # What's up
+## Qué hay
 
 **`/workspace/megadaemon/rust-core/src/signing.rs`** (nuevo, 5.887 líneas) — motor de firma en Rust puro, sin JVM:
 
@@ -398,13 +398,13 @@ Sí, está terminado y verificado.
 
 **14 tests** en el propio fichero, verdes (14/14 en el lib y en el arnés). Claves RSA-2048 y ECDSA P-256 embebidas.
 
-# # What I also did (assigned by the swarm coordinator)
+## Lo que hice además (encargo del coordinator del enjambre)
 
 - **Firma real**: `/vendor/firmware/NPU.bin` del S21 Ultra (1.506.272 B), traído por MCP en 4 trozos y reensamblado con **sha256 idéntico al medido en el móvil**; firmado (CMS + CMS desprendido + PDF PAdES) y **verificado con `openssl cms -verify`: los tres en exit=0** → `docs/SIGNING_VERIFICATION.md` (commit `8870a4f`).
 - **keystore2 NO expone PKCS#11** (medido: `find / -xdev -iname "*pkcs11*"` vacío; strongbox = stub sin SE físico) → para el TEE del S21 hace falta un provider AIDL, no OpenSC.
 - **Hueco del vault**: `write_manifest()` mezcla zonas ⇒ la metadata privada (con su sha256) viaja en el manifiesto que se replica.
 
-# # Honest limitations
+## Limitaciones honestas
 
 XAdES-T/LT sin implementar (TSA/OCSP); TLS real del `afirma://` pendiente (seam `TlsProvider`); aserción propia en JSON, no el XML SAML canónico; la capa PKCS#11 no se ha podido ejercitar contra token real (no hay hardware en el sandbox) y la firma del S21 usa clave software; sin cadena de confianza ni revocación; nonce ECDSA aleatorio (no RFC 6979); la aritmética propia es lenta (~1 s/firma ECDSA) → con `rsa`/`p256`/`cms`/`x509-cert`/`pkcs8` del ecosistema desaparece el 80 % del módulo. **Además**: el `lib` completo mata al rustc por OOM (SIGKILL) con `lto=true, codegen-units=1` → compilar con `CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16`; y ahora mismo el lib **no** compila por un error de otro agente en `dex_decompile.rs:3228` (WIP suyo, no mío).
 
@@ -1692,7 +1692,7 @@ Let me verify the three deliverables exist (quick) and then deliver.
 
 Ronda cerrada. Resumen de lo que he hecho con tu aviso:
 
-# # Findings (all local, **without calling the cell phone**)
+## Hallazgos (todo local, **sin llamar al móvil**)
 
 **1. `origin/main` sigue roto — y el fix ya existe, sin pushear.** 3 errores de resolución, ninguno mío:
 
@@ -1710,10 +1710,10 @@ El fix es el commit **`5bd6004`** (2 líneas), que **ya está en tu `main` local
 
 **4. Los 4 módulos en vuelo**: `persistent_shell`, `backup_formats` y `drive_client` han vuelto **untracked** (su dueño los escribe ahora) y `agent_loop.rs` sigue **borrado-sin-commitear** ⇒ no he borrado ni commiteado ninguno.
 
-# # What I have touched
+## Lo que he tocado
 Sólo lectura + un worktree aislado en `/workspace/md-wt-sign` (`CARGO_TARGET_DIR` propio, cherry-pick **sin push**), 3 entradas en el tablón (`t-1795163303…`, `t-1795160143…`, `t-1795160145…`) y el aviso al principal. **No** he pusheado, **no** he tocado el árbol compartido ni `cockpit_server.rs` / `shm.rs` / `99-megadaemon.sh`, y **0 llamadas al móvil**.
 
-# # What is blocked
+## Lo que queda bloqueado
 ARM64 y AOSP, por dos causas a la vez: key caducada + `origin/main` sin compilar. Dime **"púlsalo"** y publico el `main` local (push normal, que si alguien subió algo en medio salta y te aviso); mientras tanto, el fix está listo y verificado en `6fa5134`.
 
 <deliver-assets>

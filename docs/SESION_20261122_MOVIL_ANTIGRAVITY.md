@@ -5,7 +5,7 @@ con el comando exacto o el fichero exacto. Nada es una suposición.
 
 ---
 
-# #1. Mobile: v13.1 to v13.4.0, with on-device verification
+## 1. El móvil: de v13.1 a v13.4.0, con verificación en el dispositivo
 
 | | Antes | Ahora |
 |---|---|---|
@@ -36,7 +36,7 @@ megadaemon-core chat minimax-m3.1-flash "Responde exactamente: MINIMAX_OK"
 
 ---
 
-# # 2. Unification of runtimes (the "fight" between Antigravity and MegaDaemon)
+## 2. Unificación de runtimes (la "pelea" entre Antigravity y MegaDaemon)
 
 **Medido antes**: Antigravity mantenía **su propio clon** del repo
 (`/data/user/0/com.agy/files/megadaemon/`) y **su propio runtime**
@@ -65,7 +65,7 @@ sesión **no** rompa las 52 tools del plugin.
 
 ---
 
-# #3. The Antigravity backlog was dead (and not anymore)
+## 3. El backlog de Antigravity estaba muerto (y ya no)
 
 **Medido**: el último ciclo del runner era del **2026-11-22 01:14** (14 h
 antes) ⇒ el planificador llevaba 14 h parado. La tarea `task_553653`
@@ -74,7 +74,7 @@ antes) ⇒ el planificador llevaba 14 h parado. La tarea `task_553653`
 **Causa raíz**: `/data/adb/service.d/97-antigravity-tasks.sh` **no existía**
 ⇒ el supervisor nunca se instaló ⇒ ningún reinicio relanzaba el backlog.
 
-# ## Five real bugs found and fixed
+### Cinco bugs reales encontrados y corregidos
 
 | # | Bug | Evidencia |
 |---|---|---|
@@ -101,7 +101,7 @@ El supervisor queda instalado en `service.d` ⇒ el backlog se relanza en
 
 ---
 
-# #4. Security Notice: Exposed Credential
+## 4. Aviso de seguridad: credencial expuesta
 
 `mcp_config.json` (de la app Antigravity, legible por ella) contiene la
 **API key de MiniMax en claro**. Esa misma clave apareció en el transcript
@@ -114,7 +114,7 @@ mano ⇒ con la sincronización automática (§2) deja de ser un punto de rotura
 
 ---
 
-# #5. How to upload a binary to mobile (measured mechanism)
+## 5. Cómo se sube un binario al móvil (mecanismo medido)
 
 Restricciones reales del dispositivo:
 
@@ -143,7 +143,7 @@ corrupto en tránsito) y verificación final idéntica al original.
 
 ---
 
-# # 6. What is left pending
+## 6. Qué queda pendiente
 
 * **Compilar el ARM64 con el código de esta sesión** (gateway
   `/v1/chat/completions`, auto-update permanente, `antigravity_clone`,

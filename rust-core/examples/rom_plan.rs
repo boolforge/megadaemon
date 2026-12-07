@@ -1,4 +1,4 @@
-// ! W4 · ROM migration plan generator (Cargo example).
+//! W4 · Generador del plan de migración de ROM (ejemplo de Cargo).
 //!
 //! Se usa como CLI para que `deploy/rom_migrate.sh` pueda pedir el plan
 //! **canónico** (el del módulo `rom_migration`) sin necesidad de que el
@@ -14,7 +14,7 @@
 //! - `--hashes`: JSON opcional con los SHA-256 *calculados* de los artefactos.
 //! - `--text`: imprime el informe legible de dry-run en vez del plan JSON.
 //!
-// ! The example **does not flash anything**: it only produces the plan.
+//! El ejemplo **no flashea nada**: sólo produce el plan.
 
 #[path = "../src/rom_migration.rs"]
 mod rom_migration;
@@ -89,8 +89,8 @@ fn main() {
         }
     }
 
-    // If there are several candidates, they are selected with the default criteria;
-    // with only one, it is used as is (but it is reported if it does not pass pre-flight).
+    // Si hay varias candidatas, se seleccionan con los criterios por defecto;
+    // con una sola, se usa tal cual (pero se informa si no pasa el pre-flight).
     let rom = if candidates.len() == 1 {
         candidates.into_iter().next().unwrap()
     } else {
@@ -114,7 +114,7 @@ fn main() {
         let rep = preflight(&device, &rom, &computed);
         println!("{}", plan_json(&device, &rom, &computed));
         if rep.abort {
-            // It exits with code 3 so that the script does not continue.
+            // Sale con código 3 para que el script no siga adelante.
             std::process::exit(3);
         }
     }

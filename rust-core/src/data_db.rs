@@ -1,54 +1,54 @@
-// ! The single database of the daemon: SQLite (WAL + FTS5), ONE schema (v1),
-// ! ONE compression (zstd) and ONE chunker.
+//! The single database of the daemon: SQLite (WAL + FTS5), ONE schema (v1),
+//! ONE compression (zstd) and ONE chunker.
 //!
-// ! PHASE 1 (2026-12-04): the ENGINE ALONE.  Nothing calls this module yet:
-// ! the daemon still reads and writes the NDJSON stores.  The engine exists
-// ! (with its schema, its knobs and its tests) so that the next phases move
-// ! the data without touching the engine.
+//! PHASE 1 (2026-12-04): the ENGINE ALONE.  Nothing calls this module yet:
+//! the daemon still reads and writes the NDJSON stores.  The engine exists
+//! (with its schema, its knobs and its tests) so that the next phases move
+//! the data without touching the engine.
 //!
-// ! WHAT IT IS
+//! WHAT IT IS
 //! ----------
 //! One file (`<state_dir>/datos/datos.db`) with EVERYTHING: conversations,
-// ! messages, attachments, chunks, tags, reminders, alerts, ideas and the
-// ! memory of the agent.  The schema is the one of the design (v1) and it is
+//! messages, attachments, chunks, tags, reminders, alerts, ideas and the
+//! memory of the agent.  The schema is the one of the design (v1) and it is
 //! applied idempotently: every statement is `IF NOT EXISTS`, so opening an
-// ! existing database twice is NOT an error.
+//! existing database twice is NOT an error.
 //!
-// ! WHY SQLite
+//! WHY SQLite
 //! ----------
 //! * It is ALREADY a dependency (`rusqlite` with `bundled` ⇒ FTS5 inside).
-// ! * WAL: the UI reads while the daemon writes, without blocking each other.
+//! * WAL: the UI reads while the daemon writes, without blocking each other.
 //! * `synchronous = NORMAL`: safe inside WAL and cheap on a phone.
 //! * `INSERT OR IGNORE` over `UNIQUE (conversation_id, content_hash)`: the
-// !   idempotency is ENFORCED by the database instead of trusted to the code.
+//!   idempotency is ENFORCED by the database instead of trusted to the code.
 //!
-// ! THE COMPRESSION
+//! THE COMPRESSION
 //! ---------------
 //! A message shorter than `datos.texto_plano_max_bytes` is stored in clear
 //! (`messages.text`); a longer one is stored compressed (`messages.text_zstd`,
 //! zstd level `datos.zstd_nivel`).  The text NEVER disappears: the two
-// ! columns hold the same message, one of them compressed.
+//! columns hold the same message, one of them compressed.
 //!
 //! An attachment is stored in `blob_chunks`, every piece compressed on its
 //! own (`datos.chunk_adjunto_bytes`, 256 KiB by default: the granularity of
-// ! Drive), so a blob can be read, uploaded or verified BY PARTS and without
-// ! loading 300 MiB in the RAM of the phone.
+//! Drive), so a blob can be read, uploaded or verified BY PARTS and without
+//! loading 300 MiB in the RAM of the phone.
 //!
-// ! THE ATTACHMENTS ARE FIRST CLASS
+//! THE ATTACHMENTS ARE FIRST CLASS
 //! -------------------------------
 //! Every message can carry attachments (`message_blobs`), and an attachment
-// ! is addressed by the SHA-256 of its bytes: the same file is ONE blob, no
-// ! matter how many messages link it.  A blob knows its kind, its size, its
-// ! MIME type, whether it is still encrypted, the duration of the audio (in
-// ! milliseconds) and the text transcribed from it.
+//! is addressed by the SHA-256 of its bytes: the same file is ONE blob, no
+//! matter how many messages link it.  A blob knows its kind, its size, its
+//! MIME type, whether it is still encrypted, the duration of the audio (in
+//! milliseconds) and the text transcribed from it.
 //!
 //! `read_blob_range(blob_id, offset, len)` reads ONLY the bytes of a
-// ! range (the semantics of the route that already serves the shared files:
+//! range (the semantics of the route that already serves the shared files:
 //! `share_get_range` of `webui.rs`), and it decompresses only the pieces
-// ! that overlap the range: the audio player of the UI can search without
+//! that overlap the range: the audio player of the UI can seek without
 //! loading the whole recording in the RAM of the phone.  `blob_info()` gives
-// ! the route everything it needs to answer (the MIME type, the total size,
-// ! the duration and the transcription).
+//! the route everything it needs to answer (the MIME type, the total size,
+//! the duration and the transcription).
 //!
 //! The route itself is NOT here (phase 1 is the engine alone): `parse_range`
 //! reads the `Range: bytes=a-b` header and `blob_response()` returns what
@@ -56,13 +56,13 @@
 //! blob, 206 with `Content-Range: bytes a-b/total` for a range, and 416
 //! with `Content-Range: bytes */total` for a range that cannot be served.
 //!
-// ! THE SEARCH
+//! THE SEARCH
 //! ----------
 //! FTS5 over `chunks` with `tokenize = "unicode61 remove_diacritics 2"`:
 //! `como` finds `cómo` (the defect measured in `sync.rs`).  The ranking is
 //! `bm25`, the lexical channel that the fusion of `rrf_fusion.rs` expects.
 //!
-// ! THE KNOBS
+//! THE KNOBS
 //! ---------
 //! Every value this module reads comes from the `datos` section
 //! (`seccion_knobs!` of `effective_config.rs`), never from a constant hidden
@@ -72,7 +72,7 @@
 //! `datos.modo`.
 //!
 //! DAEMON CONVENTIONS: code and documentation in English, no `panic!` in the
-// ! library (everything returns a value or an error) and no new dependency.
+//! library (everything returns a value or an error) and no new dependency.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -82,14 +82,14 @@ use sha2::{Digest, Sha256};
 
 use crate::effective_config::datos;
 
-// / The version of the schema this module creates and checks.
+/// The version of the schema this module creates and checks.
 pub const SCHEMA_VERSION: &str = "datos/1";
 
-// / The schema v1, applied as ONE batch (idempotent).
+/// The schema v1, applied as ONE batch (idempotent).
 ///
-// / The DDL comes from the design; the tables are the ones the whole daemon
-// / will share: control, conversations, messages, attachments, chunks, tags,
-// / reminders, alerts, ideas and the memory of the agent.
+/// The DDL comes from the design; the tables are the ones the whole daemon
+/// will share: control, conversations, messages, attachments, chunks, tags,
+/// reminders, alerts, ideas and the memory of the agent.
 pub const DDL_V1: &str = r#"
 CREATE TABLE IF NOT EXISTS schema_meta (
   key   TEXT PRIMARY KEY,
@@ -402,7 +402,7 @@ const TABLAS_CUENTADAS: [&str; 12] = [
     "episodes",
 ];
 
-// /The database of the daemon.
+/// The database of the daemon.
 pub struct DataDb {
     conn: Connection,
     path: PathBuf,
@@ -411,7 +411,7 @@ pub struct DataDb {
 /// The state of the database (what `DataDb::state` reports).
 #[derive(Clone, Debug)]
 pub struct DbState {
-    // / The path of the file.
+    /// The path of the file.
     pub path: PathBuf,
     /// The journal mode SQLite reports (`wal`).
     pub journal_mode: String,
@@ -419,22 +419,22 @@ pub struct DbState {
     pub schema_version: String,
     /// The mode of the knob `datos.modo` (0 legacy, 1 both, 2 database only).
     pub mode: u64,
-    // /The rows of each table.
+    /// The rows of each table.
     pub tables: BTreeMap<String, i64>,
 }
 
-// / A hit of the full-text search.
+/// A hit of the full-text search.
 #[derive(Clone, Debug)]
 pub struct SearchHit {
-    // / The chunk that matched.
+    /// The chunk that matched.
     pub chunk_id: i64,
-    // / The conversation the chunk belongs to.
+    /// The conversation the chunk belongs to.
     pub conversation_id: i64,
-    // / The message the chunk comes from (empty when it is a document).
+    /// The message the chunk comes from (empty when it is a document).
     pub message_id: Option<i64>,
-    // / The text of the chunk.
+    /// The text of the chunk.
     pub text: String,
-    // / The BM25 score (the lower, the better).
+    /// The BM25 score (the lower, the better).
     pub rank: f64,
 }
 
@@ -443,196 +443,196 @@ pub struct SearchHit {
 pub struct NewConversation {
     /// The code of the source (`whatsapp`, `chatgpt`, `exports`...).
     pub source: String,
-    // / The label of the source (for the UI).
+    /// The label of the source (for the UI).
     pub source_label: String,
     /// Where the source lives (`device`, `cloud`, `export`, `drive`).
     pub source_origin: String,
     /// The access level of the source (`completo`, `metadatos`, `root`).
     pub source_access: String,
-    // / The id of the conversation in its source.
+    /// The id of the conversation in its source.
     pub remote_id: String,
-    // / The title of the conversation.
+    /// The title of the conversation.
     pub title: String,
-    // / The model of the conversation (when it has one).
+    /// The model of the conversation (when it has one).
     pub model: String,
-    // / When the conversation started.
+    /// When the conversation started.
     pub started_at: i64,
-    // / When the conversation was updated.
+    /// When the conversation was updated.
     pub updated_at: i64,
     /// Where the conversation comes from (`device`, `cloud`...).
     pub origin: String,
-    // / The access level of the conversation.
+    /// The access level of the conversation.
     pub access: String,
-    // / The exact provenance of the conversation.
+    /// The exact provenance of the conversation.
     pub source_path: String,
-    // / Who brought the conversation into the hub.
+    /// Who brought the conversation into the hub.
     pub hub_source: String,
-    // / Whether the conversation was verified.
+    /// Whether the conversation was verified.
     pub verified: bool,
 }
 
 /// A message to store.
 #[derive(Clone, Debug, Default)]
 pub struct NewMessage {
-    // / The id of the message in its source.
+    /// The id of the message in its source.
     pub remote_id: String,
     /// Who wrote it (`user`, `assistant`, `system`...).
     pub role: String,
-    // / When it was written.
+    /// When it was written.
     pub ts: i64,
     /// The kind of the message (`text`, `notification`, `media`...).
     pub kind: String,
-    // / Whether the message was verified.
+    /// Whether the message was verified.
     pub verified: bool,
-    // / The language of the message.
+    /// The language of the message.
     pub lang: String,
-    // /The text of the message.
+    /// The text of the message.
     pub text: String,
 }
 
 /// A chunk of text to store.
 #[derive(Clone, Debug, Default)]
 pub struct NewChunk {
-    // / The conversation the chunk belongs to.
+    /// The conversation the chunk belongs to.
     pub conversation_id: i64,
-    // / The message the chunk comes from (empty for a document).
+    /// The message the chunk comes from (empty for a document).
     pub message_id: Option<i64>,
-    // / The attachment the chunk comes from (empty for a conversation).
+    /// The attachment the chunk comes from (empty for a conversation).
     pub blob_id: Option<i64>,
     /// The kind of the chunk (`conversation`, `attachment`, `document`).
     pub kind: String,
-    // / The order of the chunk inside its conversation.
+    /// The order of the chunk inside its conversation.
     pub seq: i64,
-    // / The text of the chunk.
+    /// The text of the chunk.
     pub text: String,
-    // / The offset of the chunk inside its source.
+    /// The offset of the chunk inside its source.
     pub char_start: i64,
-    // / The end of the chunk inside its source.
+    /// The end of the chunk inside its source.
     pub char_end: i64,
 }
 
-// / A message used to build the chunks of a conversation.
+/// A message used to build the chunks of a conversation.
 #[derive(Clone, Debug, Default)]
 pub struct ChunkMessage {
-    // /The id of the message in the database.
+    /// The id of the message in the database.
     pub id: i64,
-    // / Who wrote it.
+    /// Who wrote it.
     pub role: String,
-    // /The text of the message.
+    /// The text of the message.
     pub text: String,
 }
 
 /// An attachment to store.
 #[derive(Clone, Debug, Default)]
 pub struct NewBlob {
-    // / The bytes of the attachment.
+    /// The bytes of the attachment.
     pub data: Vec<u8>,
-    // / The MIME type of the attachment.
+    /// The MIME type of the attachment.
     pub mime: String,
     /// The kind of the attachment (`image`, `video`, `audio`...).
     pub kind: String,
-    // / Whether the attachment is still encrypted (WhatsApp).
+    /// Whether the attachment is still encrypted (WhatsApp).
     pub encrypted: bool,
-    // / The duration of the audio in milliseconds (0 when it is not audio).
+    /// The duration of the audio in milliseconds (0 when it is not audio).
     pub duration_ms: u64,
-    // / The text transcribed from the audio (empty until the ASR runs).
+    /// The text transcribed from the audio (empty until the ASR runs).
     pub transcription: String,
-    // / The language of the transcription.
+    /// The language of the transcription.
     pub transcription_lang: String,
 }
 
 /// The range of a request, as the `Range` header says it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RangeSpec {
-    // / The header is not a range (or it is malformed): the WHOLE blob is
-    // / served (the status of the answer is 200).
+    /// The header is not a range (or it is malformed): the WHOLE blob is
+    /// served (the status of the answer is 200).
     Whole,
     /// A range of the blob (the bytes from `start` to `end`, both
-    // / included): the status of the answer is 206.
+    /// included): the status of the answer is 206.
     Single {
-        // / The first byte of the answer.
+        /// The first byte of the answer.
         start: u64,
-        // / The last byte of the answer.
+        /// The last byte of the answer.
         end: u64,
     },
-    // / The range cannot be served (it starts after the end of the blob):
-    // / the status of the answer is 416.
+    /// The range cannot be served (it starts after the end of the blob):
+    /// the status of the answer is 416.
     Unsatisfiable,
 }
 
-// / What the route that serves an attachment has to answer.
+/// What the route that serves an attachment has to answer.
 #[derive(Clone, Debug)]
 pub enum BlobResponse {
-    // / The whole blob: the status is 200 and the answer carries
+    /// The whole blob: the status is 200 and the answer carries
     /// `Accept-Ranges: bytes`.
     Full {
         /// The MIME type (the `Content-Type` of the answer).
         mime: String,
-        // /The bytes of the blob.
+        /// The bytes of the blob.
         data: Vec<u8>,
         /// The total size of the blob (the `Content-Length`).
         total: u64,
     },
-    // / A range of the blob: the status is 206 and the answer carries
+    /// A range of the blob: the status is 206 and the answer carries
     /// `Accept-Ranges: bytes` and `Content-Range: bytes start-last/total`.
     Partial {
         /// The MIME type (the `Content-Type` of the answer).
         mime: String,
-        // / The bytes of the range.
+        /// The bytes of the range.
         data: Vec<u8>,
-        // / The first byte of the answer.
+        /// The first byte of the answer.
         offset: u64,
-        // / The last byte of the answer.
+        /// The last byte of the answer.
         last: u64,
-        // / The total size of the blob.
+        /// The total size of the blob.
         total: u64,
     },
-    // / The range cannot be served: the status is 416 and the answer carries
+    /// The range cannot be served: the status is 416 and the answer carries
     /// `Content-Range: bytes */total`.
     Unsatisfiable {
-        // / The total size of the blob.
+        /// The total size of the blob.
         total: u64,
     },
 }
 
-// / What a route needs to serve an attachment.
+/// What a route needs to serve an attachment.
 #[derive(Clone, Debug)]
 pub struct BlobInfo {
-    // / The id of the blob.
+    /// The id of the blob.
     pub id: i64,
-    // / The SHA-256 of the bytes, in hexadecimal.
+    /// The SHA-256 of the bytes, in hexadecimal.
     pub sha256: String,
-    // / The size of the original bytes.
+    /// The size of the original bytes.
     pub bytes: u64,
-    // / The size of the bytes stored (compressed).
+    /// The size of the bytes stored (compressed).
     pub stored: u64,
     /// The MIME type (the `Content-Type` of the route).
     pub mime: String,
     /// The kind of the attachment (`image`, `video`, `audio`...).
     pub kind: String,
-    // / Whether the attachment is still encrypted.
+    /// Whether the attachment is still encrypted.
     pub encrypted: bool,
-    // / The duration of the audio in milliseconds.
+    /// The duration of the audio in milliseconds.
     pub duration_ms: u64,
-    // / The text transcribed from the audio.
+    /// The text transcribed from the audio.
     pub transcription: String,
-    // / The language of the transcription.
+    /// The language of the transcription.
     pub transcription_lang: String,
-    // /How many messages link the blob.
+    /// How many messages link the blob.
     pub refcount: i64,
-    // /When the blob was stored.
+    /// When the blob was stored.
     pub created_at: i64,
 }
 
 impl DataDb {
     /// Opens the database of `path`, applies the PRAGMAs and the schema.
     ///
-    // / The PRAGMAs are applied ONCE, when the database is opened, and they
-    // / are idempotent: opening the same file twice is NOT an error.
+    /// The PRAGMAs are applied ONCE, when the database is opened, and they
+    /// are idempotent: opening the same file twice is NOT an error.
     ///
     /// MEASURED (2026-12-04): `page_size` and `auto_vacuum` are written in
-    // / the header of the file, so they only take effect on a database that is
-    // / still EMPTY: on an existing one they are a no-op (changing them later
+    /// the header of the file, so they only take effect on a database that is
+    /// still EMPTY: on an existing one they are a no-op (changing them later
     /// would need a `VACUUM`, and a full `VACUUM` is forbidden on the
     /// phone).
     pub fn open(path: &Path) -> DbResult<Self> {
@@ -653,28 +653,28 @@ impl DataDb {
         Ok(db)
     }
 
-    // / Opens the database of a state directory, at the path of the knob
+    /// Opens the database of a state directory, at the path of the knob
     /// `datos.db_path` (relative to the state directory).
     pub fn open_in(state_dir: &Path) -> DbResult<Self> {
         DataDb::open(&DataDb::path_in(state_dir))
     }
 
-    // / The path of the database inside a state directory (the knob decides).
+    /// The path of the database inside a state directory (the knob decides).
     pub fn path_in(state_dir: &Path) -> PathBuf {
         state_dir.join(datos::db_path())
     }
 
-    // / The connection (for the phases that need the raw SQL).
+    /// The connection (for the phases that need the raw SQL).
     pub fn connection(&self) -> &Connection {
         &self.conn
     }
 
-    // / The path of the file.
+    /// The path of the file.
     pub fn path(&self) -> &Path {
         &self.path
     }
 
-    // / Applies the PRAGMAs of the design (idempotent).
+    /// Applies the PRAGMAs of the design (idempotent).
     fn apply_pragmas(&self) -> DbResult<()> {
         // The order matters: `page_size` and `auto_vacuum` are written in the
         // header of a file that is still empty.
@@ -695,11 +695,11 @@ impl DataDb {
         self.conn.execute_batch(DDL_V1)
     }
 
-    // / Records the version of the schema and the PRAGMAs that were applied.
+    /// Records the version of the schema and the PRAGMAs that were applied.
     ///
-    // / The design asks for the PRAGMAs to be auditable from the API: they
+    /// The design asks for the PRAGMAs to be auditable from the API: they
     /// are written in `schema_meta`, so the state of the file can be read
-    // / without opening it with a client.
+    /// without opening it with a client.
     pub fn migrate(&self) -> DbResult<()> {
         self.set_meta("schema_version", SCHEMA_VERSION)?;
         let journal = self.journal_mode()?;
@@ -722,7 +722,7 @@ impl DataDb {
         Ok(())
     }
 
-    // / The journal mode SQLite reports.
+    /// The journal mode SQLite reports.
     pub fn journal_mode(&self) -> DbResult<String> {
         self.conn
             .pragma_query_value(None, "journal_mode", |r| r.get::<_, String>(0))
@@ -751,7 +751,7 @@ impl DataDb {
         Ok(value.unwrap_or_default())
     }
 
-    // / The state of the database (for the API and for the audit).
+    /// The state of the database (for the API and for the audit).
     pub fn state(&self) -> DbResult<DbState> {
         let mut tables = BTreeMap::new();
         for tabla in TABLAS_CUENTADAS {
@@ -769,7 +769,7 @@ impl DataDb {
         })
     }
 
-    // / Returns the id of a source, creating it when it is new.
+    /// Returns the id of a source, creating it when it is new.
     pub fn ensure_source(
         &self,
         code: &str,
@@ -791,10 +791,10 @@ impl DataDb {
         Ok(id)
     }
 
-    // / Stores a conversation and returns its id.
+    /// Stores a conversation and returns its id.
     ///
-    // / The same conversation (same source and same remote id) is stored ONCE:
-    // / the second call updates the fields that changed and returns the same
+    /// The same conversation (same source and same remote id) is stored ONCE:
+    /// the second call updates the fields that changed and returns the same
     /// id.
     pub fn insert_conversation(&self, c: &NewConversation) -> DbResult<i64> {
         let source_id = self.ensure_source(
@@ -861,15 +861,15 @@ impl DataDb {
         Ok(id)
     }
 
-    // / Stores a message and returns whether it was NEW.
+    /// Stores a message and returns whether it was NEW.
     ///
-    // / The idempotency is the one of the design: the same message (same
-    // / role, same timestamp and same text) inside the same conversation is
-    // / stored ONCE, because the database has
+    /// The idempotency is the one of the design: the same message (same
+    /// role, same timestamp and same text) inside the same conversation is
+    /// stored ONCE, because the database has
     /// `UNIQUE (conversation_id, content_hash)` and the insert is
     /// `INSERT OR IGNORE`.
     ///
-    // / A short text is stored in clear; a long one is stored compressed
+    /// A short text is stored in clear; a long one is stored compressed
     /// (`datos.texto_plano_max_bytes` decides where the line is).
     pub fn insert_message(&self, conversation_id: i64, seq: i64, m: &NewMessage) -> DbResult<bool> {
         let role = if m.role.is_empty() { "user" } else { &m.role };
@@ -910,7 +910,7 @@ impl DataDb {
         Ok(inserted)
     }
 
-    // / Reads the text of a message (compressed or not).
+    /// Reads the text of a message (compressed or not).
     pub fn read_message_text(&self, message_id: i64) -> DbResult<String> {
         let row: (Option<String>, Option<Vec<u8>>, i64) = self.conn.query_row(
             "SELECT text, text_zstd, text_bytes FROM messages WHERE id = ?1",
@@ -933,10 +933,10 @@ impl DataDb {
         }
     }
 
-    // / Recomputes the hash of a conversation from the messages it holds.
+    /// Recomputes the hash of a conversation from the messages it holds.
     ///
-    // / The hash of the design is the hash of the set of messages: it
-    // / detects that a conversation changed without reading it again.
+    /// The hash of the design is the hash of the set of messages: it
+    /// detects that a conversation changed without reading it again.
     pub fn refresh_conversation_hash(&self, conversation_id: i64) -> DbResult<()> {
         let mut stmt = self.conn.prepare(
             "SELECT content_hash FROM messages WHERE conversation_id = ?1 ORDER BY seq, id",
@@ -957,11 +957,11 @@ impl DataDb {
         Ok(())
     }
 
-    // / Stores a chunk of text and returns its id.
+    /// Stores a chunk of text and returns its id.
     ///
-    // / The chunk is ALSO written in the FTS index, so it can be found by the
-    // / full-text search.  Storing the same chunk twice returns the id it
-    // / already had and does not index it twice.
+    /// The chunk is ALSO written in the FTS index, so it can be found by the
+    /// full-text search.  Storing the same chunk twice returns the id it
+    /// already had and does not index it twice.
     pub fn insert_chunk(&self, c: &NewChunk) -> DbResult<i64> {
         let kind = if c.kind.is_empty() {
             "conversation"
@@ -1013,7 +1013,7 @@ impl DataDb {
         Ok(id)
     }
 
-    // / Writes a chunk in the FTS index (with the metadata of its
+    /// Writes a chunk in the FTS index (with the metadata of its
     /// conversation).
     fn index_chunk(
         &self,
@@ -1031,8 +1031,8 @@ impl DataDb {
         Ok(())
     }
 
-    // / The metadata of a conversation (the normalized title, the source and
-    // / the timestamp): the FTS rows carry it, so the search can filter
+    /// The metadata of a conversation (the normalized title, the source and
+    /// the timestamp): the FTS rows carry it, so the search can filter
     /// without joining.
     fn conversation_meta(&self, conversation_id: i64) -> DbResult<(String, String, i64)> {
         let row: Option<(String, String, i64)> = self
@@ -1048,14 +1048,14 @@ impl DataDb {
         Ok(row.unwrap_or((String::new(), String::new(), 0)))
     }
 
-    // / Builds the chunks of a conversation and stores them.
+    /// Builds the chunks of a conversation and stores them.
     ///
     /// The chunker follows the design: a window of `datos.chunk_mensajes`
     /// messages or `datos.chunk_chars` characters, whichever comes FIRST,
-    // / with an overlap of ONE message (so a reply is never split between two
+    /// with an overlap of ONE message (so a reply is never split between two
     /// chunks).
     ///
-    // / The chunking NEVER throws text away: the chunks are an index, the
+    /// The chunking NEVER throws text away: the chunks are an index, the
     /// message keeps its own text.
     pub fn chunk_conversation(
         &self,
@@ -1112,14 +1112,14 @@ impl DataDb {
         Ok(ids)
     }
 
-    // / Searches the full text of the chunks (FTS5 + BM25).
+    /// Searches the full text of the chunks (FTS5 + BM25).
     ///
-    // / The tokenizer of the index removes the diacritics
+    /// The tokenizer of the index removes the diacritics
     /// (`remove_diacritics 2`): a query written without accents finds the
-    // / text written with them, and the other way round.  The defect
+    /// text written with them, and the other way round.  The defect
     /// measured in `sync.rs` does not exist here.
     ///
-    // / The query is turned into a safe FTS5 expression (every word quoted,
+    /// The query is turned into a safe FTS5 expression (every word quoted,
     /// joined with `OR`): a query with punctuation can never break the
     /// parser of SQLite.
     pub fn search_fts(&self, query: &str, limit: Option<u64>) -> DbResult<Vec<SearchHit>> {
@@ -1154,10 +1154,10 @@ impl DataDb {
         Ok(hits)
     }
 
-    // / Stores an attachment and returns the id of its blob.
+    /// Stores an attachment and returns the id of its blob.
     ///
-    // / The blob is addressed by the SHA-256 of its bytes: the SAME file is
-    // /ONE blob, no matter how many messages link it.
+    /// The blob is addressed by the SHA-256 of its bytes: the SAME file is
+    /// ONE blob, no matter how many messages link it.
     pub fn insert_blob(&self, blob: &NewBlob) -> DbResult<i64> {
         let digest = sha256(&blob.data);
         let existing: Option<i64> = self
@@ -1226,7 +1226,7 @@ impl DataDb {
         Ok(blob_id)
     }
 
-    // / Links an attachment with a message (and counts the reference).
+    /// Links an attachment with a message (and counts the reference).
     pub fn link_blob(&self, message_id: i64, blob_id: i64, name: &str, role: &str) -> DbResult<()> {
         self.conn.execute(
             "INSERT OR IGNORE INTO message_blobs(message_id, blob_id, name, role)
@@ -1242,7 +1242,7 @@ impl DataDb {
         Ok(())
     }
 
-    // / Reads an attachment back (the pieces are decompressed one by one).
+    /// Reads an attachment back (the pieces are decompressed one by one).
     pub fn read_blob(&self, blob_id: i64) -> DbResult<Vec<u8>> {
         let mut stmt = self
             .conn
@@ -1260,17 +1260,17 @@ impl DataDb {
         Ok(out)
     }
 
-    // / Reads ONLY a range of an attachment (the primitive of the route that
-    // / serves the media).
+    /// Reads ONLY a range of an attachment (the primitive of the route that
+    /// serves the media).
     ///
-    // / The semantics are the ones of the route that already exists in the
+    /// The semantics are the ones of the route that already exists in the
     /// cockpit (§share_get_range(rel_path, offset, len)§ of `webui.rs`):
     /// with `len = 0` the WHOLE blob is returned, and with `len > 0` only
-    // / the bytes of the range, clamped to the size of the blob.
+    /// the bytes of the range, clamped to the size of the blob.
     ///
-    // / The pieces are compressed one by one, so only the pieces that
-    // / overlap the range are decompressed: the player of the UI can seek
-    // / without loading the whole recording in the RAM of the phone.
+    /// The pieces are compressed one by one, so only the pieces that
+    /// overlap the range are decompressed: the player of the UI can seek
+    /// without loading the whole recording in the RAM of the phone.
     pub fn read_blob_range(&self, blob_id: i64, offset: usize, len: usize) -> DbResult<Vec<u8>> {
         let pieces = self.blob_pieces(blob_id)?;
         let total: usize = pieces.iter().map(|(_, raw_len)| *raw_len).sum();
@@ -1303,7 +1303,7 @@ impl DataDb {
         Ok(out)
     }
 
-    // / The compressed pieces of a blob, in order.
+    /// The compressed pieces of a blob, in order.
     fn blob_pieces(&self, blob_id: i64) -> DbResult<Vec<(Vec<u8>, usize)>> {
         let mut stmt = self
             .conn
@@ -1316,22 +1316,22 @@ impl DataDb {
         Ok(pieces)
     }
 
-    // / Answers the request of a route that serves an attachment.
+    /// Answers the request of a route that serves an attachment.
     ///
-    // / The route reads the answer and puts it on the wire:
+    /// The route reads the answer and puts it on the wire:
     ///
     /// * no `Range` header (or a malformed one) ⇒ `BlobResponse::Full`:
     ///   the status is 200, `Content-Type` is the MIME type of the blob,
     ///   `Content-Length` is its size and `Accept-Ranges: bytes` says
-    // / that the route accepts ranges;
+    ///   that the route accepts ranges;
     /// * a valid `Range: bytes=a-b` ⇒ `BlobResponse::Partial`: the
-    // / status is 206 and the answer carries
+    ///   status is 206 and the answer carries
     ///   `Content-Range: bytes a-b/total`;
-    // /* a range that starts after the end of the blob ⇒
+    /// * a range that starts after the end of the blob ⇒
     ///   `BlobResponse::Unsatisfiable`: the status is 416 and the answer
     ///   carries `Content-Range: bytes */total`.
     ///
-    // / Only the pieces that overlap the range are decompressed.
+    /// Only the pieces that overlap the range are decompressed.
     pub fn blob_response(
         &self,
         blob_id: i64,
@@ -1366,8 +1366,8 @@ impl DataDb {
         }
     }
 
-    // / What a route needs to serve an attachment (the MIME type, the size,
-    // / the duration of the audio and its transcription).
+    /// What a route needs to serve an attachment (the MIME type, the size,
+    /// the duration of the audio and its transcription).
     pub fn blob_info(&self, blob_id: i64) -> DbResult<Option<BlobInfo>> {
         let row: Option<(
             Vec<u8>,
@@ -1435,7 +1435,7 @@ impl DataDb {
         ))
     }
 
-    // / Writes the duration of an audio (in milliseconds).
+    /// Writes the duration of an audio (in milliseconds).
     pub fn set_blob_duration(&self, blob_id: i64, duration_ms: u64) -> DbResult<()> {
         self.conn.execute(
             "UPDATE blobs SET duration_ms = ?2 WHERE id = ?1",
@@ -1444,7 +1444,7 @@ impl DataDb {
         Ok(())
     }
 
-    // / Writes the text transcribed from an audio (and its language).
+    /// Writes the text transcribed from an audio (and its language).
     pub fn set_blob_transcription(&self, blob_id: i64, text: &str, lang: &str) -> DbResult<()> {
         self.conn.execute(
             "UPDATE blobs SET transcription = ?2, transcription_lang = ?3 WHERE id = ?1",
@@ -1453,7 +1453,7 @@ impl DataDb {
         Ok(())
     }
 
-    // / The conversations, the most recent first (the knob
+    /// The conversations, the most recent first (the knob
     /// `datos.filas_pagina` is the default size of the page).
     pub fn list_conversations(&self, limit: Option<u64>) -> DbResult<Vec<ConversationRow>> {
         let limit = limit.unwrap_or_else(|| datos::filas_pagina()).max(1) as i64;
@@ -1478,7 +1478,7 @@ impl DataDb {
         Ok(rows)
     }
 
-    // / You decide how a text is stored (in clear or compressed).
+    /// Decides how a text is stored (in clear or compressed).
     fn store_text(&self, text: &str) -> DbResult<(Option<String>, Option<Vec<u8>>, usize)> {
         let bytes = text.len();
         if bytes <= datos::texto_plano_max_bytes() as usize {
@@ -1490,24 +1490,24 @@ impl DataDb {
     }
 }
 
-// / A row of the list of conversations.
+/// A row of the list of conversations.
 #[derive(Clone, Debug)]
 pub struct ConversationRow {
-    // / The id of the conversation.
+    /// The id of the conversation.
     pub id: i64,
-    // / The id of the conversation in its source.
+    /// The id of the conversation in its source.
     pub remote_id: String,
-    // / The title of the conversation.
+    /// The title of the conversation.
     pub title: String,
-    // / When the conversation was updated.
+    /// When the conversation was updated.
     pub updated_at: i64,
-    // / How many messages it holds.
+    /// How many messages it holds.
     pub msg_count: i64,
-    // / The code of the source.
+    /// The code of the source.
     pub source: String,
 }
 
-// / The error of the module (an alias, so the signatures stay short).
+/// The error of the module (an alias, so the signatures stay short).
 pub type DbResult<T> = rusqlite::Result<T>;
 
 /// Compresses with zstd (the level is the one of `datos.zstd_nivel`).
@@ -1530,15 +1530,15 @@ pub fn decompress(data: &[u8], expected_len: usize) -> DbResult<Vec<u8>> {
 
 /// The range of a `Range: bytes=a-b` header, as the HTTP says it.
 ///
-// / The three forms of the header are understood:
+/// The three forms of the header are understood:
 ///
 /// * `bytes=a-b`: the bytes from `a` to `b` (both included);
 /// * `bytes=a-`: from `a` to the end of the blob;
 /// * `bytes=-n`: the LAST `n` bytes.
 ///
-// / A header that is not a range (or that asks for many ranges, which this
+/// A header that is not a range (or that asks for many ranges, which this
 /// route does not do) is `RangeSpec::Whole`: the answer is the whole blob.
-// / A range that starts after the end of the blob is
+/// A range that starts after the end of the blob is
 /// `RangeSpec::Unsatisfiable`.
 pub fn parse_range(header: &str, total: u64) -> RangeSpec {
     let header = header.trim();
@@ -1594,7 +1594,7 @@ pub fn parse_range(header: &str, total: u64) -> RangeSpec {
     }
 }
 
-// / The bytes in hexadecimal (the address of a blob, for the API).
+/// The bytes in hexadecimal (the address of a blob, for the API).
 pub fn hex(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len() * 2);
     for b in bytes {
@@ -1604,7 +1604,7 @@ pub fn hex(bytes: &[u8]) -> String {
     out
 }
 
-// / The SHA-256 of the bytes (the address of a blob).
+/// The SHA-256 of the bytes (the address of a blob).
 pub fn sha256(data: &[u8]) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(data);
@@ -1617,7 +1617,7 @@ pub fn sha256(data: &[u8]) -> [u8; 32] {
 /// The idempotency key of a message: the hash of `role|ts|text`.
 ///
 /// The separator (`U+001F`) keeps the three fields apart, so two different
-// / messages can never produce the same hash by moving the boundary.
+/// messages can never produce the same hash by moving the boundary.
 pub fn content_hash(role: &str, ts: i64, text: &str) -> [u8; 32] {
     let mut buf = Vec::with_capacity(role.len() + text.len() + 24);
     buf.extend_from_slice(role.as_bytes());
@@ -1629,7 +1629,7 @@ pub fn content_hash(role: &str, ts: i64, text: &str) -> [u8; 32] {
 }
 
 /// The text without case and without diacritics (the `title_norm` of the
-// /design: to group and to deduplicate).
+/// design: to group and to deduplicate).
 pub fn normalize_text(text: &str) -> String {
     text.chars()
         .map(|c| {
@@ -1639,7 +1639,7 @@ pub fn normalize_text(text: &str) -> String {
         .collect()
 }
 
-// / Removes the diacritics of one character (the same set that the
+/// Removes the diacritics of one character (the same set that the
 /// tokenizer of FTS5 removes).
 fn strip_diacritics(c: char) -> char {
     match c {
@@ -1668,18 +1668,18 @@ fn strip_diacritics(c: char) -> char {
     }
 }
 
-// / The estimate of the tokens of a text (four characters per token).
+/// The estimate of the tokens of a text (four characters per token).
 ///
-// / It is an ESTIMATE: the memory budget needs to know the weight of a chunk
-// / BEFORE it goes into a prompt, and the real tokenizer is not always there.
+/// It is an ESTIMATE: the memory budget needs to know the weight of a chunk
+/// BEFORE it goes into a prompt, and the real tokenizer is not always there.
 pub fn estimate_tokens(text: &str) -> usize {
     text.chars().count().div_ceil(4)
 }
 
 /// The FTS5 expression of a query (every word quoted, joined with `OR`).
 ///
-// / Quoting keeps the punctuation of the query away from the parser of
-// / SQLite: a query can never break the search.
+/// Quoting keeps the punctuation of the query away from the parser of
+/// SQLite: a query can never break the search.
 pub fn fts_expression(query: &str) -> String {
     let mut terms: Vec<String> = Vec::new();
     let mut current = String::new();
@@ -1700,7 +1700,7 @@ pub fn fts_expression(query: &str) -> String {
         .join(" OR ")
 }
 
-// / The seconds of the clock (the timestamps of the schema are in seconds).
+/// The seconds of the clock (the timestamps of the schema are in seconds).
 fn now_seconds() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -1708,11 +1708,11 @@ fn now_seconds() -> i64 {
         .unwrap_or(0)
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    // / A database of its own for a test (the tests run in parallel).
+    /// A database of its own for a test (the tests run in parallel).
     fn temp_db(name: &str) -> (DataDb, PathBuf) {
         let dir = std::env::temp_dir().join(format!("datos-unit-{}-{}", std::process::id(), name));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1722,7 +1722,7 @@ mod tests {
         (db, path)
     }
 
-    // / A conversation of the tests.
+    /// A conversation of the tests.
     fn conversation() -> NewConversation {
         NewConversation {
             source: "whatsapp".to_string(),
@@ -1737,8 +1737,8 @@ mod tests {
         }
     }
 
-    // / The schema is applied twice and the file is opened again.
-    # [test]
+    /// The schema is applied twice and the file is opened again.
+    #[test]
     fn the_schema_is_applied_twice_without_error() {
         let (db, path) = temp_db("schema");
         db.apply_schema().expect("the schema applies again");
@@ -1752,8 +1752,8 @@ mod tests {
         db.apply_schema().expect("the schema applies a third time");
     }
 
-    // / The same message is stored ONCE (the database enforces it).
-    # [test]
+    /// The same message is stored ONCE (the database enforces it).
+    #[test]
     fn the_same_message_is_stored_once() {
         let (db, _) = temp_db("dedup");
         let id = db
@@ -1778,9 +1778,9 @@ mod tests {
         assert_eq!(rows, 1);
     }
 
-    // / The index removes the diacritics: a query without accents finds the
-    // / text written with them.
-    # [test]
+    /// The index removes the diacritics: a query without accents finds the
+    /// text written with them.
+    #[test]
     fn the_search_ignores_the_accents() {
         let (db, _) = temp_db("accents");
         let id = db
@@ -1827,8 +1827,8 @@ mod tests {
         );
     }
 
-    // / The compression round-trips.
-    # [test]
+    /// The compression round-trips.
+    #[test]
     fn the_compression_round_trips() {
         let texto = "a text that repeats itself. ".repeat(100);
         let packed = compress(texto.as_bytes(), 3).expect("the text is compressed");
@@ -1837,8 +1837,8 @@ mod tests {
         assert_eq!(String::from_utf8(back).expect("the text is UTF-8"), texto);
     }
 
-    // / The same bytes are ONE blob.
-    # [test]
+    /// The same bytes are ONE blob.
+    #[test]
     fn the_same_bytes_are_one_blob() {
         let (db, _) = temp_db("blobs");
         let data = vec![9u8; 4096];
@@ -1859,9 +1859,9 @@ mod tests {
         assert_eq!(db.read_blob(primero).expect("the blob is read"), data);
     }
 
-    // / The attachment carries its duration and its transcription, and the
-    // /range read returns ONLY the bytes that were asked for.
-    # [test]
+    /// The attachment carries its duration and its transcription, and the
+    /// range read returns ONLY the bytes that were asked for.
+    #[test]
     fn the_attachment_is_served_by_ranges() {
         let (db, _) = temp_db("range");
         let data: Vec<u8> = (0..600_000u32).map(|i| (i % 251) as u8).collect();
@@ -1917,7 +1917,7 @@ mod tests {
     }
 
     /// The `Range` header is understood as the HTTP says it.
-    # [test]
+    #[test]
     fn the_range_header_is_understood() {
         assert_eq!(
             parse_range("bytes=0-499", 1000),
@@ -1956,9 +1956,9 @@ mod tests {
         assert_eq!(parse_range("bytes=500-100", 1000), RangeSpec::Whole);
     }
 
-    // / The answer of the route follows the range: 200 for the whole blob,
-    // / 206 for a range and 416 for a range that cannot be served.
-    # [test]
+    /// The answer of the route follows the range: 200 for the whole blob,
+    /// 206 for a range and 416 for a range that cannot be served.
+    #[test]
     fn the_answer_of_the_route_follows_the_range() {
         let (db, _) = temp_db("response");
         let data: Vec<u8> = (0..1000u32).map(|i| (i % 251) as u8).collect();
@@ -2013,9 +2013,9 @@ mod tests {
         }
     }
 
-    // / The transcription is written AFTER the audio is stored (the ASR runs
-    // / later, and the audio is already in the database).
-    # [test]
+    /// The transcription is written AFTER the audio is stored (the ASR runs
+    /// later, and the audio is already in the database).
+    #[test]
     fn the_transcription_is_written_after_the_audio() {
         let (db, _) = temp_db("transcription");
         let id = db

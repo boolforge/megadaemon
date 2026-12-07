@@ -1,29 +1,29 @@
-// ! MegaDaemon v13.4 — Advanced Battery saver (Xtreme Battery Saver integration).
+//! MegaDaemon v13.4 — Battery saver avanzado (integración Xtreme Battery Saver).
 //!
-// ! Xtreme Battery Saver is a very popular Android app that kills processes
-// ! in the background to extend the battery.  Megadaemon does not replace it:
-// ! **it integrates**, that is:
+//! Xtreme Battery Saver es una app Android muy popular que mata los procesos
+//! en segundo plano para alargar la batería.  Megadaemon no la sustituye:
+//! **la integra**, es decir:
 //!
 //! * lee su configuración real (`shared_prefs`) si está instalada, de modo que
-// !   the white list and aggressive mode are those of the user, not those of another;
-// ! * implements its **function** natively and finer: instead of killing
+//!   la lista blanca y el modo agresivo son los del usuario, no los de otro;
+//! * implementa su **función** de forma nativa y más fina: en vez de matar a
 //!   ciegas, usa `cmd activity idle-maintenance`, `am kill` (sólo procesos en
-// !   background cacheables), and respects **App Standby / Doze** and the
+//!   background cacheables), y respeta **App Standby / Doze** y la política de
 //!   energía de megadaemon (`crate::power_policy`);
-// ! * never kills a process that is in the foreground, with the screen on or
-// !   with an active notification;
+//! * nunca mata un proceso que esté en primer plano, con pantalla encendida o
+//!   con una notificación activa;
 //! * todo queda auditado en `battery_saver.ndjson`.
 
 use serde_json::{json, Value};
 
-// / Xtreme Battery Saver Pack (and variants).
+/// Paquete de Xtreme Battery Saver (y variantes).
 pub const XBS_PACKAGES: &[&str] = &[
     "com.ryangconrad.xbs",
     "com.ryangconrad.xbs.pro",
     "com.ryangconrad.xbs.free",
 ];
 
-// / Apps that should never be killed by default.
+/// Apps que nunca deben matarse por defecto.
 const NEVER_KILL: &[&str] = &[
     "com.android.systemui",
     "com.android.phone",
@@ -41,7 +41,7 @@ const NEVER_KILL: &[&str] = &[
 // THE KNOBS OF THE BATTERY SAVER
 // ---------------------------------------------------------------------------
 
-// / The packages of Xtreme Battery Saver that are looked for.
+/// The packages of Xtreme Battery Saver that are looked for.
 fn xbs_packages() -> Vec<String> {
     let v = crate::effective_config::vector_de("energia.xbs_paquetes");
     match v {
@@ -53,7 +53,7 @@ fn xbs_packages() -> Vec<String> {
     }
 }
 
-// / The apps that must never be killed.
+/// The apps that must never be killed.
 fn never_kill() -> Vec<String> {
     let v = crate::effective_config::vector_de("energia.never_matar");
     match v {
@@ -65,17 +65,17 @@ fn never_kill() -> Vec<String> {
     }
 }
 
-// / How many background processes are inspected.
+/// How many background processes are inspected.
 fn max_procesos() -> u64 {
     crate::effective_config::u64_de("energia.max_procesos_background", 80)
 }
 
-// / How many characters of an error are kept.
+/// How many characters of an error are kept.
 fn error_chars() -> usize {
     crate::effective_config::u64_de("energia.error_chars", 120) as usize
 }
 
-// / XBS configuration installed on the device.
+/// Configuración de XBS instalada en el dispositivo.
 pub fn xbs_config() -> Value {
     let mut found = vec![];
     for pkg in xbs_packages() {
@@ -156,7 +156,7 @@ pub fn xbs_config() -> Value {
     })
 }
 
-// / Apps currently in the background (cacheable or not).
+/// Apps actualmente en segundo plano (cacheables o no).
 pub fn background_apps() -> Value {
     let r = crate::android::root_exec(
         &format!(
@@ -184,7 +184,7 @@ pub fn background_apps() -> Value {
     json!({ "ok": true, "count": procs.len(), "processes": procs })
 }
 
-// / Saver status.
+/// Estado del saver.
 pub fn status() -> Value {
     let (pstate, pol) = crate::power_policy::current_policy();
     let xbs = xbs_config();
@@ -204,7 +204,7 @@ pub fn status() -> Value {
     })
 }
 
-// / Apply the saver: kill background processes that are not protected.
+/// Aplica el saver: mata procesos en background que no estén protegidos.
 ///
 /// `confirm` es obligatorio: mata procesos de otras apps (impacto real).
 pub fn apply(confirm: bool, aggressive: bool, whitelist: Option<Vec<String>>) -> Value {
@@ -237,7 +237,7 @@ pub fn apply(confirm: bool, aggressive: bool, whitelist: Option<Vec<String>>) ->
                 continue;
             }
             // Sólo se mata lo que está en background; `am kill` respeta al
-            // active user (does not kill what is in the foreground).
+            // usuario activo (no mata lo que está en primer plano).
             let cmd = if aggressive {
                 format!("am force-stop {} 2>&1", crate::android::sh_quote(&pkg))
             } else {
@@ -251,7 +251,7 @@ pub fn apply(confirm: bool, aggressive: bool, whitelist: Option<Vec<String>>) ->
             }
         }
     }
-    // System downtime maintenance (Doze reclaim).
+    // Mantenimiento de inactividad del sistema (reclaim de Doze).
     let maint = crate::android::root_exec(
         "cmd activity idle-maintenance 2>&1 || am send-trim-memory com.android.systemui RUNNING_LOW 2>&1 || true",
         60_000,
@@ -272,7 +272,7 @@ pub fn apply(confirm: bool, aggressive: bool, whitelist: Option<Vec<String>>) ->
     })
 }
 
-// / Replaces the protected list of apps (state-persistent).
+/// Sustituye la lista protegida de apps (persistente en el estado).
 pub fn set_protected(packages: Vec<String>) -> Value {
     let path = format!(
         "{}/battery_protected.json",
@@ -292,18 +292,18 @@ pub fn set_protected(packages: Vec<String>) -> Value {
     json!({ "ok": true, "protected": list.len(), "path": path })
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn aplicar_sin_confirmacion_no_hace_nada() {
         let r = apply(false, false, None);
         assert_eq!(r["ok"], json!(false));
         assert_eq!(r["error"], json!("needs_confirm"));
     }
 
-    # [test]
+    #[test]
     fn la_lista_protegida_incluye_mensajeria_y_sistema() {
         for p in [
             "org.telegram.messenger",
@@ -314,14 +314,14 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn el_estado_no_toca_el_dispositivo() {
         let s = status();
         assert_eq!(s["ok"], json!(true));
         assert!(s["policy"].as_str().unwrap().contains("foreground"));
     }
 
-    # [test]
+    #[test]
     fn los_paquetes_de_xbs_son_los_conocidos() {
         assert!(XBS_PACKAGES.contains(&"com.ryangconrad.xbs"));
     }

@@ -1,4 +1,4 @@
-# USABLE ANTIGRAVITY — Google's agentic IDE as a fleet engine
+# ANTIGRAVITY APROVECHABLE — la IDE agéntica de Google como motor de la flota
 
 > **Workstream W5 (continuación instrumentada)** · Samsung S21 Ultra del usuario
 > (`com.agy`, "AGY v2" 2.11.0) · measurements del **2026-11-22 13:5x–14:2x**
@@ -11,7 +11,7 @@
 
 ---
 
-# #0. Summary on one page
+## 0. Resumen en una página
 
 | Pregunta | Respuesta medida |
 |---|---|
@@ -48,7 +48,7 @@ libloader.so --library-path /data/user/0/com.agy/files/runtime/lib \
   symlink), `HOME=/data/user/0/com.agy/files`,
   `XDG_CONFIG_HOME=/data/user/0/com.agy/files/.config`.
 
-# ## 1.2 The actual API (not the SPA)
+### 1.2 La API real (no la SPA)
 
 El SPA (`GET /`) devuelve 3,4 KB de HTML con
 `window.__APP_CONFIG__ = {productName, csrfToken, appVersion:"2.11.0",
@@ -70,7 +70,7 @@ El binario expone **332 métodos** del servicio (extraídos de las cadenas del
 `GetMcpServerStates`, `GetStatus`, `GetCapabilities`, `GetAuthStatus`,
 `GetUserStatus`, `JetboxReadAppState`, `GetUserSettings`, `SetUserSettings`.
 
-# ## 1.3 Authentication (the finding that changes the focus)
+### 1.3 Autenticación (el hallazgo que cambia el enfoque)
 
 | Petición | Resultado **medido** |
 |---|---|
@@ -86,7 +86,7 @@ El binario expone **332 métodos** del servicio (extraídos de las cadenas del
 El token **nunca** se imprime: el puente expone su `sha16`
 (`antigravity_bridge::AntigravityBridge::csrf_sha16`).
 
-# ## 1.4 Model ids are obfuscated (and translated)
+### 1.4 Los ids de modelo están ofuscados (y se traducen)
 
 El estado del móvil (`antigravity_state.pbtxt`) guarda el id **ofuscado**:
 
@@ -130,7 +130,7 @@ Anthropic (6): `claude-opus-5-5-{high,low,medium}`,
 
 ---
 
-# #2. What the fleet can do with it (and already does)
+## 2. Qué puede hacer la flota con él (y ya lo hace)
 
 Todo esto está implementado en `rust-core/` y es **paridad total** entre las
 tres superficies (CLI, MCP y agente), con tests propios:
@@ -163,7 +163,7 @@ Lo que ese ciclo produce (estado del repo `re_pipeline/megadaemon_state.json`):
 trampas de hardware, 24 passes de build de ScummVM; en el móvil iba por **37
 ciclos / 923 descompiladas** (medido en `last_output`).
 
-# ## 2.2 Other useful parts of Antigravity
+### 2.2 Other piezas useful de Antigravity
 
 * **Cascadas** (`GetAllCascadeTrajectories`): el historial del agente, con
   `cascadeId`, `trajectoryId`, estado, nº de pasos y workspaces ⇒ es la
@@ -176,9 +176,9 @@ ciclos / 923 descompiladas** (medido en `last_output`).
 
 ---
 
-# # 3. How to start the superloop **in a controlled way**
+## 3. Cómo se arranca el superloop **de forma controlada**
 
-# ## 3.1 Why the IDE task is not enough
+### 3.1 Por qué no basta con la tarea del IDE
 
 **Medido**: el micro-daemon de Antigravity vive **dentro** del proceso
 `com.agy`. Cuando la app muere, el planificador muere con ella y las 2 tareas
@@ -191,7 +191,7 @@ Por eso existen `deploy/antigravity-task-supervisor.sh` (supervisor + *catch-up*
 y `deploy/antigravity-task-runner.sh` (un ciclo), instalables como
 `/data/adb/service.d/97-antigravity-tasks.sh`.
 
-# ## 3.2 The 5 guarantees of the runner (measurable from the outside)
+### 3.2 Las 5 garantías del runner (medibles desde fuera)
 
 1. **Nunca se solapan dos ciclos** — lock atómico con `mkdir`
    (`$STATE_DIR/runner.lock.d`): `mkdir` es atómico en POSIX y este móvil no
@@ -206,7 +206,7 @@ Y el supervisor **no pisa al daemon vivo**: si `daemon.log` se ha tocado hace
 menos de `ANTIGRAVITY_DAEMON_ALIVE_WINDOW` (600 s) ⇒ el daemon de la app es el
 dueño del ciclo y el supervisor se aparta.
 
-# ## 3.3 The recipe to NOT leave your cell phone on load 20
+### 3.3 La receta para NO dejar el móvil en load 20
 
 **El dato que obliga a cambiar los valores por defecto**: el ciclo dura
 **211 s** (el último medido) y hasta **570 s** en el historial, pero el
@@ -251,9 +251,9 @@ lo ha corregido el agente MITM (tope adaptativo) y el jefe lo ha mergeado
 
 ---
 
-# # 4. What **has not** been achieved (with the evidence)
+## 4. Lo que **no** se ha conseguido (con la evidencia)
 
-# ## 4.1 MiniMax in the model selector — NO
+### 4.1 MiniMax en el selector de modelos — NO
 
 | Vía | Resultado medido |
 |---|---|
@@ -296,7 +296,7 @@ esas variables**, y hoy el LS lo lanza la app ⇒ toca hacerlo desde el PC con
 ADB o desde un `service.d` propio. **NO VERIFICADO**: que el Tier 3 llegue a
 pintar el selector de la UI.
 
-# ## 4.2 The BYOK format of the IDE itself (measured in the web bundle)
+### 4.2 El formato del BYOK del propio IDE (medido en el bundle web)
 
 `web/generated/main.js` (9,9 MB) construye los modelos propios así:
 
@@ -326,7 +326,7 @@ la app ⇒ **inerte para el selector**.
 endpoint compatible con Gemini para MiniMax, y (ii) registrar el modelo
 propio en `custom_models` del estado de la app (proto, no JSON nuestro).
 
-# ## 4.3 Other gaps (NOT VERIFIED / pending)
+### 4.3 Otros huecos (NO VERIFICADO / pendientes)
 
 * El **panel GUI** ya está **integrado**: la vista "Antigravity" del cockpit v2
   (`web/cockpit_v2.html`) tiene el estado, el catálogo real, las conversaciones,
@@ -341,7 +341,7 @@ propio en `custom_models` del estado de la app (proto, no JSON nuestro).
 
 ---
 
-# #5. How to follow (recommended order)
+## 5. Cómo seguir (orden recomendado)
 
 1. **Re-medir** cuando el móvil vuelva (el daemon está sin servicio): repetir
    `GET /` → `csrfToken` → `GetAvailableModels` y comprobar que siguen siendo

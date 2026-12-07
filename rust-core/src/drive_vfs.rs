@@ -1,8 +1,8 @@
-// ! Google Drive Virtual Filesystem (VFS) for MegaDaemon.
+//! Google Drive Virtual Filesystem (VFS) for MegaDaemon.
 //!
 //! Exposes Google Drive paths (`drive:/Folder/Sub/file.bin`) as a structured VFS
 //! with SQLite metadata caching (`drive_vfs_cache.db`), directory listing,
-// ! glob/name search, range reads, atomic writes, mkdir, and delete.
+//! glob/name search, range reads, atomic writes, mkdir, and delete.
 
 use crate::drive_client::{DriveTarget, DRIVE_API};
 use crate::drive_native::{
@@ -369,7 +369,7 @@ pub fn mkdir_p(vfs_path: &str, state_dir: Option<&str>) -> Result<String, String
     })
 }
 
-// /Uploads a local file directly to a Drive VFS directory path.
+/// Uploads a local file directly to a Drive VFS directory path.
 pub fn write_local_file(
     local_path: &Path,
     vfs_dir: &str,
@@ -388,11 +388,11 @@ pub fn write_local_file(
     }))
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn splits_drive_vfs_paths_cleanly() {
         assert_eq!(
             split_vfs_path("drive:/MakeMKV-RE-v6-backup/src"),

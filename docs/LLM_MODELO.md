@@ -9,7 +9,7 @@ every server this lane started was stopped.
 
 ---
 
-# #1.The short answer
+## 1. The short answer
 
 * **Yes there is something much more powerful, and it is `Qwen3-1.7B-Q4_K_M`**.
 * It is the same family as the 0.6B (so the harness, the prompt and the
@@ -24,12 +24,12 @@ every server this lane started was stopped.
 
 ---
 
-# # 2. How it was measured
+## 2. How it was measured
 
 Everything below is a measurement on the phone (SM-G998B, Exynos 2100), not
 an estimate.
 
-# ## 2.1 The harness
+### 2.1 The harness
 
 ```
 llama-server -m <MODEL> --host 127.0.0.1 --port <PORT> -c 4096 -t 4 -ngl 0
@@ -60,7 +60,7 @@ bench_queue.py     # the queue: one model after another, a port for each
 bench_table.py     # the table of the measurements (TSV)
 ```
 
-# ## 2.3 The commands
+### 2.3 The commands
 
 ```
 # the download (the phone, as root)
@@ -84,7 +84,7 @@ nohup /data/data/com.termux/files/usr/bin/python3 \
 
 ---
 
-# # 3. The table of the candidates
+## 3. The table of the candidates
 
 Every model is `Q4_K_M` (the quantization that fits in the budget of RAM).
 The sizes are the bytes of the file on the phone; the sha16 is the first 16
@@ -107,7 +107,7 @@ sum of the three probes (JSON plan 40 + Spanish question 30 + code 30).
 
 ---
 
-# # 4. The winner, and why
+## 4. The winner, and why
 
 **`Qwen3-1.7B-Q4_K_M.gguf`** (`unsloth/Qwen3-1.7B-GGUF`, Apache-2.0).
 
@@ -136,7 +136,7 @@ Why it and not another one:
 
 ---
 
-# #5. What is on the phone now
+## 5. What is on the phone now
 
 ```
 /data/data/com.agy/files/models/
@@ -165,7 +165,7 @@ resolver would have to look at nine files instead of four.)
 
 ---
 
-# #6. The change in the code
+## 6. The change in the code
 
 One file: `rust-core/src/modelo_local.rs`.  The detail is in `PATCH.md`.
 
@@ -186,9 +186,9 @@ points to a file that is on the phone.
 
 ---
 
-# # 7. What the owner has to know
+## 7. What the owner has to know
 
-# ## 7.1 The RAM is the limit, and it is tight
+### 7.1 The RAM is the limit, and it is tight
 
 | | kB |
 |---|---:|
@@ -203,7 +203,7 @@ running.  That is what kills the engine: with the swap full, the OOM killer
 takes the `llama-server` and the daemon has to start it again.  **Do not run
 the local engine and a big download at the same time.**
 
-# ## 7.2 The temperature and the governor
+### 7.2 The temperature and the governor
 
 MEASURED on the phone while the benchmarks ran (2026-12-05):
 
@@ -222,7 +222,7 @@ engine must NOT run** (65 C and 42 % discharging).  The measurements of this
 lane are therefore the numbers of a phone that is TOO HOT: with the charger
 plugged in and the phone cool, the engine is faster.
 
-# ## 7.3 The battery
+### 7.3 The battery
 
 The battery was at 53 % when the lane started and at 42 % at the end, always
 discharging.  A local LLM on this phone is a drain: the measurements of
@@ -230,7 +230,7 @@ this lane took the phone from 53 % to 42 % (and the temperature up to 65 C).
 **The engine has to wait for the charger** (that is what the scheduler
 already does).
 
-# ## 7.4 The shared phone
+### 7.4 The shared phone
 
 While this lane measured, **another session was running `llama-bench` with 8
 threads** on the same phone and the load average was 41-48 (the phone has 8

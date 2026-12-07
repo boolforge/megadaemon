@@ -1,4 +1,4 @@
-# Task prompt for an EXTERNAL AGENT connecting to the MASTER instance (Samsung)
+# Prompt de tareas para un AGENTE EXTERNO que se conecta a la instancia MAESTRA (Samsung)
 
 > Copia el bloque **PROMPT** de abajo y pégaselo tal cual al agente externo.
 > **Este fichero NO contiene secretos.** Las credenciales viven fuera del repo,
@@ -7,7 +7,7 @@
 
 ---
 
-# # Connection data (to paste at the prompt)
+## Datos de conexión (para pegar en el prompt)
 
 | Dato | Valor |
 |---|---|
@@ -24,7 +24,7 @@
 
 ---
 
-# # FIRST CONCRETE ASSIGNMENT (the first thing the external node must do)
+## PRIMER ENCARGO CONCRETO (lo primero que debe hacer el nodo externo)
 
 > No le digas "lee el backlog y ayuda": se aburre. Dale estos tres encargos,
 > en este orden, con entregable concreto en cada uno. Son del área del maestro
@@ -63,7 +63,7 @@ con el test que demuestra que un panic en `ensure_live_shm()` ya no tumba el ser
 
 ---
 
-# # PROMPT (copy from here)
+## PROMPT (copiar desde aquí)
 
 ```text
 # ENCARGO: NODO EXTERNO del enjambre MegaDaemon — conecta, vuelca tus datos y luego ayudas
@@ -138,7 +138,7 @@ exacta de lo que queda pendiente y de qué necesita el maestro.
 
 ---
 
-# # Notes for user
+## Notas para el usuario
 
 - **Credenciales**: `cat /workspace/md-secrets/instance.env` (en el móvil:
   `/data/local/tmp/megadaemon/state/megadaemon_api.key` y `cockpit_token`).

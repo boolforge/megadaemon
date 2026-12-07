@@ -4,7 +4,7 @@
 Ya está aplicada: `rust-core/Cargo.toml` lo dice explícitamente ("v15: SIN panic=abort a propósito").
 Esta nota deja el razonamiento **medido** por escrito, porque otras notas ya lo contradicen.
 
-# # Why unwind
+## Por qué unwind
 
 1. El daemon es **el origen del túnel de Cloudflare**: cualquier panic global ⇒ el móvil
    entero devuelve 502/530 (medido el 2026-07-20: el OOM killer se llevó cloudflared dos veces).
@@ -15,7 +15,7 @@ Esta nota deja el razonamiento **medido** por escrito, porque otras notas ya lo 
    de ahí la duda, resuelta a favor de unwind porque el coste de abort (una caída total) es
    mucho mayor que el de unwind (un hilo muerto que el supervisor puede reponer).
 
-# # What changes in the diagnosis (what is important)
+## Qué cambia en el diagnóstico (lo importante)
 
 - La auditoría v15 (`docs/AUDIT_ADVERSARIAL_V15.md`, líneas 97, 175, 176, 237, 323) razona sobre
   `Cargo.toml:44 panic="abort"` ⇒ **ese supuesto ya no se cumple** (el perfil desenrolla desde v15):
@@ -32,13 +32,13 @@ Esta nota deja el razonamiento **medido** por escrito, porque otras notas ya lo 
   backtrace **antes** de morir ⇒ no lo implemento aquí (`cockpit_server.rs`/`shm.rs` intocables
   por la regla vigente): lo propongo a su dueño.
 
-# # Outdated misleading comments (fix in your lane)
+## Comentarios obsoletos que inducen a error (arreglo en su lane)
 
 Dicen "con `panic=\"abort\"` en release" cuando el perfil **ya desenrolla**:
 `rust-core/src/shm.rs:75`, `rust-core/src/util_text.rs:5`, `rust-core/src/magisk_module.rs:868`,
 `rust-core/src/webui.rs:3850`. (`cockpit_server.rs:2269` ya está actualizado ✓.)
 
-# # Operational rule meanwhile
+## Regla operativa mientras tanto
 
 Ningún `panic` debe poder escapar al hilo de una conexión:
 `catch_unwind` por conexión (ya en cockpit/webui) + `unwrap_or_else(|p| p.into_inner())` en los

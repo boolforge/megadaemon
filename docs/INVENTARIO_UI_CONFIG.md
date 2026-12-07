@@ -1,4 +1,4 @@
-# Comprehensive inventory: what is configurable and what is observable in MegaDaemon
+# Inventario exhaustivo: qué es configurable y qué es observable en MegaDaemon
 
 > **Fecha de la auditoría:** 2026-11-23 · **Commit base:** `326896a`
 > **Método:** extracción automática del código (no lectura a ojo). Cada cifra de
@@ -7,7 +7,7 @@
 
 ---
 
-# #1. Executive Summary
+## 1. Resumen ejecutivo
 
 | Magnitud | Cifra real | Fuente |
 |---|---|---|
@@ -29,11 +29,11 @@ funcionando que ninguna pantalla llama, 62 tools que nadie puede explorar y
 
 ---
 
-# # 2. Diagnosis: why the UI "is the worst thing about the project"
+## 2. Diagnóstico: por qué la UI "es lo peor del proyecto"
 
 Tres causas medidas, no opiniones:
 
-# ## 2.1 The wrong UI was served
+### 2.1 Se servía la UI equivocada
 El daemon servía `web/cockpit_template.html` (**V1**, 122.774 B, 7 vistas:
 antigravity, chat, inspect, npu, swarm, system, vram). La **V2**
 (`web/cockpit_v2.html`, 177.808 B, 12 vistas) **nunca se servía**: no había
@@ -54,7 +54,7 @@ voz, VLA, visión, firma, sincronización…). **Ninguno** está en la UI.
 La causa es estructural: la API se dividió en dos generaciones (v1 = todo lo
 viejo; v2 = lo nuevo) y **sólo se cableó la segunda con la UI**.
 
-# ## 2.3 There is no observable configuration or logs
+### 2.3 No hay ni configuración ni logs observables
 - **Configuración:** 91 variables de entorno leídas desde 40 módulos
   distintos. Ninguna es editable, ninguna se muestra, y algunas se leen en
   el arranque ⇒ cambiarlas exige reiniciar.
@@ -66,7 +66,7 @@ viejo; v2 = lo nuevo) y **sólo se cableó la segunda con la UI**.
 
 ---
 
-# #3. Inventory by subsystem
+## 3. Inventario por subsistema
 
 La tabla es el mapa completo. Cada fila dice: qué módulos lo implementan, qué
 tools expone, qué endpoints tiene, qué ficheros de estado escribe, qué se
@@ -105,7 +105,7 @@ puede configurar y **qué muestra hoy la UI**.
 
 ---
 
-# #4. The configurable surface: from 91 variables spread to 12 sections
+## 4. La superficie configurable: de 91 variables dispersas a 12 secciones
 
 Las 91 variables de entorno, agrupadas por la sección canónica que las
 absorbe (`effective_config.rs`):
@@ -133,7 +133,7 @@ que las fija el supervisor.
 
 ---
 
-# #5. The observable surface: what should be seen and where
+## 5. La superficie observable: qué debe verse y dónde
 
 El principio: **todo lo que el daemon sabe de sí mismo debe ser visible desde
 la UI**. Se agrupa en 14 familias:
@@ -157,7 +157,7 @@ la UI**. Se agrupa en 14 familias:
 
 ---
 
-# #6. The 85 Orphaned Endpoints: How They Are Exposed
+## 6. Los 85 endpoints huérfanos: cómo se exponen
 
 No se duplica lógica: la API v2 **delega** en los mismos módulos que la v1.
 Se agrupan por familia y se exponen bajo `/api/v2/<familia>/…`, de modo que la
@@ -189,7 +189,7 @@ cual.
 
 ---
 
-# # 7. What is implemented (and in this order)
+## 7. Lo que se implementa (y en este orden)
 
 | # | Pieza | Estado | Commit |
 |---|---|---|---|
@@ -203,7 +203,7 @@ cual.
 | 8 | **Portar de la V1** `chat`+`swarm`, `inspect`, `npu`, `vram` a la V2 (de forma nativa; la V1 sigue en `/legacy`) | **hecho** | `64bd6ac` |
 | 9 | **Despliegue**: la V2 y su CSS viajan al móvil (instalador + auto-actualizador); una plantilla obsoleta se retira para que mande la embebida | **hecho** | `f85d269` |
 
-# ## Verified wiring
+### Cableado verificado
 
 El test `webui::tests::cada_ruta_de_la_api_v2_se_pide_desde_la_ui` exige que
 **toda** ruta de la API v2 sea llamada desde la UI. Comprobado sobre el
@@ -213,7 +213,7 @@ código tras los cambios:
 rutas v2: 52 | sin llamada: 0
 ```
 
-# #9. Real bugs found when connecting the UI with the daemon (2026-11-23)
+## 9. Bugs reales encontrados al conectar la UI con el daemon (2026-11-23)
 
 Todos estos se **midieron en el móvil** (no son hipótesis):
 
@@ -241,7 +241,7 @@ original + falso     → en el state dir del daemon (181.358.800 B cada uno)
 ciclo automático     → 315 B de log en 90 s (NO hay bucle)
 ```
 
-# ## What's left (NOT done yet, honestly)
+### Lo que queda (aún NO hecho, con honestidad)
 
 | Hueco | Por qué sigue abierto |
 |---|---|
@@ -254,7 +254,7 @@ ciclo automático     → 315 B de log en 90 s (NO hay bucle)
 
 ---
 
-# # 8. What is NOT done (and why)
+## 8. Lo que NO se hace (y por qué)
 
 | Descartado | Motivo |
 |---|---|

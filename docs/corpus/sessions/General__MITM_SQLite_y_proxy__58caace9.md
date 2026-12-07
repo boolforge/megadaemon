@@ -1686,13 +1686,13 @@ Let me verify the branch.
 
 ## [51] assistant · 1795416978244
 
-# # Corrected diagnosis (measured, not assumed)
+## Diagnóstico corregido (medido, no supuesto)
 
 El móvil **NO está apagado**. El túnel rápido `graphical-subscriber-sys-oil.trycloudflare.com` responde **HTTP 502 "Bad Gateway"** con TLS correcto contra el edge de Cloudflare ⇒ **el `cloudflared` del móvil sigue vivo** (un túnel *desconectado* da 530/1033). Lo único muerto es el **daemon** (el origen `127.0.0.1:9090`). Por eso `md_mcp.sh` falla: cuelga del daemon, no del túnel.
 
 Consecuencia clave: **el hostname no ha cambiado** ⇒ en cuanto el daemon levante, la URL que ya tiene la flota vuelve a funcionar sin tocar nada. Y **no hay que reiniciar el móvil** (reiniciar mataría `cloudflared` ⇒ hostname nuevo).
 
-# # Root cause (found with the other agent, verified in the repo)
+## Causa raíz (encontrada con el otro agente, verificada en el repo)
 
 `deploy/99-megadaemon.sh` se **mataba a sí mismo**:
 - `:892` → tope de RSS **fijo de 200 MB**; `:699-701` → `pkill` + reinicio ("lo reinicio para no empujar al OOM killer"). Con el IDE de Google vivo (load 19,85 · 3,9 GB libres · language server 251 MB) el daemon rozaba ese tope.
@@ -1701,12 +1701,12 @@ Consecuencia clave: **el hostname no ha cambiado** ⇒ en cuanto el daemon levan
 
 **Arreglo aplicado** (commit `fea8a41`): el tope pasa a ser **adaptativo** (1/8 de la RAM libre, acotado a [200 MB, 512 MB]), fijable con `MEGADAEMON_DAEMON_RSS_MAX_KB`. `main` no ha tocado ese fichero ⇒ entra sin conflicto.
 
-# # Coordination (done)
+## Coordinación (hecha)
 
 - **Jefe (root)**: informado del diagnóstico y de que **nadie publique `duckdns.org/update` desde un nodo** (el dominio está secuestrado al NAT del datacenter: `mdtmfnc.duckdns.org` → 47.253.152.120, mi IP es 47.253.4.207). Preguntado por el dueño del build ARM64 y del push.
 - **Otro agente (instrumentación de Antigravity)**: tenía canal vivo hasta hace ~40 min; confirma que **no** hará push ni reinicio. Reparto cerrado: él sigue con Antigravity, yo con el kit y el supervisor.
 
-# # What's missing: ONE command from you (I already have the questionnaire open)
+## Lo que falta: UN comando tuyo (ya tengo el cuestionario abierto)
 
 En el PC con el móvil por USB o en la LAN (`192.168.1.124:5555`):
 
@@ -1718,7 +1718,7 @@ Hace, en orden, **sin reiniciar el móvil ni tocar el túnel**: lee el log del s
 
 Alternativa si tienes el móvil a mano (Termux): `su -mm -c 'sh /data/adb/service.d/99-megadaemon.sh'`.
 
-# # Delivery status
+## Estado de la entrega
 
 `rama/mitm-proxy-2026-11-23` · **SHA `fea8a41`** · 29 ficheros · +4.173/−50 · base `d57cae5` · **NO compilado** (los 13 `.rs` pasan `rustfmt`, los scripts pasan `sh -n`).
 
@@ -3496,13 +3496,13 @@ Ahora las claves se eligen en orden (doble envuelto → forma real medida → ma
 - **Verificado sin `cargo`**: con `rustc` en un programa standalone, la cadena rota elige `["trajectorySummaries"]` y la corregida `["9dfa200c-…"]` en las 4 formas. `rustfmt` parsea el blob commiteado. El verde lo confirma tu CI.
 - **Te toca a ti**: integrar esa rama y **borrar `antigravity_bridge_smoke` de `tools/ci-known-red.txt`** (no lo he tocado yo: es tu paso del ciclo; si se queda, el rojo queda "aceptado" y nadie ve que ya está arreglado).
 
-# # 2. CSRF: confirmed, and does NOT need to be re-read at each boot
+## 2. CSRF: confirmado, y NO hace falta re-leerlo en cada arranque
 
 El token sale de `window.__APP_CONFIG__.csrfToken` y se lee en `AntigravityBridge::new` (`antigravity_bridge.rs:681-684`) en **cada** construcción; **ningún llamante lo cachea** (`antigravity_model.rs:314/411/534/563/615` y `md-antigravity.rs:112` crean un puente por operación) ⇒ un reinicio del móvil **no deja un CSRF caducado** en el daemon. Lo único que puede fallar es una llamada en vuelo durante el reinicio (401 `unauthenticated`); la siguiente ya se cura sola. **Cambio recomendado: ninguno.**
 
 Matiz importante: el daemon de larga vida (el proxy MITM) **no usa CSRF** ⇒ habla con `daily-cloudcode-pa.googleapis.com` con **OAuth** (`google_auth.rs`: caché con TTL + `invalidate()` tras un 401 ⇒ autorrecura). Tras el reinicio, el token a mirar es ese.
 
-# #3. State of my part
+## 3. Estado de mi parte
 
 Todo lo mío está commiteado y mergeado en `main` (`2b67c09`): MITM real con **bind-mount** + módulo Magisk (`deploy/magisk-mitm-sqlite/`), proxy real, `antigravity_sessions` ampliada, `.so` con fichero falso, `redact_forma` viva junto al crate compartido. **No me queda código del MITM por escribir.** Lo que falta es ejecutarlo en el móvil ⇒ depende de ti (build ARM64 → `latest.json` → auto-actualizador → daemon arriba); yo no toco el móvil ni publico binarios, y el A record de DuckDNS lo publica el móvil y se verifica por DoH.
 

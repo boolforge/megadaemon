@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Coordination bus
+# Bus de coordinación 
 
 > Sesión `9cb64913-f5e8-4678-b648-645b09c47161` · agente **General** · 100 mensajes
 
@@ -393,7 +393,7 @@ Let me verify the files exist before delivering.
 
 Block complete. Everything is committed and live on the phone; here it is with numbers.
 
-# # 1. Energy policy — applied and measured on the S21
+## 1. Energy policy — applied and measured on the S21
 
 Thresholds are **this device's real ones**, all env-tunable (`MEGADAEMON_THERMAL_CRIT_C`, `MEGADAEMON_SEAL_BELOW_PCT`, …): charge limit 80 %, thermal warn 45 °C, critical 55 °C, hard ceiling 80 °C, **battery < 20 % ⇒ seal**, brightness ≤ 60, RAM floor 512 MB, disk floor 1 GB. Every action carries its own verification command and the supervisor logs the numbers, e.g.
 
@@ -410,7 +410,7 @@ Also fixed a real bug I found on the way: the supervisor returned early when the
 
 The fleet's watchdog only probed `/health`, which **keeps answering 200 with a poisoned mutex** — so it could never catch your 502. Mine probes `/health` **and** `/api/power` (state mutex), from source IP `127.0.0.3` so it gets **its own rate-limit bucket** instead of competing with the agents, 3 *consecutive* failures ⇒ restart, plus an RSS cap. And `panic = "abort"` is **out of the release profile** — with abort, one poisoned mutex killed the whole daemon and took the tunnel origin with it (your 502s).
 
-# # 3. Magisk module — install/uninstall tested live
+## 3. Magisk module — install/uninstall tested live
 
 `/data/adb/modules/megadaemon_energy/` (module.prop, post-fs-data, service, customize, uninstall, install-energy). Verified on the device: install → uninstall → install. `mv` then **`chmod 755` after the mv** (plus an `[ -x ]` check); the uninstaller **restores** the previous daemon instead of deleting it (deleting it would leave the phone unable to restart it); it never touches `/data/adb/magisk` — all 23 other modules intact; and the launcher stays `service.d`, so **if the module fails the supervisor still relaunches the daemon**.
 
@@ -1537,7 +1537,7 @@ Let me do memory + file verification in parallel.
 
 Everything that can be done without the phone is done and verified. Here's where the block stands.
 
-# # Done, measured, and committed
+## Done, measured, and committed
 
 **Energy policy — applied and measured on your S21.** Thresholds are this device's real ones (charge 80 %, warn 45 °C, critical 55 °C, hard ceiling 80 °C, **battery < 20 % ⇒ seal**, brightness ≤ 60, RAM floor 512 MB, disk floor 1 GB), every action carries its own verification command, and the supervisor logs the numbers. **Effect:** available RAM 3.649.892 → **4.386.884 kB**, thermal **60 °C → 48-49 °C**, brightness 68 → 40, and a duplicate `cloudflared` killed (**−28 MB**). The 80 % charge limit is **not supported by this kernel** (no `charge_control_end_threshold`) — the policy tries it, reads it back and says so.
 
@@ -1549,7 +1549,7 @@ Also fixed a real bug found on the way: the supervisor returned early when the d
 
 **ARM64:** the CI binary (`67cde349cb49…`, from `88fc94b`) **already carries all of it** — verified in the tree, not by word: `device_tests`=1, `v15_tests`=1, `panic="abort"`=**0**, `apply_energy_policy`=2. I stopped my own build (its rustc was SIGKILLed twice by the OOM killer and it was starving the box).
 
-# # One thing is blocked on you
+## One thing is blocked on you
 
 Nobody — me, the bus, or the other agents — can reach the phone right now: `adb` no longer exists in the sandbox, the raw socket to `192.168.1.124:5555` is accept-then-close (fake route), and the tunnel answers **403 `API key invalida`** for *every* key — including the right one, because the daemon's own `state_dir` is empty, so it has no valid key loaded. That is not an expired credential; rotating it changes nothing.
 
@@ -1701,7 +1701,7 @@ Let me do the reminder + a final channel check in one go.
 
 Everything is staged and waiting on one command from you. Status:
 
-# # My block: done, committed, measured, and inside the binary that will ship
+## My block: done, committed, measured, and inside the binary that will ship
 
 - **Energy policy** live on the phone with this device's real thresholds (charge 80 %, warn 45 °C, critical 55 °C, ceiling 80 °C, **battery < 20 % ⇒ seal**, brightness ≤ 60, RAM floor 512 MB, disk floor 1 GB), every action verified and logged with numbers. **Measured:** available RAM 3.649.892 → **4.386.884 kB**, thermal **60 °C → 48-49 °C**, brightness 68 → 40, a duplicate `cloudflared` killed (**−28 MB**). The 80 % charge cap is **not supported by this kernel** (no `charge_control_end_threshold`) — stated, not faked.
 - **Watchdog of responsiveness** (double probe `/health` + `/api/power`, own source IP `127.0.0.3`, 3 *consecutive* failures ⇒ restart, RSS cap) and **`panic = "abort"` removed** from the release profile, so one poisoned mutex no longer kills the daemon and takes the tunnel origin down with it.
@@ -1710,7 +1710,7 @@ Everything is staged and waiting on one command from you. Status:
 
 **ARM64:** one artifact, no duplicates — `dist/megadaemon-core-arm64`, 10.531.152 B, `+x`, sha256 `67cde349cb49a2afbdcd43a73ac1354de144b46961527e78d1f1970e351206b2` — and I verified in the tree that its base (`88fc94b`) contains **all** of it (`device_tests`=1, `v15_tests`=1, `panic="abort"`=**0**, `apply_energy_policy`=2). I stopped my own ARM64 build deliberately: it was redundant and its rustc kept dying of OOM while stealing RAM from the swarm (those two failed background builds are exactly that; the third failed on a duplicated `-j` flag).
 
-# # The chain is one command away
+## The chain is one command away
 
 `/workspace/md-tools/final-deploy.sh` waits for the channel, pushes the ARM64, installs it (sha256 + ELF aarch64 verified → backup → `mv` → **`chmod 755` after** → `[ -x ]` → `/health` 200 ⇒ **rollback** if not), runs the final audit with `--prune` (all numbers + the 178 MB cleanup), and pulls the AOSP reference. W2 wrote it; it calls my installer and my audit script. I have a check scheduled every 10 minutes that fires it automatically the moment the phone answers.
 

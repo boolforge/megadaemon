@@ -1,4 +1,4 @@
-# Harness/MCP Layer Audit — v13.4
+# Auditoría de la capa harness/MCP — v13.4
 
 **Sesión**: `458507570102555` · **Ámbito**: capa de harness MCP, control del
 dispositivo y sincronización (v13.3+) · **Fecha**: 2026-11-19
@@ -9,7 +9,7 @@ dispositivo y sincronización (v13.3+) · **Fecha**: 2026-11-19
 
 ---
 
-# #0. Summary
+## 0. Resumen
 
 | | |
 |---|---|
@@ -24,7 +24,7 @@ dispositivo y sincronización (v13.3+) · **Fecha**: 2026-11-19
 
 ---
 
-# #1. Defects fixed
+## 1. Defectos corregidos
 
 ### H-01 — La confirmación se saltaba al escribir en `/system` con `chmod`
 
@@ -121,7 +121,7 @@ función `write_requires_confirm`, que compara `path == "/system"` aparte.
 
 ---
 
-# #2. Integration landmines (NOT fixed: they are from another module)
+## 2. Landmines de integración (NO corregidos: son de otro módulo)
 
 Estos dos los ha dejado otra sesión y **no son míos**, pero rompen el
 `cargo build` en cuanto alguien cablee el módulo. Se documentan aquí para que
@@ -158,7 +158,7 @@ fuera de su ámbito por instrucción expresa, y `repo_updates.rs` /
 
 ---
 
-# #3. Residual findings (documented, untouched)
+## 3. Hallazgos residuales (documentados, sin tocar)
 
 | # | Severidad | Dónde | Qué pasa | Por qué no se toca aquí |
 |---|---|---|---|---|
@@ -169,14 +169,14 @@ fuera de su ámbito por instrucción expresa, y `repo_updates.rs` /
 
 ---
 
-# #4. The new suite
+## 4. La suite nueva
 
 `rust-core/tests/harness_policy.rs` — 10 tests. Todos hablan con
 `android::dispatch` (firma estable) y con el catálogo MCP publicado, **nunca**
 con funciones internas: por eso la suite **compilaba y fallaba en rojo antes
 del arreglo**.
 
-# ## In red (before fix)
+### En rojo (antes del arreglo)
 
 ```
 test h01_escribir_en_system_con_chmod_exige_confirmacion ... FAILED
@@ -203,14 +203,14 @@ Y la de H-03, donde la escritura se ejecutó de principio a fin:
 {"ok":true,"output":"","path":"/system"}
 ```
 
-# ## In green (after fix)
+### En verde (después del arreglo)
 
 ```
 running 10 tests
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 ```
 
-# ## Complete suite
+### Suite completa
 
 | Binario | Antes | Ahora |
 |---|---|---|
@@ -223,7 +223,7 @@ test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 | `tests/npu_nnapi.rs` | 9 | 9 |
 | **Total** | **118** | **129**, 0 fallos |
 
-# ## The 10 tests
+### Los 10 tests
 
 | Test | Qué fija |
 |---|---|

@@ -1,15 +1,15 @@
 //! MegaDaemon Agentic Coding Engine (Pure Rust, Multi-Turn ReAct)
 //!
-// ! Modeled on Claude Code, OpenAI Codex, OpenCode, and Antigravity:
-// ! - Persistent multi-turn conversation state (JSONL) with sliding-window &
-// !   tool-output compaction so context never overflows.
+//! Modeled on Claude Code, OpenAI Codex, OpenCode, and Antigravity:
+//! - Persistent multi-turn conversation state (JSONL) with sliding-window &
+//!   tool-output compaction so context never overflows.
 //! - Atomic coding primitives (`view_file`, `replace_file_content`,
 //!   `write_to_file`, `search_code`, `list_dir`, `run_command`) with workspace
-// !   path sandboxing and OpenAI-compatible JSON Schemas.
+//!   path sandboxing and OpenAI-compatible JSON Schemas.
 //! - Native OpenAI `/chat/completions` tool-calling transport (`ureq`) with
-// !   fenced-JSON fallback for models/local SEERE that do not emit native
+//!   fenced-JSON fallback for models/local SEERE that do not emit native
 //!   `tool_calls`, plus a mockable `CodingBackend` trait for deterministic tests.
-// ! - Multi-turn coding loop with identical-failure loop detection and automatic
+//! - Multi-turn coding loop with identical-failure loop detection and automatic
 //!   provider failover (`providers::load_vault()` -> local SEERE v12).
 
 use crate::providers::{self, ProviderEntry};
@@ -23,11 +23,11 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-// / The directories the code search NEVER walks.
+/// The directories the code search NEVER walks.
 ///
-// / MEASURED (2026-12-04): the list was a constant, so the search could not
+/// MEASURED (2026-12-04): the list was a constant, so the search could not
 /// be told to skip anything else.  Now the knob `agente.saltar_dirs`
-// / decide and this list is only its factory default.
+/// decides and this list is only its factory default.
 const SKIP_DIRS: &[&str] = &[
     ".git",
     ".hg",
@@ -44,7 +44,7 @@ const SKIP_DIRS: &[&str] = &[
 // ============================================================================
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-# [serde(rename_all = "lowercase")]
+#[serde(rename_all = "lowercase")]
 pub enum Role {
     System,
     User,
@@ -208,7 +208,7 @@ impl ChatMessage {
     }
 }
 
-// / JSONL-backed session persistence and context-window manager.
+/// JSONL-backed session persistence and context-window manager.
 #[derive(Debug, Clone)]
 pub struct SessionStore {
     session_id: String,
@@ -223,7 +223,7 @@ impl SessionStore {
         Self::with_base_dir(base, session_id)
     }
 
-    // / Creates a store rooted at a custom directory (useful for tests or isolated workspaces).
+    /// Creates a store rooted at a custom directory (useful for tests or isolated workspaces).
     pub fn with_base_dir(base_dir: impl AsRef<Path>, session_id: impl Into<String>) -> Self {
         let raw_id = session_id.into();
         let clean_id = sanitize_session_id(&raw_id);
@@ -255,7 +255,7 @@ impl SessionStore {
         self.messages.iter().map(ChatMessage::approx_chars).sum()
     }
 
-    // / Appends a message in memory and appends one JSONL line to disk.
+    /// Appends a message in memory and appends one JSONL line to disk.
     pub fn push_and_persist(&mut self, msg: ChatMessage) -> Result<(), String> {
         if let Some(parent) = self.path.parent() {
             fs::create_dir_all(parent)
@@ -274,7 +274,7 @@ impl SessionStore {
         Ok(())
     }
 
-    // / Atomically rewrites the entire session JSONL file (e.g. after compaction).
+    /// Atomically rewrites the entire session JSONL file (e.g. after compaction).
     pub fn save_all(&self) -> Result<(), String> {
         let mut buf = String::new();
         for msg in &self.messages {
@@ -286,7 +286,7 @@ impl SessionStore {
         atomic_write(&self.path, buf.as_bytes())
     }
 
-    // / Loads messages from the JSONL file on disk, ignoring blank or corrupt lines.
+    /// Loads messages from the JSONL file on disk, ignoring blank or corrupt lines.
     pub fn reload(&mut self) -> Result<usize, String> {
         self.messages.clear();
         if !self.path.exists() {
@@ -383,7 +383,7 @@ impl SessionStore {
             .sum();
         // MEASURED (2026-12-04): the characters that the sliding
         // window reserves for the summary were a constant; now the knob
-        // you decide.
+        // decides.
         let summary_reserve =
             crate::effective_config::u64_de("agente.codigo_contexto_reserva", 512) as usize;
         let tail_budget = max_chars.saturating_sub(head_chars + summary_reserve);
@@ -810,8 +810,8 @@ fn lexical_normalize(path: &Path) -> PathBuf {
     out
 }
 
-// / Canonicalizes the longest existing ancestor and re-appends any non-existing
-// / trailing components so symlink escapes are caught even for new files.
+/// Canonicalizes the longest existing ancestor and re-appends any non-existent
+/// trailing components so symlink escapes are caught even for new files.
 fn canonicalize_with_nonexistent_tail(path: &Path) -> PathBuf {
     if let Ok(c) = fs::canonicalize(path) {
         return c;
@@ -983,7 +983,7 @@ pub fn tool_view_file(
     Ok(out)
 }
 
-// / Exact substring replacement with uniqueness check, atomic write, and unified diff summary.
+/// Exact substring replacement with uniqueness check, atomic write, and unified diff summary.
 pub fn tool_replace_file_content(
     workspace: &Path,
     allow_outside: bool,
@@ -1151,7 +1151,7 @@ pub fn tool_search_code(
 
     // MEASURED (2026-12-04): the biggest file of a search and the
     // directories that are never walked were constants; now the knobs
-    // decides and the factory defaults are the measured ones.
+    // decide and the factory defaults are the measured ones.
     let max_bytes_archivo =
         crate::effective_config::u64_de("agente.busqueda_max_bytes_archivo", 2097152);
     let saltar = crate::effective_config::vector_de("agente.saltar_dirs")
@@ -1276,13 +1276,13 @@ pub fn tool_list_dir(
     Ok(out)
 }
 
-// / Installs a dependency the agent needs (a command it cannot find).
+/// Installs a dependency the agent needs (a command it cannot find).
 ///
-// / MEASURED (2026-12-04, the boss: "it should be more proactive, be able to
-// /install dependencies and everything"): the coding agent gave up when
+/// MEASURED (2026-12-04, the boss: "it should be more proactive, be able to
+/// install dependencies and everything"): the coding agent gave up when
 /// `cargo` was not on the device.  With this it installs what it needs with
-// / the package manager that is REALLY there; when there is none, it says
-// / exactly what it tried.
+/// the package manager that is REALLY there; when there is none, it says
+/// exactly what it tried.
 pub fn tool_install_dependency(
     workspace: &Path,
     allow_outside: bool,
@@ -1367,13 +1367,13 @@ pub fn tool_install_dependency(
         ))
     }
 }
-// / Installs SEVERAL commands the task needs (the efficient path: ONE call).
+/// Installs SEVERAL commands the task needs (the efficient path: ONE call).
 ///
-// / MEASURED (2026-12-04, the boss: "it should be more proactive, be able to
+/// MEASURED (2026-12-04, the boss: "it should be more proactive, be able to
 /// install dependencies and everything"): the logic lives in `agent_env`: it
-// / learns what worked on this device, uses the manager that really exists
-// / (pacman + the AUR helpers + makepkg on Arch), searches when the package
-// / name is not the command name, verifies the install and remembers it.
+/// learns what worked on this device, uses the manager that really exists
+/// (pacman + the AUR helpers + makepkg on Arch), searches when the package
+/// name is not the command name, verifies the install and remembers it.
 pub fn tool_install_dependencies(args: &Value) -> Result<String, String> {
     let mut nombres: Vec<String> = Vec::new();
     if let Some(arr) = args.get("names").and_then(Value::as_array) {
@@ -1414,7 +1414,7 @@ pub fn tool_run_command(
     let raw_cwd = args.get("cwd").and_then(Value::as_str).unwrap_or(".");
     let cwd = resolve_safe_path(workspace, raw_cwd, allow_outside)?;
     // MEASURED (2026-12-04): the default and the ceiling of the
-    // timeout were constant; now the knobs decide.
+    // timeout were constants; now the knobs decide.
     let timeout_max = crate::effective_config::u64_de("agente.comando_timeout_max_s", 120).max(1);
     let timeout_def = crate::effective_config::u64_de("agente.comando_timeout_s", 30).max(1);
     let timeout_secs = args
@@ -1518,7 +1518,7 @@ fn terminate_command_group(child: &mut std::process::Child) {
     }
 }
 
-# [cfg(not(unix))]
+#[cfg(not(unix))]
 fn terminate_command_group(child: &mut std::process::Child) {
     let _ = child.kill();
 }
@@ -1552,7 +1552,7 @@ fn read_capped_stream<R: Read>(stream: Option<R>, cap: usize) -> (String, bool) 
     (String::from_utf8_lossy(&collected).to_string(), truncated)
 }
 
-// / Drives the Antigravity language server of the phone (see
+/// Drives the Antigravity language server of the phone (see
 /// `antigravity_bridge`): same actions as the `md-antigravity` CLI and the
 /// `antigravity` MCP tool.
 pub fn tool_antigravity(args: &Value) -> Result<String, String> {
@@ -1806,15 +1806,15 @@ pub fn call_provider_messages(
 }
 
 /// Igual que [`call_provider_messages`] pero con el **transporte
-// / injected** (for the deterministic and networkless suite) and with the policy
-// /daemon retries.
+/// inyectado** (para la suite determinista y sin red) y con la política de
+/// reintentos del daemon.
 ///
-// /v16 (AUDIT-LLM-16-B): This feature had its **own** implementation
+/// v16 (AUDIT-LLM-16-B): esta función tenía su **propia** implementación
 /// del POST y su **propio** parseo, distintos de los de `providers.rs`:
-// /* did not write the API key ⇒ an error body from the provider that wrote it
-// / ecoaba ended up in the session report (which is published in the
-// / bus board);
-// /* did not retry 429/5xx;
+///   * no redactaba la API key ⇒ un cuerpo de error del proveedor que la
+///     ecoaba acababa en el informe de la sesión (que se publica en el
+///     tablón del bus);
+///   * no reintentaba los 429/5xx;
 ///   * su parseo de `<think>` tenía el mismo defecto que el de
 ///     `providers.rs` (buscaba el primer `</think>` en todo el texto).
 ///  Ahora comparte el parseo, el retr y la redacción de `providers.rs`.
@@ -1833,7 +1833,7 @@ pub fn call_provider_messages_with(
         "model": provider.model,
         "messages": wire_messages,
         // v16: `max_tokens` acotado (igual que en `providers`), para que un
-        // 400 from the supplier should not be confused with a fault from the supplier.
+        // 400 del proveedor no se confunda con un fallo del proveedor.
         "max_tokens": max_tokens.min(crate::providers::MAX_TOKENS_CAP),
         "temperature": 0.2,
     });
@@ -1884,8 +1884,8 @@ pub fn call_provider_messages_with(
     let body_bytes = serde_json::to_vec(&payload).map_err(|e| e.to_string())?;
     let resp = req
         .send(body_bytes.as_slice())
-        // v16 (DEFAULT-02): Provider key NEVER travels on error
-        // (a provider's error body can echo it).
+        // v16 (DEFECTO-02): la clave del proveedor NUNCA viaja en un error
+        // (el cuerpo de error de un proveedor puede ecoarla).
         .map_err(|e| {
             crate::providers::redact_secret(
                 &format!("HTTP transport error ({}): {}", provider.id, e),
@@ -1956,11 +1956,11 @@ pub fn call_provider_messages_with(
     // MEASURED (2026-11-27, CI 46073417966): este bloque usaba `parsed`,
     // `final_content` y `tool_calls` SIN DEFINIR ⇒ E0425 ×9.  La v16 movió
     // el parseo de la respuesta a `providers::parse_provider_reply` (función
-    // pure and tested) and this module was left half done.
+    // pura y testeada) y este módulo se quedó a medias.
     //
-    // THAT parse is now used: it is the same one used by the daemon chat ⇒ the
-    // parity that the v16 comment below asked for is the same code, not
-    // a promise
+    // Ahora se usa ESE parseo: es el mismo que usa el chat del daemon ⇒ la
+    // paridad que pedía el comentario v16 de abajo es el mismo código, no
+    // una promesa.
     let parsed = match crate::providers::parse_provider_reply(&provider.id, trimmed) {
         Ok(p) => p,
         Err(e) => {
@@ -2032,7 +2032,7 @@ fn resolve_provider_key(provider: &ProviderEntry) -> Result<String, String> {
 ///
 /// v16: delegamos en `providers::parse_native_tool_calls` para que el
 /// motor de codificación y el chat del daemon interpreten las `tool_calls`
-// / **exactly the same** (parity).
+/// **exactamente igual** (paridad).
 fn parse_native_tool_calls(msg_node: &Value) -> Vec<ToolCall> {
     providers::parse_native_tool_calls(msg_node)
         .into_iter()
@@ -2045,7 +2045,7 @@ fn parse_native_tool_calls(msg_node: &Value) -> Vec<ToolCall> {
 }
 
 /// Extracts fallback tool calls of the form `{"tool": "<name>", "args": {...}}`
-// / from fenced markdown code blocks (or a standalone JSON object) for models
+/// from fenced markdown code blocks (or a standalone JSON object) for models
 /// and local SEERE that do not emit native OpenAI `tool_calls`.
 pub fn parse_fenced_tool_calls(text: &str) -> (String, Vec<ToolCall>) {
     let mut calls = Vec::new();
@@ -2124,12 +2124,12 @@ fn split_think_tags(raw: &str) -> (String, String) {
     // v16: delegamos en `providers::split_think_tags` (paridad con el chat
     // del daemon): el código local buscaba el **primer** `</think>` de todo
     // el texto, así que un `</think>` huérfano al principio hacía que el
-    // reasoning will creep into the final answer.
+    // razonamiento se colara en la respuesta final.
     providers::split_think_tags(raw)
 }
 
-// / Live backend backed by MegaDaemon's provider vault with automatic failover
-// / across configured cloud providers and guaranteed offline fallback to Local SEERE v12.
+/// Live backend backed by MegaDaemon's provider vault with automatic failover
+/// across configured cloud providers and guaranteed offline fallback to Local SEERE v12.
 pub struct LiveVaultBackend {
     requested_model: Option<String>,
     fallback_used: bool,
@@ -2222,16 +2222,16 @@ impl CodingBackend for LiveVaultBackend {
             return Ok(self.run_local_seere_turn(messages));
         }
 
-        // v16 (AUDIT-LLM-16-C): The Encoding Engine Cascade was a
+        // v16 (AUDIT-LLM-16-C): la cascada del motor de codificación era una
         // COPIA de la de `providers.rs` y con los MISMOS defectos:
-        // * the requested provider was used even if it was DISABLED;
-        // * RETIRED suppliers entered the reservation;
-        // * PAYING providers (spend money) entered the reservation;
-        // * a supplier ordered NOT EXISTENT fell to the first of the list
+        //   * el proveedor pedido se usaba aunque estuviera DESHABILITADO;
+        //   * la reserva entraban los proveedores RETIRADOS;
+        //   * la reserva entraban los proveedores DE PAGO (gastar dinero);
+        //   * un proveedor pedido INEXISTENTE caía al primero de la lista
         //     con `fallback_used = false` (mentira);
         //   * `resolve_provider_key(p).is_err()` se saltaba al proveedor
-        // WITHOUT WARNING.
-        // Now using the SAME cascade function as the daemon chat
+        //     SIN AVISAR.
+        // Ahora se usa la MISMA función de cascada que el chat del daemon
         // (`providers::build_candidates`): una sola fuente de verdad.
         let policy = providers::ChatPolicy::default();
         let (candidates, notes) = providers::build_candidates(&vault, target_id, &policy);
@@ -2342,11 +2342,11 @@ pub struct CodingSessionReport {
     pub turns_taken: usize,
     pub total_tokens: u64,
     pub tool_calls_executed: usize,
-    // /v16 (AUDIT-LLM-16-B): the tools that were actually RUN (for
+    /// v16 (AUDIT-LLM-16-B): las tools que se EJECUTARON de verdad (por
     /// nombre, en orden).  Antes sólo había un contador (`tool_calls_executed`)
-    // / and the trace in turn: you couldn't say "what tools were used" without
-    // / traverse the trace, and nothing prevented declaring tools that were not reached
-    // / to execute.  This list is populated **when shipping** each tool.
+    /// y la traza por turno: no se podía decir "qué tools se usaron" sin
+    /// recorrer la traza, y nada impedía declarar tools que no se llegaron
+    /// a ejecutar.  Esta lista se llena **al despachar** cada tool.
     pub tools_used: Vec<String>,
     pub files_modified: Vec<String>,
     pub model_id: String,
@@ -2372,7 +2372,7 @@ fn coding_system_prompt(workspace: &Path) -> String {
     )
 }
 
-// / Runs a multi-turn coding session using MegaDaemon's live provider vault + SEERE fallback.
+/// Runs a multi-turn coding session using MegaDaemon's live provider vault + SEERE fallback.
 pub fn run_coding_session_live(goal: &str, cfg: &CodingAgentConfig) -> CodingSessionReport {
     let mut backend = LiveVaultBackend::new(cfg.model.clone());
     run_coding_session(goal, cfg, &mut backend)
@@ -2497,7 +2497,7 @@ pub fn run_coding_session_with_store(
         for tc in &turn.tool_calls {
             called_names.push(tc.name.clone());
             tool_calls_executed += 1;
-            // v16: the tool is noted **when shipping it** (not when ordering it).
+            // v16: se anota la tool **al despacharla** (no al pedirla).
             tools_used.push(tc.name.clone());
 
             let exec = dispatch_tool(
@@ -2631,7 +2631,7 @@ fn truncate_utf8_suffix(s: &str, max_bytes: usize) -> &str {
 // 5. Unit Tests
 // ============================================================================
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::collections::VecDeque;
@@ -2696,7 +2696,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn test_view_file_window_and_bounds() {
         let ws = TempWorkspace::new("view");
         let content = (1..=10)
@@ -2725,7 +2725,7 @@ mod tests {
         assert!(err.contains("exceeds total line count"));
     }
 
-    # [test]
+    #[test]
     fn test_replace_file_content_exact_ambiguity_and_atomic() {
         let ws = TempWorkspace::new("replace");
         let fp = ws.path().join("lib.rs");
@@ -2776,7 +2776,7 @@ mod tests {
         assert!(miss.contains("0 matches"));
     }
 
-    # [test]
+    #[test]
     fn test_write_to_file_create_and_overwrite_guard() {
         let ws = TempWorkspace::new("write");
         let ok = tool_write_to_file(
@@ -2813,7 +2813,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn test_search_code_skips_ignored_dirs() {
         let ws = TempWorkspace::new("search");
         fs::create_dir_all(ws.path().join("src")).unwrap();
@@ -2833,7 +2833,7 @@ mod tests {
         assert!(!res.contains("node_modules"));
     }
 
-    # [test]
+    #[test]
     fn test_list_dir_and_path_sandbox() {
         let ws = TempWorkspace::new("listdir");
         fs::create_dir_all(ws.path().join("alpha_dir")).unwrap();
@@ -2848,7 +2848,7 @@ mod tests {
         assert!(esc.contains("outside workspace root"));
     }
 
-    # [test]
+    #[test]
     fn test_run_command_output_and_timeout() {
         let ws = TempWorkspace::new("cmd");
         let ok = tool_run_command(
@@ -2884,7 +2884,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn test_session_store_jsonl_roundtrip_and_compaction() {
         let ws = TempWorkspace::new("session");
         let mut store = SessionStore::with_base_dir(ws.path(), "sess-01");
@@ -2932,7 +2932,7 @@ mod tests {
         assert_eq!(reloaded.messages()[1].content, "Fix the bug");
     }
 
-    # [test]
+    #[test]
     fn test_fenced_tool_call_fallback_parser() {
         let raw = "Let me check the file.\n```json\n{\"tool\": \"view_file\", \"args\": {\"path\": \"src/lib.rs\"}}\n```\n";
         let (clean, calls) = parse_fenced_tool_calls(raw);
@@ -2942,7 +2942,7 @@ mod tests {
         assert_eq!(calls[0].arguments["path"], "src/lib.rs");
     }
 
-    # [test]
+    #[test]
     fn test_multi_turn_loop_read_edit_verify_finish() {
         let ws = TempWorkspace::new("e2e");
         let sessions_dir = ws.path().join(".sessions");
@@ -3027,7 +3027,7 @@ mod tests {
         assert!(store.path().exists());
     }
 
-    # [test]
+    #[test]
     fn test_session_persistence_failure_stops_before_calling_backend() {
         let ws = TempWorkspace::new("session_persist_error");
         let blocker = ws.path().join("not_a_directory");
@@ -3058,7 +3058,7 @@ mod tests {
         assert_eq!(report.turns_taken, 0);
     }
 
-    # [test]
+    #[test]
     fn test_loop_detection_injects_corrective_hint() {
         let ws = TempWorkspace::new("loop_guard");
         let sessions_dir = ws.path().join(".sessions");
@@ -3117,7 +3117,7 @@ mod tests {
             .any(|m| m.role == Role::System && m.content.contains("LOOP GUARD")));
     }
 
-    # [test]
+    #[test]
     fn test_megadaemon_tool_bridges_mcp_ext() {
         let ws = TempWorkspace::new("mcp_bridge");
         let res = dispatch_tool(
@@ -3147,7 +3147,7 @@ mod tests {
         assert!(!missing.ok);
     }
 
-    # [test]
+    #[test]
     fn test_ast_symbols_rhai_and_post_edit_check() {
         let ws = TempWorkspace::new("ast_rhai");
         let wr = dispatch_tool(

@@ -5,36 +5,36 @@
 //!
 //! 1. `read_json_file_fallback()` acepta **sólo objetos** (por un pánico
 //!    antiguo de serde al indexar un array) ⇒ un `devlog.json` que es un
-// !    array was always rejected.
-// ! 2. **Nothing** was writing the file ⇒ even if the array was accepted, it was
+//!    array se rechazaba siempre.
+//! 2. **Nada** escribía el fichero ⇒ aunque se aceptara el array, estaba
 //!    vacío.
 //!
 //! Aquí se arregla las dos cosas: un escritor (`append`) y un lector
 //! (`leer`) que aceptan el formato array, con rotación para que no crezca
-// ! without limit.  It is a log of **events** (what changed and when), not
+//! sin límite.  Es una bitácora de **eventos** (qué cambió y cuándo), no
 //! telemetría: la telemetría vive en `/api/v2/system` y en los logs.
 //!
-// ! The file lives in the **state dir** of the daemon (volatile on Android
+//! El fichero vive en el **state dir** del daemon (volátil en Android
 //! `/data/local/tmp` ⇒ en el móvil se pierde al reiniciar; en el estado
-// ! persistent is preserved).
+//! persistente se conserva).
 
 use serde_json::{json, Value};
 use std::path::PathBuf;
 
-// / Maximum entries saved (rotation per header).
+/// Máximo de entradas que se guardan (rotación por cabecera).
 pub const MAX_ENTRADAS: usize = 200;
 
-// / Log file path.
+/// Ruta del fichero de la bitácora.
 pub fn ruta() -> PathBuf {
     PathBuf::from(crate::state_dir::state_dir()).join("devlog.json")
 }
 
-// / Add an event to the log.
+/// Añade un evento a la bitácora.
 ///
 /// `evento` es una etiqueta corta y estable (`auto_update`,
 /// `instrumentacion`, `respaldo`…); `detalle` es un objeto libre.
-// / Never fails loudly: if it cannot be written, it is ignored (a
-// /lost event cannot bring down the daemon).
+/// Nunca falla de forma ruidosa: si no se puede escribir, se ignora (un
+/// evento perdido no puede tumbar el daemon).
 pub fn append(evento: &str, detalle: Value) {
     let p = ruta();
     let mut entradas = leer_entries();
@@ -59,7 +59,7 @@ pub fn append(evento: &str, detalle: Value) {
         Ok(t) => t,
         Err(_) => return,
     };
-    // Atomic write: A midcut does not leave a corrupted devlog.json.
+    // Escritura atómica: un corte a mitad no deja un devlog.json corrupto.
     let tmp = p.with_extension("json.tmp");
     if std::fs::write(&tmp, txt).is_err() {
         return;
@@ -71,7 +71,7 @@ pub fn append(evento: &str, detalle: Value) {
     set_0600(&p);
 }
 
-// / Read the entries (array). If the file does not exist or is corrupt: empty.
+/// Lee las entradas (array). Si el fichero no existe o está corrupto: vacío.
 pub fn leer_entries() -> Vec<Value> {
     let txt = match std::fs::read_to_string(ruta()) {
         Ok(t) => t,
@@ -88,7 +88,7 @@ pub fn leer_entries() -> Vec<Value> {
     }
 }
 
-// / Log view for the API.
+/// Vista de la bitácora para la API.
 pub fn leer() -> Value {
     let p = ruta();
     let entradas = leer_entries();
@@ -107,25 +107,25 @@ fn set_0600(p: &std::path::Path) {
     let _ = std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o600));
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    // / The test uses its own state dir so as not to touch the daemon's.
+    /// El test usa un state dir propio para no tocar el del daemon.
     ///
-    // /MEASURED 2026-11-25 (red CI): the directory was
+    /// MEASURED 2026-11-25 (CI rojo): el directorio era
     /// `md-devlog-test-{pid}` ⇒ **todos los tests de este binario lo
-    // / share** (the PID is that of the process) and, since the tests run in
-    // / PARALLEL, they stepped on each other: one read the entry that the
+    /// comparten** (el PID es el del proceso) y, como los tests corren en
+    /// PARALELO, se pisaban: uno leía la entrada que había escrito el
     /// otro (`left: String("masa")`, `right: "prueba"`).  Ahora cada
-    // /call has its own directory (atomic counter).
+    /// llamada tiene su propio directorio (contador atómico).
     ///
-    // / MEASURED 2026-11-25 (red CI, 2nd time): this helper FIXED
+    /// MEASURED 2026-11-25 (CI rojo, 2ª vez): este helper FIJABA
     /// `MEGADAEMON_STATE_DIR`, que es una variable de ENTORNO GLOBAL del
-    // / process ⇒ in parallel, another test read (or deleted) the directory
-    // / this.  No environment variables are touched anymore: the state of each
+    /// proceso ⇒ en paralelo, otro test leía (o borraba) el directorio de
+    /// este.  Ya no se toca ninguna variable de entorno: el estado de cada
     /// test es su temporal por hilo (`state_dir::state_dir_de_test()`), y
-    // / here it is only cleaned when finished.
+    /// aquí sólo se limpia al terminar.
     fn con_state_dir_tmp<T>(f: impl FnOnce() -> T) -> T {
         let dir = crate::cockpit_server::state_dir();
         let _ = std::fs::remove_dir_all(&dir);
@@ -135,7 +135,7 @@ mod tests {
         r
     }
 
-    # [test]
+    #[test]
     fn append_escribe_un_array_y_se_lee() {
         con_state_dir_tmp(|| {
             append("prueba", json!({"n": 1}));
@@ -143,14 +143,14 @@ mod tests {
             assert_eq!(v["total"], 1);
             assert_eq!(v["entradas"][0]["evento"], "prueba");
             assert_eq!(v["entradas"][0]["detalle"]["n"], 1);
-            // the file is an ARRAY (not an object): reader v1 rejected it
+            // el fichero es un ARRAY (no un objeto): el lector v1 lo rechazaba
             let txt = std::fs::read_to_string(ruta()).expect("fichero");
             let parsed: Value = serde_json::from_str(&txt).expect("json");
             assert!(parsed.is_array(), "devlog.json debe ser un array");
         });
     }
 
-    # [test]
+    #[test]
     fn la_rotacion_deja_el_maximo() {
         con_state_dir_tmp(|| {
             for i in 0..(MAX_ENTRADAS + 10) {
@@ -158,7 +158,7 @@ mod tests {
             }
             let v = leer();
             assert_eq!(v["total"], MAX_ENTRADAS);
-            // the most recent goes first
+            // el más reciente va primero
             assert_eq!(v["entradas"][0]["detalle"]["i"], MAX_ENTRADAS + 9);
         });
     }

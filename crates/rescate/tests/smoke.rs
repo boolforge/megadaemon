@@ -1,11 +1,11 @@
-// ! The test of the SMOKE TEST (the new part of the rescue).
+//! The test of the SMOKE TEST (the new part of the rescue).
 //!
-// ! The released binary of the daemon is for ARM64, so it cannot be started
-// ! in the IC of an x86 machine.  This test proves the MECHANISM with a fake
-// ! daemon that is compiled here with ~rustc~ (no dependency, no network
-// ! beyond the loopback): the binary is started, it has to answer ~/health~
-// ! with 200 and with the SHA-256 of the file, and a binary that answers
-// ! something else has to make the test FAIL.
+//! The released binary of the daemon is for ARM64, so it cannot be started
+//! in the CI of an x86 machine.  This test proves the MECHANISM with a fake
+//! daemon that is compiled here with ~rustc~ (no dependency, no network
+//! beyond the loopback): the binary is started, it has to answer ~/health~
+//! with 200 and with the SHA-256 of the file, and a binary that answers
+//! something else has to make the test FAIL.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -15,15 +15,15 @@ use megadaemon_rescate::checksum;
 use megadaemon_rescate::probe::HttpProbe;
 use megadaemon_rescate::smoke;
 
-// / A temporary directory for the test.
+/// A temporary directory for the test.
 fn tmpdir(name: &str) -> PathBuf {
     let base = std::env::temp_dir().join(format!("mdrescate-it-{name}-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&base);
     base
 }
 
-// / Compiles the fake daemon.  None when ~rustc~ is not there (the test is
-// /then skipped: it needs a compiler, not the network).
+/// Compiles the fake daemon.  None when ~rustc~ is not there (the test is
+/// then skipped: it needs a compiler, not the network).
 fn compile_fake_daemon(dir: &Path) -> Option<PathBuf> {
     let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".to_string());
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake_health.rs");
@@ -45,8 +45,8 @@ fn compile_fake_daemon(dir: &Path) -> Option<PathBuf> {
     Some(binary)
 }
 
-// / The binary that answers ~/health~ with the right SHA-256 passes the test.
-# [test]
+/// The binary that answers ~/health~ with the right SHA-256 passes the test.
+#[test]
 fn el_binario_que_responde_bien_pasa_la_prueba() {
     let dir = tmpdir("smoke-ok");
     let Some(binary) = compile_fake_daemon(&dir) else {
@@ -70,9 +70,9 @@ fn el_binario_que_responde_bien_pasa_la_prueba() {
     assert_eq!(report.http_status, Some(200));
 }
 
-// / A binary that answers with ANOTHER SHA-256 does not pass the test (this
-// / is the case of a build that is not the one that was published).
-# [test]
+/// A binary that answers with ANOTHER SHA-256 does not pass the test (this
+/// is the case of a build that is not the one that was published).
+#[test]
 fn el_binario_que_responde_con_otro_sha_no_pasa_la_prueba() {
     let dir = tmpdir("smoke-otro");
     let Some(binary) = compile_fake_daemon(&dir) else {
@@ -94,8 +94,8 @@ fn el_binario_que_responde_con_otro_sha_no_pasa_la_prueba() {
     assert!(report.reason.contains("sha256"), "{}", report.reason);
 }
 
-// / A file that cannot even be started does not pass the test.
-# [test]
+/// A file that cannot even be started does not pass the test.
+#[test]
 fn un_fichero_que_no_arranca_no_pasa_la_prueba() {
     let dir = tmpdir("smoke-no-arranca");
     let binary = dir.join("no-es-un-programa");

@@ -1,4 +1,4 @@
-# Defining the 10 Agent CLI Patterns in Rust
+# Definición de los 10 patrones de la CLI de agente en Rust
 
 > Este documento **DEFINE** los diez patrones medidos en el CLI de Rust de
 > Devin Desktop (`docs/RE_DEVIN_CLI_RUST.md`) y dice, para cada uno: su
@@ -12,7 +12,7 @@
 
 ---
 
-# # Pattern 1 — The loop as **effects manager**
+## Patrón 1 — El bucle como **manejador de efectos**
 
 **Origen (medido)**: `affogato/agent/effects/{handler,inference,tasks,tools}.rs`
 (`docs/RE_DEVIN_CLI_RUST.md` §2.1).  El bucle **no** llama al modelo ni a las
@@ -74,7 +74,7 @@ y el **cableado** en `rust-core/src/agent_loop.rs`.
 
 ---
 
-# # Pattern 2 — Provider **prompt cache** keepalive
+## Patrón 2 — Keepalive del **caché de prompt** del proveedor
 
 **Origen (medido)**: `affogato/cache_keepalive*.rs` (5 ficheros), §2.3 del RE.
 Pieza clave: `cache_keepalive_inputs.rs` = **qué entradas forman el prefijo
@@ -111,7 +111,7 @@ expuesto por CLI (`cache-keepalive`) y tool MCP (`cache_keepalive`).
 
 ---
 
-# # Pattern 3 — Conversation is a **FOREST**
+## Patrón 3 — La conversación es un **BOSQUE**
 
 **Origen (medido)**: `message_nodes.parent_node_id`; el revert es un **fork**
 del bosque.  Esquema SQLite medido (`docs/RE_DEVIN_CLI_RUST.md` §4.1):
@@ -178,7 +178,7 @@ las ramas.
 
 ---
 
-# # Pattern 4 — Compaction **does not erase**: it marks an **epoch**
+## Patrón 4 — La compactación **no borra**: marca una **época**
 
 **Origen (medido)**: `messages.compaction_epoch` + `sessions.current_epoch`.
 
@@ -319,7 +319,7 @@ al fallar un proveedor:
 
 ---
 
-# # Pattern 6 — Separate **construct context** from **drive agent**
+## Patrón 6 — Separar **construir contexto** de **conducir el agente**
 
 **Origen (medido)**: `fx/context.rs` + `fx/driver.rs`, §2.5 del RE.
 `context.rs` arma el contexto (reglas, skills, memoria, ficheros);
@@ -391,7 +391,7 @@ al fallar un proveedor:
 
 ---
 
-# # Pattern 7 — The daemon: Unix socket + lock + **handshake** + queue
+## Patrón 7 — El daemon: socket Unix + lock + **handshake** + cola
 
 **Origen (medido)**: `chisel-server` (9 ficheros), §5 del RE.  Socket Unix +
 lock + **handshake que verifica que quien conecta es su daemon** + RPC de
@@ -433,7 +433,7 @@ cola (`list claimed sessions`, `list queued sessions`, `list outposts`).
 
 ---
 
-# #Pattern 8 — Sandbox: the logical permission **compiled to isolation**
+## Patrón 8 — Sandbox: el permiso lógico **compilado a aislamiento**
 
 **Origen (medido)**: §6 del RE (texto literal del producto).  En Linux exige
 `bwrap` **y** `socat`; el permiso lógico se compila a una regla de sandbox.
@@ -472,7 +472,7 @@ cola (`list claimed sessions`, `list queued sessions`, `list outposts`).
 
 ---
 
-# # Pattern 10 — The session SQLite schema (10 tables), measured literal
+## Patrón 10 — El esquema SQLite de sesiones (10 tablas), medido literal
 
 **Origen (medido)**: §4.1 del RE (el DDL literal del producto).
 
@@ -499,7 +499,7 @@ cola (`list claimed sessions`, `list queued sessions`, `list outposts`).
   (SQLite: "no such column: hidden") ⇒ se declara como **extensión**
   propia, marcada como tal y con test que lo prueba.
 
-# ## WIRING (2026-11-28): the measured scheme is the REAL scheme
+### CABLEADO (2026-11-28): el esquema medido es el esquema REAL
 
 Antes el esquema medido era un módulo **sin usar**: `board.rs` tenía su
 propio esquema de tareas y el store de sesiones ACP (`acp_session_store.rs`)
@@ -531,7 +531,7 @@ y **53 tests** (store + ACP) verdes.
 
 ---
 
-# # Summary
+## Resumen
 
 | # | patrón | estado | módulo |
 |---|---|---|---|
@@ -552,7 +552,7 @@ cerrados: `build_prompt` usa `contexto::construir_contexto` y el esquema
 medido llega al `board.rs` (es el esquema real de la base de la
 instancia).
 
-# # New own capabilities (AST → Rust, 2026-11-28)
+## Capacidades propias nuevas (AST → Rust, 2026-11-28)
 
 Siguen el procedimiento de `docs/EXTENSIONES_PROPIETARIAS.md` §4: la
 capacidad de la referencia se **documenta** (con ruta y línea), la
@@ -579,7 +579,7 @@ como los de `protocol_acp.rs`):
 * modelos: `models/options/list`, `models/options/enrich`,
   `models/options/filter`, `models/options/default`.
 
-# ## Integrated (2026-11-28): truly usable
+### Integradas (2026-11-28): usables de verdad
 
 * **La fachada** `capacidades.rs` + la tool MCP `capacidades` (cola,
   subagentes, modelos, contexto y revert por pasos en un solo sitio; la cola

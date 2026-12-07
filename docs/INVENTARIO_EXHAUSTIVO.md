@@ -1,4 +1,4 @@
-# COMPREHENSIVE INVENTORY of cell phones — what is collected, from where and how
+# INVENTARIO EXHAUSTIVO del móvil — qué se recoge, de dónde y cómo
 
 Objetivo: que el respaldo del S21 Ultra sea **mucho más completo** que Swift
 Backup y Lucky Patcher. Esos dos sólo hacen APK + (a veces) datos; lo que
@@ -16,7 +16,7 @@ el chat, ni en el tablón**. De los secretos sólo sale su *sha16* y su
 
 ---
 
-# # P0 · Identity and access (what hurts the most to lose)
+## P0 · Identidad y acceso (lo que más duele perder)
 
 | Qué | De dónde sale (root) | Nota |
 |---|---|---|
@@ -30,7 +30,7 @@ el chat, ni en el tablón**. De los secretos sólo sale su *sha16* y su
 | Certificados del usuario | `/data/misc/keychain/user_0/`, `/data/misc/keystore/user_0/` | PKCS#12 con su contraseña |
 | Token de sesión propio | `/data/local/tmp/megadaemon/state/megadaemon_api.key`, `.keys` | El de la flota |
 
-# # P1 · Browsers (what no one else copies well)
+## P1 · Navegadores (lo que nadie más copia bien)
 
 Por cada navegador instalado (Chrome, Brave, Firefox, Edge, Samsung
 Internet, Opera, Vivaldi, Whale…): directorio de perfil bajo
@@ -49,7 +49,7 @@ Internet, Opera, Vivaldi, Whale…): directorio de perfil bajo
 | `Local Storage`, `IndexedDB`, `Session Storage` | Estado web |
 | Extensions (`Default/Extensions/<id>/`) | Extensiones instaladas con sus permisos |
 
-# #P2 · Apps: APK + data (1719 packages)
+## P2 · Apps: APK + datos (1719 paquetes)
 
 | Qué | De dónde |
 |---|---|
@@ -59,7 +59,7 @@ Internet, Opera, Vivaldi, Whale…): directorio de perfil bajo
 | Datos de sistema | `/data/system/packages.xml`, `/data/system/users/0/`, `/data/prop/`, `/data/vendor/` |
 | Bluetooth | `/data/misc/bluedroid/bt_config.conf`, `btopp/`, **`/data/misc/bluedroid/` (claves de enlace de los dispositivos emparejados)**, `/data/data/com.android.bluetooth/` |
 
-# # P3 · Communications and multimedia
+## P3 · Comunicaciones y multimedia
 
 | Qué | De dónde |
 |---|---|
@@ -75,7 +75,7 @@ Internet, Opera, Vivaldi, Whale…): directorio de perfil bajo
 | Grabaciones del móvil | `/sdcard/Recordings`, `/sdcard/Sounds`, `/sdcard/Music` |
 | Teclado (diccionario aprendido) | `/data/data/com.google.android.inputmethod.latin/databases/` |
 
-# # P4 · Status of the system and of the MegaDaemon itself
+## P4 · Estado del sistema y del propio MegaDaemon
 
 | Qué | De dónde |
 |---|---|
@@ -87,7 +87,7 @@ Internet, Opera, Vivaldi, Whale…): directorio de perfil bajo
 | Antigravity | `/data/user/0/com.agy/files/.gemini/antigravity-app/` (backlog, brain/, conversations/, mcp/) |
 | Nu1ca/UN1CA (si existe) | el módulo y su estado |
 
-# #P5 · What is NOT copied (and why)
+## P5 · Lo que NO se copia (y por qué)
 
 - `cache/`, `code_cache/`, `no_backup/`, `thumbnails/`, `*.tmp`, `*.crdownload`
   → regenerables; ocupan más que los datos útiles.
@@ -108,7 +108,7 @@ Internet, Opera, Vivaldi, Whale…): directorio de perfil bajo
 4. **Restauración**: por app/perfil, con `--confirm`; nunca sobrescribir sin
    que el usuario lo pida.
 
-# # What this CANNOT do
+## Lo que esto NO puede hacer
 
 - **Las bases cifradas con clave que sólo tiene la app** (WhatsApp,
   Telegram, Signal, RCS de otro dispositivo) se copian, pero no se abren:

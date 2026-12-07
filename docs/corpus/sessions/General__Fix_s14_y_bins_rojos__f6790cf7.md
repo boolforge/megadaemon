@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Fix s14 and red bins
+# Fix s14 y bins rojos
 
 > Sesión `f6790cf7-b9de-4b98-9f49-6bd4a7994058` · agente **General** · 100 mensajes
 
@@ -649,13 +649,13 @@ Let me do a final status check and then write the report.
 
 Trabajo terminado. Informe final:
 
-# #1) What was wrong and why
+## 1) Qué fallaba y por qué
 
 **`audit_scout_seere::s14_la_tarea_delegada_no_se_pierde`** — panic `escribir bóveda vacía: No such file or directory`.
 
 Causa real (leída, no supuesta): el test escribía la bóveda a pelo con `fs::write` en `providers::PROVIDERS_PATH` = `/data/user/0/com.agy/files/megadaemon/state/providers.json` (ruta fija del móvil). En el runner `ubuntu-latest` ese directorio no existe y no se puede crear sin root → `fs::write` falla antes de que el test comprobara nada. Y aunque la bóveda se hubiera escrito, el ticket offline tampoco habría llegado: `seere_v11::delegate_llm` escribía en `STATE_DIR` (la misma ruta fija del móvil) y **tragaba el error** (`let _ = fs::write(...)`).
 
-# #2) What did I change (production + test)
+## 2) Qué cambié (producción + test)
 
 - `providers::save_vault_at(path, vault)` (nuevo): crea el directorio padre **antes** de escribir y, si no puede, el error nombra el directorio y la causa (antes `let _ = fs::create_dir_all(parent)` se tragaba el fallo). `save_vault` delega en ella. Escritura atómica tmp+rename conservada.
 - `seere_v11::state_dir()` (nuevo) = `crate::state_dir::state_dir()` (respeta `MEGADAEMON_STATE_DIR`, la misma fuente de verdad que la bóveda/tablero/auditoría). `delegate_llm` escribe el ticket ahí, crea el directorio antes de escribir y devuelve `ERR_QUEUE_DIR`/`ERR_QUEUE_WRITE` si falla (ya no se pierde en silencio).
@@ -669,14 +669,14 @@ Audité `rust-core/tests/*.rs` leyendo código (sin ejecutar nada: el protocolo 
 - **Verificado que NO están rotas** (leído): `agyshim`/`backup_plan`/`backup_glob`/`self_update`/`migration_plan` no los usa ningún test de integración; `llm_gateway::gemini_prompt` (join de `parts`) no lo afirman tests multi-parte; los 10 módulos vigilados por `declared_modules.rs` existen con sus símbolos; todos los fixtures de `tests/data` y `tests/fixtures/providers` existen; `re_motor_real.rs` ya se salta con mensaje si faltan los `.bin`; `ghidra_smoke.rs` se salta si no hay Ghidra/JDK; `npu_nnapi.rs` compila la `.so` falsa con `cc` (existe en el runner) y salta si no hay compilador; `audit_scout_auth.rs`/`harness_policy.rs` ya parametriaban `MEGADAEMON_STATE_DIR`.
 - **No toqué** `tools/ci-known-red.txt`: no hay allowlists silenciosas ni skips nuevos fuera de los que digo aquí.
 
-# #4) Absolute paths / non-existent files (point 3)
+## 4) Rutas absolutas / ficheros inexistentes (punto 3)
 
 No existe ninguna ruta de máquina tipo `/workspace/agy-re/...` en el código de los tests (solo en cabeceras de comentario de `audit_scout_*.rs`). Las absolutas reales son del móvil (`/data/user/0/...`, `/data/user/0/com.agy/files/usr/lib`), y las que se **escriben** estaban en `audit_scout_hw.rs` y `audit_scout_ui.rs` (ambos en la lista de rojo conocido, o sea **no bloquean** el job, pero morían **por el entorno** y no por el defecto que auditan). Ahora:
 
 - El estado de esos dos binarios se parametriza con `MEGADAEMON_STATE_DIR` (directorio temporal propio; el daemon lo encuentra igual que en el móvil) y el directorio de adjuntos es el que usa el daemon de verdad.
 - Los tests que necesitan el **SHM del dispositivo** o el **dir de librerías de la app** (rutas **fijas** en el daemon: `shm::SHM_PATH`, `npu_bridge`) se **saltan con mensaje que dice por qué** (`hw07`, `hw08`, `hw10`, `hw11`, `ui01`, `ui02`, `ui03`).
 
-# #5) Commits, branch and files
+## 5) Commits, rama y ficheros
 
 Rama `rama/fix-ci-2026-11-23` (base: `origin/main` = `0ba46cb`; **`main` no tocado, ningún push a `main`**). Publicada en `origin/rama/fix-ci-2026-11-23`. Nota: `origin/main` ya contiene mis 4 primeros commits (fast-forward hecho por el root, `reflog: update by push`); los 3 últimos siguen pendientes de integrar.
 
@@ -692,7 +692,7 @@ Rama `rama/fix-ci-2026-11-23` (base: `origin/main` = `0ba46cb`; **`main` no toca
 
 Rutas exactas: `rust-core/src/providers.rs`, `rust-core/src/seere_v11.rs`, `rust-core/tests/audit_scout_seere.rs`, `rust-core/tests/llm_routing.rs`, `rust-core/tests/audit_scout_hw.rs`, `rust-core/tests/audit_scout_ui.rs`, `docs/COORDINATION.md`.
 
-# #6) Notices (factual)
+## 6) Avisos (factual)
 
 - **No he compilado ni ejecutado la suite** (protocolo). Validado con `rustfmt` (los 6 ficheros parsean) y con `tools/check-sintaxis.sh`: los 114 errores que reporta son **todos** de `.wt/frida-gum/` (worktree del root, ficheros que no existen); **cero** fuera de `.wt/`. El lint de fusiones (`tools/word-fusion-lint/target/debug/md-word-fusion-lint`, binario precompilado) da **OK**, pero **salta los ficheros con cambios sin commitear**: los del root (`rust-core/src/cockpit_server.rs`, `rust-core/src/ghidra.rs`, `deploy/99-megadaemon.sh`) no los ha escaneado; los revisé a ojo y no veo fusiones, pero conviene que el lint se ejecute con el árbol limpio.
 - No he tocado `rust-core/src/backup_apps.rs`, `rust-core/src/backup_crypto.rs` ni `rust-core/src/ghidra.rs` (quedan con tus cambios sin commitear, intactos).

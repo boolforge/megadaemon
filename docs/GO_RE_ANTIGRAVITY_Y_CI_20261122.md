@@ -1,11 +1,11 @@
-# GO RE + Antigravity + the red IQ: what was measured on 2026-11-22
+# GO RE + Antigravity + el CI rojo: lo medido el 2026-11-22
 
 Todo lo de aquí está **medido**, con el comando o la línea de código que lo
 sustenta. Lo que no se pudo medir está marcado **NO VERIFICADO**.
 
 ---
 
-# #1. The IC was red due to 5 REAL backup engine bugs (already fixed)
+## 1. El CI estaba rojo por 5 bugs REALES del motor de backup (ya arreglados)
 
 El job `calidad` llevaba varios pushes en rojo. Con el log del job
 (`137034337821`, run `44965490063`) se identificaron 9 dianas fallidas; 5 eran
@@ -38,14 +38,14 @@ El crate venía **sin compilar** (el paquete que lo generó no tenía `rustc`).
 Al compilarlo salieron **2 bugs de formato** y faltaba lo esencial: la base
 de texto.
 
-# ## 2.1 Formatting bugs fixed
+### 2.1 Bugs de formato corregidos
 
 | Bug | Detalle |
 |---|---|
 | `//go:embed` | El registro es `{nameData[2]uintptr, dataData[2]uintptr, hash [sha256.Size]byte}` ⇒ **64 B**, no 48. El código asumía un hash de 16 B ⇒ truncaba el SHA-256. |
 | `stackmap` | El test esperaba que el bit 8 fuese 1 con un byte `0b0000_0010`, pero `runtime.bitvector.ptrbit` ordena **LSB-first** ⇒ ese byte pone a 1 el bit 9. **El test estaba mal; el decoder era correcto.** |
 
-# ## 2.2 The text base (what was really missing)
+### 2.2 La base de texto (lo que faltaba de verdad)
 
 * `pcHeader.textStart` vale **0** en una **biblioteca compartida**: el linker
   no puede conocer la VA final del texto.
@@ -57,7 +57,7 @@ de texto.
   llamante no pasa `--text-base`, y el JSON lo dice explícitamente
   (`estimated-from-container-sections (runtime.text NOT verified)`).
 
-# ## 2.3 Measurement against real binary
+### 2.3 Medición contra el binario real
 
 `liblanguage_server.so` (181.358.800 B, ELF64 AArch64 PIE **stripped**, Go
 **1.28-20260921-RC02**, layout de pclntab **1.20**, `minLC=4`, pclntab **en
@@ -83,7 +83,7 @@ parser propio):
 
 ---
 
-# #3. Antigravity – the actual API (measured in the Go binary)
+## 3. Antigravity: la API real (medida en el binario Go)
 
 ### 3.1 Endpoints
 
@@ -95,7 +95,7 @@ parser propio):
   autenticación de Google (el CSRF **no** sirve: probados `Authorization`,
   `X-CSRF-Token`, `Cookie`, `X-Goog-Api-Key` ⇒ 401 en todos).
 
-# ## 3.2 RPC methods discovered in the binary
+### 3.2 Métodos RPC descubiertos en el binario
 
 ```
 /exa.language_server_pb.LanguageServerService/GetAvailableModels
@@ -112,7 +112,7 @@ parser propio):
 /exa.api_server_pb.ApiServerService/ApplyTrajectoryHeuristics
 ```
 
-# ## 3.3 The model catalog: 4 tiers (binary strings)
+### 3.3 El catálogo de modelos: 4 tiers (cadenas del binario)
 
 ```
 [ModelConfig] Resolving models from Tier 1 (Inline admin_settings models.list)
@@ -155,7 +155,7 @@ models.list[%d] has an empty modelId
   MegaDaemon ⇒ el puente Antigravity ⇄ MegaDaemon **ya existe** y es
   bidireccional.
 
-# ## 3.5 NOT VERIFIED
+### 3.5 NO VERIFICADO
 
 * Que MiniMax aparezca en el **selector** de la UI: la API que lo responde es
   gRPC y exige la autenticación de Google del usuario (401 sin ella). Falta
@@ -167,7 +167,7 @@ models.list[%d] has an empty modelId
 
 ---
 
-# # 4. The "freezing" of the mobile phone was NOT from the backup
+## 4. El "congelamiento" del móvil NO era del backup
 
 Medido en el S21 Ultra (load 24-27, 844 procesos, 12 ejecutables, 15 en I/O,
 0 zombies):

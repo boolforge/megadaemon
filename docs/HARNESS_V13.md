@@ -1,9 +1,9 @@
-# MegaDaemon v13.3 — Native Harness + Conversation Sync Engine
+# MegaDaemon v13.3 — Harness nativo + Motor de sincronización de conversaciones
 
 > Fecha: **2026-11-19**. Todo lo que se afirma aquí está **medido en el
 > dispositivo real** (Galaxy S21 Ultra, Exynos 2100, Android 14), no estimado.
 
-# #1. What has been done in this iteration
+## 1. Qué se ha hecho en esta iteración
 
 | Antes (v13.2) | Ahora (v13.3) |
 |---|---|
@@ -12,9 +12,9 @@
 | Historial de las apps de IA: inaccesible | **152 conversaciones / 1.566 mensajes / 15,1 MB** extraídos, normalizados, indexados y **buscables** desde el MCP |
 | Demonio sin supervisor fiable | Supervisor Magisk **v2**: reinicia cockpit + túnel + MCP Python y **sincroniza cada 30 min** |
 
-# # 2. The harness: megadaemon as MCP server
+## 2. El harness: megadaemon como servidor MCP
 
-# ## 2.1 Transportation
+### 2.1 Transporte
 
 El cockpit (puerto 9090) expone ahora **`POST /mcp`** con JSON-RPC 2.0
 (Streamable HTTP). El **mismo catálogo** que el transporte stdio: una sola
@@ -29,7 +29,7 @@ Headers: X-API-Key: <api key>            # control de acceso remoto
 
 `initialize` → `tools/list` → `tools/call`. Lote (batch) soportado.
 
-# ## 2.2 Catalog (26 tools)
+### 2.2 Catálogo (26 herramientas)
 
 | Grupo | Herramientas |
 |---|---|
@@ -37,7 +37,7 @@ Headers: X-API-Key: <api key>            # control de acceso remoto
 | **Dispositivo (nuevo)** | `system_overview`, `root_exec`, `fs_read`, `fs_write`, `find_duplicates`, `props_and_settings`, `selinux_control`, `magisk_module`, `kernel_and_blocks`, `app_control`, `screen_and_ui` |
 | **Sync (nuevo)** | `sync_conversations`, `search_conversations`, `conversation_stats`, `list_conversations`, `get_conversation`, `sync_web_conversations`, `harvest_sessions`, `ingest_export` |
 
-# ## 2.3 Why it is better than MCP in Python
+### 2.3 Por qué es mejor que el MCP en Python
 
 | Python (la chapucilla) | Rust (megadaemon v13.3) |
 |---|---|
@@ -51,9 +51,9 @@ Headers: X-API-Key: <api key>            # control de acceso remoto
 | Errores en texto plano | Errores **estructurados** (`ok`, `error`, `hint`) + `structuredContent` MCP |
 | Una sola clave | **Dos capas**: API key (remoto) + token de sesión (escritura) |
 
-# #3. Conversation Sync Engine
+## 3. Motor de sincronización de conversaciones
 
-# ## 3.1 Architecture
+### 3.1 Arquitectura
 
 ```
 apps del dispositivo                    megadaemon (Rust)
@@ -72,7 +72,7 @@ sueltos que instalar. Se ejecuta con el `python3` de Termux porque los
 esquemas de las apps cambian y SQLite/JSON se analizan mucho mejor ahí; **toda
 la orquestación, el almacén, el índice y la búsqueda están en Rust**.
 
-# ## 3.2 Discovered schemes (actual device audit)
+### 3.2 Esquemas descubiertos (auditoría real del dispositivo)
 
 | App | Paquete | Almacén | Contenido | Resultado |
 |---|---|---|---|---|
@@ -145,7 +145,7 @@ megadaemon-core conv-search Q   búsqueda
 megadaemon-core conv-stats      estado
 ```
 
-# #5. Deploy to device
+## 5. Despliegue en el dispositivo
 
 | Dato | Valor |
 |---|---|
@@ -163,7 +163,7 @@ cp /data/local/tmp/megadaemon/megadaemon-core.v13.2.bak \
    /data/local/tmp/megadaemon/megadaemon-core
 ```
 
-# #6. Tests
+## 6. Tests
 
 `cargo test --release`: **129 tests** verdes, de los cuales 13 nuevos:
 

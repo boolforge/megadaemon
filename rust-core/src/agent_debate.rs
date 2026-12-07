@@ -1,6 +1,6 @@
-// ! What debate is allowed by level of importance, and how much it consumes.
+//! Que debate se permite por nivel de importancia, y cuanto consume.
 //!
-// ! # SOURCE (direct port, Apache-2.0)
+//! # ORIGEN (puerto directo, Apache-2.0)
 //!
 //! | upstream | fichero | simbolo |
 //! |---|---|---|
@@ -8,76 +8,76 @@
 //!
 //! La atribucion esta en `docs/PORTES-TANDA6-LICENCIAS.md`.
 //!
-// ! # THAT IS TRANSPLANT (the idea, not the file)
+//! # QUE SE TRASPLANTA (la idea, no el fichero)
 //!
-// ! 1. The debate is NOT the same for everything: there is a depth CHART per
-// !    importance (low: nothing; normal: one round of review; high: a
-// !    critical + two rounds + audit; critical: two critical + three rounds +
+//! 1. El debate NO es igual para todo: hay una TABLA de profundidad por
+//!    importancia (bajo: nada; normal: una ronda de revision; alto: un
+//!    critico + dos rondas + auditoria; critico: dos criticos + tres rondas +
 //!    auditoria).
-// ! 2. There is a CEILING: maximum 3 crits and 5 rounds.
-// ! 3. The parameters are validated: critiques and advice rounds go together (or the
-// !    two to zero, or both positive) and nothing happens beyond the ceilings.
-// ! 4. There is one BUDGET per task (2 × steps + 4 by default), which can be
-// !    set by hand.
-// ! 5. Under quota pressure the depth GOES DOWN one level: it is discussed less, no
-// !    job is lost.
+//! 2. Hay un TECHO: como maximo 3 criticos y 5 rondas.
+//! 3. Los parametros se validan: criticos y rondas de consejo van juntos (o los
+//!    dos a cero, o los dos positivos) y nada pasa de los techos.
+//! 4. Hay un PRESUPUESTO por tarea (2 × pasos + 4 por defecto), que se puede
+//!    fijar a mano.
+//! 5. Bajo presion de cuota la profundidad BAJA un nivel: se discute menos, no
+//!    se pierde el trabajo.
 //!
-// ! # ADAPTATIONS (because it is not a copy)
+//! # ADAPTACIONES (por que no es una copia)
 //!
 //! * `Importance` (del crate del upstream) -> `Importancia` propia: el daemon
-// !   It does not have that type and this module cannot depend on another.
+//!   no tiene ese tipo y este modulo no puede depender de otro.
 //! * Los nombres de campo van en ingles como en el upstream (`council_critics`,
 //!   `council_rounds`, `review_rounds`, `audit`) porque el JSON de la
-// !   daemon configuration already uses that way; COMMENTS and types
-// !   public ones are in Spanish, like the rest of the daemon.
+//!   configuracion del daemon ya usa esa forma; los COMENTARIOS y los tipos
+//!   publicos van en español, como el resto del daemon.
 //! * Sin `unwrap` ni `panic`: los problemas se DEVUELVEN como lista.
 
-// / Critics who may have at most one piece of advice.
+/// Criticos que puede tener como maximo un consejo.
 pub const MAX_CRITICOS: u32 = 3;
-// / Maximum rounds (advice or review).
+/// Rondas como maximo (de consejo o de revision).
 pub const MAX_RONDAS: u32 = 5;
 
 /// El techo de criticos de un consejo (el knob `agente.debate_max_criticos`).
 ///
-// / MEASURED (2026-12-04): the ceiling was the constant above, so it could
-// / not be adjusted; now the knob decides.
+/// MEASURED (2026-12-04): the ceiling was the constant above, so it could
+/// not be adjusted; now the knob decides.
 pub fn max_criticos() -> u32 {
     crate::effective_config::u64_de("agente.debate_max_criticos", 3) as u32
 }
 
-// / The ceiling of rounds (of advice or review) (the knob
+/// El techo de rondas (de consejo o de revision) (the knob
 /// `agente.debate_max_rondas`).
 pub fn max_rondas() -> u32 {
     crate::effective_config::u64_de("agente.debate_max_rondas", 5) as u32
 }
 
-// / The turns the budget of the debate spends per step (the knob
+/// The turns the budget of the debate spends per step (the knob
 /// `agente.debate_turnos_por_paso`).
 pub fn turnos_por_paso() -> u32 {
     crate::effective_config::u64_de("agente.debate_turnos_por_paso", 2) as u32
 }
 
-// / The extra turns the budget of the debate spends per task (the knob
+/// The extra turns the budget of the debate spends per task (the knob
 /// `agente.debate_turnos_extra`).
 pub fn turnos_extra() -> u32 {
     crate::effective_config::u64_de("agente.debate_turnos_extra", 4) as u32
 }
 
-// / How much the task matters: decides the depth of the debate.
+/// Cuanto importa la tarea: decide la profundidad del debate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Importancia {
-    // / Mechanical task: not one round.
+    /// Tarea mecanica: ni una ronda.
     Baja,
-    // / Most tasks: a review.
+    /// La mayoria de las tareas: una revision.
     Normal,
-    // / Important task: a critic, two rounds and audit.
+    /// Tarea importante: un critico, dos rondas y auditoria.
     Alta,
-    // / Critical task: two critics, three rounds and audit.
+    /// Tarea critica: dos criticos, tres rondas y auditoria.
     Critica,
 }
 
 impl Importancia {
-    // / All levels, from lowest to highest.
+    /// Todos los niveles, de menor a mayor.
     pub const ALL: [Importancia; 4] = [
         Importancia::Baja,
         Importancia::Normal,
@@ -85,8 +85,8 @@ impl Importancia {
         Importancia::Critica,
     ];
 
-    // / The short name, for logs and configuration.
-    # [must_use]
+    /// El nombre corto, para logs y configuracion.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Baja => "baja",
@@ -96,8 +96,8 @@ impl Importancia {
         }
     }
 
-    // / One level LESS (the lowest stays): depth with little fee.
-    # [must_use]
+    /// Un nivel MENOS (el mas bajo se queda): la profundidad con poca cuota.
+    #[must_use]
     pub const fn bajada(self) -> Self {
         match self {
             Self::Baja | Self::Normal => Self::Baja,
@@ -107,22 +107,22 @@ impl Importancia {
     }
 }
 
-// / The debate of a level of importance.
+/// El debate de un nivel de importancia.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ProfundidadDebate {
-    // / Critics of the advice, each from another provider.
+    /// Criticos del consejo, cada uno de otro proveedor.
     pub council_critics: u32,
-    // / Rounds of criticism from the council, at most.
+    /// Rondas de critica del consejo, como maximo.
     pub council_rounds: u32,
-    // / Review-fix rounds of one step, maximum.
+    /// Rondas de revision-arreglo de un paso, como maximo.
     pub review_rounds: u32,
-    // / The pipeline is audited upon completion.
+    /// Se audita el pipeline al terminar.
     pub audit: bool,
 }
 
 impl ProfundidadDebate {
-    // / The depth chart by importance.
-    # [must_use]
+    /// La tabla de profundidad por importancia.
+    #[must_use]
     pub const fn tabla(importancia: Importancia) -> Self {
         let (council_critics, council_rounds, review_rounds, audit) = match importancia {
             Importancia::Baja => (0, 0, 0, false),
@@ -138,9 +138,9 @@ impl ProfundidadDebate {
         }
     }
 
-    // / What's wrong with this depth, if anything: ceilings and coherence
-    // / between critics and rounds of advice.
-    # [must_use]
+    /// Que esta mal en esta profundidad, si algo: los techos y la coherencia
+    /// entre criticos y rondas de consejo.
+    #[must_use]
     pub fn problemas(&self) -> Vec<String> {
         let mut out = Vec::new();
         let techo_criticos = max_criticos();
@@ -172,12 +172,12 @@ impl ProfundidadDebate {
     }
 }
 
-// / The discussion settings of a daemon.
+/// Los ajustes de debate de un daemon.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Debate {
     /// Turnos de debate que una tarea puede gastar; `None` es 2 × pasos + 4.
     pub max_turnos_por_tarea: Option<u32>,
-    // / Depth by importance, from lowest to highest.
+    /// La profundidad por importancia, de menor a mayor.
     profundidad: [ProfundidadDebate; 4],
 }
 
@@ -197,13 +197,13 @@ impl Default for Debate {
 }
 
 impl Debate {
-    // / The depth of an importance.
-    # [must_use]
+    /// La profundidad de una importancia.
+    #[must_use]
     pub const fn profundidad(&self, importancia: Importancia) -> ProfundidadDebate {
         self.profundidad[ranura(importancia)]
     }
 
-    // / Change the depth of an importance.
+    /// Cambia la profundidad de una importancia.
     pub const fn fija_profundidad(
         &mut self,
         importancia: Importancia,
@@ -213,7 +213,7 @@ impl Debate {
     }
 
     /// Los turnos de debate que una tarea de `pasos` pasos puede gastar.
-    # [must_use]
+    #[must_use]
     pub fn presupuesto(&self, pasos: usize) -> u32 {
         match self.max_turnos_por_tarea {
             Some(n) => n,
@@ -226,8 +226,8 @@ impl Debate {
         }
     }
 
-    // / Depth LOWER one level (quota pressure): less discussed.
-    # [must_use]
+    /// La profundidad BAJADA un nivel (presion de cuota): se discute menos.
+    #[must_use]
     pub fn profundidad_bajada(&self, importancia: Importancia) -> ProfundidadDebate {
         self.profundidad(importancia.bajada())
     }
@@ -242,11 +242,11 @@ const fn ranura(importancia: Importancia) -> usize {
     }
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn la_tabla_depende_de_la_importancia() {
         let d = Debate::default();
         assert_eq!(d.profundidad(Importancia::Normal).review_rounds, 1);
@@ -256,7 +256,7 @@ mod tests {
         assert_eq!(d.profundidad(Importancia::Baja).review_rounds, 0);
     }
 
-    # [test]
+    #[test]
     fn el_presupuesto_es_dos_por_paso_mas_cuatro() {
         let d = Debate::default();
         assert_eq!(d.presupuesto(3), 10);
@@ -266,7 +266,7 @@ mod tests {
         assert_eq!(custom.presupuesto(3), 7);
     }
 
-    # [test]
+    #[test]
     fn bajo_presion_de_cuota_la_profundidad_baja_un_nivel() {
         let d = Debate::default();
         assert_eq!(
@@ -278,7 +278,7 @@ mod tests {
         assert_eq!(Importancia::Normal.bajada(), Importancia::Baja);
     }
 
-    # [test]
+    #[test]
     fn la_profundidad_se_valida_y_se_avisa() {
         for i in Importancia::ALL {
             assert!(
@@ -297,7 +297,7 @@ mod tests {
         assert_eq!(problemas.len(), 3, "{:?}", problemas);
     }
 
-    # [test]
+    #[test]
     fn la_profundidad_se_puede_cambiar_por_importancia() {
         let mut d = Debate::default();
         let nueva = ProfundidadDebate {

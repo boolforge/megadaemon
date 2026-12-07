@@ -1,25 +1,25 @@
 #!/usr/bin/env sh
 # =============================================================================
-# md-doctor.sh — THE SHIM: install the latest of the latest and run the
-# most robust forensic tool out there (mddoctor) for
-# AUDIT, RECOVER, REPAIR, UPDATE and CORRECT.
+# md-doctor.sh — EL SHIM: instala lo último de lo último y ejecuta la
+#                herramienta forense más robusta que hay (mddoctor) para
+#                AUDITAR, RECUPERAR, REPARAR, ACTUALIZAR y CORREGIR.
 #
-# sh deploy/md-doctor.sh # on mobile (root)
-# sh deploy/md-doctor.sh --pc # from PC (by adb)
-# sh deploy/md-doctor.sh --audit-only # DOES NOT touch anything: maximum diagnostic
-# sh deploy/md-doctor.sh --json # output in JSON
-# sh deploy/md-doctor.sh --wait 10 # more margin for /health
+#   sh deploy/md-doctor.sh                  # en el móvil (root)
+#   sh deploy/md-doctor.sh --pc             # desde el PC (por adb)
+#   sh deploy/md-doctor.sh --solo-auditar   # NO toca nada: diagnóstico máximo
+#   sh deploy/md-doctor.sh --json           # salida en JSON
+#   sh deploy/md-doctor.sh --espera 10      # más margen para /health
 #
 # -----------------------------------------------------------------------------
-# WHY A SHIM AND NOT ANOTHER AUDIT SCRIPT
+# POR QUÉ UN SHIM Y NO OTRO SCRIPT DE AUDITORÍA
 # -----------------------------------------------------------------------------
 #   La lógica de verdad ya es NATIVA: `mddoctor` (crate `megadaemon-forense`,
 #   `crates/forense`, sin dependencias y `no_std`) tiene los modos
 #   `doctor`, `salud`, `entorno`, `scan`, `repair`, `reconectar`, `recover` y
 #   `todo`.  Este fichero NO reimplementa nada: se limita a
-# 1) leave the most recent installed (the forensic + the daemon), and
-# 2) call the tool with the correct flags.
-# Its own work: solving WHERE the binary is (the bundle meta leaves it
+#     1) dejar instalado lo más reciente (el forense + el daemon), y
+#     2) llamar a la herramienta con los flags correctos.
+#   Su trabajo propio: resolver DÓNDE está el binario (el bundle meta lo deja
 #   en `<prefijo>/bin/mddoctor`), instalarlo si falta (release o build local)
 #   y encadenar el diagnóstico de la RED desde el PC (`tools/md_doctor.py`).
 #
@@ -28,15 +28,15 @@
 # -----------------------------------------------------------------------------
 #   * No imprime NINGUNA credencial (la clave sale como `sha16`).
 #   * `--solo-auditar` NO toca nada: es un informe puro.
-# * A failed step does NOT cut the shim: it is noted and followed (the code of
-# final output is the WORST of all).
-# * Forensics is checked BY VALUE (sha256) when downloaded.
+#   * Un paso que falla NO corta el shim: se anota y se sigue (el código de
+#     salida final es el PEOR de todos).
+#   * El forense se verifica POR VALOR (sha256) cuando se descarga.
 # =============================================================================
 
 set -u
 
 # -----------------------------------------------------------------------------
-# SETTINGS
+# AJUSTES
 # -----------------------------------------------------------------------------
 RAIZ="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 PREFIXO="${MEGADAEMON_PREFIX:-/data/local/tmp/megadaemon}"
@@ -53,7 +53,7 @@ paso() { printf '\n=== %s ===\n' "$*"; }
 nota() { printf '    %s\n' "$*"; }
 fallo() { printf '    [AVISO] %s\n' "$*" >&2; }
 
-# The shim exit code = the worst ever.
+# El código de salida del shim = el peor de todos.
 acumula() {
   if [ "$1" -gt "$PEOR_RC" ]; then PEOR_RC="$1"; fi
 }
@@ -74,7 +74,7 @@ while [ $# -gt 0 ]; do
 done
 
 # -----------------------------------------------------------------------------
-# 0) AUTODETECTION (does not ask anything)
+# 0) AUTODETECCIÓN (no pregunta nada)
 # -----------------------------------------------------------------------------
 es_movil() {
   [ -d /data/adb ] || [ -f /system/build.prop ] || [ -n "${ANDROID_ROOT:-}" ]
@@ -96,9 +96,9 @@ nota "movil: $ES_MOVIL   root: $ES_ROOT   arq: $ARQ   adb: $TIENE_ADB"
 nota "prefijo: $PREFIXO   espera: ${ESPERA}s   modo: $([ "$SOLO_AUDITAR" = 1 ] && echo 'solo-auditar' || echo 'reparar+recuperar')"
 
 # -----------------------------------------------------------------------------
-# 1) INSTALL THE LATEST OF THE LATEST
+# 1) INSTALAR LO ÚLTIMO DE LO ÚLTIMO
 # -----------------------------------------------------------------------------
-# 1.a) THE FORENSIC: where it comes from (in order of preference).
+# 1.a) EL FORENSE: de dónde sale (en orden de preferencia).
 buscar_mdoctor() {
   for c in \
     "${MDDOCTOR:-}" \
@@ -119,12 +119,12 @@ buscar_mdoctor() {
 }
 
 descargar_mdoctor() {
-  # Download the forensics of the LATEST release and verify it BY VALUE.
-  # (without this a corrupt binary runs and gives false diagnostics)
+  # Descarga el forense de la ÚLTIMA release y lo verifica POR VALOR.
+  # (sin esto, un binario corrupto se ejecuta y da diagnósticos falsos)
   command -v curl >/dev/null 2>&1 || { fallo "sin curl: no puedo descargar el forense"; return 1; }
   command -v sha256sum >/dev/null 2>&1 || { fallo "sin sha256sum: no puedo verificar el forense"; return 1; }
   tmp="$(mktemp 2>/dev/null || echo "/tmp/mddoctor.$$")"
-  # The tag: API does not cache (unlike raw.githubusercontent).
+  # El tag: la API no cachea (a diferencia de raw.githubusercontent).
   tag="$(curl -fsSL --retry 2 --max-time 20 \
         "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null \
         | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
@@ -169,15 +169,15 @@ else
   nota "forense: ${ver:-version desconocida}"
 fi
 
-# 1.b) THE DAEMON: the latest release (atomic, with rollback and health-check).
+# 1.b) EL DAEMON: la última release (atómica, con rollback y health-check).
 #     `deploy/mdo.sh` es el que sabe resolver el release, verificar el bundle
-# FOR VALUE, install with rollback and bootstrap the stack: no duplication here.
+#     POR VALOR, instalar con rollback y arrancar el stack: no se duplica aquí.
 if [ "$SOLO_AUDITAR" = "0" ]; then
   if [ "$ES_MOVIL" = "1" ] && [ -f "$RAIZ/deploy/mdo.sh" ]; then
     paso "1.b. ACTUALIZAR EL DAEMON (última release, atómico con rollback)"
     sh "$RAIZ/deploy/mdo.sh" 2>&1 | sed 's/^/    /'
     acumula $?
-    # The meta bundle brings the forensics: it may have changed location.
+    # El bundle meta trae el forense: puede haber cambiado de sitio.
     nuevo="$(buscar_mdoctor)" && [ -n "$nuevo" ] && [ "$nuevo" != "$MDDOCTOR_BIN" ] && MDDOCTOR_BIN="$nuevo"
   elif [ "$MODO_PC" = "1" ] && [ -f "$RAIZ/deploy/megadaemon-oneliner.sh" ]; then
     paso "1.b. ACTUALIZAR EL DAEMON desde el PC (por adb)"
@@ -189,7 +189,7 @@ if [ "$SOLO_AUDITAR" = "0" ]; then
 fi
 
 # -----------------------------------------------------------------------------
-# 2) THE FORENSIC AUDIT + RECOVERY + REPAIR (the native tool)
+# 2) LA AUDITORÍA FORENSE + RECUPERACIÓN + REPARACIÓN (la herramienta nativa)
 # -----------------------------------------------------------------------------
 if [ -n "$MDDOCTOR_BIN" ]; then
   paso "2. AUDITAR + RECUPERAR + REPARAR (mddoctor todo)"
@@ -198,13 +198,13 @@ if [ -n "$MDDOCTOR_BIN" ]; then
     acumula $?
   else
     # `--apply` = repara lo reparable, ejecuta el plan de recuperación y
-    # audit again (final report is AFTER status).
+    # vuelve a auditar (el informe final es el estado de DESPUÉS).
     "$MDDOCTOR_BIN" todo --apply --espera "$ESPERA" $([ "$SALIDA_JSON" = 1 ] && echo --json) 2>&1 | sed 's/^/    /'
     acumula $?
   fi
 
-  # 2.b) On mobile, channel kit (root): relaunch tunnel/daemon WITHOUT
-  # restart the daemon if /health is already responding.
+  # 2.b) En el móvil, el kit de canales (root): relanza túnel/daemon SIN
+  #      reiniciar el daemon si /health ya responde.
   if [ "$ES_MOVIL" = "1" ] && [ "$ES_ROOT" = "1" ] && [ -f "$RAIZ/deploy/recover_channels.sh" ]; then
     paso "2.b. KIT DE CANALES (root, en el móvil)"
     sh "$RAIZ/deploy/recover_channels.sh" 2>&1 | sed 's/^/    /'
@@ -216,7 +216,7 @@ else
 fi
 
 # -----------------------------------------------------------------------------
-# 3) FROM THE PC: CHAIN ​​(mobile / network / relay / credential)
+# 3) DESDE EL PC: la CADENA (móvil / red / relay / credencial)
 # -----------------------------------------------------------------------------
 if [ "$MODO_PC" = "1" ] || [ "$ES_MOVIL" = "0" ]; then
   if [ -f "$RAIZ/tools/md_doctor.py" ] && command -v python3 >/dev/null 2>&1; then
@@ -236,7 +236,7 @@ if [ "$MODO_PC" = "1" ] || [ "$ES_MOVIL" = "0" ]; then
 fi
 
 # -----------------------------------------------------------------------------
-# 4) SUMMARY
+# 4) RESUMEN
 # -----------------------------------------------------------------------------
 paso "4. RESUMEN"
 case "$PEOR_RC" in

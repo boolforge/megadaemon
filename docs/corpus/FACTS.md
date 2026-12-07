@@ -1,4 +1,4 @@
-# Corpus of conversations — thematic index
+# Corpus de conversaciones — índice temático
 
 Generado por `tools/corpus_facts.py` a partir de `MESSAGES.jsonl` (7358 mensajes).
 
@@ -7,7 +7,7 @@ Cada bloque cita **sesión · índice de mensaje**, de forma que la afirmación 
 > Los extracts se recortan a 900 caracteres: son pistas de lectura, no la fuente. La fuente es el fichero de sesión.
 
 
-# # Summary by topic
+## Resumen por tema
 
 | tema | mensajes con señal | sesiones |
 |---|---|---|
@@ -24,7 +24,7 @@ Cada bloque cita **sesión · índice de mensaje**, de forma que la afirmación 
 ---
 
 
-# # authentication-and-region-bypass
+## autenticacion-y-region-bypass
 
 _34 mensajes con señal, 12 sesiones._
 
@@ -266,7 +266,7 @@ But I need to know the markup to mimic... The script can COPY the alertas button
 ```
 
 
-# # binaries-and-versions-of-ls
+## binarios-y-versions-del-ls
 
 _389 mensajes con señal, 29 sesiones._
 
@@ -697,7 +697,7 @@ Also the daemon itself (on the phone) might be alive but the tunnel dead — in 
 ```
 
 
-# # community-ecosystem
+## ecosistema-comunitario
 
 _152 mensajes con señal, 31 sesiones._
 
@@ -1166,7 +1166,7 @@ System: text editor opened (file: /workspa […]
 fichero: `sessions/General__Critico_adversarial_de_la_carta__45850878.md`
 
 ```
-# 1. STRUCTURE AND FLOW
+# 1. ESTRUCTURA Y FLUJO
 
 **La carta no tiene arco, tiene cronología.** Son unos 5.250 palabras repartidas en 47 párrafos, y el orden es una línea de vida: padre, madre, infancia, colegio, universidad, Cándida, Marina, la abogada, el ingreso, el tumor, el juicio, AMSA, el móvil. El lector no sabe en qué momento está hasta [19], y cuando lo sabe ya ha leído 3.800 palabras. **Cómo:** tres bloques, con el orden fijo "lo que pido, lo que me pasa, por qué llegué aquí". Tres párrafos, nada más, para el último.
 
@@ -1381,7 +1381,7 @@ fichero: `sessions/General__Backup_nativo_v2_rec__db28f9cf.md`
 ```
 Entregado y con el jefeParseddole. Estado final:
 
-# # What I found (what the fleet ignored)
+## Lo que encontré (lo que la flota ignoró)
 El "proyecto con proxy" es **`vahapogut/antigravity-add-model`** (Apache-2.0), estaba en el móvil en `/data/user/0/com.agy/files/antigravity-add-model`. Trae un proxy Node/TS propio. **Asimilé su mecanismo, no su proxy**: el proxy ahora es el gateway canónico del MegaDaemon (dialecto Gemini) ⇒ no hay tercer motor.
 
 Sus 3 palancas (medidas en el móvil, no de oídas):
@@ -1607,14 +1607,14 @@ Let me check the build progress and then write.
 Let me now write `rust-core/src/backup_inventory.rs`. This is going to be a big file. Let me plan its structure:
 
 ```
-// ! COMPREHENSIVE INVENTORY Engine
+//! Motor de INVENTARIO EXHAUSTIVO
 //!
-// ! 1. The P0..P5 matrix (what is collected and from where)
-// ! 2. Batch scanning (anti-freezing)
-// ! 3. The manifesto (sha16)
-// ! 4. Export (tar + manifest + AEGIS-256 + separate key)
+//! 1. La matriz P0..P5 (qué se recoge y de dónde)
+//! 2. El escaneo por lotes (anti-congelación)
+//! 3. El manifiesto (sha16)
+//! 4. La exportación (tar + manifiesto + AEGIS-256 + clave separada)
 //! 5. La verificación
-// ! 6. Restore with --confirm
+//! 6. El restore con --confirm
 //! 7. La consolidación
 ```
 
@@ -1700,7 +1700,7 @@ Todo verificado. Aquí va el informe.
 
 **Rama:** `rama/ramas-auditoria-2026-11-23` · **SHA:** `77804b9` (3 commits pendientes de integrar; los 5 anteriores ya están en `origin/main`)
 
-# #1. The 2 locked branches (GH013) — clean history ALREADY created
+## 1. Las 2 ramas bloqueadas (GH013) — historial limpio YA creado
 
 **Causa exacta medida:** la clave completa de 80 chars (`mdaemon_sk_live_396b96…3562cb`) está **sólo** en el commit `93e0503` (`docs/CONNECT_PRIMARY_SAMSUNG.md`, 3 ocurrencias). En `main` la misma clave sale **elipsizada** (`mdaemon_sk_live_396b96fc…`) en `docs/COORDINATION.md` (`61722ed`, `50ab675`) ⇒ no es el valor real, y por eso GH013 sólo bloquea esas dos ramas.
 
@@ -1931,7 +1931,7 @@ fichero: `sessions/General__Trazar_decisión_de_l__9132b984.md`
 ```
 Trabajo cerrado en la parte que se puede verificar sin el móvil. Resumen:
 
-# # ✅ Live Instrumentation: Running and Measurement
+## ✅ Instrumentación en vivo: funcionando y medida
 
 La inyección en el language server de Antigravity (`com.agy`) está **hecha y verificada**:
 
@@ -1985,14 +1985,14 @@ fichero: `sessions/General__Inyección_Frida_nati__058e2183.md`
 ```
 Trabajo terminado y entregado. Resumen:
 
-# # Branch and SHAs
+## Rama y SHAs
 
 | Rama | SHAs | Estado |
 |---|---|---|
 | `rama/frida-gum-2026-11-23` | `a66b0be` payload · `96a23d2` tool MCP · `1d87e09` CI · `2d99cf0` doc · `74a840d` fix compilación · `6556a7d` fix `#[ctor(unsafe)]` (root) · `bc5f853` bus | **ya mergeada en `origin/main`** (verificado con `merge-base --is-ancestor`) |
 | `rama/frida-gum-docs-2026-11-23` | `51bb9b2` doc → `crates/redact` · `c61c95e` bus | pendiente de merge |
 
-# # Exact routes
+## Rutas exactas
 
 - `crates/hooks-payload/{Cargo.toml,Cargo.lock,README.md}` + `src/{lib,hooks,sink,sys,json}.rs` — crate **aislado** (`[workspace]` propio), `cdylib`, `frida-gum = "=0.17.2"`
 - `rust-core/src/hooks_payload.rs` (nuevo) · `rust-core/src/lib.rs` (`pub mod hooks_payload;`) · `rust-core/src/mcp_ext.rs` (tool `hooks_payload` + despacho) — **sin gum en el crate principal**
@@ -2488,7 +2488,7 @@ fichero: `sessions/General__Trazar_decisión_de_l__9132b984.md`
 ```
 Trabajo cerrado en la parte que se puede verificar sin el móvil. Resumen:
 
-# # ✅ Live Instrumentation: Running and Measurement
+## ✅ Instrumentación en vivo: funcionando y medida
 
 La inyección en el language server de Antigravity (`com.agy`) está **hecha y verificada**:
 
@@ -2542,7 +2542,7 @@ fichero: `sessions/General__Backup_nativo_v2_rec__db28f9cf.md`
 ```
 Entregado y con el jefeParseddole. Estado final:
 
-# # What I found (what the fleet ignored)
+## Lo que encontré (lo que la flota ignoró)
 El "proyecto con proxy" es **`vahapogut/antigravity-add-model`** (Apache-2.0), estaba en el móvil en `/data/user/0/com.agy/files/antigravity-add-model`. Trae un proxy Node/TS propio. **Asimilé su mecanismo, no su proxy**: el proxy ahora es el gateway canónico del MegaDaemon (dialecto Gemini) ⇒ no hay tercer motor.
 
 Sus 3 palancas (medidas en el móvil, no de oídas):

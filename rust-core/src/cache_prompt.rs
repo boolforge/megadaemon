@@ -1,107 +1,107 @@
-// ! Prompt cache point scheduler for segment stability.
+//! Planificador de puntos de cache de prompt por estabilidad de segmento.
 //!
-// ! SOURCE (direct port): BarryAllen53/barry-harness,
-// ! crates/bh-anthropic/src/cache_plan.rs, function plan_cache.
-// ! Upstream license: MIT (LICENSE file in the root of the repo).
-// ! Declared target module: rust-core/src/compaction_epoch.rs.
+//! ORIGEN (puerto directo): BarryAllen53/barry-harness,
+//! crates/bh-anthropic/src/cache_plan.rs, funcion plan_cache.
+//! Licencia del upstream: MIT (fichero LICENSE en la raiz del repo).
+//! Modulo destino declarado: rust-core/src/compaction_epoch.rs.
 //!
-// ! The idea behind this: the prompt cache requires that the prefix be
-// ! byte-identical, so it is not enough to cache "everything". It is recalculated how much
-// ! contains each block (tools, system prompt), the last one is located
-// ! stable segment and the cache point is placed there, degrading the TTL to
-// ! five minutes when the provider does not offer one hour.
+//! La idea que se porta: el cache de prompt exige que el prefijo sea
+//! byte-identico, asi que no basta con cachearlo "todo". Se recalcula cuanto
+//! lleva cada bloque (herramientas, prompt de sistema), se localiza el ultimo
+//! segmento estable y se ahi coloca el punto de cache, degradando el TTL a
+//! cinco minutos cuando el proveedor no ofrece el de una hora.
 //!
-// ! Daemon conventions: names and documentation in Spanish, without panics,
-// ! and with unit testing.
+//! Convenciones del daemon: nombres y documentacion en espanol, sin panics,
+//! y con test unitario.
 
-// / Stability of a prompt segment: defines how long the cache can last.
+/// Estabilidad de un segmento del prompt: define hasta cuando aguanta el cache.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Estabilidad {
-    // / Changes in each request (content of the shift).
+    /// Cambia en cada peticion (contenido del turno).
     Turno,
-    // / Changes per session.
+    /// Cambia por sesion.
     Sesion,
-    // / Stable at the project level: it does not change between requests.
+    /// Estable a nivel de proyecto: no cambia entre peticiones.
     Proyecto,
 }
 
-// / Segment of the system prompt with its stability.
+/// Segmento del prompt de sistema con su estabilidad.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SegmentoSistema {
-    // / Segment text.
+    /// Texto del segmento.
     pub texto: String,
-    // / Segment stability.
+    /// Estabilidad del segmento.
     pub estabilidad: Estabilidad,
 }
 
-// / Block of content of a message.
+/// Bloque de contenido de un mensaje.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BloqueMensaje {
-    // / Block text.
+    /// Texto del bloque.
     pub texto: String,
-    // / If the block is a reasoning block (it is not cached).
+    /// Si el bloque es de razonamiento (no se cachea).
     pub es_razonamiento: bool,
 }
 
-// / Conversation message.
+/// Mensaje de la conversacion.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Mensaje {
-    // / Message blocks.
+    /// Bloques del mensaje.
     pub bloques: Vec<BloqueMensaje>,
 }
 
-// / What the model provider supports for caching.
+/// Lo que el proveedor de modelos soporta de cache.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CapacidadesCache {
-    // / Minimum number of prefix tokens that the provider requires.
+    /// Minimo de tokens de prefijo que el proveedor exige.
     pub min_tokens_prefijo: u64,
-    // / Maximum cache points supported.
+    /// Maximo de puntos de cache admitidos.
     pub max_breakpoints: usize,
-    // / If the provider offers one-hour TTL.
+    /// Si el proveedor ofrece TTL de una hora.
     pub ttl_una_hora: bool,
 }
 
-// / Position in the prompt where the cached prefix can be cut.
+/// Posicion en el prompt donde se puede cortar el prefijo cacheado.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PosicionCache {
-    // / After the tools (the most stable part of the prompt).
+    /// Despues de las herramientas (la parte mas estable del prompt).
     UltimaHerramienta,
-    // / In a specific segment of the system prompt.
+    /// En un segmento concreto del prompt de sistema.
     SegmentoSistema(usize),
-    // / In a specific block of a message.
+    /// En un bloque concreto de un mensaje.
     BloqueMensaje {
-        // / Message index.
+        /// Indice del mensaje.
         mensaje: usize,
-        // / Index of the block within the message.
+        /// Indice del bloque dentro del mensaje.
         bloque: usize,
     },
 }
 
-// / Planned cache point.
+/// Punto de cache planeado.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PuntoCache {
-    // / Where the prefix is ​​cut.
+    /// Donde se corta el prefijo.
     pub posicion: PosicionCache,
-    // / TTL of the cache point in seconds.
+    /// TTL del punto de cache en segundos.
     pub ttl_segundos: u64,
 }
 
-// / Approximate characters per token (same criteria as upstream).
+/// Caracteres aproximados por token (mismo criterio que el upstream).
 const CARACTERES_POR_TOKEN: u64 = 4;
-// / Short TTL: five minutes.
+/// TTL corto: cinco minutos.
 const TTL_CORTO_SEGUNDOS: u64 = 300;
-// / Long TTL: one hour.
+/// TTL largo: una hora.
 const TTL_LARGO_SEGUNDOS: u64 = 3600;
 
-// / Estimates tokens from the prefix characters.
+/// Estima los tokens a partir de los caracteres del prefijo.
 fn tokens(caracteres: u64) -> u64 {
     caracteres / CARACTERES_POR_TOKEN
 }
 
-// / Calculates the prompt cache points.
+/// Calcula los puntos de cache del prompt.
 ///
-// / Returns at most caps.max_breakpoints points, ordered from the prefix plus
-// / stable at least stable.
+/// Devuelve como mucho caps.max_breakpoints puntos, ordenados del prefijo mas
+/// estable al menos estable.
 pub fn plan_cache(
     herramientas: &[String],
     sistema: &[SegmentoSistema],
@@ -191,7 +191,7 @@ pub fn plan_cache(
     puntos
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -210,7 +210,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn las_herramientas_largas_producen_punto_de_cache() {
         let herramientas = vec!["una herramienta con bastante texto para el prompt".to_string()];
         let puntos = plan_cache(&herramientas, &[], &[], &caps(4));
@@ -218,14 +218,14 @@ mod tests {
         assert_eq!(puntos[0].ttl_segundos, TTL_LARGO_SEGUNDOS);
     }
 
-    # [test]
+    #[test]
     fn las_herramientas_cortas_no_producen_punto() {
         let herramientas = vec!["corta".to_string()];
         let puntos = plan_cache(&herramientas, &[], &[], &caps(4));
         assert!(puntos.is_empty());
     }
 
-    # [test]
+    #[test]
     fn el_ttl_se_degrada_a_cinco_minutos() {
         let herramientas = vec!["una herramienta con bastante texto para el prompt".to_string()];
         let capacidades = CapacidadesCache {
@@ -237,7 +237,7 @@ mod tests {
         assert_eq!(puntos[0].ttl_segundos, TTL_CORTO_SEGUNDOS);
     }
 
-    # [test]
+    #[test]
     fn el_punto_de_cache_del_sistema_apunta_al_segmento_estable() {
         let sistema = vec![
             segmento(
@@ -250,7 +250,7 @@ mod tests {
         assert_eq!(puntos[0].posicion, PosicionCache::SegmentoSistema(0));
     }
 
-    # [test]
+    #[test]
     fn se_respeta_el_maximo_de_puntos() {
         let herramientas = vec!["una herramienta con bastante texto para el prompt".to_string()];
         let sistema = vec![segmento(

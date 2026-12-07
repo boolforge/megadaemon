@@ -1,6 +1,6 @@
-# CONTRACT 2 — AGENT RULES, SKILLS AND CUSTOM MODES (subagents)
+# CONTRATO 2 — AGENT RULES, SKILLS Y CUSTOM MODES (subagentes)
 
-# #2.1 Where rules, skills and subagents live
+## 2.1 Dónde viven las reglas, skills y subagentes
 
 `out/vs/workbench/workbench.desktop.main.js:748` (`cursorRules.js`, servicio `cursorRulesService`):
 
@@ -40,7 +40,7 @@ Evidencia de `~/.cursor/agents`: `workbench.desktop.main.js:832` —
 
 ---
 
-# #2.2 Rule types (discriminated)
+## 2.2 Tipos de regla (discriminados)
 
 `workbench.desktop.main.js:18381` (`s7c`):
 
@@ -63,9 +63,9 @@ Campos completos del objeto regla (`workbench.desktop.main.js:18381`, `kxm` los 
 
 ---
 
-# # 2.3 Exact format of the rule file (frontmatter + body)
+## 2.3 Formato exacto del fichero de regla (frontmatter + cuerpo)
 
-# ## Writing (what generates Cursor)
+### Escritura (lo que genera Cursor)
 
 `workbench.desktop.main.js:18387-18390`:
 
@@ -152,7 +152,7 @@ Normalización de arrays (`cursor-agent-exec/dist/main.js:213`, función `D_`):
 ```
 → **acepta array o CSV** en el mismo campo. Muy copiable.
 
-# ## Literal validation messages (same strings)
+### Mensajes de validación literales (los mismos strings)
 
 `cursor-agent-exec/dist/main.js:213`:
 
@@ -168,7 +168,7 @@ Y (`molten/dist/engine/engine.cjs:4729`):
 
 Límites numéricos: nombre ≤ **64**, descripción ≤ **1024**, cuerpo ≈ **5000 tokens** (recomendado).
 
-# ## Frontmatter parser used
+### Parser de frontmatter usado
 
 `cursor-agent-exec/dist/main.js:8`:
 ```js
@@ -177,7 +177,7 @@ implementation:(i=e.featureFlags, F$(i)?"frontmatter":"graymatter")
 → dos implementaciones interchangeables: la propia (`frontmatter`) o `graymatter` (la de npm), con **feature flag** `agentReplaceGraymatter`.
 En MegaDaemon ya existe un parser propio en `rust-core/src/skills.rs` (subconjunto YAML sin dependencia) → **encaje directo**.
 
-# ## Differences Cursor vs Claude Code (important for MegaDaemon)
+### Diferencias Cursor vs Claude Code (importante para MegaDaemon)
 
 | Campo | Cursor | Claude Code |
 |---|---|---|
@@ -208,7 +208,7 @@ Mv = jc(Mc.proto3, Nv, "CustomSubagentPermissionMode",
 > [recortado: 8 lineas; la copia integra esta en la Drive privada, `cursor-3.32.4-contratos/`]
 ```
 
-# ## Field table
+### Tabla de campos
 
 | # | Campo | Tipo | Significado |
 |---|---|---|---|
@@ -224,7 +224,7 @@ Mv = jc(Mc.proto3, Nv, "CustomSubagentPermissionMode",
 | 13 | `force_default_model` | bool | ignora el modelo elegido por el usuario |
 | 14 | `source` | optional string | procedencia |
 
-# ## Internal modes (they are not custom modes)
+### Modos internos (no son custom modes)
 
 `cursor-mcp/dist/main.js:212` — strings literales: `"AGENT"`, `"ASK"`, `"EDIT"`, `"DEBUG"`.
 Estos son los **modos** del producto; los *custom modes* son instancias de `CustomSubagent` que añaden
@@ -242,7 +242,7 @@ El catálogo de tools incluye `switchModeToolCall → "switch_mode"`
 
 ---
 
-# #2.6 Rating for MegaDaemon
+## 2.6 Valoración para MegaDaemon
 
 | Aspecto | Valoración | Motivo |
 |---|---|---|

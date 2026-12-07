@@ -1,4 +1,4 @@
-# HOOKS INJECTION — native payload in Rust with **frida-gum**
+# INYECCIÓN DE HOOKS — payload nativo en Rust con **frida-gum**
 
 > **Qué es esto**: el motor de instrumentación **en Rust** que observa el
 > proceso de Antigravity (`com.agy`) en el móvil: **SQLite**, **red** y
@@ -12,7 +12,7 @@
 
 ---
 
-# #1. Architecture
+## 1. Arquitectura
 
 ```
 ┌──────────────────────── MÓVIL (ARM64, Magisk/root) ─────────────────────────┐
@@ -43,7 +43,7 @@
 
 ---
 
-# #2. The actual frida-gum API that is used
+## 2. La API real de frida-gum que se usa
 
 Todo lo de abajo está **medido** sobre el crate publicado
 (`frida-gum 0.17.2`, 2026-05-03), leído del `.crate` de crates.io:
@@ -104,7 +104,7 @@ de NDJSON se está usando** y **qué hooks quedaron instalados**:
 {"ts":1764000000000,"pid":8123,"tid":0,"hook":"payload","event":"iniciado","version":1,"ndjson":"/data/local/tmp/megadaemon/state/hooks.ndjson","ganchos":[{"simbolo":"open","modulo":"libc.so","estado":"instalado"}, …]}
 ```
 
-# ## 3.1 Credential writing (mandatory)
+### 3.1 Redacción de credenciales (obligatoria)
 
 El payload **no** escribe nunca un secreto.  Se replica el **criterio** de
 `rust-core/src/agyshim.rs` (`redactar`: mismos patrones `api_key`, `apiKey`,
@@ -147,7 +147,7 @@ root unificó la copia que tenía el payload, que tenía un bug: en texto plano
 
 ## 4. Compilar el payload
 
-# ## 4.1 EXACT Requirements (measured on 2026-11-23)
+### 4.1 Requisitos EXACTOS (medidos el 2026-11-23)
 
 | Requisito | Por qué | Cómo se cumple |
 |---|---|---|
@@ -165,7 +165,7 @@ root unificó la copia que tenía el payload, que tenía un bug: en texto plano
 > release 17.9.5 de Frida (HTTP 200 medido).  El devkit contiene
 > `libfrida-gum.a` (estática), `frida-gum.h` y `frida-gum-example.c`.
 
-# ## 4.2 The command
+### 4.2 El comando
 
 ```bash
 # desde la raíz del repo
@@ -194,7 +194,7 @@ para validar la redacción y el escritor NDJSON sin tocar el móvil.
 
 ---
 
-# #5. Install, activate and read (from the daemon)
+## 5. Instalar, activar y leer (desde el daemon)
 
 Tool MCP **`hooks_payload`** (`rust-core/src/hooks_payload.rs`):
 
@@ -215,7 +215,7 @@ Ejemplo (JSON-RPC del MCP):
 
 ---
 
-# #6. How to load in the target process
+## 6. Cómo se carga en el proceso objetivo
 
 ### Vía A — `frida-server` + cliente `frida` (la implementada)
 
@@ -243,7 +243,7 @@ proceso).  **El módulo en sí NO está escrito**: es trabajo pendiente.
 
 ---
 
-# #7. Verification on mobile (exact commands)
+## 7. Verificación en el móvil (comandos exactos)
 
 ```bash
 # 0) el payload está instalado y es el bueno
@@ -282,7 +282,7 @@ Si el NDJSON no está en la ruta canónica, el evento `payload/iniciado` dice
 
 ## 8. Estado real: MEASURED vs `NO VERIFICADO`
 
-# ## MEASURED (in this sandbox, 2026-11-23)
+### MEASURED (en este sandbox, 2026-11-23)
 
 * crates.io: `frida-gum 0.17.2` (2026-05-03) existe y publica las features
   `std`, `invocation-listener`, `auto-download`, `event-sink`,

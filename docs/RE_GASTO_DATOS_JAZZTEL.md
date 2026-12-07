@@ -1,4 +1,4 @@
-# RE and design: Jazztel data spending control in MegaDaemon
+# RE y diseño: control de gasto de datos de Jazztel en MegaDaemon
 
 > Módulo previsto: `rust-core/src/data_spend.rs` (nuevo) · Comando remoto: `gasto_datos`
 > Operador: Jazztel (MASORANGE / Orange España) · MCC/MNC medido: `21403` · `gsm.operator.alpha=JAZZTEL`
@@ -14,9 +14,9 @@
 
 ---
 
-# #0. Executive Summary
+## 0. Resumen ejecutivo
 
-# ## 0.1 What is ordered and what is delivered
+### 0.1 Qué se pide y qué se entrega
 
 | Encargo | Estado |
 |---|---|
@@ -29,7 +29,7 @@
 | Inteligencia con LLM gratuito y datos anonimizados | **Diseñado** (§C.11) sobre el catálogo free/keyless/offline que ya tiene el daemon |
 | Un único fichero, sin credenciales en el repo, sin PII | **Cumplido** (§0.2) |
 
-# ## 0.2 Golden rules (audited)
+### 0.2 Reglas de oro (auditadas)
 
 | Regla | Cómo se cumple | Auditoría |
 |---|---|---|
@@ -39,7 +39,7 @@
 | **Nada de tokens de pago** | El análisis usa el LLM local/free del propio daemon (`local-seere`, `pollinations-free`, `groq-free`, `openrouter-free`, Google AI Studio free) | §C.11 |
 | **Sin compilar** | Todo el análisis es Python ligero sobre ficheros ya existentes; el daemon **no** se compiló | §B.0 |
 
-# ## 0.3 The ten findings that change design
+### 0.3 Los diez hallazgos que cambian el diseño
 
 1. **La app NO está empaquetada y NO cifra strings.** R8 con minificación y
    renombrado aggressive (28,5 % de clases cortas), pero el código de la app es
@@ -76,9 +76,9 @@
 
 ---
 
-# PART A — The Android data subsystem: what needs to be **replaced**
+# PARTE A — El subsistema de datos de Android: qué hay que **sustituir**
 
-# # A.1 Anatomy: where the number that the user sees comes from
+## A.1 Anatomía: de dónde sale el número que ve el usuario
 
 ```
 Ajustes → Conexiones → Uso de datos (Samsung = com.android.settings + capa Samsung)
@@ -118,7 +118,7 @@ estimación del sistema cruzando tráfico con el estado del proceso en el
 periodo. Para `gasto_datos` el tag es una pista; el criterio de clasificación
 debe ser explícito.
 
-# # A.2 Where the data lives depending on the version
+## A.2 Dónde vive el dato según la versión
 
 ### Legacy (Android ≤ 8.1): `xt_qtaguid`
 
@@ -139,7 +139,7 @@ las apps **no** pueden leerlo (sepolicy), aunque `TrafficStats` y
 `NetworkStatsManager` sigan funcionando
 (<https://developer.android.com/about/versions/pie/android-9.0-changes-all>).
 
-# ## Android 9+/P+ with kernel ≥ 4.9: eBPF + cgroup 2
+### Android 9+/P+ con kernel ≥ 4.9: eBPF + cgroup 2
 
 (<https://source.android.google.cn/docs/core/data/ebpf-traffic-monitor>)
 
@@ -167,7 +167,7 @@ la única vía es `NetworkStatsManager`/`TrafficStats` o el volcado de `netd`.
 * Trazas: `dumpsys netstats`, `dumpsys netstats detail`,
   `dumpsys netd trafficcontroller`.
 
-# # A.3 Data Saver, "background data restriction" and spending control
+## A.3 Data Saver, "restricción de datos de fondo" y el control del gasto
 
 | Mecanismo | Qué hace | Efecto en el número |
 |---|---|---|
@@ -204,7 +204,7 @@ sustituir también:
 `NET_CAPABILITY_TEMPORARILY_NOT_METERED` (Android 12+) y
 `NET_CAPABILITY_LOCAL_NETWORK` (red de tethering).
 
-# # A.5 Tethering: traffic that IS billed by Jazztel and AOSP does not see as an "app"
+## A.5 Tethering: tráfico que SÍ factura Jazztel y AOSP no ve como "app"
 
 * Con el móvil de **hotspot**, el tráfico sale por la interfaz celular
   (`rmnet*`); en AOSP se contabiliza por **UID del sistema**, no por la app que
@@ -219,7 +219,7 @@ sustituir también:
 ⇒ El daemon debe reportarlo como **"diferencia explicada: tethering"**, no
 inventar un reparto.
 
-# # A.6 Samsung's "Data Usage": own provider?
+## A.6 El "Data Usage" de Samsung: ¿provider propio?
 
 **Respuesta: NO VERIFICADO que exista un provider Samsung propio de consumo de
 datos; sí está verificado que la pantalla existe y que los datos los aporta
@@ -234,7 +234,7 @@ AOSP.**
 **Diseño**: `gasto_datos` **no** depende de un provider propietario; se apoya en
 `NetworkStatsManager`, que es AOSP y está garantizado en Android 10+.
 
-# # A.7 What is "equivalent" to the billable expense and what is just an estimate
+## A.7 Qué es "equivalente" al gasto facturable y qué es sólo estimación
 
 | Dato | ¿Equivale? | Matiz |
 |---|---|---|
@@ -249,7 +249,7 @@ AOSP.**
 | **Factura PDF** | **Sí**, y es la verdad histórica | Sólo cuadra con el ciclo cerrado |
 | Total del sistema vs del operador | **No comparables** | Tethering, roaming, WiFi, Data Saver, delay y **corte de ciclo** |
 
-# # A.8 Commands to measure from this daemon
+## A.8 Comandos para medir desde este daemon
 
 Vía `root_exec` (`rust-core/src/android.rs:1104`). ⚠️ **Tope de 1024 caracteres de
 salida** ⇒ los volcados grandes van a fichero y se leen por franjas.
@@ -281,9 +281,9 @@ su -mm -c 'dumpsys netpolicy | head -40'
 
 ---
 
-# PART B — Actual RE of the Jazztel app (executed, not planned)
+# PARTE B — RE real de la app Jazztel (ejecutada, no planificada)
 
-# #B.0 What was downloaded and with what hash
+## B.0 Qué se descargó y con qué hash
 
 | Artefacto | Bytes | Hash |
 |---|---|---|
@@ -306,7 +306,7 @@ El `md5` **coincide** con el que publica la API de Drive ⇒ **la descarga es
   41,7 MB, una línea JSON por clase con métodos, strings y llamadas),
   `flujo_consumo.txt`.
 
-# #B.1 Manifest (parsed AXML)
+## B.1 Manifiesto (AXML parseado)
 
 | Clave | Valor |
 |---|---|
@@ -338,7 +338,7 @@ interesan al diseño:
 > `network_security_config` **NO VERIFICADO** (se lee del manifiesto en §D.3,
 > comando C9).
 
-# # B.2 Obfuscation: R8 verified, no packer and no string encryption
+## B.2 Ofuscación: R8 verificado, sin empaquetador y sin cifrado de strings
 
 | Métrica | Valor medido |
 |---|---|
@@ -351,7 +351,7 @@ interesan al diseño:
 | Marcadores de empaquetador | **ninguno** (los hits de `stringer`/`epic`/`pine` son subcadenas genéricas ⇒ falsos positivos, y el playbook los prohíbe) |
 | Carga dinámica de código | **1** sólo: `com.google.android.gms.dynamite.zzc` → `PathClassLoader` (módulo dinámico de Play Services, normal) |
 
-# ## Phase 2 redone: the string decryption detector, with the exact conditions
+### Fase 2 rehecha: el detector de descifrado de strings, con las condiciones exactas
 
 Se implementaron **las tres** condiciones del `APK_OBFUSCATION_PLAYBOOK.md` §5.1
 sobre los **323.861 métodos** de los 5 DEX:
@@ -370,7 +370,7 @@ criptográfico en `[C]`/`[B]`, **no** tablas de sustitución de strings.
 Las claves JSON (`consumed`, `remaining`, `included`…) están **en claro** en el
 DEX ⇒ **no hace falta descifrar nada**: hay que **renombrar**.
 
-# ## The 6 phases, executed
+### Las 6 fases, ejecutadas
 
 | Fase | Resultado |
 |---|---|
@@ -390,7 +390,7 @@ El namespace interno es **`com.ragnarok.apps`** ("Ragnarök"), con el backend en
 + **Hilt/Dagger** (`…DIModule`) + **Retrofit** + **Coroutines/Flow** + MVI
 (acciones `Load…Action` / `…LoadedAction` + un `Store` con `State`).
 
-# ## The consumer domain, class by class (all name preserved)
+### El dominio de consumo, clase a clase (todo con nombre conservado)
 
 ```
 com.ragnarok.apps.domain.consumption
@@ -421,7 +421,7 @@ com.ragnarok.apps.domain.consumption
 `DebugLaunchTarget$DailyConsumption` / `$SharedDataUsage` (entradas de menú de
 debug ⇒ **rutas de prueba** utilizables para forzar refrescos).
 
-# #B.4 The API contract: hosts, routes and methods
+## B.4 El contrato de la API: hosts, rutas y métodos
 
 ### Hosts (medidos)
 
@@ -443,7 +443,7 @@ debug ⇒ **rutas de prueba** utilizables para forzar refrescos).
 | `avajzz.mor.unblu.app`, `liveperson.net` | Verificación de identidad por vídeo (Unblu, LivePerson) |
 | `s.cexfactory.net` | Jazztel TV |
 
-# ## Routes (of 507 measured paths; consumption and billing paths)
+### Rutas (de 507 paths medidos; los de consumo y facturación)
 
 **Consumo** (`ConsumptionApi`, `UnifiedConsumptionApi`):
 
@@ -485,7 +485,7 @@ sales-api/accounts/{accountId}/subscriptions/tv
 subscriptions-api/subscriptions | /subscriptions/{id} | /subscriptions/tariffs
 ```
 
-# ## Interface methods (measured)
+### Métodos de interfaz (medidos)
 
 | Interfaz | Métodos |
 |---|---|
@@ -504,7 +504,7 @@ subscriptions-api/subscriptions | /subscriptions/{id} | /subscriptions/tariffs
 *magic-link* contra `authn.masstack.com/v1/`, con refresh token
 (`TokenRefreshControllerImpl` existe en la app).
 
-# ## JSON schemas (exact keys, read from code)
+### Esquemas JSON (claves exactas, leídas del código)
 
 ```jsonc
 // UnifiedDataConsumptionSummary  (el "Mi consumo" de datos)
@@ -534,7 +534,7 @@ subscriptions-api/subscriptions | /subscriptions/{id} | /subscriptions/tariffs
   `Plan Todo Incluido 20`, `Bono Todo Incluido 20`, `Todo incluido 100`; código de
   tarifa con formato `P0<num>PC`.
 
-# #B.5 Protected assets and TLS pin
+## B.5 Los assets protegidos y el pin de TLS
 
 | Asset | Tamaño | Lectura |
 |---|---|---|
@@ -546,7 +546,7 @@ subscriptions-api/subscriptions | /subscriptions/{id} | /subscriptions/tariffs
 | `assets/services/com.lexisnexisrisk.threatmetrix.*` | — | **LexisNexis ThreatMetrix** (fingerprinting de dispositivo ⇒ puede detectar el proxy/root) |
 | `assets/dexopt/baseline.prof[.m]` | — | Perfil de línea base ART |
 
-# ## The pin is NOT the APK certificate (measured)
+### El pin NO es el certificado del APK (medido)
 
 Firmas v2 del APK (3 certificados, linaje de firma):
 
@@ -560,7 +560,7 @@ b5271ce6782a4625ac626dc52f2a97335fe74811237ab38ce2c2596f7f384cef
 ⇒ **Una CA instalada por el usuario NO basta para el MITM**: hay que neutralizar
 la verificación del pin (§C.4).
 
-# #B.6 Map renaming (the deobfuscation that does touch)
+## B.6 Mapa de renombrado (la desofuscación que sí toca)
 
 R8 renombró las **hojas**; los paquetes se conservan. El mapa se deriva de
 evidencia (a quién llama, qué strings usa, qué rol tiene), **no** de adivinar.
@@ -579,7 +579,7 @@ Criterio: renombrado sólo con confianza ≥ 60 (playbook §6.2).
 > El volcado completo (36.248 clases con métodos, strings y llamadas) está en
 > `clases.ndjson` para continuar el renombrado sin volver a analizar.
 
-# #B.7 Can it be recompiled?
+## B.7 ¿Se puede recompilar?
 
 **Honestamente: parcialmente.** Lo que se puede y lo que no:
 
@@ -602,9 +602,9 @@ mentir.
 
 ---
 
-# PART C — Integration Design
+# PARTE C — Diseño de la integración
 
-# # C.1 Principle: replace the number, not the app
+## C.1 Principio: sustituir el número, no la app
 
 El objetivo **no** es "reconciliar" dos cifras: es que **el subsistema de datos
 de Android pase a hablar con Jazztel**. Concretamente:
@@ -640,7 +640,7 @@ bindgen"*), y **hookear métodos ART exige el puente Java**.
 hookear las clases de la app Jazztel **por nombre** (sin resolver la
 ofuscación). Es el único bloque que impide cerrar la sustitución.
 
-# ## Honesty note about "not even letting the system know"
+### Nota de honestidad sobre "que el sistema ni se entere"
 
 * Lo que **sí** se puede ocultar: que el daemon está en `system_server`; el
   número se sirve como si fuera del contador.
@@ -650,7 +650,7 @@ ofuscación). Es el único bloque que impide cerrar la sustitución.
   `system_server`, fuera del proceso de la app), pero el riesgo es real y hay
   que decirlo.
 
-# # C.3 The hooks, one by one
+## C.3 Los hooks, uno a uno
 
 | # | Objetivo | Símbolo / clase | Qué se sustituye |
 |---|---|---|---|
@@ -668,7 +668,7 @@ servir H1/H2, combina: **el total y la cuota son del operador; el reparto por ap
 es del sistema** ⇒ y eso se dice en la interfaz ("estimado por app"), porque
 **el operador no da el desglose por app**.
 
-# #C.4 MITM: proxy, CA and pin
+## C.4 MITM: proxy, CA y el pin
 
 Autorizado y **necesario**: el pin del servidor (`3257d599…`) impide el MITM
 clásico.
@@ -686,7 +686,7 @@ passwordless** (§B.4). El MITM queda para lo que **no** hay endpoint (p. ej. el
 detalle por evento si sólo llega por app, o el historical PDF que sólo se
 descarga desde el área de clientes).
 
-# #C.5 Credentials: only in Google Drive, never in the repo
+## C.5 Credenciales: sólo en Google Drive, nunca en el repo
 
 | Copia | Dónde | Cómo |
 |---|---|---|
@@ -808,9 +808,9 @@ CREATE TABLE IF NOT EXISTS avisos (
 CREATE UNIQUE INDEX IF NOT EXISTS ix_avisos_dedup ON avisos(ciclo, regla);
 ```
 
-# #C.8 The invoice estimator
+## C.8 El estimador de factura
 
-# ## The actual amounts (verified)
+### Los importes reales (verificados)
 
 | Concepto | Importe | Fuente |
 |---|---|---|
@@ -827,7 +827,7 @@ siguiente** (literal: *"Podrás verlos en tu próxima factura en el apartado
 cobro' y 'Cargo por reconexión'"*) ⇒ **confirmado**: el recargo por pago tarde
 aparece en la **próxima** factura.
 
-# ## Jazztel verified consumption data
+### Datos de consumo verificados de Jazztel
 
 | Concepto | Dato | Fuente |
 |---|---|---|
@@ -837,7 +837,7 @@ aparece en la **próxima** factura.
 | Compartir GB | hasta el 80 % de cada ciclo, en pasos de 0,5 GB | ídem |
 | Acumulación | los GB no usados se acumulan al mes siguiente (gratis) | ídem |
 
-# ## The algorithm
+### El algoritmo
 
 ```
 base      = products-api/accounts/{accountId}/total-price        (cuotas + productos)
@@ -899,7 +899,7 @@ total = base + extra_datos + extra_llamadas + bonos + mora + recon + interes + i
 el campo va `null` y el `rango` refleja la incertidumbre. **No se rellena con
 suposiciones**, y `confianza` baja a `baja`.
 
-# # C.9 Watchdog of lines and charges
+## C.9 Watchdog de líneas y cargos
 
 Tarea periódica (el repo ya tiene `task_scheduler`/`task_queue` y `alerts.rs`
 con `raise(rule, severity, title, body, dedup_key)`).
@@ -923,7 +923,7 @@ con `raise(rule, severity, title, body, dedup_key)`).
 | `desfase_sistema` | \|sistema − operador\| > 5 % | aviso (tethering/roaming/Data Saver) |
 | `recarga_recurrente` | `recurring-recharges` activa y la línea no consume | aviso (posible ahorro) |
 
-# #C.10 Active Detection of Reducible Charges
+## C.10 Detección activa de cargos reducibles
 
 Cada regla produce una **recomendación con el ahorro estimado en euros**, no
 un consejo genérico. Fuentes: `total-price`, `plans`/`catalogs/plans`,
@@ -947,7 +947,7 @@ un consejo genérico. Fuentes: `total-price`, `plans`/`catalogs/plans`,
 (`cancelar_bono`, `bajar_tarifa`, `no_pagar_tarde`, `activar_compartir`, …) y
 **cómo se verifica** (endpoint concreto).
 
-# #C.11 All Jazztel sources and catalog
+## C.11 Todas las fuentes de Jazztel y el catálogo
 
 | Fuente | Endpoint / artefacto | Qué aporta | Prioridad |
 |---|---|---|---|
@@ -977,7 +977,7 @@ un consejo genérico. Fuentes: `total-price`, `plans`/`catalogs/plans`,
 | **Área de clientes** | `mi.jazztel.com` | todo lo anterior, vía web | 3 |
 | Lista de hosts | `assets/app-allowed-hosts.json` | mapa de subdominios y features | 2 |
 
-# ## Intelligence with free LLM and anonymized data
+### Inteligencia con LLM gratuito y datos anonimizados
 
 El daemon ya tiene `rust-core/src/provider_catalog.rs` con **tiers de
 gratuiticidad** (`tier_free()` ⇒ `"free" | "keyless" | "offline"`) y proveedores:
@@ -1012,7 +1012,7 @@ gratuiticidad** (`tier_free()` ⇒ `"free" | "keyless" | "offline"`) y proveedor
 
 ## C.12 Verificación
 
-# ## Pure unit tests (no mobile, no network)
+### Tests unitarios puros (sin móvil, sin red)
 
 | Test | Qué fija |
 |---|---|
@@ -1072,7 +1072,7 @@ real. Eso es lo que añade el módulo nuevo `rust-core/src/re_deep.rs`.
 | **Pin de certificado** vs certificados de firma | Si el pin declarado **no** es ningún certificado de firma del APK, es del **servidor**: una CA de usuario no basta y hay que hookear la verificación (ver §C.4) |
 | **Descifrador de strings, discriminado** | Un candidato con material `javax/crypto/*` es un SDK de pago 3DS2, no un ofuscador de strings: sin esa distinción, una app con criptografía legítima genera cientos de falsos positivos |
 
-# ## How to use
+### Cómo se usa
 
 ```sh
 # Informe completo de un APK (xrefs, rutas, entropía, pins, descifradores)
@@ -1088,7 +1088,7 @@ megadaemon-core redeep /ruta/app.apk xrefs consumption-api
 Y desde la tool MCP `re_profunda`, con las mismas acciones (`analizar`,
 `rutas`, `pins`, `descifradores`, `xrefs`).
 
-# ## Block 12: validated decoder + self-calibration
+### El bloque 12: decodificador validado + autocalibración
 
 Después de escribir este módulo, la RE de la app Jazztel destapó **tres bugs
 de decodificación en el repo** (§E.3). El módulo incluye ahora, en
@@ -1112,7 +1112,7 @@ produzca basura silenciosamente.
 > compilado** en este entorno (prohibido) ⇒ el primer paso es `cargo check` +
 > `audit_decode` sobre un APK real (ver §D.5).
 
-# ## Five real bugs found when integrating the module
+### Cinco bugs reales encontrados al integrar el módulo
 
 Ninguno de los cinco lo había detectado el subagente que lo escribió; los
 encontraron el compilador, la comparación con el parser canónico del repo y el
@@ -1173,7 +1173,7 @@ contraste con los datos reales de la app:
    Las cuatro rutas de la tabla de arriba se comprobaron una a una **contra el
    pool real**: están.
 
-# ## Tests
+### Tests
 
 `re_deep` no tenía ni un test. Ahora tiene **24**, todos puros (sin APK, sin
 red, sin móvil): los vectores SHA-256 de NIST, los tres tipos de payload de
@@ -1186,9 +1186,9 @@ completo.
 
 ---
 
-# PART D — State of the facts
+# PARTE D — Estado de los hechos
 
-# # D.1 (a) VERIFIED — read from workspace files or open sources
+## D.1 (a) VERIFICADO — leído de ficheros del workspace o de fuentes abiertas
 
 | # | Hecho | Evidencia |
 |---|---|---|
@@ -1244,7 +1244,7 @@ completo.
 | V50 | **En 22b el literal va en el byte ALTO de `unit1` y el registro B en el BAJO**: con la convención contraria sólo el 53,3 % de las instrucciones tiene registros dentro de `registers_size`; con la correcta, el 100 % | test de `registers_size` sobre 48.781 instrucciones |
 | V51 | `LQfgSZK/HZWRvS;->fsw` es el **descifrador de strings** de la app: se llama **2.234 veces**; su clave es un `char[32767]` construido **en runtime** con predicados opacos ⇒ descifrado estático imposible sin intérprete | grafo de llamadas + desensamblado |
 
-# # D.2 (b) INFERRED — reasoned deduction, not measured
+## D.2 (b) INFERIDO — deducción razonada, no medida
 
 | # | Inferencia | En qué se apoya | Riesgo |
 |---|---|---|---|
@@ -1259,7 +1259,7 @@ completo.
 | I9 | La pantalla de Samsung es `com.android.settings` + personalización ⇒ hookear `system_server` la cubre | La guía del SM-G998U y la guía de Ajustes coinciden | Medio ⇒ M9 lo confirma |
 | I10 | La app firma con 3 certificados ⇒ hay linaje (rotación de clave) ⇒ el pin puede cambiar entre versiones | bloque v2 con 3 certs | Medio ⇒ leer el pin del APK instalado, no del de Drive |
 
-# # D.3 (c) NOT VERIFIED — how to verify it on mobile
+## D.3 (c) NO VERIFICADO — cómo verificarlo en el móvil
 
 Todos por `root_exec` (tool existente). ⚠️ **Tope de 1024 caracteres de salida**
 ⇒ lotes o volcado a fichero.
@@ -1365,7 +1365,7 @@ su -mm -c 'ps -A -o PID,ARGS | grep -a system_server | head -1'
 su -mm -c 'dumpsys activity service ioctl 2>/dev/null | head -5'
 ```
 
-# # D.4 Corrections to previous orders
+## D.4 Correcciones a los encargos anteriores
 
 1. **Unidad del `no_backup`**: "20.854 B" ⇒ son **20.854 KB (20,4 MiB)**.
 2. **`/proc/net/xt_qtaguid_ctrl`** no es la ruta actual (pre-Android-4); hoy es un
@@ -1393,7 +1393,7 @@ su -mm -c 'dumpsys activity service ioctl 2>/dev/null | head -5'
 
 ---
 
-# # D.5 Pending verification in the build (does not require mobile)
+## D.5 Verificación pendiente en la build (no requiere móvil)
 
 Estos pasos **no** son `root_exec`: son de repositorio. Los dejo escritos para
 que el root los ejecute al integrar, porque el módulo `re_deep.rs` **no está
@@ -1429,7 +1429,7 @@ cierre, el punto queda marcado como `NO VERIFICADO`.
 
 ---
 
-# PART E — Deobfuscation Engine: Research, Measured Findings, and Design
+# PARTE E — Motor de deofuscación: investigación, hallazgos medidos y diseño
 
 > Encargo: *«investiga si ya hay literatura/guías/programas que lo consigan, e
 > implementa masivamente un sistema muy potente, robusto y versátil, en Rust,
@@ -1442,7 +1442,7 @@ cierre, el punto queda marcado como `NO VERIFICADO`.
 
 ---
 
-# # E.1 Summary: what has been done and what remains
+## E.1 Resumen: qué se ha hecho y qué queda
 
 | Entregable | Estado | Dónde |
 |---|---|---|
@@ -1464,9 +1464,9 @@ midió, no se supone (§E.3).
 
 ---
 
-# #E.2 State of the art
+## E.2 Estado del arte
 
-# ## E.2.1 Android/Dalvik: what the literature says
+### E.2.1 Android / Dalvik: lo que dice la literatura
 
 | Trabajo | Qué aporta al diseño |
 |---|---|
@@ -1481,7 +1481,7 @@ midió, no se supone (§E.3).
 | DexMonitor (IEEE Access 6, 2018) | Monitorización **dinámica**: extraer los strings descifrados en runtime y reinyectarlos ⇒ el plan B del §C.4 (hook) tiene respaldo publicado |
 | ReDex (optimizador) | Revierte el CFF de Obfuscapk en **1089/1108** apps ⇒ el CFG + detección de predicados opacos es suficiente para deshacer *flattening* ligero |
 
-# ## E.2.2 Native (ELF/PE) and virtualization
+### E.2.2 Nativa (ELF/PE) y virtualización
 
 | Trabajo / herramienta | Qué aporta |
 |---|---|
@@ -1494,7 +1494,7 @@ midió, no se supone (§E.3).
 | SoK: *Automatic Deobfuscation of Virtualization-protected Applications* | Evalúa Virtual Deobfuscator, VMAttack, VMHunt y Tigress DeObf: ninguna es universal ⇒ **el motor debe ser modular y reportar qué técnica encontró, no "desofuscar"** |
 | Herramientas: D-810 (IDA), GOOMBA (Ghidra), Miasm, Ghidra, Binary Ninja, MOPSA | Deofuscadores nativos existentes; el motor no los sustituye, los **orquesta** |
 
-# ## E.2.3 Tools that already exist: what is copied from each one
+### E.2.3 Herramientas que ya existen: qué se copia de cada una
 
 | Herramienta | La idea que se copia al motor Rust |
 |---|---|
@@ -1512,9 +1512,9 @@ midió, no se supone (§E.3).
 
 ---
 
-# # E.3 Finding: three decoding bugs **measured** in the repo
+## E.3 Hallazgo: tres bugs de decodificación **medidos** en el repo
 
-# ## E.3.1 The method: calibrate the decoder with invariants
+### E.3.1 El método: calibrar el decodificador con invariantes
 
 Un decodificador Dalvik no se puede validar leyendo la spec (las convenciones
 de bits son ambiguas y las fuentes se contradicen). Se calibra con **invariantes
@@ -1533,7 +1533,7 @@ El tercer invariante es el que zanja las ambigüedades de bits, porque no
 depende de la convención: si el índice de método está en el code unit
 equivocado, la firma no casará.
 
-# ## E.3.2 The three bugs
+### E.3.2 Los tres bugs
 
 | # | Módulo | Qué hace mal | Medición |
 |---|---|---|---|
@@ -1545,7 +1545,7 @@ equivocado, la firma no casará.
 ahora, xrefs y endpoints **potencialmente desplazados**. No es que faltara
 información: es que estaba *en el sitio equivocado*.
 
-# ## E.3.3 Table of measured conventions (the one used by the engine)
+### E.3.3 Tabla de convenciones medidas (la que usa el motor)
 
 | Formato | Convención | Cómo se comprobó |
 |---|---|---|
@@ -1568,9 +1568,9 @@ información: es que estaba *en el sitio equivocado*.
 
 ---
 
-# #E.4 Engine architecture
+## E.4 Arquitectura del motor
 
-# ## E.4.1 The seven layers
+### E.4.1 Las siete capas
 
 ```
    APK / DEX / ELF / PE / recursos / peticiones de red
@@ -1624,7 +1624,7 @@ información: es que estaba *en el sitio equivocado*.
   └─────────────────────────────────────────────────────────────────┘
 ```
 
-# ## E.4.2 Why a single pass is not enough
+### E.4.2 Por qué una sola pasada no basta
 
 El caso real de Jazztel lo demuestra: el stub `LQfgSZK/HZWRvS;->fsw` se llama
 **2.234 veces**, su clave es un array `char[32767]` **construido en runtime** y
@@ -1635,7 +1635,7 @@ siquiera se ve que el bucle de inicialización es en parte código muerto.
 ⇒ **El motor tiene que ser un bucle, no una tubería**: auditar → decodificar →
 plegar → ejecutar → re-auditar. Cada capa usa el resultado de la anterior.
 
-# ## E.4.3 What the motor will **not** do (honest limit)
+### E.4.3 Lo que el motor **no** va a hacer (límite honesto)
 
 | Limitación | Por qué |
 |---|---|
@@ -1646,7 +1646,7 @@ plegar → ejecutar → re-auditar. Cada capa usa el resultado de la anterior.
 
 ---
 
-# #E.5 Rust API (module contract)
+## E.5 API Rust (contrato del módulo)
 
 Todo en `rust-core/src/re_deep.rs`, **sin dependencias nuevas** (usa `serde_json`,
 `sha2` y el crate `dex_decompile` del propio daemon).
@@ -1699,7 +1699,7 @@ JSON y **todas pasan por `audit_decode` antes de publicar nada**.
 
 ---
 
-# #E.7 Ecosystem coverage
+## E.7 Cobertura de ecosistemas
 
 | Ecosistema | Estado del motor | Técnica |
 |---|---|---|
@@ -1713,7 +1713,7 @@ JSON y **todas pasan por `audit_decode` antes de publicar nada**.
 
 ---
 
-# # E.8 Phases, risks and work order
+## E.8 Fases, riesgos y orden de trabajo
 
 | Fase | Qué | Riesgo |
 |---|---|---|
@@ -1736,7 +1736,7 @@ la tabla de convenciones (§E.3.3) es lo primero que hay que revisar.
 ---
 ---
 
-# # Repo references
+## Referencias del repo
 
 * **RE / APK*: `rust-core/src/dex_decompile.rs` (descompilador DEX propio:
   `parse_dex`, `analyze_obfuscation`, `decompile_class`, `dex_strings`,
@@ -1759,7 +1759,7 @@ la tabla de convenciones (§E.3.3) es lo primero que hay que revisar.
 * **Método (no reescribir)*: `docs/APK_OBFUSCATION_PLAYBOOK.md`,
   `docs/APK_ANALYZER_SPEC.md`.
 
-# # External sources
+## Fuentes externas
 
 *Android:* <https://developer.android.com/reference/android/app/usage/NetworkStatsManager> ·
 <https://android.googlesource.com/platform/frameworks/base/+/981962e/core/jni/android_net_TrafficStats.cpp> ·

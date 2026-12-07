@@ -1,37 +1,37 @@
-// ! Google Drive client **streaming** for absolute backup.
+//! Cliente de Google Drive **en streaming** para el backup absoluto.
 //!
 //! El móvil tiene 225 GB con un 98 % usado y **5,7 GB libres**: un volcado
 //! local es imposible (79 GB de `/data/media` + 84 GB de `/data/app` con fotos
-// ! and user videos). Therefore **the entire backup goes to Drive in pieces**,
-// ! reading the file from disk in blocks and uploading it without copying the entire file
+//! y vídeos del usuario). Por tanto **todo el backup va a Drive por trozos**,
+//! leyendo el fichero del disco en bloques y subiéndolo sin copiarlo entero
 //! al móvil ni al sandbox.
 //!
 //! Diseño (coherente con `backup_vault::drive_chunk_command`):
-// ! * The module does **not** speak HTTP: it produces the exact *request* (method, URL,
+//! * El módulo **no** habla HTTP: produce la *petición* exacta (método, URL,
 //!   cabeceras y cuerpo) y el comando `curl` que la ejecuta. Así el mismo
 //!   código sirve desde el daemon (que tiene `root_exec`) y desde un script,
-// !   and **is verifiable without a network**.
-// ! * **Summable upload**: a POST opens the session and returns a
+//!   y **es comprobable sin red**.
+//! * **Subida resumible**: un POST abre la sesión y devuelve un
 //!   `Location:`; después cada trozo va en un PUT con `Content-Range`.
-// !   Google requires that the chunk size be a multiple of 256 KiB (minus the
+//!   Google exige que el tamaño de trozo sea múltiplo de 256 KiB (menos el
 //!   último) ⇒ `chunk_plan()` lo garantiza.
-// ! * **Download with hash in the same step**: the file is written while
-// !   calculates the SHA-256, without keeping the content in memory.
+//! * **Descarga con hash en el mismo paso**: se escribe el fichero mientras se
+//!   calcula el SHA-256, sin Keeping el contenido en memoria.
 //!
-// ! The credential is **never** in the repo: it is received by the caller from the
-// ! storehouse of secrets.
+//! La credencial **nunca** está en el repo: la recibe el llamante desde el
+//! almacén de secretos.
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-// /Drive API Endpoint.
+/// Endpoint de la API de Drive.
 pub const DRIVE_API: &str = "https://www.googleapis.com/drive/v3/files";
-// / Resumable upload endpoint.
+/// Endpoint de subida resumible.
 pub const DRIVE_UPLOAD_API: &str = "https://www.googleapis.com/upload/drive/v3/files";
-// / Minimum chunk size (Google requires multiples of 256 KiB).
+/// Tamaño mínimo de trozo (Google exige múltiplos de 256 KiB).
 pub const DRIVE_CHUNK_GRANULARITY: u64 = 256 * 1024;
 
-// / Drive credentials (the token comes from the secret store).
+/// Credenciales de Drive (el token llega del almacén de secretos).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DriveCredentials {
     /// Token OAuth de acceso (`yayy`).
@@ -48,7 +48,7 @@ impl DriveCredentials {
     }
 }
 
-// / Destination in Drive.
+/// Destino en Drive.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DriveTarget {
     /// Carpeta padre (`folder_id`). Si está vacía, va a "Mi Drive".
@@ -56,14 +56,14 @@ pub struct DriveTarget {
 }
 
 impl DriveTarget {
-    // /Concrete folder.
+    /// Carpeta concreta.
     pub fn folder(id: &str) -> DriveTarget {
         DriveTarget {
             folder_id: id.to_string(),
         }
     }
 
-    // / Root of "My Drive".
+    /// Raíz de "Mi Drive".
     pub fn root() -> DriveTarget {
         DriveTarget {
             folder_id: String::new(),
@@ -71,17 +71,17 @@ impl DriveTarget {
     }
 }
 
-// / Range of a chunk to upload.
+/// Rango de un trozo a subir.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DriveChunkRange {
-    // / First byte (inclusive).
+    /// Primer byte (inclusive).
     pub start: u64,
-    // / Last byte (inclusive).
+    /// Último byte (inclusive).
     pub end: u64,
 }
 
 impl DriveChunkRange {
-    // / Length of the chunk in bytes.
+    /// Longitud del trozo en bytes.
     pub fn len(&self) -> u64 {
         self.end - self.start + 1
     }
@@ -97,11 +97,11 @@ impl DriveChunkRange {
 pub struct DriveRequest {
     /// Método HTTP.
     pub method: String,
-    // / Full URL.
+    /// URL completa.
     pub url: String,
-    // / Headers (name, value).
+    /// Cabeceras (nombre, valor).
     pub headers: Vec<(String, String)>,
-    // / Textual body (optional).
+    /// Cuerpo textual (opcional).
     pub body: Option<String>,
 }
 
@@ -109,7 +109,7 @@ impl DriveRequest {
     /// El comando `curl` que ejecuta esta petición.
     ///
     /// `read_from` permite_pipear el cuerpo desde un fichero con `dd`
-    // / (streaming upload) without ever writing the entire file somewhere else.
+    /// (subida en streaming) sin escribir nunca el fichero entero en otro sitio.
     pub fn curl_command(&self, read_from: Option<&str>) -> String {
         let mut parts: Vec<String> = vec![
             "curl".to_string(),
@@ -140,13 +140,13 @@ impl DriveRequest {
     }
 }
 
-// / Divides a file into valid chunks for summarizable upload.
+/// Divide un fichero en trozos válidos para la subida resumible.
 ///
-// / - The chunk size **adjusts** to the multiple of 256 KiB required by Google
-// / (except the last one).
-// / - Does not leave gaps or overlaps: the pieces are contiguous and cover the file
-// /   whole.
-// / - An empty file ⇒ **no** chunk (no session is opened).
+/// - El tamaño de trozo se **ajusta** al múltiplo de 256 KiB que exige Google
+///   (salvo el último).
+/// - No deja huecos ni solapes: los trozos son contiguos y cubren el fichero
+///   entero.
+/// - Un fichero vacío ⇒ **ningún** trozo (no se abre sesión).
 pub fn chunk_plan(file_size: u64, chunk_size: u64) -> Vec<DriveChunkRange> {
     if file_size == 0 {
         return Vec::new();
@@ -156,7 +156,7 @@ pub fn chunk_plan(file_size: u64, chunk_size: u64) -> Vec<DriveChunkRange> {
     let gran =
         crate::effective_config::u64_de("drive.chunk_granularity", DRIVE_CHUNK_GRANULARITY).max(1);
     let mut size = chunk_size.max(gran);
-    // Adjust to multiple of granularity (Google requires it).
+    // Ajustar a múltiplo de la granularidad (Google lo exige).
     size = (size / gran) * gran;
     if size == 0 {
         size = gran;
@@ -171,12 +171,12 @@ pub fn chunk_plan(file_size: u64, chunk_size: u64) -> Vec<DriveChunkRange> {
     out
 }
 
-// / JSON metadata to create the file in Drive.
-// / File metadata for the summarizable upload session.
+/// Metadatos JSON para crear el fichero en Drive.
+/// Metadatos del fichero para la sesión de subida resumible.
 ///
 /// BUG REAL (medido el 2026-11-22 en el móvil): el JSON llevaba `"size"` ⇒
-// / Google Drive responded **HTTP 403 "The resource body includes fields
-// / which are not directly writable"** ⇒ **none** native upload worked
+/// Google Drive respondía **HTTP 403 "The resource body includes fields
+/// which are not directly writable"** ⇒ **ninguna** subida nativa funcionaba
 /// (ni la del motor de backup ni la tool `drive_backup` del daemon).
 /// El tamaño va **sólo** en la cabecera `X-Upload-Content-Length` (que ya se
 /// manda): en el cuerpo sólo van los campos escribibles (`name`, `mimeType`,
@@ -187,7 +187,7 @@ pub fn file_metadata(name: &str, size: u64, target: &DriveTarget) -> String {
         parents = format!(",\"parents\":[\"{}\"]", target.folder_id);
     }
     // `size` se acepta en la firma por compatibilidad con las llamadas
-    // exist, but **not** written to the body (Drive rejects it).
+    // existentes, pero **no** se escribe en el cuerpo (Drive lo rechaza).
     let _ = size;
     format!(
         "{{\"name\":\"{}\",\"mimeType\":\"application/octet-stream\"{}}}",
@@ -196,10 +196,10 @@ pub fn file_metadata(name: &str, size: u64, target: &DriveTarget) -> String {
     )
 }
 
-// / Request that opens a **summarizable upload session**.
+/// Petición que abre una **sesión de subida resumible**.
 ///
 /// Devuelve la URL a la que hacer POST; la respuesta trae el `Location` de
-// / the session, which is where the chunks go.
+/// la sesión, que es donde van los trozos.
 pub fn open_upload_session(
     creds: &DriveCredentials,
     name: &str,
@@ -222,7 +222,7 @@ pub fn open_upload_session(
     }
 }
 
-// / Request that uploads **a** chunk (PUT to the session URL).
+/// Petición que sube **un** trozo (PUT a la URL de la sesión).
 pub fn upload_chunk_request(
     creds: &DriveCredentials,
     session_uri: &str,
@@ -256,7 +256,7 @@ pub fn download_request(creds: &DriveCredentials, file_id: &str) -> DriveRequest
     }
 }
 
-// / **folder creation** request.
+/// Petición de **creación de carpeta**.
 pub fn create_folder_request(
     creds: &DriveCredentials,
     name: &str,
@@ -285,10 +285,10 @@ pub fn create_folder_request(
     }
 }
 
-// / Verifies the SHA-256 of a file against the MANIFEST.
+/// Verifica el SHA-256 de un fichero contra el MANIFEST.
 ///
-// / Returns the calculated hash and the error if it doesn't match: it is the check
-// / that the upload or download did not corrupt anything.
+/// Devuelve el hash calculado y el error si no cuadra: es la comprobación de
+/// que la subida o la descarga no corrompió nada.
 pub fn verify_file_sha256(path: &str, expected: &str) -> Result<String, String> {
     let data = std::fs::read(path).map_err(|e| format!("no se puede leer {path}: {e}"))?;
     let mut h = Sha256::new();
@@ -302,7 +302,7 @@ pub fn verify_file_sha256(path: &str, expected: &str) -> Result<String, String> 
     Ok(got)
 }
 
-// / SHA-256 of a data block (for streaming chunks).
+/// SHA-256 de un bloque de datos (para los trozos en streaming).
 pub fn sha256_chunk(data: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(data);
@@ -317,27 +317,27 @@ fn hex(bytes: &[u8]) -> String {
     s
 }
 
-// / Result of a streaming download.
+/// Resultado de una descarga en streaming.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DownloadResult {
-    // / Bytes written to disk.
+    /// Bytes escritos en disco.
     pub bytes: u64,
-    // / SHA-256 calculated **during** the download.
+    /// SHA-256 calculado **durante** la descarga.
     pub sha256: String,
 }
 
-// / Streaming download: writes to disk **and** calculates the SHA-256 in the
-// / same pass.
+/// Descarga en streaming: escribe a disco **y** calcula el SHA-256 en la
+/// misma pasada.
 ///
-// / The content is not saved in memory (it is stored in blocks of 1 MiB) ⇒ it works
-// / for files of any size with just the right amount of RAM on your phone.
+/// No se guarda el contenido en memoria (se va en bloques de 1 MiB) ⇒ sirve
+/// para ficheros de cualquier tamaño con la RAM justa del móvil.
 ///
-// / MEASURED (2026-11-23, quality audit): wrote DIRECTLY in the
+/// MEASURED (2026-11-23, auditoría de calidad): escribía DIRECTAMENTE en el
 /// destino (`File::create` trunca) ⇒ una descarga interrumpida dejaba un
-// / file halfway in the final path and destroyed whatever was there.  Now
+/// fichero a medias en la ruta final y destruía el que hubiera ahí.  Ahora
 /// escribe en `<dest>.part` y **publica** con un rename al terminar (el
 /// mismo patrón que usa `repo_updates` para los APK): el destino final
-// / always contains a complete file.
+/// contiene siempre un fichero completo.
 pub fn download_to_file<R: std::io::Read>(
     mut reader: R,
     dest: &std::path::Path,
@@ -370,8 +370,8 @@ pub fn download_to_file<R: std::io::Read>(
     f.sync_all()
         .map_err(|e| format!("no se pudo sincronizar {}: {e}", parcial.display()))?;
     drop(f);
-    // Atomic publishing: the final destination appears only with the file
-    // complete.
+    // Publicación atómica: el destino final aparece sólo con el fichero
+    // completo.
     std::fs::rename(&parcial, dest).map_err(|e| {
         format!(
             "no se pudo publicar {} -> {}: {e}",
@@ -385,8 +385,8 @@ pub fn download_to_file<R: std::io::Read>(
     })
 }
 
-// / Calculates the SHA-256 of a stream without writing anything (to verify
-// / the gear that comes down from Drive).
+/// Calcula el SHA-256 de un flujo sin escribir nada (para verificar sobre
+/// la marcha lo que baja de Drive).
 pub fn sha256_reader<R: std::io::Read>(mut reader: R) -> Result<(u64, String), String> {
     let mut h = Sha256::new();
     let mut buf = vec![0u8; 1024 * 1024];
@@ -404,15 +404,15 @@ pub fn sha256_reader<R: std::io::Read>(mut reader: R) -> Result<(u64, String), S
     Ok((total, hex(&h.finalize())))
 }
 
-// / Request that **queries the status** of an upload session.
+/// Petición que **consulta el estado** de una sesión de subida.
 ///
 /// Es la llamada oficial para reanudar: `PUT <session-uri>` con
 /// `Content-Range: bytes */<total>` ⇒ Drive responde con el rango que ya
 /// tiene guardado (`206` + `Range: bytes=0-<n>`).
 ///
 /// **Regla**: la URL de sesión (`Location:`) hay que **persistirla** (junto
-// / to the MANIFEST) as soon as it opens; Without it you cannot resume and you have to
-// / re-upload the entire file.
+/// al MANIFEST) en cuanto se abre; sin ella no se puede reanudar y hay que
+/// volver a subir el fichero entero.
 pub fn query_session_status(
     creds: &DriveCredentials,
     session_uri: &str,
@@ -431,7 +431,7 @@ pub fn query_session_status(
     }
 }
 
-// /Range already stored in Drive from the response to
+/// Rango ya almacenado en Drive a partir de la respuesta a
 /// `query_session_status()`.
 ///
 /// La cabecera `Range: bytes=0-<n>` ⇒ ya están `<n>+1` bytes ⇒ el siguiente

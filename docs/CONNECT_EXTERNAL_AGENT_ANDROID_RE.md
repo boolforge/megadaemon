@@ -1,4 +1,4 @@
-# Reverse Android External Agent → MegaDaemon MASTER Instance (Samsung)
+# Agente externo de Reverse Android → instancia MAESTRA de MegaDaemon (Samsung)
 
 > **Documento verificado contra la instancia en vivo el 2026-11-19** (26 tools,
 > daemon v13.3.0 desplegado). Sustituye a `docs/CONNECT_EXTERNAL_AGENT.md`, que
@@ -10,7 +10,7 @@
 
 ---
 
-# # 0. SUMMARY: what do you have to give it APART from the API key
+## 0. RESUMEN: qué tienes que darle APARTE de la API key
 
 La API key sola **no basta**. Sin lo que sigue, el agente externo podrá leer el
 catálogo de tools pero **no podrá escribir ni una sola línea** en la instancia
@@ -28,7 +28,7 @@ catálogo de tools pero **no podrá escribir ni una sola línea** en la instanci
 | 8 | **Límite de recursos** | El móvil va JUSTO de RAM (10,2 GB de 10,5 GB). Un bucle agresivo lo tumba. | Incluido en el prompt |
 | 9 | **Cliente MCP** (`tools/mdmcp.py`) | Listo para usar: `tools` / `call` / `raw`. Ya sabe las cabeceras. | `tools/mdmcp.py` del repo |
 
-# ## What **NOT** to give him (and why)
+### Lo que **NO** debes darle (y por qué)
 
 | No darle | Por qué |
 |---|---|
@@ -39,7 +39,7 @@ catálogo de tools pero **no podrá escribir ni una sola línea** en la instanci
 
 ---
 
-# #1. THE PROMPT (copy and paste as is)
+## 1. EL PROMPT (copiar y pegar tal cual)
 
 ```
 Tienes acceso a una instancia de MegaDaemon que YA está funcionando y que actúa
@@ -395,7 +395,7 @@ FASE 3 — APORTE AL ENJAMBRE (si te queda margen)
 
 ---
 
-# #2. What MEGADAEMON is (to explain to anyone who asks)
+## 2. Lo que MEGADAEMON es (para explicárselo a quien pregunte)
 
 | Capa | Qué es |
 |---|---|
@@ -410,7 +410,7 @@ FASE 3 — APORTE AL ENJAMBRE (si te queda margen)
 
 ---
 
-# #3. Verified Channels (Tested against the live instance)
+## 3. Canales verificados (probados contra la instancia en vivo)
 
 | Canal | Uso | Verificado |
 |---|---|---|
@@ -424,7 +424,7 @@ FASE 3 — APORTE AL ENJAMBRE (si te queda margen)
 
 ---
 
-# #4. What the external agent CANNOT do (real limits)
+## 4. Lo que el agente externo NO puede hacer (límites reales)
 
 | No puede | Por qué | Alternativa |
 |---|---|---|
@@ -437,7 +437,7 @@ FASE 3 — APORTE AL ENJAMBRE (si te queda margen)
 
 ---
 
-# #5. Maintenance note
+## 5. Nota de mantenimiento
 
 Este documento debe revisarse en cuanto el binario **v13.4+** esté desplegado
 en el móvil: entonces el catálogo de tools crecerá (inventario de APKs,

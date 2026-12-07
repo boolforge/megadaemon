@@ -8,7 +8,7 @@ visibility was NOT changed.
 
 ---
 
-# # 1. What was measured (and how)
+## 1. What was measured (and how)
 
 Everything below comes from the **GitHub REST API** with the token of the
 environment (`GITHUB_TOKEN`; it was never printed) and from the repository
@@ -25,7 +25,7 @@ at `4dd0038d`.
 
 The reproduction commands are in `TESTS.md`.
 
-# # 2. The measured minutes per job
+## 2. The measured minutes per job
 
 | Job | billable min/run (mean) | median | max | label |
 |---|---|---|---|---|
@@ -55,7 +55,7 @@ Other measured magnitudes:
 | Artifact storage | **9,850,355,145 B = 9.17 GiB** in 600 files (none expired) = **18.3x** the 500 MB |
 | The `canal` workflow | 1 job, 1.00 min/run, 22 runs in 9 days; its cron says every 20 min (72/day) but the scheduler delivered **2.4/day** |
 
-# # 3. The cost of a private repository, and the decision table
+## 3. The cost of a private repository, and the decision table
 
 With the repository private, the minutes of the free plan (2,000/month) are
 consumed instead of being free.
@@ -87,9 +87,9 @@ the **real** cost every night (the API, not a constant) and **fails** when
 the projection of 30 days is over the allowance or the storage is over
 500 MB.  It builds nothing: 1 job of 1 minute a day.
 
-# #4. What was built
+## 4. What was built
 
-# ## 4.1 The private-ready updater
+### 4.1 The private-ready updater
 
 The vault **already existed**: `credenciales::github_token()` plants and
 verifies the GitHub token in `<state_dir>/.gh_token` (0600), and the
@@ -109,7 +109,7 @@ The change in `self_update.rs` also covers `bundle.rs` and
 `descargar_bytes()` recognize a URL of the release channel and route it
 through the API when the vault has a token.
 
-# ## 4.2 The budget
+### 4.2 The budget
 
 | File | What |
 |---|---|
@@ -117,7 +117,7 @@ through the API when the vault has a token.
 | `.github/workflows/presupuesto.yml` | **new**: the nightly gate that measures the real cost and fails when the free plan would not survive |
 | `docs/CI.md` | the new sections 9 (the budget), 10 (a private repository) and 11 (the mirrors) |
 
-# ## 4.3 The mirrors
+### 4.3 The mirrors
 
 | File | What |
 |---|---|
@@ -125,13 +125,13 @@ through the API when the vault has a token.
 | `.github/workflows/mirror.yml` | **new**: the job that pushes (on every push to `main`, on a tag and on a release) and checks (every day at 05:23).  The token of each mirror is a secret, it goes to a 0600 file and it is read by an askpass script |
 | `tools/nativo-allowlist.txt` | the new shell file is declared there (the allowlist of the shell is **closed**: a `.sh` that is not declared fails the CI) |
 
-# ## 4.4 The owner
+### 4.4 The owner
 
 The exact list (the accounts, the repositories and the tokens cannot be
 created from here) is in **`docs/OPERATIVA.md`, section 11**: 10 steps, in
 the order that protects the phone (the visibility is the **last** one).
 
-# # 5. What works and what does not
+## 5. What works and what does not
 
 | Thing | State |
 |---|---|
@@ -146,7 +146,7 @@ the order that protects the phone (the visibility is the **last** one).
 | The real `credenciales.rs` | **NOT COMPILED HERE** (it needs `oauth2`, `google_auth`, `providers`, ...): the change is 20 lines of pure `std`; the CI compiles it |
 | The visibility of the repository | **NOT CHANGED** (and nothing was pushed) |
 
-# # 6. What is NOT done (and why)
+## 6. What is NOT done (and why)
 
 * **The mirrors were not created**: an account cannot be created from here.
   `tools/mirror.sh` skips a mirror without a URL.

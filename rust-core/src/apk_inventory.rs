@@ -1,10 +1,10 @@
-// ! MegaDaemon v13.4 — APK drift detection, analysis and inventory.
+//! MegaDaemon v13.4 — Inventario, análisis y detección de deriva de APKs.
 //!
-// ! Everything in Rust, without Python and **without rewriting ZIP support**: APKs are
+//! Todo en Rust, sin Python y **sin reescribir el soporte ZIP**: los APK se
 //! leen con el crate `zip` (ya en `Cargo.toml`, features `deflate`) que se
 //! alimenta de un lector `Read + Seek` propio que trae los bytes del
 //! dispositivo con `crate::android::root_exec` + base64.  Así se reutiliza el
-// ! Trite ZIP (who already knows about ZIP64, deflate, data descriptors...) instead of
+//! ZIP trillado (que ya sabe de ZIP64, deflate, data descriptors…) en vez de
 //! duplicarlo.
 //!
 //! El dispositivo se consulta siempre con `crate::android::root_exec`, que ya
@@ -12,7 +12,7 @@
 //!
 //! API pública:
 //!
-// ! | Function | What does it do |
+//! | Función | Qué hace |
 //! |---|---|
 //! | `inventory(limit)` | Apps instaladas: ruta, tamaño, SHA-256, permisos, componentes y huella |
 //! | `analyze_apk(path)` | Análisis de UNA APK: entradas, DEX, `.so` nativas, assets y manifiesto |
@@ -27,15 +27,15 @@ use std::io::{Read, Seek, SeekFrom};
 use std::time::Instant;
 
 // ========================================================================= //
-// KNOBS: the configuration decides (the values ​​the code REALLY used)
+// KNOBS: the configuration decides (the values the code REALLY used)
 // ========================================================================= //
 
 /// Bytes asked to the device on every chunk (`forense.chunk_bytes`).
 ///
-// / MEASURED (2026-12-04): the chunk was a constant (288 KiB → 393216
+/// MEASURED (2026-12-04): the chunk was a constant (288 KiB → 393216
 /// base64 characters, below the 512 KiB ceiling of `android::root_exec`,
-// / so a chunk is NEVER truncated), so the operator could not tune it.
-// / Now the knob decides and the factory default is the measured one.
+/// so a chunk is NEVER truncated), so the operator could not tune it.
+/// Now the knob decides and the factory default is the measured one.
 fn chunk_bytes() -> usize {
     crate::effective_config::u64_de("forense.chunk_bytes", 288 * 1024) as usize
 }
@@ -88,8 +88,8 @@ fn max_packages() -> usize {
 
 /// Threads that hash the APKs in parallel (`forense.hash_workers`).
 ///
-// / The SHA-256 is the expensive part (many reads of the device), so the
-// / hashing is the part that is worth parallelizing.
+/// The SHA-256 is the expensive part (many reads of the device), so the
+/// hashing is the part that is worth parallelizing.
 fn hash_workers() -> usize {
     crate::effective_config::u64_de("forense.hash_workers", 4) as usize
 }
@@ -100,10 +100,10 @@ fn drift_package_limit() -> usize {
 }
 
 // ========================================================================= //
-// Low-level utilities: hash and base64
+// Utilidades de bajo nivel: hash y base64
 // ========================================================================= //
 
-// / Converts bytes to lowercase hexadecimal.
+/// Convierte bytes en hexadecimal minúsculas.
 fn hex(bytes: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
     let mut out = String::with_capacity(bytes.len() * 2);
@@ -114,14 +114,14 @@ fn hex(bytes: &[u8]) -> String {
     out
 }
 
-// / SHA-256 in hexadecimal. It is the only way to calculate hashes in this module.
+/// SHA-256 en hexadecimal. Es la única forma de calcular hashes en este módulo.
 pub fn sha256_hex(data: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(data);
     hex(&hasher.finalize())
 }
 
-// / Decodes standard base64 (ignores spaces and line breaks).
+/// Decodifica base64 estándar (ignora espacios y saltos de línea).
 pub fn decode_b64(s: &str) -> Option<Vec<u8>> {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut rev = [255u8; 256];
@@ -150,13 +150,13 @@ pub fn decode_b64(s: &str) -> Option<Vec<u8>> {
 }
 
 // ========================================================================= //
-// Access to device files
+// Acceso a los ficheros del dispositivo
 // ========================================================================= //
 
-// / Reader of a device file.
+/// Lector de un fichero del dispositivo.
 ///
-// / If the binary runs ON the device and the file can be opened
-// / directly, local I/O is used (fast).  If not, it is ordered in blocks with
+/// Si el binario corre EN el dispositivo y el fichero se puede abrir
+/// directamente, se usa la E/S local (rápido).  Si no, se pide por bloques con
 /// `root_exec` + base64.  En ambos casos implementa `Read + Seek`, que es
 /// justo lo que necesita `zip::ZipArchive` para no reimplementar el ZIP.
 struct DeviceFile {
@@ -168,7 +168,7 @@ struct DeviceFile {
 }
 
 impl DeviceFile {
-    // / Open a file on the device (local if possible, remote if not).
+    /// Abre un fichero del dispositivo (local si se puede, remoto si no).
     fn open(path: &str) -> Option<DeviceFile> {
         if path.is_empty() {
             return None;
@@ -205,12 +205,12 @@ impl DeviceFile {
         })
     }
 
-    // / File size in bytes.
+    /// Tamaño del fichero en bytes.
     fn size(&self) -> u64 {
         self.size
     }
 
-    // / Requests a block of bytes from the device (base64) and decodes it.
+    /// Pide un bloque de bytes al dispositivo (base64) y lo decodifica.
     fn fetch(&mut self, offset: u64, len: usize) -> Option<Vec<u8>> {
         if len == 0 {
             return None;
@@ -242,7 +242,7 @@ impl DeviceFile {
         }
     }
 
-    // / Ensures that the cache covers the current position.
+    /// Asegura que la caché cubre la posición actual.
     fn ensure_cache(&mut self) -> Option<()> {
         if let Some((start, data)) = self.cache.as_ref() {
             if *start <= self.pos && (self.pos - start) < data.len() as u64 {
@@ -312,15 +312,15 @@ impl Seek for DeviceFile {
     }
 }
 
-// / Size of a device file in bytes (0 if it cannot be read).
+/// Tamaño de un fichero del dispositivo en bytes (0 si no se puede leer).
 pub fn file_size(path: &str) -> u64 {
     DeviceFile::open(path).map(|f| f.size()).unwrap_or(0)
 }
 
-// / SHA-256 from a device file, read in chunks.
+/// SHA-256 de un fichero del dispositivo, leído a trozos.
 ///
 /// El hash se calcula **en Rust** con `sha2`; los bytes viajan en base64 por
-// /blocks from the device.
+/// bloques desde el dispositivo.
 pub fn sha256_file(path: &str) -> Option<String> {
     let mut file = DeviceFile::open(path)?;
     if file.size() == 0 {
@@ -342,7 +342,7 @@ pub fn sha256_file(path: &str) -> Option<String> {
 // ZIP: se reutiliza el crate `zip`, no se reimplementa
 // ========================================================================= //
 
-// / Data from an APK ZIP entry.
+/// Datos de una entrada del ZIP del APK.
 #[derive(Clone, Debug)]
 pub struct ZipEntry {
     pub name: String,
@@ -358,7 +358,7 @@ fn open_apk(path: &str) -> Option<(Vec<ZipEntry>, Option<Vec<u8>>)> {
     let mut archive = zip::ZipArchive::new(file).ok()?;
     let mut entries = Vec::with_capacity(archive.len());
     for i in 0..archive.len() {
-        // One corrupt entry cannot bring down the entire analysis.
+        // Una entrada corrupta no puede tumbar el análisis entero.
         let Ok(entry) = archive.by_index(i) else {
             continue;
         };
@@ -384,13 +384,13 @@ fn open_apk(path: &str) -> Option<(Vec<ZipEntry>, Option<Vec<u8>>)> {
     Some((entries, manifest))
 }
 
-// / APK entries without downloading the body of the files.
+/// Entradas del APK sin descargar el cuerpo de los ficheros.
 pub fn apk_entries(apk_path: &str) -> Vec<ZipEntry> {
     open_apk(apk_path).map(|(e, _)| e).unwrap_or_default()
 }
 
 // ========================================================================= //
-// AXML: Android binary XML parser
+// AXML: parser propio del XML binario de Android
 // ========================================================================= //
 
 const AXML_MAGIC: u32 = 0x0008_0003;
@@ -405,7 +405,7 @@ const TYPE_INT_DEC: u8 = 0x10;
 const TYPE_INT_HEX: u8 = 0x11;
 const TYPE_INT_BOOLEAN: u8 = 0x12;
 
-// / Value of a manifest attribute.
+/// Valor de un atributo del manifiesto.
 #[derive(Clone, Debug)]
 enum AttrVal {
     Str(String),
@@ -444,7 +444,7 @@ impl AttrVal {
     }
 }
 
-// / An attribute of the manifest (with its namespace).
+/// Un atributo del manifiesto (con su espacio de nombres).
 #[derive(Clone, Debug)]
 struct AxmlAttr {
     ns: String,
@@ -452,14 +452,14 @@ struct AxmlAttr {
     value: AttrVal,
 }
 
-// / Component intent filter.
+/// Filtro de intención de un componente.
 #[derive(Clone, Debug, Default)]
 struct Filter {
     actions: Vec<String>,
     categories: Vec<String>,
 }
 
-// / Component declared in the manifest.
+/// Componente declarado en el manifiesto.
 #[derive(Clone, Debug, Default)]
 struct Component {
     name: String,
@@ -468,7 +468,7 @@ struct Component {
     /// Permiso que hay que tener para poder invocarlo (`android:permission`).
     ///
     /// Si el componente está `exported` y esto es `None`, cualquiera de otra
-    // /app can call it: that's the most typical security finding.
+    /// app puede llamarlo: ése es el hallazgo de seguridad más típico.
     permission: Option<String>,
     /// Permiso de **lectura** de un `ContentProvider`.
     read_permission: Option<String>,
@@ -497,7 +497,7 @@ struct ApplicationInfo {
     has_code: Option<bool>,
 }
 
-// / Everything that is extracted from the manifesto.
+/// Todo lo que se extrae del manifiesto.
 #[derive(Clone, Debug, Default)]
 struct ManifestData {
     package: Option<String>,
@@ -532,7 +532,7 @@ fn rd_u32(buf: &[u8], off: usize) -> u32 {
     u32::from_le_bytes([buf[off], buf[off + 1], buf[off + 2], buf[off + 3]])
 }
 
-// / Extracts the *string pool* from an AXML (UTF-16 or UTF-8 depending on bit 8).
+/// Extrae el *string pool* de un AXML (UTF-16 o UTF-8 según el bit 8).
 fn parse_string_pool(buf: &[u8], start: usize) -> Vec<String> {
     if start + 28 > buf.len() {
         return Vec::new();
@@ -552,13 +552,13 @@ fn parse_string_pool(buf: &[u8], start: usize) -> Vec<String> {
     out
 }
 
-// / Reads a string from the pool (preceded by its length).
+/// Lee una cadena del pool (precedida de su longitud).
 fn parse_pool_string(buf: &[u8], p: usize, utf8: bool) -> String {
     if p >= buf.len() {
         return String::new();
     }
     if utf8 {
-        // Length in 1 byte, or 2 if the high bit is active.
+        // Longitud en 1 byte, o en 2 si el bit alto está activo.
         let first = buf[p];
         let (len, start) = if first & 0x80 != 0 {
             if p + 1 >= buf.len() {
@@ -574,7 +574,7 @@ fn parse_pool_string(buf: &[u8], p: usize, utf8: bool) -> String {
         let end = (start + len).min(buf.len());
         String::from_utf8_lossy(&buf[start..end]).into_owned()
     } else {
-        // Length in UTF-16: u16, or u32 if bit 15 is active.
+        // Longitud en UTF-16: u16, o u32 si el bit 15 está activo.
         let first = rd_u16(buf, p);
         let (units, start) = if first & 0x8000 != 0 {
             let second = rd_u16(buf, p + 2);
@@ -619,7 +619,7 @@ fn attr_value(pool: &[String], v_type: u8, data: u32, raw: u32) -> AttrVal {
     }
 }
 
-// / Parse a start element with its attributes.
+/// Parsea un elemento inicial (start element) con sus atributos.
 fn parse_start_element(buf: &[u8], pos: usize, pool: &[String]) -> (String, Vec<AxmlAttr>) {
     let header_size = rd_u16(buf, pos + 2) as usize;
     let ext = pos + header_size; // inicio de ResXMLTree_attrExt
@@ -651,7 +651,7 @@ fn parse_start_element(buf: &[u8], pos: usize, pool: &[String]) -> (String, Vec<
     )
 }
 
-// / Searches for an attribute by name (preferring the Android namespace).
+/// Busca un atributo por nombre (prefirando el espacio de nombres de Android).
 fn find_attr(attrs: &[AxmlAttr], name: &str) -> Option<AttrVal> {
     attrs
         .iter()
@@ -709,7 +709,7 @@ fn parse_axml(buf: &[u8]) -> ManifestData {
                         }
                     }
                     "permission" | "permission-tree" | "permission-group" => {
-                        // Permission **declared** by the app (not the one requested).
+                        // Permiso **declarado** por la app (no el que pide).
                         if let Some(p) = find_attr(&attrs, "name").and_then(|v| v.as_string()) {
                             if !p.is_empty() {
                                 let level = find_attr(&attrs, "protectionLevel")
@@ -824,7 +824,7 @@ fn parse_axml(buf: &[u8]) -> ManifestData {
     m
 }
 
-// / Converts a component to JSON.
+/// Convierte un componente a JSON.
 fn component_json(c: &Component) -> Value {
     json!({
         "name": c.name,
@@ -841,7 +841,7 @@ fn component_json(c: &Component) -> Value {
     })
 }
 
-// / Parses a binary AndroidManifest.xml (AXML) and returns its contents.
+/// Parsea un AndroidManifest.xml binario (AXML) y devuelve su contenido.
 ///
 /// Formato: `{ package, version_code, version_name, min_sdk, target_sdk,
 /// permissions, activities, services, receivers, providers, strings_found }`.
@@ -891,10 +891,10 @@ pub fn manifest_axml(buf: &[u8]) -> Value {
 }
 
 // ========================================================================= //
-// Manifest footprint (to detect changes between versions)
+// Huella del manifiesto (para detectar cambios entre versiones)
 // ========================================================================= //
 
-// / Canonical form of a component (stable against rearrangements).
+/// Forma canónica de un componente (estable frente a reordenamientos).
 fn component_canonical(c: &Value) -> String {
     let name = c["name"].as_str().unwrap_or("");
     let exported = match c["exported"] {
@@ -924,7 +924,7 @@ fn component_canonical(c: &Value) -> String {
     format!("{}|{}|{}", name, exported, filters.join(";"))
 }
 
-// / Canonical serialization of the manifest: what is hashed for comparison.
+/// Serialización canónica del manifiesto: lo que se hashea para compararlo.
 pub fn manifest_canonical(manifest: &Value) -> String {
     let mut out = String::new();
     out.push_str(&format!(
@@ -966,16 +966,16 @@ pub fn manifest_canonical(manifest: &Value) -> String {
     out
 }
 
-// /SHA-256 from the canonical form of the manifest.
+/// SHA-256 de la forma canónica del manifiesto.
 ///
-// / It is the **footprint** of the app: if two installed versions have the same
-// /footprint, the manifest has not changed (although the binary has).
+/// Es la **huella** de la app: si dos versionesInstalled tienen la misma
+/// huella, el manifiesto no ha cambiado (aunque el binario sí).
 pub fn manifest_fingerprint(manifest: &Value) -> String {
     sha256_hex(manifest_canonical(manifest).as_bytes())
 }
 
 // ========================================================================= //
-// Inventory of installed apps
+// Inventario de apps instaladas
 // ========================================================================= //
 
 /// Extrae las rutas de APK de la salida de `pm list packages -f`.
@@ -1015,11 +1015,11 @@ fn package_from_path(path: &str) -> Option<String> {
     }
 }
 
-// /Match package names with APK paths.
+/// Empareja nombres de paquete con rutas de APK.
 ///
 /// `pm list packages` y `pm list packages -f` devuelven el mismo orden, así
-// / that are matched by index; when the route allows the name to be deduced
-// / (modern Android layout) that deduction is used, which is more reliable.
+/// que se emparejan por índice; cuando la ruta permite deducir el nombre
+/// (layout moderno de Android) se usa esa deducción, que es más fiable.
 fn pair_packages(names: &[String], paths: &[String]) -> Vec<(String, String)> {
     let mut out = Vec::with_capacity(paths.len());
     for (i, path) in paths.iter().enumerate() {
@@ -1033,7 +1033,7 @@ fn pair_packages(names: &[String], paths: &[String]) -> Vec<(String, String)> {
     out
 }
 
-// / Lists installed packages and their APK path.
+/// Lista los paquetes instalados y la ruta de su APK.
 fn list_packages() -> Vec<(String, String)> {
     let with_paths = crate::android::root_exec(
         "pm list packages -f 2>/dev/null",
@@ -1085,7 +1085,7 @@ fn dumpsys_version(pkg: &str) -> (Option<String>, Option<i64>) {
     (name, code)
 }
 
-// / Internal analysis of an APK (without the hash, which is calculated separately).
+/// Análisis interno de un APK (sin el hash, que se calcula aparte).
 struct ApkAnalysis {
     entries: Vec<ZipEntry>,
     dex_files: Vec<String>,
@@ -1145,7 +1145,7 @@ fn analyze_apk_internal(path: &str) -> Option<ApkAnalysis> {
     })
 }
 
-// / File for an installed package.
+/// Ficha de un paquete instalado.
 fn package_record(pkg: &str, path: &str) -> Value {
     let mut rec = json!({
         "package": pkg,
@@ -1172,14 +1172,14 @@ fn package_record(pkg: &str, path: &str) -> Value {
         rec["version_code"] = json!(v);
     }
 
-    // APK size and hash.
+    // Tamaño y hash del APK.
     rec["size"] = json!(file_size(path));
     rec["sha256"] = match sha256_file(path) {
         Some(h) => json!(h),
         None => Value::Null,
     };
 
-    // Manifest: permissions, components and footprint.
+    // Manifiesto: permisos, componentes y huella.
     if let Some(a) = analyze_apk_internal(path) {
         rec["dex_count"] = json!(a.dex_files.len());
         rec["native_libs"] = json!(a.native_libs);
@@ -1207,7 +1207,7 @@ fn package_record(pkg: &str, path: &str) -> Value {
     rec
 }
 
-// / Calculates the tokens of several packages in parallel (the hash is the expensive part).
+/// Calcula las fichas de varios paquetes en paralelo (el hash es lo caro).
 fn package_records(items: &[(String, String)]) -> Vec<Value> {
     if items.is_empty() {
         return Vec::new();
@@ -1239,7 +1239,7 @@ fn package_records(items: &[(String, String)]) -> Vec<Value> {
     out
 }
 
-// / Installed apps and their APKs.
+/// Apps instaladas y sus APK.
 ///
 /// `limit` es el número máximo de paquetes a procesar (0 = todos).
 pub fn inventory(limit: usize) -> Value {
@@ -1266,16 +1266,16 @@ pub fn inventory(limit: usize) -> Value {
     })
 }
 
-// / Analyze AN APK: entries, DEX, native libraries, assets and manifest.
+/// Analiza UNA APK: entradas, DEX, librerías nativas, assets y manifiesto.
 ///
-// / Since v13.5 it is a **scanner**: in addition to the list, it returns the fingerprint
-// / of obfuscation, the packagers and patch frameworks detected, the
-// / permissions grouped by risk, endpoints (URL/domain/IP), report
+/// Desde v13.5 es un **escáner**: además del listado, devuelve el fingerprint
+/// de ofuscación, los empaquetadores y frameworks de parche detectados, los
+/// permisos agrupados por riesgo, los endpoints (URL/dominio/IP), el informe
 /// de las `.so` nativas, la firma (v1/v2/v3 + firmante + SHA-256 del
-// /certificate) and components exported without permission.
+/// certificado) y los componentes exportados sin permiso.
 ///
 /// La **firma de la función no cambia** (`analyze_apk(path) -> Value`): todo
-// / the new are **additional** keys of the same object.
+/// lo nuevo son claves **adicionales** del mismo objeto.
 pub fn analyze_apk(path: &str) -> Value {
     if path.is_empty() || !path.starts_with('/') {
         return json!({
@@ -1293,7 +1293,7 @@ pub fn analyze_apk(path: &str) -> Value {
             "hint": "the APK ZIP could not be opened (path or permissions?)",
         });
     };
-    // Deep sweep (DEX, assets, natives, signature, endpoints).
+    // Barrido profundo (DEX, assets, nativas, firma, endpoints).
     let deep = deep_scan(path, &analysis.entries, &analysis.manifest);
     let entries_json: Vec<Value> = analysis
         .entries
@@ -1335,7 +1335,7 @@ pub fn analyze_apk(path: &str) -> Value {
         "fingerprint": fingerprint,
         "sha256": sha256_file(path),
     });
-    // Deep sweep keys are **added** (never replaced).
+    // Las claves del barrido profundo se **añaden** (nunca sustituyen).
     if let (Some(dst), Some(src)) = (out.as_object_mut(), deep.as_object()) {
         for (k, v) in src {
             dst.insert(k.clone(), v.clone());
@@ -1345,10 +1345,10 @@ pub fn analyze_apk(path: &str) -> Value {
 }
 
 // ========================================================================= //
-// Drift: what has changed since the previous inventory
+// Deriva: qué ha cambiado desde el inventario previo
 // ========================================================================= //
 
-// / Compares a field between the previous and current manifest.
+/// Compara un campo entre el manifiesto previo y el actual.
 fn changed_field(prev: &Value, cur: &Value, field: &str) -> Option<(Value, Value)> {
     let a = prev.get(field).cloned().unwrap_or(Value::Null);
     let b = cur.get(field).cloned().unwrap_or(Value::Null);
@@ -1359,7 +1359,7 @@ fn changed_field(prev: &Value, cur: &Value, field: &str) -> Option<(Value, Value
     }
 }
 
-// / Compares the current inventory with the previous one (**pure** function, testable).
+/// Compara el inventario actual con el previo (función ** pura**, testeable).
 ///
 /// `known` = `{ "<paquete>": {"sha256":..,"fingerprint":..,"version_code":..} }`.
 /// `current` = salida de `inventory` (`{ packages: [...] }`).
@@ -1416,7 +1416,7 @@ pub fn drift_compare(known: &Value, current: &Value) -> Value {
     })
 }
 
-// / Compare current inventory against previous manifest.
+/// Compara el inventario actual contra el manifiesto previo.
 ///
 /// `known` = `{ "<paquete>": {"sha256":..,"fingerprint":..,"version_code":..} }`.
 pub fn drift(known: &Value) -> Value {
@@ -1429,7 +1429,7 @@ pub fn drift(known: &Value) -> Value {
 }
 
 // ========================================================================= //
-// Dump of all APKs
+// Volcado de todas las APK
 // ========================================================================= //
 
 /// Copia un fichero (local si se puede, `cp` de root si no).
@@ -1445,9 +1445,9 @@ fn copy_file(src: &str, dest: &str) -> bool {
     crate::android::root_exec(&cmd, 300_000, 1024).code == Some(0)
 }
 
-// / Dumps all installed APKs to a directory.
+/// Vuelca todas las APK instaladas a un directorio.
 ///
-// / Returns routes and hashes; It **never** returns the binaries.
+/// Devuelve rutas y hashes; **nunca** devuelve los binarios.
 pub fn dump_all(out_dir: &str) -> Value {
     if out_dir.is_empty() || !out_dir.starts_with('/') || out_dir.contains("..") {
         return json!({
@@ -1506,19 +1506,19 @@ pub fn dump_all(out_dir: &str) -> Value {
 }
 
 // ========================================================================= //
-// APK SCANNER: obfuscation, packagers, permissions, endpoints, native
+// ESCÁNER DE APK: ofuscación, empaquetadores, permisos, endpoints, nativas
 // ========================================================================= //
 //
 // Este bloque convierte `analyze_apk` de un "listado de entradas" en un
-// real scanner.  Everything is calculated **in Rust** with what is already there
+// escáner de verdad.  Todo se calcula **en Rust** con lo que ya hay en el
 // crate: `zip` (lectura del APK), `flate2` (descompresión), `sha2` (hashes) y
 // `serde_json` (salida).  El análisis del DEX y el framework de parcheo se
 // **consumen** desde las APIs públicas de `crate::dex_decompile` y
 // `crate::app_intel` (no se reimplementan aquí).
 //
-// What is measured:
+// Lo que se mide:
 //
-// | Block | What does it measure |
+// | Bloque | Qué mide |
 // |---|---|
 // | `obfuscation` | nombres cortos, strings cifrados, `SourceFile`/`LineNumberTable`, packs |
 // | `packers` | DexGuard, R8, Allatori, ZKM, Stringer, Bangcle, Jiagu, Legu, 360, Ijiami |
@@ -1534,13 +1534,13 @@ fn max_dex_bytes() -> usize {
     crate::effective_config::u64_de("forense.max_dex_bytes", 24 * 1024 * 1024) as usize
 }
 
-// /DEX files analyzed per APK (the rest is counted but not read)
+/// DEX files analyzed per APK (the rest is counted but not read)
 /// (`forense.max_dex_analyzed`).
 fn max_dex_analyzed() -> usize {
     crate::effective_config::u64_de("forense.max_dex_analyzed", 3) as usize
 }
 
-// / Maximum bytes read from an asset (to look for URLs and packs)
+/// Maximum bytes read from an asset (to look for URLs and packs)
 /// (`forense.max_asset_bytes`).
 fn max_asset_bytes() -> usize {
     crate::effective_config::u64_de("forense.max_asset_bytes", 256 * 1024) as usize
@@ -1557,7 +1557,7 @@ fn max_so_analyzed() -> usize {
     crate::effective_config::u64_de("forense.max_so_analyzed", 8) as usize
 }
 
-// / Assets read per APK (to look for endpoints and packs)
+/// Assets read per APK (to look for endpoints and packs)
 /// (`forense.max_assets_read`).
 fn max_assets_read() -> usize {
     crate::effective_config::u64_de("forense.max_assets_read", 24) as usize
@@ -1571,14 +1571,14 @@ fn max_endpoints() -> usize {
 /// Apps that `scan_installed` analyzes when `limit` is 0
 /// (`forense.max_scan_apps`).
 ///
-// / Safety ceiling: the phone is loaded (load 17.6) and every APK reads
+/// Safety ceiling: the phone is loaded (load 17.6) and every APK reads
 /// its manifest from the device.  An explicit `limit` wins over this
 /// ceiling.
 fn max_scan_apps() -> usize {
     crate::effective_config::u64_de("forense.max_scan_apps", 60) as usize
 }
 
-// / Bytes of the end of the APK that are read to find the signing block
+/// Bytes of the end of the APK that are read to find the signing block
 /// (`forense.sig_tail_bytes`).
 fn sig_tail_bytes() -> usize {
     crate::effective_config::u64_de("forense.sig_tail_bytes", 128 * 1024) as usize
@@ -1590,7 +1590,7 @@ fn manifest_max_bytes() -> usize {
     crate::effective_config::u64_de("forense.manifest_max_bytes", 4 * 1024 * 1024) as usize
 }
 
-// / Maximum characters of asset text that are concatenated
+/// Maximum characters of asset text that are concatenated
 /// (`forense.asset_text_max_bytes`).
 fn asset_text_max_bytes() -> usize {
     crate::effective_config::u64_de("forense.asset_text_max_bytes", 512 * 1024) as usize
@@ -1717,7 +1717,7 @@ fn obf_baja_min() -> i64 {
     crate::effective_config::u64_de("forense.obf_baja_min", 10) as i64
 }
 
-// / **Dangerous** permissions: grant access to personal data.
+/// Permisos **peligrosos**: conceden acceso a datos personales.
 const DANGEROUS_PERMISSIONS: &[&str] = &[
     "ACCESS_BACKGROUND_LOCATION",
     "ACCESS_COARSE_LOCATION",
@@ -1760,7 +1760,7 @@ const DANGEROUS_PERMISSIONS: &[&str] = &[
     "WRITE_EXTERNAL_STORAGE",
 ];
 
-// / **High** risk permissions: give power over the system.
+/// Permisos de riesgo **alto**: dan poder sobre el sistema.
 const HIGH_PERMISSIONS: &[&str] = &[
     "ACCESSIBILITY",
     "BIND_ACCESSIBILITY_SERVICE",
@@ -1783,7 +1783,7 @@ const HIGH_PERMISSIONS: &[&str] = &[
     "WRITE_SETTINGS",
 ];
 
-// / **medium** risk permissions: network, boot or foreground.
+/// Permisos de riesgo **medio**: red, arranque o primer plano.
 const MEDIUM_PERMISSIONS: &[&str] = &[
     "ACCESS_NETWORK_STATE",
     "ACCESS_WIFI_STATE",
@@ -1807,8 +1807,8 @@ const MEDIUM_PERMISSIONS: &[&str] = &[
 /// Empaquetadores y protectores: `(id, nombre, marcador)`.
 ///
 /// Heurística por **marcador literal** (nombre de clase, de `.so` o de
-// /asset).  A marker does not prove the packer: it proves that the packer or his
-// /loader is inside the APK.
+/// asset).  Un marcador no prueba el packer: prueba que el packer o su
+/// cargador está dentro del APK.
 const PACKER_MARKERS: &[(&str, &str, &str)] = &[
     ("dexguard", "DexGuard (GuardSquare)", "dexguard"),
     ("dexguard", "DexGuard (GuardSquare)", "com.guardsquare"),
@@ -1864,7 +1864,7 @@ const PATCH_FRAMEWORK_MARKERS: &[(&str, &str, &str)] = &[
     ),
 ];
 
-// / TLDs accepted when recognizing a loose domain (heuristic).
+/// TLD aceptados al reconocer un dominio suelto (heurística).
 const KNOWN_TLDS: &[&str] = &[
     "com", "net", "org", "io", "co", "es", "app", "dev", "me", "eu", "uk", "de", "fr", "it", "cn",
     "ru", "info", "biz", "xyz", "top", "online", "site", "tech", "cloud", "ai", "gov", "edu",
@@ -1877,10 +1877,10 @@ const KNOWN_TLDS: &[&str] = &[
 ];
 
 // ========================================================================= //
-// Risk permits
+// Permisos por riesgo
 // ========================================================================= //
 
-// / Risk class of an Android permission.
+/// Clase de riesgo de un permiso Android.
 ///
 /// * `peligroso` — permiso de runtime que da acceso a datos personales.
 /// * `alto` — da poder sobre el sistema (overlays, instalación, accesibilidad).
@@ -1899,7 +1899,7 @@ pub fn permission_risk_class(perm: &str) -> &'static str {
     }
 }
 
-// / Groups the permissions of a manifest by risk class.
+/// Agrupa los permisos de un manifiesto por clase de riesgo.
 pub fn permission_risk_groups(manifest: &Value) -> Value {
     let perms: Vec<String> = manifest["permissions"]
         .as_array()
@@ -1940,13 +1940,13 @@ pub fn permission_risk_groups(manifest: &Value) -> Value {
 }
 
 // ========================================================================= //
-// Reading specific APK entries
+// Lectura de entradas concretas del APK
 // ========================================================================= //
 
-// / Read **one** APK entry without listing the entire file.
+/// Lee **una** entrada del APK sin listar el archivo entero.
 ///
 /// Se usa el crate `zip` sobre el `DeviceFile` (local o remoto), así que no
-// / nothing from the ZIP format is reimplemented.
+/// se reimplementa nada del formato ZIP.
 fn read_apk_entry(path: &str, name: &str, max_bytes: usize) -> Option<Vec<u8>> {
     let file = DeviceFile::open(path)?;
     let mut archive = zip::ZipArchive::new(file).ok()?;
@@ -1957,7 +1957,7 @@ fn read_apk_entry(path: &str, name: &str, max_bytes: usize) -> Option<Vec<u8>> {
     Some(buf)
 }
 
-// / Reads a range of bytes from a device file.
+/// Lee un rango de bytes de un fichero del dispositivo.
 fn read_file_range(path: &str, offset: u64, len: usize) -> Option<Vec<u8>> {
     let mut f = DeviceFile::open(path)?;
     if offset >= f.size() || len == 0 {
@@ -1971,7 +1971,7 @@ fn read_file_range(path: &str, offset: u64, len: usize) -> Option<Vec<u8>> {
     Some(buf)
 }
 
-// / Names of the DEXs of an APK (in the usual order).
+/// Nombres de los DEX de un APK (en el orden habitual).
 fn dex_entry_names() -> Vec<String> {
     let mut v = vec!["classes.dex".to_string()];
     for i in 2..=max_dex_analyzed() + 2 {
@@ -1981,7 +1981,7 @@ fn dex_entry_names() -> Vec<String> {
 }
 
 // ========================================================================= //
-// Endpoints: URLs, domains and IPs (heuristics, without regex)
+// Endpoints: URLs, dominios e IPs (heurística, sin regex)
 // ========================================================================= //
 
 /// Host de una URL (`https://user@host:443/x` → `host`).
@@ -2000,7 +2000,7 @@ fn url_host(url: &str) -> Option<String> {
     }
 }
 
-// / Loose domains that appear in the text (TLD heuristics).
+/// Dominios sueltos que aparecen en el texto (heurística por TLD).
 fn scan_domains(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let bytes = text.as_bytes();
@@ -2026,7 +2026,7 @@ fn scan_domains(text: &str) -> Vec<String> {
     out
 }
 
-// / Validates and normalizes a token as a domain name.
+/// Valida y normaliza un token como nombre de dominio.
 fn normalize_domain(token: &str) -> Option<String> {
     if token.len() < 5 || token.len() > 253 {
         return None;
@@ -2046,7 +2046,7 @@ fn normalize_domain(token: &str) -> Option<String> {
             return None;
         }
     }
-    // The last tag has to look like a TLD: letters, 2..=24 characters.
+    // La última etiqueta tiene que parecer un TLD: letras, 2..=24 caracteres.
     let tld = labels[labels.len() - 1];
     if tld.len() < 2 || tld.len() > 24 || !tld.chars().all(|c| c.is_ascii_alphabetic()) {
         return None;
@@ -2057,7 +2057,7 @@ fn normalize_domain(token: &str) -> Option<String> {
     Some(token.to_ascii_lowercase())
 }
 
-// / Literal IPv4 addresses that appear in the text.
+/// Direcciones IPv4 literales que aparecen en el texto.
 fn scan_ipv4(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let bytes = text.as_bytes();
@@ -2088,7 +2088,7 @@ fn scan_ipv4(text: &str) -> Vec<String> {
                 }
             }
             if ok && groups.len() == 4 {
-                // It cannot be part of a longer number (12.34.56.789).
+                // No puede ser parte de un número más largo (12.34.56.789).
                 let prev_ok = start == 0 || !bytes[start - 1].is_ascii_digit();
                 let next_ok = j >= bytes.len() || !bytes[j].is_ascii_digit();
                 if prev_ok && next_ok {
@@ -2110,10 +2110,10 @@ fn scan_ipv4(text: &str) -> Vec<String> {
     out
 }
 
-// / Extracts URLs, domains and IPs from a text.
+/// Extrae URLs, dominios e IPs de un texto.
 ///
 /// Las URLs salen de `crate::app_intel::extract_endpoints` (API pública ya
-// / existing); domains and IPs are obtained by this heuristic.
+/// existente); los dominios y las IPs los saca esta heurística.
 fn endpoints_from_text(text: &str) -> Value {
     let mut urls = crate::app_intel::extract_endpoints(text);
     if urls.len() > max_endpoints() {
@@ -2182,7 +2182,7 @@ fn rd_u64_le(b: &[u8], o: usize) -> u64 {
     u64::from_le_bytes(v)
 }
 
-// / Reads a null-terminated string.
+/// Lee una cadena terminada en NUL.
 fn cstr(b: &[u8], off: usize) -> String {
     if off >= b.len() {
         return String::new();
@@ -2237,7 +2237,7 @@ fn parse_elf(bytes: &[u8]) -> Option<ElfInfo> {
             sections: 0,
         });
     }
-    // Section name table.
+    // Tabla de nombres de sección.
     let strtab_off = if is64 {
         rd_u64_le(bytes, shoff + shstrndx * shentsize + 0x18) as usize
     } else {
@@ -2301,7 +2301,7 @@ fn parse_elf(bytes: &[u8]) -> Option<ElfInfo> {
 }
 
 // ========================================================================= //
-// DER/X.509: signer and SHA-256 certificate
+// DER / X.509: firmante y SHA-256 del certificado
 // ========================================================================= //
 
 /// Lee un TLV DER: `(tag, inicio del contenido, longitud, offset siguiente)`.
@@ -2331,7 +2331,7 @@ fn der_tlv(b: &[u8], off: usize) -> Option<(u8, usize, usize, usize)> {
     Some((tag, off + hdr, len, end))
 }
 
-// / OID DER → dotted text.
+/// OID DER → texto con puntos.
 fn der_oid(b: &[u8], off: usize, len: usize) -> String {
     if len == 0 || off + len > b.len() {
         return String::new();
@@ -2349,7 +2349,7 @@ fn der_oid(b: &[u8], off: usize, len: usize) -> String {
     parts.join(".")
 }
 
-// / Short name of a known X.509 OID.
+/// Nombre corto de un OID conocido de X.509.
 fn oid_name(oid: &str) -> &'static str {
     match oid {
         "2.5.4.3" => "CN",
@@ -2366,7 +2366,7 @@ fn oid_name(oid: &str) -> &'static str {
     }
 }
 
-// / Value of an X.509 attribute → text.
+/// Valor de un atributo X.509 → texto.
 fn der_value(b: &[u8], off: usize, len: usize, tag: u8) -> String {
     let end = (off + len).min(b.len());
     match tag {
@@ -2479,7 +2479,7 @@ fn der_parse_cert(b: &[u8]) -> Option<(String, String)> {
     Some((issuer, subject))
 }
 
-// / Looks for an X.509 within a DER structure (PKCS#7 of the v1 signature).
+/// Busca un X.509 dentro de una estructura DER (PKCS#7 de la firma v1).
 fn der_find_cert(b: &[u8]) -> Option<Vec<u8>> {
     fn walk(b: &[u8], off: usize, end: usize, depth: usize) -> Option<Vec<u8>> {
         if depth > 8 {
@@ -2534,7 +2534,7 @@ fn lp_find_cert(b: &[u8]) -> Option<Vec<u8>> {
     walk(b, 0, b.len(), 0)
 }
 
-// / Signer's certificate file.
+/// Ficha del certificado del firmante.
 fn cert_info(cert: &[u8]) -> Value {
     let sha = sha256_hex(cert);
     let (issuer, subject) = der_parse_cert(cert).unwrap_or_else(|| (String::new(), String::new()));
@@ -2586,7 +2586,7 @@ fn read_signing_block(path: &str, cd_offset: u64) -> Option<Vec<(u32, Vec<u8>)>>
     Some(out)
 }
 
-// / APK signing report: v1/v2/v3, signer and SHA-256 certificate.
+/// Informe de firma de la APK: v1/v2/v3, firmante y SHA-256 del certificado.
 fn signature_report(path: &str, entries: &[ZipEntry]) -> Value {
     let mut v1 = false;
     let mut v1_file: Option<String> = None;
@@ -2605,12 +2605,12 @@ fn signature_report(path: &str, entries: &[ZipEntry]) -> Value {
     let mut cert: Option<Vec<u8>> = None;
     let mut source = "ninguna";
 
-    // v2 (0x7109871a) and v3 (0xf05368c0) live in the Signing Block APK.
+    // v2 (0x7109871a) y v3 (0xf05368c0) viven en el APK Signing Block.
     let size = file_size(path);
     if size > sig_tail_bytes() as u64 {
         let tail = read_file_range(path, size - sig_tail_bytes() as u64, sig_tail_bytes())
             .unwrap_or_default();
-        // The EOCD is at the end: you search backwards.
+        // El EOCD está al final: se busca hacia atrás.
         let mut eocd: Option<usize> = None;
         let mut i = tail.len().saturating_sub(22);
         while i > 0 {
@@ -2652,7 +2652,7 @@ fn signature_report(path: &str, entries: &[ZipEntry]) -> Value {
             }
         }
     }
-    // v1: PKCS#7 is in META-INF/*.RSA.
+    // v1: el PKCS#7 está en META-INF/*.RSA.
     if cert.is_none() {
         if let Some(name) = v1_file.clone() {
             if let Some(bytes) = read_apk_entry(path, &name, manifest_max_bytes()) {
@@ -2683,7 +2683,7 @@ fn signature_report(path: &str, entries: &[ZipEntry]) -> Value {
 // Ofuscación: fingerprint medible
 // ========================================================================= //
 
-// / Is a "short" identifier (1-2 letters) the classic sign of obfuscation?
+/// ¿Es un identificador "corto" (1-2 letras), el signo clásico de ofuscación?
 fn is_short_identifier(name: &str) -> bool {
     if name.is_empty() || name.len() > 2 {
         return false;
@@ -2701,10 +2701,10 @@ fn simple_name(descriptor: &str) -> String {
     d.rsplit('/').next().unwrap_or(d).to_string()
 }
 
-// / Calculates the obfuscation fingerprint of an APK's DEX.
+/// Calcula el fingerprint de ofuscación de los DEX de un APK.
 ///
 /// Se apoya en `crate::dex_decompile` (API pública del carril de
-// /MegaDaemon-RE) - DEX parsing is not reimplemented here.
+/// MegaDaemon-RE): no se reimplementa el análisis de DEX aquí.
 fn obfuscation_fingerprint(dex_files: &[(String, crate::dex_decompile::DexFile)]) -> Value {
     let mut classes_total = 0usize;
     let mut classes_short = 0usize;
@@ -2775,7 +2775,7 @@ fn obfuscation_fingerprint(dex_files: &[(String, crate::dex_decompile::DexFile)]
     let source_ratio = ratio(with_source_file, classes_total);
     let line_ratio = ratio(with_line_numbers, methods_with_code);
 
-    // Score 0..100: the more obfuscated, the higher.
+    // Puntuación 0..100: cuanto más ofuscado, más alto.
     let mut score = 0i64;
     score += (classes_ratio * 100.0).round() as i64 / score_classes_weight();
     score += (fields_ratio * 100.0).round() as i64 / score_fields_weight();
@@ -2827,10 +2827,10 @@ fn obfuscation_fingerprint(dex_files: &[(String, crate::dex_decompile::DexFile)]
 }
 
 // ========================================================================= //
-// Markers: packagers and patch frameworks
+// Marcadores: empaquetadores y frameworks de parche
 // ========================================================================= //
 
-// / Searches for literal markers in lowercase text.
+/// Busca marcadores literales en un texto en minúsculas.
 fn detect_markers(haystack: &str, table: &[(&str, &str, &str)]) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     for (id, name, marker) in table {
@@ -2851,13 +2851,13 @@ fn detect_markers(haystack: &str, table: &[(&str, &str, &str)]) -> Vec<Value> {
 }
 
 // ========================================================================= //
-// Components exported without permission (security finding)
+// Componentes exportados sin permiso (hallazgo de seguridad)
 // ========================================================================= //
 
 /// Componentes `exported` que no exigen ningún permiso.
 ///
-// / It is the most typical real security finding of an app: any other
-// /app can launch your activity, invoke your service or read your provider.
+/// Es el hallazgo de seguridad real más típico de una app: cualquier otra
+/// app puede lanzar su actividad, invocar su servicio o leer su proveedor.
 pub fn exported_without_permission(manifest: &Value) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     for group in ["activities", "services", "receivers", "providers"] {
@@ -2911,7 +2911,7 @@ pub fn exported_without_permission(manifest: &Value) -> Vec<Value> {
     out
 }
 
-// / Manifesto safety findings (measured, no opinion).
+/// Hallazgos de seguridad del manifiesto (medidos, sin opinión).
 fn security_findings(manifest: &Value) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     let app = &manifest["application"];
@@ -2956,10 +2956,10 @@ fn security_findings(manifest: &Value) -> Vec<Value> {
 }
 
 // ========================================================================= //
-// Assembling the deep analysis of an APK
+// Ensamblado del análisis profundo de una APK
 // ========================================================================= //
 
-// / Is it an asset worth reading text about?
+/// ¿Es un asset del que merece la pena leer texto?
 fn is_text_asset(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
     lower.ends_with(".json")
@@ -2976,13 +2976,13 @@ fn is_text_asset(name: &str) -> bool {
         || lower.ends_with(".csv")
 }
 
-// / Deep reading of an APK: DEX, assets, natives, signature and endpoints.
+/// Lectura profunda de una APK: DEX, assets, nativas, firma y endpoints.
 ///
-// / Returns a JSON with the new scanner blocks.  Never panics: yes
-// / a part fails, it is returned empty and the reason is noted.
+/// Devuelve un JSON con los bloques nuevos del escáner.  Nunca hace panic: si
+/// una parte falla, se devuelve vacía y se anota el motivo.
 fn deep_scan(path: &str, entries: &[ZipEntry], manifest: &Value) -> Value {
     // ------------------------------------------------------------------ //
-    // 1.DEX
+    // 1. DEX
     // ------------------------------------------------------------------ //
     let mut parsed_dex: Vec<(String, crate::dex_decompile::DexFile)> = Vec::new();
     let mut dex_errors: Vec<String> = Vec::new();
@@ -3000,7 +3000,7 @@ fn deep_scan(path: &str, entries: &[ZipEntry], manifest: &Value) -> Value {
     }
 
     // ------------------------------------------------------------------ //
-    // 2. Assets (only text ones: they are the ones that contain endpoints and packs)
+    // 2. Assets (sólo los de texto: son los que traen endpoints y packs)
     // ------------------------------------------------------------------ //
     let mut asset_names: Vec<String> = Vec::new();
     let mut asset_text: String = String::new();
@@ -3023,7 +3023,7 @@ fn deep_scan(path: &str, entries: &[ZipEntry], manifest: &Value) -> Value {
     }
 
     // ------------------------------------------------------------------ //
-    // 3. Texts for endpoints and bookmarks
+    // 3. Textos para endpoints y marcadores
     // ------------------------------------------------------------------ //
     let mut dex_text = String::new();
     for (_, dex) in &parsed_dex {
@@ -3054,7 +3054,7 @@ fn deep_scan(path: &str, entries: &[ZipEntry], manifest: &Value) -> Value {
     let endpoints = endpoints_from_text(&combined);
 
     // ------------------------------------------------------------------ //
-    // 4. Bookmarks (packagers and patch frameworks)
+    // 4. Marcadores (empaquetadores y frameworks de parche)
     // ------------------------------------------------------------------ //
     let mut haystack = String::new();
     for e in entries {
@@ -3069,8 +3069,8 @@ fn deep_scan(path: &str, entries: &[ZipEntry], manifest: &Value) -> Value {
     let haystack = haystack.to_ascii_lowercase();
     let packers = detect_markers(&haystack, PACKER_MARKERS);
     let patch_frameworks = detect_markers(&haystack, PATCH_FRAMEWORK_MARKERS);
-    // The app_intel marker (Lucky Patcher repackaged) is consumed as
-    // which: The public API is already done.
+    // El marcador de la app_intel (Lucky Patcher repaquetado) se consume tal
+    // cual: la API pública ya está hecha.
     let patcher_toolkit = crate::app_intel::detect_patcher_toolkit_detail(&haystack);
 
     // ------------------------------------------------------------------ //
@@ -3115,12 +3115,12 @@ fn deep_scan(path: &str, entries: &[ZipEntry], manifest: &Value) -> Value {
     }
 
     // ------------------------------------------------------------------ //
-    // 6. Signature
+    // 6. Firma
     // ------------------------------------------------------------------ //
     let signature = signature_report(path, entries);
 
     // ------------------------------------------------------------------ //
-    // 7. Permits for risk, exported components and findings
+    // 7. Permisos por riesgo, componentes exportados y hallazgos
     // ------------------------------------------------------------------ //
     let permissions_risk = permission_risk_groups(manifest);
     let exported = exported_without_permission(manifest);
@@ -3194,8 +3194,8 @@ pub fn parse_installers(stdout: &str) -> Vec<(String, String)> {
 
 /// Parsea `dumpsys package` (todos los paquetes) en fichas por app.
 ///
-// / **Pure** function: it does not touch the device, so it can be tested with a
-// /actual dump.
+/// Función ** pura**: no toca el dispositivo, así que se puede testear con un
+/// volcado real.
 pub fn parse_dumpsys_packages(stdout: &str) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     let mut cur: Option<Value> = None;
@@ -3233,7 +3233,7 @@ pub fn parse_dumpsys_packages(stdout: &str) -> Vec<Value> {
             continue;
         }
         if trimmed.starts_with("User ") && trimmed.contains("installed=") {
-            // The line "User 0:..." closes the permissions block: it is changed
+            // La línea "User 0: ..." cierra el bloque de permisos: se cambia de
             // modo **sin** `continue` para poder leer el estado de la misma línea.
             mode = 2;
         }
@@ -3277,7 +3277,7 @@ pub fn parse_dumpsys_packages(stdout: &str) -> Vec<Value> {
             }
             mode = 0;
         }
-        // Package attributes (4 indented spaces).
+        // Atributos del paquete (4 espacios de sangría).
         if !raw.starts_with("    ") {
             continue;
         }
@@ -3333,7 +3333,7 @@ fn parse_permission_line(line: &str) -> Option<(String, bool)> {
     Some((perm.trim().to_string(), granted))
 }
 
-// / Add a reason to an app's risk score.
+/// Suma un motivo a la puntuación de riesgo de una app.
 fn push_reason(reasons: &mut Vec<Value>, score: &mut i64, code: &str, weight: i64, detail: String) {
     *score += weight;
     reasons.push(json!({
@@ -3343,10 +3343,10 @@ fn push_reason(reasons: &mut Vec<Value>, score: &mut i64, code: &str, weight: i6
     }));
 }
 
-// / Score the risk of an installed app.  **pure** function (testable).
+/// Puntúa el riesgo de una app instalada.  Función ** pura** (testeable).
 ///
-// / The score is the sum of the weights of each reason; the list of reasons
-// / explain **why** he scores that way (nothing about "it seems suspicious").
+/// La puntuación es la suma de los pesos de cada motivo; la lista de motivos
+/// explica **por qué** puntúa así (nada de "parece sospechoso").
 pub fn score_installed_app(rec: &Value) -> Value {
     let mut score = 0i64;
     let mut reasons: Vec<Value> = Vec::new();
@@ -3521,13 +3521,13 @@ pub fn score_installed_app(rec: &Value) -> Value {
     })
 }
 
-// / Scans the apps installed on the mobile and returns a **risk ranking**.
+/// Escanea las apps instaladas en el móvil y devuelve un **ranking de riesgo**.
 ///
 /// * `limit` = maximum number of apps analyzed (0 = the `forense.max_scan_apps` knob).
 /// * ElDevice se consulta con `crate::android::root_exec`: `pm list packages
 ///   -3 -f` (rutas) y `dumpsys package` (versión, instalador, estado).
-// /* For each app **only the manifest** of the APK is read: this is what gives the
-// / permissions and the exported components, which are the ones that score.
+/// * Por cada app se lee **sólo el manifiesto** del APK: es lo que da los
+///   permisos y los componentes exportados, que son los que puntúan.
 pub fn scan_installed(limit: usize) -> Value {
     let started = Instant::now();
     let max = if limit == 0 {
@@ -3536,7 +3536,7 @@ pub fn scan_installed(limit: usize) -> Value {
         limit.min(max_scan_apps())
     };
 
-    // 1) Routes of the APKs installed by the user (one call).
+    // 1) Rutas de las APK instaladas por el usuario (una llamada).
     let listed = crate::android::root_exec(
         "pm list packages -3 -f 2>/dev/null",
         pm_timeout_ms(),
@@ -3544,7 +3544,7 @@ pub fn scan_installed(limit: usize) -> Value {
     );
     let pairs = parse_package_paths(&listed.stdout);
 
-    // 2) File for each package (version, installer, status, permissions).
+    // 2) Ficha de cada paquete (versión, instalador, estado, permisos).
     let dumped = crate::android::root_exec(
         "dumpsys package 2>/dev/null",
         scan_timeout_ms(),
@@ -3590,7 +3590,7 @@ pub fn scan_installed(limit: usize) -> Value {
                 rec["requested_permissions"] = d["requested_permissions"].clone();
             }
         }
-        // Manifest: permissions, components and packs.
+        // Manifiesto: permisos, componentes y packs.
         match read_apk_entry(apk_path, "AndroidManifest.xml", manifest_max_bytes()) {
             Some(bytes) => {
                 let manifest = manifest_axml(&bytes);
@@ -3612,7 +3612,7 @@ pub fn scan_installed(limit: usize) -> Value {
                 };
                 rec["exported_without_permission"] = json!(exported_without_permission(&manifest));
                 rec["debuggable"] = manifest["application"]["debuggable"].clone();
-                // Patch markers: The manifest and package name.
+                // Marcadores de parche: el manifiesto y el nombre del paquete.
                 let mut hay = String::new();
                 hay.push_str(pkg);
                 hay.push(' ');
@@ -3634,7 +3634,7 @@ pub fn scan_installed(limit: usize) -> Value {
         packages.push(rec);
     }
 
-    // Ranking: from most risk to least.
+    // Ranking: de más riesgo a menos.
     let mut ranking: Vec<Value> = packages.clone();
     ranking.sort_by(|a, b| {
         b["risk_score"]
@@ -3654,10 +3654,10 @@ pub fn scan_installed(limit: usize) -> Value {
     })
 }
 
-// / Only the **risk ranking** of what is installed (same sweep, different view).
+/// Sólo el **ranking de riesgo** de lo instalado (mismo barrido, otra vista).
 ///
 /// Es la acción `rank` de la tool: la lista de apps ordenada de más a menos
-// / risk, with the numerical reason for each one.
+/// riesgo, con el motivo numérico de cada una.
 pub fn rank_risk(limit: usize) -> Value {
     let mut out = scan_installed(limit);
     if let Some(map) = out.as_object_mut() {
@@ -3675,7 +3675,7 @@ pub fn rank_installed(limit: usize) -> Value {
 /// `DESINSTALAR`), con el módulo Rust destino cuando procede.
 ///
 /// El veredicto lo decide `crate::app_intel::verdict_for` (motor de
-// /verdicts): here only the measured record is passed to you.
+/// veredictos): aquí sólo se le pasa el registro medido.
 pub fn verdict_installed(limit: usize) -> Value {
     let mut out = scan_installed(limit);
     if let Some(map) = out.as_object_mut() {
@@ -3706,13 +3706,13 @@ pub fn verdict_installed(limit: usize) -> Value {
 // Tests
 // ========================================================================= //
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    // --- Utilities for testing (all synthetic, no network or device) ---
+    // --- Utilidades para los tests (todo sintético, sin red ni dispositivo) ---
 
-    // / Path of a temporary test file (within the workspace).
+    /// Ruta de un fichero temporal de test (dentro del workspace).
     fn test_path(name: &str) -> std::path::PathBuf {
         let base = std::env::var("CARGO_TARGET_DIR")
             .map(std::path::PathBuf::from)
@@ -3736,7 +3736,7 @@ mod tests {
         dir.join(name)
     }
 
-    // / Attribute value for the AXML constructor.
+    /// Valor de atributo para el constructor de AXML.
     #[derive(Clone)]
     enum TestVal {
         S(&'static str),
@@ -3744,7 +3744,7 @@ mod tests {
         B(bool),
     }
 
-    // / Prepared attribute for the AXML constructor.
+    /// Atributo preparado para el constructor de AXML.
     struct TestAttr {
         ns: u32,
         name: u32,
@@ -3755,7 +3755,7 @@ mod tests {
 
     const ANDROID_NS: &str = "http://schemas.android.com/apk/res/android";
 
-    // / Indexes a string in the pool and returns its index.
+    /// Indexa una cadena en el pool y devuelve su índice.
     fn intern(pool: &mut Vec<String>, s: &str) -> u32 {
         if let Some(i) = pool.iter().position(|x| x == s) {
             return i as u32;
@@ -3764,11 +3764,11 @@ mod tests {
         (pool.len() - 1) as u32
     }
 
-    // / Builds the chunk of the string pool in UTF-16.
+    /// Construye el chunk del string pool en UTF-16.
     fn build_string_pool(strings: &[String]) -> Vec<u8> {
-        // Actual header of the "string pool" chunk: 28 bytes (type, headerSize,
+        // Cabecera real del chunk "string pool": 28 bytes (tipo, headerSize,
         // size, stringCount, styleCount, flags, stringsStart, stylesStart).
-        // The array of offsets goes right behind (28..28+4n) and the data of the
+        // El array de offsets va justo detrás (28..28+4n) y los datos de las
         // cadenas en `stringsStart`. Es el formato que emite aapt.
         let header_size = 28usize;
         let strings_start = header_size + strings.len() * 4;
@@ -3799,7 +3799,7 @@ mod tests {
         out
     }
 
-    // / Build a "start element" chunk.
+    /// Construye un chunk de "start element".
     fn build_start_element(ns: u32, name: u32, attrs: &[TestAttr]) -> Vec<u8> {
         let attr_size = 20usize;
         let chunk_size = 16 + 20 + attrs.len() * attr_size;
@@ -3829,7 +3829,7 @@ mod tests {
         out
     }
 
-    // / Builds an end element chunk.
+    /// Construye un chunk de "end element".
     fn build_end_element(ns: u32, name: u32) -> Vec<u8> {
         let mut out = Vec::new();
         out.extend_from_slice(&0x0103u16.to_le_bytes());
@@ -3842,9 +3842,9 @@ mod tests {
         out
     }
 
-    // / Build a complete AXML with the indicated elements.
+    /// Construye un AXML completo con los elementos indicados.
     ///
-    // / The list is flat, but the resulting AXML comes out **well nested** like the
+    /// La lista es plana, pero el AXML resultante sale **bien anidado** como el
     /// que emite aapt: `<application>` contiene a los componentes, cada
     /// componente contiene a sus `<intent-filter>` y cada filtro a sus
     /// `<action>`/`<category>`.
@@ -3901,7 +3901,7 @@ mod tests {
         let mut abiertos: Vec<u32> = Vec::new();
         for (name_idx, attrs) in prepared {
             let name = pool[name_idx as usize].clone();
-            // Closes open elements that can no longer contain it.
+            // Cierra los elementos abiertos que ya no pueden contener a este.
             while let Some(&top) = abiertos.last() {
                 let top_name = pool[top as usize].clone();
                 if puede_contener(&top_name, &name) {
@@ -3955,7 +3955,7 @@ mod tests {
 
     // --- Tests ---
 
-    # [test]
+    #[test]
     fn el_sha256_coincide_con_el_vector_conocido() {
         assert_eq!(
             sha256_hex(b"abc"),
@@ -3967,7 +3967,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn el_sha256_de_un_fichero_local_es_el_del_vector() {
         let path = test_path("abc.bin");
         std::fs::write(&path, b"abc").unwrap();
@@ -3980,7 +3980,7 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
-    # [test]
+    #[test]
     fn el_parser_axml_extrae_manifiesto_permisos_y_componentes() {
         let buf = build_axml(&[
             (
@@ -4030,8 +4030,8 @@ mod tests {
                     ("exported", TestVal::B(false)),
                 ],
             ),
-            // The service filter goes AFTER the service: the constructor
-            // nests each intent-filter within the component that precedes it.
+            // El filtro del service va DESPUÉS del service: el constructor
+            // anida cada intent-filter dentro del componente que le precede.
             ("intent-filter", &[]),
             ("receiver", &[("name", TestVal::S("com.example.app.Rcv"))]),
         ]);
@@ -4066,14 +4066,14 @@ mod tests {
         assert!(m["errors"].as_array().unwrap().is_empty());
     }
 
-    # [test]
+    #[test]
     fn un_axml_invalido_no_entra_en_panic() {
         let m = manifest_axml(&[0, 1, 2, 3]);
         assert!(!m["errors"].as_array().unwrap().is_empty());
         assert!(m["package"].is_null());
     }
 
-    # [test]
+    #[test]
     fn la_huella_cambia_si_cambia_el_manifiesto() {
         let a = json!({
             "package": "com.example.app",
@@ -4085,13 +4085,13 @@ mod tests {
         let mut b = a.clone();
         b["permissions"] = json!(["android.permission.INTERNET"]);
         assert_ne!(manifest_fingerprint(&a), manifest_fingerprint(&b));
-        // The order of the permissions should NOT alter the footprint.
+        // El orden de los permisos NO debe alterar la huella.
         let mut c = a.clone();
         c["permissions"] = json!(["android.permission.INTERNET", "android.permission.CAMERA"]);
         assert_eq!(manifest_fingerprint(&a), manifest_fingerprint(&c));
     }
 
-    # [test]
+    #[test]
     fn el_drift_detecta_cambios_entre_dos_manifiestos() {
         let known = json!({
             "com.example.app": { "sha256": "aaa", "fingerprint": "fff", "version_code": 1 },
@@ -4113,7 +4113,7 @@ mod tests {
         assert_eq!(d["changed_count"], json!(2));
     }
 
-    # [test]
+    #[test]
     fn el_drift_detecta_cambio_de_binario() {
         let known = json!({
             "com.example.app": { "sha256": "aaa", "fingerprint": "fff", "version_code": 1 },
@@ -4133,7 +4133,7 @@ mod tests {
         assert!(d["removed"].as_array().unwrap().is_empty());
     }
 
-    # [test]
+    #[test]
     fn el_analisis_de_una_apk_sintetica_ve_dex_manifesto_y_so() {
         let path = test_path("sintetica.apk");
         build_synthetic_apk(&path);
@@ -4153,16 +4153,16 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
-    # [test]
+    #[test]
     fn la_salida_de_pm_list_packages_f_se_interpreta_bien() {
-        // The actual format is "package:/path/app.apk" (without '=').
+        // El formato real es "package:/ruta/app.apk" (sin '=').
         let salida =
             "package:/data/app/~~a==/com.foo-1/base.apk\npackage:/system/app/Bar/Bar.apk\n";
         let rutas = parse_apk_paths(salida);
         assert_eq!(rutas.len(), 2);
         assert_eq!(rutas[0], "/data/app/~~a==/com.foo-1/base.apk");
         assert_eq!(package_from_path(&rutas[0]).as_deref(), Some("com.foo"));
-        // The old layout does not allow it to be deduced: it is matched by index.
+        // El layout antiguo no permite deducirlo: se empareja por índice.
         assert_eq!(package_from_path(&rutas[1]), None);
         let nombres = vec!["com.foo".to_string(), "com.bar".to_string()];
         let emparejado = pair_packages(&nombres, &rutas);
@@ -4170,7 +4170,7 @@ mod tests {
         assert_eq!(emparejado[1].0, "com.bar");
     }
 
-    # [test]
+    #[test]
     fn una_ruta_relativa_se_rechaza() {
         let r = analyze_apk("app.apk");
         assert_eq!(r["ok"], json!(false));
@@ -4180,7 +4180,7 @@ mod tests {
         assert_eq!(d["error"], json!("bad_path"));
     }
 
-    # [test]
+    #[test]
     fn el_base64_propio_descodifica() {
         assert_eq!(decode_b64("aGVsbG8=").unwrap(), b"hello");
         assert_eq!(decode_b64("").unwrap().len(), 0);
@@ -4188,10 +4188,10 @@ mod tests {
     }
 
     // ================================================================= //
-    // Scanner tests (synthetic, without network and without device)
+    // Tests del escáner (sintéticos, sin red y sin dispositivo)
     // ================================================================= //
 
-    // / Synthetic manifest with one component exported WITHOUT permission, another with
+    /// Manifiesto sintético con un componente exportado SIN permiso, otro con
     /// permiso y un `provider` sin permisos de lectura/escritura.
     fn build_manifest_con_exportados() -> Vec<u8> {
         build_axml(&[
@@ -4258,7 +4258,7 @@ mod tests {
         ])
     }
 
-    # [test]
+    #[test]
     fn los_permisos_se_agrupan_por_clase_de_riesgo() {
         assert_eq!(
             permission_risk_class("android.permission.CAMERA"),
@@ -4282,11 +4282,11 @@ mod tests {
         assert_eq!(g["counts"]["bajo"], json!(0));
     }
 
-    # [test]
+    #[test]
     fn los_componentes_exportados_sin_permiso_se_detectan() {
         let m = manifest_axml(&build_manifest_con_exportados());
         let v = exported_without_permission(&m);
-        // The activity without permission and the provider without read permissions.
+        // La actividad sin permiso y el provider sin permisos de lectura.
         assert_eq!(v.len(), 2);
         let nombres: Vec<String> = v
             .iter()
@@ -4294,11 +4294,11 @@ mod tests {
             .collect();
         assert!(nombres.contains(&"com.example.expuesta.SinPermiso".to_string()));
         assert!(nombres.contains(&"com.example.expuesta.Provider".to_string()));
-        // The service with permission does NOT appear.
+        // El service con permiso NO aparece.
         assert!(!nombres.contains(&"com.example.expuesta.ConPermiso".to_string()));
     }
 
-    # [test]
+    #[test]
     fn el_manifiesto_expone_permiso_meta_data_y_atributos_de_application() {
         let m = manifest_axml(&build_manifest_con_exportados());
         assert_eq!(
@@ -4314,13 +4314,13 @@ mod tests {
         assert_eq!(m["application"]["uses_cleartext_traffic"], json!(true));
     }
 
-    # [test]
+    #[test]
     fn el_escaner_de_una_apk_sintetica_devuelve_todos_los_bloques() {
         let path = test_path("escaner.apk");
         build_synthetic_apk(&path);
         let a = analyze_apk(path.to_str().unwrap());
         assert_eq!(a["ok"], json!(true));
-        // New scanner blocks.
+        // Bloques nuevos del escáner.
         assert!(a["obfuscation"].is_object());
         assert!(a["obfuscation"]["score"].is_i64());
         assert!(a["permissions_risk"].is_object());
@@ -4335,12 +4335,12 @@ mod tests {
         assert_eq!(libs[0]["abi"], json!("arm64-v8a"));
         assert_eq!(libs[0]["name"], json!("libdemo.so"));
         assert!(libs[0]["stripped"].is_null());
-        // Fake DEXs do not parse: the scanner notes it and moves on.
+        // Los DEX falsos no parsean: el escáner lo anota y sigue.
         assert!(a["obfuscation"]["dex_parsed"].as_i64().unwrap_or(0) == 0);
         let _ = std::fs::remove_file(&path);
     }
 
-    # [test]
+    #[test]
     fn el_escaner_detecta_el_componente_exportado_en_una_apk_sintetica() {
         let path = test_path("exportada.apk");
         let manifest = build_manifest_con_exportados();
@@ -4365,7 +4365,7 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
-    # [test]
+    #[test]
     fn el_parser_de_pm_list_packages_f_extrae_paquete_y_ruta() {
         let salida = "package:/data/app/~~a==/com.foo-1/base.apk=com.foo\n\
                       package:/system/app/Bar/Bar.apk=com.bar\n\
@@ -4377,7 +4377,7 @@ mod tests {
         assert_eq!(pares[1].0, "com.bar");
     }
 
-    # [test]
+    #[test]
     fn el_parser_de_instaladores_extrae_el_instalador() {
         let salida = "package:com.foo=com.android.vending\npackage:com.bar=null\n";
         let inst = parse_installers(salida);
@@ -4389,10 +4389,10 @@ mod tests {
         assert_eq!(inst[1], ("com.bar".to_string(), "null".to_string()));
     }
 
-    # [test]
+    #[test]
     fn el_parser_de_dumpsys_extrae_la_measured_de_cada_paquete() {
         // Volcado recortado del formato real de `dumpsys package`.
-        // (Raw string: 4-space indentation is part of the formatting.)
+        // (Cadena cruda: la sangría de 4 espacios es parte del formato.)
         let salida = r#"Packages:
   Package [com.ejemplo] (a1b2c3):
     appId=10123
@@ -4429,7 +4429,7 @@ mod tests {
         assert_eq!(gr[0], json!("android.permission.INTERNET"));
     }
 
-    # [test]
+    #[test]
     fn la_puntuacion_de_riesgo_suma_los_motivos() {
         let rec = json!({
             "package": "com.ejemplo",
@@ -4447,8 +4447,8 @@ mod tests {
             "enabled": "0",
         });
         let s = score_installed_app(&rec);
-        // 2 dangerous (3+3) + 1 high (4) + 1 exported (6) + sideload (4)
-        // + legacy targetSdk (3) + disabled (1) = 24.
+        // 2 peligrosos (3+3) + 1 alto (4) + 1 exportado (6) + sideload (4)
+        // + targetSdk legado (3) + deshabilitada (1) = 24.
         assert_eq!(s["risk_score"], json!(24));
         assert_eq!(s["risk_level"], json!("alto"));
         let motivos = s["reasons"].as_array().unwrap();
@@ -4461,12 +4461,12 @@ mod tests {
         assert!(codigos.contains(&"exported_without_permission".to_string()));
         assert!(codigos.contains(&"sideloaded".to_string()));
         assert!(codigos.contains(&"legacy_target_sdk".to_string()));
-        // Each reason carries its weight: the sum adds up.
+        // Cada motivo lleva su peso: la suma cuadra.
         let suma: i64 = motivos.iter().filter_map(|m| m["weight"].as_i64()).sum();
         assert_eq!(suma, s["risk_score"].as_i64().unwrap());
     }
 
-    # [test]
+    #[test]
     fn una_app_limpia_no_puntua() {
         let rec = json!({
             "package": "com.ejemplo",
@@ -4481,7 +4481,7 @@ mod tests {
         assert_eq!(s["risk_level"], json!("sin_riesgo"));
     }
 
-    # [test]
+    #[test]
     fn los_endpoints_salen_de_urls_dominios_e_ips() {
         let texto = "conecta a https://api.ejemplo.com/v1/datos y a http://109.9.8.7/x \
                      y a https://cdn.otro.net/recursos";
@@ -4497,7 +4497,7 @@ mod tests {
         assert!(ips.iter().any(|i| i == &json!("109.9.8.7")));
     }
 
-    # [test]
+    #[test]
     fn los_dominios_falsos_no_se_aceptan() {
         assert!(normalize_domain("com.example.app").is_some());
         assert!(normalize_domain("1.2.3.4").is_none());
@@ -4507,7 +4507,7 @@ mod tests {
         assert_eq!(scan_ipv4("999.1.1.1").len(), 0);
     }
 
-    # [test]
+    #[test]
     fn los_marcadores_de_pack_y_de_parche_se_detectan() {
         let hay = "com.lsposed.lspatch y libjiagu.so y com.chelpus.lucky";
         let packs = detect_markers(hay, PACKER_MARKERS);
@@ -4564,13 +4564,13 @@ mod tests {
         out.extend_from_slice(&1u32.to_le_bytes()); // sh_info
         out.extend_from_slice(&8u64.to_le_bytes()); // sh_addralign
         out.extend_from_slice(&24u64.to_le_bytes()); // sh_entsize
-                                                     // Content
+                                                     // Contenido
         out.extend_from_slice(strtab);
         out.extend_from_slice(&[0u8; 48]); // dos símbolos vacíos
         out
     }
 
-    # [test]
+    #[test]
     fn el_elf_se_lee_y_dice_si_esta_stripped() {
         let info = parse_elf(&build_min_elf64()).expect("debe leer el ELF");
         assert_eq!(info.class, "ELF64");
@@ -4578,12 +4578,12 @@ mod tests {
         assert!(info.stripped);
         assert_eq!(info.exports, 2);
         assert_eq!(info.sections, 3);
-        // Garbage: don't panic.
+        // Basura: no entra en panic.
         assert!(parse_elf(b"no soy un elf").is_none());
         assert!(parse_elf(&[]).is_none());
     }
 
-    # [test]
+    #[test]
     fn la_lectura_de_una_apk_que_no_existe_no_entra_en_panic() {
         let a = analyze_apk("/no/existe/esta/apk.apk");
         assert_eq!(a["ok"], json!(false));

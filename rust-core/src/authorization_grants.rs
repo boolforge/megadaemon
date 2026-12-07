@@ -1,31 +1,31 @@
-// ! Capability grants: what each tool can do, on which paths, and with which
+//! Capability grants: what each tool may do, on which paths, and with which
 //! confirmation.
 //!
-// ! The daemon offers many tools (reading files, writing, running commands,
-// ! touching accounts) and each one needs a different permission with a
-// ! different scope: "read only the .rs files of the project", "write in /tmp",
-// ! "never touch the credentials folder." This module is the permission model:
+//! The daemon offers many tools (reading files, writing, running commands,
+//! touching accounts) and each one needs a different permission with a
+//! different scope: "read only the .rs files of the project", "write in /tmp",
+//! "never touch the credentials folder". This module is the permission model:
 //!
-// ! - A CAPABILITY (read, write, cleanup...) says WHAT is allowed.
-// ! - A SCOPE (root + pattern) says WHERE it is allowed.
-// ! - A GRANT ties the three together (tool + capability + scope) and can be
+//! - A CAPABILITY (read, write, cleanup...) says WHAT is allowed.
+//! - A SCOPE (root + pattern) says WHERE it is allowed.
+//! - A GRANT ties the three together (tool + capability + scope) and can be
 //!   revoked.
-// ! - The capabilities that MODIFY things (write, cleanup, insert) require a
-// !   CONFIRMATION: a single-use token that expires after 10 minutes and that is
-// !   bound to the tool, the capability and the exact path. Without that token
-// !   the operation does not go through.
+//! - The capabilities that MODIFY things (write, cleanup, insert) require a
+//!   CONFIRMATION: a single-use token that expires after 10 minutes and that is
+//!   bound to the tool, the capability and the exact path. Without that token
+//!   the operation does not go through.
 //!
-// ! The scope is checked against the pattern (wildcards with "**" and "*") and
-// ! the path has to be inside the root: the containment check is done by the
-// ! "path_jail" module, the containment primitive of this repo.
+//! The scope is checked against the pattern (wildcards with "**" and "*") and
+//! the path has to be inside the root: the containment check is done by the
+//! "path_jail" module, the containment primitive of this repo.
 //!
-// ! Provenance of the idea: Caffrey-Li/ankou-app, file "crates/core/src/guard.rs"
-// ! (symbols "Capability", "Grant", "PathScope", "ConfirmToken"). Apache-2.0, so
-// ! there is a copyright grant: this piece is an ADAPTED COPY with attribution in
-// ! the daemon license notice (pattern "docs/ACP_VENDOR_LICENSE.md"). The
-// ! adaptation to the daemon: the names are in English, the clock is injectable
-// ! (to test the expiration without waiting), the token is generated without external
-// ! dependencies and the API does not depend on any serialization framework.
+//! Provenance of the idea: Caffrey-Li/ankou-app, file "crates/core/src/guard.rs"
+//! (symbols "Capability", "Grant", "PathScope", "ConfirmToken"). Apache-2.0, so
+//! there is a copyright grant: this piece is an ADAPTED COPY with attribution in
+//! the daemon license notice (pattern "docs/ACP_VENDOR_LICENSE.md"). The
+//! adaptation to the daemon: the names are in English, the clock is injectable
+//! (to test the expiry without waiting), the token is generated without external
+//! dependencies and the API does not depend on any serialization framework.
 
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};
@@ -35,32 +35,32 @@ use std::time::{Duration, SystemTime};
 
 use crate::path_jail;
 
-// / How long a confirmation lives before it expires.
+/// How long a confirmation lives before it expires.
 pub const CONFIRMATION_TTL: Duration = Duration::from_secs(10 * 60);
 
-// / Capability that can be granted to a tool.
+/// Capability that can be granted to a tool.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Capability {
-    // /Query the usage and the quotas of a tool.
+    /// Query the usage and the quotas of a tool.
     Usage,
-    // / Read the conversation history.
+    /// Read the conversation history.
     Conversation,
-    // / Link an external account.
+    /// Link an external account.
     AccountLink,
-    // / Create a new conversation.
+    /// Create a new conversation.
     CreateConversation,
-    // / Insert content into a conversation.
+    /// Insert content into a conversation.
     InsertContent,
     /// Touch a protected location (credentials, sensitive configuration).
     ProtectedLocation,
-    // / Free disk space.
+    /// Free disk space.
     Cleanup,
-    // /Walk the disk to see the usage.
+    /// Walk the disk to see the usage.
     DiskUsageScan,
 }
 
 impl Capability {
-    // / Whether the capability MODIFIES something and therefore needs a prior
+    /// Whether the capability MODIFIES something and therefore needs a prior
     /// confirmation.
     pub fn is_write(self) -> bool {
         matches!(
@@ -69,7 +69,7 @@ impl Capability {
         )
     }
 
-    // / Stable name of the capability, for the registry and for the reports.
+    /// Stable name of the capability, for the registry and for the reports.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Usage => "usage",
@@ -84,53 +84,53 @@ impl Capability {
     }
 }
 
-// / Where the capability is allowed: a root and a pattern of relative paths.
+/// Where the capability is allowed: a root and a pattern of relative paths.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PathScope {
-    // / Root directory of the scope. It has to exist.
+    /// Root directory of the scope. It has to exist.
     pub root: PathBuf,
-    // / Pattern of the relative paths inside the root ("**/*.rs", "notes/*.txt").
+    /// Pattern of the relative paths inside the root ("**/*.rs", "notes/*.txt").
     pub pattern: String,
 }
 
-// / A concrete permission: tool, capability and scope.
+/// A concrete permission: tool, capability and scope.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Grant {
-    // / Number of the permission, unique inside the registry.
+    /// Number of the permission, unique inside the registry.
     pub id: u64,
     /// Tool it is granted to.
     pub tool: String,
-    // / Capability that is granted.
+    /// Capability that is granted.
     pub capability: Capability,
-    // / Where it is allowed.
+    /// Where it is allowed.
     pub scope: PathScope,
 }
 
-// /Why a permission request is rejected.
+/// Why a permission request is rejected.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GrantError {
-    // / The root of the scope does not exist or is not a directory.
+    /// The root of the scope does not exist or is not a directory.
     InvalidRoot(String),
-    // / The path pattern is empty.
+    /// The path pattern is empty.
     EmptyPattern,
-    // / There is no permission for that tool and that capability.
+    /// There is no permission for that tool and that capability.
     NotGranted {
         tool: String,
         capability: Capability,
     },
-    // / The path is outside the root of the permission.
+    /// The path is outside the root of the permission.
     PathOutsideScope,
-    // / The path is inside the root but does not match the pattern.
+    /// The path is inside the root but does not match the pattern.
     PatternMismatch,
-    // / The confirmation does not exist or is not valid.
+    /// The confirmation does not exist or is not valid.
     InvalidConfirmation,
-    // / The confirmation was already used.
+    /// The confirmation was already used.
     ConfirmationAlreadyUsed,
-    // /The confirmation expired.
+    /// The confirmation expired.
     ConfirmationExpired,
-    // / The confirmation belongs to another tool, capability or path.
+    /// The confirmation belongs to another tool, capability or path.
     ConfirmationMismatch,
-    // / A confirmation was asked for a capability that does not modify anything.
+    /// A confirmation was asked for a capability that does not modify anything.
     NotAWriteCapability,
 }
 
@@ -168,13 +168,13 @@ impl std::fmt::Display for GrantError {
 
 impl std::error::Error for GrantError {}
 
-// / Injectable clock, to test the expiration without waiting ten minutes.
+/// Injectable clock, to test the expiry without waiting ten minutes.
 pub trait Clock: Send + Sync {
     /// Current instant.
     fn now(&self) -> SystemTime;
 }
 
-// / The system clock.
+/// The system clock.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct SystemClock;
 
@@ -191,12 +191,12 @@ pub struct ConfirmationToken {
 }
 
 impl ConfirmationToken {
-    // / The token in hexadecimal, which is what the user sees.
+    /// The token in hexadecimal, which is what the user sees.
     pub fn to_hex(&self) -> String {
         self.id.iter().map(|byte| format!("{byte:02x}")).collect()
     }
 
-    // / Reads a token from its hexadecimal form.
+    /// Reads a token from its hexadecimal form.
     pub fn from_hex(text: &str) -> Option<Self> {
         if text.len() != 32 {
             return None;
@@ -215,7 +215,7 @@ impl std::fmt::Debug for ConfirmationToken {
     }
 }
 
-// / Constant time comparison: it does not leak how many bytes matched.
+/// Constant time comparison: it does not leak how many bytes matched.
 fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
         return false;
@@ -227,10 +227,10 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     difference == 0
 }
 
-// / Random bytes for the token, without depending on any library.
+/// Random bytes for the token, without depending on any library.
 ///
-// / It relies on the randomness of the "RandomState" keys, which the operating
-// /system seeds on every call.
+/// It relies on the randomness of the "RandomState" keys, which the operating
+/// system seeds on every call.
 fn random_bytes() -> [u8; 16] {
     let mut out = [0u8; 16];
     let timestamp = SystemTime::now()
@@ -248,9 +248,9 @@ fn random_bytes() -> [u8; 16] {
     out
 }
 
-// / Compares one pattern segment with a file name.
+/// Compares one pattern segment with a file name.
 ///
-// / It accepts "*" as a wildcard inside the segment (it never crosses a slash).
+/// It accepts "*" as a wildcard inside the segment (it never crosses a slash).
 fn segment_matches(pattern: &str, text: &str) -> bool {
     if !pattern.contains('*') {
         return pattern == text;
@@ -282,7 +282,7 @@ fn segment_matches(pattern: &str, text: &str) -> bool {
     true
 }
 
-// / Compares the list of pattern segments with the parts of the path.
+/// Compares the list of pattern segments with the parts of the path.
 fn segments_match(pattern: &[&str], parts: &[String]) -> bool {
     if pattern.is_empty() {
         return parts.is_empty();
@@ -304,7 +304,7 @@ fn segments_match(pattern: &[&str], parts: &[String]) -> bool {
     segment_matches(pattern[0], &parts[0]) && segments_match(&pattern[1..], &parts[1..])
 }
 
-// / Whether a relative path fits the pattern of the scope.
+/// Whether a relative path fits the pattern of the scope.
 pub fn pattern_matches(pattern: &str, relative_path: &Path) -> bool {
     let segments: Vec<&str> = pattern.split('/').filter(|s| !s.is_empty()).collect();
     if segments.is_empty() {
@@ -320,7 +320,7 @@ pub fn pattern_matches(pattern: &str, relative_path: &Path) -> bool {
     segments_match(&segments, &parts)
 }
 
-// / Registry of permissions and confirmations.
+/// Registry of permissions and confirmations.
 pub struct GrantRegistry {
     clock: Arc<dyn Clock>,
     next_id: u64,
@@ -328,7 +328,7 @@ pub struct GrantRegistry {
     confirmations: Vec<Confirmation>,
 }
 
-// / A confirmation that was issued, with its expiration and its state.
+/// A confirmation that was issued, with its expiry and its state.
 struct Confirmation {
     token: ConfirmationToken,
     tool: String,
@@ -339,12 +339,12 @@ struct Confirmation {
 }
 
 impl GrantRegistry {
-    // / Registry with the system clock.
+    /// Registry with the system clock.
     pub fn new() -> Self {
         Self::with_clock(Arc::new(SystemClock))
     }
 
-    // / Registry with an injected clock (for the tests).
+    /// Registry with an injected clock (for the tests).
     pub fn with_clock(clock: Arc<dyn Clock>) -> Self {
         Self {
             clock,
@@ -354,10 +354,10 @@ impl GrantRegistry {
         }
     }
 
-    // / Grants a permission and returns its number.
+    /// Grants a permission and returns its number.
     ///
     /// If an identical permission already exists (same tool, same capability,
-    // /same root and same pattern) it returns the number of the existing one
+    /// same root and same pattern) it returns the number of the existing one
     /// instead of duplicating it.
     pub fn grant(
         &mut self,
@@ -393,19 +393,19 @@ impl GrantRegistry {
         Ok(id)
     }
 
-    // /Revokes a permission. Returns whether it was there.
+    /// Revokes a permission. Returns whether it was there.
     pub fn revoke(&mut self, id: u64) -> bool {
         let before = self.grants.len();
         self.grants.retain(|grant| grant.id != id);
         before != self.grants.len()
     }
 
-    // /All the live permissions.
+    /// All the live permissions.
     pub fn grants(&self) -> Vec<Grant> {
         self.grants.clone()
     }
 
-    // / The live permissions of one tool.
+    /// The live permissions of one tool.
     pub fn grants_for(&self, tool: &str) -> Vec<Grant> {
         self.grants
             .iter()
@@ -414,10 +414,10 @@ impl GrantRegistry {
             .collect()
     }
 
-    // / Whether the tool can do the operation on that path.
+    /// Whether the tool can do the operation on that path.
     ///
-    // / The path has to be inside the root of the permission and fit its
-    // /pattern. It returns the concrete permission that allows it.
+    /// The path has to be inside the root of the permission and fit its
+    /// pattern. It returns the concrete permission that allows it.
     pub fn allows(
         &self,
         tool: &str,
@@ -463,10 +463,10 @@ impl GrantRegistry {
         }
     }
 
-    // / Issues a confirmation for an operation that modifies something.
+    /// Issues a confirmation for an operation that modifies something.
     ///
-    // / The token is bound to the tool, the capability and the path, it expires
-    // / after ten minutes and it works only once.
+    /// The token is bound to the tool, the capability and the path, it expires
+    /// after ten minutes and it works only once.
     pub fn request_confirmation(
         &mut self,
         tool: &str,
@@ -488,7 +488,7 @@ impl GrantRegistry {
         Ok(token)
     }
 
-    // / Consumes a confirmation and says whether it is valid for that operation.
+    /// Consumes a confirmation and says whether it is valid for that operation.
     pub fn consume_confirmation(
         &mut self,
         token: &ConfirmationToken,
@@ -525,7 +525,7 @@ impl GrantRegistry {
         Ok(())
     }
 
-    // / Number of issued confirmations that are still unused.
+    /// Number of issued confirmations that are still unused.
     pub fn live_confirmations(&self) -> usize {
         self.confirmations
             .iter()
@@ -540,7 +540,7 @@ impl Default for GrantRegistry {
     }
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicU64, Ordering};
@@ -548,7 +548,7 @@ mod tests {
 
     static COUNTER: AtomicU64 = AtomicU64::new(0);
 
-    // / Clock that can be moved by hand.
+    /// Clock that can be moved by hand.
     struct FakeClock {
         instant: Mutex<SystemTime>,
     }
@@ -584,7 +584,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn a_grant_allows_inside_the_scope() {
         let (base, root) = scenario();
         let mut registry = GrantRegistry::new();
@@ -598,7 +598,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(base);
     }
 
-    # [test]
+    #[test]
     fn the_pattern_decides_not_only_the_root() {
         let (base, root) = scenario();
         let mut registry = GrantRegistry::new();
@@ -616,7 +616,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(base);
     }
 
-    # [test]
+    #[test]
     fn outside_the_root_fails_even_with_a_wide_pattern() {
         let (base, root) = scenario();
         let mut registry = GrantRegistry::new();
@@ -634,7 +634,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(base);
     }
 
-    # [test]
+    #[test]
     fn without_a_grant_it_fails_and_so_does_another_tool() {
         let (base, root) = scenario();
         let mut registry = GrantRegistry::new();
@@ -658,7 +658,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(base);
     }
 
-    # [test]
+    #[test]
     fn revoking_takes_the_grant_away() {
         let (base, root) = scenario();
         let mut registry = GrantRegistry::new();
@@ -673,7 +673,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(base);
     }
 
-    # [test]
+    #[test]
     fn an_identical_grant_is_not_duplicated() {
         let (base, root) = scenario();
         let mut registry = GrantRegistry::new();
@@ -688,7 +688,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(base);
     }
 
-    # [test]
+    #[test]
     fn writing_requires_confirmation_and_the_token_works_once() {
         let (base, root) = scenario();
         let mut registry = GrantRegistry::new();
@@ -713,7 +713,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(base);
     }
 
-    # [test]
+    #[test]
     fn the_token_does_not_work_for_another_operation() {
         let (base, root) = scenario();
         let mut registry = GrantRegistry::new();
@@ -741,7 +741,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(base);
     }
 
-    # [test]
+    #[test]
     fn the_token_expires() {
         let (base, root) = scenario();
         let clock = Arc::new(FakeClock {
@@ -764,7 +764,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(base);
     }
 
-    # [test]
+    #[test]
     fn a_read_capability_does_not_ask_for_confirmation() {
         let (base, _root) = scenario();
         let mut registry = GrantRegistry::new();
@@ -781,7 +781,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(base);
     }
 
-    # [test]
+    #[test]
     fn the_token_round_trips_in_hex() {
         let token = ConfirmationToken { id: random_bytes() };
         let hex = token.to_hex();
@@ -791,7 +791,7 @@ mod tests {
         assert!(ConfirmationToken::from_hex("short").is_none());
     }
 
-    # [test]
+    #[test]
     fn a_root_that_does_not_exist_cannot_be_granted() {
         let mut registry = GrantRegistry::new();
         assert!(matches!(

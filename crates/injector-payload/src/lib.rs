@@ -253,7 +253,7 @@ pub extern "C" fn getaddrinfo(
 /// compilador *"invalid definition of the runtime `open` symbol used by the
 // / standard library"*, and with the exact Rust variadic signature **does not allow reading**
 /// el argumento `mode` (el modo con el que se crea el fichero) ⇒ el gancho
-// / Could not forward the call.
+// / could not forward the call.
 ///
 // / **What is lost**: modules that are loaded **after** the payload are not
 /// enlazan su `open` con el gancho (los que ya estaban cargados **sí**: el
@@ -311,7 +311,7 @@ pub extern "C" fn unlink(path: *const c_char) -> c_int {
 // Installation (GOT patch)
 // ========================================================================= //
 
-// /A memory area of ​​the current process.
+// / A memory area of ​​the current process.
 struct Zona {
     inicio: u64,
     fin: u64,

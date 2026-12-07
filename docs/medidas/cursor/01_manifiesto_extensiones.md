@@ -1,9 +1,9 @@
-# CONTRACT 1 — MANIFEST OF EXTENSIONS AND ENTRY POINTS
+# CONTRATO 1 — MANIFIESTO DE EXTENSIONES Y PUNTOS DE ENTRADA
 
 Fuente: `usr/share/cursor/resources/app/extensions/*/package.json`.
 Todo lo listado es **medido** leyendo los manifiestos reales del paquete.
 
-# #1.0 Preliminary note on package format
+## 1.0 Nota previa sobre el formato del paquete
 
 **No hay `app.asar`.** En Cursor 3.32.4 el renderer **no** está empaquetado en un asar:
 `usr/share/cursor/resources/app/` es un **directorio** con `out/`, `extensions/`, `node_modules/`,
@@ -11,7 +11,7 @@ Todo lo listado es **medido** leyendo los manifiestos reales del paquete.
 
 → **No hay nada que desempaquetar.** Todo el análisis es lectura directa de ficheros.
 
-# #1.1 Anysphere/Cursor's 22 own extensions
+## 1.1 Las 22 extensiones propias de Anysphere/Cursor
 
 | # | Extensión | publisher | ver | `main` | `browser` | extensionKind | `contributes` | cmds | tamaño |
 |---|---|---|---|---|---|---|---|---|---|
@@ -38,7 +38,7 @@ Todo lo listado es **medido** leyendo los manifiestos reales del paquete.
 | 21 | `cursor-worktree-textmate` | everysphere | 0.0.1 | `—` | `—` | ['ui'] | languages, grammars, configurationDefaults | 0 | 0.0 MB |
 | 22 | `protobuf` | anysphere | 0.0.1 | `—` | `—` | ['ui'] | languages, grammars | 0 | 0.0 MB |
 
-# # 1.2 Literal description of each one
+## 1.2 Descripción literal de cada una
 
 ### `cursor-agent-exec`
 
@@ -217,7 +217,7 @@ Todo lo listado es **medido** leyendo los manifiestos reales del paquete.
 - peso en disco: 0.0 MB
 
 
-# #1.3 Product Entry Point (what is NOT an extension)
+## 1.3 Punto de entrada del producto (lo que NO es una extensión)
 
 | Fichero | Ruta | Tamaño | Qué es |
 |---|---|---|---|
@@ -242,7 +242,7 @@ Todo lo listado es **medido** leyendo los manifiestos reales del paquete.
 
 **NO existe `cursor-agent` en el paquete.** `usr/bin/` no está (todo cuelga de `usr/share/`).
 
-# #1.4 Rating for MegaDaemon
+## 1.4 Valoración para MegaDaemon
 
 | Aspecto | Valoración | Motivo |
 |---|---|---|

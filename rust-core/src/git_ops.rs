@@ -1,27 +1,27 @@
-// ! MegaDaemon v13.4 — Autonomous Git Operations.
+//! MegaDaemon v13.4 — Operaciones Git autonomousas.
 //!
-// ! The user wants megadaemon to "identify" and know how to use git: to
-// ! For self-improvement cycles to be continuous, Megadaemon must be able to
-// ! commit and push your own changes without manual intervention.
+//! El usuario quiere que megadaemon "se identifique" y sepa usar git: para
+//! que los ciclos de auto-mejora sean continuos, megadaemon debe poder
+//! commitear y pushear sus propios cambios sin intervención manual.
 //!
-// ! Safe default design:
+//! Diseño seguro por defecto:
 //!
-// ! * **a credential is never** written to the repo or the remote's URL;
+//! * **nunca** se escribe una credencial en el repo ni en la URL del remoto;
 //! * se usa el *credential helper* del dispositivo (`gh auth git-credential`)
-// !   which is already configured;
+//!   que ya está configurado;
 //! * **nunca** se hace `push --force`: sólo `push` normal;
-// ! * every commit carries an identifying signature of the daemon;
-// ! * the diff is **inspected** before committing and is returned in the
-// !   result, so that the final decision is visible.
+//! * todo commit lleva una firma identificativa del demonio;
+//! * el diff se **inspecciona antes** de commitear y se devuelve en el
+//!   resultado, de modo que la decisión final es visible.
 
 use serde_json::{json, Value};
 use std::path::{Component, Path};
 
-// / Identity with which megadaemon signs its commits.
+/// Identidad con la que megadaemon firma sus commits.
 pub const AGENT_NAME: &str = "MegaDaemon";
 pub const AGENT_EMAIL: &str = "megadaemon@agy.internal";
 
-// / Working repository on the device.
+/// Repositorio de trabajo en el dispositivo.
 pub const DEVICE_REPO: &str = "/data/data/com.termux/files/home/repos/megadaemon";
 
 fn git(args: &str, timeout_ms: u64) -> (i32, String, String) {
@@ -34,7 +34,7 @@ fn git(args: &str, timeout_ms: u64) -> (i32, String, String) {
     (r.code.unwrap_or(-1), r.stdout, r.stderr)
 }
 
-// / Repo status: branch, pending changes, remote, identity.
+/// Estado del repo: rama, cambios pendientes, remoto, identidad.
 pub fn status() -> Value {
     let (code, out, err) = git("status --porcelain=v1 -b 2>&1", 30_000);
     let (_c2, _branch_out, _) = git("rev-parse --abbrev-ref HEAD 2>&1", 15_000);
@@ -67,7 +67,7 @@ pub fn status() -> Value {
     })
 }
 
-// / Configured git identity on the device (no credentials).
+/// Identidad configurada de git en el dispositivo (sin credenciales).
 pub fn identity() -> Value {
     let (_, name, _) = git("config user.name 2>&1", 10_000);
     let (_, email, _) = git("config user.email 2>&1", 10_000);
@@ -83,7 +83,7 @@ pub fn identity() -> Value {
     })
 }
 
-// / Diff of pending changes (for prior inspection).
+/// Diff de los cambios pendientes (para inspección previa).
 pub fn diff(max_bytes: usize) -> Value {
     let (_, out, err) = git("diff --stat 2>&1", 30_000);
     let (_, full, _) = git("diff 2>&1", 45_000);
@@ -222,7 +222,7 @@ fn validate_paths(paths: Option<&[String]>) -> Result<Vec<String>, String> {
     Ok(paths.to_vec())
 }
 
-// / Commit history (summary).
+/// Historial de commits (resumen).
 pub fn log(n: usize) -> Value {
     let (_, out, _) = git(&format!("log --oneline -{} 2>&1", n.clamp(1, 200)), 30_000);
     json!({
@@ -231,37 +231,37 @@ pub fn log(n: usize) -> Value {
     })
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn commit_exige_confirmacion() {
         let r = commit_push("mensaje", None, false, false);
         assert_eq!(r["ok"], json!(false));
         assert_eq!(r["error"], json!("needs_confirm"));
     }
 
-    # [test]
+    #[test]
     fn mensaje_vacio_se_rechaza() {
         let r = commit_push("   ", None, true, false);
         assert_eq!(r["ok"], json!(false));
         assert_eq!(r["error"], json!("empty_message"));
     }
 
-    # [test]
+    #[test]
     fn la_identidad_del_agente_es_estable() {
         assert_eq!(AGENT_NAME, "MegaDaemon");
         assert!(AGENT_EMAIL.contains('@'));
         assert!(DEVICE_REPO.contains("megadaemon"));
     }
 
-    # [test]
+    #[test]
     fn la_ruta_del_repo_es_absoluta() {
         assert!(DEVICE_REPO.starts_with('/'));
     }
 
-    # [test]
+    #[test]
     fn paths_de_commit_son_explicitos_y_confinados_al_repo() {
         for paths in [
             None,

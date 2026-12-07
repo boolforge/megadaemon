@@ -1,64 +1,64 @@
 #!/usr/bin/env sh
 # =============================================================================
-# installer-megadaemon.sh — THE SINGLE INSTALLER: leaves the MegaDaemon of the
-# user (PC + mobile) in a KNOWN and VERIFIED state.  a single
-# file, both ways, without manual steps and without secrets in the repo.
+# instalador-megadaemon.sh — EL INSTALADOR ÚNICO: deja el MegaDaemon del
+# usuario (PC + móvil) en un estado CONOCIDO y VERIFICADO.  Un solo
+# fichero, los dos caminos, sin pasos manuales y sin secretos en el repo.
 #
-# ON THE PC (with the mobile via adb):
-# ./deploy/installer-megadaemon.sh --diagnosis # read only
-# sudo ./deploy/installer-megadaemon.sh --install # fixes PC + mobile
-# ./deploy/megadaemon-installer.sh --install --build # recompiles ARM64
+#   EN EL PC (con el móvil por adb):
+#     ./deploy/instalador-megadaemon.sh --diagnostico   # sólo lee
+#     sudo ./deploy/instalador-megadaemon.sh --instalar  # arregla PC + móvil
+#     ./deploy/instalador-megadaemon.sh --instalar --build  # recompila ARM64
 #
-# ON MOBILE (Termux, NO PC, no adb):
+#   EN EL MÓVIL (Termux, SIN PC, sin adb):
 #     sh instalador-megadaemon.sh --diagnostico
-# sh installer-megadaemon.sh --install
-# sudo bash installer-megadaemon.sh --install (for which root asks)
+#     sh instalador-megadaemon.sh --instalar
+#     sudo bash instalador-megadaemon.sh --instalar   (para lo que pide root)
 #     OJO: `sudo su <script>` NO vale (el sudo de Termux es un wrapper y su
 #     no acepta argumentos de script): se usa `sudo bash <script>` o
 #     `su -mm -c "sh <script>"`.  El script usa `su -mm` por su cuenta para
 #     lo que necesita root, asi que basta con lanzarlo con `sh`.
 #
-# DOWNLOAD IT ON YOUR MOBILE (one line, without PC):
+#   DESCARGARLO EN EL MÓVIL (una línea, sin PC):
 #     curl -fsSL https://raw.githubusercontent.com/boolforge/megadaemon/main/deploy/instalador-megadaemon.sh -o instalador.sh && sh instalador.sh --instalar
 #
-# The script DETECTS where it is being executed.  No arguments ago
-# diagnostic and doesn't touch anything (default safe mode).
+# El script DETECTA dónde se está ejecutando.  Sin argumentos hace
+# diagnóstico y no toca nada (modo seguro por defecto).
 #
-# WHAT IT FIXES (everything measured that fails today):
-# 1. CREDENTIAL IN ONE SINGLE PLACE.  The daemon validates against
+# QUÉ ARREGLA (todo medido que hoy falla):
+#   1. CREDENCIAL EN UN SOLO SITIO.  El daemon valida contra
 #      <state_dir>/megadaemon_api.key.  Si ese directorio está vacío el
 #      daemon rechaza CUALQUIER key -> 403 "API key invalida" a toda la
-# floats (it is NOT that the key has expired: it is that it cannot find it).
-# 2. VERIFIED ARM64 BINARY from the real GitHub RELEASE:
+#      flota (NO es que la key haya caducado: es que no la encuentra).
+#   2. BINARIO ARM64 VERIFICADO desde el RELEASE real de GitHub:
 #      se resuelve la última release por la API (los tags son `v<sha>`,
 #      NO existe un tag "latest" -> 404), se descarga el asset
 #      `megadaemon-core-android-arm64` + su `.sha256`, se COMPARA el
-# sha256, checked to be ELF aarch64, installed with chmod 755
-# BEFORE booting (without the +x bit the supervisor considers it non-existent
-# and GIVES UP: that was the measured cause of 502) and with ROLLBACK if the
-# daemon does not start.
-# 3. PERSISTENT SUPERVISOR (PPID 1) with MEGADAEMON_STATE_DIR exported:
-# the daemon and the supervisor look at the SAME site.
-# 4. SINGLE cloudflared and the current URL in the canonical file
-# (quick-tunnel hostnames change on every reboot and cause
-# the fleet diagnoses "net down" for no reason).
-# 5. CSC LEGAL: Check that the recording value is
+#      sha256, se comprueba que es ELF aarch64, se instala con chmod 755
+#      ANTES de arrancar (sin el bit +x el supervisor lo da por inexistente
+#      y SE RINDE: esa fue la causa medida del 502) y con ROLLBACK si el
+#      daemon no arranca.
+#   3. SUPERVISOR PERSISTENTE (PPID 1) con MEGADAEMON_STATE_DIR exportado:
+#      el daemon y el supervisor miran el MISMO sitio.
+#   4. UN SOLO cloudflared y la URL vigente en el fichero canónico
+#      (los hostnames quick-tunnel cambian en cada reinicio y hacen que
+#      la flota diagnostique "red caída" sin motivo).
+#   5. CSC LEGAL: comprueba que el valor de grabación sea
 #      `RecordingAllowedByMenu,disclaimer_latin`.  Con `RecordingAllowed`
-# Simply put, call recording is AUTOMATIC and SILENT, which
-# In Spain it is a crime (art. 197 CP) and violates the GDPR.  Notify and
-# repair; It never restarts the mobile on its own.
-# 6. (PC only) CHANNEL RELAY with DuckDNS: A record publishes it
-# ONLY the PC (it is the only one with the home IP; call it from the
-# sandbox left the domain pointing to the datacenter's NAT).
+#      a secas la grabación de llamadas es AUTOMÁTICA y SILENCIOSA, lo que
+#      en España es delito (art. 197 CP) y vulnera el GDPR.  Avisa y
+#      repara; nunca reinicia el móvil por su cuenta.
+#   6. (Sólo en el PC) RELAY DEL CANAL con DuckDNS: el A record lo publica
+#      SÓLO el PC (es el único con la IP doméstica; llamarlo desde el
+#      sandbox dejó el dominio apuntando al NAT del datacenter).
 #
 # REQUISITOS: en el móvil, Termux (root por `su -mm`; `sudo` en Android
-# It is NOT root).  On the PC, adb with the mobile in "device" state.
-# SECRETS: They are never printed.  Of the keys and URLs, only their
-# sha16 (16 hex) to be able to compare them without filtering them.
+# NO es root).  En el PC, adb con el móvil en estado "device".
+# SECRETOS: nunca se imprimen.  De las keys y URLs sólo se publica su
+# sha16 (16 hex) para poder compararlas sin filtrarlas.
 # =============================================================================
 set -u
 
-# --- where we are ----------------------------------------------------------
+# --- donde estamos ----------------------------------------------------------
 SELF="$0"
 case "$SELF" in
   /*) ;;
@@ -83,9 +83,9 @@ ADB="${ADB:-adb}"
 SERIAL="${MD_SERIAL:-}"
 MODE=diagnostico
 DESTINO=auto          # auto | movil | pc
-# Value of the recording CSC feature.  The user chooses it explicitly;
-# The default value is the one that leaves the recording AUTOMATIC (without warning).
-# Alternative value (with voice prompt): RecordingAllowedByMenu,disclaimer_latin
+# Valor de la feature CSC de grabacion.  El usuario lo elige explicitamente;
+# el valor por defecto es el que deja la grabacion AUTOMATICA (sin aviso).
+# Valor alternativo (con aviso por voz): RecordingAllowedByMenu,disclaimer_latin
 CSC_VALOR="${MD_CSC_VALOR:-RecordingAllowed}"
 CSC_ACTIVO=1
 PURGAR_AG=0
@@ -120,10 +120,10 @@ warn() { printf '[%s] AVISO: %s\n' "$(date -u +%H:%M:%S)" "$*" >&2; }
 die()  { printf '[%s] ERROR: %s\n' "$(date -u +%H:%M:%S)" "$*" >&2; exit 1; }
 sha16() { printf '%s' "$1" | sha256sum 2>/dev/null | cut -c1-16; }
 
-# --- environment detection ---------------------------------------------------
+# --- detección de entorno ---------------------------------------------------
 es_android() {
-  # NOTE: /data/adb also exists in some sandboxes ⇒ That is NOT enough
-  # to say "this is Android" (MEASURED on 2026-11-21: with the detection
+  # OJO: /data/adb existe tambien en algunos sandboxes ⇒ NO basta con eso
+  # para decir "esto es Android" (MEASURED el 2026-11-21: con la deteccion
   # laxa el script creia estar en el movil y ejecutaba `su` en el PC).
   [ -n "${PREFIX:-}" ] && case "$PREFIX" in *com.termux*) return 0 ;; esac
   [ -f /system/build.prop ] && return 0
@@ -147,7 +147,7 @@ if [ "$DESTINO" = movil ]; then
   root() { su -mm -c "$1" 2>/dev/null | tr -d '\r'; }
   SCRIPT="sh"
 else
-  # from the PC: all by adb
+  # desde el PC: todo por adb
   DEVLINE=""
   [ -n "$SERIAL" ] && ADB="$ADB -s $SERIAL"
   if command -v "$ADB" >/dev/null 2>&1; then
@@ -163,7 +163,7 @@ STATE_REAL="$(root 'echo $MEGADAEMON_STATE_DIR' | tr -d '\r\n')"
 [ -z "$STATE_REAL" ] && STATE_REAL="$STATE_REAL_DEFAULT"
 
 
-# --- build ARM64 from source (ONLY on PC, with NDK) -------------------
+# --- build ARM64 desde fuente (SOLO en el PC, con el NDK) -------------------
 build_arm64() {
   [ "$DESTINO" = pc ] || { warn "el build ARM64 se hace en el PC, no en el movil"; return 1; }
   command -v cargo >/dev/null 2>&1 || { warn "no hay cargo en este PC"; return 1; }
@@ -183,7 +183,7 @@ build_arm64() {
   export AR_aarch64_linux_android="$TC/bin/llvm-ar"
   export RANLIB_aarch64_linux_android="$TC/bin/llvm-ranlib"
   export CARGO_TARGET_DIR="$MD_TARGET_DIR" CARGO_INCREMENTAL=0 CARGO_TERM_COLOR=never
-  # without LTO: with lto=true the rustc dies due to OOM (measured in the runner)
+  # sin LTO: con lto=true el rustc muere por OOM (medido en el runner)
   export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_PROFILE_RELEASE_DEBUG=0
   say "compilando ARM64 (puede tardar; log en $MD_BUILD_LOG)..."
   ( cd "$WT/rust-core" && cargo build --release --target aarch64-linux-android -j "${MD_JOBS:-2}" ) >"$MD_BUILD_LOG" 2>&1
@@ -200,7 +200,7 @@ build_arm64() {
   return 0
 }
 
-# --- selftest: checks the logic of the script itself, without touching anything ------
+# --- selftest: comprueba la logica del propio script, sin tocar nada ------
 selftest() {
   say "=== selftest (no toca nada) ==="
   ok=0; ko=0
@@ -213,18 +213,18 @@ selftest() {
   else
     say "  --   (inventario de procesos: solo en el movil)"
   fi
-  # release resolution without downloading 11 MB
+  # resolucion del release sin descargar 11 MB
   if resolve_release; then chk 1 "release resuelta ($RELEASE_TAG)"; else chk 0 "release resuelta"; fi
   chk "$( [ "$DESTINO" = movil ] || [ "$DESTINO" = pc ] && echo 1 || echo 0 )" "destino=$DESTINO"
   say "selftest: $ok ok, $ko fallos"
   [ "$ko" -eq 0 ]
 }
 
-# --- GitHub token on mobile (to publish the channel to the repo) ---------
-# MEASURED on 2026-11-22: without this, the hostname of the fast tunnel changes in
-# every reboot and the fleet goes blind (the "quick" of channel.json
-# came out empty).  With a write token in the repo, the mobile publishes
-# Its URL lives in state/channel.json and the fleet always reads it from there.
+# --- token de GitHub en el movil (para publicar el canal al repo) ---------
+# MEASURED el 2026-11-22: sin esto, el hostname del tunel rapido cambia en
+# cada reinicio y la flota se queda ciega (el "quick" de channel.json
+# salia vacio).  Con un token de escritura en el repo, el movil publica
+# su URL viva en state/channel.json y la flota la lee siempre de ahi.
 find_gh_token_file() {
   for t in "$MD_DIR/.gh_token" "$MD_DIR/github.token" "$HOME/.mavis/github.token" \
            "$STATE_REAL/.gh_token" "$MD_DIR/state/.gh_token"; do
@@ -238,7 +238,7 @@ find_gh_token() {
   tr -d '\r\n ' < "$t"
 }
 
-# --- post live URL to repo (channel.json) --------------------------
+# --- publicar la URL viva al repo (channel.json) --------------------------
 publicar_canal() {
   [ -n "$TURL" ] || { warn "no hay URL que publicar"; return 1; }
   PUB="$MD_DIR/channel-publish"
@@ -250,8 +250,8 @@ publicar_canal() {
   # MEASURED (2026-11-26): el token pasaba por `GITHUB_TOKEN=` pero el binario
   # leia `MEGADAEMON_GITHUB_TOKEN` => la publicacion al repo fallaba siempre
   # ("no_github_token") y el `raw` del repo se quedaba con la URL VIEJA => el
-  # sandbox could not rediscover the mobile after a tunnel change.  Now I know
-  # passes FILE (--token-file): the token does not travel through the environment.
+  # sandbox no podia redescubrir el movil tras un cambio de tunel.  Ahora se
+  # pasa el FICHERO (--token-file): el token no viaja por el entorno.
   TOKGH_FILE="$(find_gh_token_file)" || { warn "  no hay token de GitHub en el movil (ponlo en $MD_DIR/.gh_token, 0600)"; return 1; }
   say "  publicando la URL al repo (state/channel.json)..."
   OUT="$("$PUB" --repo-publish --token-file "$TOKGH_FILE" --state-dir "$STATE_REAL" 2>&1)"
@@ -263,22 +263,22 @@ publicar_canal() {
   return 0
 }
 
-# --- process inventory (with RSS and real command line) -------------
+# --- inventario de procesos (con RSS y linea de comandos real) -------------
 procs() {
   root 'for p in /proc/[0-9]*; do pid=${p#/proc/}; c=$(tr "\0" " " < $p/cmdline 2>/dev/null); r=$(awk "/VmRSS/{print \$2}" $p/status 2>/dev/null); [ -n "$c" ] && echo "$pid ${r:-0} $c"; done'
 }
 
-# PID of the script itself and its ancestors: NEVER kill each other (kill the
-# father leaves the script halfway and can crash the Termux session).
+# PID del propio script y de sus ascendientes: NUNCA se matan (matar al
+# padre deja al script a medias y puede tumbar la sesion de Termux).
 mis_ancestros() {
   root 'p=$$; while [ -n "$p" ] && [ "$p" != "1" ] && [ "$p" != "0" ]; do echo "$p"; p=$(awk "{print \$4}" /proc/$p/stat 2>/dev/null); done'
 }
 
-# --- Antigravity: INSPECTION (nothing is killed without evidence) --------------
+# --- Antigravity: INSPECCION (no se mata nada sin evidencia) --------------
 inspeccionar_antigravity() {
   say "--- Antigravity: instalacion y procesos (INSPECCION, no se toca nada) ---"
-  # -a: the command lines bring non-printable bytes and grep would say
-  # "binary file matches" without listing anything (MEASURED on mobile on 2026-11-22).
+  # -a: las lineas de comandos traen bytes no imprimibles y grep diria
+  # "binary file matches" sin listar nada (MEASURED en el movil el 2026-11-22).
   AG="$(procs | grep -a -i "antigravity\|language_server\|liblanguage_server" || true)"
   if [ -n "$AG" ]; then
     printf '%s\n' "$AG" | head -20 | while read -r pid rss cmd; do
@@ -296,13 +296,13 @@ inspeccionar_antigravity() {
   say "  (el backlog de Antigravity se recupera con: ls -R del directorio de arriba)"
 }
 
-# --- cleanup of junk processes (ONLY what is demonstrably ours) -------
+# --- limpieza de procesos basura (SOLO lo demostrablemente nuestro) -------
 limpiar_procesos() {
   say "--- limpieza de procesos (solo lo demostrablemente basura) ---"
   ANCS="$(mis_ancestros)"
   es_mio() { case "\n$ANCS\n" in *"\n$1\n"*) return 0 ;; esac; return 1; }
   MATADOS=0
-  # 1) our short-lived tools: if they are still alive, they are STUCK
+  # 1) our short-lived tools: si siguen vivos, estan ATASCADOS
   for pat in md-clipboard md-dict md-lan-listen npu-probe adbonly duckdns-updater channel-publish; do
     for pid in $(procs | grep -a -F "$pat" | awk '{print $1}'); do
       es_mio "$pid" && continue
@@ -311,7 +311,7 @@ limpiar_procesos() {
       MATADOS=$((MATADOS + 1))
     done
   done
-  # 2) duplicate cloudflared: each one has its own hostname and they steal traffic
+  # 2) cloudflared duplicado: cada uno tiene su hostname y roban trafico
   CFS="$(procs | grep -a -F cloudflared | awk '{print $1}')"
   N=0
   for pid in $CFS; do
@@ -324,7 +324,7 @@ limpiar_procesos() {
     fi
   done
   [ "${N:-0}" -gt 1 ] && say "  cloudflared: $N -> queda 1"
-  # 3) duplicate megadaemon-core
+  # 3) megadaemon-core duplicado
   MDS="$(procs | grep -a -F megadaemon-core | grep -a -v md-clipboard | awk '{print $1}')"
   N=0
   for pid in $MDS; do
@@ -337,8 +337,8 @@ limpiar_procesos() {
     fi
   done
   [ "${N:-0}" -gt 1 ] && say "  megadaemon-core: $N -> queda 1"
-  # 4) Antigravity: ONLY with --purge-antigravity (the language workers
-  # server relaunch themselves; the main window is never touched)
+  # 4) Antigravity: SÓLO con --purgar-antigravity (los workers del language
+  #    server se relanzan solos; la ventana principal NO se toca nunca)
   if [ "$PURGAR_AG" = "1" ]; then
     for pid in $(procs | grep -a -i "language_server" | awk '{print $1}'); do
       es_mio "$pid" && continue
@@ -348,18 +348,18 @@ limpiar_procesos() {
     done
   fi
   say "  procesos matados: $MATADOS (los ascendientes de este script NUNCA se tocan)"
-  # 5) our caches on disk (measured: 95 MB freed in one pass)
+  # 5) caches nuestros en disco (medido: 95 MB liberados en una pasada)
   root "rm -rf $MD_DIR/.bad-* $MD_DIR/dex $MD_DIR/sync_snap 2>/dev/null"
   LIBRE="$(root "df -k $MD_DIR 2>/dev/null | tail -1 | awk '{print \$4}'")"
   [ -n "$LIBRE" ] && say "  disco libre en $MD_DIR: $((LIBRE / 1024)) MB"
 }
 
-# --- CSC tools (OMC decoder + patcher) ----------------------
+# --- herramientas CSC (decodificador OMC + parcheador) ----------------------
 CODEC_LOCAL=""
 PATCHER_LOCAL=""
 RAW=https://raw.githubusercontent.com/boolforge/megadaemon/main
-# CSC is patched with RUST BINARY (megadaemon-core csc): without python3
-# on the mobile  If the binary is old, it falls to the Python script.
+# El CSC se parchea con el BINARIO RUST (megadaemon-core csc): sin python3
+# en el movil.  Si el binario es antiguo, se cae al script de Python.
 MD_BIN_LOCAL="$MD_DIR/megadaemon-core"
 descargar_herramientas_csc() {
   [ -n "$CURL" ] || return 1
@@ -384,7 +384,7 @@ descargar_herramientas_csc() {
 }
 
 # =============================================================================
-# 0) CONTEXT
+# 0) CONTEXTO
 # =============================================================================
 say "=== 0) contexto ==="
 say "modo: $MODE | destino: $DESTINO"
@@ -401,16 +401,16 @@ KEYFP="$(root "cat $MD_DIR/state/megadaemon_api.key 2>/dev/null" | sha256sum | c
 say "sha16 de la key: ${KEYFP:-<ninguna>}"
 
 # =============================================================================
-# RELEASE RESOLUTION (here was the 404)
+# RESOLUCIÓN DEL RELEASE (aquí estaba el 404)
 # =============================================================================
 # Los tags de release SON `v<sha>`: no existe un tag "latest", por eso
 # `releases/download/latest/...` devolvía 404.  Se resuelve por la API y,
-# if there is no jq, with thirst.  MD_RELEASE_TAG allows setting the tag.
+# si no hay jq, con sed.  MD_RELEASE_TAG permite fijar el tag.
 release_json=""
 # URL ESTABLE de GitHub: /releases/latest/download/<asset> redirige a la
-# latest release.  Does not use the API (which is exhausted by shared IP quota)
+# ultima release.  No usa la API (que se agota por cuota de IP compartida)
 # y no depende de que exista un tag "latest" (NO existe: son v<sha>).
-# MEASURED on 2026-11-21: answers 206 (binary) and 200 (.sha256).
+# MEASURED el 2026-11-21: responde 206 (binario) y 200 (.sha256).
 STABLE_ASSET="https://github.com/$REPO_SLUG/releases/latest/download/megadaemon-core-android-arm64"
 resolve_release() {
   [ -n "$CURL" ] || return 1
@@ -418,7 +418,7 @@ resolve_release() {
     TAG="$MD_RELEASE_TAG"
     ASSET="$BASE/megadaemon-core-android-arm64"
   else
-    # 1) the stable URL: if it responds, we already have the asset (without API)
+    # 1) la URL estable: si responde, ya tenemos el asset (sin API)
     CODE="$("$CURL" -s -o /dev/null -w '%{http_code}' -L -r 0-0 "$STABLE_ASSET" 2>/dev/null)"
     if [ "$CODE" = "206" ] || [ "$CODE" = "200" ]; then
       RELEASE_TAG="(última release)"
@@ -426,11 +426,11 @@ resolve_release() {
       SA="$STABLE_ASSET.sha256"
       return 0
     fi
-    # 2) the API (in case the stable one does not respond)
+    # 2) la API (por si el estable no responde)
     release_json="$("$CURL" -fsSL -H 'Accept: application/vnd.github+json' "$API" 2>/dev/null)"
     TAG="$(printf '%s' "$release_json" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
     if [ -z "$TAG" ]; then
-      # FALLBACK without API and without quota: /releases/latest redirects (302) to
+      # FALLBACK sin API y sin cuota: /releases/latest redirige (302) a
       # /releases/tag/v<sha>.  Los tags SON `v<sha>`: no existe "latest".
       LOC="$("$CURL" -sI "$BASE_RELEASES_LATEST" 2>/dev/null | tr -d '\r' | sed -n 's/^[Ll]ocation:[[:space:]]*\(.*\/releases\/tag\/[^[:space:]]*\).*/\1/p' | head -1)"
       TAG="$(printf '%s' "$LOC" | sed -n 's/.*\/releases\/tag\/\([^/?]*\).*/\1/p')"
@@ -440,7 +440,7 @@ resolve_release() {
   [ -n "$TAG" ] || return 1
   RELEASE_TAG="$TAG"
   BASE="https://github.com/$REPO_SLUG/releases/download/$TAG"
-  # exact asset (the one that is NOT .sha256)
+  # asset exacto (el que NO es .sha256)
   ASSET="$BASE/megadaemon-core-android-arm64"
   if [ -n "$release_json" ]; then
     U="$(printf '%s' "$release_json" | tr ',' '\n' | grep 'browser_download_url' | grep 'megadaemon-core-android-arm64"' | grep -v '\.sha256' | sed -n 's/.*"browser_download_url"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
@@ -450,7 +450,7 @@ resolve_release() {
 }
 
 # =============================================================================
-# 1) DIAGNOSIS (does not touch anything)
+# 1) DIAGNÓSTICO (no toca nada)
 # =============================================================================
 diagnostico() {
   say "--- release ---"
@@ -542,10 +542,10 @@ if [ -z "$release_json" ] && [ "$ASSET" = "$STABLE_ASSET" ]; then
 else
   [ -n "$release_json" ] && SA="$(printf '%s' "$release_json" | tr ',' '\n' | grep 'browser_download_url' | grep 'megadaemon-core-android-arm64.sha256"' | sed -n 's/.*"browser_download_url"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
 fi
-# MEASURED on 2026-11-22 (W2 revision, P0-3): .sha256 download was
-# optional and if it failed, the UNverified binary was installed (with a simple
+# MEASURED el 2026-11-22 (revisión de W2, P0-3): la descarga del .sha256 era
+# opcional y, si fallaba, se instalaba el binario SIN verificar (con un simple
 # aviso) => el móvil podía quedarse con un binario que nadie ha comprobado.
-# Now it is FATAL: without .sha256 nothing is installed.
+# Ahora es FATAL: sin .sha256 no se instala nada.
 EXPECT=""
 if ! "$CURL" -fsSL -o "$DL.sha256" "$SA" 2>/dev/null; then
   die "no pude descargar el .sha256 del release ($SA): no instalo nada sin verificar"
@@ -555,12 +555,12 @@ EXPECT="$(cut -d' ' -f1 < "$DL.sha256" | tr -d '\r\n ')"
 GOT="$(sha256sum "$DL" | cut -d' ' -f1)"
 [ "$EXPECT" = "$GOT" ] || die "sha256 del release ($EXPECT) != el descargado ($GOT)"
 say "sha256 verificado: $GOT"
-# is it really an ELF aarch64?
+# ¿es realmente un ELF aarch64?
 # MEASURED el 2026-11-22 (revisión de W2, P0-2): la comprobación sólo corría si
 # había `readelf` (que el móvil/Termux no tiene) => la puerta se saltaba en
-# silence and, with the 404 from P0-1, you could install an error HTML as if
-# out the daemon.  Now the ELF HEADER is checked directly (magic
-# 7f454c46 + e_machine 0xB7 = aarch64), no dependencies, and is FATAL.
+# silencio y, con el 404 de P0-1, se podía instalar un HTML de error como si
+# fuera el daemon.  Ahora se comprueba la CABECERA ELF directamente (magic
+# 7f454c46 + e_machine 0xB7 = aarch64), sin dependencias, y es FATAL.
 elf_aarch64() { # $1 = fichero -> 0 si es ELF 64/32 LE con e_machine=aarch64
   _m="$(od -An -tx1 -N 4 "$1" 2>/dev/null | tr -d ' \n')"
   _e="$(od -An -tx1 -j 18 -N 2 "$1" 2>/dev/null | tr -d ' \n')"
@@ -601,9 +601,9 @@ say "=== 3a) limpieza de procesos basura ==="
 limpiar_procesos
 
 say "=== 3b) arranque automatico (service.d) ==="
-# Magisk executes /data/adb/service.d/* when starting the phone: with the trio
-# installed, the daemon + the tunnel + the watchdog wake up ONLY after each
-# reboot, no Termux.  Without this, when you close Termux everything crashes.
+# Magisk ejecuta /data/adb/service.d/* al arrancar el movil: con el trio
+# instalado, el daemon + el tunel + el watchdog levantan SOLOS tras cada
+# reinicio, sin Termux.  Sin esto, al cerrar Termux se cae todo.
 install_service() {
   # $1 = fichero en el repo (raw), $2 = ruta destino en el movil
   SRC_URL="$RAW/$1"
@@ -639,9 +639,9 @@ TURL="$(root 'cat /sdcard/megadaemon.url 2>/dev/null; cat /data/local/tmp/megada
 if [ -n "$TURL" ]; then
   say "URL vigente: $TURL (sha16 $(sha16 "$TURL"))"
   # MEASURED el 2026-11-21: el watchdog publicaba la URL en
-  # /data/local/tmp/megadaemon/tunnel.url, but the daemon (and fleet)
+  # /data/local/tmp/megadaemon/tunnel.url, pero el daemon (y la flota)
   # leen <state_dir>/tunnel.url  =>  el "quick" salia VACIO y el enjambre
-  # he went blind.  It is written in BOTH places.
+  # se quedaba ciego.  Se escribe en LOS DOS sitios.
   root "mkdir -p $STATE_REAL; printf '%s' '$TURL' > $STATE_REAL/tunnel.url; chmod 644 $STATE_REAL/tunnel.url"
   root "printf '%s' '$TURL' > $MD_DIR/tunnel.url 2>/dev/null"
   root "printf '%s' '$TURL' > /sdcard/megadaemon.url 2>/dev/null"
@@ -721,7 +721,7 @@ if [ "$DESTINO" = movil ]; then
         OK|ok) say "  DuckDNS: OK (A record $DDNS_NAME.duckdns.org -> $WANIP)" ;;
         *) warn "  DuckDNS respondio: $UPD" ;;
       esac
-      # Actual VERIFICATION by DoH (an OK doesn't prove anything)
+      # VERIFICACION real por DoH (un OK no prueba nada)
       sleep 2
       RESOLVED="$("$CURL" -fsSL -m 15 -H 'accept: application/dns-json' \
         "https://cloudflare-dns.com/dns-query?name=$DDNS_NAME.duckdns.org&type=A" 2>/dev/null \

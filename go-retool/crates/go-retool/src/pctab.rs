@@ -17,8 +17,8 @@ fn uvarint32(data:&[u8], pos:&mut usize)->Result<u32>{
 }
 fn zigzag(v:u32)->i32 { ((v>>1) as i32) ^ (-((v&1) as i32)) }
 
-// / Decode a complete pcvalue stream. The first value starts at pc_start with
-// /an implicit initial value -1. A zero uvdelta terminates only after the first
+/// Decode a complete pcvalue stream. The first value starts at pc_start with
+/// an implicit initial value -1. A zero uvdelta terminates only after the first
 /// pair. pcdelta is multiplied by the architecture's PC quantum (`minLC`).
 pub fn decode_pcvalue(data:&[u8], pc_start:u64, pc_quantum:u8, max_entries:usize)->Result<Vec<PcRange>>{
     if pc_quantum==0 { return Err(Error::Invalid("pc quantum is zero")); }
@@ -36,7 +36,7 @@ pub fn decode_pcvalue(data:&[u8], pc_start:u64, pc_quantum:u8, max_entries:usize
         let next=pc.checked_add(delta).ok_or(Error::Overflow("pc advance"))?;
         if next<pc { return Err(Error::Invalid("decreasing PC range")); }
         // A zero pcdelta is accepted as a same-PC state update, as runtime.step
-        // do not reject it. It produces no non-empty interval to emit.
+        // does not reject it. It produces no non-empty interval to emit.
         if next>pc { out.push(PcRange{pc_start:pc,pc_end:next,value}); }
         pc=next; first=false;
     }

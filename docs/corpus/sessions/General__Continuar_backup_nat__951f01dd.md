@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Continue nat backup
+# Continuar backup nat
 
 > Sesión `951f01dd-c1f6-4883-bee1-6a43f0ece2ff` · agente **General** · 100 mensajes
 

@@ -1,4 +1,4 @@
-# BRANCH AUDIT — MegaDaemon (2026-11-23)
+# AUDITORÍA DE RAMAS — MegaDaemon (2026-11-23)
 
 > **Base `main` medida:** `89a2237` — el `main` se mueve constante (el root integra ramas mientras se mide): las cifras `ahead/behind/novel` son de esa foto.
 > **Ramas auditadas:** 81 (todas las locales, `refs/heads/`) + `origin/*` revisadas aparte.
@@ -39,7 +39,7 @@ git show origin/main:state/mesh_board.json | python3 -c 'import sys,json; json.l
 
 > El repo es **público**: `boolforge/megadaemon` → `private=false, visibility=public` (push `2026-11-23T06:08:19Z`). `curl -s https://api.github.com/repos/boolforge/megadaemon`
 
-# #1. Summary by class
+## 1. Resumen por clase
 
 | clase | nº | qué hacer |
 |---|---|---|
@@ -48,7 +48,7 @@ git show origin/main:state/mesh_board.json | python3 -c 'import sys,json; json.l
 | 🔴 **D — RIESGOSA** | 6 | NO mergear |
 | ⚪ **C — OBSOLETA** | 49 | cerrar la rama |
 
-# #2. PRIORITIZED TABLE (integration order)
+## 2. TABLA PRIORIZADA (orden de integración)
 
 `novel` = commits cuyo *patch-id* **NO** está en `main` ⇒ lo que realmente falta.
 `🟢` = se integra ya · `🟡` = integrar con revisión manual · `🟠` = sin resolver · `🔴` = **NO mergear** · `⚪/⚫` = cerrar.
@@ -139,7 +139,7 @@ git show origin/main:state/mesh_board.json | python3 -c 'import sys,json; json.l
 
 `🔵` = la rama está **checked out en un worktree con un agente trabajando ahora** ⇒ no se toca. `A/M/D` = ficheros añadidos / modificados / borrados respecto a `main` (dos puntas).
 
-# #3.b. 🟢 B — MERGEABLE WITHOUT CONFLICT (7) — integrate now
+## 3.b. 🟢 B — MERGEABLE SIN CONFLICTO (7) — integrar ya
 
 ### `rama/ramas-auditoria-2026-11-23` — `bdcea7c` — 2026-11-23 08:34:47
 
@@ -196,7 +196,7 @@ git show origin/main:state/mesh_board.json | python3 -c 'import sys,json; json.l
 - 🔵 **Rama ocupada**: hay un worktree con un agente vivo ⇒ coordinar antes de tocar nada.
 - **Comando:** `git merge --no-ff agent/re-engine`
 
-# #3.b. 🟡 B ​​— MERGEABLE WITH CONFLICTS (19) — integrate with manual review
+## 3.b. 🟡 B — MERGEABLE CON CONFLICTOS (19) — integrar con revisión manual
 
 ### `rama/mitm-proxy-2026-11-23` — `fea8a41` — 2026-11-23 06:55:34
 
@@ -412,7 +412,7 @@ git show origin/main:state/mesh_board.json | python3 -c 'import sys,json; json.l
 - 🔴 **Marcadores de conflicto dentro de la rama:** `docs/ANDROID_EXYNOS2100_FINDINGS.md`
 - **Comando:** `NO MERGEAR   (si sólo interesa un fichero: git checkout agent/energia-v15 -- <fichero>)`
 
-# #3.c. ⚪ C — OBSOLETE (49) — close the branch
+## 3.c. ⚪ C — OBSOLETA (49) — cerrar la rama
 
 ### `agent/grabaciones-merge` — `a29d6bc` — 2026-11-21 14:46:06
 
@@ -769,7 +769,7 @@ git show origin/main:state/mesh_board.json | python3 -c 'import sys,json; json.l
 - 🔵 **Rama ocupada**: hay un worktree con un agente vivo ⇒ coordinar antes de tocar nada.
 - **Comando:** `(nada: cerrar)   git branch -D rama/audit-calidad-2026-11-23`
 
-# # 4. Points that are still open from history — MEASURED status
+## 4. Puntos que siguen abiertos del histórico — estado MEASURED
 
 Los 5 puntos que el jefe tenía abiertos. **No se repite ninguno**: lo que ya está hecho se dice con la prueba, y lo que no, con el comando para comprobarlo.
 
@@ -801,7 +801,7 @@ python3 /workspace/gen_branch_table.py <salida.md> <main_sha>
 
 **El truco que hace esto viable**: `git cherry` recalcula los patch-ids de los ~900 commits de `main` **en cada invocación** ⇒ 80 ramas × 15 min = 20 h. Precalculando los patch-ids de `main` **una sola vez** y comparando por `comm`, las 80 ramas salen en minutos. (Y `git patch-id` **necesita** las líneas `commit <sha>` del log: con `--format=""` la salida es vacía y el resultado es silenciosamente 0 ⇒ false "todo está integrado". Es la trampa que hizo perder una vuelta a esta auditoría.)
 
-# #6. Honest limitations of this audit
+## 6. Limitaciones honestas de esta auditoría
 
 1. `main` **se mueve mientras se mide** (el root integra ramas): las cifras `ahead/behind/novel` son la foto de `<main_sha>` y hay que recalcularlas si se integran más ramas antes de actuar.
 2. `git merge-tree --write-tree` predice los conflictos de un merge de 3 vías; **no** es un merge real: un fichero que hoy no conflictúa puede conflictar si cambia `main` antes del merge.

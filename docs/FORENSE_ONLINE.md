@@ -1,4 +1,4 @@
-# Online forensics: diagnose and recover the mobile as root
+# Forense online: diagnosticar y recuperar el móvil como root
 
 > Todo esto vive en **un binario de C de 43 KB** (`mddoctor`) que se instala
 > desde el propio release. No depende de Rust, ni de la librería de
@@ -6,7 +6,7 @@
 > **no existen**. Funciona, por tanto, **cuando el daemon está muerto**, que
 > es justo cuando hace falta.
 
-# # 1. The "online": paste this on your mobile
+## 1. El "online": pegar esto en el móvil
 
 Desde Termux en el **Samsung Galaxy S21 Ultra** (con root):
 
@@ -31,7 +31,7 @@ saber la URL nueva):
 sh -c 'curl -fsSL https://raw.githubusercontent.com/boolforge/megadaemon/main/deploy/megadaemon-oneliner.sh | sh -s -- --reconectar'
 ```
 
-# # 2. The modes of the binary
+## 2. Los modos del binario
 
 | Modo | Qué hace | ¿Toca el sistema? |
 |---|---|---|
@@ -48,7 +48,7 @@ Códigos de salida: `0` = todo OK · `1` = hay avisos · `2` = hay críticos ·
 `3` = uso incorrecto. Formato JSON estable (`schema: megadaemon.doctor/1`),
 con `--json`, e incluye `memoria_kb` (su propio consumo).
 
-# #3. From MegaDaemon (without ssh or ADB)
+## 3. Desde MegaDaemon (sin ssh ni ADB)
 
 ```sh
 megadaemon-core doctor salud        # el CLI reenvía cualquier subcomando
@@ -59,7 +59,7 @@ Y por la tool MCP `doctor` (acciones: `doctor`, `salud`, `entorno`, `repair`,
 `reconectar`, `scan`, `recover`, `todo`, `selftest`). Las acciones que tocan
 el sistema exigen `aplicar: true` **y** `confirmar: true`.
 
-# #4. Why it is reliable (everything MEASURED)
+## 4. Por qué es fiable (todo MEASURED)
 
 - **SHA-256 propio**, contrastado contra `sha256sum` y contra el vector
   conocido de la RFC: permite comprobar que el binario *en servicio* es la
@@ -76,7 +76,7 @@ el sistema exigen `aplicar: true` **y** `confirmar: true`.
   el modo `reconectar`.
 - **Tope de tamaño en el CI**: si `mddoctor` pasa de 100 KB, el job falla.
 
-# #5. Honest boundaries
+## 5. Límites honestos
 
 - El chequeo del **túnel público** es DNS + TCP en el 443, **no** HTTPS: sin
   TLS no se puede validar el certificado desde aquí. El origen local

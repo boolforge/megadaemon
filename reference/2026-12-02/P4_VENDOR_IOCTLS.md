@@ -1,9 +1,9 @@
-# P4 — Samsung/Exynos 2100 vendor's own ioctls
+# P4 — ioctls propios del vendor Samsung/Exynos 2100
 
 **Fecha**: 2026-11-20 · **Alcance**: `vendor_root/lib64` + `product_root/lib64` de la imagen reconstruida del producto (VN-ROM One UI 8)  
 **Verificado en el dispositivo**: SM-G998B/p3s (Exynos 2100), build `UP1A.231005.007`, vía MCP del maestro.
 
-# # 0. Methodology and correction of a false figure
+## 0. Metodología y corrección de una falsa cifra
 
 La primera versión del extractor (`p4_ioctl_scan.py`) daba **5.955 códigos de ioctl en 235 librerías**. Era un **falso positivo**: la búsqueda del valor de `w1` se hacía 80 instrucciones hacia atrás **sin detenerse en fronteras de control de flujo**, de modo quetomaba constantes de otros basic blocks y de otras funciones. 3.373 de esos códigos tenían además una letra de tipo no imprimible (`_IO('?',93)`, `_IO('?',32)`…), lo que delata el ruido.
 
@@ -15,7 +15,7 @@ La primera versión del extractor (`p4_ioctl_scan.py`) daba **5.955 códigos de 
 
 Control negativo adicional: `cat`/`date`/`base64` son el **mismo binario** (toybox 0.8.3-android, md5 `2e116e56…`, hardlink) y devuelven 13 ioctls reales de terminal (`TIOCGWINSZ` 0x5413, `TIOCGPKT` 0x5422 …) — no basura, pero tampoco Exynos.
 
-# #1. Figures
+## 1. Cifras
 
 | métrica | valor |
 |---|---|
@@ -25,7 +25,7 @@ Control negativo adicional: `cat`/`date`/`base64` son el **mismo binario** (toyb
 | códigos distintos | **134** |
 | familias de tipo no estándar (candidatas a *propio de Samsung*) | 8 |
 
-# #2. Non-standard ioctl families found
+## 2. Familias de ioctl no estándar halladas
 
 | letra | nº códigos distintos | códigos |
 |---|---|---|
@@ -93,7 +93,7 @@ Reparto de la familia `'V'` en el vendor:
 
 `0x40086200` = `_IOW('b', 0, 8)` aparece en `libhypermotion_core.so` y `libvdis_core.so` con el log `DMA_BUF_IOCTL_SYNC failed`: es el ioctl genérico de **DMA-BUF de Android**, no un ioctl de Exynos. Se cuenta aparte para no inflar el recuento de superficie proprietary.
 
-# #3. Real surface on the device (read from mobile, not inferred)
+## 3. Superficie real en el dispositivo (leída del móvil, no inferida)
 
 `/proc/devices` del móvil solo expone: `mem`, `tty`, `console`, `ptmx`, `misc`, `input`, `fb` (29), `video4linux` (81) y **`vision4linux` (82)**. El major 82 es exactamente el de `/dev/vertex10` (82,10) → **el driver del NPU se registra como dispositivo de la familia video4linux**, coherente con la interfaz VS4L. Con 396 nodos char y 120 de major de vendor:
 
@@ -116,7 +116,7 @@ Dos consecuencias directas para el resto del encargo:
 1. **P2 (TEE)**: `/dev/tzdev`, `/dev/tziwsock` y `/dev/tziwshmem` son **0666**. Son las puertas al *secure world* de TEEGris y son abribles por cualquier app del móvil. Es el mismo tipo de superficie que hizo famous a las rutas `ioctl` de Samsung, y conecta directamente con los 9 ioctls P2 ya publicados.
 2. **P6 (radio/ROM)**: `/dev/umts_rfs0` es el nodo del **Remote File System del módem** (ReSFS/KSUN). El grupo `system:radio` es su propietario; cualquier componente del grupo radio alcanza la FS del módem por ioctl, que es exactamente la superficie de los exploits KSUN/SUSFS.
 
-# # 4. What is left pending from P4
+## 4. Qué queda pendiente de P4
 
 - Emparejar cada ioctl con su nodo de dispositivo de forma exacta (las rutas de nodo se construyen en runtime, no son cadenas estáticas: el emparejamiento por proximidad de cadena da 0/333 nodules).
 - Re-verificar en el móvil los códigos que el corpus muestra pero que no he visto en hardware (display 'G', sensorhub 'E', HMC 'M').

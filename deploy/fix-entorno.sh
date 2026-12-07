@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# fix-entorno.sh — COMPATIBILITY ENTRY on the PC.
+# fix-entorno.sh — ENTRADA DE COMPATIBILIDAD en el PC.
 # La implementación ÚNICA es deploy/instalador-megadaemon.sh.
 set -u
 LOCAL="$(dirname "$0")/instalador-megadaemon.sh"

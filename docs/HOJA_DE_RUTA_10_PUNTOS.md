@@ -1,4 +1,4 @@
-# Roadmap: the 10 points of improvement requested by the user
+# Hoja de ruta: los 10 puntos de mejora pedidos por el usuario
 
 **Fecha:** 2026-11-25 · **Regla:** cada fila dice lo que **existe y está medido**
 (módulo y líneas) y lo que **falta**. Nada de "fantasmadas": si no está
@@ -19,7 +19,7 @@ Por eso la hoja está ordenada por **desbloqueo**, no por tamaño.
 
 ---
 
-# # Phase 0 — Unlocking (without this, nothing else can be measured)
+## Fase 0 — Desbloqueo (sin esto, nada más se puede medir)
 
 | # | Punto | Estado medido | Qué falta |
 |---|---|---|---|
@@ -40,7 +40,7 @@ Por eso la hoja está ordenada por **desbloqueo**, no por tamaño.
 | Instrumentación automática y total | `antigravity_fake_so.rs`, `antigravity_intercept.rs` (plan de hooks con pclntab real), `hooks_payload.rs` (payload embebido) |
 | **Falta** | Verificar en el móvil **con el build nuevo** (el de ahora no se ha podido medir desde fuera) |
 
-# # Phase 2 — Reverse engineer the agents you named
+## Fase 2 — Ingeniería inversa de los agentes que nombraste
 
 Estado real: `rust-core/src/agent_coding.rs` (2.763 líneas: sesiones, formato
 OpenAI, tools, compactación), `rust-core/src/agent_adapters.rs` (162),
@@ -60,7 +60,7 @@ binario ⇒ formato de sesión + lista de tools + endpoint):
 3. Extraer el **catálogo de tools** ⇒ richer tool-calling para MegaDaemon.
 4. Un **adaptador** por agente en `agent_adapters.rs`, con test de ida y vuelta.
 
-# # Phase 3 — Hardware, ROM, kernel
+## Fase 3 — Hardware, ROM, kernel
 
 | Punto | Estado medido | Qué falta |
 |---|---|---|
@@ -72,7 +72,7 @@ binario ⇒ formato de sesión + lista de tools + endpoint):
 | Consumo y cargador | `power_policy.rs`, `energy_automation.rs`, `battery_advance.rs`, `battery_saver.rs` | Falta: detección real del cargador (medido: este kernel **no** expone `charge_control_end_threshold`; se registra como NO SOPORTADO) |
 | Eficiencia del sistema | `oom_score_adj` −800/−900, topes de malloc, RSS adaptativo | Medido y funcionando |
 
-# # Phase 4 — Root, Magisk, LSPosed
+## Fase 4 — Root, Magisk, LSPosed
 
 | Punto | Estado medido |
 |---|---|
@@ -80,7 +80,7 @@ binario ⇒ formato de sesión + lista de tools + endpoint):
 | Ocultar root | `root_hide.rs` (1.774), `root_occlusion.rs` (1.342), `root_stealth.rs`, `root_intel.rs` — banco de pruebas `rootcheck` con veredicto y evidencia |
 | **LSPosed** | **NO existe**: la única mención es `SHAMIKO_REPO` (LSPosed/Shamiko) en `magisk_module.rs:1342`. Falta: módulo LSPosed (hooks Java), que es lo que permite tocar apps como BBVA |
 
-# # Phase 5 — Replacing apps and GUIs
+## Fase 5 — Sustitución de apps y GUIs
 
 | Punto | Estado medido |
 |---|---|
@@ -89,7 +89,7 @@ binario ⇒ formato de sesión + lista de tools + endpoint):
 | Portapapeles + sync | `clipboard.rs` (1.238), `sync.rs`, `kdeconnect.rs`, `sync_chats.rs`, `sync_web.rs` |
 | GUIs tipo gpui-mobile | Hoy: `webui.rs` (5.995 líneas, 19 vistas V2 servidas en el móvil). Falta: GUIs **nativas** ultra-eficientes |
 
-# # Phase 6 — Screen
+## Fase 6 — Pantalla
 
 Hoy sólo se **captura** el estado (`device_inventory.rs:173`:
 `wm size; wm density; getprop ro.sf.lcd_density`, y `densidad`/`lcd_density_prop`
@@ -99,7 +99,7 @@ líneas, con el mismo patrón que `config_efectiva` + endpoint `/api/v2/*`.
 
 ---
 
-# # Rules that this sheet inherits from the project
+## Reglas que esta hoja hereda del proyecto
 
 1. **Nada de fantasmadas**: cada afirmación con fichero:línea, test o medición.
 2. Un solo actor compila: `tools/build.sh` + `tools/guardia-compilacion.sh`.

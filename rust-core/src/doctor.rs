@@ -1,34 +1,34 @@
 //! Tool MCP `doctor`: el diagnóstico y la recuperación del móvil en UN comando.
 //!
-// ! WHY THIS MODULE
+//! POR QUÉ ESTE MÓDULO
 //! --------------------
 //! El binario `mddoctor` (C, 48 KB, sin dependencias) es el que sabe
-// ! diagnose the mobile **when the daemon is broken**, which is just when
-// ! is needed: it does not depend on the MegaDaemon library, it is compiled where it does not
+//! diagnosticar el móvil **cuando el daemon está roto**, que es justo cuando
+//! hace falta: no depende de la librería de MegaDaemon, se compila donde no
 //! hay RAM y se sube al móvil con un `cat`.
 //!
-// ! But the binary only works if someone calls it. This tool calls you to
-// ! via the MegaDaemon API, so root (or any agent)
-// ! you can diagnose the node from the same place you use for everything
-// ! others, without ssh or ADB.
+//! Pero el binario solo sirve si alguien lo llama. Esta tool lo invoca a
+//! través de la API de MegaDaemon, de modo que el root (o cualquier agente)
+//! puede diagnosticar el nodo desde el mismo sitio que usa para todo lo
+//! demás, sin ssh ni ADB.
 //!
-// ! WHAT IT ADDS REGARDING THE SCRIPTS IT REIMPLEMENTS
+//! LO QUE AÑADE RESPECTO A LOS SCRIPTS QUE REIMPLEMENTA
 //! ------------------------------------------------------
 //! `tools/estado-movil.sh` y `tools/verificar-movil.sh` hacen lo mismo a
-// ! hair, with one difference: the Android shell **does not have curl or wget**
+//! pelo, con una diferencia: el shell de Android **no tiene curl ni wget**
 //! (MEASURED), así que el chequeo de `/health` o no se hacía o dependía de
 //! `toybox`.  Aquí el chequeo va dentro del binario en C, con sockets POSIX.
 //!
-// ! And there is a SECURITY difference: the binary calculates the SHA-256 of the
-// ! binary **in service**, so you can check that the mobile
-// ! It is serving the build it claims to serve (and not an old or manipulated one).
+//! Y hay una diferencia de SEGURIDAD: el binario calcula el SHA-256 del
+//! binario **en servicio**, de modo que se puede comprobar que el móvil
+//! está sirviendo la build que dice servir (y no una vieja o manipulada).
 //!
 //! CAÍDA
 //! ------
-// ! If the binary is not installed, this tool does NOT fail: it returns the
+//! Si el binario no está instalado, esta tool NO falla: devuelve el
 //! diagnóstico nativo (`diagnostics::recoger()`), que es menos bueno pero
-// ! enough.  A diagnosis that does not work when the system is broken
-// ! It is worse than one that degrades.
+//! suficiente.  Un diagnóstico que no funciona cuando el sistema está roto
+//! es peor que uno que degrade.
 
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -41,7 +41,7 @@ fn prefijo() -> PathBuf {
     )
 }
 
-// / Where the binary can be.  The first one to exist wins.
+/// Dónde puede estar el binario.  El primero que exista gana.
 fn candidatos() -> Vec<PathBuf> {
     vec![
         prefijo().join("mddoctor"),
@@ -117,7 +117,7 @@ fn ejecutar(accion: &str, aplicar: bool, espera: u64) -> Option<String> {
 /// Dispatch de la tool MCP `doctor`.
 pub fn dispatch(args: &Value) -> Value {
     // Se aceptan "accion" y "action" (como en `telemetria`): una tool
-    // call with the key in English should not fall into the default case.
+    // llamada con la clave en ingles no debe caer'se al caso por defecto.
     let accion = args
         .get("accion")
         .or_else(|| args.get("action"))
@@ -133,10 +133,10 @@ pub fn dispatch(args: &Value) -> Value {
     let espera = args.get("espera").and_then(|v| v.as_u64()).unwrap_or(0);
 
     // `recover --apply` BORRA ficheros viejos del directorio de estado: es
-    // destructive, so it requires explicit confirmation (same convention
+    // destructivo, así que exige confirmación explícita (misma convención
     // que `root_stealth.apply` y `battery_saver.apply`).
     // `repair --apply` también toca el sistema (mkdir, chmod, mata procesos
-    // and relaunches the supervisor): same requirement.
+    // y relanza el supervisor): misma exigencia.
     if (accion == "recover" || accion == "repair" || accion == "reconectar") && aplicar {
         let confirmar = args
             .get("confirmar")
@@ -170,17 +170,17 @@ pub fn dispatch(args: &Value) -> Value {
     }
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn la_accion_por_defecto_es_doctor() {
         let v = dispatch(&json!({}));
         assert_eq!(v.get("accion").and_then(|x| x.as_str()), Some("doctor"));
     }
 
-    # [test]
+    #[test]
     fn se_aceptan_accion_y_action() {
         let v = dispatch(&json!({ "accion": "salud" }));
         assert_eq!(v.get("accion").and_then(|x| x.as_str()), Some("salud"));
@@ -188,10 +188,10 @@ mod tests {
         assert_eq!(v2.get("accion").and_then(|x| x.as_str()), Some("scan"));
     }
 
-    # [test]
+    #[test]
     fn si_no_hay_binario_devuelve_el_diagnostico_nativo() {
-        // The binary may or may not be in this test environment: what is NOT
-        // What can happen is that the tool returns an error.
+        // En este entorno de test puede o no estar el binario: lo que NO
+        // puede pasar es que la tool devuelva un error.
         let v = dispatch(&json!({ "accion": "doctor" }));
         assert_eq!(v.get("ok").and_then(|x| x.as_bool()), Some(true));
         let fuente = v.get("fuente").and_then(|x| x.as_str()).unwrap_or("");
@@ -201,9 +201,9 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn recover_aplicar_exige_confirmacion() {
-        // Without binary it doesn't matter: the verification is BEFORE executing it.
+        // Sin binario da igual: la comprobacion es ANTES de ejecutarlo.
         let v = dispatch(&json!({ "accion": "recover", "aplicar": true }));
         assert_eq!(v.get("ok").and_then(|x| x.as_bool()), Some(false));
         assert!(v.get("error").and_then(|x| x.as_str()).is_some());

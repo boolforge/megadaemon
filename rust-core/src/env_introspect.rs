@@ -1,26 +1,26 @@
-// ! MegaDaemon v14 — Environment introspection: **ask the phone, don't guess**.
+//! MegaDaemon v14 — Introspección del entorno: **preguntar al móvil, no adivinar**.
 //!
-// ! ## Why does it exist
+//! ## Por qué existe
 //!
 //! En la fase RE del Exynos 2100 seLost dos artefactos "que no existen": `NPU.bin`
 //! y `hw_keymaster`. No faltaban: **las rutas del volcado de ROM no correspondían
-// ! to live firmware**. An agent who *assumed* would have continued
-// ! drawing from a wrong image; one that *asks the device*
-// ! detects in one second.
+//! al firmware en vivo**. Un agente que hubiera *supuesto* habría seguido
+//! extrayendo de una imagen equivocada; uno que *pregunta al dispositivo* lo
+//! detecta en un segundo.
 //!
-// ! This module is the mechanical answer to that: **a tool that answers questions
-// ! from the environment by reading it from the device**, instead of deducing it.
+//! Este módulo es la respuesta mecánica a eso: **una tool que responde preguntas
+//! del entorno leyéndolo del dispositivo**, en vez de deducirlo.
 //!
-// ! ## Reply contract (required)
+//! ## Contrato de la respuesta (obligatorio)
 //!
-// ! Every answer carries **the source and the moment**, so that no one can
-// ! confuse an old data with a current one:
+//! Toda respuesta lleva **la fuente y el momento**, para que nadie pueda
+//! confundir un dato viejo con uno actual:
 //!
 //! ```json
 //! {
-// !   "ok": true, "action": "binaries", "question": "does NPU.bin exist?",
-// !   "available": true, "reason": null,
-// !   "source": "/vendor/bin,/system/bin,/vendor/lib64,/system/lib64",
+//!   "ok": true, "action": "binaries", "question": "¿existe NPU.bin?",
+//!   "available": true, "reason": null,
+//!   "source": "/vendor/bin,/system/bin,/vendor/lib64,/system/lib64",
 //!   "device": "SM-G998B (exynos2100)",
 //!   "ts": "2026-11-20T00:47:12Z",
 //!   "answer": { ... }
@@ -28,11 +28,11 @@
 //! ```
 //!
 //! Y cuando algo **no existe**, NO se inventa: `available:false` + `reason` con
-// ! the exact reason (path not found, no permission, binary not deployed...).
+//! el motivo exacto (ruta no encontrada, sin permiso, binario no desplegado…).
 //!
-// ! ## Actions
+//! ## Acciones
 //!
-// ! | action | what answers |
+//! | action | qué responde |
 //! |---|---|
 //! | `partitions` | qué particiones hay de verdad (`/dev/block/by-name`), con tamaño real y sha256 opcional |
 //! | `dev` | qué nodos hay en `/dev` (filtro), con modo/uid/gid |
@@ -44,11 +44,11 @@
 //! | `processes` | procesos del móvil que casen con un filtro |
 //! | `help` | lista de acciones y ejemplos |
 //!
-// ! Everything is **read-only**: it doesn't write anything, it doesn't reset anything.
+//! Todo es **de sólo lectura**: no escribe nada, no reinicia nada.
 
 use serde_json::{json, Value};
 
-// / Paths where binaries are searched (those for Samsung firmware).
+/// Rutas donde se buscan binarios (las de un firmware de Samsung).
 const BIN_DIRS: &[&str] = &[
     "/vendor/bin",
     "/system/bin",
@@ -57,10 +57,10 @@ const BIN_DIRS: &[&str] = &[
     "/vendor/lib64/hw",
     "/odm/bin",
     "/product/bin",
-    // AUDIT-ENV-01: these routes were missing, so the tool responded
-    // "available: false" on files that DO exist:
-    // /vendor/firmware/NPU.bin (1,506,272 B, measured on S21 Ultra) and the
-    // .rc of EDEN init in /vendor/etc/init.
+    // AUDIT-ENV-01: faltaban estas rutas, asi que la tool respondia
+    // "available: false" sobre ficheros que SI existen:
+    // /vendor/firmware/NPU.bin (1.506.272 B, medido en el S21 Ultra) y los
+    // .rc del init de EDEN en /vendor/etc/init.
     "/vendor/firmware",
     "/vendor/etc/init",
     "/vendor/etc/midas",
@@ -68,13 +68,13 @@ const BIN_DIRS: &[&str] = &[
     "/system/etc/init",
 ];
 
-// / Routes where device nodes are searched.
+/// Rutas donde se buscan nodos de dispositivo.
 const DEV_DIR: &str = "/dev";
 
-// / Device timestamp (UTC ISO-8601) backed by the host clock.
+/// Timestamp del dispositivo (UTC ISO-8601) con respaldo en el reloj del host.
 fn device_ts() -> String {
     // `android::root_exec` devuelve `ExecResult` (no `Result`): se adapta
-    // here so that the crate compiles (type error that blocked everyone).
+    // aquí para que el crate compile (fallo de tipos que bloqueaba a todos).
     {
         let r = crate::android::root_exec("date -u +%Y-%m-%dT%H:%M:%SZ", 4_000, 128);
         let t = r.stdout.trim().to_string();
@@ -89,7 +89,7 @@ fn device_ts() -> String {
     format!("epoch:{}", secs)
 }
 
-// / Device identifier (model + SoC).
+/// Identificador del dispositivo (modelo + SoC).
 fn device_id() -> String {
     let out = crate::android::root_exec(
         "getprop ro.product.model; getprop ro.hardware; getprop ro.board.platform",
@@ -108,7 +108,7 @@ fn device_id() -> String {
     parts.join(" / ")
 }
 
-// / Wraps a response with the contract (source, time, available/reason).
+/// Envuelve una respuesta con el contrato (fuente, momento, disponible/motivo).
 fn envelope(action: &str, question: &str, source: &str, answer: Value) -> Value {
     json!({
         "ok": true,
@@ -123,7 +123,7 @@ fn envelope(action: &str, question: &str, source: &str, answer: Value) -> Value 
     })
 }
 
-// / Answer of "does not exist": explicit reason, without inventing anything.
+/// Respuesta de "no existe": motivo explícito, sin inventar nada.
 fn unavailable(action: &str, question: &str, source: &str, reason: &str) -> Value {
     json!({
         "ok": true,
@@ -138,7 +138,7 @@ fn unavailable(action: &str, question: &str, source: &str, reason: &str) -> Valu
     })
 }
 
-// / Executes a read-only command and returns its stdout (trimmed).
+/// Ejecuta un comando de sólo lectura y devuelve su stdout (trimmed).
 fn ro(command: &str, max_chars: usize) -> String {
     let r = crate::android::root_exec(command, 25_000, max_chars.max(1_024));
     if r.timed_out {
@@ -147,7 +147,7 @@ fn ro(command: &str, max_chars: usize) -> String {
     r.stdout
 }
 
-// / Do you ask for sha256?
+/// ¿Pide sha256?
 fn wants_sha(args: &Value) -> bool {
     args.get("sha").and_then(|v| v.as_bool()).unwrap_or(false)
 }
@@ -177,7 +177,7 @@ fn stat_path(path: &str) -> Option<(String, String, u64, String)> {
     Some((mode, owner, size, target))
 }
 
-// / sha256 of a file (streaming, on the device itself).
+/// sha256 de un fichero (streaming, en el propio dispositivo).
 fn sha_of(path: &str) -> Option<String> {
     let out = ro(
         &format!(
@@ -269,12 +269,12 @@ pub fn parse_binaries(out: &str, dirs: &[&str]) -> Value {
     json!({ "count": items.len(), "matches": items })
 }
 
-// / Filter by substring, not case sensitive.
+/// Filtro por subcadena, sin distinguir mayúsculas.
 fn matches(hay: &str, needle: &str) -> bool {
     needle.is_empty() || hay.to_lowercase().contains(&needle.to_lowercase())
 }
 
-// / Tool entry point.
+/// Punto de entrada de la tool.
 ///
 /// `question` es texto libre para el agente; `action` es el verbo concreto.
 pub fn ask(question: &str, args: &Value) -> Value {
@@ -664,11 +664,11 @@ pub fn ask(question: &str, args: &Value) -> Value {
     }
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn parse_partitions_une_nombre_real_y_tamano() {
         let list = "boot\nvbmeta\nkeyrefuge\n";
         let rl = "boot /dev/block/sda1\nvbmeta /dev/block/sda2\nkeyrefuge /dev/block/sda21\n";
@@ -681,7 +681,7 @@ mod tests {
         assert_eq!(p["bytes"], 106496u64 * 512);
     }
 
-    # [test]
+    #[test]
     fn parse_binaries_solo_coge_ficheros_y_conserva_el_directorio() {
         let out =
             "-rwxr-xr-x 1 root root 436920 2026-01-01 00:00 /vendor/lib64/libeden_ud_npu.so\n\
@@ -694,19 +694,19 @@ drwxr-xr-x 2 root root 4096 2026-01-01 00:00 /vendor/lib64\n\
         assert_eq!(v["matches"][0]["bytes"], 436920u64);
     }
 
-    # [test]
+    #[test]
     fn help_documenta_las_acciones_y_el_contrato() {
         let v = ask("", &json!({ "action": "help" }));
         let acts = v["answer"]["actions"].as_array().unwrap();
         assert!(acts.iter().any(|a| a == "binaries"));
         assert!(acts.iter().any(|a| a == "partitions"));
-        // the contract: always source and ts
+        // el contrato: siempre source y ts
         assert!(v.get("source").is_some());
         assert!(v.get("ts").is_some());
         assert_eq!(v["available"], true);
     }
 
-    # [test]
+    #[test]
     fn sin_filtro_binaries_devuelve_motivo_y_no_inventa() {
         let v = ask("¿hay algum binario?", &json!({ "action": "binaries" }));
         assert_eq!(v["available"], false);
@@ -714,7 +714,7 @@ drwxr-xr-x 2 root root 4096 2026-01-01 00:00 /vendor/lib64\n\
         assert!(v["answer"].is_null());
     }
 
-    # [test]
+    #[test]
     fn path_vacio_devuelve_motivo() {
         let v = ask("", &json!({ "action": "path" }));
         assert_eq!(v["available"], false);

@@ -2,7 +2,7 @@
 //!
 //! MEASURED: el shell de Android NO tiene `su` fiable, ni `getcap`, ni
 //! `capsh`, ni `ping`, ni `curl`.  Todo esto se lee de `/proc` y `/sys`,
-// ! that always exists.  It is the answer to "what can this binary do
+// ! that always exist.  It is the answer to "what can this binary do
 //! AQUÍ?".
 
 extern crate alloc;
@@ -89,10 +89,10 @@ pub fn status_hex(clave: &str) -> Option<u64> {
 /// El valor hexadecimal de una clave en un TEXTO de `/proc/self/status`.
 ///
 /// MEASURED (2026-12-01): el parser estaba metido dentro de `status_hex`, que
-// / read the real file ⇒ the bank could not provide it without depending on the
+// / read the real file ⇒ the bank could not prove it without depending on the
 // / platform (in the CI runner, which goes in a container WITHOUT
 /// capacidades, `/proc/self/status` no tiene la línea `CapEff` y el test
-// / because failed of the ENVIRONMENT, not because of the code).
+// / failed because of the ENVIRONMENT, not because of the code).
 pub fn status_hex_de_lineas(texto: &str, clave: &str) -> Option<u64> {
     for linea in texto.lines() {
         if !linea.starts_with(clave) {
@@ -300,7 +300,7 @@ pub fn permisos(informe: &mut Informe, state_dir: &str) {
     }
 
     // REAL INTROSPECTION OF THE ENVIRONMENT (everything comes from /proc, without getcap or
-    // capsh, which does not exist on Android).
+    // capsh, which do not exist on Android).
     if let Some(cap) = status_hex("CapEff") {
         let caps = capacidades(cap);
         let es_root = es_root_efectivo(cap);

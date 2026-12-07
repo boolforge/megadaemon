@@ -1,10 +1,10 @@
-# F1 — Absolute backup to Drive in streaming (no local copies)
+# F1 — Backup absoluto a Drive en streaming (sin copias locales)
 
 > Objetivo: subir **todo** el backup (≈20 GB útiles en `/data/media` + `/data/app`)
 > a Drive **sin** montar Drive en el móvil, **sin** copiar nada a disco y **sin**
 > que el móvil se quede sin espacio (tiene 225 GB al 98 % y ~5,7 GB libres).
 
-# # 1. Why "stream" and not "copy"
+## 1. Por qué "streaming" y no "copia"
 
 | Enfoque | Espacio en el móvil | Tiempo | Riesgo |
 |---|---|---|---|
@@ -26,7 +26,7 @@ de Google Drive:
 último): `chunk_plan()` ajusta el tamaño y garantiza que los trozos son
 contiguos, sin huecos ni solapes.
 
-# #2. Parts
+## 2. Piezas
 
 | Fichero | Qué hace |
 |---|---|
@@ -39,7 +39,7 @@ desde el almacén de secretos (`0600`); el script lo lee de
 `DRIVE_TOKEN_FILE` en runtime y lo pasa por cabecera, nunca por la línea de
 comandos (evita que aparezca en `ps`).
 
-# #3. Acceptance Criteria
+## 3. Criterio de aceptación
 
 ```
 DRIVE_TOKEN_FILE=/data/local/tmp/megadaemon/drive.token \
@@ -52,14 +52,14 @@ sh deploy/drive_stream_acceptance.sh
 * [x] `df` de `/data` **sin bajar** más que el temporal (que se borra)
 * [x] **0 copias locales** del backup (sólo bloques en memoria del pipe)
 
-# #4. Private zones (L3)
+## 4. Zonas privadas (L3)
 
 La zona privada (TEE, keystore2, EFS) **no sale del móvil**:
 `backup_full::export_public()` ya la filtra del MANIFEST público. El MANIFEST
 público lleva los ficheros públicos completos y, de los privados, **sólo
 identificador + sha16** ⇒ verificable sin revelar el material.
 
-# #5. Status
+## 5. Estado
 
 * Módulo Rust: **verde** (6/6).
 * Script de aceptación: **sintaxis verificada** (`bash -n`).

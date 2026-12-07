@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# RE Go complete
+# RE Go completa
 
 > Sesión `cb36d262-4dcb-4f18-9c36-c58c1fdfa4b3` · agente **General** · 17 mensajes
 

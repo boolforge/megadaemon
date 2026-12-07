@@ -1,4 +1,4 @@
-# Plan: Updated kernel + NetHunter on the Galaxy S21 Ultra (Exynos 2100)
+# Plan: kernel actualizado + NetHunter en el Galaxy S21 Ultra (Exynos 2100)
 
 > **Estado: PREPARADO, NO EJECUTADO.** A la fecha de este documento (2026-11-22)
 > **no se ha flasheado nada, no se ha reiniciado el móvil y no se ha tocado la
@@ -9,7 +9,7 @@
 
 ---
 
-# #0. Executive summary (the first thing to read)
+## 0. Resumen ejecutivo (lo primero que hay que leer)
 
 | pregunta | respuesta |
 |---|---|
@@ -24,7 +24,7 @@
 
 ## 1. Estado real del kernel (medido el 2026-11-22 vía `root_exec`, timeout 11 s)
 
-# ## 1.1 Identity
+### 1.1 Identidad
 
 ```
 uname -a        → Linux localhost 5.4.242-28575149-abG998BXXSBGXED #1 SMP PREEMPT
@@ -73,7 +73,7 @@ para la reversión, malo para depurar).
   `/config/usb_gadget/g1`; UDC reales en `/sys/class/udc/`:
   **`10e00000.usb`** (dwc3, el bueno) y `dummy_udc.0`.
 
-# ## 1.3 Partitions and space
+### 1.3 Particiones y espacio
 
 * `/dev/block/by-name/`: `blcmd boot bota cache cp_debug cpefs dqmdbg dtbo efs
   fmp_selftest harx keyrefuge keystorage metadata misc nad_refer omr optics
@@ -91,7 +91,7 @@ para la reversión, malo para depurar).
 
 ---
 
-# # 2. PHASE 0 — Return point (DONE 2026-11-22)
+## 2. FASE 0 — Punto de retorno (HECHA el 2026-11-22)
 
 > **Estado: HECHA Y VERIFICADA.** No requiere opt-in porque **no escribe en
 > ninguna partición**: sólo lee bloques y copia a fichero.
@@ -131,7 +131,7 @@ es barato: no hay excusa para tocar el kernel sin él.
 * Además se subirán **al estado del móvil** (`/data/adb`, `service.d`, CSC) en
   la fase de "backups en general" (backlog P0 del repo), **no** en este plan.
 
-# ## 2.3 How to repeat it (automated)
+### 2.3 Cómo repetirlo (automatizado)
 
 ```bash
 # en el móvil (root) — el CLI hace volcado + SHA-256 + manifiesto
@@ -148,13 +148,13 @@ Equivalente por MCP: tool `kernel_backup`, acciones `backup` · `verify` ·
 
 ---
 
-# #3. PHASE A — All NetHunter you can have WITHOUT touching the kernel
+## 3. FASE A — Todo NetHunter que se puede tener SIN tocar el kernel
 
 > **Esta es la fase recomendada.** No toca particiones, no toca el bootloader,
 > no reinicia el móvil (salvo el reinicio opcional de Magisk para instalar un
 > módulo) y es **reversible borrando un directorio**.
 
-# ## A.0 Pre-check (measured, done)
+### A.0 Comprobación previa (medida, hecha)
 
 * Termux **instalado y con `sudo`** (`/data/data/com.termux/files/usr/bin/sudo`).
 * En Termux hay: `tar xz wget curl python git sudo pip pip3`.
@@ -167,7 +167,7 @@ Equivalente por MCP: tool `kernel_backup`, acciones `backup` · `verify` ·
   `com.termux*` y `catima`).
 * Espacio: **~33 GB libres** ⇒ cabe el rootfs `full` (1,7 GiB) sin problema.
 
-# ## A.1 NetHunter Rootless (no root, no kernel) — 20 min
+### A.1 NetHunter Rootless (sin root, sin kernel) — 20 min
 
 ```bash
 # 1. Termux
@@ -192,7 +192,7 @@ nethunter -c 'cat /etc/os-release; uname -m; which nmap sqlmap msfconsole'
   (el propio script avisa). ⇒ se instala **sin** `su`.
 * Reversión: `rm -rf $PREFIX/…/kali-arm64` + borrar el lanzador `nethunter`.
 
-# ## A.2 NetHunter Lite (real root + Metasploit database) — optional
+### A.2 NetHunter Lite (root real + base de datos de Metasploit) — opcional
 
 Dos vías, **sin kernel**:
 
@@ -212,7 +212,7 @@ Dos vías, **sin kernel**:
 #   chroot /data/local/tmp/nh /bin/bash
 ```
 
-# ## A.3 USB Gadget (HID/CDC/NCM) with FACTORY kernel — separate phase
+### A.3 Gadget USB (HID/CDC/NCM) con el kernel DE FÁBRICA — fase aparte
 
 **Por qué es posible (medido)**: `CONFIG_USB_F_HID=y`,
 `CONFIG_USB_CONFIGFS_F_HID=y`, `CONFIG_USB_CONFIGFS_SERIAL=y`,
@@ -253,7 +253,7 @@ echo 10e00000.usb > UDC         # enlazar al dwc3 real
 * **Sólo lectura hasta que el usuario lo pida**: la inspección ya está hecha
   (`ls`, `cat`), la escritura **no**.
 
-# ## A.4 External WiFi adapter (monitor mode + injection) — without kernel
+### A.4 Adaptador WiFi externo (monitor mode + inyección) — sin kernel
 
 * Hardware: **RTL8812AU / RTL8812BU / RTL88x2BU** (o Atheros AR9271 con
   `ath9k_htc`, que es el que mejor se documenta en la doc de NetHunter).
@@ -265,7 +265,7 @@ echo 10e00000.usb > UDC         # enlazar al dwc3 real
 * Sin adaptador: el WiFi interno (Exynos, driver propietario) **no** da
   monitor mode ⇒ imposible sin kernel Y sin hardware.
 
-# ## A.5 Phase A Verification
+### A.5 Verificación de la Fase A
 
 ```bash
 # daemon vivo y respondiendo
@@ -285,12 +285,12 @@ conectado); (3) decidir si se instala el módulo Magisk "generic" (implica
 
 ---
 
-# # 4. PHASE B — Updated kernel (OPTIONAL, with explicit opt-in)
+## 4. FASE B — Kernel actualizado (OPCIONAL, con opt-in explícito)
 
 > **Sólo si la Fase A no da el WiFi que se quiere** y el usuario acepta
 > explícitamente el riesgo. **NO se ha hecho nada de esta fase.**
 
-# ## B.0 Why NOT recommended (measured + documented)
+### B.0 Por qué NO se recomienda (medido + documentado)
 
 1. **No existe kernel de NetHunter para el 2100** ⇒ el "kernel NetHunter" es
    una-fiction en este dispositivo.
@@ -310,7 +310,7 @@ conectado); (3) decidir si se instala el módulo Magisk "generic" (implica
    (`RecordingAllowedByMenu`), backups en Drive y un daemon propio ⇒ **el
    coste de un bootloop es alto** y el beneficio, medido, es pequeño.
 
-# ## B.1 If it is still done: the exact 3 phases
+### B.1 Si aun así se hace: las 3 fases exactas
 
 **B.1.1 Preparación (no destructiva)**
 ```bash
@@ -361,7 +361,7 @@ su -mm -c 'getprop ro.build.version.oplusregion; ls /data/misc/ 2>/dev/null | he
 su -mm -c 'ls /sys/class/graphics 2>/dev/null; ls /dev/video* 2>/dev/null | head'
 ```
 
-# ## B.2 Rollback (the return point)
+### B.2 Rollback (el punto de retorno)
 
 Si el móvil **no arranca** (pantalla en negro / bucle de logo / bootloop):
 
@@ -395,7 +395,7 @@ Si el móvil **no arranca** (pantalla en negro / bucle de logo / bootloop):
    ⇒ imprime, por partición, el `sha256sum` previo, el `dd` exacto y el
    `sha256sum` posterior, para `boot`, `vendor_boot` y `recovery`.
 
-# ## B.3 What is asked of the user at each point of B
+### B.3 Qué se pide al usuario en cada punto de B
 
 | punto | qué se pide |
 |---|---|
@@ -406,7 +406,7 @@ Si el móvil **no arranca** (pantalla en negro / bucle de logo / bootloop):
 
 ---
 
-# #5. Automation delivered in this block
+## 5. Automatización entregada en este bloque
 
 | pieza | ruta | qué hace |
 |---|---|---|
@@ -424,7 +424,7 @@ Si el móvil **no arranca** (pantalla en negro / bucle de logo / bootloop):
 
 ---
 
-# #6. Decision requested from the user
+## 6. Decisión que se pide al usuario
 
 1. **Fase A.1** (NetHunter Rootless, sin root, sin kernel) — **recomendada**:
    ¿la instalo?

@@ -1,4 +1,4 @@
-# F3 — Fleet price table (the ONLY one, with source and date)
+# F3 — Tabla de precios de la flota (la ÚNICA, con fuente y fecha)
 
 > Referencia: [`MASTER_PLAN_V16.md`](MASTER_PLAN_V16.md) (fase **F3**).
 > No es un plan: es el **enumerado de modelos con su `source`** que el
@@ -24,7 +24,7 @@ que lo fija: confundir 1M con 1K = 1000× de más en el coste).
 **más alto** ⇒ una estimación de presupuesto nunca es optimista. La nota de la
 fila dice qué dos cifras estaban en conflicto.
 
-# # With quotable price
+## Con precio citable
 
 | Proveedor | Modelo | USD/1M in | USD/1M out | Fuente | Verificado | Matiz |
 |---|---|---|---|---|---|---|
@@ -106,7 +106,7 @@ re-commitear la tabla (con la nueva fecha) o el coste medido se queda viejo.
 > cambio**, así que el importe va marcado como *convertido (aproximado)* en la
 > nota de la fila, en vez de aparecer como desconocido.
 
-# # How to use
+## Cómo se usa
 
 ```rust
 use megadaemon_core::price_table::fleet_price_book;

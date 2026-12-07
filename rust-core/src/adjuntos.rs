@@ -1,29 +1,29 @@
-// ! The ATTACHMENTS of the conversations: the extraction, the saving and
-// ! the manifest for an LLM.
+//! The ATTACHMENTS of the conversations: the extraction, the saving and
+//! the manifest for an LLM.
 //!
-// ! MEASURED (2026-12-04, the boss): "every attachment of every
-// ! conversation (his and the other party's) has to be extracted and saved,
-// ! and everything has to be processable by an LLM".
+//! MEASURED (2026-12-04, the boss): "every attachment of every
+//! conversation (his and the other party's) has to be extracted and saved,
+//! and everything has to be processable by an LLM".
 //!
-// ! WHAT THIS MODULE DOES:
-// !   1) it reads the JSON of an export (Telegram) from the device;
-// !   2) it extracts the attachments (the owner's and the other party's) with
+//! WHAT THIS MODULE DOES:
+//!   1) it reads the JSON of an export (Telegram) from the device;
+//!   2) it extracts the attachments (the owner's and the other party's) with
 //!      the pure module of the crate `megadaemon-login` (no phone, with
-// !      tests);
-// !   3) it measures every file on the device (sha256 and size) and copies the
-// !      ones it can to the attachments directory;
-// !   4) it writes the manifest (Markdown and JSONL) WITH THE ACCOUNT of
-// !      every conversation: two accounts of the same service never merge.
+//!      tests);
+//!   3) it measures every file on the device (sha256 and size) and copies the
+//!      ones it can to the attachments directory;
+//!   4) it writes the manifest (Markdown and JSONL) WITH THE ACCOUNT of
+//!      every conversation: two accounts of the same service never merge.
 //!
-// ! WHAT IT DOES NOT DO (and it is written in NO-VERIFICADO.md): the
-// ! attachments of the conversations of the AI ​​apps (Gemini, ChatGPT, Claude,
-// ! Kimi, Grok, MiniMax, Manus) are not on the disk: they live in the web of
-// ! each service and its API does not expose the uploaded files.
+//! WHAT IT DOES NOT DO (and it is written in NO-VERIFICADO.md): the
+//! attachments of the conversations of the AI apps (Gemini, ChatGPT, Claude,
+//! Kimi, Grok, MiniMax, Manus) are not on the disk: they live in the web of
+//! each service and its API does not expose the uploaded files.
 
 use megadaemon_login::adjuntos::{attachments_of_export, manifest, manifest_jsonl};
 use serde_json::{json, Value};
 
-// / The directory of the attachments of a service and an account.
+/// The directory of the attachments of a service and an account.
 fn attachments_dir(service: &str, account: &str) -> String {
     let base = std::path::PathBuf::from(crate::cockpit_server::state_dir())
         .join("adjuntos")
@@ -32,15 +32,15 @@ fn attachments_dir(service: &str, account: &str) -> String {
     base.to_string_lossy().to_string()
 }
 
-// / The account that the daemon knows of a service (the one the login registered).
+/// The account that the daemon knows of a service (the one the login registered).
 fn account_of_service(service: &str) -> Option<crate::sync_web::CuentaRegistrada> {
     crate::sync_web::cuentas_registradas()
         .into_iter()
         .find(|c| c.service == service)
 }
 
-// / The state of the attachments: what there is, what was extracted and
-// / what was not.
+/// The state of the attachments: what there is, what was extracted and
+/// what was not.
 pub fn state(service: &str) -> Value {
     let account = account_of_service(service);
     let dir = account
@@ -63,7 +63,7 @@ pub fn state(service: &str) -> Value {
     })
 }
 
-// / Extracts the attachments of an export, saves them and writes the
+/// Extracts the attachments of an export, saves them and writes the
 /// manifest.
 ///
 /// `path` is the folder of the export on the device (the one with

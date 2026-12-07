@@ -14,7 +14,7 @@ is pending for MegaDaemon.  It is imperative:
 * New text in American English.  The original language of conversation content
   is never translated.
 
-# # Lane A - Conversations (what the boss sees)
+## Lane A - Conversations (what the boss sees)
 
 - **A1** done - One section per service, a list and a thread that look like
   the original app, and the metadata-only conversations show what the daemon
@@ -152,7 +152,7 @@ is pending for MegaDaemon.  It is imperative:
 - **A9** done - The first WhatsApp import reads the newest 200 messages of every
   chat (commit b2d2857a).
 
-# # Lane B - Knobs
+## Lane B - Knobs
 
 - **B1** doing - Salvage the dead fronts' sweep (107 files, +5,735/-1,314): the
   sweep DELETED the declarative authorship (`seccion_knobs!`), reads 427 keys
@@ -171,7 +171,7 @@ is pending for MegaDaemon.  It is imperative:
 - **B4** open - `modelos`: 20 declared knobs are never read; that part of the
   sweep is half-written.
 
-# # Lane C - Agentic system
+## Lane C - Agentic system
 
 - **C1** open - Agentic delegation of the proposals that no knob fixes: send
   them to an LLM/agent that solves them (`rust-core/src/agent_ajustes.rs`).
@@ -192,7 +192,7 @@ is pending for MegaDaemon.  It is imperative:
 - **C5** blocked - Subagents die with the plan's token ceiling (2056); the work
   falls back to serial execution.
 
-# # Lane D - Documentation, structure, Rust
+## Lane D - Documentation, structure, Rust
 
 - **D1** doing - Document 100% of the information of the conversation in `docs/`
   (a subagent is writing the set; this backlog is part of it).
@@ -202,7 +202,7 @@ is pending for MegaDaemon.  It is imperative:
   still Python or shell and the migration order.
 - **D4** doing - This backlog: every new ask lands here with an ID.
 
-# # Lane E - Phone
+## Lane E - Phone
 
 - **E1** open - The published channel and the relay `mdtmfnc.duckdns.org` are
   stale or down; only the current quick tunnel works.
@@ -211,7 +211,7 @@ is pending for MegaDaemon.  It is imperative:
 - **E3** open - The daemon takes about three minutes to come back after
   `reiniciar`.
 
-# # Lane F - Reverse engineering
+## Lane F - Reverse engineering
 
 - **F1** open - Catalog the 6 RE sources (bootrom USB, Exynos hacking, ionstack
   S21, GlobalConfusion, op-co, impalabs NPU).
@@ -220,7 +220,7 @@ is pending for MegaDaemon.  It is imperative:
 - **F3** open - The RE campaign in `artifacts/re/campaign` belongs to another
   session: do not stage it from this integration.
 
-# # Lane G - CI and quality
+## Lane G - CI and quality
 
 - **G1** doing - The installer bench scenario B05 is flaky: `pgrep` can return
   the `setsid` wrapper, and the assertion never checks equality because of the
@@ -234,7 +234,7 @@ is pending for MegaDaemon.  It is imperative:
   resources").
 - **G5** open - Watch the CI of `b2d2857a` (WhatsApp) to the end.
 
-# # Lane H – Housekeeping
+## Lane H - Housekeeping
 
 - **H1** open - English migration under the ratchet (`cockpit_server.rs`, 477
   lines).
@@ -244,7 +244,7 @@ is pending for MegaDaemon.  It is imperative:
   visible strings are in English: a real accessibility defect that no gate
   catches.
 
-# # Lane I - Total ingestion and one database
+## Lane I - Total ingestion and one database
 
 - **I1** open - Full-fidelity ingestion: every message of every conversation and
   every attachment, 100% copies, processed in chunks when needed.  NEXT: the
@@ -260,7 +260,7 @@ is pending for MegaDaemon.  It is imperative:
 - **I5** open - The agentic system uses all of it for reminders, alerts, ideas
   for agents and everything else that can be derived from it.
 
-# # Lane J - Continuous learning and massive memory
+## Lane J - Continuous learning and massive memory
 
 - **J1** open - Constant agentic loops on FREE accounts: providers, limits,
   rotation, budgets and circuit breakers.  NEXT: the research in
@@ -273,7 +273,7 @@ is pending for MegaDaemon.  It is imperative:
 - **J4** open - Total self-learning and self-improvement, including agentic
   capabilities.
 
-# # Lane K - MegaDaemon as the worker (free accounts)
+## Lane K - MegaDaemon as the worker (free accounts)
 
 - **K1** doing - Assign tasks to MegaDaemon and get the results back: the task
   The tasks the owner assigns (`assigned_task.rs`, `assigned_task_daemon.rs`, the tools `task_*` and the routes; commit `6144e750`).
@@ -288,7 +288,7 @@ is pending for MegaDaemon.  It is imperative:
 - **K3** open - The harness integrated into MegaDaemon (C2) and every code
   improvement applied in MegaDaemon itself, in Rust.
 
-# # Lane L - Reuse of the code the boss provides
+## Lane L - Reuse of the code the boss provides
 
 - **L1** doing - The campaign has 638 candidate ports in 184 dossiers
   (`artifacts/re/campaign/puertos-global.json`) and `PUERTOS-APLICADOS.md`
@@ -306,7 +306,7 @@ is pending for MegaDaemon.  It is imperative:
   (sync, messaging, WhatsApp, Telegram), the agent (loop, delegation, memory),
   the free accounts (providers, quotas) and the tasks.
 
-# # Lane M - MegaDaemon plans everything
+## Lane M - MegaDaemon plans everything
 
 - **M1** open - MegaDaemon is the planner: a first-class planning capability
   (a goal plus its context returns a structured plan: steps, acceptance
@@ -319,7 +319,7 @@ is pending for MegaDaemon.  It is imperative:
 - **M3** open - The master plan of every lane lives in `docs/PLAN.md`,
   generated from the backlog and from the plans of the daemon.
 
-# # Lane N - The local LLM of the phone
+## Lane N - The local LLM of the phone
 
 - **N1** open - The local engine answers garbage.  MEASURED (2026-12-04): to
   "Reply with the single word OK." it answers "with exact values from uptime",
@@ -358,7 +358,7 @@ is pending for MegaDaemon.  It is imperative:
   mode.  NEXT: the deliverable of the local-LLM agent in
   `/workspace/scratch/local_llm`.
 
-# # Lane O - The hardware, reverse engineered and used from Rust
+## Lane O - The hardware, reverse engineered and used from Rust
 
 - **O1** open - Take better advantage of the NPU of the Exynos 2100.  Today the
   project says that the NPU INT8 only goes through NNAPI and that llama.cpp has
@@ -374,7 +374,7 @@ is pending for MegaDaemon.  It is imperative:
   instead of shelling out (it already has the ADB client, the Go parser and
   the backups); the candidates are listed by the RE campaign.
 
-# # Lane P - The apps and the accounts of the phone
+## Lane P - The apps and the accounts of the phone
 
 - **P1** open - The Grok app cannot be installed or updated because of the
   Android API restriction.  MEASURED (2026-12-04): the phone is Android 14 (SDK
@@ -394,7 +394,7 @@ is pending for MegaDaemon.  It is imperative:
   them and prepare the upload per account in `/workspace/scratch/manus`; nothing
   is uploaded and no account is touched.
 
-# # Lane Q - The web versions: a Puppeteer for the phone
+## Lane Q - The web versions: a Puppeteer for the phone
 
 - **Q1** doing - All the services have a web version and the owner wants them
   The client of the DevTools protocol (`crates/webcdp`) and the module of the daemon (`sync/web_cdp.rs`) with the tools `web_*` and the routes `/api/web/...` (commit `ae7e3a71`).  NOT VERIFIED: the DOM selectors of the eight services against the real pages.
@@ -412,7 +412,7 @@ is pending for MegaDaemon.  It is imperative:
   The login of the native apps (`crates/login` and `rust-core/src/login.rs`; the tools `login_app`, `login_estado`, `login_recetas`; commit `a4c4c3cc`).  BLOCKED ON THE OWNER: the phone has to be unlocked and the account has to be written once in `/data/adb/megadaemon/state/login-account`.
   (`uiautomator dump` plus `input`), in `/workspace/scratch/login`.
 
-# # Lane R - The repository: private and mirrored
+## Lane R - The repository: private and mirrored
 
 - **R1** doing - Make the GitHub repository private (the owner authorized it,
   The updater, the installers and the release job work with a private repository (the token of the vault, never in argv) and the budget of the free plan is measured (commit `84b527ed`).  LEFT: the owner creates the repositories and gives the tokens; the change of visibility is the LAST step (`docs/OPERATIVA.md` section 11).
@@ -434,7 +434,7 @@ is pending for MegaDaemon.  It is imperative:
   are a self-hosted Gitea on the phone or the PC, or the accounts the owner
   already has.
 
-# # Lane S - Gmail
+## Lane S - Gmail
 
 - **S1** doing - MegaDaemon must be able to access ALL the Gmail accounts of the
   The reader of the Gmail API v1 with one token per account, the tools and the consent flow by loopback (commit `8be01fa2`).  MEASURED: the phone has SEVEN Google accounts and ONE is reachable today; the other six need the consent of the owner.
@@ -443,7 +443,7 @@ is pending for MegaDaemon.  It is imperative:
   it: a consent screen cannot be crossed by an agent), and the Gmail client in
   Rust that reads messages, threads and attachments into the store and the hub.
 
-# # Lane T - The tokens are never lost
+## Lane T - The tokens are never lost
 
 - **T1** doing - Hardening of the preservation and the recovery of the tokens
   The audit of every secret, the encrypted and versioned backup and the recovery in one command (commit `9a55b287`).  LEFT: the owner sets the passphrase and runs the first backup.
@@ -453,7 +453,7 @@ is pending for MegaDaemon.  It is imperative:
   is tested.  NEXT: the design and the implementation in
   `/workspace/scratch/tokens`.
 
-# # Working rules (the boss, 2026-12-04)
+## Working rules (the boss, 2026-12-04)
 
 - Everything is written here; nothing is lost; focus is never dropped.
 - Parallelize: the work that does not need the integrator runs in subagents.

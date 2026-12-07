@@ -6,7 +6,7 @@ and the daemon was NOT restarted: this lane was **read-only** on the device.
 
 ---
 
-# #1.The short answer
+## 1. The short answer
 
 * The phone has **SEVEN** Google accounts (not three).
 * **ONE** of them is reachable today: `jfcarrb@gmail.com`, with the
@@ -23,9 +23,9 @@ and the daemon was NOT restarted: this lane was **read-only** on the device.
 
 ---
 
-# # 2. What was MEASURED (with the commands)
+## 2. What was MEASURED (with the commands)
 
-# ## 2.1 The accounts of the phone — SEVEN, not three
+### 2.1 The accounts of the phone — SEVEN, not three
 
 The task said three; the truth is seven.  The source is the table `accounts`
 of the provider of contacts of the phone
@@ -53,7 +53,7 @@ N_GOOGLE 7
 (The table has 30 rows: the phone, the two SIMs, the aggregator, WhatsApp and
 the seven Google accounts.)
 
-# ## 2.2 The credential of the SANDBOX is revoked
+### 2.2 The credential of the SANDBOX is revoked
 
 `/workspace/md-secrets/gdrive_credentials.json` (and `application_default_credentials.json`,
 the same file) has the shape of an `authorized_user` credential:
@@ -75,7 +75,7 @@ POST https://oauth2.googleapis.com/token
 
 **Nobody can read the mail with the credential of the sandbox.**
 
-# ## 2.3 The credential of the PHONE works and it IS a Gmail account
+### 2.3 The credential of the PHONE works and it IS a Gmail account
 
 `/data/adb/megadaemon/state/gdrive_credentials.json` (313 B, mode 0600) has
 the SAME client (`client_id` sha16 `dca5dd23999fbd68`) and a DIFFERENT refresh
@@ -122,7 +122,7 @@ GET gmail/v1/users/me/messages/<id>?format=full
 The shape of the answer is EXACTLY the one that `gmail.rs::parse_message`
 expects (that is why the parser was written against it).
 
-# ## 2.4 The device flow is NOT available for this client
+### 2.4 The device flow is NOT available for this client
 
 ```
 POST https://oauth2.googleapis.com/device/code
@@ -133,7 +133,7 @@ POST https://oauth2.googleapis.com/device/code
 The lane answers this honestly: `gmail_accounts` probes the endpoint and says
 `device_flow.supported = false` with the literal error.
 
-# ## 2.5 The loopback IS accepted
+### 2.5 The loopback IS accepted
 
 ```
 GET https://accounts.google.com/o/oauth2/v2/auth
@@ -162,7 +162,7 @@ POST https://oauth2.googleapis.com/token
 So the shape of the request of the consent is the one that Google answers:
 the code, the client, the secret and the redirect URI of the loopback.
 
-# ## 2.6 The OAuth client is SHARED
+### 2.6 The OAuth client is SHARED
 
 The `client_id` of the instance is the same for every account: only the
 refresh token changes.  That is why the lane asks the owner for a token of
@@ -170,7 +170,7 @@ THIS client (the one of Drive) and does not need a new client per account.
 
 ---
 
-# #3. What was built
+## 3. What was built
 
 ### 3.1 `rust-core/src/gmail.rs` (the whole lane, 2 391 lines)
 
@@ -184,7 +184,7 @@ THIS client (the one of Drive) and does not need a new client per account.
 | the consent | the loopback flow (the URL of Google, the exact steps and the exchange of the code), with the second way (the owner copies the `code` of the address bar when the browser is on another device). |
 | the redaction | `redact()` hides the tokens of Google (`ya29.…`, `1//…`, `GOCSPX-…`) on top of the policy of the instance (`megadaemon-redact`).  Every error that leaves the module goes through it. |
 
-# ## 3.2 The tools (the catalog of MCP)
+### 3.2 The tools (the catalog of MCP)
 
 | tool | what it does |
 |---|---|
@@ -228,7 +228,7 @@ by itself as a chip of the list of the conversations when the store has mail.
 
 ---
 
-# # 4. What works today
+## 4. What works today
 
 * `jfcarrb@gmail.com` is readable **today**, with the credential that the
   daemon already had (nothing has to be installed and no consent is needed
@@ -239,7 +239,7 @@ by itself as a chip of the list of the conversations when the store has mail.
 * The store, the merge, the separation of the accounts and the redaction are
   proved by the tests of the isolated crate.
 
-# # 5. What is blocked on the consent of the owner
+## 5. What is blocked on the consent of the owner
 
 The SIX other accounts:
 
@@ -252,7 +252,7 @@ darkataro@gmail.com
 juanperezroldan763@gmail.com
 ```
 
-# ## 5.1 The exact steps (the loopback)
+### 5.1 The exact steps (the loopback)
 
 For every one of them:
 
@@ -299,7 +299,7 @@ For every one of them:
 The whole flow can also be done from the cockpit: the card of Gmail has the
 button and the box for the code.
 
-# ## 5.2 Why not the device code
+### 5.2 Why not the device code
 
 Because the client of the instance answers `invalid_client` ("Invalid client
 type.") to `POST /device/code` (measured in 2.4).  A different OAuth client
@@ -310,7 +310,7 @@ unavailable and uses the loopback, which the SAME client accepts.
 
 ---
 
-# #6. How to reproduce the measurements
+## 6. How to reproduce the measurements
 
 ```
 # the accounts of the phone (read-only)
@@ -334,7 +334,7 @@ of Google.  It never prints a secret (only sha16 and lengths).
 
 ---
 
-# # 7. Limits that were NOT crossed
+## 7. Limits that were NOT crossed
 
 * No account was created in any third-party service.
 * No consent screen was crossed: the daemon never types the password, never

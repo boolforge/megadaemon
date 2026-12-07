@@ -3,7 +3,7 @@
 > Analizado **offline** en el sandbox con el APK descomprimido facilitado por el usuario (el móvil
 > estaba con el túnel caído, HTTP 530). Todo lo de aquí es del **fichero real**, con hashes.
 
-# #0. Artifact identity
+## 0. Identidad de los artefactos
 
 | Artefacto | sha256 | Bytes |
 |---|---|---|
@@ -14,7 +14,7 @@
 El `classes.dex` **coincide byte a byte** con el de la app instalada en el móvil
 (`ru.drjmwdme.cgwbfzijr`) ⇒ mismo binario, sólo renombrado/ofuscado el paquete.
 
-# #1. What it really is: **Lucky Patcher (chelpus) repackaged**
+## 1. Qué es realmente: **Lucky Patcher (chelpus) reempaquetado**
 
 * **Paquete** `ru.drjmwdme.cgwbfzijr` (ofuscado); clases `App`, `MainActivity`…`MainActivity10`,
   `PatchService`, `BinderActivity`, `NotificationService`, `OnBootReceiver`, `OnAlarmReceiver`,
@@ -63,7 +63,7 @@ particiones firmadas por Samsung y AVB `green` ⇒ un APK con testkey **no** pas
 de firma ⇒ no sirve para parchear apps de sistema; **sí** para re-firmar terceros.
 ⇒ **Riesgo real**: envío del APK a un tercero (`patch.chelpus.com/submit`), IPs sin TLS, root y Xposed.
 
-# #4. Declared permissions (20)
+## 4. Permisos declarados (20)
 
 `ACCESS_SUPERUSER` · `REQUEST_INSTALL_PACKAGES` · `REQUEST_DELETE_PACKAGES` · `QUERY_ALL_PACKAGES` ·
 `MANAGE_EXTERNAL_STORAGE` · `READ/WRITE_EXTERNAL_STORAGE` · `WRITE_MEDIA_STORAGE` ·
@@ -74,13 +74,13 @@ de firma ⇒ no sirve para parchear apps de sistema; **sí** para re-firmar terc
 ⇒ `ACCESS_SUPERUSER` + `REQUEST_INSTALL_PACKAGES` + `QUERY_ALL_PACKAGES` = **pide root y puede
 instalar/desinstalar paquetes**.
 
-# #5. Others
+## 5. Otros
 
 * `assets/AdsBlockList.txt` (80 líneas): bloqueo de anuncios por patrón (`[HTTP]`, `/ads`, `.ads.`, `advert`, `.gstatic.com`…).
 * 1.170 blobs base64 ≥40 chars (certs X.509 DER, p. ej. `MIIEvgIBADANBgkqhkiG9w0…`).
 * **Sin `lib/*.so`**: un solo DEX, todo el SDK de firma en Java.
 
-# # 6. How to check (without mobile)
+## 6. Cómo se comprueba (sin móvil)
 
 ```bash
 sha256sum classes.dex AndroidManifest.xml
@@ -91,7 +91,7 @@ ls -la assets/ keys/
 python3 tools/re/axml.py AndroidManifest.xml     # manifiesto AXML sin aapt
 ```
 
-# #7. Recommendation for the user
+## 7. Recomendación para el usuario
 
 Marina Patcher en el móvil = Lucky Patcher ofuscado, con **claves de firma de AOSP dentro**,
 **módulo Xposed**, permisos de **root** y de **instalar/desinstalar paquetes**, y **envío del APK

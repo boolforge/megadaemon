@@ -1,4 +1,4 @@
-# CHAT/LLM ADVERSAR AUDIT — MegaDaemon v16
+# AUDITORÍA ADVERSARIAL DE LA PARTE DE CHAT/LLM — MegaDaemon v16
 
 * **Fecha:** 2026-11-22
 * **Rama:** `agent/llm-testing-v16` · **Base:** `origin/main` @ `f43a010`
@@ -20,7 +20,7 @@
 
 ---
 
-# #0. Executive Summary
+## 0. Resumen ejecutivo
 
 | | |
 |---|---|
@@ -47,7 +47,7 @@
 
 ---
 
-# #1. The six questions, answered
+## 1. Las seis preguntas, respondidas
 
 ### (a) ¿Se filtra alguna credencial en logs, errores, `list_providers_redacted` o la traza de routing?
 
@@ -71,7 +71,7 @@
   `ProviderError::redacted()` ⇒ **sin credenciales** (test:
   `la_api_key_del_proveedor_no_llega_al_cliente`).
 
-# ## (b) Can the fallback fall on a provider NOT enabled, paying, or **retired** without warning?
+### (b) ¿El fallback puede caer en un proveedor NO habilitado, de pago, o **retirado** sin avisar?
 
 | caso | antes | ahora |
 |---|---|---|
@@ -146,7 +146,7 @@ el resto de la cascada gastaba en un proveedor retirado sin decir nada.
   * Ahora: el CLI necesita `--reasoning` y la tool necesita
     `include_reasoning:true` (por defecto **no**).
 
-# ## (f) Is each provider's response parsing robust?
+### (f) ¿El parseo de respuestas de cada proveedor es robusto?
 
 **No.** → **DEFECTO-13**, **DEFECTO-14**, **DEFECTO-15**.
 
@@ -165,9 +165,9 @@ el resto de la cascada gastaba en un proveedor retirado sin decir nada.
 
 ---
 
-# # 2. The defects, one by one
+## 2. Los defectos, uno a uno
 
-# ## DEFECT-01 — The HTTP status was lost (and the diagnosis was dead code) · **P0**
+### DEFECTO-01 — El status HTTP se perdía (y el diagnóstico era código muerto) · **P0**
 
 `ureq 3.5.2` convierte los 4xx/5xx en `Err` **por defecto**
 (`ureq-3.5.2/src/config.rs:1068` → `http_status_as_error: true`;
@@ -189,7 +189,7 @@ Consecuencia: el mensaje real de un 401 era
 **Arreglado:** `UreqTransport` usa `http_status_as_error(false)` y el status
 llega al diagnóstico tipado (`parse_provider_error`).
 
-# ## DEFECT-02 — Provider credential could end up in client response **P0**
+### DEFECTO-02 — La credencial del proveedor podía acabar en la respuesta del cliente · **P0**
 
 `errors.push(format!("{}: {}", p.id, e))` → `errors.join(" | ")` → `reply` →
 cliente. Y `e` contenía el cuerpo de error **crudo** del proveedor (que
@@ -201,7 +201,7 @@ la respuesta; `redact_secret` tapa también las variantes con prefijo
 fixture `minimax-m3.1-flash__http_401.json` (que **ECOA** la clave a
 propósito).
 
-# ## DEFECT-03 — A WITHDRAWN supplier was used as a rebound, silently · **P1**
+### DEFECTO-03 — Un proveedor RETIRADO se usaba de rebote, en silencio · **P1**
 
 `is_retired` sólo se miraba para el modelo **pedido**. La cascada
 caminaba por el resto del vault sin mirar el catálogo.
@@ -209,7 +209,7 @@ caminaba por el resto del vault sin mirar el catálogo.
 **Arreglado:** la cascada salta los retirados (por id **o** por modelo) y lo
 dice en la traza. Test: `un_proveedor_retirado_no_se_usa_en_silencio`.
 
-# ## DEFECT-04 — A supplier on PAUSE due to quota had the same name (and no one paused) · **P0**
+### DEFECTO-04 — Un proveedor en PAUSA por cuota se llamaba igual (y nadie se pausaba) · **P0**
 
 `quota_guard::en_pausa()` **no lo consultaba nadie**. Y como por DEFECTO-01
 el 429 nunca llegaba al `registrar_error_cuota`, **el estado "pausa" no se
@@ -230,7 +230,7 @@ siempre, y la cascada **salta** al siguiente si el proveedor está en pausa.
 Tests: `en_pausa_de_cuota_la_cascada_salta_al_siguiente`,
 `un_4xx_no_se_reintenta_y_un_429_si`, `el_429_dice_el_motivo_de_la_cuota`.
 
-# ## DEFECT-05 — There were no retries (not even with backoff) · **P2**
+### DEFECTO-05 — No había reintentos (ni con backoff) · **P2**
 
 Un 500/503 del proveedor se gastaba en **un** intento y se caía al
 siguiente (que puede ser peor). Y un 401/404 **sí** consumía tiempo.
@@ -275,7 +275,7 @@ cuál era el problema.
 
 **Arreglado:** `MAX_TOKENS_CAP = 32_768` (y `0` ⇒ `DEFAULT_MAX_TOKENS`).
 
-# ## DEFECT-10 — Internal reasoning (CoT) was output to the client · **P1**
+### DEFECTO-10 — El razonamiento interno (CoT) salía al cliente · **P1**
 
 CLI (`reasoning` a stdout) y tool MCP `minimax_chat` (`<reasoning>…`).
 
@@ -283,7 +283,7 @@ CLI (`reasoning` a stdout) y tool MCP `minimax_chat` (`<reasoning>…`).
 (por defecto **no**). El gateway lo mantiene en su campo propio porque es
 parte del dialecto OpenAI/Gemini.
 
-# ## DEFECT-11 — No one consulted the budget · **P1**
+### DEFECTO-11 — El presupuesto no lo consultaba nadie · **P1**
 
 Ver §1(c).
 
@@ -298,7 +298,7 @@ reset** (que es justo lo que el `quota_guard` existe para).
 
 **Arreglado:** `trim_end_matches('.')` antes de parsear.
 
-# ## DEFAULT-13 — PANIC when trimming UTF-8 text · **P1**
+### DEFECTO-13 — PANIC al recortar un texto UTF-8 · **P1**
 
 `&trimmed[..trimmed.len().min(200)]` corta por **bytes**: si el corte cae
 en medio de un emoji (3–4 bytes) ⇒ **panic**. Con `panic != "abort"` el
@@ -335,7 +335,7 @@ nada. **Arreglado:** `ProviderError::Parse` con el trozo de cuerpo.
 **Arreglado:** `ChatResult.provider_trace` (`serde(default)`, no rompe la
 forma antigua) + `megadaemon.provider_trace` en el gateway.
 
-# ## DEFECT-18 — The fallback could fall on a PAYMENT provider without warning · **P1**
+### DEFECTO-18 — El fallback podía caer en un proveedor de PAGO sin avisar · **P1**
 
 La cascada mete **cualquier** proveedor habilitado con credencial, sin
 mirar el `tier` (el catálogo tiene `paid`/`trial`: MiniMax, DeepSeek,
@@ -351,7 +351,7 @@ root, no del agente).
 
 ---
 
-# #3. What has been changed (summary)
+## 3. Lo que se ha cambiado (resumen)
 
 | fichero | qué |
 |---|---|
@@ -369,7 +369,7 @@ campo **nuevo** en `ChatResult` (`provider_trace`, con `serde(default)`).
 
 ---
 
-# #4. The Captured Response Bank
+## 4. El banco de respuestas capturadas
 
 `rust-core/tests/fixtures/providers/` — **20 cuerpos congelados** con los
 campos raros: razonamiento (campo y `<think>`), `tool_calls` (con
@@ -390,7 +390,7 @@ legacy, error dentro de un 200 y la forma propia del SEERE local.
 
 ---
 
-# #5. Tests
+## 5. Los tests
 
 ### 5.1 Cuántos
 
@@ -405,7 +405,7 @@ legacy, error dentro de un 200 y la forma propia del SEERE local.
 > *pasan* depende de la plataforma: hay tests de Android/ARM64 que no
 > compilan en el host). Se dan las dos cifras medidas.
 
-# ## 5.2 What they set (summary)
+### 5.2 Qué fijan (resumen)
 
 `llm_routing.rs` (44): cascada (elige el pedido / cae al siguiente / el
 SEERE local es el último / `fallback_used` cierto / retirado ni pedido ni de
@@ -466,7 +466,7 @@ language server) · el razonamiento va en su campo, no en `content`.
 
 ---
 
-# # 7. What **NOT** is verified
+## 7. Lo que **NO** queda verificado
 
 1. **Nada se ha compilado ni ejecutado.** Por `docs/PROTOCOLO_FLOCKA.md`
    (el enlace del crate muere por OOM en este sandbox) **el root tiene que

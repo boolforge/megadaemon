@@ -1,10 +1,10 @@
-// ! MegaDaemon v13.4 — Task Queue Durable Schema Contract.
+//! MegaDaemon v13.4 — Contrato del esquema durable de la cola de tareas.
 //!
-// ! What it brings: the persisted queue of a task carries an **ABI** (number of
-// ! format version) and a **durable field table**. Each field says in
-// ! What version appeared and **how to restore it**. A field whose origin
-// ! restoration is not its own, it is an explicit migration point, and a field
-// ! which is recalculated upon loading is not persisted: it is declared.
+//! Qué trae: la fila persistida de una tarea lleva un **ABI** (numero de
+//! version del formato) y una **tabla de campos durables**. Cada campo dice en
+//! que version aparecio y **como se restaura**. Un campo cuyo origen de
+//! restauracion no es el propio es un punto de migracion explicito, y un campo
+//! que se recalcula al cargar no se persiste: se declara.
 //!
 //! De donde sale (puerto): `MarsLuay/chatgpt-queue-optimizer`,
 //! `rust/queue_schema.rs` (`ABI`, `DurableField`, `DURABLE_FIELDS`). Alli
@@ -13,45 +13,45 @@
 //!
 //! Donde se usa en el daemon: `crate::task_scheduler` (el journal de tareas
 //! es un esquema durable con version) y `crate::acp_session_store` (las filas
-// ! session survive a reboot).
+//! de sesion sobreviven a un reinicio).
 //!
 //! Convenciones: nada de `panic` ni de `unwrap` fuera de los tests; la API
 //! publica es tolerante (`ok:false` + motivo) y devuelve `serde_json::Value`.
 
 use serde_json::{json, Value};
 
-// / Current version of the durable queue format.
+/// Version actual del formato durable de la cola.
 pub const ABI: u32 = 2;
 
-// / Where the value of a field comes from when restoring a row.
+/// De donde sale el valor de un campo al restaurar una fila.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Restore {
-    // / The value is in the same field.
+    /// El valor esta en el mismo campo.
     Itself,
-    // / The value is in another field of the row: it must be copied.
+    /// El valor esta en otro campo de la fila: hay que copiarlo.
     From(&'static str),
-    // /The value is recalculated on load: it is not persisted.
+    /// El valor se recalcula al cargar: no se persiste.
     Recomputed,
 }
 
-// / Description of a durable field.
+/// Descripcion de un campo durable.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DurableField {
-    // / Name of the field in the row.
+    /// Nombre del campo en la fila.
     pub name: &'static str,
-    // / Version of the ABI in which the field appears.
+    /// Version del ABI en la que aparece el campo.
     pub since_abi: u32,
-    // / From where the value is restored.
+    /// De donde se restaura el valor.
     pub restore: Restore,
 }
 
-// / The durable fields of a task, in alphabetical order.
+/// Los campos durables de una tarea, en orden alfabetico.
 ///
 /// `since_abi` marca cuando aparece cada uno; `restore` marca de donde sale
 /// el valor al restaurar. `lease_owner` se recalcula (no se restaura: un
 /// lease que sobrevivio a un reinicio es un lease zombi) y `state` se
 /// restaura desde `prev_state`, que es donde el scheduler deja el estado
-// /previous before changing it.
+/// anterior antes de cambiarlo.
 pub const DURABLE_FIELDS: &[DurableField] = &[
     DurableField {
         name: "attempts",
@@ -125,35 +125,35 @@ pub const DURABLE_FIELDS: &[DurableField] = &[
     },
 ];
 
-// / One step of the restoration plan.
+/// Un paso del plan de restauracion.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
-    // / The field did not exist in the row: it remains with its default value.
+    /// El campo no existia en la fila: se queda con su valor por defecto.
     Default { field: &'static str },
-    // /The value is copied from another field.
+    /// El valor se copia de otro campo.
     Copy {
         from: &'static str,
         to: &'static str,
     },
-    // /The value is recalculated upon loading.
+    /// El valor se recalcula al cargar.
     Recompute { field: &'static str },
-    // / The value stays where it is.
+    /// El valor se queda donde esta.
     Keep { field: &'static str },
 }
 
-// / Reason why a plan cannot be calculated.
+/// Motivo por el que no se puede calcular un plan.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SchemaError {
-    // / The row comes from a newer format version than the current one.
+    /// La fila viene de una version de formato mas nueva que la actual.
     FutureAbi { stored: u32 },
     /// La tabla de campos es incoherente (un `Restore::From` apunta a un campo
-    // / which does not exist).
+    /// que no existe).
     InconsistentTable,
 }
 
 impl SchemaError {
-    // / Readable reason, in English, for the JSON API.
-    # [must_use]
+    /// Readable reason, in English, for the JSON API.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::FutureAbi { .. } => "the row has a newer format than this daemon",
@@ -163,7 +163,7 @@ impl SchemaError {
 }
 
 /// Comprueba que la tabla de campos sea coherente: todo `Restore::From` tiene
-// / must point to a field that exists, and no field can disappear.
+/// que apuntar a un campo que existe, y ningun campo puede desaparecer.
 pub fn validate() -> Result<(), SchemaError> {
     for field in DURABLE_FIELDS {
         if let Restore::From(source) = field.restore {
@@ -183,8 +183,8 @@ pub fn validate() -> Result<(), SchemaError> {
 /// - Un campo con `Restore::Recomputed` se recalcula (`Step::Recompute`).
 /// - El resto se queda (`Step::Keep`).
 ///
-// / If the row comes from a **newer** format than the current one, it is not touched: the
-// / daemon declares that it does not know how to read it instead of guessing.
+/// Si la fila viene de un formato **mas nuevo** que el actual, no se toca: el
+/// daemon declara que no sabe leerla en vez de adivinar.
 pub fn restore_plan(stored_abi: u32) -> Result<Vec<Step>, SchemaError> {
     if stored_abi > ABI {
         return Err(SchemaError::FutureAbi { stored: stored_abi });
@@ -209,9 +209,9 @@ pub fn restore_plan(stored_abi: u32) -> Result<Vec<Step>, SchemaError> {
     Ok(steps)
 }
 
-// / API publishes in JSON: the restore plan or the reason for the failure.
-// / Never throws exception.
-# [must_use]
+/// API publica en JSON: el plan de restauracion o el motivo del fallo.
+/// Nunca lanza excepcion.
+#[must_use]
 pub fn restore_plan_json(stored_abi: u32) -> Value {
     match restore_plan(stored_abi) {
         Ok(steps) => {
@@ -242,16 +242,16 @@ pub fn restore_plan_json(stored_abi: u32) -> Value {
     }
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn table_is_consistent() {
         assert_eq!(validate(), Ok(()));
     }
 
-    # [test]
+    #[test]
     fn fields_newer_than_the_row_are_defaulted() {
         let steps = restore_plan(1).expect("abi conocido");
         let updated = steps
@@ -264,13 +264,13 @@ mod tests {
                 field: "updated_at"
             })
         );
-        // The rest of the fields from version 1 are preserved.
+        // El resto de campos de la version 1 se conservan.
         assert!(steps
             .iter()
             .any(|step| matches!(step, Step::Keep { field } if *field == "id")));
     }
 
-    # [test]
+    #[test]
     fn state_is_restored_from_the_previous_state() {
         let steps = restore_plan(ABI).expect("abi conocido");
         assert!(steps
@@ -278,7 +278,7 @@ mod tests {
             .any(|step| matches!(step, Step::Copy { from, to } if *from == "prev_state" && *to == "state")));
     }
 
-    # [test]
+    #[test]
     fn lease_owner_is_recomputed_not_restored() {
         let steps = restore_plan(ABI).expect("abi conocido");
         assert!(steps
@@ -286,14 +286,14 @@ mod tests {
             .any(|step| matches!(step, Step::Recompute { field } if *field == "lease_owner")));
     }
 
-    # [test]
+    #[test]
     fn a_future_row_is_not_touched() {
         let error = restore_plan(ABI + 1).expect_err("abi futuro");
         assert_eq!(error, SchemaError::FutureAbi { stored: ABI + 1 });
         assert!(restore_plan_json(ABI + 1)["ok"].eq(&json!(false)));
     }
 
-    # [test]
+    #[test]
     fn json_api_lists_the_steps() {
         let plan = restore_plan_json(1);
         assert_eq!(plan["ok"], json!(true));

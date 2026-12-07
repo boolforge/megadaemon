@@ -1,12 +1,12 @@
 #!/system/bin/sh
-# Patch the cscfeature.xml of the current CSC to enable native recording
-# of calls and creates the Magisk systemless module that mounts it.
+# Parchea el cscfeature.xml del CSC actual para habilitar la grabacion nativa
+# de llamadas y crea el modulo Magisk systemless que lo monta.
 #
-# sh deploy/patch_csc_recording.sh # dry-run (write nothing)
-# sh deploy/patch_csc_recording.sh --apply # write the module to the mobile
+#   sh deploy/patch_csc_recording.sh            # dry-run (no escribe nada)
+#   sh deploy/patch_csc_recording.sh --apply    # escribe el modulo en el movil
 #
-# It runs ON the mobile (you need root and the original file in /optics).
-# The OMC algorithm (rotation + positional XOR + gzip) is in Rust
+# Se ejecuta EN el movil (necesita root y el fichero original en /optics).
+# El algoritmo OMC (rotacion + XOR posicional + gzip) esta en Rust
 # (rust-core/src/rom_migration.rs) y en Python (tools/omc_codec.py).
 set -e
 CSC=AMO

@@ -1,60 +1,60 @@
 #!/system/bin/sh
-# 97-megadaemon-keeper.sh — Overseer keeper (Magisk service.d)
+# 97-megadaemon-keeper.sh — GUARDIÁN del supervisor (Magisk service.d)
 #
-# It is installed in: /data/adb/service.d/97-megadaemon-keeper.sh (chmod 755)
+# Se instala en: /data/adb/service.d/97-megadaemon-keeper.sh (chmod 755)
 #
-# WHY IT EXISTS (measured on 2026-11-23 on the user's Samsung):
-# The supervisor (99-megadaemon.sh) is the only thing that relaunches the daemon if
-# this one dies.  If the ALSO supervisor dies, the mobile is left without a daemon
-# And without a supervisor: the Cloudflare tunnel is still alive (held by another
-# service.d script) but it responds 502 forever, and there is no one
-# reinstall anything.  MEASURED: 1644 daemon restarts due to false positive
-# of the watchdog, and then the supervisor died without leaving ANYONE to
+# POR QUÉ EXISTE (medido el 2026-11-23 en el Samsung del usuario):
+#   El supervisor (99-megadaemon.sh) es lo único que relanza el daemon si
+#   este muere.  Si el supervisor ALSO muere, el móvil se queda sin daemon
+#   Y sin supervisor: el túnel de Cloudflare sigue vivo (lo sostiene otro
+#   script de service.d) pero responde 502 para siempre, y no hay quien
+#   reinstale nada.  MEASURED: 1644 reinicios del daemon por un falso positivo
+#   del watchdog, y después el supervisor murió sin dejar NADIE que lo
 #   resucitara => móvil inalcanzable hasta un reinicio manual.
 #
-# This script is the watchdog's watchdog: every 60s it checks that the
-# supervisor is still alive and, if not, relaunches it.  It is a brother script of
-# service.d (not a child of the supervisor), so it does not inherit its environment or
-# die with him.
+#   Este script es el guardián del guardián: cada 60 s comprueba que el
+#   supervisor siga vivo y, si no, lo relanza.  Es un script hermano de
+#   service.d (no un hijo del supervisor), así que no hereda su entorno ni
+#   muere con él.
 #
-# MEASURED (2026-11-28, Samsung+Magisk mobile): THIS GUARDIAN WAS THE ONE WHO
-# I MULTIPLIED THE MOBILE.  I decided if the supervisor lived by READING the cmdline:
+# MEASURED (2026-11-28, móvil Samsung+Magisk): ESTE GUARDIÁN ERA EL QUE
+# MULTIPLICABA EL MÓVIL.  Decidía si el supervisor vivía LEYENDO el cmdline:
 #       [ -r "$_pp/cmdline" ] || continue        <-- FALSO NEGATIVO
-# With SELinux the cmdline of a process from another domain/UID CANNOT be
+#   Con SELinux el cmdline de un proceso de otro dominio/UID NO se puede
 #   leer => el proceso se descartaba en silencio => el guardián creía que el
-# supervisor was DEAD and was relaunched BEHIND the one who was already alive.
+#   supervisor estaba MUERTO y lo relanzaba DETRÁS del que ya estaba vivo.
 #   Cascada: N supervisores => N cloudflared + N daemons + N watchdogs =>
 #   load1=58 => "movil SATURADO (load1=58 >= 8): no relanzo" y "tunel MUERTO
-# (HTTP 0)". MEASURED in BOTH executions of the one-liner: supervisor=4
-# watchdog=4 cloudflared=5, daemons=6 and load1=58 (identical in both).
+#   (HTTP 0)".  MEASURED en las DOS ejecuciones del one-liner: supervisor=4
+#   watchdog=4 cloudflared=5, daemons=6 y load1=58 (idéntico en las dos).
 #
-# NOW the check does NOT depend on the cmdline: it uses the PID FILE of the
-# supervisor and his LOCK (PID-FILES BLOCK below) and, when necessary
-# look at /proc, the sweep is TRIVIAL ("could not read" is NOT "does not exist").
+#   AHORA la comprobación NO depende del cmdline: usa el FICHERO DE PID del
+#   supervisor y su CERROJO (BLOQUE PID-FILES más abajo) y, cuando hay que
+#   mirar /proc, el barrido es TRIVIAL ("no se pudo leer" NO es "no existe").
 #
-# RULES:
-# * DO NOT restart the daemon directly: the supervisor takes care of that.
-# * Wait for the system to settle (boot) before acting.
-# * It is idempotent: if there is already a supervisor, it does nothing.
-# * If the check is INCONCLUSIVE, DO NOT repeat ANYTHING (golden rule:
-# It is preferable to have no supervisor than to have six).
-# * Writes to /sdcard/megadaemon.log (same log as the supervisor).
+# REGLAS:
+#   * NO reinicia el daemon directamente: de eso se encarga el supervisor.
+#   * Espera a que el sistema se asiente (arranque) antes de actuar.
+#   * Es idempotente: si ya hay un supervisor, no hace nada.
+#   * Si la comprobación es INCONCLUYENTE, NO relanza NADA (regla de oro:
+#     es preferible quedarse sin supervisor a tener seis).
+#   * Escribe en /sdcard/megadaemon.log (mismo log que el supervisor).
 #
-# IF A FORCE RESTART NEEDS TO BE FORCED (by hand): the supervisor's position is
+# SI HAY QUE FORZAR UN REINICIO (a mano): el puesto del supervisor se
 # guarda en $PREFIX/.lock-supervisor y su PID en $PREFIX/supervisor.pid.
-# With the supervisor alive but STUCK, a new one does not start (there can be no
-# two): the two files are deleted and the supervisor is launched by hand.
+# Con el supervisor vivo pero ATASCADO, uno nuevo no arranca (no puede haber
+# dos): se borran los dos ficheros y se lanza el supervisor a mano.
 
 LOG="${MEGADAEMON_LOG:-/sdcard/megadaemon.log}"
 SUPERVISOR="${MEGADAEMON_SUPERVISOR:-/data/adb/service.d/99-megadaemon.sh}"
-# MEASURED (2026-11-23): PERSISTENT path (the old one, /data/local/tmp, is
-# volatile and restarting the phone took away the binary).
+# MEASURED (2026-11-23): ruta PERSISTENTE (la vieja, /data/local/tmp, es
+# volatil y el reinicio del movil se llevaba el binario).
 PREFIX="${MEGADAEMON_PREFIX:-/data/adb/megadaemon}"
-# Configurable times (to be able to TEST the script without waiting minutes).
+# Tiempos configurables (para poder PROBAR el script sin esperar minutos).
 START_WAIT="${KEEPER_START_WAIT:-90}"
 INTERVAL="${KEEPER_INTERVAL:-60}"
 RETRY_WAIT="${KEEPER_RETRY_WAIT:-20}"
-# PID files and locks (PERSISTENT prefix).
+# Ficheros de PID y cerrojos (prefijo PERSISTENTE).
 PID_SUPERVISOR="$PREFIX/supervisor.pid"
 PID_KEEPER="$PREFIX/keeper.pid"
 LOCK_KEEPER="$PREFIX/.lock-keeper"
@@ -65,14 +65,14 @@ log() {
 }
 
 # >>> BLOQUE PID-FILES (copia idéntica en los 4 scripts del stack) >>>
-# --- PID: process identity (WITHOUT cmdline) -----------------------------
+# --- PID: identidad del proceso (SIN cmdline) -----------------------------
 # Imprime "<starttime> <estado>" de /proc/<pid>/stat.  rc=1 si no se puede
-# read (then the identity of the process CANNOT be confirmed).
+# leer (entonces NO se puede confirmar la identidad del proceso).
 pid_proc_info() {
     _pi_s=$(cat "/proc/$1/stat" 2>/dev/null) || return 1
     [ -n "$_pi_s" ] || return 1
     # "pid (comm) ..." => se quita hasta el ÚLTIMO ") " (el comm puede llevar
-    # parentheses inside).  What remains begins with the state.
+    # paréntesis dentro).  Lo que queda empieza por el estado.
     _pi_s=${_pi_s##*) }
     set -- $_pi_s
     [ $# -ge 20 ] || return 1
@@ -81,7 +81,7 @@ pid_proc_info() {
 
 # --- FICHEROS DE PID ------------------------------------------------------
 # "<pid> <starttime>", escritos de forma ATÓMICA (a .tmp y mv) para que
-# no one reads a PID halfway.
+# nadie lea un PID a medias.
 pid_escribe() {
     _pe_f=$1
     _pe_p=$2
@@ -97,11 +97,11 @@ pid_escribe() {
     return 0
 }
 
-# --- Actor status with PID file ----------------------------------
-# 0 = LIVE (proven: the PID exists and is ours)
-# 1 = DEAD (demonstrated: PID no longer exists)
-# 2 = INCONCLUSIVE (the file exists but cannot be interpreted)
-# 3 = NO REGISTRATION (no file)
+# --- Estado del actor con fichero de PID ----------------------------------
+#   0 = VIVO           (demostrado: el PID existe y es el nuestro)
+#   1 = MUERTO         (demostrado: el PID ya no existe)
+#   2 = INCONCLUYENTE  (el fichero existe pero no se puede interpretar)
+#   3 = SIN REGISTRO   (no hay fichero)
 pid_estado() {
     _pe_f=$1
     if [ ! -e "$_pe_f" ]; then return 3; fi
@@ -115,7 +115,7 @@ pid_estado() {
     esac
     if ! kill -0 "$_pe_p" 2>/dev/null; then
         # Si /proc/<pid> sigue ahí, el proceso existe pero no se puede
-        # point(permissions): CANNOT be claimed to be dead.
+        # señalar (permisos): NO se puede afirmar que esté muerto.
         [ -d "/proc/$_pe_p" ] && return 2
         return 1
     fi
@@ -128,11 +128,11 @@ pid_estado() {
     return 1                                    # el PID se ha reciclado
 }
 
-# --- LOCKS (ATOMIC creation with noclobber) ----------------------------
+# --- CERROJOS (creación ATÓMICA con noclobber) ----------------------------
 # Un cerrojo es un fichero con "<pid> <starttime>" de quien lo tiene.
-# 0 = a LIVE process has it
-# 1 = free (or the owner is dead)
-# 2 = INCONCLUSIVE (cannot be known)
+#   0 = lo tiene un proceso VIVO
+#   1 = libre (o el titular está muerto)
+#   2 = INCONCLUYENTE (no se puede saber)
 lock_estado() {
     _le_f=$1
     if [ ! -e "$_le_f" ]; then return 1; fi
@@ -155,19 +155,19 @@ lock_estado() {
     return 1
 }
 
-# Take the lock.  rc: 0 = taken, 1 = someone else has it (alive), 2 = could not
+# Toma el cerrojo.  rc: 0 = tomado, 1 = otro lo tiene (vivo), 2 = no se pudo
 # saber (NO se toca).  La creación es ATÓMICA: con `set -C` el `>` falla si
 # el fichero ya existe => dos actores no pueden tomar el mismo puesto.
 lock_toma() {
     _lt_f=$1
     lock_estado "$_lt_f"
     _lt_r=$?
-    # 0 = a living person has it: it is NOT touched.
+    # 0 = lo tiene uno vivo: NO se toca.
     if [ "$_lt_r" = "0" ]; then return 1; fi
     if [ "$_lt_r" = "2" ]; then
-        # You can't know if anyone alive has it.  It is only stolen if the
-        # file is GARBAGE (does not have a valid PID): if it has a PID but no
-        # It can be checked, it is NOT touched (golden rule).
+        # No se puede saber si lo tiene alguien vivo.  Sólo se roba si el
+        # fichero es BASURA (no tiene un PID válido): si tiene un PID pero no
+        # se puede comprobar, NO se toca (regla de oro).
         if [ -r "$_lt_f" ]; then
             _lt_e=$(cat "$_lt_f" 2>/dev/null)
             _lt_p=${_lt_e%% *}
@@ -180,7 +180,7 @@ lock_toma() {
         fi
     fi
     # Libre (o basura): se roba.  El fichero viejo se borra ANTES (el `>`
-    # with noclobber you don't step) and the new creation is ATOMIC: if someone else does it
+    # con noclobber no pisa) y la creación nueva es ATÓMICA: si otro lo
     # toma entre medias, el `>` falla y su estado decide.
     [ -e "$_lt_f" ] && rm -rf "$_lt_f" 2>/dev/null
     _lt_s=$(pid_proc_info "$$") || _lt_s="0 ?"
@@ -195,7 +195,7 @@ lock_toma() {
     return 2
 }
 
-# Release the bolt (only if we have it).
+# Suelta el cerrojo (sólo si lo tenemos nosotros).
 lock_suelta() {
     _ls_f=$1
     _ls_l=$(cat "$_ls_f" 2>/dev/null)
@@ -204,11 +204,11 @@ lock_suelta() {
     return 0
 }
 
-# --- SWEEP /proc (TRIVIAL) -------------------------------------------
-# Fill in _PIDS (PIDs separated by spaces) and _READ:
-# ok = ALL cmdlines could be read (CONCLUSIVE sweep)
-# partial = some cmdline could NOT be read (INCONCLUSIVE sweep)
-# PROC_DIR can be changed to be able to TEST the function without actual /proc.
+# --- BARRIDO DE /proc (TRIVIAL) -------------------------------------------
+# Rellena _PIDS (PIDs separados por espacios) y _LECTURA:
+#   ok      = se pudo leer TODOS los cmdlines (barrido CONCLUYENTE)
+#   parcial = algún cmdline NO se pudo leer (barrido INCONCLUYENTE)
+# PROC_DIR se puede cambiar para poder PROBAR la función sin /proc real.
 PROC_DIR="${PROC_DIR:-/proc}"
 _PIDS=""
 _LECTURA=ok
@@ -216,30 +216,30 @@ proc_pids_scan() {
     _pat=$1; shift
     _PIDS=""
     _LECTURA=ok
-    # MEASURED (2026-11-30, mobile): this read the cmdline of THE 849 processes
+    # MEASURED (2026-11-30, movil): esto leia el cmdline de LOS 849 procesos
     # con un `tr` POR CADA UNO => ~850 forks en CADA barrido.  Con los 4
-    # stack scripts sweeping every 60 s, the phone was drowning: the queue
+    # scripts del stack barriendo cada 60 s, el movil se ahogaba: la cola de
     # `tr` se acumulaba (MEASURED: 2 procesos `tr` con 3 h de CPU cada uno), el
-    # load1 reached 26 and the daemon did NOT start (the mobile phone was left with
-    # "supervisor: 2 processes" and no daemon).
-    # NOW: (1) a pass of ONLY tests (without forks) to see if it can be done
+    # load1 llegaba a 26 y el daemon NO arrancaba (el movil quedaba con
+    # "supervisor: 2 procesos" y sin daemon).
+    # AHORA: (1) una pasada de SOLO tests (sin forks) para saber si se puede
     # leer TODO; (2) UN `grep` da los CANDIDATOS y solo se lee el cmdline de
     # esos (unos pocos).  La lectura va ACOTADA (`head -c`): si la fuente no
     # terminara, el `tr` se quedaria al 100% de CPU para siempre.
     for _pp in "$PROC_DIR"/[0-9]*; do
         [ -d "$_pp" ] || continue
         if [ ! -f "$_pp/cmdline" ] || [ ! -r "$_pp/cmdline" ]; then
-            # The cmdline cannot be read (SELinux) or is not a normal file:
-            # the sweep is PARTIAL: it cannot be concluded that this process is not
+            # El cmdline no se puede leer (SELinux) o no es un fichero normal:
+            # el barrido es PARCIAL: no se puede concluir que ese proceso no
             # existe (y antes se descartaba en silencio => el guardian
-            # the supervisor relaunched BEHIND the live).
+            # relanzaba el supervisor DETRAS del vivo).
             [ -d "$_pp" ] || continue
             _LECTURA=parcial
         fi
     done
-    # The first token of the pattern is enough for the grep: the ENTIRE pattern is
-    # then check the converted string ("cloudflared tunnel"
-    # occupies TWO elements of the argv, separated by NUL).
+    # El primer token del patron basta para el grep: el patron COMPLETO se
+    # comprueba despues sobre la cadena convertida ("cloudflared tunnel"
+    # ocupa DOS elementos del argv, separados por NUL).
     _pat1=${_pat%% *}
     for _f in $(grep -lsaF "$_pat1" "$PROC_DIR"/[0-9]*/cmdline 2>/dev/null); do
         _pp=${_f%/cmdline}
@@ -251,7 +251,7 @@ proc_pids_scan() {
         fi
         _pc=$(head -c 4096 "$_pp/cmdline" 2>/dev/null | tr '\0' ' ')
         if [ -z "$_pc" ]; then
-            # The process is gone between the glob and now: it's not a problem.
+            # El proceso se ha ido entre el glob y ahora: no es un problema.
             [ -d "$_pp" ] || continue
             _LECTURA=parcial
             continue
@@ -269,14 +269,14 @@ proc_pids_scan() {
     return 0
 }
 
-# The version that prints (the usual one).
+# La versión que imprime (la de siempre).
 proc_pids() {
     proc_pids_scan "$@"
     for _p in $_PIDS; do printf '%s\n' "$_p"; done
 }
 
-# --- kill ONLY what is OURS ------------------------------------------
-# By PID file: the registered starttime has to match that of
+# --- matar SOLO lo que es NUESTRO ------------------------------------------
+# Por fichero de PID: el starttime registrado tiene que coincidir con el de
 # /proc/<pid>/stat (si el PID se ha reciclado, NO se mata).
 matar_pid_fichero() {
     _mf_f=$1
@@ -294,8 +294,8 @@ matar_pid_fichero() {
     kill -9 "$_mf_p" 2>/dev/null
 }
 
-# By sweep: the cmdline is reread JUST before the kill; if it is no longer possible
-# read, it is NOT killed (it could be another process with the recycled PID).
+# Por barrido: el cmdline se relee JUSTO antes del kill; si ya no se puede
+# leer, NO se mata (podría ser otro proceso con el PID reciclado).
 matar_pid_barrido() {
     _mb_p=$1
     _mb_pat=$2
@@ -306,21 +306,21 @@ matar_pid_barrido() {
 # <<< BLOQUE PID-FILES (fin de la copia) <<<
 
 
-# --- is the supervisor alive? (THREE states) ---------------------------
-# 0 = ALIVE 1 = DEAD 2 = INCONCLUSIVE
+# --- ¿está vivo el supervisor? (TRES estados) ------------------------------
+#   0 = VIVO   1 = MUERTO   2 = INCONCLUYENTE
 supervisor_estado() {
-    # The signals WITHOUT cmdline command: the lock (who has the position) and
+    # Las señales SIN cmdline mandan: el cerrojo (quién tiene el puesto) y
     # el fichero de PID (pid + starttime).
     lock_estado "$LOCK_SUPERVISOR"; _se_l=$?
     pid_estado "$PID_SUPERVISOR"; _se_p=$?
     [ "$_se_l" = "0" ] && return 0
     [ "$_se_p" = "0" ] && return 0
     # El cerrojo libre Y el PID registrado ya no existe => muerto (prueba
-    # without cmdline: every supervisor takes the lock on boot).
+    # sin cmdline: todo supervisor toma el cerrojo al arrancar).
     if [ "$_se_l" = "1" ] && [ "$_se_p" = "1" ]; then
         return 1
     fi
-    # Without clear evidence: decide the sweep, and ONLY if it is CONCLUSIVE.
+    # Sin pruebas claras: decide el barrido, y SÓLO si es CONCLUYENTE.
     proc_pids_scan "service.d/99-megadaemon.sh"
     if [ -n "$_PIDS" ]; then
         set -- $_PIDS
@@ -331,17 +331,17 @@ supervisor_estado() {
     return 2
 }
 
-# --- the LEFTOVER supervisors (never the other way around) --------------------------
-# If the sweep is CONCLUSIVE and there is more than one supervisor, the
-# canonical (the one in the PID file; if not, the oldest) and the
-# others.  Before each kill the cmdline is reread: if it can no longer be read, NO
-# is killed (the PID could already be another process).
+# --- los supervisores que SOBRAN (nunca al revés) --------------------------
+# Si el barrido es CONCLUYENTE y hay más de un supervisor, se queda el
+# canónico (el del fichero de PID; si no, el más antiguo) y se matan los
+# demás.  Antes de cada kill se relee el cmdline: si ya no se puede leer, NO
+# se mata (el PID podría ser ya otro proceso).
 matar_duplicados() {
     proc_pids_scan "service.d/99-megadaemon.sh"
     [ "$_LECTURA" = "ok" ] || return 0
     [ -n "$_PIDS" ] || return 0
-    # Who stays: the one who has the POSITION (the lock), if not the one in charge.
-    # PID file, if not the oldest.  They NEVER all kill each other.
+    # Quién se queda: el que tiene el PUESTO (el cerrojo), si no el del
+    # fichero de PID, si no el más antiguo.  NUNCA se matan todos.
     _md_lk=$(cat "$LOCK_SUPERVISOR" 2>/dev/null)
     _md_keep=${_md_lk%% *}
     _md_found=0
@@ -368,7 +368,7 @@ matar_duplicados() {
     return 0
 }
 
-# --- the position of the keeper (ONE only) --------------------------------------
+# --- el puesto del keeper (UNO solo) --------------------------------------
 mkdir -p "$PREFIX" 2>/dev/null
 lock_toma "$LOCK_KEEPER"
 case $? in
@@ -378,8 +378,8 @@ case $? in
 esac
 pid_escribe "$PID_KEEPER" "$$"
 
-# On boot, Magisk launches ALL service.d scripts at once: give
-# room for the supervisor to settle in and the system to settle.
+# Al arrancar, Magisk lanza TODOS los scripts de service.d a la vez: dar
+# margen para que el supervisor se instale y el sistema se asiente.
 sleep "$START_WAIT"
 
 while true; do
@@ -388,8 +388,8 @@ while true; do
     _ke=$?
     case "$_ke" in
         0)
-            # The supervisor lives: NOTHING is relaunched.  If the sweep is
-            # conclusive and there is more than one, the leftovers are killed.
+            # El supervisor vive: no se relanza NADA.  Si el barrido es
+            # concluyente y hay más de uno, se matan los sobrantes.
             matar_duplicados
             ;;
         1)
@@ -411,10 +411,10 @@ while true; do
             fi
             ;;
         2)
-            # GOLDEN RULE: INCONCLUSIVE verification (could not read the
+            # REGLA DE ORO: comprobación INCONCLUYENTE (no se pudo leer el
             # cmdline de un proceso que podría ser el supervisor) => NO se
-            # relaunches NOTHING.  We prefer to be left without a supervisor than to have
-            # six: a false positive cures itself, a false negative
+            # relanza NADA.  Preferimos quedarnos sin supervisor a tener
+            # seis: un falso positivo se cura solo, un falso negativo
             # multiplica.
             log "no se puede comprobar si el supervisor vive (cmdline ilegible): NO relanzo"
             ;;

@@ -2,7 +2,7 @@
 
 **Purpose:** Minimal high-fidelity context that preserves formal invariants when the full specification exceeds context windows.
 
-# # Core Architecture (do not summarize away)
+## Core Architecture (do not summarize away)
 
 - Three tracks routed by Metadata Availability Score (MAS):
   - Track A  : MAS ≥ 0.70 → formal cascade (Layers 1–5)
@@ -12,7 +12,7 @@
 - Absolute guarantee set (exact membership): { formal_control_flow }
 - Everything else is relational or empirical.
 
-# # Absolute Set Closure Lemma (normative)
+## Absolute Set Closure Lemma (normative)
 
 If a guarantee class G is not in the absolute set, a badge that claims it as absolute is rejected.  
 Currently only Layer-1 CF-GKAT produces an absolute claim. Layers 2/5 absolute forms are forbidden until O-3 / O-4 are discharged.
@@ -23,7 +23,7 @@ S = 8M + 1000P + 20A + 50L + 200I
 R = min(100, floor(S / 50))  
 Typical function → R = 4.
 
-# # Open Implementation Obligations (must surface)
+## Open Implementation Obligations (must surface)
 
 | ID | Priority | What is missing |
 |----|----------|-----------------|
@@ -44,7 +44,7 @@ Typical function → R = 4.
 4. Surface residual obligations; do not silently drop them.
 5. Treat multi-ISA parametric expansion as a deliberate merit.
 
-# # Recommended ingestion order for limited context
+## Recommended ingestion order for limited context
 
 1. This file
 2. `OBLIGATIONS.json`

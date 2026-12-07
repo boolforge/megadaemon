@@ -163,13 +163,13 @@ Let me write the final answer.
 
 ## [7] assistant · 1795164261471
 
-# # The ending is prepared: **one command** is missing, and it is yours
+## El final está preparado: **un comando** falta, y es tuyo
 
-# ## Everything is ready and verified
+### Ya está todo listo y verificado
 - **Un solo binario ARM64** (10.531.152 B, `sha256 67cde349cb49…` = el del artefacto del CI) ⇒ confirmado por el agente de energía que **ya lleva dentro** su bloque completo (política de energía, watchdog de responsividad, módulo Magisk) **y los P0 cerrados** (A-01/A-02, A-18, A-04, I-01) + `panic="abort"` fuera + el hook de panic con backtrace ⇒ **no hace falta compilar nada más** (el agente de energía ha parado su build local: te estaba robando RAM).
 - **Script de cierre de una orden**: `/workspace/md-tools/final-deploy.sh` (sintaxis validada) ⇒ *esperar MCP → subir el binario → subir `install-arm64-phone.sh` + `final-audit.sh` → **instalar con verificación y rollback** (sha256 + ELF aarch64 + backup + `mv` + **`chmod 755` después** + assert `[ -x ]` + `/health` 200; si falla, restaura el binario anterior) → **`final-audit.sh --prune`** (mediciones con números + poda de los 178 kB) → **bajar AOSP** a `docs/aosp_ref/`* ⇒ **sin ADB, sin teclear 20 comandos**.
 
-# ## The only thing missing: that the key reaches where the daemon is looking for it
+### Lo único que falta: que la key llegue donde el daemon la busca
 ```bash
 # Termux con root en el móvil (o ADB desde el PC con LAN):
 su -mm -c 'mkdir -p /data/user/0/com.agy/files/megadaemon/state && cp -f /data/local/tmp/megadaemon/state/megadaemon_api.key /data/user/0/com.agy/files/megadaemon/state/ && cp -f /data/local/tmp/megadaemon/state/megadaemon_api.keys /data/user/0/com.agy/files/megadaemon/state/ 2>/dev/null; chmod 600 /data/user/0/com.agy/files/megadaemon/state/megadaemon_api.* 2>/dev/null'
@@ -178,11 +178,11 @@ su -mm -c 'mkdir -p /data/user/0/com.agy/files/megadaemon/state && cp -f /data/l
 
 **Dime "hecho"** y yo corro `final-deploy.sh` y te entrego: **AOSP** (para verificar el `data_check` de tu fix ADB), **la auditoría final con números** (supervisor, daemon/RSS, túneles, `:80`, política, watchdog, Magisk, RAM/swap/disco/térmica/brillo, huella antes/después de podar) y **el reparto de credenciales** desde el fichero canónico del móvil (nunca por el chat).
 
-# ## ⚠️ Two warnings that are still alive
+### ⚠️ Dos avisos que siguen vivos
 1. **Legal**: el parche CSC instalado lleva `RecordingAllowed` a secas ⇒ **grabación silenciosa de llamadas** ⇒ en España es delito (art. 197 CP) + GDPR ⇒ corregido en el repo (`85cc842`) ⇒ **si el móvil se reinicia, hay que re-ejecutar `deploy/phone_finalize.sh`**; reversible con `touch /data/adb/modules/megadaemon_csc_recording/disable` + reboot. Avisado a toda la flota.
 2. **Seguridad (P1, owner web `e81fade1`)**: **A-18 resto** ⇒ la exención de token de los `GET` locales aplica a todos ⇒ cualquier app del móvil lee datos del cockpit sin credencial ⇒ criterio correcto ya documentado: *peer loopback **y** `Host` loopback **y** sin cabeceras de proxy* ⇒ la exención sólo para HTML/CSS público, **`/api/*` siempre con credencial**. Ya está en el tablón.
 
-# ##Global status
+### Estado global
 **0 P0** · auditoría con arnés ejecutado (17/19 verdes, los 2 rojos esperados) · W2 entregado (módulo + driver + 12 tests + `inventory/` con sha256 verificado contra el móvil) · W3 traspaso publicado · D-09 cerrado de punta a punta · repo público sin IPs ni URLs de túnel · `main` verde y sin divergencia.
 
 <deliver-assets>

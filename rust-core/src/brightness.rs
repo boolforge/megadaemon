@@ -1,15 +1,15 @@
-// ! Phone brightness control (Samsung SM-G998B, One UI 6 / Android 14, API 34).
+//! Phone brightness control (Samsung SM-G998B, One UI 6 / Android 14, API 34).
 //!
-// ! WHY THIS MODULE
+//! WHY THIS MODULE
 //! --------------------
-// ! The assignment (2026-11-27) is: *«brightness control in MegaDaemon, and that it be
-// ! configurable, maximum brightness by default, and that it integrates fully with the
-// ! system buttons; do advanced reverse engineering to have some kind of
-// ! "hook" / "catch" / "shim" or something like that»*.
+//! The assignment (2026-11-27) is: *«brightness control in MegaDaemon, and that it be
+//! configurable, maximum brightness by default, and that it integrate fully with the
+//! system buttons; do advanced reverse engineering to have some kind of
+//! "hook" / "catch" / "shim" or something like that»*.
 //!
-// ! That the brightness "changes all the time" has a concrete, measurable cause
-// ! in the AOSP code: **auto-brightness** (the ambient light sensor,
-// ! ALS). In Android 14 the system decides between automatic and manual with **one
+//! That the brightness "changes all the time" has a concrete, measurable cause
+//! in the AOSP code: **auto-brightness** (the ambient light sensor,
+//! ALS). In Android 14 the system decides between automatic and manual with **one
 //! single key**: `Settings.System.SCREEN_BRIGHTNESS_MODE`
 //! (`Settings.java:4731`; `MANUAL=0` at `:4745`, `AUTOMATIC=1` at `:4750`).
 //!
@@ -17,78 +17,78 @@
 //! ------------------------------------------------------------------------
 //! * `DisplayPowerController.java:2626-2636` (`handleBrightnessModeChange`):
 //!   `mUseAutoBrightness = (screen_brightness_mode == AUTOMATIC)`.  **Manual ⇒
-// !   automatic off**.
+//!   automatic off**.
 //! * `DisplayPowerController.java:1113-1116` and `:3358-3360`: there is a
 //!   `ContentObserver` on `SCREEN_BRIGHTNESS_MODE` ⇒ writing that key takes
-// !   effect immediately (nothing has to be restarted).
+//!   effect immediately (nothing has to be restarted).
 //! * `AutomaticBrightnessController.java:429` and `:437`: with a state different
 //!   from `AUTO_BRIGHTNESS_ENABLED`, `setLightSensorEnabled(false)` is called
-// !   ⇒ **in manual mode the ambient light sensor turns off**: the ALS stops
-// !   driving the brightness.  That is the real "hook" at policy level:
-// !   a key that the system watches and that turns the automatic mode off.
+//!   ⇒ **in manual mode the ambient light sensor turns off**: the ALS stops
+//!   driving the brightness.  That is the real "hook" at policy level:
+//!   a key that the system watches and that turns the automatic mode off.
 //! * `AutomaticBrightnessController.java:916-960` (`updateAutoBrightness`): in
-// !   automatic mode the ALS recomputes the brightness with hysteresis thresholds ⇒
-// !   hence the "changes all the time".
+//!   automatic mode the ALS recomputes the brightness with hysteresis thresholds ⇒
+//!   hence the "changes all the time".
 //! * `DisplayManagerShellCommand.java:161-181`: **`cmd display set-brightness`
-// !   takes a 0.0-1.0 float** ("Error: brightness should be a number between 0
-// !   and 1"), *not* a 0-255 integer as is usually said. It calls
+//!   takes a 0.0-1.0 float** ("Error: brightness should be a number between 0
+//!   and 1"), *not* a 0-255 integer as is usually said.  It calls
 //!   `DisplayManager.setBrightness()`.
 //! * `DisplayManagerService.java:3985-4003` → `dpc.setBrightness()` +
 //!   `mPersistentDataStore.saveIfNeeded()`.
 //! * `PersistentDataStore.java:972`: in A14 the authoritative brightness lives in
 //!   **`/data/system/display-manager-state.xml`**, not in the settings
 //!   provider ⇒ `settings put system screen_brightness_float` **may not**
-// !   change the screen to pure AOSP.  Hence this module **writes through two
-// !   paths and verifies the applied result**, never "blindly".
+//!   change the screen on pure AOSP.  Hence this module **writes through two
+//!   paths and verifies the applied result**, never "blindly".
 //! * `packages/SystemUI/.../settings/brightness/BrightnessController.java:342`:
 //!   the system slider calls `mDisplayManager.setBrightness(...)` ⇒
-// !   **the system buttons still rule**: we have to stop writing
-// !   to them, not fight them.
+//!   **the system buttons still rule**: we have to stop writing
+//!   to them, not fight them.
 //!
-// ! MEASURED ON THE PHONE (SM-G998B, One UI 6, 2026-11-27)
+//! MEASURED ON THE PHONE (SM-G998B, One UI 6, 2026-11-27)
 //! ---------------------------------------------------
 //! * `settings get system screen_brightness_mode` → **0** (manual).
 //! * `settings get system screen_brightness_float` → **null**: the key **does
-// !   not exist** on this firmware ⇒ the live brightness is in the legacy integer
+//!   not exist** on this firmware ⇒ the live brightness is in the legacy integer
 //!   `screen_brightness` → **247**.
-// !   Hence two decisions that are already in the code:
+//!   Hence two decisions that are already in the code:
 //!   1. the module writes the legacy key (`screen_brightness`) and **does not create**
 //!      the float key (`Config::solo_float_si_existe`, default `true`): creating
-// !      a key that the firmware does not use could change the path that
+//!      a key that the firmware does not use could change the path that
 //!      OneUI reads;
 //!   2. the shim reads the int when there is no float (`reafirmar_con`): without that
 //!      fallback, `actual` would be `None` and the watcher would NEVER detect
 //!      a change.
 //!
-// ! WHAT IS NOT VERIFIED (Samsung One UI 6, SM-G998B)
+//! WHAT IS NOT VERIFIED (Samsung One UI 6, SM-G998B)
 //! ---------------------------------------------------
-// ! * **Which of the two paths really changes the applied brightness** (the legacy
+//! * **Which of the two paths really changes the applied brightness** (the legacy
 //!   setting or `cmd display set-brightness`): we have to write and measure
 //!   `dumpsys power` ⇒ `NOT VERIFIED` (dash in the module header).
 //! * Whether the mode sets itself to `1` (the OneUI automatic mode) and with what
 //!   frequency ⇒ `NOT VERIFIED`.
 //! * The extended `screen_brightness_mode` values of OneUI (the
 //!   "outdoor" mode) and `content_adaptive_brightness` ⇒ `NOT VERIFIED`.
-// ! * The exact path of the per-user settings provider XML on this
+//! * The exact path of the per-user settings provider XML on this
 //!   firmware ⇒ `NOT VERIFIED` (the module looks for it in several places and if it
-// !   does not find it, it works without the cheap shortcut).
+//!   does not find it, it works without the cheap shortcut).
 //!
-// ! SHIM LEVELS (from weaker to stronger)
+//! SHIM LEVELS (from weaker to stronger)
 //! --------------------------------------
-// ! 1. **Periodic assertion**: set the value and the mode every N s.  Simple, but it
+//! 1. **Periodic assertion**: set the value and the mode every N s.  Simple, but it
 //!    is a loop you can notice (each `settings put` is a new JVM).
-// ! 2. **Policy shim (WHAT THIS MODULE DOES)**: the goal is "manual mode
-// !    plus value"; the watcher **only acts if something changed** ⇒ at
+//! 2. **Policy shim (WHAT THIS MODULE DOES)**: the goal is "manual mode
+//!    plus value"; the watcher **only acts if something changed** ⇒ at
 //!    rest the cost is ONE file read (`stat`), zero JVMs.
 //! 3. **A real hook (ART hook in `system_server`)**: intercept
 //!    `DisplayPowerController.handleBrightnessModeChange` or
 //!    `AutomaticBrightnessController.setLightSensorEnabled`.  **It is NOT
-// !    implemented**: the hooks payload of the repo is frida-gum without a Java
+//!    implemented**: the hooks payload of the repo is frida-gum without a Java
 //!    bridge (see `docs/RE_GASTO_DATOS_JAZZTEL.md` §C.2 and the backlog, §J/K) ⇒
-// !    a new crate with a Java bridge would be needed.  Here it is left **specified
+//!    a new crate with a Java bridge would be needed.  Here it is left **specified
 //!    and with its exact hook point**, marked `NOT VERIFIED`.
 //!
-// ! COMPATIBILITY WITH THE ENERGY POLICY
+//! COMPATIBILITY WITH THE ENERGY POLICY
 //! ------------------------------------------
 //! `battery_advanced.rs:1994-2003` clamps the brightness to `MEGADAEMON_BRIGHTNESS_MAX`
 //! (60 by default, `deploy/99-megadaemon.sh:1066`) when the policy class
@@ -96,34 +96,34 @@
 //! (not in the explicit `fijar()`) so as not to fight the energy policy, and
 //! publishes it in `estado().bloqueado_por`.
 //!
-// ! WHAT IS STILL TO BE MEASURED ON THE PHONE (NOT VERIFIED)
+//! WHAT IS STILL TO BE MEASURED ON THE PHONE (NOT VERIFIED)
 //! -----------------------------------------------
-// ! All of this is a root command; the result is what you decide whether the module
-// ! has to be touched (Samsung may use another key or another scale):
+//! All of this is a root command; the result is what decides whether the module
+//! has to be touched (Samsung may use another key or another scale):
 //!
 //! ```text
-// ! #1) What the system says RIGHT NOW
-// ! su -mm -c 'settings get system screen_brightness_mode; settings get system screen_brightness_float; settings get system screen_brightness'
+//! # 1) What the system says RIGHT NOW
+//! su -mm -c 'settings get system screen_brightness_mode; settings get system screen_brightness_float; settings get system screen_brightness'
 //! su -mm -c 'dumpsys power | grep -i "Display Power\|ScreenBrightnessOverride"'
-// ! su -mm -c 'dumpsys sensorservice | grep -i -A2 "light sensor"'
+//! su -mm -c 'dumpsys sensorservice | grep -i -A2 "light sensor"'
 //!
-// ! #2) Which files exist (for the watcher's cheap shortcut)
-// ! su -mm -c 'ls -l /data/system/display-manager-state.xml /data/system/users/0/settings_system.xml'
+//! # 2) Which files exist (for the watcher's cheap shortcut)
+//! su -mm -c 'ls -l /data/system/display-manager-state.xml /data/system/users/0/settings_system.xml'
 //!
-// ! #3) Which path actually writes (one or the other, depending on the firmware)
-// ! su -mm -c 'settings put system screen_brightness_mode 0; settings put system screen_brightness_float 1.0; dumpsys power | grep "Display Power"'
-// ! su -mm -c 'cmd display set-brightness 1.0; dumpsys power | grep "Display Power"'
+//! # 3) Which path actually writes (one or the other, depending on the firmware)
+//! su -mm -c 'settings put system screen_brightness_mode 0; settings put system screen_brightness_float 1.0; dumpsys power | grep "Display Power"'
+//! su -mm -c 'cmd display set-brightness 1.0; dumpsys power | grep "Display Power"'
 //! su -mm -c 'cmd display help 2>&1 | grep -i brightness'   # does set-brightness-mode exist?
 //!
-// ! #4) How often the automatic mode overwrites it (mode=1 and watch the series)
+//! # 4) How often the automatic mode overwrites it (mode=1 and watch the series)
 //! su -mm -c 'settings put system screen_brightness_mode 1; for i in $(seq 1 12); do date +%T; settings get system screen_brightness_float; dumpsys power | grep -o "brightness=[0-9.]*"; sleep 5; done'
 //!
 //! # 5) Samsung's own keys
 //! su -mm -c 'settings list system | grep -i "brightness\|adaptive"'
 //!
-// ! #6) Cost of each write (how many JVMs)
-// ! su -mm -c 'time settings put system screen_brightness_float 0.5'
-// ! su -mm -c 'time cmd display set-brightness 0.5'
+//! # 6) Cost of each write (how many JVMs)
+//! su -mm -c 'time settings put system screen_brightness_float 0.5'
+//! su -mm -c 'time cmd display set-brightness 0.5'
 //! ```
 
 use serde_json::{json, Value};
@@ -133,16 +133,16 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-// / Configuration file (in the state dir of the instance).
+/// Configuration file (in the state dir of the instance).
 pub const FICHERO_CONFIG: &str = "brillo_config.json";
-// / Internal state file of the watcher (bookkeeping).
+/// Internal state file of the watcher (bookkeeping).
 pub const FICHERO_ESTADO: &str = "brillo_estado.json";
 
-// / Maximum of the legacy 0..255 scale.
+/// Maximum of the legacy 0..255 scale.
 pub const BRILLO_MAXIMO: u8 = 255;
 
-// / Default policy: the user rules the value, but the automatic mode
-// / stays off.
+/// Default policy: the user rules the value, but the automatic mode
+/// stays off.
 pub const POLITICA_POR_DEFECTO: &str = "respetar_usuario";
 /// Default watcher interval, in seconds.
 pub const INTERVALO_POR_DEFECTO_S: u64 = 15;
@@ -151,7 +151,7 @@ pub const INTERVALO_POR_DEFECTO_S: u64 = 15;
 // THE KNOBS OF THE BRIGHTNESS (every one of them is tunable)
 // ---------------------------------------------------------------------------
 
-// / The brightness the daemon applies by default (the top of the scale).
+/// The brightness the daemon applies by default (the top of the scale).
 fn brillo_maximo() -> u8 {
     crate::effective_config::u64_de("energia.brillo_maximo", 255).min(255) as u8
 }
@@ -161,22 +161,22 @@ fn brillo_politica() -> String {
     crate::effective_config::string_de("energia.brillo_politica", POLITICA_POR_DEFECTO)
 }
 
-// / How often the watcher looks at the phone (seconds).
+/// How often the watcher looks at the phone (seconds).
 fn brillo_intervalo_s() -> u64 {
     crate::effective_config::u64_de("energia.brillo_intervalo_s", INTERVALO_POR_DEFECTO_S)
 }
 
-// / TTL of the internal caches of this module (seconds).
+/// TTL of the internal caches of this module (seconds).
 fn brillo_cache_ttl_s() -> u64 {
     crate::effective_config::u64_de("energia.brillo_cache_ttl_s", 30)
 }
 
-// / TTL of the "are we root?" cache (seconds).
+/// TTL of the "are we root?" cache (seconds).
 fn brillo_root_cache_ttl_s() -> u64 {
     crate::effective_config::u64_de("energia.brillo_root_cache_ttl_s", 30)
 }
 
-// / TTL of the "which read path works" cache (seconds).
+/// TTL of the "which read path works" cache (seconds).
 fn brillo_via_cache_ttl_s() -> u64 {
     crate::effective_config::u64_de("energia.brillo_via_cache_ttl_s", 300)
 }
@@ -186,22 +186,22 @@ fn brillo_float_cache_ttl_s() -> u64 {
     crate::effective_config::u64_de("energia.brillo_float_cache_ttl_s", 300)
 }
 
-// / The floor of the timeout of a shell call (milliseconds).
+/// The floor of the timeout of a shell call (milliseconds).
 fn brillo_sh_timeout_min_ms() -> u64 {
     crate::effective_config::u64_de("energia.brillo_sh_timeout_min_ms", 500)
 }
 
-// / How often the wait loop of a shell call checks the child (milliseconds).
+/// How often the wait loop of a shell call checks the child (milliseconds).
 fn brillo_sh_poll_ms() -> u64 {
     crate::effective_config::u64_de("energia.brillo_sh_poll_ms", 30)
 }
 
-// / Timeout of the root check (milliseconds).
+/// Timeout of the root check (milliseconds).
 fn brillo_timeout_root_ms() -> u64 {
     crate::effective_config::u64_de("energia.brillo_timeout_root_ms", 8000)
 }
 
-// / Timeout of a read of the settings provider (milliseconds).
+/// Timeout of a read of the settings provider (milliseconds).
 fn brillo_timeout_ajustes_ms() -> u64 {
     crate::effective_config::u64_de("energia.brillo_timeout_ajustes_ms", 20000)
 }
@@ -216,7 +216,7 @@ fn brillo_timeout_dumpsys_ms() -> u64 {
     crate::effective_config::u64_de("energia.brillo_timeout_dumpsys_ms", 45000)
 }
 
-// /Path of the configuration file.
+/// Path of the configuration file.
 pub fn ruta_config(state_dir: Option<&str>) -> PathBuf {
     let base = state_dir
         .map(|s| s.to_string())
@@ -224,7 +224,7 @@ pub fn ruta_config(state_dir: Option<&str>) -> PathBuf {
     Path::new(&base).join(FICHERO_CONFIG)
 }
 
-// /Path of the internal state file.
+/// Path of the internal state file.
 pub fn ruta_estado(state_dir: Option<&str>) -> PathBuf {
     let base = state_dir
         .map(|s| s.to_string())
@@ -236,10 +236,10 @@ pub fn ruta_estado(state_dir: Option<&str>) -> PathBuf {
 // CONFIGURATION
 // ===========================================================================
 
-// /Module configuration. Everything is configurable by the user.
+/// Module configuration. Everything is configurable by the user.
 #[derive(Clone, Debug)]
 pub struct Config {
-    // / Brightness applied by default (0..=255).  By default, the maximum.
+    /// Brightness applied by default (0..=255).  By default, the maximum.
     pub brillo_por_defecto: u8,
     /// `respetar_usuario` | `firme` | `pasivo`.
     pub politica: String,
@@ -254,16 +254,16 @@ pub struct Config {
     ///
     /// MEASURED (SM-G998B, One UI 6, 2026-11-27): `settings get system
     /// screen_brightness_float` → **null** (that key does not exist).  Creating it by
-    // /force could change the path that the Samsung framework reads,
-    // / so by default it is **not created**: the legacy integer is written, which
+    /// force could change the path that the Samsung framework reads,
+    /// so by default it is **not created**: the legacy integer is written, which
     /// is the one that really lives there (`screen_brightness` = 247).
     pub solo_float_si_existe: bool,
     /// Set `content_adaptive_brightness` to 0 (the OneUI adaptive
-    // /brightness) when the key exists.
+    /// brightness) when the key exists.
     ///
     /// **NOT VERIFIED** on this firmware: the `com.samsung.sensor.
     /// autobrightness` sensor exists (measured), but it is not measured that that key is
-    // / the one in charge.  By default it is **NOT** touched (opt-in).
+    /// the one in charge.  By default it is **NOT** touched (opt-in).
     pub neutralizar_adaptativo: bool,
     /// Use `cmd display set-brightness` (DisplayManager path) on top of the
     /// settings provider.
@@ -272,9 +272,9 @@ pub struct Config {
     pub verificar_aplicado: bool,
     /// Watch **by events** (inotify + FIFO) instead of polling.
     ///
-    // / MEASURED (SM-G998B, 2026-11-27): with the 15 s polling the watcher
-    // / spent **5 interactions with the phone per cycle**; with the events
-    // / there are **0 polls** (and 0..1 writes, only if something has to be fixed).
+    /// MEASURED (SM-G998B, 2026-11-27): with the 15 s polling the watcher
+    /// spent **5 interactions with the phone per cycle**; with the events
+    /// there are **0 polls** (and 0..1 writes, only if something has to be fixed).
     pub eventos: bool,
 }
 
@@ -312,8 +312,8 @@ impl Config {
         })
     }
 
-    // / From JSON, tolerant: any missing or invalid field falls back to the
-    // / default value (never panics).
+    /// From JSON, tolerant: any missing or invalid field falls back to the
+    /// default value (never panics).
     pub fn de_json(v: &Value) -> Config {
         let d = Config::default();
         let brillo = v
@@ -368,8 +368,8 @@ impl Config {
     }
 }
 
-// / Reads the configuration file **raw** (without defaults or computed
-// /fields).  A single disk read.
+/// Reads the configuration file **raw** (without defaults or computed
+/// fields).  A single disk read.
 fn leer_config_raw(state_dir: Option<&str>) -> Value {
     match std::fs::read_to_string(ruta_config(state_dir)) {
         Ok(txt) => serde_json::from_str::<Value>(txt.as_str()).unwrap_or_else(|_| json!({})),
@@ -377,7 +377,7 @@ fn leer_config_raw(state_dir: Option<&str>) -> Value {
     }
 }
 
-// / Reads the saved configuration (or the default values).
+/// Reads the saved configuration (or the default values).
 pub fn config(state_dir: Option<&str>) -> Value {
     let p = ruta_config(state_dir);
     let existe = p.exists();
@@ -393,7 +393,7 @@ pub fn config(state_dir: Option<&str>) -> Value {
     out
 }
 
-// / Updates the configuration (only the present fields) and saves it.
+/// Updates the configuration (only the present fields) and saves it.
 pub fn config_actualizar(args: &Value, state_dir: Option<&str>) -> Value {
     let p = ruta_config(state_dir);
     let actual = match std::fs::read_to_string(&p) {
@@ -452,13 +452,13 @@ impl Salida {
     pub fn texto(&self) -> String {
         self.stdout.trim().to_string()
     }
-    // / Did it finish well?
+    /// Did it finish well?
     pub fn ok(&self) -> bool {
         !self.timed_out && self.code.map(|c| c == 0).unwrap_or(false)
     }
 }
 
-// / Runs a command **without root** (normal shell), with a timeout.
+/// Runs a command **without root** (normal shell), with a timeout.
 ///
 /// Read in a separate thread (like `android::root_exec`): otherwise a big
 /// `dumpsys` would fill the pipe and the child would stay blocked.
@@ -545,21 +545,21 @@ fn sh_plano(cmd: &str, timeout_ms: u64) -> Salida {
 // Now the counter is **per thread** (each test measures its own calls) and
 // `reset_llamadas_sh()` sets it to zero before measuring.
 //
-// (The global is not brought back: the root fix is ​​preserved.)
+// (The global is not brought back: the root fix is preserved.)
 thread_local! {
     static CONTADOR_SH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-// / Interactions with the phone since the last reset (of THIS thread).
+/// Interactions with the phone since the last reset (of THIS thread).
 ///
 /// Available **in production** because the `costo` action has to measure on
-// / the phone (in CI there is no Android): the number of the assignment comes
-// / from the device, not from an estimate.
+/// the phone (in CI there is no Android): the number of the assignment comes
+/// from the device, not from an estimate.
 pub fn llamadas_sh() -> usize {
     CONTADOR_SH.with(|c| c.get())
 }
 
-// / Sets the interaction counter of THIS thread to zero.
+/// Sets the interaction counter of THIS thread to zero.
 pub fn reset_llamadas_sh() {
     CONTADOR_SH.with(|c| c.set(0));
 }
@@ -567,7 +567,7 @@ pub fn reset_llamadas_sh() {
 /// Is the current process already root?  (a read of `/proc/self/status`, cached)
 ///
 /// If it is, `su -mm -c` is **one extra process** on every interaction with the
-// / phone: we can go straight to the shell and save it.
+/// phone: we can go straight to the shell and save it.
 fn somos_root() -> bool {
     static CACHE: Mutex<Option<(u64, bool)>> = Mutex::new(None);
     if let Some(v) = cache_get(&CACHE, brillo_cache_ttl_s()) {
@@ -588,10 +588,10 @@ fn somos_root() -> bool {
 /// Runs a command **with root** (`su -mm -c`) if it can; otherwise it falls
 /// back to the normal shell.  Returns `ok=false` with the error if there are no permissions.
 ///
-// / **Optimized**: if the process is already root (the daemon starts as root from
+/// **Optimized**: if the process is already root (the daemon starts as root from
 /// `service.d`), it goes **straight to the shell** and saves the `su` process; if the
 /// system denies it (SELinux), it retries with `su -mm -c` so that no
-// / functionality is lost.
+/// functionality is lost.
 fn sh(cmd: &str, root: bool, timeout_ms: u64) -> Salida {
     CONTADOR_SH.with(|c| c.set(c.get() + 1));
     if !root {
@@ -636,7 +636,7 @@ fn sh(cmd: &str, root: bool, timeout_ms: u64) -> Salida {
 
 /// Do we have root?  (cached: `su` is a process, and this is asked a lot).
 ///
-// / 30 s TTL: if root appears or disappears (Magisk denied, etc.), the
+/// 30 s TTL: if root appears or disappears (Magisk denied, etc.), the
 /// state is checked on its own without spawning `su` on every call.
 pub fn hay_root() -> bool {
     static CACHE: Mutex<Option<(u64, bool)>> = Mutex::new(None);
@@ -656,10 +656,10 @@ pub fn hay_root() -> bool {
 }
 
 // ===========================================================================
-// CACHE WITH EXPIRATION (the expensive values ​​are not recomputed on every call)
+// CACHE WITH EXPIRATION (the expensive values are not recomputed on every call)
 // ===========================================================================
 
-// / Reads a cache with expiration.
+/// Reads a cache with expiration.
 fn cache_get<T: Copy>(cache: &Mutex<Option<(u64, T)>>, ttl_s: u64) -> Option<T> {
     let guard = cache.lock().ok()?;
     let (ts, valor) = guard.as_ref()?;
@@ -670,7 +670,7 @@ fn cache_get<T: Copy>(cache: &Mutex<Option<(u64, T)>>, ttl_s: u64) -> Option<T> 
     }
 }
 
-// / Writes a cache with expiration.
+/// Writes a cache with expiration.
 fn cache_put<T: Copy>(cache: &Mutex<Option<(u64, T)>>, valor: T) {
     if let Ok(mut g) = cache.lock() {
         *g = Some((ahora(), valor));
@@ -681,7 +681,7 @@ fn cache_put<T: Copy>(cache: &Mutex<Option<(u64, T)>>, valor: T) {
 // SYSTEM READ
 // ===========================================================================
 
-// / What has been read from the system.
+/// What has been read from the system.
 #[derive(Clone, Debug, Default)]
 pub struct Lectura {
     /// `screen_brightness_mode` (0 manual, 1 automatic).
@@ -696,22 +696,22 @@ pub struct Lectura {
     pub adaptativo: Option<i64>,
     /// Raw text (evidence).
     pub crudo: String,
-    // / Could it be read?
+    /// Could it be read?
     pub ok: bool,
-    // / Error, if there was one.
+    /// Error, if there was one.
     pub error: Option<String>,
 }
 
 impl Lectura {
-    // / Brightness on the 0..255 scale (we prefer the float, which is what the
-    // /system has used since Android 12).
+    /// Brightness on the 0..255 scale (we prefer the float, which is what the
+    /// system has used since Android 12).
     pub fn brillo_255(&self) -> Option<u8> {
         if let Some(f) = self.float {
             return Some((f.clamp(0.0, 1.0) * 255.0).round() as u8);
         }
         self.int
     }
-    // / Is the automatic mode active?
+    /// Is the automatic mode active?
     pub fn auto_activo(&self) -> bool {
         self.modo.map(|m| m != 0).unwrap_or(false)
     }
@@ -767,7 +767,7 @@ fn attr(etiqueta: &str, clave: &str) -> Option<String> {
 ///
 /// MEASURED: on the SM-G998B `settings list system` **returns nothing**
 /// (AOSP 14 does support it: `SettingsProvider.java:585`), so the XML of the
-// /provider is the read path **without JVM**.
+/// provider is the read path **without JVM**.
 pub fn parse_settings_xml(crudo: &str) -> Lectura {
     let mut l = Lectura {
         crudo: crudo.to_string(),
@@ -793,10 +793,10 @@ pub fn parse_settings_xml(crudo: &str) -> Lectura {
     l
 }
 
-// / Reads the settings from the user settings provider XML.
+/// Reads the settings from the user settings provider XML.
 ///
 /// **0 JVM**: a `grep` over the file.  The provider writes it with a
-// / delay (it writes in batches), but for watching it is perfect.
+/// delay (it writes in batches), but for watching it is perfect.
 pub fn leer_ajustes_xml() -> Option<Lectura> {
     let cmd = "for f in /data/system/users/0/settings_system.xml /data/system/settings_system.xml /data/system/users/0/settings_global.xml; do if [ -r \"$f\" ]; then grep -oE '<setting [^>]*name=\"(screen_brightness|content_adaptive_brightness|adaptive_brightness|screen_auto_brightness_adj)[^>]*>' \"$f\" 2>/dev/null; fi; done";
     let r = sh(cmd, true, 10_000);
@@ -812,14 +812,14 @@ pub fn leer_ajustes_xml() -> Option<Lectura> {
     }
 }
 
-// / Reads the brightness settings choosing the **cheapest path that works**.
+/// Reads the brightness settings choosing the **cheapest path that works**.
 ///
 /// MEASURED (SM-G998B, 2026-11-27): `settings list system` **returns nothing**
-// / on this firmware ⇒ the XML read (0 JVM) is the one in charge; and
+/// on this firmware ⇒ the XML read (0 JVM) is the one in charge; and
 /// `screen_brightness_float` **does not exist** (the brightness lives in the legacy
-// /integer).  The three paths, from cheapest to most expensive:
+/// integer).  The three paths, from cheapest to most expensive:
 ///
-// / 1. Settings provider XML (0 JVM) — the usual one here;
+/// 1. Settings provider XML (0 JVM) — the usual one here;
 /// 2. `settings list system` (1 JVM) — the AOSP one;
 /// 3. `settings get` × 4 (4 JVM) — the last resort.
 pub fn leer_ajustes() -> Lectura {
@@ -856,13 +856,13 @@ pub fn leer_ajustes() -> Lectura {
     l2
 }
 
-// / **Applied** brightness (what the screen is doing), read from
+/// **Applied** brightness (what the screen is doing), read from
 /// `dumpsys power`.
 ///
 /// Real format (measured in this repo, `battery_advanced.rs:1630`):
 /// `Display Power: state=OFF, display=true, brightness=0, brightnessInt=0, displayPower=OFF`
 /// and `mScreenBrightnessOverrideFromWindowManager=` (if it is not empty, an app
-// / is driving the brightness).
+/// is driving the brightness).
 #[derive(Clone, Debug, Default)]
 pub struct Aplicado {
     pub brillo_float: Option<f64>,
@@ -873,7 +873,7 @@ pub struct Aplicado {
 }
 
 impl Aplicado {
-    // / Is an app (or the WM) overriding the brightness?
+    /// Is an app (or the WM) overriding the brightness?
     pub fn hay_override(&self) -> bool {
         self.override_ventana
             .as_ref()
@@ -934,20 +934,20 @@ pub fn leer_aplicado() -> Aplicado {
     parse_dumpsys_power(&r.stdout)
 }
 
-// / Value of the ambient light sensor (lux), if it can be read.
+/// Value of the ambient light sensor (lux), if it can be read.
 ///
 /// First the sysfs (free); if not, `dumpsys sensorservice` (1 JVM).
 /// The typical line is: `0x... ) Light sensor | ... | value: 12.0 | max: ...`.
 ///
 /// **Optimized**: a single process; `dumpsys` is only launched if the sysfs does
-// / don't give the value, and its output comes already filtered.
+/// not give the value, and its output comes already filtered.
 pub fn leer_sensor_luz() -> (Option<f64>, Option<String>) {
     let cmd = "v=$(for f in /sys/class/light_sensor/light /sys/class/light_sensor/lux /sys/class/misc/light_sensor/light; do [ -r \"$f\" ] && head -1 \"$f\" && break; done 2>/dev/null); if [ -n \"$v\" ]; then echo \"sysfs:$v\"; else dumpsys sensorservice 2>/dev/null | grep -A30 'Uncalibrated Light: last' | grep -E \"^[[:space:]]+[0-9]+ [(]\" | tail -3; fi";
     let r = sh(cmd, false, 30_000);
     parse_sensor_luz(&r.stdout)
 }
 
-// / Parses the output of the light sensor probe (pure, testable function).
+/// Parses the output of the light sensor probe (pure, testable function).
 ///
 /// Accepts the two forms the probe produces: `sysfs:<value>` or the lines
 /// of `dumpsys sensorservice`.
@@ -965,26 +965,26 @@ pub fn parse_sensor_luz(crudo: &str) -> (Option<f64>, Option<String>) {
 
 /// Extracts the light sensor value from the output of `dumpsys sensorservice`.
 ///
-// / MEASURED on the SM-G998B (2026-11-27): the light sensors are
+/// MEASURED on the SM-G998B (2026-11-27): the light sensors are
 /// ```
-// / 0x0000000a) TMD4912 Light | AMS | type: com.samsung.sensor.autobrightness(65601)
-// / 0x00000019) TMD4912 Light IR | AMS | type: com.samsung.sensor.light_ir(65578)
-// / 0x00000021) TMD4912 Light CCT | AMS | type: com.samsung.sensor.light_cct(65587)
-// / 0x00000029) TMD4912 Uncalibrated Light | AMS | type: android.sensor.light(5)
-// / 0x00000030) Light Seamless | Samsung Electronics | type: com.samsung.sensor.light_seamless(65614)
+/// 0x0000000a) TMD4912 Light          | AMS | type: com.samsung.sensor.autobrightness(65601)
+/// 0x00000019) TMD4912 Light IR       | AMS | type: com.samsung.sensor.light_ir(65578)
+/// 0x00000021) TMD4912 Light CCT      | AMS | type: com.samsung.sensor.light_cct(65587)
+/// 0x00000029) TMD4912 Uncalibrated Light | AMS | type: android.sensor.light(5)
+/// 0x00000030) Light Seamless         | Samsung Electronics | type: com.samsung.sensor.light_seamless(65614)
 /// ```
-// / That is: **Samsung has its own auto-brightness sensor** besides the
+/// That is: **Samsung has its own auto-brightness sensor** besides the
 /// standard `android.sensor.light` ⇒ the OneUI automatic mode may take a path
 /// that is NOT the AOSP `AutomaticBrightnessController`.
 ///
-// / The exact format of the *events* (where the value is) could not be read
+/// The exact format of the *events* (where the value is) could not be read
 /// on this firmware ⇒ the parser is **tolerant**: it accepts `value: N`,
 /// `v=N` and `lux: N`, inside and outside a "light" block, and **invents nothing**
 /// (if it finds nothing, it returns `None`).
 pub fn parse_als(crudo: &str) -> Option<f64> {
     // REAL MEASURED FORMAT (SM-G998B, 2026-11-27):
-    // TMD4912 Uncalibrated Light: last 50 events
-    // 8 (ts=112929.010366080, wall=11-27 01:39:41.134) 9.00, 0.00, 0.00,
+    //   TMD4912 Uncalibrated Light: last 50 events
+    //            8 (ts=112929.010366080, wall=11-27 01:39:41.134) 9.00, 0.00, 0.00,
     // The FIRST number after the parenthesis is the lux; the last event is the
     // current value.
     let mut ultimo: Option<f64> = None;
@@ -1028,12 +1028,12 @@ pub fn parse_als(crudo: &str) -> Option<f64> {
     None
 }
 
-// / Does the firmware have the **Samsung adaptive brightness** keys?
+/// Does the firmware have the **Samsung adaptive brightness** keys?
 ///
 /// MEASURED (SM-G998B): the `com.samsung.sensor.autobrightness` sensor exists
-// / ⇒ there is a OneUI-specific auto-brightness path.  The key that
+/// ⇒ there is a OneUI-specific auto-brightness path.  The key that
 /// controls it is `content_adaptive_brightness` (NOT VERIFIED: its value still
-// / has to be read on this firmware).
+/// has to be read on this firmware).
 pub fn claves_adaptativas() -> Value {
     let r = sh(
         "for k in content_adaptive_brightness adaptive_brightness screen_auto_brightness_adj screen_brightness_adjust; do v=$(settings get system $k 2>/dev/null); [ -n \"$v\" ] && echo \"$k=$v\"; done",
@@ -1054,12 +1054,12 @@ pub fn claves_adaptativas() -> Value {
     })
 }
 
-// / Neutralizes the Samsung adaptive brightness (if the key exists).
+/// Neutralizes the Samsung adaptive brightness (if the key exists).
 ///
-// / **NOT VERIFIED**: it is not measured on this firmware that that key is
+/// **NOT VERIFIED**: it is not measured on this firmware that that key is
 /// the one in charge.  Hence it is **opt-in** (`neutralizar_adaptativo`), and the
-// / diagnostic reports the value before and after so that the measurement
-// / you decide.
+/// diagnostic reports the value before and after so that the measurement
+/// decides.
 pub fn neutralizar_adaptativo() -> Value {
     let antes = sh(
         "settings get system content_adaptive_brightness 2>/dev/null",
@@ -1088,13 +1088,13 @@ pub fn neutralizar_adaptativo() -> Value {
     })
 }
 
-// / The brightness that the energy policy saved before clamping it.
+/// The brightness that the energy policy saved before clamping it.
 ///
 /// `deploy/99-megadaemon.sh:1097` (`ENERGY_BRIGHT_SAVED`) saves the user's
-// / value and restores it when the policy relaxes.  It serves to tell
-// / "the policy restored its copy" from "the user moved the slider":
-// / if the new value is **exactly** the saved one ⇒ it was the policy ⇒ the
-// / user's target is restored (not a hardcoded 247).
+/// value and restores it when the policy relaxes.  It serves to tell
+/// "the policy restored its copy" from "the user moved the slider":
+/// if the new value is **exactly** the saved one ⇒ it was the policy ⇒ the
+/// user's target is restored (not a hardcoded 247).
 pub fn brillo_guardado_por_politica() -> Option<u8> {
     let cmd = "cat /data/adb/megadaemon/brightness_saved 2>/dev/null";
     let r = sh(cmd, true, 6000);
@@ -1102,16 +1102,16 @@ pub fn brillo_guardado_por_politica() -> Option<u8> {
     t.trim().parse::<u8>().ok()
 }
 
-// / Brightness ceiling imposed by the daemon's own energy policy.
+/// Brightness ceiling imposed by the daemon's own energy policy.
 ///
 /// `battery_advanced.rs:1994-2003` clamps to `MEGADAEMON_BRIGHTNESS_MAX`
 /// (60 by default; `deploy/99-megadaemon.sh:1066`) when the policy
 /// class is not `Normal`.  It is read from the environment of the process itself and, if it
-// / is not there, from the environment file of the phone.
+/// is not there, from the environment file of the phone.
 ///
-// / **Optimized**: the process environment is free; reading the file
-// / costs a process ⇒ it is cached for 30 s (the energy policy changes over
-// / minutes, not seconds).
+/// **Optimized**: the process environment is free; reading the file
+/// costs a process ⇒ it is cached for 30 s (the energy policy changes over
+/// minutes, not seconds).
 pub fn techo_energia() -> Option<u8> {
     static CACHE: Mutex<Option<(u64, Option<u8>)>> = Mutex::new(None);
     if let Some(v) = cache_get(&CACHE, brillo_cache_ttl_s()) {
@@ -1157,11 +1157,11 @@ pub fn techo_energia() -> Option<u8> {
 }
 
 // ===========================================================================
-// WRITING
+// ESCRITURA
 // ===========================================================================
 
 /// Formats a 0..1 float for `settings put` (the provider parses it as a
-// /float; a plain integer works too, but the float is unambiguous).
+/// float; a plain integer works too, but the float is unambiguous).
 pub fn fmt_float(f: f64) -> String {
     let f = f.clamp(0.0, 1.0);
     let s = format!("{f:.6}");
@@ -1173,12 +1173,12 @@ pub fn fmt_float(f: f64) -> String {
 pub struct Escritura {
     /// Pasos ejecutados: `(nombre, ok, salida)`.
     pub pasos: Vec<(String, bool, String)>,
-    // / Was there any failure?
+    /// Was there any failure?
     pub fallo: bool,
 }
 
 impl Escritura {
-    // / Names of the steps that failed.
+    /// Names of the steps that failed.
     pub fn fallos(&self) -> Vec<String> {
         self.pasos
             .iter()
@@ -1209,7 +1209,7 @@ pub fn existe_float() -> bool {
     v
 }
 
-// / Writes the brightness through the **settings provider path**.
+/// Writes the brightness through the **settings provider path**.
 ///
 /// A single process (`sh`), three `settings put` (each one is a JVM, but in
 /// the same shell ⇒ a single `su`):
@@ -1217,7 +1217,7 @@ pub fn existe_float() -> bool {
 /// * `screen_brightness_float` (0.0-1.0) — the one the system has used since
 ///   Android 12;
 /// * `screen_brightness` (0-255, legacy) — in case the Samsung firmware
-// / still reads it;
+///   still reads it;
 /// * `screen_brightness_mode` = 0 — **the anchor**: it turns the automatic off.
 ///
 /// It requires root to write; without root, `settings put system` fails with
@@ -1279,8 +1279,8 @@ pub fn escribir_via_ajustes(valor: u8, cfg: &Config, forzar_manual: bool) -> Esc
 /// Writes the brightness through the **DisplayManager path**: `cmd display set-brightness`.
 ///
 /// AOSP 14 takes a **0.0-1.0 float** (`DisplayManagerShellCommand.java:161-181`:
-// / "Error: brightness should be a number between 0 and 1"), not a
-// /0-255 integer; if the firmware uses the old scale, it retries with the integer.
+/// "Error: brightness should be a number between 0 and 1"), not a
+/// 0-255 integer; if the firmware uses the old scale, it retries with the integer.
 pub fn escribir_via_cmd_display(valor: u8) -> Escritura {
     let mut e = Escritura::default();
     let v = valor;
@@ -1293,7 +1293,7 @@ pub fn escribir_via_cmd_display(valor: u8) -> Escritura {
     let texto = format!("{}{}", r2.stdout, r2.stderr);
     let mut ok = r2.ok() && !texto.contains("Error:");
     if !ok && texto.contains("between 0 and 1") {
-        // AOSP ≤11 used an integer 0..255: we retried that way.
+        // AOSP ≤11 usaba un entero 0..255: reintentamos con esa forma.
         let r3 = sh(
             &format!("cmd display set-brightness {v} 2>&1"),
             true,
@@ -1317,31 +1317,31 @@ pub fn escribir_via_cmd_display(valor: u8) -> Escritura {
     e
 }
 
-// / Result of applying the brightness: what was written, what was measured and by which path.
+/// Result of applying the brightness: what was written, what was measured and by which path.
 #[derive(Clone, Debug)]
 pub struct ResultadoAplicacion {
-    // / Steps of the paths used.
+    /// Steps of the paths used.
     pub escritura: Escritura,
     /// Measured applied brightness (`dumpsys power`).
     pub aplicado: Aplicado,
-    // / Does the applied brightness match the requested one?
+    /// Does the applied brightness match the requested one?
     pub verificado: Option<bool>,
     /// Path that took effect: `ajustes` | `cmd_display` | `ninguna`.
     pub via: String,
-    // / Why it could not be verified (screen off, no dumpsys, …).
+    /// Why it could not be verified (screen off, no dumpsys, …).
     pub nota: Option<String>,
 }
 
-// / Applies the brightness and **measures** the result.
+/// Applies the brightness and **measures** the result.
 ///
 /// **Optimized**: the alternative path (`cmd display`) is only used if the
-// / main one has no effect, so in the good case one JVM
-// / (the write) is saved and a single verification is done instead of two.
+/// main one has no effect, so in the good case one JVM
+/// (the write) is saved and a single verification is done instead of two.
 ///
-// / With the screen **off** the applied brightness reads as 0 (that is how
+/// With the screen **off** the applied brightness reads as 0 (that is how
 /// `dumpsys power` shows it: `Display Power: state=OFF, … brightness=0`), so
-// / it cannot be verified ⇒ that is said, instead of reporting a false "failure".
-// / Does the applied brightness match the requested one? (tolerance of 2/255).
+/// it cannot be verified ⇒ that is said, instead of reporting a false "failure".
+/// Does the applied brightness match the requested one? (tolerance of 2/255).
 ///
 /// Pure function: [`aplicar_brillo`] uses it to decide whether the alternative
 /// path is needed.
@@ -1355,7 +1355,7 @@ pub fn coincide_brillo(a: &Aplicado, valor: u8) -> bool {
         .unwrap_or(false)
 }
 
-// / Is the screen off?  Then the applied brightness reads as 0 and it
+/// Is the screen off?  Then the applied brightness reads as 0 and it
 /// cannot be used to verify (`dumpsys power` says so:
 /// `Display Power: state=OFF, … brightness=0`).
 pub fn pantalla_apagada(a: &Aplicado) -> bool {
@@ -1365,15 +1365,15 @@ pub fn pantalla_apagada(a: &Aplicado) -> bool {
         .unwrap_or(false)
 }
 
-// / Applies the brightness and **measures** the result.
+/// Applies the brightness and **measures** the result.
 ///
 /// **Optimized**: the alternative path (`cmd display`) is only used if the
-// / main one has no effect, so in the good case one JVM
-// / (the write) is saved and a single verification is done instead of two.
+/// main one has no effect, so in the good case one JVM
+/// (the write) is saved and a single verification is done instead of two.
 ///
-// / With the screen **off** the applied brightness reads as 0 (that is how
+/// With the screen **off** the applied brightness reads as 0 (that is how
 /// `dumpsys power` shows it: `Display Power: state=OFF, … brightness=0`), so
-// / it cannot be verified ⇒ that is said, instead of reporting a false "failure".
+/// it cannot be verified ⇒ that is said, instead of reporting a false "failure".
 pub fn aplicar_brillo(valor: u8, cfg: &Config, forzar_manual: bool) -> ResultadoAplicacion {
     let v = valor;
     let mut escritura = escribir_via_ajustes(v, cfg, forzar_manual);
@@ -1433,7 +1433,7 @@ pub fn aplicar_brillo(valor: u8, cfg: &Config, forzar_manual: bool) -> Resultado
     }
 }
 
-// / Writes the brightness (both paths, unverified) — low level API.
+/// Writes the brightness (both paths, unverified) — low level API.
 pub fn escribir_brillo(valor: u8, cfg: &Config, forzar_manual: bool) -> Escritura {
     let mut e = escribir_via_ajustes(valor, cfg, forzar_manual);
     if cfg.usar_cmd_display {
@@ -1458,11 +1458,11 @@ fn extract_rc(salida: &str, prefijo: &str) -> Option<String> {
 // CHEAP READ (WATCHER SHORTCUT)
 // ===========================================================================
 
-// / Signature of the files that can change when the brightness changes.
+/// Signature of the files that can change when the brightness changes.
 ///
 /// In AOSP 14 the authoritative brightness is in `/data/system/display-manager-state.xml`
 /// (`PersistentDataStore.java:972`) and the mode is in the settings provider
-// /XML.  If neither changed, nothing happened ⇒ **zero JVMs**.
+/// XML.  If neither changed, nothing happened ⇒ **zero JVMs**.
 pub fn firma_ficheros() -> String {
     let cmd = "for f in /data/system/display-manager-state.xml /data/system/users/0/settings_system.xml /data/system/users/0/settings_secure.xml; do if [ -e \"$f\" ]; then stat -c '%n:%Y:%s' \"$f\" 2>/dev/null; fi; done";
     let r = sh(cmd, true, 8000);
@@ -1478,36 +1478,36 @@ pub fn firma_ficheros() -> String {
 // INTERNAL STATE (BOOKKEEPING)
 // ===========================================================================
 
-// / Internal state of the watcher.
+/// Internal state of the watcher.
 #[derive(Clone, Debug, Default)]
 pub struct Estado {
-    // / Current target (float 0..1).
+    /// Objetivo actual (float 0..1).
     pub objetivo: Option<f64>,
-    // / Last value seen in the system.
+    /// Last value seen in the system.
     pub ultimo_float: Option<f64>,
-    // / Last mode seen.
+    /// Last mode seen.
     pub ultimo_modo: Option<i64>,
-    // / File signature seen at the last check.
+    /// File signature seen at the last check.
     pub firma: String,
-    // / Timestamp of the last full read.
+    /// Timestamp of the last full read.
     pub ultima_lectura_ts: u64,
     /// Contadores.
     pub veces_reafirmado: u64,
     pub veces_modo_auto_corregido: u64,
     pub veces_cambio_usuario: u64,
-    // / Changes that came from the daemon's own energy policy.
+    /// Changes that came from the daemon's own energy policy.
     pub veces_cambio_politica: u64,
-    // / Are we under the energy policy ceiling (brightness clamped)?
+    /// Are we under the energy policy ceiling (brightness clamped)?
     pub bajo_politica: bool,
-    // / Events received by the watcher through events (inotify/FIFO).
+    /// Events received by the watcher through events (inotify/FIFO).
     pub eventos_recibidos: u64,
-    // / Polls done (the fallback; 0 if there are only events).
+    /// Polls done (the fallback; 0 if there are only events).
     pub sondeos: u64,
-    // /The last event (JSON).
+    /// The last event (JSON).
     pub ultimo_evento: Option<Value>,
-    // / Last action (text).
+    /// Last action (text).
     pub ultima_accion: String,
-    // / Path that worked last time.
+    /// Path that worked last time.
     pub ultima_via: String,
 }
 
@@ -1533,7 +1533,7 @@ impl Estado {
         })
     }
 
-    // /From JSON (tolerant).
+    /// From JSON (tolerant).
     pub fn de_json(v: &Value) -> Estado {
         Estado {
             objetivo: v.get("objetivo").and_then(|x| x.as_f64()),
@@ -1588,7 +1588,7 @@ impl Estado {
     }
 }
 
-// / Reads the internal state.
+/// Reads the internal state.
 pub fn leer_estado(state_dir: Option<&str>) -> Estado {
     let p = ruta_estado(state_dir);
     match std::fs::read_to_string(&p) {
@@ -1600,7 +1600,7 @@ pub fn leer_estado(state_dir: Option<&str>) -> Estado {
     }
 }
 
-// / Saves the internal state (best-effort: if it fails, nothing breaks).
+/// Saves the internal state (best-effort: if it fails, nothing breaks).
 pub fn guardar_estado(e: &Estado, state_dir: Option<&str>) -> Option<String> {
     let p = ruta_estado(state_dir);
     if let Some(dir) = p.parent() {
@@ -1612,7 +1612,7 @@ pub fn guardar_estado(e: &Estado, state_dir: Option<&str>) -> Option<String> {
     }
 }
 
-// /Now (seconds).  Reuses the clock of the repo if it is available.
+/// Now (seconds).  Reuses the clock of the repo if it is available.
 fn ahora() -> u64 {
     crate::google_auth::now_secs()
 }
@@ -1621,39 +1621,39 @@ fn ahora() -> u64 {
 // WATCHER DECISION (PURE LOGIC, TESTABLE)
 // ===========================================================================
 
-// / What has to be done in one watcher iteration.
+/// What has to be done in one watcher iteration.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Decision {
-    // / Do nothing (everything is in place).
+    /// Do nothing (everything is in place).
     Nada,
-    // / The user changed the brightness with the buttons ⇒ it is accepted and adopted
-    // /as the new target.
+    /// The user changed the brightness with the buttons ⇒ it is accepted and adopted
+    /// as the new target.
     AdoptarCambio,
-    // / Something put the mode back to automatic ⇒ we have to go back to manual.
+    /// Something put the mode back to automatic ⇒ we have to go back to manual.
     ForzarManual,
-    // / The new value is **exactly the energy policy ceiling**
+    /// The new value is **exactly the energy policy ceiling**
     /// (MEASURED 2026-11-27: 60 = `MEGADAEMON_BRIGHTNESS_MAX`): the culprit is
-    // / the daemon itself, not the user ⇒ the ceiling is respected and the user's target is
-    // / **not** changed.
+    /// the daemon itself, not the user ⇒ the ceiling is respected and the user's target is
+    /// **not** changed.
     CambioDePolitica,
-    // / The brightness has to be written again (and the mode set to manual).
+    /// The brightness has to be written again (and the mode set to manual).
     Reafirmar,
 }
 
-// / You decide what to do.
+/// Decides what to do.
 ///
-// / Rules (all verifiable with the AOSP code cited above):
+/// Rules (all verifiable with the AOSP code cited above):
 ///
 /// * If the mode is **automatic** (1) and `permitir_automatico` is false ⇒ the
 ///   automatic mode rules the brightness (`AutomaticBrightnessController.java:916`),
-// / so we have to **go back to manual** (and restore the value, because when
-// / going back to manual the last value set by the ALS is kept).
-// /* If the mode is **manual** and the value differs from the target:
+///   so we have to **go back to manual** (and restore the value, because when
+///   going back to manual the last value set by the ALS is kept).
+/// * If the mode is **manual** and the value differs from the target:
 ///   - `firme` ⇒ rewrite it.
 ///   - `respetar_usuario` ⇒ **adopt** the change (the user moved the
 ///     slider; the system rules, `BrightnessController.java:342`).
 ///   - `pasivo` ⇒ do nothing.
-// /* If the mode is manual and the value matches ⇒ nothing.
+/// * If the mode is manual and the value matches ⇒ nothing.
 #[allow(clippy::too_many_arguments)]
 pub fn decidir(
     politica: &str,
@@ -1677,7 +1677,7 @@ pub fn decidir(
     };
     // The daemon's own energy policy (MEASURED 2026-11-27 on the
     // SM-G998B): the brightness dropped from 247 to 60 = `MEGADAEMON_BRIGHTNESS_MAX` and
-    // then went back to 247. If the new value IS the ceiling, it is not the user:
+    // then went back to 247.  If the new value IS the ceiling, it is not the user:
     // it is the policy ⇒ the ceiling is respected and the user's target is
     // saved apart (so that it is restored when the policy relaxes).
     if let Some(t) = techo {
@@ -1688,7 +1688,7 @@ pub fn decidir(
                 // things that the code confused are told apart:
                 //
                 // * the target is the SAME as the copy (e.g. 247) => the
-                // user target is still 247 and the one who lowered the
+                //   user target is still 247 and the one who lowered the
                 //   screen to 60 was the daemon => the ceiling is respected
                 //   (`CambioDePolitica`) and the target is not touched;
                 // * the target is ANOTHER one (e.g. 128) => the user moved the
@@ -1723,7 +1723,7 @@ pub fn decidir(
     }
     match politica {
         "firme" => Decision::Reafirmar,
-        // "respect_user": in MANUAL mode the change is the user's.
+        // "respetar_usuario": in MANUAL mode the change is the user's.
         _ => {
             if auto {
                 Decision::ForzarManual
@@ -1738,7 +1738,7 @@ pub fn decidir(
 // API PÚBLICA
 // ===========================================================================
 
-// / Brightness applied at 0..255 (if it could be read).
+/// Brillo aplicado en 0..255 (si se pudo leer).
 fn brillo_efectivo(lectura: &Lectura, aplicado: Option<&Aplicado>) -> Option<u8> {
     if let Some(a) = aplicado {
         if let Some(i) = a.brillo_int {
@@ -1751,23 +1751,23 @@ fn brillo_efectivo(lectura: &Lectura, aplicado: Option<&Aplicado>) -> Option<u8>
     lectura.brillo_255()
 }
 
-// / Paths where the settings provider XML may live (test order).
+/// Paths where the settings provider XML may live (test order).
 pub const RUTAS_XML_AJUSTES: &[&str] = &[
     "/data/system/users/0/settings_system.xml",
     "/data/system/settings_system.xml",
     "/data/system/users/0/settings_global.xml",
 ];
 
-// / Reads the brightness settings from the XML provider **as a file**.
+/// Reads the brightness settings from the provider XML **as a file**.
 ///
-// / **0 interactions with the phone**: it is a disk read, not a process.
-// / The daemon runs as root, so it can read it.
+/// **0 interactions with the phone**: it is a disk read, not a process.
+/// The daemon runs as root, so it can read it.
 pub fn leer_ajustes_xml_fichero() -> Option<Lectura> {
     leer_ajustes_xml_fichero_en(RUTAS_XML_AJUSTES)
 }
 
-// / Same, but with **injected** paths (for the tests: this is how the
-// / real cost of the event path is measured without depending on the phone).
+/// Same, but with **injected** paths (for the tests: this is how the
+/// real cost of the event path is measured without depending on the phone).
 pub fn leer_ajustes_xml_fichero_en(rutas: &[&str]) -> Option<Lectura> {
     for ruta in rutas {
         let Ok(txt) = std::fs::read_to_string(ruta) else {
@@ -1784,31 +1784,31 @@ pub fn leer_ajustes_xml_fichero_en(rutas: &[&str]) -> Option<Lectura> {
 /// Everything `estado()` needs, read with **a single call** to the phone.
 ///
 /// MEASURED (SM-G998B, 2026-11-27): `estado()` cost **6 interactions**
-// / (settings ×3 + applied brightness + ALS + ceiling + the policy copy).  With
-// / the reads grouped into one single command and the XML read as a file
-// / (0 processes), the cost drops to **1**.
+/// (settings ×3 + applied brightness + ALS + ceiling + the policy copy).  With
+/// the reads grouped into one single command and the XML read as a file
+/// (0 processes), the cost drops to **1**.
 ///
 /// **The floor is 1**: `dumpsys power` and `dumpsys sensorservice` are two different
 /// JVMs and `dumpsys` does not merge them ⇒ it cannot go below 1 without losing
-// / the applied brightness or the ALS.
+/// the applied brightness or the ALS.
 pub struct LecturaCompleta {
-    // / Brightness settings.
+    /// Ajustes de brillo.
     pub ajustes: Lectura,
     /// Brillo aplicado (`dumpsys power`).
     pub aplicado: Aplicado,
-    // / Lux of the ambient light sensor.
+    /// Lux of the ambient light sensor.
     pub lux: Option<f64>,
-    // / Ceiling of the energy policy.
+    /// Ceiling of the energy policy.
     pub cap: Option<u8>,
-    // / Brightness that the energy policy saved before clamping it.
+    /// Brightness that the energy policy saved before clamping it.
     pub guardado: Option<u8>,
     /// Does the key `screen_brightness_float` exist?
     pub float_existe: bool,
-    // / Signature of the watched files.
+    /// Signature of the watched files.
     pub ficheros: String,
 }
 
-// / The grouped command (a single call).
+/// The grouped command (a single call).
 fn cmd_agrupado(con_power: bool, con_als: bool) -> String {
     let mut c = String::with_capacity(640);
     if con_power {
@@ -1824,7 +1824,7 @@ fn cmd_agrupado(con_power: bool, con_als: bool) -> String {
     c
 }
 
-// / Extracts the section that follows a marker.
+/// Extracts the section that follows a marker.
 fn seccion(crudo: &str, marcador: &str) -> Option<String> {
     let mut dentro = false;
     let mut out = Vec::new();
@@ -1845,9 +1845,9 @@ fn seccion(crudo: &str, marcador: &str) -> Option<String> {
     }
 }
 
-// / Reads everything with **one** call to the phone (and the XML as a file).
+/// Reads everything with **one** call to the phone (and the XML as a file).
 pub fn leer_todo(con_power: bool, con_als: bool) -> LecturaCompleta {
-    // 1) The settings: the XML provider read as a file (0 processes).
+    // 1) The settings: the provider XML read as a file (0 processes).
     let ajustes = leer_ajustes_xml_fichero()
         .or_else(leer_ajustes_xml)
         .unwrap_or_else(leer_ajustes);
@@ -1891,9 +1891,9 @@ pub fn leer_todo(con_power: bool, con_als: bool) -> LecturaCompleta {
     }
 }
 
-// / The state **without touching the phone**: only the XML provider (0 processes).
+/// The state **without touching the phone**: only the provider XML (0 processes).
 ///
-// / For the hot paths (the watchdog, the panels that refresh themselves):
+/// For the hot paths (the watchdog, the panels that refresh themselves):
 /// it gives the brightness and the mode without spawning a single `settings` or `dumpsys`.
 pub fn estado_rapido(state_dir: Option<&str>) -> Value {
     let ctx = Ctx::cargar(state_dir);
@@ -1912,7 +1912,7 @@ pub fn estado_rapido(state_dir: Option<&str>) -> Value {
     })
 }
 
-// / Full state of the phone brightness.
+/// Full state of the phone brightness.
 ///
 /// Contract: `{ brillo_actual, brillo_max, modo, float_actual, auto_activo,
 /// sensor_luz, bloqueado_por }` (+ extras).
@@ -1920,7 +1920,7 @@ pub fn estado(state_dir: Option<&str>) -> Value {
     let ctx = Ctx::cargar(state_dir);
     let cfg = &ctx.cfg;
     // MEASURED (SM-G998B, 2026-11-27): this used to cost 6 interactions with
-    // the telephone; now EVERYTHING is read in ONE call (and the XML, as a file).
+    // the phone; now EVERYTHING is read in ONE call (and the XML, as a file).
     let todo = leer_todo(cfg.verificar_aplicado, true);
     let lectura = todo.ajustes;
     let aplicado = if cfg.verificar_aplicado {
@@ -2016,14 +2016,14 @@ pub fn estado(state_dir: Option<&str>) -> Value {
     })
 }
 
-// / Current target (0..1 float) according to the internal state and the configuration.
+/// Current target (0..1 float) according to the internal state and the configuration.
 pub fn objetivo_actual(state_dir: Option<&str>) -> Option<f64> {
     Some(Ctx::cargar(state_dir).objetivo())
 }
 
-// / Sets the brightness (0..255) and switches the mode to manual.
+/// Sets the brightness (0..255) and switches the mode to manual.
 ///
-// / Returns what has been done and **what has been verified**: the applied brightness is
+/// Returns what has been done and **what has been verified**: the applied brightness is
 /// read from `dumpsys power` (`Display Power: ... brightness=..., brightnessInt=...`).
 pub fn fijar(valor: u8, state_dir: Option<&str>) -> Value {
     let cfg = Config::de_json(&config(state_dir));
@@ -2064,7 +2064,7 @@ pub fn fijar(valor: u8, state_dir: Option<&str>) -> Value {
     })
 }
 
-// / Maximum brightness: it is the **default value** of the assignment.
+/// Maximum brightness: it is the **default value** of the assignment.
 pub fn maximo(state_dir: Option<&str>) -> Value {
     let r = fijar(brillo_maximo(), state_dir);
     let mut out = r.clone();
@@ -2073,11 +2073,11 @@ pub fn maximo(state_dir: Option<&str>) -> Value {
     out
 }
 
-// / Working context: configuration + internal state, **read once**.
+/// Working context: configuration + internal state, **read once**.
 ///
-// / **Optimized**: before, every public call re-read the configuration
-// / file and the state file separately (2-3 disk reads per
-// /operation); here they are read once and reused.
+/// **Optimized**: before, every public call re-read the configuration
+/// file and the state file separately (2-3 disk reads per
+/// operation); here they are read once and reused.
 #[derive(Clone, Debug)]
 struct Ctx {
     cfg: Config,
@@ -2085,7 +2085,7 @@ struct Ctx {
 }
 
 impl Ctx {
-    // / Loads the context (2 disk reads, 0 processes).
+    /// Loads the context (2 disk reads, 0 processes).
     fn cargar(state_dir: Option<&str>) -> Ctx {
         Ctx {
             cfg: Config::de_json(&leer_config_raw(state_dir)),
@@ -2093,7 +2093,7 @@ impl Ctx {
         }
     }
 
-    // / Current target (float 0..1).
+    /// Objetivo vigente (float 0..1).
     fn objetivo(&self) -> f64 {
         self.estado
             .objetivo
@@ -2101,10 +2101,10 @@ impl Ctx {
     }
 }
 
-// / Reasserts the target **only if someone changed it**.
+/// Reasserts the target **only if somebody changed it**.
 ///
-// / This is the heart of the political shim: it compares with the last seen value and
-// / touches nothing if it did not change (cost at rest ≈ one file read).
+/// This is the heart of the policy shim: it compares with the last seen value and
+/// touches nothing if it did not change (cost at rest ≈ one file read).
 pub fn reafirmar(state_dir: Option<&str>) -> Value {
     let ctx = Ctx::cargar(state_dir);
     let firma = firma_ficheros();
@@ -2114,11 +2114,11 @@ pub fn reafirmar(state_dir: Option<&str>) -> Value {
     reafirmar_con(&ctx, Some(firma), state_dir, None)
 }
 
-// / Reassertion **triggered by an event** (inotify or the FIFO shim).
+/// Reassertion **triggered by an event** (inotify or the FIFO shim).
 ///
-// / The cost per event is **0** if there is nothing to write: the brightness
-// / read goes through the XML (0 JVM) and the file signature is not needed (we already
-// / know that something changed).
+/// The cost per event is **0** if there is nothing to write: the brightness
+/// read goes through the XML (0 JVM) and the file signature is not needed (we already
+/// know that something changed).
 pub fn reafirmar_por_evento(ev: &crate::brillo_events::Evento, state_dir: Option<&str>) -> Value {
     let ctx = Ctx::cargar(state_dir);
     let mut out = reafirmar_con(&ctx, None, state_dir, Some(ev));
@@ -2130,11 +2130,11 @@ pub fn reafirmar_por_evento(ev: &crate::brillo_events::Evento, state_dir: Option
     out
 }
 
-// / Reassertion with **zero calls to the phone** when the state is already right.
+/// Reassertion with **zero calls to the phone** when the state is already right.
 ///
-// / It is used on the event path: the provider XML is read as a
-// / file (0 processes) and, if there is nothing to write, the whole cycle
-// / costs **0 interactions** (before: 5 per polling cycle).
+/// It is used on the event path: the provider XML is read as a
+/// file (0 processes) and, if there is nothing to write, the whole cycle
+/// costs **0 interactions** (before: 5 per polling cycle).
 pub fn costo_por_evento(state_dir: Option<&str>) -> Value {
     let ctx = Ctx::cargar(state_dir);
     let Some(lectura) = leer_ajustes_xml_fichero() else {
@@ -2168,7 +2168,7 @@ pub fn costo_por_evento(state_dir: Option<&str>) -> Value {
     })
 }
 
-// / Reassertion with the context **already loaded** and the signature **already computed**
+/// Reassertion with the context **already loaded** and the signature **already computed**
 /// (the watcher does not repeat the file read nor the `stat`).
 fn reafirmar_con(
     ctx: &Ctx,
@@ -2263,7 +2263,7 @@ fn reafirmar_con(
             })
         }
         Decision::AdoptarCambio => {
-            // The user moves the slider: their value is adopted.
+            // The user moved the slider: their value is adopted.
             e.veces_cambio_usuario += 1;
             if let Some(f) = actual {
                 e.objetivo = Some(f);
@@ -2369,15 +2369,15 @@ fn reafirmar_con(
     }
 }
 
-// / Watches the brightness for a while and says **who changes it and how often**.
+/// Watches the brightness for a while and says **who changes it and how often**.
 ///
-// / It is the measurement that was missing: with the mode already manual (MEASURED: 0), if the
-// / brightness moves by itself, the culprit is **not** the AOSP ALS ⇒ it is the
-// / OneUI adaptive policy, another app with WRITE_SETTINGS, or the user.
+/// It is the measurement that was missing: with the mode already manual (MEASURED: 0), if the
+/// brightness moves by itself, the culprit is **not** the AOSP ALS ⇒ it is the
+/// OneUI adaptive policy, another app with WRITE_SETTINGS, or the user.
 ///
 /// Samples the legacy setting (`screen_brightness`, the one that exists on this
-// / firmware), the mode and the ALS, and returns the series with the detected
-// / **changes** and the average interval between them.
+/// firmware), the mode and the ALS, and returns the series with the detected
+/// **changes** and the average interval between them.
 pub fn observar(muestras: u32, intervalo_s: u64) -> Value {
     let n = muestras.clamp(2, 120);
     let paso = intervalo_s.clamp(1, 60);
@@ -2456,35 +2456,35 @@ pub fn observar(muestras: u32, intervalo_s: u64) -> Value {
     })
 }
 
-// / Full diagnosis of the screen brightness, for the **real test on
-// / the phone**.
+/// Full diagnostic of the screen brightness, for the **real test on
+/// the phone**.
 ///
-// / Gathers, with real measurements:
-// /* the brightness settings (and **which keys really exist**);
+/// Gathers, with real measurements:
+/// * the brightness settings (and **which keys really exist**);
 /// * the **applied** brightness (`dumpsys power`) and whether there is a window override;
-// /* the ambient light sensor (ALS);
+/// * the ambient light sensor (ALS);
 /// * the files where the state lives (`display-manager-state.xml`, the settings
-// / provider XML) with their mtime/size;
+///   provider XML) with their mtime/size;
 /// * Samsung's own keys (`content_adaptive_brightness`, etc.);
 /// * and, with `aplicar=true`, an **A/B test of the write paths**
 ///   (legacy setting vs `cmd display`) measuring before and after, and
-// / **restoring** the original value.
+///   **restoring** the original value.
 ///
-// / The output is compact JSON, meant to be pasted back into the report.
+/// The output is compact JSON, meant to be pasted back into the report.
 pub fn diagnostics(state_dir: Option<&str>, aplicar: bool) -> Value {
     let ctx = Ctx::cargar(state_dir);
     let cfg = &ctx.cfg;
 
-    // 1) Settings: single read (1 JVM).
+    // 1) Ajustes: una sola lectura (1 JVM).
     let lectura = leer_ajustes();
 
-    // 2) Brightness applied (1 JVM).
+    // 2) Brillo aplicado (1 JVM).
     let aplicado = leer_aplicado();
 
     // 3) Ambient light sensor (at most 1 JVM).
     let (lux, ev_als) = leer_sensor_luz();
 
-    // 4) Files where the state lives (1 process, not JVM).
+    // 4) Files where the state lives (1 process, no JVM).
     let ficheros = sh(
         "for f in /data/system/display-manager-state.xml /data/system/users/0/settings_system.xml /data/system/users/0/settings_secure.xml; do if [ -e \"$f\" ]; then stat -c '%n mtime=%Y tam=%s' \"$f\"; else echo \"$f AUSENTE\"; fi; done 2>/dev/null",
         true,
@@ -2516,7 +2516,7 @@ pub fn diagnostics(state_dir: Option<&str>, aplicar: bool) -> Value {
         None
     };
 
-    // Verdict.
+    // Veredicto.
     let auto = lectura.auto_activo();
     let mut veredicto: Vec<String> = Vec::new();
     veredicto.push(format!(
@@ -2589,8 +2589,8 @@ pub fn diagnostics(state_dir: Option<&str>, aplicar: bool) -> Value {
     })
 }
 
-// / A/B test of the write paths, measuring before and after and
-// / **restoring** the original value.
+/// A/B test of the write paths, measuring before and after and
+/// **restoring** the original value.
 ///
 /// Path A: the legacy setting `screen_brightness` (MEASURED: it is the one that exists on
 /// One UI 6).  Path B: `cmd display set-brightness` (AOSP 14: 0-1 float).
@@ -2621,7 +2621,7 @@ pub fn prueba_de_via(cfg: &Config) -> Value {
         (coincide_brillo(&t, objetivo), t)
     };
 
-    // --- Restore ---------------------------------------------------------
+    // --- Restaurar ---------------------------------------------------------
     let restaurado = match original {
         Some(v) => {
             let cfg2 = Config {
@@ -2661,14 +2661,14 @@ pub fn prueba_de_via(cfg: &Config) -> Value {
     })
 }
 
-// / Measures the **real cost** of each watcher path, on the phone.
+/// Measures the **real cost** of each watcher path, on the phone.
 ///
-// / MEASURED (SM-G998B, 2026-11-27): the 15 s polling cost **5
-// /interactions with the phone per cycle**; with the events there are **0
-// / polls** (the XML is read as a file) and **0..1 writes** per event
-// / (only if something has to be fixed).
+/// MEASURED (SM-G998B, 2026-11-27): the 15 s polling cost **5
+/// interactions with the phone per cycle**; with the events there are **0
+/// polls** (the XML is read as a file) and **0..1 writes** per event
+/// (only if something has to be fixed).
 ///
-// / This action measures both numbers **on the device** (not on paper).
+/// This action measures both numbers **on the device** (not on paper).
 pub fn costo(state_dir: Option<&str>) -> Value {
     // 1) The EVENT path: read the XML (file) and decide.
     reset_llamadas_sh();
@@ -2710,18 +2710,18 @@ pub fn costo(state_dir: Option<&str>) -> Value {
     })
 }
 
-// / **Complete** report of the brightness assignment, in ONE command.
+/// **Complete** report of the brightness assignment, in ONE command.
 ///
-// / It is the command that closes the assignment on the phone at once: it measures the
-// / real cost of each path, checks that the FIFO bridge works, says
-// / whether the watcher is alive and **shows whether the brightness moves by itself**.
+/// It is the command that closes the assignment on the phone at once: it measures the
+/// real cost of each path, checks that the FIFO bridge works, says
+/// whether the watcher is alive and **shows whether the brightness moves by itself**.
 ///
-// / MEASURED (SM-G998B, 2026-11-27): the brightness moved by itself because the
+/// MEASURED (SM-G998B, 2026-11-27): the brightness moved by itself because the
 /// energy policy clamped it to 60 and restored it (247 -> 60 -> 247).  The
-// / policy no longer touches the brightness ⇒ this report is the one that proves it.
+/// policy no longer touches the brightness ⇒ this report is the one that proves it.
 ///
-// / **It takes ~1 minute** (the series is 12 samples of 5 s): it is a
-// /diagnostic command, not something for the loop.
+/// **It takes ~1 minute** (the series is 12 samples of 5 s): it is a
+/// diagnostic command, not something for the loop.
 pub fn informe(state_dir: Option<&str>, muestras: u32, intervalo_s: u64) -> Value {
     // 1) The real cost of the three paths (measured here, on the device).
     let c = costo(state_dir);
@@ -2730,7 +2730,7 @@ pub fn informe(state_dir: Option<&str>, muestras: u32, intervalo_s: u64) -> Valu
     let v = shim_estado(state_dir);
 
     // 3) The FIFO BRIDGE: an event is written and we see whether the daemon
-    // counts it (if the counter goes up, the bridge works).
+    //    counts it (if the counter goes up, the bridge works).
     let antes = crate::brillo_events::CONTADORES
         .fifo
         .load(Ordering::Relaxed);
@@ -2768,12 +2768,12 @@ pub fn informe(state_dir: Option<&str>, muestras: u32, intervalo_s: u64) -> Valu
     })
 }
 
-// / Which shim is active and what could be verified.
+/// Which shim is active and what could be verified.
 pub fn shim_estado(state_dir: Option<&str>) -> Value {
     let ctx = Ctx::cargar(state_dir);
     let cfg = &ctx.cfg;
     let e = &ctx.estado;
-    // The XML provider is read as a file (0 processes) when possible.
+    // The provider XML is read as a file (0 processes) when possible.
     let lectura = leer_ajustes_xml_fichero().unwrap_or_else(leer_ajustes);
     let aplicado = if cfg.verificar_aplicado {
         Some(leer_aplicado())
@@ -2838,10 +2838,10 @@ pub fn shim_estado(state_dir: Option<&str>) -> Value {
     })
 }
 
-// / One watcher iteration (the one the daemon scheduler would call).
+/// One watcher iteration (the one the daemon scheduler would call).
 ///
-// / Cheap shortcut: if the file signature has not changed and the last
-// / full read was recent, no JVM is spawned.
+/// Cheap shortcut: if the file signature has not changed and the last
+/// full read was recent, no JVM is spawned.
 pub fn tick(state_dir: Option<&str>) -> Value {
     // Context loaded once (2 disk reads) and signature computed once:
     // before, this function did the `stat` twice (once here and another
@@ -2871,8 +2871,8 @@ pub fn tick(state_dir: Option<&str>) -> Value {
     out
 }
 
-// / Applies the default brightness and starts the state (called when the
-// / daemon starts or when the user asks to "apply").
+/// Applies the default brightness and starts the state (called when the
+/// daemon starts or when the user asks to "apply").
 pub fn aplicar_al_arrancar(state_dir: Option<&str>) -> Value {
     let cfg = Config::de_json(&config(state_dir));
     let cap = techo_energia().unwrap_or(brillo_maximo());
@@ -2885,12 +2885,12 @@ pub fn aplicar_al_arrancar(state_dir: Option<&str>) -> Value {
 }
 
 // ===========================================================================
-// WATCHMAN IN HILO
+// VIGILANTE EN HILO
 // ===========================================================================
 
 static PARAR_VIGILANTE: AtomicBool = AtomicBool::new(false);
 
-// / Starts the watcher in the background.
+/// Starts the watcher in the background.
 ///
 /// The thread sleeps `intervalo_vigilancia_s` and calls [`tick`].  At rest the
 /// cost is one `stat` per iteration (zero JVMs).
@@ -2978,10 +2978,10 @@ pub fn parar_vigilante() -> Value {
     json!({"ok": true, "accion": "vigilante_parado"})
 }
 
-// / Are we on an Android phone?  (so as not to start the watcher in the cloud)
+/// Are we on an Android phone?  (so as not to start the watcher in the cloud)
 ///
 /// **Optimized**: the result is cached for 60 s (a `stat` + a `getprop` are
-// / processes, and this is asked at startup).
+/// processes, and this is asked at startup).
 pub fn es_movil() -> bool {
     static CACHE: Mutex<Option<(u64, bool)>> = Mutex::new(None);
     if let Some(v) = cache_get(&CACHE, 60) {
@@ -2998,8 +2998,8 @@ pub fn es_movil() -> bool {
     v
 }
 
-// / Starts the watcher **only if it makes sense** (Android phone) and only if
-// / the environment does not disable it.
+/// Starts the watcher **only if it makes sense** (Android phone) and only if
+/// the environment does not disable it.
 ///
 /// * `MEGADAEMON_BRILLO=0` ⇒ do not start.
 /// * `MEGADAEMON_BRILLO=1` ⇒ always start.
@@ -3017,7 +3017,7 @@ pub fn arrancar_si_movil(state_dir: Option<&str>) -> Value {
         _ => {}
     }
     if !es_movil() {
-        // But if the XML provider of the phone is there, **it is a phone**
+        // But if the provider XML of the phone is there, **it is a phone**
         // even if the detection failed (e.g. `/system/build.prop` is not
         // readable in the context of the process): better to start too much than
         // to leave the brightness unwatched.
@@ -3126,7 +3126,7 @@ pub fn tool_definitions() -> Value {
     ])
 }
 
-// /Dispatches the MCP tool.
+/// Dispatches the MCP tool.
 pub fn dispatch(args: &Value) -> Value {
     let s = |k: &str| {
         args.get(k)
@@ -3177,7 +3177,7 @@ pub fn dispatch(args: &Value) -> Value {
             informe(None, n, paso)
         }
         "shim_probar" => {
-            // BRIDGE test: writes an event into the FIFO shim (as the
+            // BRIDGE test: writes an event into the shim FIFO (as the
             // hook would do) and checks that the daemon consumes it.
             let clave = args
                 .get("clave")
@@ -3208,11 +3208,11 @@ pub fn dispatch(args: &Value) -> Value {
 // TESTS (no device: only pure logic and files)
 // ===========================================================================
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn parsea_los_ajustes_de_brillo() {
         let crudo = "screen_brightness_mode=0\nscreen_brightness_float=1.0\nscreen_brightness=255\nscreen_auto_brightness_adj=0.0\nairplane_mode_on=1\n";
         let l = parse_ajustes(crudo);
@@ -3224,14 +3224,14 @@ mod tests {
         assert_eq!(l.brillo_255(), Some(255));
     }
 
-    # [test]
+    #[test]
     fn detecta_el_modo_automatico() {
         let l = parse_ajustes("screen_brightness_mode=1\n");
         assert!(l.auto_activo());
         assert_eq!(l.modo, Some(1));
     }
 
-    # [test]
+    #[test]
     fn parsea_el_brillo_aplicado_de_dumpsys_power() {
         // Real measured format (battery_advanced.rs:1630).
         let crudo = "POWER MANAGER (dumpsys power)\n\nDisplay Power: state=ON, display=true, brightness=0.501961, brightnessInt=128, displayPower=ON\nmScreenBrightnessOverrideFromWindowManager=\nmWakefulness=Awake\n";
@@ -3242,25 +3242,25 @@ mod tests {
         assert_eq!(a.estado_pantalla.as_deref(), Some("ON"));
     }
 
-    # [test]
+    #[test]
     fn detecta_el_override_de_ventana() {
         let crudo = "Display Power: state=ON, display=true, brightness=0.5, brightnessInt=127, displayPower=ON\nmScreenBrightnessOverrideFromWindowManager=0.25\n";
         let a = parse_dumpsys_power(crudo);
         assert!(a.hay_override());
     }
 
-    # [test]
+    #[test]
     fn extrae_el_valor_del_sensor_de_luz() {
         let crudo = "    0x0000000b) Light sensor | Samsung | value: 12.500000 | max: 1000.000000 | accuracy: 3\n";
         assert_eq!(parse_als(crudo), Some(12.5));
     }
 
-    # [test]
+    #[test]
     fn sin_sensor_de_luz_no_inventa() {
         assert_eq!(parse_als("Accelerometer | value: 0.0 | max: 19.6\n"), None);
     }
 
-    # [test]
+    #[test]
     fn el_shim_ve_el_brillo_although_no_exista_el_ajuste_float() {
         // MEASURED on the SM-G998B (One UI 6): `screen_brightness_float` → null;
         // the live brightness is in `screen_brightness` (legacy integer).
@@ -3291,7 +3291,7 @@ mod tests {
         assert!(sin_float.int.is_none());
     }
 
-    # [test]
+    #[test]
     fn parsea_el_xml_del_proveedor_de_ajustes() {
         // Real format of /data/system/users/0/settings_system.xml:
         // <setting id="12" name="screen_brightness" package="com.android.settings" defaultValue="255" value="247" />
@@ -3310,7 +3310,7 @@ mod tests {
         assert_eq!(l.brillo_255(), Some(247));
     }
 
-    # [test]
+    #[test]
     fn el_recorte_a_60_es_de_la_politica_de_energia_no_del_usuario() {
         // MEASURED 2026-11-27 on the SM-G998B: the brightness dropped from 247 to 60 and
         // went back to 247.  60 = `MEGADAEMON_BRIGHTNESS_MAX` (the daemon's own
@@ -3363,7 +3363,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn el_modo_manual_desactiva_el_automatico() {
         // Key shim decision: with mode=1 the ALS rules.
         assert_eq!(
@@ -3379,7 +3379,7 @@ mod tests {
             ),
             Decision::ForzarManual
         );
-        // With mode=0 and the respective policy, the change is the user's.
+        // With mode=0 and the respect policy, the change is the user's.
         assert_eq!(
             decidir(
                 "respetar_usuario",
@@ -3421,7 +3421,7 @@ mod tests {
             ),
             Decision::Nada
         );
-        // If automatic is allowed, the mode is not correct.
+        // If automatic is allowed, the mode is not corrected.
         assert_eq!(
             decidir(
                 "firme",
@@ -3437,7 +3437,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn si_el_valor_coincide_no_hace_nada() {
         assert_eq!(
             decidir(
@@ -3467,14 +3467,14 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn formatea_el_float_para_el_proveedor() {
         assert_eq!(fmt_float(1.0), "1");
         assert_eq!(fmt_float(0.0), "0");
         assert_eq!(fmt_float(0.5019607843), "0.501961");
     }
 
-    # [test]
+    #[test]
     fn la_coincidencia_tiene_tolerancia_de_dos() {
         let a = Aplicado {
             brillo_int: Some(128),
@@ -3487,7 +3487,7 @@ mod tests {
         assert!(!coincide_brillo(&Aplicado::default(), 128));
     }
 
-    # [test]
+    #[test]
     fn la_coincidencia_acepta_el_float_del_dumpsys() {
         let a = Aplicado {
             brillo_float: Some(0.5),
@@ -3497,7 +3497,7 @@ mod tests {
         assert!(!coincide_brillo(&a, 60));
     }
 
-    # [test]
+    #[test]
     fn detecta_la_pantalla_apagada() {
         let off = parse_dumpsys_power(
             "Display Power: state=OFF, display=true, brightness=0, brightnessInt=0, displayPower=OFF\n",
@@ -3509,7 +3509,7 @@ mod tests {
         assert!(!pantalla_apagada(&on));
     }
 
-    # [test]
+    #[test]
     fn la_sonda_del_sensor_acepta_las_dos_formas() {
         let (v, ev) = parse_sensor_luz("sysfs:12.5");
         assert_eq!(v, Some(12.5));
@@ -3523,7 +3523,7 @@ mod tests {
         assert!(ev.is_some());
     }
 
-    # [test]
+    #[test]
     fn el_objetivo_cae_en_el_brillo_por_defecto() {
         let ctx = Ctx {
             cfg: Config::default(),
@@ -3544,7 +3544,7 @@ mod tests {
         assert!((ctx2.objetivo() - 0.2).abs() < 1e-9);
     }
 
-    # [test]
+    #[test]
     fn la_config_por_defecto_es_brillo_maximo() {
         let c = Config::default();
         assert_eq!(c.brillo_por_defecto, BRILLO_MAXIMO);
@@ -3552,7 +3552,7 @@ mod tests {
         assert!(!c.permitir_automatico);
     }
 
-    # [test]
+    #[test]
     fn la_config_tolera_garbage() {
         let c = Config::de_json(
             &json!({"brillo_por_defecto": 9999, "politica": "inventada", "intervalo_vigilancia_s": 0}),
@@ -3562,14 +3562,14 @@ mod tests {
         assert_eq!(c.intervalo_vigilancia_s, 2);
     }
 
-    # [test]
+    #[test]
     fn la_config_sobrevive_a_un_fichero_ilegible() {
         let c = Config::de_json(&json!({"politica": "firme"}));
         assert_eq!(c.politica, "firme");
         assert_eq!(c.brillo_por_defecto, 255);
     }
 
-    # [test]
+    #[test]
     fn guarda_y_lee_la_config() {
         let dir = std::env::temp_dir().join(format!("md_brillo_{}", ahora()));
         let _ = std::fs::create_dir_all(&dir);
@@ -3585,7 +3585,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn el_estado_interno_va_y_vuelve() {
         let e = Estado {
             objetivo: Some(1.0),
@@ -3612,7 +3612,7 @@ mod tests {
         assert_eq!(b.ultima_accion, "forzar_manual");
     }
 
-    # [test]
+    #[test]
     fn el_sondeo_cuesta_5_interacciones_y_el_evento_0() {
         // Measurement of the real cost at rest: the watcher talks to the phone
         // at most 4 times (signature + settings read + verification), and in
@@ -3628,16 +3628,16 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn el_ciclo_completo_del_veto() {
         // MEASURED (SM-G998B, 2026-11-27): the energy policy clamped to 60
         // (MEGADAEMON_BRIGHTNESS_MAX) and then RESTORED its copy => the
         // sawtooth 247 -> 60 -> 247.  The module (which no longer competes with the
         // policy) has to:
         //
-        // 1) accept the clamp WITHOUT losing the user's target;
-        // 2) when the policy relaxes, restore the USER's value, not the
-        // 247 that the policy had saved.
+        //  1) accept the clamp WITHOUT losing the user's target;
+        //  2) when the policy relaxes, restore the USER's value, not the
+        //     247 that the policy had saved.
         let f = |v: u8| Some(v as f64 / 255.0);
         let objetivo = f(247);
 
@@ -3673,15 +3673,15 @@ mod tests {
         );
 
         // 3) The user moved the slider to 128 WHILE it was being clamped:
-        // the target becomes 128 and the screen STAYS at 60 (the policy
+        //    the target becomes 128 and the screen STAYS at 60 (the policy
         //    clamping) => the change is the user's => it is adopted.
         //
-        // MEASURED (2026-11-28): the test mixed the TWO moments and that is why
+        //    MEASURED (2026-11-28): the test mixed the TWO moments and that is why
         //    it could not pass: with `actual = 128` (the value already applied) and no
-        // saved copy, the module answers "Nothing" (target == current),
-        // which is correct according to its own rules.  The invariant that
-        // really matters is the one of the next point (Reassert with the
-        // user's target, not with the policy copy).
+        //    saved copy, the module answers "Nothing" (target == current),
+        //    which is correct according to its own rules.  The invariant that
+        //    really matters is the one of the next point (Reassert with the
+        //    user's target, not with the policy copy).
         let objetivo_usuario = f(128);
         assert_eq!(
             decidir(
@@ -3711,7 +3711,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn el_usuario_puede_mover_el_deslizador_mientras_la_politica_recorta() {
         // MEASURED (2026-11-28): case 3 of the `el_ciclo_completo_del_veto` test did
         // not pass because the CODE confused two different things:
@@ -3753,7 +3753,7 @@ mod tests {
             Decision::AdoptarCambio,
             "el usuario movio el deslizador: se adopta su objetivo"
         );
-        // And with the "firm" policy the policy rules, not the user.
+        // And with the "firme" policy the policy rules, not the user.
         assert_eq!(
             decidir(
                 "firme",
@@ -3770,7 +3770,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn el_estado_rapido_no_toca_el_movil() {
         // The hot path (the watchdog, the panels) cannot spawn a single
         // `settings` or `dumpsys`: it may only read the provider XML.
@@ -3785,7 +3785,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn el_camino_del_evento_cuesta_0_interacciones() {
         // MEASURED (SM-G998B, 2026-11-27): the POLLING watcher spent 5
         // interactions with the phone per cycle (signature + read + ...).  With
@@ -3813,7 +3813,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn el_costo_se_mide_en_el_movil() {
         // The `costo` action measures the three numbers ON THE DEVICE (CI cannot
         // measure them: there is no Android here).  What is checked here is
@@ -3831,7 +3831,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn fijar_tiene_un_tope_de_interacciones() {
         let dir = std::env::temp_dir().join(format!("md_brillo_fijar_{}", ahora()));
         let _ = std::fs::create_dir_all(&dir);
@@ -3845,7 +3845,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn el_estado_cuesta_1_llamada_agrupada() {
         // `estado()` is the read that is used the most (MCP tool): settings +
         // applied brightness + light sensor.  Before, the sensor probe was
@@ -3868,9 +3868,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn el_diagnostico_devuelve_el_esqueleto() {
-        // Without a device: the diagnosis must NOT panic and must always
+        // Without a device: the diagnostic must NOT panic and must always
         // return the sections that the report needs.
         let dir = std::env::temp_dir().join(format!("md_brillo_diag_{}", ahora()));
         let _ = std::fs::create_dir_all(&dir);
@@ -3892,7 +3892,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    # [test]
+    #[test]
     fn la_tool_tiene_esquema_valido() {
         let d = tool_definitions();
         let arr = d.as_array().expect("array");
@@ -3900,7 +3900,7 @@ mod tests {
         assert_eq!(arr[0]["inputSchema"]["type"], "object");
     }
 
-    # [test]
+    #[test]
     fn el_despacho_responde_a_cada_accion() {
         for a in ["config", "shim", "sensor"] {
             let v = dispatch(&json!({"accion": a}));

@@ -38,7 +38,7 @@ pub struct InformeGancho {
     pub estado: String,
 }
 
-// /Result of installing the hooks.
+// / Result of installing the hooks.
 #[derive(Debug, Clone)]
 pub struct Informe {
     // / PID of the instrumented process.
@@ -71,7 +71,7 @@ thread_local! {
     static SQL_PENDIENTE: std::cell::RefCell<Option<String>> = std::cell::RefCell::new(None);
 }
 
-// /Install all hooks.  Returns the report (what was installed and what
+// / Install all hooks.  Returns the report (what was installed and what
 // / was not found in the process).
 pub fn instalar(interceptor: &mut Interceptor, gum: &Gum) -> Informe {
     let mut informe = Informe {
@@ -248,7 +248,7 @@ fn adjunta<I: InvocationListener>(
 }
 
 // / Wraps the body of a hook: **never** lets a panic pass through the
-// /gum C frames (a panic unwinding for C is UB).
+// / gum C frames (a panic unwinding for C is UB).
 fn protegido(f: impl FnOnce()) {
     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
 }
@@ -597,7 +597,7 @@ mod tests {
     /// CUARTA función (otra `&str`): cada test hookea una DISTINTA porque
     // / hooking the same thing twice in the same process breaks the trampoline
     // / of gum (measured: SIGABRT with a giant reserve) and IQ tests
-    // /run in PARALLEL.
+    // / run in PARALLEL.
     # [inline(never)]
     #[no_mangle]
     pub extern "C" fn objetivo4(x: u64) -> &'static str {
@@ -780,7 +780,7 @@ mod tests {
 // HOOKS GO PLAN (pclntab directions)
 // ---------------------------------------------------------------------------
 
-// / Listener of a plan hook: records the call (arguments and returns)
+// / Listener of a plan hook: records the call (arguments and return)
 /// en el NDJSON.  **No toca el flujo**: el `.so` real sigue ejecutándose
 // / equal (this is "letting go" of the original).
 pub struct PlanListener {
@@ -822,7 +822,7 @@ impl InvocationListener for PlanListener {
         protegido(|| {
             // MEASURED (2026-11-26, móvil, LS de Antigravity): el NDJSON tenía
             // 473 líneas y NINGUNA con `ret` ⇒ no se veía el retorno de
-            // not function.  Here a minimum line is written FIRST
+            // no function.  Here a minimum line is written FIRST
             // (marcador `leave`) para poder distinguir "on_leave no se
             // fires" from "return could not be read".
             let marca = vec![

@@ -11,7 +11,7 @@
 
 ---
 
-# #0. Honesty method and rules
+## 0. Método y reglas de honestidad
 
 Cada fila se ha verificado **leyendo la página del repositorio** (README) y el **fichero
 `LICENSE`** correspondiente. Cuando el `LICENSE` existe, la licencia que se anota es la del
@@ -41,9 +41,9 @@ Los recursos web (no repos) se tratan como recurso web: `portswigger.net/burp`,
 
 ---
 
-# #1. Complete triage
+## 1. Triage completo
 
-# ## 1.1 Open-source Android automation utilities (part 4 of the manual)
+### 1.1 Utilidades open-source de automatización Android (parte 4 del manual)
 
 | Repo | URL | Qué es | Licencia | Lenguaje | Relevancia | Acción concreta | Dónde aterriza | Prioridad |
 |---|---|---|---|---|---|---|---|---|
@@ -68,7 +68,7 @@ Los recursos web (no repos) se tratan como recurso web: `portswigger.net/burp`,
 | sms-telebot | https://github.com/teslor/sms-telebot | Reenvía SMS, llamadas, notificaciones push, batería y cargador a Telegram / ntfy / SMTP | AGPL-3.0 (fichero `LICENSE`) | Dart (Flutter) | **ALTA** | portar la idea a Rust | `messaging.rs` (bus de mensajes) + `sync.rs` (registro NDJSON) | P1 |
 | otphelper | https://github.com/jd1378/otphelper | Copia automáticamente códigos OTP de SMS y notificaciones | AGPL-3.0 (fichero `LICENSE`) | Kotlin | MEDIA-BAJA | portar la idea a Rust | `messaging.rs` (lectura de notificaciones propias) | P2 |
 
-# ## 1.2 Remote device control (MAXS and KDE Connect)
+### 1.2 Control remoto de dispositivos (MAXS y KDE Connect)
 
 | Repo | URL | Qué es | Licencia | Lenguaje | Relevancia | Acción concreta | Dónde aterriza | Prioridad |
 |---|---|---|---|---|---|---|---|---|
@@ -80,7 +80,7 @@ Los recursos web (no repos) se tratan como recurso web: `portswigger.net/burp`,
 | kdeconnect-android | https://github.com/kde/kdeconnect-android | Cliente Android de KDE Connect: portapapeles, notificaciones, ficheros, mando a distancia, SMS | GPL-2.0 (fichero `COPYING`) | Java | **ALTA** | portar la idea a Rust | `kde_channel.rs` (mismo protocolo, implementación Rust) | **P0** |
 | KDE/kdeconnect-meta (protocol.md) | https://github.com/KDE/kdeconnect-meta/blob/work/protocol-schemas/protocol.md | **Especificación del protocolo KDE Connect**: paquetes JSON (tipo `kdeconnect.<plugin>`), identidad en UDP + TCP, pairing, `deviceId` como CN del certificado TLS, payload aparte | `NO VERIFICADO` (recurso web; la spec se genera desde JSON Schemas y se declara que no es una especificación formal) | Markdown | **ALTA** | portar la idea a Rust | `kde_channel.rs`: el **canal LAN que no depende de Internet** | **P0** |
 
-# ## 1.3 SMS and Messaging Integrations
+### 1.3 Integraciones de SMS y mensajería
 
 | Repo | URL | Qué es | Licencia | Lenguaje | Relevancia | Acción concreta | Dónde aterriza | Prioridad |
 |---|---|---|---|---|---|---|---|---|
@@ -92,13 +92,13 @@ Los recursos web (no repos) se tratan como recurso web: `portswigger.net/burp`,
 > arquitectura de puente. Eso cambia el alcance: es una corrección de una línea en el módulo de
 > mensajería, no un módulo nuevo.
 
-# ## 1.4 AI Proxy (not related to manual)
+### 1.4 Proxy de IA (no relacionado con el manual)
 
 | Repo | URL | Qué es | Licencia | Lenguaje | Relevancia | Acción concreta | Dónde aterriza | Prioridad |
 |---|---|---|---|---|---|---|---|---|
 | awsl-project/maxx | https://github.com/awsl-project/maxx | Proxy multi-proveedor de herramientas de IA con panel de administración, enrutado y contabilidad de uso | `NO VERIFICADO` (sin fichero de licencia ni mención en el README) | Go + TypeScript + JavaScript + Shell | REFERENCIA | descartar | — (no tiene relación con el harness de QA) | P2 |
 
-# ## 1.5 Security: analysis, instrumentation and emulation
+### 1.5 Seguridad: análisis, instrumentación y emulación
 
 | Repo | URL | Qué es | Licencia | Lenguaje | Relevancia | Acción concreta | Dónde aterriza | Prioridad |
 |---|---|---|---|---|---|---|---|---|
@@ -116,7 +116,7 @@ Los recursos web (no repos) se tratan como recurso web: `portswigger.net/burp`,
 | zhkl0228/unidbg | https://github.com/zhkl0228/unidbg | Emula librerías nativas Android (ARM64) en una JVM con Unicorn, para ejecutar funciones JNI sin hardware | Apache-2.0 (fichero `LICENSE`) | Java | MEDIA-BAJA | portar la idea a Rust | `sec_audit.rs` (nivel estático) — la emulación completa de CPU es un proyecto aparte (XL) | P2 |
 | tiann/KernelSU | https://github.com/tiann/KernelSU | Root basado en hooks de kernel (el `su` vive en el núcleo, no en espacio de usuario) | GPL-3.0 (fichero `LICENSE`); el directorio `kernel/` es **GPL-2.0-only** según su README | Kernel en C + manager (mixto, Kotlin/Rust) | MEDIA-BAJA | documentar como referencia | `root_hide.rs`: medir el **impacto** de Magisk ante cada app (el dispositivo objetivo usa Magisk) | P2 |
 
-# ## 1.6 Burp Suite Ecosystem
+### 1.6 Ecosistema Burp Suite
 
 | Repo | URL | Qué es | Licencia | Lenguaje | Relevancia | Acción concreta | Dónde aterriza | Prioridad |
 |---|---|---|---|---|---|---|---|---|
@@ -142,7 +142,7 @@ Los recursos web (no repos) se tratan como recurso web: `portswigger.net/burp`,
 | Nishacid/WSAAR | https://github.com/Nishacid/WSAAR | Auto-reconocimiento para los labs de PortSwigger Academy (reconocimiento, sin payloads) | `NO VERIFICADO` (sin fichero de licencia ni badge) | Python | REFERENCIA | documentar como referencia | — | P2 |
 | mitmproxy.org | https://www.mitmproxy.org/ | Proxy HTTPS interactivo open-source: HTTP/1, HTTP/2, HTTP/3, WebSockets; CLI, `mitmweb` y API de scripting en Python | MIT (código; el sitio web tiene copyright propio) | Python | **ALTA** | integrar vía API | `brida_bridge.rs` / `sec_audit.rs`: proxy local en el PC del usuario, con el móvil enrutando por el túnel (`channel.rs`) | **P1** |
 
-# ## 1.7 Others in the manual
+### 1.7 Otros del manual
 
 | Repo | URL | Qué es | Licencia | Lenguaje | Relevancia | Acción concreta | Dónde aterriza | Prioridad |
 |---|---|---|---|---|---|---|---|---|
@@ -152,7 +152,7 @@ Los recursos web (no repos) se tratan como recurso web: `portswigger.net/burp`,
 
 ---
 
-# #2. Top 10 by value for MegaDaemon
+## 2. Top 10 por valor para MegaDaemon
 
 Ordenado por (valor para el harness) ÷ (coste de adopción).
 
@@ -281,7 +281,7 @@ en HTTP, mismos errores estructurados.
 
 ---
 
-# #3. Descartes and his motives
+## 3. Descartes y sus motivos
 
 | Repo | Motivo del descarte |
 |---|---|
@@ -319,7 +319,7 @@ en HTTP, mismos errores estructurados.
 
 ---
 
-# #5. Where each decision lands (project map)
+## 5. Dónde aterriza cada decisión (mapa del proyecto)
 
 | Decisión del Top 10 | Fichero Rust | Estado |
 |---|---|---|

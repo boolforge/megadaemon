@@ -1,16 +1,16 @@
-// ! MegaDaemon v13.4 — Capability Registry.
+//! MegaDaemon v13.4 — Registro de capacidades.
 //!
-// ! The project is **monolithic** (a single binary) but must remain
-// ! **multitasking** and later **distributed**.  The problem of a monolith
-// ! so no one knows which parts are really alive.  This module is the
-// ! single, verifiable index of everything the daemon knows how to do:
+//! El proyecto es **monolítico** (un solo binario) pero debe seguir siendo
+//! **multitarea** y, más adelante, **distribuido**.  El problema de un monolito
+//! así es que nadie sabe qué partes están realmente vivas.  Este módulo es el
+//! índice único y verificable de todo lo que el demonio sabe hacer:
 //!
-// ! * each capability declares its real dependencies (binary, file, API);
+//! * cada capacidad declara sus dependencias reales (binario, fichero, API);
 //! * `verify()` comprueba **en el dispositivo** si cada dependencia existe;
 //! * `digest()` produce una huella del conjunto, que permite detectar que el
-// !   catalog changed between versions (drift);
+//!   catálogo cambió entre versiones (deriva);
 //! * el planificador (`crate::task_scheduler`) y el agente (`crate::agent_core`)
-// !   They consult this registry to know what can be requested and what cannot.
+//!   consultan este registro para saber qué se puede pedir y qué no.
 //!
 //! Nada aquí es decorativo: `verify()` ejecuta comprobaciones de verdad.
 
@@ -18,8 +18,8 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::sync::{Mutex, OnceLock};
 
-// / Family of a capacity. Used for grouping in the UI and for routing
-// / of tasks.
+/// Familia de una capacidad. Sirve para agrupar en la UI y para el routing
+/// de tareas.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Device,
@@ -53,19 +53,19 @@ impl Kind {
     }
 }
 
-// / Static description of a capacity.
+/// Descripción estática de una capacidad.
 #[derive(Clone, Debug)]
 pub struct Capability {
     pub id: &'static str,
     pub title: &'static str,
     pub kind: Kind,
-    // /Binary commands that the capability needs in the daemon's PATH.
+    /// Comandos binarios que la capacidad necesita en el PATH del demonio.
     pub bins: &'static [&'static str],
-    // / Absolute paths that the capacity needs (files/directories).
+    /// Rutas absolutas que la capacidad necesita (ficheros/directorios).
     pub paths: &'static [&'static str],
-    // / Environment variable that the capability needs (not the value).
+    /// Variable de entorno que la capacidad necesita (no el valor).
     pub envs: &'static [&'static str],
-    // / Rust modules on which it depends (ids of the registry itself).
+    /// Módulos Rust de los que depende (ids del propio registro).
     pub modules: &'static [&'static str],
 }
 
@@ -234,17 +234,17 @@ const CAPS: &[Capability] = &[
     },
 ];
 
-// / Complete catalog.
+/// Catálogo completo.
 pub fn registry() -> &'static [Capability] {
     CAPS
 }
 
-// / Search for a capacity by id.
+/// Busca una capacidad por id.
 pub fn find(id: &str) -> Option<&'static Capability> {
     CAPS.iter().find(|c| c.id == id)
 }
 
-// / Checks a specific dependency.
+/// Comprueba una dependencia concreta.
 fn check_dep(dep: &Dependency) -> (bool, String) {
     match dep {
         Dependency::Bin(name) => {
@@ -286,7 +286,7 @@ fn check_dep(dep: &Dependency) -> (bool, String) {
     }
 }
 
-// / Verifiable dependency.
+/// Dependencia verificable.
 enum Dependency {
     Bin(&'static str),
     Path(&'static str),
@@ -294,26 +294,26 @@ enum Dependency {
     Module(&'static str),
 }
 
-// / TTL of the cached verification (seconds).
+/// TTL de la verificación cacheada (segundos).
 pub const VERIFY_TTL_SECS: u64 = 30;
 
 static VERIFY_CACHE: OnceLock<Mutex<(std::time::Instant, Value)>> = OnceLock::new();
 
-// / Capacity verification **with cache**.
+/// Verificación de capacidades **con cache**.
 ///
 /// MEASURED (2026-12-03, CI): `verify()` lanza un `su` POR CADA dependencia
-// / that is a binary or a path (MEASURED: 13 in total: 6 bins + 7 paths).
-// / The dashboard requests it in each request and the agent requests it in each state:
+/// que sea un binario o una ruta (MEDIDO: 13 en total: 6 bins + 7 paths).
+/// El dashboard la pide en cada petición y el agente la pide en cada estado:
 /// con 50 peticiones en paralelo son 650 procesos a la vez => el OOM-killer
-// / from the runner is taken to the BIGGEST process, which is the daemon.  He found it
-// / CI adversarial test: "the daemon survived the abuse" with "Connection
-// / refused" in the 50 requests (46/50 cut off without response). The log of the
+/// del runner se lleva al proceso MÁS GRANDE, que es el daemon.  Lo encontró el
+/// test adversarial del CI: "the daemon survived the abuse" con "Connection
+/// refused" en las 50 peticiones (46/50 cortadas sin respuesta).  El log del
 /// daemon NO tenía pánico (el hook lo imprime siempre) => lo mataron, no
 /// petó.
 ///
-// / With the cache (30 s) the 50 requests share ONE verification: the
-// /lock is taken while refreshing, so only one refreshes and the
-// /others wait and read the fresh result (same pattern as polling
+/// Con el cache (30 s) las 50 peticiones comparten UNA verificación: el
+/// candado se toma mientras se refresca, así que sólo uno refresca y los
+/// demás esperan y leen el resultado fresco (el mismo patrón que el sondeo
 /// cacheado de la NPU).
 pub fn verify_cached() -> Value {
     let cache = VERIFY_CACHE.get_or_init(|| {
@@ -331,17 +331,17 @@ pub fn verify_cached() -> Value {
     fresh
 }
 
-// / The REAL inventory of the capabilities of this instance.
+/// The REAL inventory of the capabilities of this instance.
 ///
-// / MEASURED (2026-12-03): the boss saw "18" and said the real ones are
-// /more.  The 18 are the SUBSYSTEMS (the ones with checkable dependencies:
-// / a binary, a path, an env or a module).  But the daemon also exposes the
-// / MCP TOOLS, the agent JOB KINDS and the API ROUTES: they are real
-// / capabilities and they were not counted.
+/// MEASURED (2026-12-03): the boss saw "18" and said the real ones are
+/// more.  The 18 are the SUBSYSTEMS (the ones with checkable dependencies:
+/// a binary, a path, an env or a module).  But the daemon also exposes the
+/// MCP TOOLS, the agent JOB KINDS and the API ROUTES: they are real
+/// capabilities and they were not counted.
 ///
-// / Here they all are, with their number and with their health where it can
-// / be measured.  Nothing is invented: every list comes from the real
-// / registry of the daemon.
+/// Here they all are, with their number and with their health where it can
+/// be measured.  Nothing is invented: every list comes from the real
+/// registry of the daemon.
 pub fn inventario() -> Value {
     let subs = verify_cached();
     let tools = nombres_tools();
@@ -366,7 +366,7 @@ pub fn inventario() -> Value {
     })
 }
 
-// / The names of the tools the daemon exposes (MCP + control).
+/// The names of the tools the daemon exposes (MCP + control).
 fn nombres_tools() -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for defs in [
@@ -386,7 +386,7 @@ fn nombres_tools() -> Vec<String> {
     out
 }
 
-// / Actual verification of each capacity on the device.
+/// Verificación real de cada capacidad en el dispositivo.
 pub fn verify() -> Value {
     let mut items = vec![];
     let mut healthy = 0usize;
@@ -410,8 +410,8 @@ pub fn verify() -> Value {
         }
         for m in cap.modules {
             let (found, detail) = check_dep(&Dependency::Module(m));
-            // An own module that does not yet exist degrades the capacity but does not
-            // It is a reason to lie: it is marked as unsatisfied dependency.
+            // Un módulo propio que aún no existe degrada la capacidad pero no
+            // es motivo para mentir: se marca como dependencia no satisfecha.
             ok &= found;
             deps.push(json!({ "kind": "module", "name": m, "ok": found, "detail": detail }));
         }
@@ -435,7 +435,7 @@ pub fn verify() -> Value {
     })
 }
 
-// / Catalog JSON manifest (for CLI, API and drift).
+/// Manifiesto JSON del catálogo (para el CLI, la API y la deriva).
 pub fn manifest() -> Value {
     json!({
         "ok": true,
@@ -454,7 +454,7 @@ pub fn manifest() -> Value {
     })
 }
 
-// / Stable catalog footprint: if it changes, drift is detected.
+/// Huella estable del catálogo: si cambia, se detecta deriva.
 pub fn digest() -> String {
     use sha2::{Digest, Sha256};
     let mut h = Sha256::new();
@@ -488,14 +488,14 @@ pub fn capabilities_for_module(module: &str) -> Vec<&'static str> {
         .collect()
 }
 
-// / Inverse index by **family** capacity.
+/// Índice inverso por **familia** de capacidad.
 ///
 /// v14: `capabilities_for_module("sync")` devuelve las capacidades cuyo
 /// `modules` contiene "sync", pero hay capacidades de la familia Sync que
 /// viven en el módulo `sync_web` (p.ej. `sync.web`).  El índice inverso
-// / complete has to include the family, not just the module: it is what
-// / allows the planner to ask "what can I do to synchronize?"
-// / and get the full answer.
+/// completo tiene que incluir la familia, no sólo el módulo: es lo que
+/// permite al planificador preguntarse "¿qué puedo hacer de sincronización?"
+/// y obtener la respuesta completa.
 pub fn capabilities_for_kind(kind: Kind) -> Vec<&'static str> {
     CAPS.iter()
         .filter(|c| c.kind == kind)
@@ -503,7 +503,7 @@ pub fn capabilities_for_kind(kind: Kind) -> Vec<&'static str> {
         .collect()
 }
 
-// / Summary by family (for UI and alerts).
+/// Resumen por familia (para la UI y las alertas).
 pub fn summary_by_kind() -> Value {
     let mut map: BTreeMap<&'static str, Vec<&'static str>> = BTreeMap::new();
     for c in CAPS {
@@ -516,11 +516,11 @@ pub fn summary_by_kind() -> Value {
     Value::Object(out)
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn el_catalogo_no_tiene_ids_duplicados() {
         let mut ids: Vec<&str> = CAPS.iter().map(|c| c.id).collect();
         ids.sort();
@@ -529,7 +529,7 @@ mod tests {
         assert_eq!(ids.len(), total, "hay ids de capacidad duplicados");
     }
 
-    # [test]
+    #[test]
     fn toda_capacidad_declara_titulo_y_modulo() {
         for c in CAPS {
             assert!(!c.title.is_empty(), "{} sin título", c.id);
@@ -537,20 +537,20 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn la_huella_es_estable_y_cambia_si_cambia_el_catalogo() {
         assert_eq!(digest(), digest());
         assert_eq!(digest().len(), 64);
     }
 
-    # [test]
+    #[test]
     fn el_indice_inverso_encuentra_las_capacidades() {
         // Por módulo: `sync.local` vive en el módulo `sync`.
         let por_modulo = capabilities_for_module("sync");
         assert!(por_modulo.contains(&"sync.local"));
         assert!(!por_modulo.contains(&"sync.web")); // vive en `sync_web`
 
-        // By family: the full answer, including sister modules.
+        // Por familia: la respuesta completa, incluidos los módulos hermanos.
         let por_familia = capabilities_for_kind(Kind::Sync);
         assert!(por_familia.contains(&"sync.local"));
         assert!(por_familia.contains(&"sync.web"));
@@ -558,7 +558,7 @@ mod tests {
         assert!(!por_familia.contains(&"remote.ssh"));
     }
 
-    # [test]
+    #[test]
     fn el_resumen_agrupa_por_familia() {
         let s = summary_by_kind();
         assert!(s.get("sync").is_some());
@@ -566,10 +566,10 @@ mod tests {
     }
 
     /// MEASURED (2026-12-03, CI): verificar lanza un `su` por dependencia
-    // / (30-90 per call).  With 50 requests in parallel the daemon died.
-    // / The cached version must ALWAYS return the same thing and not
-    // / launch processes on each call.
-    # [test]
+    /// (30-90 por llamada).  Con 50 peticiones en paralelo el daemon moria.
+    /// La version cacheada tiene que devolver SIEMPRE la misma cosa y no
+    /// lanzar procesos a cada llamada.
+    #[test]
     fn la_verificacion_cacheada_es_estable() {
         let a = verify_cached();
         let b = verify_cached();

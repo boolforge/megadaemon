@@ -1,29 +1,29 @@
-// ! The WebSocket of the DevTools protocol, written from scratch.
+//! The WebSocket of the DevTools protocol, written from scratch.
 //!
-// ! WHY FROM SCRATCH
+//! WHY FROM SCRATCH
 //! ----------------
-// ! MEASURED (2026-12-04): the daemon had no browser at all, and the only
-// ! way to talk to one was to add a WebSocket library to the tree.  The
-// ! WebSocket of RFC 6455 is a handshake and five kinds of frame: it is
-// ! small enough to be written here, it is written ONCE and it is tested
-// ! with the fake server of the crate (tests/fake_cdp.rs) without a browser.
+//! MEASURED (2026-12-04): the daemon had no browser at all, and the only
+//! way to talk to one was to add a WebSocket library to the tree.  The
+//! WebSocket of RFC 6455 is a handshake and five kinds of frame: it is
+//! small enough to be written here, it is written ONCE and it is tested
+//! with the fake server of the crate (tests/fake_cdp.rs) without a browser.
 //!
-// ! WHAT IS IN HERE
+//! WHAT IS IN HERE
 //! ---------------
-// ! * The handshake: the HTTP request with the key and the check of the
-// !   answer (the SHA-1 of the key mixed with the GUID of the RFC).
-// ! * The framing: the header, the mask, the three sizes of the payload and
-// !   the fragments.
-// ! * The base64 and the random bytes that the handshake needs.
+//! * The handshake: the HTTP request with the key and the check of the
+//!   answer (the SHA-1 of the key mixed with the GUID of the RFC).
+//! * The framing: the header, the mask, the three sizes of the payload and
+//!   the fragments.
+//! * The base64 and the random bytes that the handshake needs.
 
 use sha1::{Digest, Sha1};
 use std::collections::VecDeque;
 use std::io::{self, Read, Write};
 
-// / The GUID of RFC 6455: the handshake mixes the key with it.
+/// The GUID of RFC 6455: the handshake mixes the key with it.
 const HANDSHAKE_GUID: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
-// / The opcodes of RFC 6455.
+/// The opcodes of RFC 6455.
 pub const OP_CONTINUATION: u8 = 0x0;
 pub const OP_TEXT: u8 = 0x1;
 pub const OP_BINARY: u8 = 0x2;
@@ -31,19 +31,19 @@ pub const OP_CLOSE: u8 = 0x8;
 pub const OP_PING: u8 = 0x9;
 pub const OP_PONG: u8 = 0xa;
 
-// / The biggest frame that is accepted (bytes).
+/// The biggest frame that is accepted (bytes).
 pub const MAX_FRAME: usize = 64 * 1024 * 1024;
 
-// / The failures of the socket.
+/// The failures of the socket.
 #[derive(Clone, Debug)]
 pub enum WsError {
-    // /The socket failed.
+    /// The socket failed.
     Io(String),
-    // / The peer did not speak the protocol.
+    /// The peer did not speak the protocol.
     Protocol(String),
-    // / The peer closed the connection.
+    /// The peer closed the connection.
     Closed,
-    // / A frame bigger than the cap arrived.
+    /// A frame bigger than the cap arrived.
     TooLarge(usize),
 }
 
@@ -66,41 +66,41 @@ impl From<io::Error> for WsError {
     }
 }
 
-// /A message of the socket.
+/// A message of the socket.
 #[derive(Clone, Debug)]
 pub enum Message {
-    // / A text message (the DevTools protocol is always text).
+    /// A text message (the DevTools protocol is always text).
     Text(String),
     /// A binary message.
     Binary(Vec<u8>),
-    // / The peer closed the connection.
+    /// The peer closed the connection.
     Close,
-    // / The peer sent a ping (the answer is a pong).
+    /// The peer sent a ping (the answer is a pong).
     Ping(Vec<u8>),
-    // / The peer sent a pong.
+    /// The peer sent a pong.
     Pong(Vec<u8>),
 }
 
-// / One frame of the socket.
+/// One frame of the socket.
 #[derive(Clone, Debug)]
 struct Frame {
-    // / The frame is the last one of the message.
+    /// The frame is the last one of the message.
     fin: bool,
-    // / The kind of the frame.
+    /// The kind of the frame.
     opcode: u8,
-    // /The bytes of the frame.
+    /// The bytes of the frame.
     payload: Vec<u8>,
 }
 
-// /The WebSocket over any byte stream.
+/// The WebSocket over any byte stream.
 pub struct Ws<S> {
     inner: S,
     max_frame: usize,
-    // / The bytes of a message that is not finished.
+    /// The bytes of a message that is not finished.
     pending: Vec<u8>,
-    // / The kind of the message that is not finished.
+    /// The kind of the message that is not finished.
     pending_kind: u8,
-    // / The control frames that arrived while a message was read.
+    /// The control frames that arrived while a message was read.
     controls: VecDeque<Message>,
 }
 
@@ -116,20 +116,20 @@ impl<S: Read + Write> Ws<S> {
         }
     }
 
-    // / The control frames (ping, pong) that arrived while a message was read.
+    /// The control frames (ping, pong) that arrived while a message was read.
     ///
-    // / They are kept aside and NOT answered here: the thread that reads
-    // / never writes, so the frames of the two threads never get interleaved.
+    /// They are kept aside and NOT answered here: the thread that reads
+    /// never writes, so the frames of the two threads never get interleaved.
     pub fn take_control(&mut self) -> Option<Message> {
         self.controls.pop_front()
     }
 
-    // / The cap of a frame (bytes).
+    /// The cap of a frame (bytes).
     pub fn set_max_frame(&mut self, max: usize) {
         self.max_frame = max;
     }
 
-    // / The handshake of the opening.
+    /// The handshake of the opening.
     ///
     /// `path` is the path of the request (for the browser:
     /// `/devtools/browser/<id>`) and `host` the value of the header `Host`.
@@ -167,7 +167,7 @@ impl<S: Read + Write> Ws<S> {
         Ok(())
     }
 
-    // / Sends a frame.  The client ALWAYS masks (RFC 6455).
+    /// Sends a frame.  The client ALWAYS masks (RFC 6455).
     pub fn send_frame(&mut self, opcode: u8, payload: &[u8]) -> Result<(), WsError> {
         let len = payload.len();
         let mut head: Vec<u8> = Vec::with_capacity(14);
@@ -201,7 +201,7 @@ impl<S: Read + Write> Ws<S> {
 
     /// Reads a whole message.
     ///
-    // / The fragments are joined, the pings are answered with a pong and the
+    /// The fragments are joined, the pings are answered with a pong and the
     /// close arrives as `Message::Close`.
     pub fn read_message(&mut self) -> Result<Message, WsError> {
         loop {
@@ -233,7 +233,7 @@ impl<S: Read + Write> Ws<S> {
         }
     }
 
-    // / Reads one frame.
+    /// Reads one frame.
     fn read_frame(&mut self) -> Result<Frame, WsError> {
         let mut head = [0u8; 2];
         self.inner.read_exact(&mut head)?;
@@ -273,7 +273,7 @@ impl<S: Read + Write> Ws<S> {
         })
     }
 
-    // / Reads the head of the answer of the handshake.
+    /// Reads the head of the answer of the handshake.
     fn read_head(&mut self) -> Result<String, WsError> {
         let mut buf: Vec<u8> = Vec::with_capacity(512);
         let mut byte = [0u8; 1];
@@ -303,7 +303,7 @@ pub fn sha1(data: &[u8]) -> Vec<u8> {
     hasher.finalize().to_vec()
 }
 
-// / The alphabet of the base64 (RFC 4648).
+/// The alphabet of the base64 (RFC 4648).
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /// The base64 of `data` (with padding).
@@ -330,7 +330,7 @@ pub fn base64_encode(data: &[u8]) -> String {
     out
 }
 
-// / The bytes of a base64 (the padding and the spaces are ignored).
+/// The bytes of a base64 (the padding and the spaces are ignored).
 pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
     let mut acc: u32 = 0;
     let mut bits: u32 = 0;
@@ -356,7 +356,7 @@ pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-// / The bytes of the mask and the ones of the key of the handshake.
+/// The bytes of the mask and the ones of the key of the handshake.
 pub fn random_bytes(n: usize) -> io::Result<Vec<u8>> {
     #[cfg(unix)]
     {

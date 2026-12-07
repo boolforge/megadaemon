@@ -1,4 +1,4 @@
-# COMMANDS: what would run on the phone
+# COMANDOS: what would run on the phone
 
 **NOT EXECUTED.**  Nothing in this file was run against the phone: the
 phone was NOT reachable from the sandbox (the tunnel of the instance did not
@@ -8,7 +8,7 @@ that nothing is changed on the phone and no account is touched.
 Every command below is the EXACT template of the driver (`crates/login/src/plan.rs`)
 with the values interpolated and escaped by `android::sh_quote`.
 
-# # The commands of the driver (the vocabulary is closed)
+## The commands of the driver (the vocabulary is closed)
 
 | Command | The shell of the phone |
 ||---|
@@ -27,7 +27,7 @@ su -mm -c 'python3 <extractor> --cookies'      # the cookies of the WebView, in 
 su -mm -c 'python3 <extractor> --harvest'       # the tokens of the apps
 ```
 
-# # The calls of the tools (the MCP of the phone)
+## The calls of the tools (the MCP of the phone)
 
 ```
 # the state of the automation (it only reads)
@@ -47,7 +47,7 @@ crates/herramientas/target/release/md-phone-mcp adjuntos '{"accion": "estado", "
 crates/herramientas/target/release/md-phone-mcp adjuntos '{"accion": "extraer", "servicio": "telegram", "ruta": "/sdcard/Telegram Desktop"}'
 ```
 
-# # The calls of the routes (the cockpit)
+## The calls of the routes (the cockpit)
 
 ```
 curl -s -X POST 'https://<the cockpit>/api/login' \
@@ -63,7 +63,7 @@ curl -s -X POST 'https://<the cockpit>/api/adjuntos' \
   -d '{"servicio": "telegram", "ruta": "/sdcard/Telegram Desktop"}'
 ```
 
-# # What the driver does on a real screen (the order)
+## What the driver does on a real screen (the order)
 
 ```
 1  dump              the hierarchy of the app
@@ -83,7 +83,7 @@ The dump of the step 9 is the account picker of the system.  If the screen
 shows a password or a 2FA code, the driver STOPS there: the run returns
 `stopped_for_secret` and nothing is typed.
 
-# # The account of the owner
+## The account of the owner
 
 The email comes from the argument or from the file (the owner writes it
 once; it is an email, not a secret):
@@ -92,7 +92,7 @@ once; it is an email, not a secret):
 printf '%s' 'owner@example.com' > <state_dir>/login-account
 ```
 
-# # The check of the phone (read only, and NOT EXECUTED)
+## The check of the phone (read only, and NOT EXECUTED)
 
 ```
 su -mm -c 'pm list packages | grep -E "bard|openai.chatgpt|anthropic.claude|kimichat|ai.x.grok|minimax|manus"'

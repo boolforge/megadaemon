@@ -1,4 +1,4 @@
-# Antigravity: the 4 errors from the capture of 2026-11-27 (MEASURED)
+# Antigravity: los 4 errores de la captura del 2026-11-27 (MEASURED)
 
 Todo lo de aquí está **medido**, no supuesto.  Cada afirmación lleva su
 `fichero:línea` o su comando.  Lo que **no** se pudo medir en el sandbox
@@ -10,7 +10,7 @@ Captura: `attachments/b640b628c40b1606/Screenshot_20261127_125731_Antigravity.jp
 
 ---
 
-# # 0. The summary that the boss asks for
+## 0. El resumen que pide el jefe
 
 | # | Lo que se ve | Causa real (medida) | Dónde |
 |---|---|---|---|
@@ -19,7 +19,7 @@ Captura: `attachments/b640b628c40b1606/Screenshot_20261127_125731_Antigravity.jp
 | 3 | `pollinations-free: HTTP 413 ... Prompt too long for the free Classic API: 16,000 characters max (about 4,000 tokens), counting messages and tools` | El límite real de `pollinations-free` son **16.000 caracteres** contando mensajes y tools. El recorte que existía era de **120.000** (`llm_gateway::MAX_PROMPT_CHARS`) ⇒ 7,5× por encima ⇒ el 413 estaba **garantizado** en cualquier sesión larga. No había ningún presupuesto en la ruta de proveedor. | `rust-core/src/providers.rs` (`recortar_prompt`, `recortar_mensajes`, `PROMPT_MAX_CHARS = 12_000`) |
 | 4 | `The model cut off early in its thinking — stopped mid-sentence` | El dialecto Gemini **fijaba `finishReason: "STOP"` a pelo**: una respuesta cortada se anunciaba como terminada con normalidad. Y el `max_tokens` por defecto de esa ruta eran **2.048** tokens (el razonamiento se los comía). | `rust-core/src/llm_gateway.rs` (`gemini_finish_reason`, `DEFAULT_MAX_TOKENS`) |
 
-# ## google-ai-studio error 400 (UNVERIFIED)
+### El error 400 de google-ai-studio (NO VERIFICADO)
 
 `google-ai-studio: HTTP 400 ... "Please ensure that function call turn comes
 immediately after a user turn or after a function response turn"`
@@ -46,7 +46,7 @@ si lo reenvía el language server de Antigravity.
 
 ---
 
-# #1. The causal chain (why the 4 errors go together)
+## 1. La cadena causal (por qué los 4 errores van juntos)
 
 ```
 Antigravity (com.agy) ──► nuestro gateway (cockpit, :9090)
@@ -67,7 +67,7 @@ O sea: **un solo 429 de un proveedor gratis mataba la nube entera para
 siempre**, y el único plan B (el LLM local) **no estaba arrancado**.  Por
 eso el jefe veía el mismo error una y otra vez.
 
-# ## Important fix on 8765
+### Corrección importante sobre el 8765
 
 El encargo apuntaba al puerto **8765** (`tunel mcp-legacy: instance obsoleta
 PID 15094 eliminada`).  Medido: el 8765 **no tiene NADIE escuchando por
@@ -79,7 +79,7 @@ rechazado es el 8080** (el del LLM local), y ahora es el **8081**.
 
 ---
 
-# # 2. The UI: why theirs doesn't work and ours does
+## 2. La UI: por qué la de ellos no vale y la nuestra sí
 
 **MEASURED**: `web/cockpit_antigravity.html` ya existía en el repo pero
 **no lo servía nadie** (`cockpit_server.rs` sólo embebía
@@ -97,7 +97,7 @@ La nuestra está en **`/agy`** (también `/antigravity`), con:
 | (d) los 3 niveles de error en una línea | `GET /api/antigravity/diagnostico` ⇒ `LLM local OK \| cuota: 0 en pausa \| prompt 12000/16000 chars`, más una ficha por nivel. |
 | (e) nada de texto corrupto | Todo en español, `lang="es"`, UTF-8. Y el gate `tools/check_idioma.py` (CJK/cirílico + mojibake) lo prohíbe para siempre: **encontró un caso real** en el repo (una palabra en chino en un comentario en español de `antigravity_intercept.rs`). |
 
-# ## How to get to the UI on mobile
+### Cómo llegar a la UI en el móvil
 
 ```bash
 cat /sdcard/megadaemon.url     # el supervisor escribe las URLs que de verdad responden
@@ -114,7 +114,7 @@ http://localhost:3000/agy
 
 ---
 
-# # 3. The commands to close UNVERIFIED on mobile
+## 3. Los comandos para cerrar lo NO VERIFICADO en el móvil
 
 Todos como **root** (`su -c` o `adb shell su 0 ...`).
 
@@ -151,7 +151,7 @@ ss -ltn | grep -E ':(8080|8081|9090|8765)'
 grep -n "LLM local" /sdcard/megadaemon.log | tail -5
 ```
 
-# ##What the result of (1) decides
+### Lo que el resultado de (1) decide
 
 * Si (1) responde ⇒ el `ERR_LLM_UNREACHABLE` **está resuelto** en el móvil.
 * Si (1) no responde y el log dice `AVISO: hay llama-server pero NO hay
@@ -163,7 +163,7 @@ grep -n "LLM local" /sdcard/megadaemon.log | tail -5
 
 ---
 
-# #4. What is left open (UNVERIFIED, and why)
+## 4. Lo que queda abierto (NO VERIFICADO, y por qué)
 
 1. **Que el language server de Antigravity acepte `AGY_LLM_GATEWAY_URL` y
    pinte nuestro catálogo.** El propio módulo lo dice:
@@ -183,7 +183,7 @@ para que el selector de modelos de su propia GUI funcione).
 
 ---
 
-# # 5. Where is everything
+## 5. Dónde está cada cosa
 
 | Fichero | Qué hace |
 |---|---|

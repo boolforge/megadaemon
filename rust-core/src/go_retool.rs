@@ -3,7 +3,7 @@
 //! Integrates the pure-Rust `go-retool` crate (`scan_container`, `parse_go118_plus`,
 //! `decode_pcvalue`, `decode_stackmap`, `decode_embed_records`, `walk_module_chain`)
 //! with automated `.text` base discovery, package clustering, Ghidra JSON export,
-// ! and MegaDaemon MCP/CLI tool dispatch.
+//! and MegaDaemon MCP/CLI tool dispatch.
 
 use go_retool::container::{scan_container, ContainerReport};
 use go_retool::model::{Analysis, Function};
@@ -97,7 +97,7 @@ pub fn scan_and_parse(data: &[u8]) -> Result<(ContainerReport, Option<Analysis>)
     Ok((container, Some(analysis)))
 }
 
-// / Comprehensive high-level analysis of a Go executable on disk.
+/// Comprehensive high-level analysis of a Go executable on disk.
 pub fn analyze_go_file(path: &Path) -> Result<GoBinaryReport, String> {
     let data = fs::read(path).map_err(|e| format!("read {}: {}", path.display(), e))?;
     let (container, maybe_analysis) = scan_and_parse(&data)?;
@@ -169,7 +169,7 @@ pub fn analyze_go_file(path: &Path) -> Result<GoBinaryReport, String> {
     })
 }
 
-// / Extracts filtered Go functions (by substring) for targeted RE inspection.
+/// Extracts filtered Go functions (by substring) for targeted RE inspection.
 pub fn query_functions(
     path: &Path,
     filter: Option<&str>,
@@ -225,7 +225,7 @@ pub fn inspect_stackmap_at(path: &Path, offset: usize) -> Result<StackMap, Strin
     decode_stackmap(&data[offset..], 4096, 4096).map_err(|e| e.to_string())
 }
 
-// / Unified dispatcher for MCP & CLI.
+/// Unified dispatcher for MCP & CLI.
 pub fn handle_action(action: &str, path: &Path, query: Option<&str>, limit: usize) -> Value {
     match action {
         "container" => match fs::read(path).and_then(|d| {
@@ -251,18 +251,18 @@ pub fn handle_action(action: &str, path: &Path, query: Option<&str>, limit: usiz
     }
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn extracts_go_package_names_accurately() {
         assert_eq!(extract_package_name("main.runLoop"), "main");
         assert_eq!(extract_package_name("net/http.(*Client).Do"), "net/http");
         assert_eq!(extract_package_name("runtime.mallocgc"), "runtime");
     }
 
-    # [test]
+    #[test]
     fn rejects_non_executable_cleanly() {
         let res = scan_and_parse(b"not a valid elf or pe executable");
         assert!(res.is_err());

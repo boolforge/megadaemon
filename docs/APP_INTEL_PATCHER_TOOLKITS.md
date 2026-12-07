@@ -1,11 +1,11 @@
-# Repackaged *patching toolkits* detectors (Lucky Patcher family)
+# Detectores de *toolkits de parcheo* reempaquetados (familia Lucky Patcher)
 
 > Módulo: `rust-core/src/app_intel.rs` (`app_intel::detect_patcher_toolkit*`).
 > Caso de origen: **C2** — `docs/MARINA_PATCHER_ANALYSIS.md` (commit `c6d6a07`),
 > análisis offline del APK que pasó el usuario (`MarinaPatcher`, paquete
 > ofuscado `ru.drjmwdme.cgwbfzijr`).
 
-# # What was measured (and why it matters to the employer, not the name)
+## Qué se midió (y por qué importa al patrón, no al nombre)
 
 El `classes.dex` de la app instalada en el S21 coincide **byte a byte** con el
 del APK reempaquetado:
@@ -60,7 +60,7 @@ let notas = app_intel::patcher_toolkit_impact_notes();
 let p = app_intel::profile_by_id("lucky-patcher").unwrap();
 ```
 
-# # Real impact (undramatized)
+## Impacto real (sin dramatizar)
 
 Con **bootloader cerrado** (`flash.locked=1`) y AVB `green`, un APK firmado con
 claves de test de AOSP **no pasa** la verificación ⇒ **no puede parchear apps de
@@ -74,7 +74,7 @@ sistema**. Los riesgos reales son:
 
 ⇒ Recomendación al usuario: **desinstalarlo** (o, como mínimo, no darle root).
 
-# # General rule that comes out of C2
+## Regla general que sale de C2
 
 **No detectes el *paquete* ofuscado: detecta los artefactos.** Un mismo binario
 puede cambiar de nombre y de icono cada semana (aquí `chelpus` → `ru.drjmwdme.*`);

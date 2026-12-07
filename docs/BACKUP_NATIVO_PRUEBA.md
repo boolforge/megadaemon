@@ -1,4 +1,4 @@
-# NATIVE BACKUP v2 — the real test on mobile (and what about backups)
+# BACKUP NATIVO v2 — la prueba real en el móvil (y qué pasa con las copias de seguridad)
 
 > **Todo lo de este documento es MEASURED**, con fecha y con la herramienta que lo midió.
 > Lo que no se ha podido medir está marcado como **PENDIENTE** o **BLOQUEADO** (y por qué).
@@ -7,7 +7,7 @@
 
 ---
 
-# #1. The short answer: how are backups going?
+## 1. La respuesta corta: ¿cómo van las copias de seguridad?
 
 **Mal, y esto es lo que hay que decir sin adornos:**
 
@@ -26,12 +26,12 @@ de Drive está **revocada** (ver §6) y el **túnel con el móvil está caído**
 
 ---
 
-# #2. The real test on mobile (11/22, Samsung S21 Ultra, root)
+## 2. La prueba real en el móvil (22/11, Samsung S21 Ultra, root)
 
 Prueba end-to-end real, sin simulacros: **inventario → recogida + subida a la vez → verificación
 local → verificación en Drive → restore → limpieza**, midiendo el estado del móvil antes y después.
 
-# ## 2.1 What was backed up (actual mobile inventory)
+### 2.1 Qué se respaldó (inventario real del móvil)
 
 ```
 PAQUETE                                       DATOS  FICHEROS        APK
@@ -42,7 +42,7 @@ app.lawnchair                               3.81 MiB       16    16.51 MiB
 com.google.android.youtube                 30.47 MiB      191    63.95 MiB
 ```
 
-# ## 2.2 The rise (real pipelining: you collect and raise at the same time)
+### 2.2 La subida (pipelining de verdad: se recoge y se sube a la vez)
 
 ```
 segmentos subidos : 16
@@ -61,7 +61,7 @@ segmentos se **vuelve a descargar de Drive** y se compara su **SHA-256** con el 
 identicos**. La subida se hizo a la carpeta privada `megadaemon-backup/P0-apps` (id
 `15FRlRwDQdAicoZcfKFOTzeWqJQMjXIC0`) con 3 workers y trozos de 1 MiB.
 
-# ## 2.3 Local verification (manifest + AEAD)
+### 2.3 Verificación local (manifiesto + AEAD)
 
 ```
 segmentos      : 16
@@ -90,7 +90,7 @@ Era un bug real del motor (los bytes se hasheaban pero **no** se escribían) ⇒
 (commit `8e9fefc`+ este trabajo), **pero la prueba con el binario arreglado NO se ha podido
 repetir** (bloqueo de §7) ⇒ **PENDIENTE**.
 
-# ## 2.5 The mobile phone did NOT freeze (what was wanted)
+### 2.5 El móvil NO se congeló (lo que se buscaba)
 
 | | antes (21:46:36) | durante | después (21:55:30) |
 |---|---|---|---|
@@ -102,7 +102,7 @@ La carga **no subió** (el móvil ya venía con loadavg ~29 por el trabajo de ot
 RAM **subió** (el motor no la consume: el tar se cifra **por trozos** y el pico de disco es
 **un** segmento). El contenedor se borró al terminar ⇒ el móvil queda como estaba.
 
-# ## 2.6 Control mini-test (1 segment, 3.83 MiB)
+### 2.6 Mini-prueba de control (1 segmento, 3,83 MiB)
 
 ```
 segmentos subidos : 1 · bytes subidos : 4016338 (3.83 MiB)
@@ -112,7 +112,7 @@ velocidad : 1.015 MiB/s · tiempo total : 11006 ms · errores : 0
 
 ---
 
-# #3. The bottleneck: 297.6 KiB/s
+## 3. El cuello de botella: 297,6 KiB/s
 
 El usuario midió **297,6 KiB/s** de subida y **5,41 MiB/s** de bajada con la app de Drive del
 móvil. **Nuestro uploader nativo midió 4,363 MiB/s** (≈ **14×** más rápido) en la misma red, con
@@ -134,7 +134,7 @@ P3-raw).
 
 ---
 
-# #4. What the engine does (and what it DOESN'T do)
+## 4. Qué hace el motor (y qué NO hace)
 
 * **Contenedor en directorio** (sin *staging* local): `container.json` (cabecera, cifrado, KDF,
   key-check, lista de segmentos) + `manifest.json` (SHA-256 por fichero) + `journal.ndjson`
@@ -156,7 +156,7 @@ P3-raw).
 
 ---
 
-# #5. The 8 REAL bugs that the test found (and that no unit test saw)
+## 5. Los 8 bugs REALES que encontró la prueba (y que ningún test unitario veía)
 
 1. **PANIC** al cerrar el contenedor (`SegmentWriter::finish` soltaba el `File` sin guardarlo) ⇒
    tumbaba el backup entero y los segmentos ya subiéndose.
@@ -182,7 +182,7 @@ Además: el CLI no aceptaba el argumento posicional que anunciaba (`md-backup ve
 
 ---
 
-# #6. BLOCKED (1): Drive credential is REVOKED
+## 6. BLOQUEADO (1): la credencial de Drive está REVOCADA
 
 Medido el **30/11** desde el sandbox, con las dos credenciales que hay:
 
@@ -196,7 +196,7 @@ Medido el **30/11** desde el sandbox, con las dos credenciales que hay:
 `state_dir/gdrive_credentials.json` con **0600**. **El token de Drive nunca debe salir del
 móvil** (el `fetch` del móvil usa su copia local).
 
-# # 7. LOCKED (2): the mobile is unreachable
+## 7. BLOQUEADO (2): el móvil está inalcanzable
 
 El acceso al móvil es por el MCP del túnel (`trycloudflare`), porque **no hay ADB** desde el
 sandbox. Medido el 30/11:
@@ -211,7 +211,7 @@ el binario corregido ni repetir la prueba. **PENDIENTE**: con el túnel vivo, (1
 binario nuevo, (2) repetir la prueba completa, (3) repetir el `restore` y comprobar que los
 ficheros tienen **tamaño real** (no 580 kB), (4) `fetch` desde Drive y verificar hash.
 
-# # 8. PENDING (it's not a bug, it's work)
+## 8. PENDIENTE (no es un bug, es trabajo)
 
 * `docs/BACKUP_NATIVO_PRUEBA.md` → este documento (hecho) ⇒ falta el **número final** de la
   corrida con el binario corregido.
@@ -227,7 +227,7 @@ ficheros tienen **tamaño real** (no 580 kB), (4) `fetch` desde Drive y verifica
 
 ---
 
-# #9. How to retest (everything is in the repo)
+## 9. Cómo repetir la prueba (todo está en el repo)
 
 ```bash
 # 1) En el móvil (el binario ARM64 está en tools/):

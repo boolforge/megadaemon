@@ -9,7 +9,7 @@
 
 ---
 
-# # Index of this file
+## Index of this file
 
 1. [What this set is](#1-what-this-set-is)
 2. [The documents](#2-the-documents)
@@ -19,7 +19,7 @@
 
 ---
 
-# #1.What this set is
+## 1. What this set is
 
 The repository already carries more than 200 documents in `docs/` (see
 `ls docs/`; the inventory includes audits, plans, per-device inventories and
@@ -30,7 +30,7 @@ engineer needs in order to change the code without breaking it.
 The documents are written to be read in this order the first time, and then
 consulted one at a time.
 
-# #2.The documents
+## 2. The documents
 
 | Document | What it answers |
 |---|---|
@@ -45,7 +45,7 @@ consulted one at a time.
 | [`OPERATIVA.md`](OPERATIVA.md) | How to work in this repository: the shared-repo rules, secrets handling, pushing and reading the CI verdict, and the language rule. |
 | [`HISTORIA.md`](HISTORIA.md) | The chronology of the work: what was measured and fixed, with dates and commit hashes where they can be verified. |
 
-# # 3. Sources and how to read the citations
+## 3. Sources and how to read the citations
 
 Two sources of truth, in this order of authority:
 
@@ -84,7 +84,7 @@ Citation conventions used in this set:
 - **in the tree, not committed** — the code exists in the working tree of
   `/workspace/md-root` but is not in any commit. It is not shipped.
 
-# # 4. The state of the tree these documents describe
+## 4. The state of the tree these documents describe
 
 Two facts change how every document in this set must be read:
 
@@ -100,7 +100,7 @@ Two facts change how every document in this set must be read:
    `MEASURED (...)` notes inside the code and documents, and from the
    memory topics — not from `git log`. See [`HISTORIA.md`](HISTORIA.md).
 
-# #5. What is missing
+## 5. What is missing
 
 - The **phone is not reachable from this session**. Every phone measurement
   in [`MOVIL.md`](MOVIL.md) is a historical measurement from the memory

@@ -1,35 +1,35 @@
 #!/bin/sh
 # =============================================================================
-# bootstrap_megadaemon.sh — leaves MegaDaemon INSTALLED, with FIXED URL and alive
+# bootstrap_megadaemon.sh — deja MegaDaemon INSTALADO, con URL FIJA y vivo
 #
-# WHAT IT DOES (and what IT DOESN'T do)
-# It is a *bootstrap*: prepare the mobile and leave the daemon running.  He
-# real work (download, verify, publish channel, poll) does it
-# MegaDaemon's own binary:
-# megadaemon-core update # latest Android build + sha256
+# QUÉ HACE (y qué NO hace)
+#   Es un *bootstrap*: prepara el móvil y deja el daemon funcionando.  El
+#   trabajo real (descargar, verificar, publicar el canal, sondear) lo hace
+#   el propio binario de MegaDaemon:
+#       megadaemon-core update            # última build de Android + sha256
 #       megadaemon-core probe <url>       # sonda HTTP (sin curl ni wget)
-# megadaemon-core channel publish # publish the canonical channel
-# The script does NOT use Python, it does NOT use wget/curl on mobile (they do not exist: MEASURED
-# 2026-11-21) and does NOT depend on any external script for the service.
+#       megadaemon-core channel publish   # publica el canal canónico
+#   El script NO usa Python, NO usa wget/curl en el móvil (no existen: MEASURED
+#   2026-11-21) y NO depende de ningún script externo para el servicio.
 #
-# 1. PREVIOUS: root, directories, binary, DuckDNS, supervisor.
-# 2. GREEN: DOES NOT install if the main CI is NOT green (--force skips it).
-# 3. INSTALL: the LAST Android build of the release, with sha256
-# verified and atomic installation (never half-assed).
-# 4. FIXED URL: Canonical DuckDNS (does not expire) + channel post.
-# 5. ULTRA ROBUST: supervisor always active + probe with backoff (3 failures
-# CONTINUED, 30 s) and active standby on restart (45 s):
-# never a reboot loop.
-# 6. ROLLBACK: if the new build does not respond, the previous one is restored.
+#   1. PREVIO:       root, directorios, binario, DuckDNS, supervisor.
+#   2. VERDE:        NO instala si el CI de main NO está en verde (--force lo salta).
+#   3. INSTALAR:     la ÚLTIMA build de Android del release, con sha256
+#                    verificado e instalación atómica (nunca a medias).
+#   4. URL FIJA:     DuckDNS canónico (no caduca) + publicación del canal.
+#   5. ULTRA ROBUSTO: supervisor siempre activo + sonda con backoff (3 fallos
+#                    SEGUIDOS, 30 s) y espera activa al reiniciar (45 s):
+#                    nunca un bucle de reinicios.
+#   6. ROLLBACK:     si la build nueva no responde, se restaura la anterior.
 #
-# USE
-# From a PC with adb (recommended): ./deploy/bootstrap_megadaemon.sh
+# USO
+#   Desde un PC con adb (recomendado):   ./deploy/bootstrap_megadaemon.sh
 #   En el móvil (Termux + root):         su -c sh bootstrap_megadaemon.sh
-# Options: --check (diagnosis, doesn't touch anything)
-# --force (install even if the CI is not green)
-# --no-restart (do not restart the daemon at the end)
+#   Opciones:  --check (diagnóstico, no toca nada)
+#              --force (instala aunque el CI no esté verde)
+#              --no-restart (no reinicia el daemon al final)
 #
-# IDEMPOTENT: can be repeated as many times as necessary.
+# IDEMPOTENTE: se puede repetir tantas veces como haga falta.
 # =============================================================================
 
 set -u
@@ -48,8 +48,8 @@ REPO="${MEGADAEMON_REPO:-boolforge/megadaemon}"
 GITHUB_API="${MEGADAEMON_GITHUB_API:-https://api.github.com}"
 LOG="${MEGADAEMON_LOG:-/sdcard/megadaemon.log}"
 PORTS="${MEGADAEMON_PORTS:-9090 3000 3030 8090 8080}"
-# Probes window: 3 failures in a row and 30 s between probes (never 5 s: a
-# slow boot would be read as "down" and restart the daemon healthy).
+# Ventana de sondas: 3 fallos SEGUIDOS y 30 s entre sondas (nunca 5 s: un
+# arranque lento se leería como "caído" y reiniciaría el daemon sano).
 PROBE_FAILS=3
 PROBE_SLEEP=30
 # Espera ACTIVA tras un reinicio: el arranque tarda (el móvil va al 98 % de RAM).
@@ -74,7 +74,7 @@ die()  { echo "!! $*" >&2; exit 1; }
 ON_PHONE=0
 [ -d /system/app ] && ON_PHONE=1
 
-# ── run on mobile (or right here if we are already on it) ──────────────────
+# ── ejecutar en el móvil (o aquí mismo si ya estamos en él) ──────────────────
 if [ "$ON_PHONE" = "1" ]; then
   ph() { su -mm -c "$1" 2>/dev/null; }
   ph_sh() { su -mm -c "sh -c '$1'" 2>/dev/null; }
@@ -85,7 +85,7 @@ fi
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
-# ── 0. PREVIOUS ─────────────────────────────── ────────────────────────────────
+# ── 0. PREVIO ───────────────────────────────────────────────────────────────
 say "0 · previo"
 [ "$ON_PHONE" = "1" ] || have adb || die "sin adb: ejecuta esto en un PC con adb o en el móvil con root"
 if [ "$ON_PHONE" = "0" ]; then
@@ -94,12 +94,12 @@ fi
 ph_sh "mkdir -p '$PREFIX' '$STATE' && chmod 700 '$PREFIX'" || true
 ph_sh "[ -d '$STATE' ]" || die "no se pudo crear $STATE"
 
-# ── 1. GREEN: the main IC must be green ────────────────────────
+# ── 1. VERDE: el CI de main tiene que estar en verde ────────────────────────
 say "1 · ¿el CI está en verde?"
 ci_state() {
-  # Last run of the workflow in main.  Without GitHub API (or without network) you cannot
-  # check: in that case, you will be notified and continue (the gate is HELP, not
-  # a dead-end condition).
+  # Último run del workflow en main.  Sin GitHub API (o sin red) no se puede
+  # comprobar: en ese caso se avisa y se continúa (el gate es una AYUDA, no
+  # una condición sin salida).
   if have curl; then
     curl -sS -m 20 "$GITHUB_API/repos/$REPO/actions/runs?branch=main&per_page=1" 2>/dev/null
   else
@@ -119,21 +119,21 @@ if [ "$FORCE" = "0" ] && [ "$CHECK_ONLY" = "0" ]; then
   esac
 fi
 
-# ── 2. INSTALL the latest Android build (sha256 + atomic) ───────────────
+# ── 2. INSTALAR la última build de Android (sha256 + atómico) ───────────────
 LAST_RELEASE_URL="https://github.com/$REPO/releases/latest/download"
 say "2 · última build de Android"
 if [ "$CHECK_ONLY" = "1" ]; then
   say "  (--check: no se instala nada)"
 else
-  # The daemon itself knows how to update itself (check the sha256 of the manifest):
-  # if it is already installed, it is delegated to it (zero external dependencies).
+  # El propio daemon sabe actualizarse (verifica el sha256 del manifiesto):
+  # si ya está instalado, se delega en él (cero dependencias externas).
   if [ -x "$BIN" ] || [ "$ON_PHONE" = "1" ]; then
     say "  delegando en el propio daemon: megadaemon-core update"
     ph_sh "[ -x '$BIN' ] && MEGADAEMON_BIN='$BIN' '$BIN' update --check" || true
     ph_sh "MEGADAEMON_BIN='$BIN' '$BIN' update" && say "  actualización aplicada por el daemon" \
       || warn "el daemon no pudo actualizarse (sigo con el binario actual)"
   fi
-  # If there is no binary (or the update failed), it is installed from the release.
+  # Si no hay binario (o la actualización falló), se instala desde el release.
   if [ ! -x "$BIN" ]; then
     say "  no hay binario: se instala desde el release"
     TMP="$(mktemp -d 2>/dev/null || echo /tmp/mdboot.$$)"
@@ -162,31 +162,31 @@ else
     fi
     ph_sh "[ -x '$BIN' ]" || die "el binario instalado no es ejecutable (chmod 755)"
   fi
-  # Previous binary for rollback.
+  # Binario anterior para el rollback.
   ph_sh "[ -x '$BIN' ] && cp -f '$BIN' '$PREV' 2>/dev/null" || true
 fi
 
-# ── 3. FIXED URL (DuckDNS) + channel post ────────────────────────────
+# ── 3. URL FIJA (DuckDNS) + publicación del canal ────────────────────────────
 say "3 · URL fija ($CANONICAL_URL)"
 if [ "$CHECK_ONLY" = "0" ]; then
   ph_sh "[ -s '$DUCKDNS_TOKEN' ] || echo 'falta el token de DuckDNS en $DUCKDNS_TOKEN'"
-  # The canonical A record is written by the updater (not the script): the domain is NOT
-  # expires, so the URL works even if the quick tunnel goes down.
+  # El A record canónico lo escribe el updater (no el script): el dominio NO
+  # caduca, así que la URL sirve aunque el túnel quick se caiga.
   if [ -x "$PREFIX/duckdns-updater" ]; then
     ph_sh "MEGADAEMON_DUCKDNS_DOMAIN='$DUCKDNS_DOMAIN' '$PREFIX/duckdns-updater' --once" || warn "duckdns-updater falló"
   else
     warn "no está duckdns-updater en $PREFIX: el dominio no se refresca"
   fi
-  # Daemon configuration: Drive credential and canonical DNS.
+  # Configuración del daemon: la credencial de Drive y el DNS canónico.
   ph_sh "touch '$ENV_FILE' && chmod 600 '$ENV_FILE'"
   ph_sh "grep -q '^MEGADAEMON_ALLOW_CANONICAL_DNS=' '$ENV_FILE' || echo 'MEGADAEMON_ALLOW_CANONICAL_DNS=1' >> '$ENV_FILE'"
   ph_sh "grep -q '^MEGADAEMON_GDRIVE_CREDENTIALS=' '$ENV_FILE' || echo 'MEGADAEMON_GDRIVE_CREDENTIALS=$STATE/gdrive_credentials.json' >> '$ENV_FILE'"
   ph_sh "grep -q '^MEGADAEMON_DUCKDNS_DOMAIN=' '$ENV_FILE' || echo 'MEGADAEMON_DUCKDNS_DOMAIN=$DUCKDNS_DOMAIN' >> '$ENV_FILE'"
-  # Publish the channel (fixed URL + fingerprint of the key, NEVER the key).
+  # Publicar el canal (URL fija + fingerprint de la key, NUNCA la key).
   ph_sh "[ -x '$BIN' ] && '$BIN' channel publish" || warn "channel publish falló"
 fi
 
-# ── 4. ALWAYS ALIVE: supervisor + probe with backoff + rollback ─────────────
+# ── 4. SIEMPRE VIVO: supervisor + sonda con backoff + rollback ─────────────
 say "4 · siempre vivo"
 if [ "$CHECK_ONLY" = "1" ]; then
   say "  (--check: no se reinicia nada)"
@@ -198,9 +198,9 @@ else
     ph_sh "cd '$PREFIX' && nohup '$BIN' >> '$LOG' 2>&1 &" || true
     say "  reiniciado; esperando hasta ${RESTART_WAIT}s a que responda"
   fi
-  # Probe: 3 failures in a row, 30 s between probes.  After a restart it is expected
-  # ACTIVELY: without this, a slow start is read as "dropped" and is
-  # restart the healthy daemon (reboot storm).
+  # Sonda: 3 fallos SEGUIDOS, 30 s entre sondas.  Tras un reinicio se espera
+  # de forma ACTIVA: sin esto, un arranque lento se lee como "caído" y se
+  # reinicia el daemon sano (tormenta de reinicios).
   fails=0
   up=0
   i=0
@@ -228,7 +228,7 @@ else
   fi
 fi
 
-# ── 5. REPORT ─────────────────────────────── ────────────────────────────────
+# ── 5. INFORME ───────────────────────────────────────────────────────────────
 say "5 · estado"
 ph_sh "ls -l '$BIN' '$PREFIX'/duckdns-updater 2>/dev/null" || true
 if ph_sh "[ -s '$CHANNEL' ]"; then

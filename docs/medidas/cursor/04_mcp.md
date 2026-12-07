@@ -1,4 +1,4 @@
-# CONTRACT 4 — MCP (Model Context Protocol)
+# CONTRATO 4 — MCP (Model Context Protocol)
 
 Fuente: `usr/share/cursor/resources/app/extensions/cursor-mcp/dist/main.js` (1,6 MB, minificado).
 Cita literal de la línea **212** (el fichero tiene 213 líneas, minificado a una línea enorme).
@@ -20,7 +20,7 @@ Traducido a JSON Schema:
 > [recortado: 25 lineas; la copia integra esta en la Drive privada, `cursor-3.32.4-contratos/`]
 ```
 
-# ## Field by field table
+### Tabla campo por campo
 
 | Campo | Tipo | Variante | Notas |
 |---|---|---|---|
@@ -55,7 +55,7 @@ const Ka=(Ha={caBundle:Pa().check(Sa.WN(),Sa.m9(1),Sa.Eb(131072))}, new Na({type
 
 ---
 
-# #4.2 Where the file lives and how it is merged
+## 4.2 Dónde vive el fichero y cómo se fusiona
 
 | Ámbito | Ruta | Evidencia |
 |---|---|---|
@@ -65,7 +65,7 @@ const Ka=(Ha={caBundle:Pa().check(Sa.WN(),Sa.m9(1),Sa.Eb(131072))}, new Na({type
 | Equipo (servidor) | API de equipo | idem, con `teamScope` |
 | Plugin | por plugin | `workbench.desktop.main.js:20266` — *"A plugin's entry for this URL decides where it runs."* |
 
-# ## Placement model (where the MCP server runs)
+### Modelo deplacement (dónde corre el servidor MCP)
 
 Es el rasgo más interesante y **el más copiable**:
 
@@ -78,7 +78,7 @@ Cita literal (`workbench.desktop.main.js:20266`):
 "It is removed from ~/.cursor/mcp.json and keeps its headers, so there is nothing to sign in to again."
 ```
 
-# ## User↔team↔plugin conflict detection
+### Detección de conflicto usuario↔equipo↔plugin
 
 `workbench.desktop.main.js:20266`, función `GJg` — campos que se comparan para detectar diferencias:
 `url`, todas las claves de `headers`, `auth.CLIENT_ID`, `auth.CLIENT_SECRET`, `auth.scopes`.
@@ -89,7 +89,7 @@ var TZr="use-account-version", EZr="replace-account-version", IZr="keep-both", $
 ```
 → 4 resolutions: **usar la versión de la cuenta / reemplazar la de la cuenta / mantener ambas / cancelar**.
 
-# ## Authorization header detection
+### Detección de cabecera de autorización
 
 `workbench.desktop.main.js:20266`:
 ```js
@@ -132,7 +132,7 @@ Campos notables:
 
 ---
 
-# #4.4 Allowlist/MCP permissions (JSON Schema, copyable literal)
+## 4.4 Allowlist / permisos MCP (JSON Schema, copiable literal)
 
 `extensions/cursor-always-local/schemas/permissions.schema.json` (1839 B) — **copiado tal cual** en
 `contratos/ficheros/permissions.schema.json`:
@@ -154,7 +154,7 @@ Patrón regex del ítem:
 
 ---
 
-# #4.5 Allowlist of MCP servers per environment (JSON Schema)
+## 4.5 Allowlist de servidores MCP por entorno (JSON Schema)
 
 `extensions/cursor-always-local/schemas/environment.schema.json` (8909 B) — copiado en
 `contratos/ficheros/environment.schema.json`. Extracto relevante:
@@ -173,7 +173,7 @@ El mismo schema trae la política de egreso de red (útil para MegaDaemon):
 
 ---
 
-# #4.6 Rating for MegaDaemon
+## 4.6 Valoración para MegaDaemon
 
 | Aspecto | Valoración | Motivo |
 |---|---|---|

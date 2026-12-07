@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Deploy server
+# Implementar servidor
 
 > Sesión `23c1e5eb-8f68-48b8-8d46-6ef2b2d1f54b` · agente **General** · 100 mensajes
 
@@ -1201,7 +1201,7 @@ Let me mark the todos complete.
 
 Trabajo terminado. Resumen:
 
-# #(a)SHA
+## (a) SHA
 
 ```
 a8729041a990e3e4548397ae0bb0b818a3f015d2
@@ -1229,7 +1229,7 @@ El bin `md-pkg` **no necesita `[[bin]]`**: cargo lo autodescubre en `rust-core/s
 
 Verificado: con esa línea, `cargo build` compila lib + bin sin warnings de clippy en mis ficheros. Sin ella, el **único** error es `unresolved import megadaemon_core::pkgmgr` en el bin (confirmado).
 
-# # (c) What remains ununified
+## (c) Qué queda sin unificar
 
 1. **`repo_updates`** (índice F-Droid/Obtainium): su formato es de F-Droid (`package`/`versionCode`), no semver ⇒ traducirlo exigiría una tabla de equivalencias que nadie mantiene. `pkgmgr` lo **consume**, no lo reescribe.
 2. **`repo_updates::download()`**: ya verifica el hash y renombra; le falta la **reanudabilidad** (`Range`). Sustituirlo por `descargar_resumible()` es una función, pero toca un módulo ajeno a este encargo.
@@ -1241,7 +1241,7 @@ Verificado: con esa línea, `cargo build` compila lib + bin sin warnings de clip
 
 El CI sigue publicando `latest.json`; `adaptar_latest_json()` lo convierte al esquema único (normaliza la versión `sha` → `0.0.0+<sha>`). La fase 1 (el CI publica `pkg-manifest.json`) está escrita como snippet YAML en el doc.
 
-# # (d) Tests added
+## (d) Tests añadidos
 
 **30 tests** en `pkgmgr.rs`, deterministas y **sin red** (ficheros temporales + `Transportador` inyectable). `cargo test --lib pkgmgr::` → **30 passed, 0 failed**.
 

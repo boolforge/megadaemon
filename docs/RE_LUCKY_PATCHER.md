@@ -1,4 +1,4 @@
-# RE of Lucky Patcher (and patching frameworks) — with evidence
+# RE de Lucky Patcher (y de los frameworks de parcheo) — con evidencia
 
 > Documento de **análisis**, no de reimplementación.  Todo lo que hay aquí
 > salió de desensamblar y de cruzar llamadas reales; **no** se ha
@@ -39,7 +39,7 @@ Xposed, mismos servidores.  Todo lo de aquí aplica a ambos.
 
 ---
 
-# #1. The table: **class → method → ​​effect**
+## 1. La tabla: **clase → método → efecto**
 
 Esta es la parte que un auditor necesita.  Cada fila está **medida** (el
 método existe en el DEX y llama a lo que dice).
@@ -61,7 +61,7 @@ de AOSP, va dentro del APK:
 ⇒ **Capacidad real: firmar y re-firmar APKs con las claves de AOSP que
 lleva dentro** (§3).
 
-# ## 1.2 Google Play Licensing Service — **embedded**
+### 1.2 Servicio de licencias de Google Play — **embebido**
 
 | Clase | Método | Efecto |
 |---|---|---|
@@ -74,7 +74,7 @@ propio proceso**, es decir, *suplantar* la verificación de licencia de las
 apps que se parchean.  ⚠️ **Esto es exactamente la parte que NO se
 reimplementa aquí** (ver §6): se **documenta**, no se copia.
 
-# ## 1.3 The patching service
+### 1.3 El servicio de parcheo
 
 | Clase | Método | Efecto |
 |---|---|---|
@@ -83,7 +83,7 @@ reimplementa aquí** (ver §6): se **documenta**, no se copia.
 | `ru.drjmwdme.cgwbfzijr.PatchService` | `startMyOwnForeground()` | `NotificationChannel` + `Service.startForeground` ⇒ servicio en primer plano |
 | `ru.drjmwdme.cgwbfzijr.PatchService$1` | `run()` | `AppWidgetManager.getAppWidgetIds` ⇒ actualiza su widget |
 
-# ## 1.4 The application and its receivers
+### 1.4 La aplicación y sus receptores
 
 | Clase | Método | Efecto |
 |---|---|---|
@@ -122,7 +122,7 @@ aquí.  **Moraleja: hay que buscar por *comportamiento*, no por nombre.**
 
 ---
 
-# #2. Network: 21 endpoints, 7 clear, 2 raw IPs
+## 2. Red: 21 endpoints, 7 en claro, 2 IP crudas
 
 | URL | Qué es |
 |---|---|
@@ -150,7 +150,7 @@ de anuncios para el resto).
 
 ---
 
-# #3. AOSP Signing Keys **inside** the APK
+## 3. Claves de firma de AOSP **dentro** del APK
 
 ```
 assets/testkey.pk8 / .sbt / .x509.pem / .init
@@ -172,7 +172,7 @@ APKs de terceros (que es justamente lo que necesita para parchear).
 
 ---
 
-# #4. Permits and exposed surface
+## 4. Permisos y superficie expuesta
 
 26 permisos, entre ellos:
 
@@ -194,7 +194,7 @@ APKs de terceros (que es justamente lo que necesita para parchear).
 
 ---
 
-# #5. Open source patching frameworks (same pipeline, different family)
+## 5. Los frameworks de parcheo open source (mismo pipeline, otra familia)
 
 Analizados con **el mismo motor** (`apk_deobfuscator::scan`).  Los datos son
 medidos sobre los APK oficiales descargados de GitHub.
@@ -214,7 +214,7 @@ medidos sobre los APK oficiales descargados de GitHub.
 ⇒ **Todos se anclan en `assets/xposed_init`** (o en `assets/<framework>/`):
 esa es **la** firma de un módulo Xposed y la que usa el escáner.
 
-# ## What each one does (summary with evidence)
+### Qué hace cada uno (resumen con evidencia)
 
 * **LSPatch** — reempaqueta el APK original **metiendo dentro el DEX
   parcheado**; el APK resultante sigue instalándose como una app normal
@@ -234,7 +234,7 @@ esa es **la** firma de un módulo Xposed y la que usa el escáner.
 
 ---
 
-# # 6. ⛔ The legal border (imposition of the principal, assumed)
+## 6. ⛔ La frontera legal (imposicion del principal, asumida)
 
 Esto **no** entra en el repo y **no** se reimplementa:
 
@@ -263,7 +263,7 @@ una app instalada es maliciosa.
 
 ---
 
-# #7. How to play it (all local, no mobile)
+## 7. Cómo reproducirlo (todo local, sin móvil)
 
 ```bash
 # 1) el escáner (motor de la flota)
@@ -285,7 +285,7 @@ python3 tools/re/axml.py AndroidManifest.xml
 
 ---
 
-# #8. Security findings that matter (for the end user)
+## 8. Hallazgos de seguridad que sí importan (para el usuario final)
 
 | Severidad | Hallazgo | Evidencia |
 |---|---|---|

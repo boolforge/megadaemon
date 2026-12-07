@@ -1,10 +1,10 @@
-# ADB Protocol AOSP Reference
+# Referencia AOSP del protocolo ADB
 
 Fuentes **oficiales de AOSP** del módulo ADB, bajadas para verificar el
 comportamiento del campo de checksum de la cabecera de 24 bytes (la duda que
 planteó el agente de hardware/NPU: ¿AOSP rellena el CRC del *handshake*?).
 
-# # Why are these files here?
+## Por qué estos ficheros están aquí
 
 `android.googlesource.com` y `raw.githubusercontent.com` **no son alcanzables
 desde el sandbox** (el proxy de salida devuelve un 404 sintético), y el móvil
@@ -12,7 +12,7 @@ desde el sandbox** (el proxy de salida devuelve un 404 sintético), y el móvil
 resolvió con **clones git parciales** (`--filter=blob:none --depth 1`) de los
 mirrors de GitHub, que sí pasan, y extrayendo los blobs con `git show`.
 
-# # Exact origin
+## Procedencia exacta
 
 | Ruta aquí | Origen | Commit | Android |
 |---|---|---|---|
@@ -24,7 +24,7 @@ Licencia: **Apache-2.0** (AOSP).  `packages/modules/adb` es el árbol actual
 Android 12); el S21 es Android 14 ⇒ `packages_modules_adb_17` es la referencia
 que corresponde al dispositivo.
 
-# # Findings (verified on code, not from memory)
+## Hallazgos (verificados sobre el código, no de memoria)
 
 1. **El campo se llama `data_crc32`, no `data_check`.**  La cabecera de 24
    bytes es:
@@ -84,7 +84,7 @@ que corresponde al dispositivo.
    unrecognized command **MUST** result in the closing of the remote
    connection."
 
-# # How it was obtained (reproducible)
+## Cómo se obtuvo (reproducible)
 
 ```bash
 # clásico (Android 11)

@@ -1,4 +1,4 @@
-# F3 — Recursive agentic LLM (meta-agent)
+# F3 — LLM agéntico recursivo (meta-agente)
 
 > Referencia única del plan: [`MASTER_PLAN_V16.md`](MASTER_PLAN_V16.md) (fase **F3**).
 > Este documento **no** es un plan: es la ficha técnica de lo implementado.
@@ -19,7 +19,7 @@ que un bucle "de una llamada" no tiene y que aquí son requisito:
 | Tope duro por tick | `agent_loop.rs` | El móvil tiene load 17,65 · 128 % de IRQ · 876 procesos y cada `su` crea 2+ procesos ⇒ el bucle **no** puede llamar tools en bucle cerrado sin tope. |
 | Shell root persistente | `rust-core/src/persistent_shell.rs` | **Un** shell vivo por socket unix ⇒ **0 procesos por llamada**. Timeout ⇒ mata al hijo, lo marca roto y lo rearma. |
 
-# # Respected restrictions
+## Restricciones respetadas
 
 * **No toca `providers.rs`**: el backend de chat se inyecta (`ChatBackend`) y
   el adaptador (`ProvidersBackend`) lo *usa* sin modificarlo.
@@ -27,7 +27,7 @@ que un bucle "de una llamada" no tiene y que aquí son requisito:
 * **No inventa acciones**: si la decisión no es interpretable, criterio fijo.
 * **Topes duros**: `max_calls_per_tick` y `max_shell_spawns_per_tick`.
 
-# # Tests
+## Tests
 
 * `rust-core/src/agent_loop.rs` → 8 unitarios.
 * `rust-core/src/persistent_shell.rs` → 4 unitarios.
@@ -56,7 +56,7 @@ CARGO_HOME=/run/agent-runtime/md/cargo CARGO_TARGET_DIR=/run/agent-runtime/md/ta
   cargo test --offline -j 2
 ```
 
-# # How to use
+## Cómo se usa
 
 ```rust
 use megadaemon_core::agent_loop::*;
@@ -75,7 +75,7 @@ let mut router = ServiceBusRouter::new(bus);
 let informe = loop_ag.tick(now, "instala el apk de prueba", &mut backend, &mut executor, &mut router);
 ```
 
-# # Earring
+## Pendiente
 
 1. **Cablear al daemon**: endpoint `/api/agent` + tool MCP `megadaemon_agent`.
    (Requiere `cockpit_server.rs` / `mcp_server.rs`: lanes de otros agentes.)

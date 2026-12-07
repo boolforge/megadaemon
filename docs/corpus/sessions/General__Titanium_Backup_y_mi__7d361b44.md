@@ -217,7 +217,7 @@ Still compiling deps. The `rustc` process 79799 has been alive 2:07 — probably
 
 Let me continue writing code. Next: service_bus.rs budget improvements.
 
-# ## service_bus.rs changes
+### service_bus.rs changes
 
 1. `Budget`:
    - Add day rollover in `remaining_day`/`allows` (fix: the day isn't rolled over on read).
@@ -1290,7 +1290,7 @@ Also: `model: "megadaemon"` must not call a concrete provider → assert that th
 
 6. `la_trazabilidad_es_opcional` — without include_trace there's no "megadaemon" key; with it, there is.
 
-# ## Property test
+### Property test
 "Test de PROPIEDAD: para N respuestas capturadas, el parseo nunca hace panic y siempre devuelve algo o un error útil."
 
 I'll write a deterministic pseudo-random property test over the fixtures + mutations (truncations, byte flips) using a simple LCG (no external crates).

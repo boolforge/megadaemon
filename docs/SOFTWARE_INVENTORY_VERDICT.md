@@ -1,11 +1,11 @@
-# S21 Ultra software inventory — verdict by app
+# Inventario de software del S21 Ultra — veredicto por app
 > Generado por `tools/verdict_inventory.py` desde el inventario **medido** de este
 > móvil (`inventory/inventory.json`, captura W2 del 2026-07-20) y el volcado real de
 > `dumpsys package`.  El catálogo de veredictos vive en el código
 > (`rust-core/src/app_intel.rs`, `VERDICT_CATALOG`): el documento y el escáner
 > leen la misma lista, así que no pueden discrepar.
 > Regenerable: `python3 tools/verdict_inventory.py`.
-# # 0. What is this document and where does each cell come from?
+## 0. Qué es este documento y de dónde sale cada celda
 El móvil tiene **1719 paquetes** (1262 de usuario, 457 de sistema) y **1322 piden permisos de
 riesgo**; 119 están deshabilitados por el usuario (`pm list packages -d`).
 | Marca | Significado |
@@ -18,7 +18,7 @@ oficial ⇒ no es el cliente oficial») |
 dice, no se inventa |
 Las **cifras** de la tabla son todas medidas.  La columna *Medido* no lleva juicios:
 sólo hechos.  El juicio va en *Veredicto* y su motivo es el texto de la app.
-# #1. Verdict Rules
+## 1. Reglas de veredicto
 - **DESINSTALAR** — hay evidencia **medida**: la app pide permisos peligrosos que no
   necesita para su función, es un APK repaquetado que sube el APK a un tercero, es un
   relicto de un dispositivo que no está, o duplica exactamente a otra app instalada.
@@ -27,7 +27,7 @@ sólo hechos.  El juicio va en *Veredicto* y su motivo es el texto de la app.
 - **KEEP** — no hay evidencia medida en contra.  **Las apps de sistema no se
   desinstalan**: viven en `/system`, `/product`, `/vendor` o `/apex` (o las actualiza el
   firmware) ⇒ como mucho se **deshabilitan**.
-# #2. Measured mobile status
+## 2. Estado medido del móvil
 | Métrica | Valor medido |
 |---|---|
 | Paquetes instalados | 1719 (1262 de usuario, 457 de sistema) |
@@ -43,7 +43,7 @@ sólo hechos.  El juicio va en *Veredicto* y su motivo es el texto de la app.
 Los números de espacio son del volcado real (`du` + `df`): el móvil está **al 98 %** y
 el mayor bloque es `/data/app` (84,4 GiB de APK), seguido de `Download` (42,3 GiB).
 Quitar las apps que no se usan es la palanca más rápida.
-# #3. Verdict by app (70 rows; 64 with measured data)
+## 3. Veredicto por app (70 filas; 64 con datos medidos)
 Reparto: **38 KEEP** · **13 REIMPLEMENTAR EN RUST** · **13 DESINSTALAR**.
 | App | Paquete | Tipo | Qué aporta | Medido | Veredicto | Módulo Rust destino |
 |---|---|---|---|---|---|---|
@@ -118,7 +118,7 @@ Reparto: **38 KEEP** · **13 REIMPLEMENTAR EN RUST** · **13 DESINSTALAR**.
 | Galeria (Samsung) | `com.sec.android.gallery3d` | sistema actualizada | galeria de Samsung: 39 permisos pedidos (9 de riesgo), app de sistema | 39 permisos (9 de riesgo); riesgo: ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION, INTERNET, POST_NOTIFICATIONS, READ_CONTACTS, READ_MEDIA_AUDIO, READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, SYSTEM_ALERT_WINDOW; targetSdk 34; firma b378e95c; v15.5.06.0; activa; sideload (sin instalador); instalada 1970-01-01 | **KEEP** | — |
 | EasyMover (Samsung) | `com.sec.android.easyMover.Agent` | sistema actualizada | migracion de datos entre moviles Samsung: 27 permisos (4 de riesgo) | 27 permisos (4 de riesgo); riesgo: BLUETOOTH_CONNECT, BLUETOOTH_SCAN, INTERNET, POST_NOTIFICATIONS; targetSdk 34; firma b378e95c; v2.0.02.30; activa; sideload (sin instalador); instalada 1970-01-01 | **KEEP** | — |
 
-# # 4. What goes away (cleaning) and what it costs
+## 4. Lo que se va (limpieza) y lo que cuesta
 | Paquete | Motivo medido | Ahorro esperado |
 |---|---|---|
 | `ru.drjmwdme.cgwbfzijr` | sube el APK que parchea a patch.chelpus.com con IPs crudas y sin TLS; pide root y es módulo Xposed | APK + datos en `/data/user/0/<pkg>` + entrada en el launcher |
@@ -141,7 +141,7 @@ el bloque total que ocupan (`/data/app` = 84,4 GiB) y el de los datos de las app
 (`/data/user` = 45,9 GiB), así que la limpieza se nota aunque el ahorro por app se
 midió en barridos anteriores del fleet (p. ej. `adb captain` = 29.174.974 B,
 `Magisk` = 12.770.643 B, `CarKey` = 7.708.419 B).
-# #5. What to reimplement in Rust (actionable)
+## 5. Lo que hay que reimplementar en Rust (accionable)
 | Módulo destino | Qué pone | Apps que cubre |
 |---|---|---|
 | `rust-core/src/dex_decompile.rs` | motor DEX: parcheo, re-firma, inyección de módulos y hook | LSPatch, KnoxPatch, EdXposed (manager), MonoPatch, SberbankPatcher |
@@ -153,7 +153,7 @@ midió en barridos anteriores del fleet (p. ej. `adb captain` = 29.174.974 B,
 Los módulos marcados **(nuevo)** en `RUST_TARGETS` (`rust-core/src/app_intel.rs`) son
 la pieza que **todavía no existe**: sin ellos, el veredicto «REIMPLEMENTAR» no se puede
 cerrar.
-# #6. Decisions that are the user's (not the scanner's)
+## 6. Decisiones que son del usuario (no del escáner)
 1. **MarinaPatcher / Marina** (`ru.drjmwdme.cgwbfzijr`, `gpyn.fi`): el APK reempaquetado
    sube el APK que parchea a `patch.chelpus.com` con IPs crudas y sin TLS.  El veredicto
    técnico es DESINSTALAR; si el usuario lo quiere, se queda y se documenta.
@@ -162,7 +162,7 @@ cerrar.
 3. **Maps de Google** frente a **OsmAnd+**: los dos están instalados; decidir uno.
 4. **Relictos de wearable** (Huami, Amazfit, Mi Fitness, Kids Watch 360, KDE Connect): si
    el usuario no tiene el reloj, fuera; si lo tiene, se reactivan.
-# # 7. What remains to be measured (it is not invented)
+## 7. Lo que falta por medir (no se inventa)
 El canal con el móvil está caído (`530`), así que **no** se ha podido ejecutar el
 barrido en vivo (`apk_inventory::scan_installed`).  Cuando vuelva:
 
@@ -176,7 +176,7 @@ barrido en vivo (`apk_inventory::scan_installed`).  Cuando vuelva:
 El comando es uno: `apk_inventory::scan_installed(0)` (ranking de riesgo) y
 `apk_inventory::verdict_installed(0)` (veredicto por app, con el módulo destino).
 Filas del catálogo **sin** datos medidos en este volcado: `ru.drjmwdme.cgwbfzijr.bak`, `ru.drjmwdme.cgwbfzijr.x`, `com.axyos.contacts`, `com.microsoft.YourPhone_P1_5`, `com.microsoft.LinkToWindowsService`, `com.samsung.android.ool`.
-# #8. Play
+## 8. Reproducir
 ```bash
 # regenerar el documento (usa el inventario del repo)
 python3 tools/verdict_inventory.py

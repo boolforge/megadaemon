@@ -1,18 +1,18 @@
-// ! The diagnosis of the phone: it reads, it never writes.
+//! The diagnosis of the phone: it reads, it never writes.
 //!
-// ! WHAT IS LOOKED AT
+//! WHAT IS LOOKED AT
 //! -----------------
-// !   * the state directory (does it exist, can it be written),
-// !   * the temporary directory of the rescue,
-// !   * the installation directory (can the new binary be written?),
-// !   * the binary in service (does it exist, what is its SHA-256),
+//!   * the state directory (does it exist, can it be written),
+//!   * the temporary directory of the rescue,
+//!   * the installation directory (can the new binary be written?),
+//!   * the binary in service (does it exist, what is its SHA-256),
 //!   * the previous binary (the `.prev`),
 //!   * the daemon (does `/health` answer 200 and what does it publish),
 //!   * the tunnel (the URL of the state directory and its `/health`),
-// !   * the free space of the installation directory.
+//!   * the free space of the installation directory.
 //!
-// ! NOT ONE BYTE IS WRITTEN HERE: the diagnosis is the step that tells what
-// ! the rescue is going to find.
+//! NOT ONE BYTE IS WRITTEN HERE: the diagnosis is the step that tells what
+//! the rescue is going to find.
 
 use std::path::Path;
 
@@ -21,49 +21,49 @@ use crate::config::Config;
 use crate::health;
 use crate::probe::Probe;
 
-// / One fact of the diagnosis.
+/// One fact of the diagnosis.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiagEntry {
-    // / What was looked at.
+    /// What was looked at.
     pub name: String,
-    // / Whether it is in good shape.
+    /// Whether it is in good shape.
     pub ok: bool,
-    // / Whether the rescue cannot go on without it.
+    /// Whether the rescue cannot go on without it.
     pub critical: bool,
-    // / The detail, for the human.
+    /// The detail, for the human.
     pub detail: String,
 }
 
-// / The whole diagnosis.
+/// The whole diagnosis.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Diagnostics {
-    // / The facts, in order.
+    /// The facts, in order.
     pub entries: Vec<DiagEntry>,
 }
 
 impl Diagnostics {
-    // / The facts.
+    /// The facts.
     pub fn entries(&self) -> &[DiagEntry] {
         &self.entries
     }
 
-    // / The facts that block the rescue.
+    /// The facts that block the rescue.
     pub fn critical_failures(&self) -> usize {
         self.entries.iter().filter(|e| e.critical && !e.ok).count()
     }
 
-    // / Whether the diagnosis found nothing that blocks the rescue.
+    /// Whether the diagnosis found nothing that blocks the rescue.
     pub fn ok(&self) -> bool {
         self.critical_failures() == 0
     }
 
-    // / The facts that are not perfect but do NOT block the rescue (the
-    // / daemon is down, the tunnel does not answer...).  They are warnings.
+    /// The facts that are not perfect but do NOT block the rescue (the
+    /// daemon is down, the tunnel does not answer...).  They are avisos.
     pub fn warnings(&self) -> usize {
         self.entries.iter().filter(|e| !e.critical && !e.ok).count()
     }
 
-    // / One line per fact (for the terminal and for the JSON).
+    /// One line per fact (for the terminal and for the JSON).
     pub fn summary(&self) -> String {
         self.entries
             .iter()
@@ -73,10 +73,10 @@ impl Diagnostics {
     }
 }
 
-// / Whether a path can be written, even when it does not exist yet.
+/// Whether a path can be written, even when it does not exist yet.
 ///
-// / The nearest existing ancestor is the one that decides: a directory that
-// / does not exist yet will be created inside a writable parent.
+/// The nearest existing ancestor is the one that decides: a directory that
+/// does not exist yet will be created inside a writable parent.
 pub fn can_be_written(path: &Path) -> bool {
     let mut candidate = path;
     while !candidate.exists() {
@@ -88,12 +88,12 @@ pub fn can_be_written(path: &Path) -> bool {
     crate::config::is_writable_dir(candidate)
 }
 
-// / The free space of a directory, in bytes.
+/// The free space of a directory, in bytes.
 ///
 /// The space is asked to `df` (the one of the system, toybox on the phone):
-// / a rescue that downloads 43 MB needs the room.  When the tool is not
-// / there, the space is reported as unknown (and the rescue goes on: it is a
-// /fact, not a rule).
+/// a rescue that downloads 43 MB needs the room.  When the tool is not
+/// there, the space is reported as unknown (and the rescue goes on: it is a
+/// fact, not a rule).
 pub fn free_bytes(path: &Path) -> Option<u64> {
     let output = std::process::Command::new("df")
         .arg("-Pk")
@@ -113,7 +113,7 @@ pub fn free_bytes(path: &Path) -> Option<u64> {
     Some(available_kib.saturating_mul(1024))
 }
 
-// / A size written in a readable way.
+/// A size written in a readable way.
 pub fn human_bytes(bytes: u64) -> String {
     const UNITS: [&str; 4] = ["B", "KiB", "MiB", "GiB"];
     let mut value = bytes as f64;
@@ -129,7 +129,7 @@ pub fn human_bytes(bytes: u64) -> String {
     }
 }
 
-// / Reads the whole diagnosis.
+/// Reads the whole diagnosis.
 pub fn diagnose(config: &Config, probe: &dyn Probe) -> Diagnostics {
     let mut diagnostics = Diagnostics::default();
 

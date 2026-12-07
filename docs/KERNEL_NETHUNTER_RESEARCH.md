@@ -1,4 +1,4 @@
-# Research: kernels for the Exynos 2100 (SM-G998B) and NetHunter in 2026
+# Investigación: kernels para el Exynos 2100 (SM-G998B) y NetHunter en 2026
 
 > **Fecha de la investigación: 2026-11-22.** Todas las fuentes de abajo se
 > descargaron y comprobaron ese día. Lo que no se pudo abrir va marcado
@@ -12,7 +12,7 @@
 
 ---
 
-# #1. One Line Verdict
+## 1. Veredicto en una línea
 
 > **NO existe un kernel de Kali NetHunter para el Exynos 2100.** No existe en
 > la lista oficial de kernels (275 kernels / 126 modelos) ni en el
@@ -23,9 +23,9 @@
 
 ---
 
-# # 2. NetHunter: what is there and what is not (official source)
+## 2. NetHunter: qué hay y qué no hay (fuente oficial)
 
-# ## 2.1 Official kernel list
+### 2.1 Lista oficial de kernels
 
 | fuente | URL | fecha de comprobación | resultado |
 |---|---|---|---|
@@ -39,7 +39,7 @@ El último commit del repo oficial de kernels es de **2026-10-17** y el
 proyecto `kali-nethunter-kernels` se movía el **2026-11-22** (actividad en
 GitLab). Es decir: **la lista oficial está viva y el 2100 sigue sin estar**.
 
-# ## 2.2 The closest Exynos that does have NetHunter
+### 2.2 El Exynos más cercano que sí tiene NetHunter
 
 `Samsung Galaxy Note20 Ultra (Exynos)`, kernel-id **`c2s-oui-ksu`**:
 Android 13, **Linux 4.19**, "One UI 5.1", funciones `CDROM, HID-4, Injection,
@@ -47,7 +47,7 @@ ATH9K_HTC` (fuente: `nethunter.kali.org/kernels`, fila de `c2s-oui-ksu`).
 ⇒ Es el **único** NetHunter de un Exynos Samsung reciente, y es de otra
 generación (Note20 Ultra, no S21).
 
-# ## 2.3 The three editions of NetHunter and which one applies here
+### 2.3 Las tres ediciones de NetHunter y cuál aplica aquí
 
 Fuente: <https://www.kali.org/docs/nethunter/> y
 <https://www.kali.org/docs/nethunter/nethunter-rootless/> (verificados 2026-11-22).
@@ -72,7 +72,7 @@ Tabla de capacidades de la doc oficial (verificada 2026-11-22):
 Lo único que se pierde son las capacidades que **dependen del kernel**
 (inyección WiFi sobre el chip interno, HID sobre USB y BT Arsenal/EvilTwin).
 
-# ## 2.4 Verified installation paths
+### 2.4 Rutas de instalación verificadas
 
 | recurso | URL | comprobado |
 |---|---|---|
@@ -105,7 +105,7 @@ SHA-256 publicados (2026-10-25):
 
 ---
 
-# # 3. Kernels that do exist for the Exynos 2100 (2026)
+## 3. Kernels que sí existen para el Exynos 2100 (2026)
 
 Ninguno de estos es de NetHunter; todos son de la comunidad.
 
@@ -120,7 +120,7 @@ Ninguno de estos es de NetHunter; todos son de la comunidad.
 | **Exy2100-LOS** (manifest de la familia S21) | <https://github.com/Exy2100-LOS> | **parado en 2023** (`android_device_samsung_p3s`, `android_kernel_samsung_p3s` sin pushes desde 2023-08/10) | 5.4 |
 | Árbol `exy2100` original | <https://github.com/exy2100> | último push 2026-07-21 | 5.4 |
 
-# ## 3.1 What "starlight" is (and what it is not)
+### 3.1 Lo que "starlight" es (y lo que no es)
 
 - `starlte` = **Galaxy S9**, `star2lte` = **Galaxy S9+** (los dos **S9**, no S21).
 - No existe ningún proyecto LineageOS vivo llamado "starlight" para el
@@ -137,7 +137,7 @@ Ninguno de estos es de NetHunter; todos son de la comunidad.
   Samsung Pay/Wallet and Secure Folder stop working for good. Make a backup
   first."* ⇒ **desbloquear el bootloader no es opción** en este móvil.
 
-# ## 3.2 Why a 5.10/6.x kernel for the 2100 is not realistic
+### 3.2 Por qué un kernel 5.10/6.x para el 2100 no es realista
 
 El `vendor_boot` de este ROM trae los **módulos de vendor compilados contra
 el 5.4** con `CONFIG_MODVERSIONS=y` (medido). Un kernel 5.10+/6.x **no
@@ -155,7 +155,7 @@ officially EOL, therefore the kernel version will permanently remain at
 
 ---
 
-# #4. Important Measured Finding: Factory Kernel ALREADY Has NetHunter USB Gadget
+## 4. Hallazgo medido importante: el kernel de fábrica YA tiene el USB gadget de NetHunter
 
 Del `/proc/config.gz` del móvil (**medido**, no de la doc):
 
@@ -205,7 +205,7 @@ compilado contra las cabeceras 5.4, **sin tocar el kernel del móvil**.
 
 ---
 
-# # 5. What can be done WITHOUT touching the kernel (summary)
+## 5. Qué se puede hacer SIN tocar el kernel (resumen)
 
 | objetivo | cómo | ¿kernel? |
 |---|---|---|
@@ -219,7 +219,7 @@ compilado contra las cabeceras 5.4, **sin tocar el kernel del móvil**.
 
 ---
 
-# # 6. Sources consulted (all verified on 2026-11-22 except what is marked)
+## 6. Fuentes consultadas (todas comprobadas el 2026-11-22 salvo lo marcado)
 
 **Kali / NetHunter (oficial)**
 1. <https://nethunter.kali.org/kernels> — 275 kernels / 126 modelos; sin 2100.

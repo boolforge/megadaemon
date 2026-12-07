@@ -1,4 +1,4 @@
-# Backlog of ideas (everything requested, with status) — 2026-11-20
+# Backlog de ideas (todo lo pedido, con estado) — 2026-11-20
 
 > "Apunta todas las ideas en el repo YA, todo organizado. Por si acaso."
 > Este documento es el índice maestro. Cada bloque apunta al documento de detalle.
@@ -18,7 +18,7 @@
 | A8 | Cliente de Drive **nativo Rust** (no rclone) | ✅ | ya existe en `backup_vault.rs`; **rclone = opcional** |
 | A9 | ⛔ **Token de Google** | 🟡 | `rclone authorize` **esperando el código** en mi sandbox (URL de Google lista); el móvil ya tiene rclone ARM64 y `tools/nh_backup_phone.sh` listo para las 5 fases |
 
-# #B.Kali NetHunter + kernel
+## B. Kali NetHunter + kernel
 
 | # | idea | estado | detalle |
 |---|---|---|---|
@@ -33,7 +33,7 @@
 | B9 | Tomar de **UN1CA**: parcheo de `init_boot`/`vbmeta`, tri-flash, cambio de CSC, EFS | 🟡 | `rom_migration.rs` ya cubre parte |
 | B10 | **CSC**: actual AMO; el cambio de CSC no toca el kernel | ✅ | `docs/CALL_RECORDING_PRECONF.md` |
 
-# #C.Magisk/hook/repos
+## C. Magisk / hook / repos
 
 | # | idea | estado | detalle |
 |---|---|---|---|
@@ -45,7 +45,7 @@
 | C6 | Audit de apps que **detectan root** (`com.mc.notify` 19 señales, knoxpatch 12, magiskdetector) | ✅ | `docs/P5_ROOT_DETECTION.md` |
 | C7 | `root_hide` era **simulación** → ahora mide de verdad | ✅ | `root_detectors` + `root_consumers` (en `fix/robustness-20261120`, falta rebuild en el maestro) |
 
-# # D. MegaDaemon as "mega store manager"
+## D. MegaDaemon como "mega store manager"
 
 | # | idea | estado | detalle |
 |---|---|---|---|
@@ -58,7 +58,7 @@
 | D7 | Trocear `signing.rs` (5.887 líneas) y `webui.rs` (4.767) | ⏳ | top-10 = 45 % del crate |
 | D8 | Unificar el parser DEX Rust con `tools/dex_deobf.py` | ⏳ | arregla de una vez el bug `encoded_value 0x17` |
 
-# #E.RE/Exynos 2100 (continuous)
+## E. RE / Exynos 2100 (continuo)
 
 | # | idea | estado | detalle |
 |---|---|---|---|
@@ -70,7 +70,7 @@
 | E6 | ADB/TCP: el `adbd` del ROM **descarta el CNXN** (64 combinaciones) ⇒ hace falta **pairing+TLS** (wireless debugging) | 🟡 | `docs/ADB_HANDSHAKE_DIAG.md` |
 | E7 | **DNS roto en el móvil** (el VPN ata el DNS por uid; root sí resuelve, las apps no) | 🟡 | `docs/DNS_DIAG_20261120.md` |
 
-# # F. things that depend on the user
+## F. things que dependen del usuario
 
 | # | qué hace falta | para qué |
 |---|---|---|
@@ -80,7 +80,7 @@
 | F4 | Decidir qué se limpia en el móvil **después** del backup | A5 |
 | F5 | Confirmar si se instala **LSPosed** y se quitan `cromite-webview`/`hosts`/`luckypatcher_*` | C2 |
 
-# # G. Antigravity — client backlog on mobile (2026-11-22)
+## G. Antigravity — backlog del cliente en el móvil (2026-11-22)
 
 > Recuperado del S21 Ultra por root. Detalle y evidencia: `docs/ANTIGRAVITY_BACKLOG.md`.
 
@@ -96,7 +96,7 @@
 | G8 | **Rotar el bearer de Google en claro** de `agy_standalone/probe.log` | ⛔ | requisito previo al catch-up de `task_553653` (`bootstrap_core.sh` escribe ahí) |
 | G9 | **Bajar la carga del móvil** antes de reactivar el bucle de 300 s | ⏳ | medido: `MemFree` 466 MB, swap 3.341/4.095 MB, load 22 ⇒ el ciclo es un trabajo pesado |
 
-# # H. The agent INSIDE MegaDaemon — API + interface (2026-11-23)
+## H. El agente DENTRO de MegaDaemon — API + interfaz (2026-11-23)
 
 > Puesto por el jefe el 2026-11-23 («no usas el sistema de MegaDaemon … te
 > integras dentro de mi software para poder usarte con la API … con un GUI o
@@ -117,7 +117,7 @@
 | H8 | **El agente, dentro del bus**: que el `general` sea un nodo al que se le pueda asignar trabajo por la API | 🟡 | `tools/registrar-agente-general.py` (idempotente, **dry-run por defecto**) da de alta `agent-general@…` en `state/board.sqlite` (`instances`) y sus tareas; `state/agents/agent-general.json` es el registro por fichero. La API v2 ya expone `/api/v2/nodes/assign`, `/api/v2/nodes/message` y `/api/v2/tasks/claim\|release\|report` (`rust-core/src/webui.rs:74-75`, `:4120-4128`) |
 | H9 | **Que el móvil sirva la GUI fusionada** (hoy `web/cockpit_antigravity.html` está en el repo, no en el daemon) | ⏳ | falta el cableado en `cockpit_server.rs` (3 líneas, el mismo patrón que `docs/API_V2.md` §2 documenta para `/v2`) |
 
-# # I. Resilience, self-connection and P2P (2026-11-26) — order from the boss
+## I. Resiliencia, autoconexión y P2P (2026-11-26) — encargo del jefe
 
 > «Haz que el sistema sea más resiliente a desconexiones prolongadas y que se
 > autoconecte (investiga proyectos tipo mosh y otros muchos, para elaborar un
@@ -141,7 +141,7 @@
 | I7 | **No fundir batería con la telemetría**: el push a Drive cada 15 min se dobla en modo ahorro | ✅ | `rust-core/src/telemetria.rs::publicar_periodico` |
 | I8 | ⚠️ **Relé canónico incoherente (medido)**: `channel.rs:72` usa `mdtmfnc.duckdns.org` pero el `state/channel.json` del repo dice `mdtmfnc-s21.duckdns.org` ⇒ dos canónicos distintos. Además el relé **no cachea** (a diferencia del `raw` de GitHub), así que es la única fuente "en vivo" fiable | ⛔ bloqueado | decidir cuál es el bueno **antes** de la Fase 1; `deploy/relay-pc.sh` y `deploy/instalador-megadaemon.sh` usan `mdtmfnc` (sin sufijo) |
 
-# # J. Data spending control (Jazztel) (2026-11-26) — order from the boss
+## J. Control de gasto de datos (Jazztel) (2026-11-26) — encargo del jefe
 
 > «Integra totalmente control de gasto de MB/GB de Jazztel dentro de MegaDaemon…
 > desofuscación extrema y descompilación total de la app de Jazztel, para
@@ -161,7 +161,7 @@
 | J6 | **Credenciales de Jazztel**: fuera del repo (el repo es PÚBLICO), sólo en ficheros 0600 | ⏡ | regla dura del encargo |
 | J7 | ⚠️ **PII en las facturas**: el **NIF del titular está en el nombre** de los 9 PDF de `Facturas jazztel` (Drive). El repo es PÚBLICO ⇒ ningún fichero del repo puede contener ese nombre ni el NIF | ⛔ regla dura | los PDF sólo se leen desde la carpeta **privada** de Drive y se **enmascaran** (`<NIF>_J….pdf`) en cualquier informe; lo mismo con el resto de datos de la factura (importe, IBAN) |
 
-# # K. Telemetry to Drive + auto-detection of "ready" (2026-11-26) — order from the boss
+## K. Telemetría a Drive + autodetección de "listo" (2026-11-26) — encargo del jefe
 
 > «Suba muchísima más telemetría automáticamente a Google Drive y que
 > autodetecte cuando esté listo y suba los datos de conexión a Google Drive, y
@@ -177,7 +177,7 @@
 | K6 | **One-liner de instalación y ejecución**: una línea, idempotente, con resolución del release en 3 capas, verificación **por valor**, instalación atómica con rollback, health-check real y auto-cura | ✅ | `deploy/megadaemon-oneliner.sh` + `deploy/mdo.sh` (lanzador de una línea). **Verificado en el sandbox**: descarga del asset real (12.881.744 B) y **sha256 por valor VERIFICADO** (el `.sha256` del CI trae la ruta `dist/…` ⇒ la comparación por valor es obligatoria, no opcional); el bundle contiene las rutas que el script busca (`bin/megadaemon-core`, `deploy/*.sh`); el binario extraído es **ELF aarch64**; `sh -n` y `dash -n` OK |
 | K7 | Publicación del canal en el **repo** desde el one-liner (`state/channel.json`) | ✅ | el one-liner descarga `channel-publish-arm64` y lo llama con `--repo-publish --token-file` (el token nunca va en la línea de comandos) |
 
-# # L. One-liner verification (2026-11-26) — what is measured
+## L. Verificación del one-liner (2026-11-26) — lo que está medido
 
 > Un subagente evaluador revisó los dos scripts y encontró **11 bugs
 > bloqueantes** (el watchdog sin entorno, el estado en el sitio equivocado,
@@ -198,7 +198,7 @@
 | L9 | Prueba real contra el release publicado | ✅ | descarga del bundle real (12.881.744 B) + **sha256 verificado por valor** (el `.sha256` del CI lleva la ruta `dist/…` ⇒ la comparación por valor es obligatoria) |
 | L10 | Prueba real en el móvil | ⛔ | `NO VERIFICADO`: el móvil está inalcanzable. Comandos exactos en `docs/TELEMETRIA_DRIVE.md` y en el propio script (`--diagnostico`) |
 
-# # N. Findings measured on DEX decoders in the repo (2026-11-26) — for the owner of each module
+## N. Hallazgos medidos en los decodificadores DEX del repo (2026-11-26) — para el dueño de cada módulo
 
 > Salieron al integrar `re_deep`: la tabla de anchos y el reparto de operandos
 > de los decodificadores **del repo** no coinciden con lo que se mide en un APK
@@ -213,7 +213,7 @@
 | N4 | `apk_deobfuscator::decode_insn` (formato `22c`) | `iget`/`iput` leen el índice de **campo** de `unit2`; está en **`unit1`** | medido por el subagente de RE | ⛔ pendiente |
 | N5 | `apk_deobfuscator::decode_insn` (formato `35c`) | intercambia el nº de argumentos y el registro `G`: lo correcto es `argc = unit0>>12` y `G = unit0>>8` | con el índice de método en `unit1` la firma del callee coincide en el **100 %** de las 88.600 invocaciones con argumentos; con `unit2`, en el 39,3 % | ⛔ pendiente |
 
-# # M. APK Deep RE (2026-11-26) — the missing part of Jazztel's RE
+## M. RE profunda de APK (2026-11-26) — la parte que faltaba de la RE de Jazztel
 
 > `dex_decompile` + `apk_deobfuscator` + `apk_inventory` cubren el
 > desensamblado, el manifiesto, la firma y el fingerprint de ofuscación. Faltaban

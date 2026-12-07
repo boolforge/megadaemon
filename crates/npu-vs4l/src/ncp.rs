@@ -37,23 +37,23 @@ pub enum MemoryType {
     OutPix0 = 3,
     // / The output plan 1.
     OutPix1 = 4,
-    // / The output plan 2.
+    /// The output plane 2.
     OutPix2 = 5,
-    // / The output plan 3.
+    /// The output plane 3.
     OutPix3 = 6,
-    // / The weights of the graph.
+    /// The weights of the graph.
     Weight = 7,
-    // / The mask of the weights.
+    /// The mask of the weights.
     Wmask = 8,
-    // / The lookup table.
+    /// The lookup table.
     Lut = 9,
-    // / The body of the graph.
+    /// The body of the graph.
     Ncp = 10,
-    // / The golden reference.
+    /// The golden reference.
     Golden = 11,
-    // / The micro code of the NPU.
+    /// The micro code of the NPU.
     Cucode = 12,
-    // / The end of the enumeration.
+    /// The end of the enumeration.
     Max = 13,
 }
 
@@ -82,7 +82,7 @@ impl TryFrom<u32> for MemoryType {
 }
 
 impl MemoryType {
-    // / The name of the type, as the header spells it.
+    /// The name of the type, as the header spells it.
     pub fn name(self) -> &'static str {
         match self {
             MemoryType::InFmap => "IN_FMAP",
@@ -111,148 +111,148 @@ impl MemoryType {
     }
 }
 
-// / The header of an NCP blob.
+/// The header of an NCP blob.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct NcpHeader {
-    // / The first magic number.
+    /// The first magic number.
     pub magic_number1: u32,
-    // / The version of the header.
+    /// The version of the header.
     pub hdr_version: u32,
-    // / The total size of the header, in bytes.
+    /// The total size of the header, in bytes.
     pub hdr_size: u32,
-    // / The version of the instruction set.
+    /// The version of the instruction set.
     pub intrinsic_version: u32,
-    // / The identifier of the network.
+    /// The identifier of the network.
     pub net_id: u32,
-    // / The unique identifier the driver assigns to the session.
+    /// The unique identifier the driver assigns to the session.
     pub unique_id: u32,
     // / The priority of the request.
     pub priority: u32,
-    // / The flags of the request.
+    /// The flags of the request.
     pub flags: u32,
-    // / The period of the request, in milliseconds.
+    /// The period of the request, in milliseconds.
     pub period: u32,
-    // / The workload of the request.
+    /// The workload of the request.
     pub workload: u32,
-    // / The total size transferred by the FLC, in bytes.
+    /// The total size transferred by the FLC, in bytes.
     pub total_flc_transfer_size: u32,
-    // / The total size transferred by the SDMA, in bytes.
+    /// The total size transferred by the SDMA, in bytes.
     pub total_sdma_transfer_size: u32,
-    // / The offset of the vector of addresses.
+    /// The offset of the vector of addresses.
     pub address_vector_offset: u32,
-    // / The number of entries of the vector of addresses.
+    /// The number of entries of the vector of addresses.
     pub address_vector_cnt: u32,
-    // / The offset of the vector of memories.
+    /// The offset of the vector of memories.
     pub memory_vector_offset: u32,
-    // / The number of entries of the vector of memories.
+    /// The number of entries of the vector of memories.
     pub memory_vector_cnt: u32,
-    // / The offset of the vector of groups.
+    /// The offset of the vector of groups.
     pub group_vector_offset: u32,
-    // / The number of entries of the vector of groups.
+    /// The number of entries of the vector of groups.
     pub group_vector_cnt: u32,
-    // / The offset of the vector of threads.
+    /// The offset of the vector of threads.
     pub thread_vector_offset: u32,
-    // / The number of entries of the vector of threads.
+    /// The number of entries of the vector of threads.
     pub thread_vector_cnt: u32,
-    // / The version of the body.
+    /// The version of the body.
     pub body_version: u32,
-    // / The offset of the body.
+    /// The offset of the body.
     pub body_offset: u32,
-    // / The size of the body, in bytes.
+    /// The size of the body, in bytes.
     pub body_size: u32,
-    // / The offset of the vector of inputs and outputs.
+    /// The offset of the vector of inputs and outputs.
     pub io_vector_offset: u32,
-    // / The number of entries of the vector of inputs and outputs.
+    /// The number of entries of the vector of inputs and outputs.
     pub io_vector_cnt: u32,
-    // / The offset of the vector of requests.
+    /// The offset of the vector of requests.
     pub rq_vector_offset: u32,
-    // / The size of the vector of requests.
+    /// The size of the vector of requests.
     pub rq_vector_size: u32,
-    // / The second magic number.
+    /// The second magic number.
     pub magic_number2: u32,
 }
 
-// / One entry of the vector of memories: a tensor of the graph.
+/// One entry of the vector of memories: a tensor of the graph.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct MemoryVector {
-    // / What the tensor is.
+    /// What the tensor is.
     pub memory_type: u32,
-    // / The pixel format (a four character code).
+    /// The pixel format (a four character code).
     pub pixel_format: u32,
-    // / The width, in pixels.
+    /// The width, in pixels.
     pub width: u32,
-    // / The height, in pixels.
+    /// The height, in pixels.
     pub height: u32,
-    // / The number of channels.
+    /// The number of channels.
     pub channels: u32,
-    // / The stride of a row, in bytes.
+    /// The stride of a row, in bytes.
     pub wstride: u32,
-    // / The stride of a channel, in bytes.
+    /// The stride of a channel, in bytes.
     pub cstride: u32,
-    // / The index of the entry of the vector of addresses.
+    /// The index of the entry of the vector of addresses.
     pub address_vector_index: u32,
 }
 
-// / One entry of the vector of addresses: where a tensor lives.
+/// One entry of the vector of addresses: where a tensor lives.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct AddressVector {
-    // / The index of the entry.
+    /// The index of the entry.
     pub index: u32,
-    // / The address on the master side (the offset in the blob).
+    /// The address on the master side (the offset in the blob).
     pub m_addr: u32,
-    // / The address on the slave side (the device address).
+    /// The address on the slave side (the device address).
     pub s_addr: u32,
     // / The size of the buffer, in bytes.
     pub size: u32,
 }
 
-// / A tensor of the graph, with its shape and its size.
+/// A tensor of the graph, with its shape and its size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NcpTensor {
-    // / What the tensor is.
+    /// What the tensor is.
     pub kind: MemoryType,
-    // / The width, in pixels.
+    /// The width, in pixels.
     pub width: u32,
-    // / The height, in pixels.
+    /// The height, in pixels.
     pub height: u32,
-    // / The number of channels.
+    /// The number of channels.
     pub channels: u32,
-    // / The stride of a row, in bytes.
+    /// The stride of a row, in bytes.
     pub wstride: u32,
-    // / The stride of a channel, in bytes.
+    /// The stride of a channel, in bytes.
     pub cstride: u32,
-    // / The pixel format (a four character code).
+    /// The pixel format (a four character code).
     pub pixel_format: u32,
-    // / The size of the buffer, in bytes, as the vector of addresses says.
+    /// The size of the buffer, in bytes, as the vector of addresses says.
     pub bytes: u32,
 }
 
-// / Why a blob is not a valid NCP.
+/// Why a blob is not a valid NCP.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NcpError {
-    // / The blob is shorter than the header.
+    /// The blob is shorter than the header.
     TooShort {
-        // / The bytes the parser needs.
+        /// The bytes the parser needs.
         needed: usize,
-        // / The bytes the blob has.
+        /// The bytes the blob has.
         got: usize,
     },
-    // / The first magic number is not the expected one.
+    /// The first magic number is not the expected one.
     BadMagic {
-        // / The magic number the parser expected.
+        /// The magic number the parser expected.
         expected: u32,
-        // / The magic number the blob has.
+        /// The magic number the blob has.
         found: u32,
     },
-    // / A vector of the header points outside the blob.
+    /// A vector of the header points outside the blob.
     OutOfBounds {
-        // / The name of the vector.
+        /// The name of the vector.
         what: &'static str,
-        // / The offset the header declares.
+        /// The offset the header declares.
         offset: u32,
-        // / The number of entries the header declares.
+        /// The number of entries the header declares.
         count: u32,
-        // / The size of the blob.
+        /// The size of the blob.
         size: usize,
     },
 }
@@ -260,11 +260,11 @@ pub enum NcpError {
 /// A parsed NCP blob.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NcpGraph {
-    // / The header of the blob.
+    /// The header of the blob.
     pub header: NcpHeader,
-    // / The vector of memories (the tensors).
+    /// The vector of memories (the tensors).
     pub memory_vectors: Vec<MemoryVector>,
-    // / The vector of addresses (the buffers).
+    /// The vector of addresses (the buffers).
     pub address_vectors: Vec<AddressVector>,
 }
 
@@ -367,7 +367,7 @@ impl NcpGraph {
         })
     }
 
-    // / The tensors of the graph (the feature maps).
+    /// The tensors of the graph (the feature maps).
     pub fn tensors(&self) -> Vec<NcpTensor> {
         self.memory_vectors
             .iter()
@@ -395,7 +395,7 @@ impl NcpGraph {
             .collect()
     }
 
-    // / The inputs of the graph.
+    /// The inputs of the graph.
     pub fn inputs(&self) -> Vec<NcpTensor> {
         self.tensors()
             .into_iter()
@@ -403,7 +403,7 @@ impl NcpGraph {
             .collect()
     }
 
-    // / The outputs of the graph.
+    /// The outputs of the graph.
     pub fn outputs(&self) -> Vec<NcpTensor> {
         self.tensors()
             .into_iter()
@@ -411,7 +411,7 @@ impl NcpGraph {
             .collect()
     }
 
-    // / The number of bytes the weights of the graph occupy.
+    /// The number of bytes the weights of the graph occupy.
     pub fn weight_bytes(&self) -> u64 {
         self.memory_vectors
             .iter()

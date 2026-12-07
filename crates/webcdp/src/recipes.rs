@@ -1,75 +1,75 @@
-// ! The recipes of the services: DATA, not code.
+//! The recipes of the services: DATA, not code.
 //!
-// ! WHY DATA
+//! WHY DATA
 //! ---------
-// ! MEASURED (2026-12-04): every service has its own web and its own way of
-// ! logging in, of listing the conversations and of sending a message.  If
-// ! the recipes were code, every new service would be a new branch of a
+//! MEASURED (2026-12-04): every service has its own web and its own way of
+//! logging in, of listing the conversations and of sending a message.  If
+//! the recipes were code, every new service would be a new branch of a
 //! `match` and the daemon would grow a hundred of them.  Here they are a
-// ! TABLE: the daemon runs the steps of the table, and the table is the only one
-// ! thing that changes when a service changes its DOM.
+//! TABLE: the daemon runs the steps of the table, and the table is the only
+//! thing that changes when a service changes its DOM.
 //!
-// ! WHAT IS VERIFIED AND WHAT IS NOT
+//! WHAT IS VERIFIED AND WHAT IS NOT
 //! --------------------------------
-// ! * The ENDPOINTS come from the research of the native interface
+//! * The ENDPOINTS come from the research of the native interface
 //!   (`/workspace/scratch/research/nativo`): they are documented and, for
-// !   ChatGPT, Claude, DeepSeek and Kimi, they are ALREADY USED by the
+//!   ChatGPT, Claude, DeepSeek and Kimi, they are ALREADY USED by the
 //!   daemon (`sync_web.rs`).  The ones that the research marked as
-// !   NOT VERIFIED are marked as NOT VERIFIED here too.
-// ! * The SELECTORS are NOT VERIFIED: nobody has run them against the real
-// !   pages.  They are the best guess from the DOM that each service is
-// !   known to use, and the first run against the real page is what will
+//!   NOT VERIFIED are marked as NOT VERIFIED here too.
+//! * The SELECTORS are NOT VERIFIED: nobody has run them against the real
+//!   pages.  They are the best guess from the DOM that each service is
+//!   known to use, and the first run against the real page is what will
 //!   confirm (or correct) them.  Every recipe says `verified: false`.
 //!
-// ! THE LOGIN
+//! THE LOGIN
 //! ---------
-// ! The owner has an account of every Google email in Gemini, MiniMax, Grok,
-// ! ChatGPT, Kimi, Claude and Manus.  The login with Google is the same
-// ! everywhere, so it is ONE table that the recipes share: EVERY service
-// ! of the owner (Claude, ChatGPT, Gemini, Grok, DeepSeek, Kimi, MiniMax and
-// ! Manus) offers Google.
+//! The owner has an account of every Google email in Gemini, MiniMax, Grok,
+//! ChatGPT, Kimi, Claude and Manus.  The login with Google is the same
+//! everywhere, so it is ONE table that the recipes share: EVERY service
+//! of the owner (Claude, ChatGPT, Gemini, Grok, DeepSeek, Kimi, MiniMax and
+//! Manus) offers Google.
 //!
-// ! THE PASSWORD
+//! THE PASSWORD
 //! -------------
-// ! The daemon NEVER types a password.  The step of the password is
+//! The daemon NEVER types a password.  The step of the password is
 //! `Action::Human`: the recipe stops there and says so.  Nothing is typed
-// ! and nothing is stolen: the human does that part on the screen of the
+//! and nothing is stolen: the human does that part on the screen of the
 //! phone.
 
-// / What a step of a recipe does.
+/// What a step of a recipe does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
-    // /Open a page.
+    /// Open a page.
     Navigate,
-    // / Click an element.
+    /// Click an element.
     Click,
     /// Write in an element.
     Type,
-    // /Wait until an element is there.
+    /// Wait until an element is there.
     WaitFor,
-    // / Read a value out of the page.
+    /// Read a value out of the page.
     Read,
-    // / Press a key (the key is in the value of the step).
+    /// Press a key (the key is in the value of the step).
     PressKey,
-    // / The HUMAN has to do this one (a password, a challenge, a consent).
+    /// The HUMAN has to do this one (a password, a challenge, a consent).
     Human,
 }
 
-// / One step of a recipe.
+/// One step of a recipe.
 #[derive(Clone, Copy, Debug)]
 pub struct Step {
-    // / What the step does.
+    /// What the step does.
     pub action: Action,
-    // / The CSS selector of the element (empty when the text is enough).
+    /// The CSS selector of the element (empty when the text is enough).
     pub selector: &'static str,
-    // / The value of the step: the URL, the text to write, the text of the
-    // / element or the key.
+    /// The value of the step: the URL, the text to write, the text of the
+    /// element or the key.
     pub value: &'static str,
-    // / What the step is for.
+    /// What the step is for.
     pub note: &'static str,
 }
 
-// / The macro that writes a step without repeating the names of the fields.
+/// The macro that writes a step without repeating the names of the fields.
 macro_rules! step {
     ($action:expr, $selector:expr, $value:expr, $note:expr) => {
         Step {
@@ -81,54 +81,54 @@ macro_rules! step {
     };
 }
 
-// / The endpoints that the research measured.
+/// The endpoints that the research measured.
 #[derive(Clone, Copy, Debug)]
 pub struct Endpoints {
-    // / The list of the conversations.
+    /// The list of the conversations.
     pub list: &'static str,
-    // / The reading of a conversation.
+    /// The reading of a conversation.
     pub read: &'static str,
-    // / The sending of a message.
+    /// The sending of a message.
     pub send: &'static str,
     /// `true` when the endpoints are the ones that the daemon already uses.
     pub verified: bool,
 }
 
-// / The recipe of a service.
+/// The recipe of a service.
 #[derive(Clone, Copy, Debug)]
 pub struct Recipe {
     /// The name of the service (`chatgpt`, `claude`, ...).
     pub service: &'static str,
-    // / The name that the human sees.
+    /// The name that the human sees.
     pub label: &'static str,
-    // / The web of the service.
+    /// The web of the service.
     pub web_url: &'static str,
-    // / The endpoints of the service (the reference of what the web does).
+    /// The endpoints of the service (the reference of what the web does).
     pub endpoints: Endpoints,
     /// The provider of the identity (`google`, ...).
     pub login_provider: &'static str,
-    // /Where the login starts.
+    /// Where the login starts.
     pub login_start: &'static str,
-    // / The steps of the login.
+    /// The steps of the login.
     pub login_steps: &'static [Step],
-    // / The steps to list the conversations.
+    /// The steps to list the conversations.
     pub list: &'static [Step],
-    // / The steps to read a conversation.
+    /// The steps to read a conversation.
     pub read: &'static [Step],
-    // / The steps to send a message.
+    /// The steps to send a message.
     pub send: &'static [Step],
-    // / The steps to open the settings.
+    /// The steps to open the settings.
     pub settings: &'static [Step],
     /// `true` when the steps have run against the real page.
     pub verified: bool,
-    // / Why they have not.
+    /// Why they have not.
     pub note: &'static str,
 }
 
-// / The steps of the login with Google.
+/// The steps of the login with Google.
 ///
-// / They are the same for every service that accepts the Google account of
-// / the owner: Gemini, MiniMax, Grok, ChatGPT, Kimi, Claude and Manus.
+/// They are the same for every service that accepts the Google account of
+/// the owner: Gemini, MiniMax, Grok, ChatGPT, Kimi, Claude and Manus.
 pub const GOOGLE_STEPS: &[Step] = &[
     step!(
         Action::Click,
@@ -186,11 +186,11 @@ pub const GOOGLE_STEPS: &[Step] = &[
     ),
 ];
 
-// / The steps of the login with the email (when there is no Google button).
+/// The steps of the login with the email (when there is no Google button).
 ///
-// / NONE of the eight services of the owner uses it today: all eight offer
-// / Google.  It stays on the table for the services that sign in with an
-// / email, and its steps are checked by the tests like the ones from Google.
+/// NONE of the eight services of the owner uses it today: all eight offer
+/// Google.  It stays in the table for the services that sign in with an
+/// email, and its steps are checked by the tests like the ones of Google.
 pub const EMAIL_STEPS: &[Step] = &[
     step!(
         Action::Click,
@@ -224,7 +224,7 @@ pub const EMAIL_STEPS: &[Step] = &[
     ),
 ];
 
-// / The recipes of every service.
+/// The recipes of every service.
 pub const RECIPES: &[Recipe] = &[
     Recipe {
         service: "chatgpt",
@@ -905,22 +905,22 @@ pub const RECIPES: &[Recipe] = &[
     },
 ];
 
-// / The recipe of a service by its name.
+/// The recipe of a service by its name.
 pub fn recipe(service: &str) -> Option<&'static Recipe> {
     RECIPES.iter().find(|r| r.service == service)
 }
 
-// / The names of every service that has a recipe.
+/// The names of every service that has a recipe.
 pub fn services() -> Vec<&'static str> {
     RECIPES.iter().map(|r| r.service).collect()
 }
 
-// / The host of a URL (empty when it has none).
+/// The host of a URL (empty when it has none).
 ///
 /// The `www.` is NOT part of it: the page of Kimi is at `www.kimi.com`
 /// and the page of MiniMax at `www.minimax.io`, but the same service can
 /// answer at `kimi.com` and at `minimax.io`: the two have to be the
-// / same page of the same service.
+/// same page of the same service.
 pub fn host_of(url: &str) -> String {
     let host = url
         .split('/')
@@ -934,11 +934,11 @@ pub fn host_of(url: &str) -> String {
     }
 }
 
-// / The service of a URL, when it is the web of one of the services.
+/// The service of a URL, when it is the web of one of the services.
 ///
-// / It is how the source of the hub knows that a page that the browser has
-// / open belongs to a service: the host of the page is compared with the
-// /host of the recipe.
+/// It is how the source of the hub knows that a page that the browser has
+/// open belongs to a service: the host of the page is compared with the
+/// host of the recipe.
 pub fn service_of_url(url: &str) -> Option<&'static str> {
     let host = host_of(url);
     if host.is_empty() {
@@ -950,7 +950,7 @@ pub fn service_of_url(url: &str) -> Option<&'static str> {
         .map(|recipe| recipe.service)
 }
 
-// / The recipe of a service as JSON (the table, for the UI and for the agent).
+/// The recipe of a service as JSON (the table, for the UI and for the agent).
 pub fn recipe_json(service: &str) -> Option<serde_json::Value> {
     let recipe = recipe(service)?;
     let steps = |list: &'static [Step]| -> serde_json::Value {

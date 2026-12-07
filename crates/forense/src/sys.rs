@@ -345,7 +345,7 @@ pub fn ahora() -> i64 {
     unsafe { libc::time(core::ptr::null_mut()) as i64 }
 }
 
-// /The PID of this process.
+// / The PID of this process.
 pub fn getpid() -> i32 {
     // SAFETY: `getpid` no tiene argumentos ni efectos secundarios.
     unsafe { libc::getpid() }

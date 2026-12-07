@@ -1,10 +1,10 @@
-# Multi-method reconstruction of the Antigravity binary
+# Reconstrucción multi-método del binario de Antigravity
 
 > Regla: **ningún motor solo da la reconstrucción completa**. Se ejecutan varios,
 > se comparan y se fusiona lo mejor de cada uno. Todo lo de aquí está medido
 > en esta sesión; lo que no se ha ejecutado dice `PENDIENTE`.
 
-# #1. Why various methods
+## 1. Por qué varios métodos
 
 | método | dónde vive | qué aporta de verdad | límite medido |
 |---|---|---|---|
@@ -17,9 +17,9 @@
 **La fusión** (pseudocódigo de Ghidra + origen Go del pclntab + strings de
 Rizin) es lo que ningún motor da solo: es `rust-core/src/re_fusion.rs`.
 
-# # 2. What was measured in this session
+## 2. Lo medido en esta sesión
 
-# ## 2.1 Environment (JDK was missing ⇒ installed)
+### 2.1 Entorno (faltaba JDK ⇒ instalado)
 
 * `openjdk-17` **no sirve**: Ghidra 11.2+ declara `application.java.min=21`.
 * **Temurin JDK 21.0.13.1+2** descargado y en `/opt/jdk-21.0.13.1+2`.
@@ -54,12 +54,12 @@ compiler: go1.28-20260921-RC02 cl/985595000 +644cd61a4a X:fieldtrack,
 ⇒ **Go 1.28-RC** ⇒ por eso el `pclntab` es del formato moderno (functab de
 1.18/1.20) y hace falta el parser conservador de `go-retool`.
 
-# ## 2.4 DiE + Binwalk
+### 2.4 DiE + Binwalk
 
 Formato, OS, mitigaciones, entropía global, secciones y firmas embebidas
 (artefactos que se pueden carvear).
 
-# #3. What this has revealed from the model catalog
+## 3. Lo que esto ha revelado del catálogo de modelos
 
 De los 81 ficheros de `jetski/gateway` decompilados y con los strings
 resueltos (`tools/resolver-strings-ghidra.py`) salen **16 cadenas reales**:
@@ -97,7 +97,7 @@ Con el origen en el código Go original:
 (`AdminFileSetsModels` ⇒ "el fichero de admin pone los modelos").
 Es el punto exacto donde MegaDaemon puede tomar el control del catálogo.
 
-# #4. How to run (real pipeline)
+## 4. Cómo se ejecuta (pipeline real)
 
 ```bash
 export JAVA_HOME=/opt/jdk-21.0.13.1+2
@@ -133,7 +133,7 @@ md-re fusion /workspace/agy-re/liblanguage_server.so --json
   Antigravity) se puede hacer en segundo plano mientras duerme.
 * **Comparación**: `re_fusion` ejecuta los cinco métodos, mide y fusiona.
 
-# #6. What has NOT been done
+## 6. Lo que NO se ha hecho
 
 * `PENDIENTE`: el binario `md-ghidra` no se ha podido **enlazado** en este
   sandbox (el link de la lib de Rust muere por SIGKILL/OOM con 3 GB: el
@@ -144,7 +144,7 @@ md-re fusion /workspace/agy-re/liblanguage_server.so --json
 * `PENDIENTE`: decompilar en el móvil (el toolchain de Antigravity incluye
   un JDK completo).
 
-# #7. Automated within MegaDaemon (the request: "learn it and automate it")
+## 7. Automatizado dentro de MegaDaemon (lo pedido: "aprenderlo y automatizarlo")
 
 Ya no hace falta orquestar nada a mano:
 
@@ -167,7 +167,7 @@ tools/reconstruir.sh /workspace/agy-re/liblanguage_server.so \
   --out /workspace/agy-re/tools-out/fusion
 ```
 
-# ## What can be automated from here
+### Lo que se puede automatizar a partir de aquí
 
 1. **Vigilar binarios nuevos**: cuando Antigravity se actualice, el hash del
    `liblanguage_server.so` cambia ⇒ el daemon puede re-exportar símbolos,

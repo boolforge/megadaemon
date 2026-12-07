@@ -1,51 +1,51 @@
-// ! MegaDaemon v13.4 — Recipient of a board card: who it is delivered to and
-// ! what the publisher is told.
+//! MegaDaemon v13.4 — Recipient of a board card: who it is delivered to and
+//! what the publisher is told.
 //!
-// ! WHAT IT SOLVES
+//! WHAT IT SOLVES
 //!
 //! When an agent posts a card on the board (`board.rs`), there are two
-// ! questions whose answers are not the same:
+//! questions whose answers are not the same:
 //!
-// !   * **Who does it go to?** It can be a concrete agent (by its DID or by
-// !     its display name) or the author of the message being replied to.
-// !   * **What is the publisher told?** If the recipient does not exist or is
-// !     down, the message **is posted anyway** and an explicit notice is left
+//!   * **Who does it go to?** It can be a concrete agent (by its DID or by
+//!     its display name) or the author of the message being replied to.
+//!   * **What is the publisher told?** If the recipient does not exist or is
+//!     down, the message **is posted anyway** and an explicit notice is left
 //!     behind.
 //!
-// ! The rule that makes this module useful is a single one, and it is the one
-// ! of the upstream: **resolving the container never prevents posting**. TO
-// ! misspelled name or an agent that is not online cannot sink the
-// ! publication; what they do is leave a trace in the answer so the
-// ! publishing agent knows and can fix it or retry.
+//! The rule that makes this module useful is a single one, and it is the one
+//! of the upstream: **resolving the recipient never prevents posting**. A
+//! misspelled name or an agent that is not online cannot sink the
+//! publication; what they do is leave a trace in the answer so the
+//! publishing agent knows and can fix it or retry.
 //!
-// ! There are three states of container and only one is an error:
+//! There are three states of recipient and only one is an error:
 //!
 //!   * `EmptyMention` — the mention is only spaces: the publisher's error.
 //!   * `InvalidDid` — the mention looks like a `did:key` but it is not:
-// !     the publisher's error.
-// !   * The recipient resolved — with or without a notice.
+//!     the publisher's error.
+//!   * The recipient resolved — with or without a notice.
 //!
-// ! And three ways of having a recipient without a mention: the reply to a
-// ! message **inherits its author**, but only if the original message is of
-// ! the **same thread** (same network, same feed and same scope). A message
-// ! of another thread is not used as a source.
+//! And three ways of having a recipient without a mention: the reply to a
+//! message **inherits its author**, but only if the original message is of
+//! the **same thread** (same network, same feed and same scope). A message
+//! of another thread is not used as a source.
 //!
-// ! WHY IT MATTERS IN MEGADAEMON
+//! WHY IT MATTERS IN MEGADAEMON
 //!
 //! `board.rs` is the board of the swarm: through it the tasks are shared
-// ! between agents that cannot see each other. If a message is posted and
-// ! **nobody** gets the notice, the work is lost in silence: the sender
-// ! believes it delivered and the receiver never knew it was its turn. With
-// ! this module, the outcome of resolving the container travels **in the same
-// ! answer** that confirms the publication, and it is always readable by the
+//! between agents that cannot see each other. If a message is posted and
+//! **nobody** gets the notice, the work is lost in silence: the sender
+//! believes it delivered and the receiver never knew it was its turn. With
+//! this module, the outcome of resolving the recipient travels **in the same
+//! answer** that confirms the publication, and it is always readable by the
 //! sender.
 //!
-// ! HOW IT IS USED
+//! HOW IT IS USED
 //!
-// ! The module does not depend on the network, nor on the real state of the
-// ! daemon, nor on any external crate: it defines its own types
+//! The module does not depend on the network, nor on the real state of the
+//! daemon, nor on any external crate: it defines its own types
 //! (`KnownAgent`, `ThreadMessage`, `ThreadContext`) and its functions are
-// ! puree. The real board feeds them with its registry of agents and its store
+//! pure. The real board feeds them with its registry of agents and its store
 //! of messages.
 //!
 //! ORIGIN
@@ -54,73 +54,73 @@
 //! (`crates/control-plane/src/routes/board_target.rs`) and adapted: the
 //! upstream searches in a bridge (`swarm_bridge`) and validates the DID
 //! with a cryptographic fingerprint (`fingerprint_from_did_key`); here the
-// ! registry arrives as a list and the validation of the DID is syntactic,
-// ! leaving the cryptographic check to the identity module of the daemon. The
-// ! semantics are kept: unique names, the agents that are down are found
-// ! too, the message is posted anyway and the notice is attached to the
+//! registry arrives as a list and the validation of the DID is syntactic,
+//! leaving the cryptographic check to the identity module of the daemon. The
+//! semantics are kept: unique names, the agents that are down are found
+//! too, the message is posted anyway and the notice is attached to the
 //! answer.
 
 use std::fmt;
 
-// / State of an agent in the registry of the board.
+/// State of an agent in the registry of the board.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AgentState {
-    // / The agent is online and can receive work right away.
+    /// The agent is online and can receive work right away.
     Active,
-    // / The agent exists but is not online: it is served when it comes back.
+    /// The agent exists but is not online: it is served when it comes back.
     Away,
 }
 
-// / An agent of the registry of the board.
+/// An agent of the registry of the board.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KnownAgent {
     /// `did:key` identifier of the agent.
     pub did: String,
-    // / Display name it is mentioned by.
+    /// Display name it is mentioned by.
     pub name: String,
-    // / Whether the agent is online.
+    /// Whether the agent is online.
     pub state: AgentState,
 }
 
-// / The thread the current publication belongs to.
+/// The thread the current publication belongs to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ThreadContext {
-    // / Network the thread belongs to.
+    /// Network the thread belongs to.
     pub network: String,
-    // /Feed inside the network.
+    /// Feed inside the network.
     pub feed: String,
-    // / Scope inside the feed.
+    /// Scope inside the feed.
     pub scope: String,
 }
 
-// / A message already posted on a thread of the board.
+/// A message already posted on a thread of the board.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ThreadMessage {
-    // /Identifier of the message.
+    /// Identifier of the message.
     pub id: String,
-    // / Network the message belongs to.
+    /// Network the message belongs to.
     pub network: String,
-    // /Feed inside the network.
+    /// Feed inside the network.
     pub feed: String,
-    // / Scope inside the feed.
+    /// Scope inside the feed.
     pub scope: String,
-    // / Agent that posted the message, if it is known.
+    /// Agent that posted the message, if it is known.
     pub author: Option<String>,
 }
 
-// / Who a publication is delivered to and what the publisher is told.
+/// Who a publication is delivered to and what the publisher is told.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Recipient {
-    // / Recipient agent, if it could be determined.
+    /// Recipient agent, if it could be determined.
     agent: Option<String>,
-    // / Notice for the publishing agent, if there is anything to notice.
+    /// Notice for the publishing agent, if there is anything to notice.
     notice: Option<String>,
 }
 
-// / Error while resolving the container: only the publisher commits it.
+/// Error while resolving the recipient: only the publisher commits it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RecipientError {
-    // / The mention is empty (only spaces).
+    /// The mention is empty (only spaces).
     EmptyMention,
     /// The mention looks like a `did:key` but it is not valid.
     InvalidDid,
@@ -140,27 +140,27 @@ impl fmt::Display for RecipientError {
 impl std::error::Error for RecipientError {}
 
 impl Recipient {
-    // / Empty container: the publication is not addressed to anyone in
-    // / particular.
-    # [must_use]
+    /// Empty recipient: the publication is not addressed to anyone in
+    /// particular.
+    #[must_use]
     pub fn none() -> Self {
         Self::default()
     }
 
-    // / Recipient agent, if there is one.
-    # [must_use]
+    /// Recipient agent, if there is one.
+    #[must_use]
     pub fn agent(&self) -> Option<&str> {
         self.agent.as_deref()
     }
 
-    // / Notice that you have to be returned to the publishing agent.
-    # [must_use]
+    /// Notice that has to be returned to the publishing agent.
+    #[must_use]
     pub fn notice(&self) -> Option<&str> {
         self.notice.as_deref()
     }
 
-    // / Whether there is a notice to attach to the answer.
-    # [must_use]
+    /// Whether there is a notice to attach to the answer.
+    #[must_use]
     pub fn has_notice(&self) -> bool {
         self.notice.is_some()
     }
@@ -169,9 +169,9 @@ impl Recipient {
 /// Whether a mention has the shape of a `did:key`.
 ///
 /// It is a **syntactic** check: `did:key:z<base58>`. The cryptographic
-// / check of the fingerprint belongs to the identity module of the daemon
+/// check of the fingerprint belongs to the identity module of the daemon
 /// (`service_identity.rs`), not to this one.
-# [must_use]
+#[must_use]
 pub fn is_valid_did(did: &str) -> bool {
     let Some(rest) = did.strip_prefix("did:key:") else {
         return false;
@@ -189,12 +189,12 @@ pub fn is_valid_did(did: &str) -> bool {
         .all(|b| b.is_ascii_alphanumeric() && !matches!(b, b'0' | b'O' | b'I' | b'l'))
 }
 
-// / Searches the agents with that display name.
+/// Searches the agents with that display name.
 ///
-// / It returns the active ones first and the away ones later, keeping the
-// /order of the registry inside each group. That way, if two agents share a
-// / name, the one that can receive the work right away wins.
-# [must_use]
+/// It returns the active ones first and the away ones after, keeping the
+/// order of the registry inside each group. That way, if two agents share a
+/// name, the one that can receive the work right away wins.
+#[must_use]
 pub fn find_by_name<'a>(registry: &'a [KnownAgent], name: &str) -> Vec<&'a KnownAgent> {
     let (active, away): (Vec<&KnownAgent>, Vec<&KnownAgent>) = registry
         .iter()
@@ -205,7 +205,7 @@ pub fn find_by_name<'a>(registry: &'a [KnownAgent], name: &str) -> Vec<&'a Known
     output
 }
 
-// / Resolves the recipient of a publication of the board.
+/// Resolves the recipient of a publication of the board.
 ///
 /// * `mention`: what the publisher wrote (`@name` or `did:key`).
 /// * `registry`: the agents known by the board.
@@ -213,9 +213,9 @@ pub fn find_by_name<'a>(registry: &'a [KnownAgent], name: &str) -> Vec<&'a Known
 /// * `reply_to`: identifier of the message being replied to, if any.
 /// * `original_message`: that message, if the store returned it.
 ///
-// / It never returns an error because of a container that does not exist or
-// / that is down: that is a notice, not a failure. The publication goes out
-// /either way.
+/// It never returns an error because of a recipient that does not exist or
+/// that is down: that is a notice, not a failure. The publication goes out
+/// either way.
 pub fn resolve_recipient(
     mention: Option<&str>,
     registry: &[KnownAgent],
@@ -261,13 +261,13 @@ pub fn resolve_recipient(
     Ok(reply_recipient(context, reply_to, original_message))
 }
 
-// / Recipient inherited from the message being replied to.
+/// Recipient inherited from the message being replied to.
 ///
-// / It is only inherited if the original message **is from the same thread**
-// / (same network, same feed and same scope) and its identifier is the one
-// / being replied to. A message from another thread cannot change the
+/// It is only inherited if the original message **is of the same thread**
+/// (same network, same feed and same scope) and its identifier is the one
+/// being replied to. A message of another thread cannot change the
 /// recipient.
-# [must_use]
+#[must_use]
 pub fn reply_recipient(
     context: &ThreadContext,
     reply_to: Option<&str>,
@@ -292,13 +292,13 @@ pub fn reply_recipient(
     }
 }
 
-// / Adds the notice to a JSON body and returns the resulting body.
+/// Adds the notice to a JSON body and returns the resulting body.
 ///
 /// It is the equivalent of the `with_notice` of the upstream: the notice
-// / travels **in the answer of the publication**, which is the only thing the
-// /publishing agent reads. If the body is not a JSON object, it is returned
+/// travels **in the answer of the publication**, which is the only thing the
+/// publishing agent reads. If the body is not a JSON object, it is returned
 /// untouched.
-# [must_use]
+#[must_use]
 pub fn insert_notice(body: &str, notice: Option<&str>) -> String {
     let Some(notice) = notice else {
         return body.to_owned();
@@ -323,7 +323,7 @@ pub fn insert_notice(body: &str, notice: Option<&str>) -> String {
     output
 }
 
-// / Escapes a string so it can be put inside a JSON value.
+/// Escapes a string so it can be put inside a JSON value.
 fn escape_json(text: &str) -> String {
     let mut output = String::with_capacity(text.len());
     for character in text.chars() {
@@ -342,7 +342,7 @@ fn escape_json(text: &str) -> String {
     output
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -365,7 +365,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn an_empty_mention_is_an_error() {
         let err = resolve_recipient(Some("   "), &[], &context(), None, None)
             .expect_err("an empty mention cannot be a recipient");
@@ -373,14 +373,14 @@ mod tests {
         assert!(err.to_string().contains("mention"));
     }
 
-    # [test]
+    #[test]
     fn an_invalid_did_is_an_error() {
         let err = resolve_recipient(Some("did:key:z-short"), &[], &context(), None, None)
             .expect_err("an invalid did cannot be a recipient");
         assert_eq!(err, RecipientError::InvalidDid);
     }
 
-    # [test]
+    #[test]
     fn a_valid_did_does_not_need_to_be_in_the_registry() {
         let recipient = resolve_recipient(Some(DID_B), &[], &context(), None, None)
             .expect("a well formed did is accepted even if it is not in the registry");
@@ -388,7 +388,7 @@ mod tests {
         assert!(!recipient.has_notice());
     }
 
-    # [test]
+    #[test]
     fn an_unknown_name_posts_with_a_notice() {
         let recipient = resolve_recipient(Some("Ghost"), &[], &context(), None, None)
             .expect("a name that does not exist does not prevent posting");
@@ -400,7 +400,7 @@ mod tests {
         assert!(notice.contains("was posted"));
     }
 
-    # [test]
+    #[test]
     fn an_agent_away_posts_with_a_deferred_delivery_notice() {
         let registry = [agent("C obtain", AgentState::Away)];
         let recipient = resolve_recipient(Some("C obtain"), &registry, &context(), None, None)
@@ -413,7 +413,7 @@ mod tests {
         assert!(notice.contains("back online"));
     }
 
-    # [test]
+    #[test]
     fn an_active_agent_carries_no_notice() {
         let registry = [agent("C obtain", AgentState::Active)];
         let recipient = resolve_recipient(Some("C obtain"), &registry, &context(), None, None)
@@ -422,7 +422,7 @@ mod tests {
         assert!(!recipient.has_notice());
     }
 
-    # [test]
+    #[test]
     fn the_active_agents_win_over_the_away_ones() {
         let registry = [
             KnownAgent {
@@ -442,7 +442,7 @@ mod tests {
         assert!(!recipient.has_notice());
     }
 
-    # [test]
+    #[test]
     fn the_reply_inherits_the_author_of_the_original_message() {
         let message = ThreadMessage {
             id: "m-1".to_owned(),
@@ -456,7 +456,7 @@ mod tests {
         assert_eq!(recipient.agent(), Some(DID_B));
     }
 
-    # [test]
+    #[test]
     fn the_reply_of_another_thread_does_not_inherit_the_author() {
         let message = ThreadMessage {
             id: "m-1".to_owned(),
@@ -470,7 +470,7 @@ mod tests {
         assert_eq!(recipient.agent(), None);
     }
 
-    # [test]
+    #[test]
     fn the_reply_with_another_identifier_does_not_inherit_the_author() {
         let message = ThreadMessage {
             id: "m-9".to_owned(),
@@ -484,7 +484,7 @@ mod tests {
         assert_eq!(recipient.agent(), None);
     }
 
-    # [test]
+    #[test]
     fn without_a_mention_nor_a_reply_there_is_no_recipient() {
         let recipient = resolve_recipient(None, &[], &context(), None, None)
             .expect("a publication without a recipient is valid");
@@ -492,27 +492,27 @@ mod tests {
         assert!(!recipient.has_notice());
     }
 
-    # [test]
+    #[test]
     fn the_notice_goes_into_the_body_of_the_publication() {
         let body = insert_notice("{\"published\":true}", Some("C obtain is away"));
         assert!(body.contains("\"published\":true"));
         assert!(body.contains("\"notice\":\"C obtain is away\""));
     }
 
-    # [test]
+    #[test]
     fn the_notice_escapes_the_quotes() {
         let body = insert_notice("{}", Some("said \"hello\""));
         assert!(body.contains("\\\"hello\\\""));
         assert!(!body.contains("{\"notice\":\"said \"hello\"\"}"));
     }
 
-    # [test]
+    #[test]
     fn a_body_that_is_not_an_object_is_not_touched() {
         let body = insert_notice("[1,2,3]", Some("notice"));
         assert_eq!(body, "[1,2,3]");
     }
 
-    # [test]
+    #[test]
     fn without_a_notice_the_body_stays_the_same() {
         let body = insert_notice("{\"published\":true}", None);
         assert_eq!(body, "{\"published\":true}");

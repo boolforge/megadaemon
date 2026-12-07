@@ -2,7 +2,7 @@
 
 **Single-file download for humans, researchers, and automated agents.**
 
-# #What this package contains
+## What this package contains
 
 ```
 LTO-Decomp-Distribution-v3.4/
@@ -39,7 +39,7 @@ LTO-Decomp-Distribution-v3.4/
 3. Paste `llm-kit/SYSTEM-PROMPT-SNIPPET.md` into the system prompt
 4. Fall back to the full specification only if remaining context budget allows
 
-# #Status
+## Status
 
 - Document-local defects: **closed**
 - Extended linter: **0 issues**

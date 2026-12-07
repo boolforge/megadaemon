@@ -9,7 +9,7 @@
 ///
 /// Reglas (RFC 8259): `"` → `\"`, `\` → `\\`, control (< 0x20) → `\u00XX`.
 // / Invalid UTF-8 bytes are lost (hooks text is ASCII or
-// /valid UTF-8; if it is not, it is degraded to plain text instead of breaking the
+// / valid UTF-8; if it is not, it is degraded to plain text instead of breaking the
 /// línea).
 pub fn escapa(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 8);

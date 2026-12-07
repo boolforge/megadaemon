@@ -1,6 +1,6 @@
-// ! Conservative Go pclntab reader. It parses the modern Go 1.18+ functab
-// ! representation (two u32 fields per record) and intentionally does not
-// ! intend to recover moduledata or absolute VAs without an explicit mapping.
+//! Conservative Go pclntab reader. It parses the modern Go 1.18+ functab
+//! representation (two u32 fields per record) and intentionally does not
+//! pretend to recover moduledata or absolute VAs without an explicit mapping.
 #![forbid(unsafe_code)]
 
 pub mod address;

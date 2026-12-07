@@ -1,11 +1,11 @@
-# CONTRACT 3 — HOOKS (Cursor 3.32.4)
+# CONTRATO 3 — HOOKS (Cursor 3.32.4)
 
 Fuente: bundle del workbench, **minificado**. Citas literales verificadas.
 Todas las rutas son relativas a `usr/share/cursor/resources/app/`.
 
 ---
 
-# #3.1 Where the hooks file lives
+## 3.1 Dónde vive el fichero de hooks
 
 | Ámbito | Ruta | Evidencia |
 |---|---|---|
@@ -17,7 +17,7 @@ Todas las rutas son relativas a `usr/share/cursor/resources/app/`.
 
 ---
 
-# #3.2 File format (native Cursor contract)
+## 3.2 Formato del fichero (contrato nativo Cursor)
 
 Generado por el propio producto — `workbench.desktop.main.js:18714`:
 
@@ -30,7 +30,7 @@ Cita literal (`workbench.desktop.main.js:18714`):
 const b=JSON.stringify({version:1,hooks:{beforeSubmitPrompt:[{command:"./hooks/beforePromptSubmit.sh"}]}},null,2)
 ```
 
-# ## Form of a hook entry
+### Forma de una entrada de hook
 
 `workbench.desktop.main.js:634`, función `qmu`:
 
@@ -91,7 +91,7 @@ function tgu(e,t){if(!e.matcher||e.matcher===""||e.matcher==="*"||t===void 0)ret
 
 ---
 
-# #3.4 Hook responses (JSON over stdout)
+## 3.4 Respuestas de los hooks (JSON por stdout)
 
 Cada hook escribe un JSON por stdout. Esquemas (`workbench.desktop.main.js:634`):
 
@@ -118,7 +118,7 @@ function wgu(e,t){if(e==="deny"||t==="deny")return"deny";if(e==="ask"||t==="ask"
 
 ---
 
-# #3.5 Support for Claude Code (claude-code-types.ts)
+## 3.5 Compatibilidad con Claude Code (claude-code-types.ts)
 
 `workbench.desktop.main.js:634`:
 
@@ -150,7 +150,7 @@ function Gmu(e,t=cYe){
 
 ---
 
-# #3.7 Rating for MegaDaemon
+## 3.7 Valoración para MegaDaemon
 
 | Aspecto | Valoración | Motivo |
 |---|---|---|
