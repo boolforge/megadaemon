@@ -227,31 +227,6 @@ crate::seccion_knobs! {
         supervisor_secreto_cada_vueltas: u64 = 12, rango 0..=1000000;
         /// The characters of the SHA-256 that identify a binary.
         supervisor_sha16_chars: u64 = 16, rango 0..=100000000;
-        /// How many CONSECUTIVE failures of the health probe of the daemon
-        /// are needed before the supervisor kills it.
-        ///
-        /// MEASURED (2026-12-06, the phone SM-G998B): with load1 = 22 the
-        /// cockpit needs more than 8 s to answer /health, and the supervisor
-        /// was killing a HEALTHY daemon (and relaunching it) every ~15 s.
-        /// The price of this threshold (it only applies to a daemon that is
-        /// ALIVE but does not answer): 2 min if the port is closed, 7 min if
-        /// the port is open but the daemon is hung (12 probes of 25 s).
-        supervisor_fallos_sin_respuesta: u64 = 12, rango 0..=1000000;
-        /// The grace after the daemon is started (the failures during the
-        /// start are not failures: /health does not answer yet).
-        supervisor_gracia_arranque_s: u64 = 60, rango 0..=86400;
-        /// The wait between the SIGTERM and the SIGKILL of the daemon.
-        ///
-        /// MEASURED (2026-12-05): the daemon had no SIGTERM handler, so the
-        /// kernel ends it (exit code 143). The wait is what removes the race
-        /// of "Address already in use" with the alias ports.
-        supervisor_espera_sigterm_s: u64 = 5, rango 0..=86400;
-        /// The read timeout of the health probe of the daemon (seconds).
-        ///
-        /// MEASURED (2026-12-06): with load1 = 22 a /health of 10 s is
-        /// normal. It multiplies the price of the worst case of the
-        /// threshold above (12 probes of this timeout).
-        supervisor_sonda_read_timeout_s: u64 = 25, rango 0..=300;
         /// The ports where the cockpit is expected to listen.
         doctor_puertos: lista = ["3000", "3030", "8090", "9090"];
         /// The timeout of the HTTP probe of the doctor.
