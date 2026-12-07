@@ -6,7 +6,6 @@
 //! `crate::otro_modulo` no resolvía (E0433) y **el target de test no compilaba**
 //! => la suite entera moría sin ejecutar ni un test.
 
-use megadaemon_core::agent_voice;
 
 use megadaemon_core::agent_voice::*;
 use serde_json::{json, Value};

@@ -52,7 +52,7 @@ fn main() {
     println!("fichero : {path} ({size} bytes)");
     println!(
         "trozo   : {chunk} bytes (múltiplo de 256 KiB: {})",
-        chunk % DRIVE_CHUNK_GRANULARITY == 0
+        chunk.is_multiple_of(DRIVE_CHUNK_GRANULARITY)
     );
     let plan = chunk_plan(size, chunk);
     println!("trozos  : {}", plan.len());
