@@ -117,6 +117,15 @@ jobs:
           fi
           # El update NUNCA puede tumbar el paso (el runner usa bash -e).
           sudo apt-get update -qq || echo "::warning::apt-get update devolvio $? (se sigue)"
+          # MEASURED (2026-12-07, run 47792963414): the smoke test of the
+          # REAL ARM64 binary did not start and the happy path was skipped:
+          # the sysroot of the prefix (/usr/aarch64-linux-gnu) did NOT exist,
+          # because libc6:arm64 installs to /usr/lib/aarch64-linux-gnu
+          # (multiarch) and not there.  The cross package is the one that
+          # fills /usr/aarch64-linux-gnu, so it is installed too and the
+          # prefix uses the sysroot that really exists.
+          sudo apt-get install -y -qq libc6-arm64-cross libgcc-s1-arm64-cross \
+            || echo "::warning::no se pudo instalar la libc cruzada de ARM64"
           sudo apt-get install -y -qq libc6:arm64 libgcc-s1:arm64 \
             || motivo="no se pudo instalar la libc de ARM64 (libc6:arm64)"
           # MEASURED (2026-12-07): en el runner de GitHub el paquete
@@ -146,9 +155,25 @@ jobs:
             # para que lo usen SOLO los pasos del binario ARM64: los tests
             # del daemon de mentira son x86_64 y con el prefijo no
             # arrancarian (medido).
-            echo "$qemu -L /usr/aarch64-linux-gnu" > "$RUNNER_TEMP/runner-prefix.txt"
+            # The sysroot is the one that REALLY exists: the cross package
+            # puts it in /usr/aarch64-linux-gnu and the multiarch one in
+            # /usr/lib/aarch64-linux-gnu (measured: the fire test did not
+            # start the binary because the sysroot of the prefix was empty).
+            sysroot=""
+            for cand_sys in /usr/aarch64-linux-gnu /usr/lib/aarch64-linux-gnu; do
+              if [ -f "$cand_sys/lib/ld-linux-aarch64.so.1" ]; then
+                sysroot="$cand_sys"
+                break
+              fi
+            done
+            if [ -n "$sysroot" ]; then
+              echo "$qemu -L $sysroot" > "$RUNNER_TEMP/runner-prefix.txt"
+            else
+              echo "$qemu" > "$RUNNER_TEMP/runner-prefix.txt"
+              motivo="there is no ARM64 libc (ld-linux-aarch64.so.1) in any sysroot"
+            fi
             disponible=true
-            echo "qemu: $qemu"
+            echo "qemu: $qemu (sysroot: ${sysroot:-without sysroot})"
           else
             motivo="no hay qemu-aarch64 en el runner (ni qemu-aarch64-static ni qemu-aarch64)"
           fi
