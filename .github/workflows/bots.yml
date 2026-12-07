@@ -245,7 +245,7 @@ jobs:
             .github/workflows/*.yml 2>&1 | tee esquemas.txt || true
 
       - name: "action-validator (cada accion con sus entradas correctas)"
-        uses: mpalmer/action-validator@v3.3.5
+        uses: mpalmer/action-validator@c994f427b7c42cd5ecb1bc9315cb91c3d7d72e3d  # v0.9.0 (v3.3.5 does not exist)
 
       - name: "osv-scanner (las vulnerabilidades de las dependencias)"
         uses: google/osv-scanner-action@e69cc6c86b31f1e7e23935bbe7031b50e51082de # v2.0.2

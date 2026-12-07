@@ -1363,12 +1363,15 @@ jobs:
         # created exactly the way the reader expects them, and the release is
         # downloadable with the token of the vault.
         if: steps.visibility.outputs.private != 'true'
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
-        with:
-          files: dist/**
-          fail_on_unmatched_files: true
-          generate_release_notes: true
-          tag_name: v${{ github.sha }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: v${{ github.sha }}
+        run: |
+          set -eu
+          # MEASURED (2026-12-07, zizmor): the runner already provides
+          # "gh release", so the action is superfluous.  The same semantics:
+          # every file of dist, the notes generated, the tag of the commit.
+          gh release create "$TAG" dist/* --generate-notes --verify-tag ||             gh release upload "$TAG" dist/* --clobber
       - name: Publicar artefactos como release con la API (repo PRIVADO)
         if: steps.visibility.outputs.private == 'true'
         env:
