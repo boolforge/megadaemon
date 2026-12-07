@@ -155,6 +155,11 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "asset: $tag $sha"
+          # El job prueba la ULTIMA release PUBLICADA.  Cuando el commit en
+          # curso todavia no esta publicado (lo normal: el push a main) se
+          # mide la release anterior.  NO es un fallo: se prueba el binario
+          # que se va a instalar de verdad.
+          echo "release probada: $tag (la ultima publicada; puede ser anterior al commit en curso: no es un fallo)"
           {
             echo "### El asset que se ha probado de verdad"
             echo ""
