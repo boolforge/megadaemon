@@ -1115,7 +1115,17 @@ impl Watchdog {
             if let Ok(texto) = fs::read_to_string(self.config.tunnel_log_path()) {
                 if let Some(url) = extract_tunnel_url(&texto) {
                     if Some(url.as_str()) != old {
-                        return Some(url);
+                        // MEASURED (2026-12-07): el log del tunel puede
+                        // traer una URL VIEJA (la ultima que escribio otro
+                        // actor, o una anterior a este relanzado: el daemon
+                        // escribe su tunnel.log en el PREFIJO y el watchdog
+                        // en el estado).  Publicarla sin comprobar seria
+                        // volver a anunciar una URL quemada: exactamente el
+                        // fallo que este frente cierra.  => SOLO se publica
+                        // una URL que RESPONDE de verdad.
+                        if self.prober.probe(&url).is_alive() {
+                            return Some(url);
+                        }
                     }
                 }
             }
@@ -1454,6 +1464,24 @@ mod tests {
     impl Prober for FakeProber {
         fn probe(&self, _url: &str) -> TunnelState {
             self.state.clone()
+        }
+    }
+
+    /// A prober that answers DEAD to one URL and ALIVE to the others.
+    struct ProberMuertoEn {
+        muertas: Vec<String>,
+    }
+
+    impl Prober for ProberMuertoEn {
+        fn probe(&self, url: &str) -> TunnelState {
+            if self.muertas.iter().any(|m| m == url) {
+                TunnelState::Dead {
+                    code: Some(502),
+                    detail: "HTTP 502".to_string(),
+                }
+            } else {
+                TunnelState::Alive { code: 200 }
+            }
         }
     }
 
@@ -2048,7 +2076,9 @@ mod tests {
         .unwrap();
         let watchdog = Watchdog::new(
             config2,
-            Box::new(FakeProber::new(muerto())),
+            Box::new(ProberMuertoEn {
+                muertas: vec!["https://quemao.trycloudflare.com".to_string()],
+            }),
             Box::new(FakeSystem::new(Vec::new())),
         );
         let decision = watchdog.run_once();
@@ -2197,6 +2227,58 @@ mod tests {
             !codigo.contains("Command::new(\"sh\")"),
             "no shell is ever started"
         );
+    }
+
+    #[test]
+    fn a_url_that_does_not_answer_is_never_published() {
+        // MEASURED (2026-12-07): el log del tunel puede traer una URL VIEJA
+        // (la ultima que escribio otro actor).  Si se publicara sin
+        // comprobar, el canal volveria a anunciar una URL quemada.
+        let dir = temporal("urlvieja");
+        fs::write(dir.join("cloudflared"), b"binario falso").unwrap();
+        fs::write(
+            dir.join(TUNNEL_URL_NAME),
+            "https://actual.trycloudflare.com\n",
+        )
+        .unwrap();
+        // El log trae una URL que NO responde (la vieja).
+        fs::write(
+            dir.join(TUNNEL_LOG_NAME),
+            "INF |  https://vieja.trycloudflare.com  |\n",
+        )
+        .unwrap();
+
+        let mut config = config_en(&dir);
+        config.failures = 1;
+        config.url = Some("https://actual.trycloudflare.com".to_string());
+        config.url_wait_s = 1;
+        let watchdog = Watchdog::new(
+            config,
+            Box::new(ProberMuertoEn {
+                // Ni la URL actual ni la VIEJA del log responden: la vieja no
+                // se puede publicar.
+                muertas: vec![
+                    "https://actual.trycloudflare.com".to_string(),
+                    "https://vieja.trycloudflare.com".to_string(),
+                ],
+            }),
+            Box::new(FakeSystem::new(Vec::new())),
+        );
+        let decision = watchdog.run_once();
+        assert_eq!(decision.action, "relaunch");
+        assert_eq!(
+            decision.new_url, None,
+            "una URL que no responde NO se publica: el canal no puede volver a anunciar una URL quemada"
+        );
+        // Y el fichero de la URL publica sigue con la que tenia.
+        assert_eq!(
+            fs::read_to_string(dir.join(TUNNEL_URL_NAME))
+                .unwrap()
+                .trim(),
+            "https://actual.trycloudflare.com"
+        );
+
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
