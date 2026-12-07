@@ -10,8 +10,9 @@ name: megadaemon-rescate-arm64
 # de ANDROID.
 #
 # Aqui se ejecuta el rescate contra un binario ARM64 DE VERDAD, con
-# qemu-user-static + binfmt: el kernel del runner ejecuta el ELF ARM64 como
-# si fuera nativo.
+# qemu-user: el prefijo explicito ("qemu-aarch64-static -L ...") hace que
+# el ELF ARM64 se ejecute en un runner x86_64 SIN depender del binfmt del
+# kernel.
 #
 # EL BINARIO DE ANDROID NECESITA BIONIC: no corre en un runner Linux (ni con
 # qemu-user, que no tiene el enlazador de Android).  Asi que:
@@ -19,7 +20,19 @@ name: megadaemon-rescate-arm64
 #     daemon, el mismo /health y el mismo sha);
 #   * el camino de ROLLBACK usa el asset ANDROID ARM64: es un binario ARM64
 #     real que NO arranca, que es justo el caso que el rescate tiene que
-#     revertir sin tocar el binario en servicio.
+#     revertir sin tocar el binario en servicio.  Este camino NO necesita
+#     emulacion (por eso corre siempre).
+#
+# MEDIDO (2026-12-07, ejecucion 47747878793): este job fallo en su primer
+# paso con "E: Package 'qemu-user-static' has no installation candidate" y
+# el "set -e" se comio el motivo (los otros ocho pasos ni se ejecutaron).
+# Por eso el paso de la emulacion NO puede matar el job: dice lo que pasa y
+# el veredicto final decide.
+#
+# LA REGLA DEL VEREDICTO: un job que NO ha probado el binario ARM64 NO sale
+# en verde.  Si el runner no puede emular (o la glibc es vieja, o el asset
+# no baja), el job termina en ROJO con el motivo.  Un job verde que no ha
+# probado nada es un adorno.
 #
 # Aqui no hay push ni release: este job SOLO prueba.
 
@@ -39,97 +52,174 @@ permissions:
   contents: read
 
 concurrency:
-  group: rescate-arm64-${github.ref}
+  group: rescate-arm64-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   rescate-arm64:
-    name: rescate con un binario ARM64 real (qemu-user-static + binfmt)
-    runs-on: ubuntu-latest
+    name: rescate con un binario ARM64 real (qemu-user)
+    # MEASURED (2026-12-07): el asset ARM64 de la release pide GLIBC_2.39
+    # (lo compila ubuntu-24.04).  Con un runner mas viejo el binario NO
+    # arranca ("version GLIBC_2.39 not found"), asi que el runner se FIJA.
+    runs-on: ubuntu-24.04
     env:
       CARGO_TERM_COLOR: never
     steps:
       - uses: actions/checkout@v4
 
-      # --- la emulacion --------------------------------------------------
-      - name: "qemu-user-static + binfmt + la glibc de ARM64"
+      # --- la emulacion (NUNCA mata el job) ------------------------------
+      - name: "qemu + la glibc de ARM64 del runner"
+        id: emulacion
+        # SIN "set -e": un paquete que no esta NO puede Tumbar el job.  El
+        # motivo se guarda y lo dice el veredicto final.
         run: |
-          set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq qemu-user-static
-          # El binfmt: sin el, el kernel no sabe ejecutar un ELF ARM64.
-          if ! grep -q binfmt_misc /proc/mounts; then
-            sudo mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc || true
-          fi
-          sudo update-binfmts --enable qemu-aarch64 || true
-          # El daemon de Linux ARM64 es dinamico: necesita su libc.
+          set -uo pipefail
+          disponible=false
+          motivo=""
+          # La libc del ARM64: el daemon de Linux ARM64 es dinamico.
           sudo dpkg --add-architecture arm64
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libc6:arm64 libgcc-s1:arm64
-          qemu-aarch64-static --version | head -1
+          sudo apt-get install -y -qq libc6:arm64 libgcc-s1:arm64 \
+            || motivo="no se pudo instalar la libc de ARM64 (libc6:arm64)"
+          # MEASURED (2026-12-07): en el runner de GitHub el paquete
+          # qemu-user-static no tiene candidato de instalacion, asi que se
+          # prueban las dos variantes y se usa la que haya.
+          sudo apt-get install -y -qq qemu-user-static \
+            || sudo apt-get install -y -qq qemu-user \
+            || echo "::warning::no se pudo instalar qemu-user (puede que ya este en la imagen)"
+          qemu=$(command -v qemu-aarch64-static || command -v qemu-aarch64 || true)
+          if [ -n "$qemu" ]; then
+            # El prefijo se guarda en un FICHERO (y no en el GITHUB_ENV)
+            # para que lo usen SOLO los pasos del binario ARM64: los tests
+            # del daemon de mentira son x86_64 y con el prefijo no
+            # arrancarian (medido).
+            echo "$qemu -L /usr/aarch64-linux-gnu" > "$RUNNER_TEMP/runner-prefix.txt"
+            disponible=true
+            echo "qemu: $qemu"
+          else
+            motivo="no hay qemu-aarch64 en el runner (ni qemu-aarch64-static ni qemu-aarch64)"
+          fi
+          echo "disponible=$disponible" >> "$GITHUB_OUTPUT"
+          echo "motivo=$motivo" >> "$GITHUB_OUTPUT"
+
+      # --- la prueba de fuego (tampoco mata el job) -----------------------
+      - name: "la emulacion ejecuta un binario ARM64 de verdad"
+        id: fuego
+        if: steps.emulacion.outputs.disponible == 'true'
+        run: |
+          set -uo pipefail
+          bin="$RUNNER_TEMP/arm64/megadaemon-core-linux-arm64"
+          ok=false
+          motivo=""
+          if [ ! -f "$bin" ]; then
+            motivo="el asset ARM64 no se ha descargado todavia"
+          else
+            chmod 755 "$bin"
+            "$(cat "$RUNNER_TEMP/runner-prefix.txt")" "$bin" cockpit 18199 &
+            pid=$!
+            for _ in $(seq 1 60); do
+              if curl -fsS http://127.0.0.1:18199/health >/dev/null 2>&1; then
+                ok=true
+                break
+              fi
+              sleep 1
+            done
+            kill "$pid" 2>/dev/null || true
+            if [ "$ok" != true ]; then
+              motivo="el binario ARM64 no contesta /health bajo qemu (si el log dice 'version GLIBC_2.39 not found', el runner es viejo: hace falta ubuntu-24.04 o posterior)"
+            fi
+          fi
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+          echo "motivo=$motivo" >> "$GITHUB_OUTPUT"
 
       - name: "Instalar Rust estable"
         uses: dtolnay/rust-toolchain@stable
 
       # --- los assets ARM64 reales de la release -------------------------
-      - name: "bajar los assets ARM64 de la ultima release"
+      - name: "la release que se va a probar (trazabilidad)"
+        id: release
         env:
           REPO: boolforge/megadaemon
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          tag=$(curl -fsSL -H 'User-Agent: megadaemon-rescate' \
+            -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/$REPO/releases/latest" \
+            | grep -o '"tag_name": *"[^"]*"' | head -1 | sed 's/.*: *"//; s/"$//')
+          sha=""
+          if [ -n "$tag" ]; then
+            sha=$(curl -fsSL \
+              "https://github.com/$REPO/releases/download/$tag/megadaemon-core-linux-arm64.sha256" \
+              | awk '{print $1}')
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "asset: $tag $sha"
+          # El job prueba la ULTIMA release PUBLICADA.  Cuando el commit en
+          # curso todavia no esta publicado (lo normal: el push a main) se
+          # mide la release anterior.  NO es un fallo: se prueba el binario
+          # que se va a instalar de verdad.
+          echo "release probada: $tag (la ultima publicada; puede ser anterior al commit en curso: no es un fallo)"
+          {
+            echo "### El asset que se ha probado de verdad"
+            echo ""
+            echo "| asset | release | sha256 |"
+            echo "|---|---|---|"
+            echo "| megadaemon-core-linux-arm64 | $tag | $sha |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: "bajar los assets ARM64 de la ultima release"
+        id: assets
+        env:
+          REPO: boolforge/megadaemon
+        run: |
+          set -uo pipefail
           dir="$RUNNER_TEMP/arm64"
           mkdir -p "$dir"
-          base="https://github.com/$REPO/releases/latest/download"
-          for asset in megadaemon-core-linux-arm64 megadaemon-core-android-arm64; do
-            curl -fsSL --retry 3 -o "$dir/$asset" "$base/$asset"
-            curl -fsSL --retry 3 -o "$dir/$asset.sha256" "$base/$asset.sha256"
-            esperado=$(awk '{print $1}' "$dir/$asset.sha256")
-            real=$(sha256sum "$dir/$asset" | awk '{print $1}')
-            if [ "$esperado" != "$real" ]; then
-              echo "::error::el sha256 del asset $asset no cuadra ($esperado != $real)"
-              exit 1
-            fi
-            echo "$asset: sha256 $real (ok)"
-          done
-
-      # --- la emulacion funciona de verdad -------------------------------
-      - name: "la emulacion ejecuta un binario ARM64 de verdad"
-        run: |
-          set -euo pipefail
-          bin="$RUNNER_TEMP/arm64/megadaemon-core-linux-arm64"
-          chmod 755 "$bin"
-          # La prueba de fuego: el daemon ARM64 contesta /health.  Si esto
-          # falla, el fallo es de la emulacion (y no del rescate).
-          "$bin" cockpit 18199 &
-          pid=$!
-          listo=0
-          for _ in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:18199/health >/dev/null 2>&1; then
-              listo=1
-              break
-            fi
-            sleep 1
-          done
-          kill "$pid" 2>/dev/null || true
-          if [ "$listo" -ne 1 ]; then
-            echo "::error::el binario ARM64 no contesta /health bajo qemu"
-            exit 1
+          # Con el tag explicito: el log dice QUE release se probo.
+          tag="${{ steps.release.outputs.tag }}"
+          if [ -z "$tag" ]; then
+            base="https://github.com/$REPO/releases/latest/download"
+          else
+            base="https://github.com/$REPO/releases/download/$tag"
           fi
-          echo "el binario ARM64 real contesta /health bajo qemu"
+          ok=true
+          for asset in megadaemon-core-linux-arm64 megadaemon-core-android-arm64; do
+            if ! curl -fsSL --retry 3 -o "$dir/$asset" "$base/$asset"; then
+              echo "::error::no se pudo bajar el asset $asset"
+              ok=false
+              continue
+            fi
+            curl -fsSL --retry 3 -o "$dir/$asset.sha256" "$base/$asset.sha256" || true
+            esperado=$(awk '{print $1}' "$dir/$asset.sha256" 2>/dev/null || echo "")
+            real=$(sha256sum "$dir/$asset" | awk '{print $1}')
+            if [ -z "$esperado" ] || [ "$esperado" != "$real" ]; then
+              echo "::error::el sha256 del asset $asset no cuadra ($esperado != $real)"
+              ok=false
+            else
+              echo "$asset: sha256 $real (ok)"
+            fi
+          done
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
 
-      # --- los tests del crate -------------------------------------------
+      # --- los tests que NO necesitan ARM64 -------------------------------
       - name: "los tests del crate (los puros y el daemon de mentira)"
         run: cargo test --manifest-path crates/rescate/Cargo.toml --lib --tests
 
+      # --- los que SI necesitan ARM64 --------------------------------------
       - name: "el binario ARM64 REAL en el smoke test del rescate"
+        if: steps.fuego.outputs.ok == 'true'
         env:
-          MD_RESCATE_ARM64_BIN: ${runner.temp}}/arm64/megadaemon-core-linux-arm64
-        run: cargo test --manifest-path crates/rescate/Cargo.toml --test arm64_real -- --nocapture
+          MD_RESCATE_ARM64_BIN: ${{ runner.temp }}/arm64/megadaemon-core-linux-arm64
+        run: |
+          export MEGADAEMON_RESCATE_RUNNER="$(cat "$RUNNER_TEMP/runner-prefix.txt")"
+          cargo test --manifest-path crates/rescate/Cargo.toml --test arm64_real -- --nocapture
 
-      # --- el rescate entero ---------------------------------------------
       - name: "el rescate entero con el binario ARM64 real (el camino feliz)"
+        if: steps.fuego.outputs.ok == 'true'
         run: |
           set -euo pipefail
+          export MEGADAEMON_RESCATE_RUNNER="$(cat "$RUNNER_TEMP/runner-prefix.txt")"
           cargo build --release --manifest-path crates/rescate/Cargo.toml
           bin="crates/rescate/target/release/md-rescate"
           state="$RUNNER_TEMP/state"
@@ -155,9 +245,14 @@ jobs:
           grep -q '"step":"install","ok":true' "$state/rescate.log"
           echo "el rescate PROBO el binario ARM64 real y lo instalo"
 
+      # --- el rollback (NO necesita emulacion: el binario de ANDROID no
+      #     arranca en un runner Linux, y de eso va el test) ---------------
       - name: "el rollback: el binario ARM64 de ANDROID no arranca"
         run: |
           set -uo pipefail
+          # El binario se compila aqui tambien: el paso del camino feliz
+          # puede haberse saltado (sin emulacion) y este NO la necesita.
+          cargo build --release --manifest-path crates/rescate/Cargo.toml
           bin="crates/rescate/target/release/md-rescate"
           state="$RUNNER_TEMP/state2"
           install="$RUNNER_TEMP/install2"
@@ -165,8 +260,6 @@ jobs:
           printf 'el binario que estaba en servicio\n' > "$install/megadaemon-core"
           chmod 755 "$install/megadaemon-core"
           antes=$(sha256sum "$install/megadaemon-core" | awk '{print $1}')
-          # El binario de ANDROID es ARM64 de verdad y no puede arrancar en
-          # un runner Linux (necesita bionic): el rescate tiene que revertir.
           "$bin" --state-dir "$state" --install-dir "$install" \
                  --repo boolforge/megadaemon --asset megadaemon-core-android-arm64 \
                  --port 18101 --timeout 180
@@ -185,3 +278,14 @@ jobs:
             exit 1
           }
           echo "el binario ARM64 que no arranca hizo ROLLBACK y el binario en servicio quedo intacto (exit $codigo)"
+
+      # --- EL VEREDICTO: sin prueba ARM64 no hay verde ----------------------
+      - name: "el veredicto del job"
+        run: |
+          set -uo pipefail
+          if [ "${{ steps.fuego.outputs.ok }}" != "true" ]; then
+            echo "::error::NO SE HA PODIDO PROBAR EL BINARIO ARM64: ${{ steps.fuego.outputs.motivo }}"
+            echo "::error::el runner no puede emular ARM64 (o la glibc es vieja): este job no puede salir en verde"
+            exit 1
+          fi
+          echo "OK: el rescate se ha probado con un binario ARM64 real (arranca, contesta /health, publica su sha y el rollback funciona)"

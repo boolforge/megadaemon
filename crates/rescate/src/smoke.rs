@@ -28,6 +28,27 @@ use crate::probe::Probe;
 /// How often the `/health` of the sandbox is asked.
 pub const POLL_INTERVAL: Duration = Duration::from_millis(500);
 
+/// The prefix that RUNS the binary (empty = the binary runs by itself).
+///
+/// MEASURED (2026-12-07): the release publishes an ARM64 binary and every
+/// runner (and the sandbox) is x86_64: the binary cannot run by itself.  With
+/// qemu-user it can:
+///
+///     MEGADAEMON_RESCATE_RUNNER="qemu-aarch64-static -L /usr/aarch64-linux-gnu"
+///
+/// On the phone (and on a real ARM64 runner) the variable is NOT set and the
+/// binary runs directly.  It is read on every call, so a test can set it.
+pub fn runner() -> Vec<String> {
+    std::env::var("MEGADAEMON_RESCATE_RUNNER")
+        .ok()
+        .map(|v| {
+            v.split_whitespace()
+                .map(|parte| parte.to_string())
+                .collect::<Vec<String>>()
+        })
+        .unwrap_or_default()
+}
+
 /// What the test needs to run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SmokeRequest {
@@ -150,7 +171,17 @@ pub fn run(request: &SmokeRequest, probe: &dyn Probe) -> SmokeReport {
 
     // The daemon is started the same way the supervisor starts it: the
     // subcommand is `cockpit` and the port is the second argument.
-    let mut command = Command::new(&request.binary);
+    let prefijo = runner();
+    let mut command = if prefijo.is_empty() {
+        Command::new(&request.binary)
+    } else {
+        let mut c = Command::new(&prefijo[0]);
+        for parte in &prefijo[1..] {
+            c.arg(parte);
+        }
+        c.arg(&request.binary);
+        c
+    };
     command
         .arg("cockpit")
         .arg(request.port.to_string())
