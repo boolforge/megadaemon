@@ -64,6 +64,13 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       CARGO_TERM_COLOR: never
+      # MEASURED (2026-12-07, run 47785710147): el runner pide la release a
+      # la API de GitHub SIN token y su IP esta limitada: "[download] FAILED:
+      # https://api.github.com/repos/boolforge/megadaemon/releases/latest: http
+      # status: 403" => el rescate abortaba ANTES del rollback y el job se
+      # quedaba sin la linea de rollback en el journal.  Con el token
+      # automatico del job (read-only, no es un secreto) la API contesta.
+      GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
 
