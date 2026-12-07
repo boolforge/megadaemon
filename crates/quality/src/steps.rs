@@ -157,6 +157,25 @@ pub fn pasos(raiz: &Path) -> Vec<Paso> {
                 limpio: false,
             },
         },
+        // The bank of the linter of the workflows (megalint): it is a
+        // BLOCKING gate of the CI, so its bank runs here too (the same
+        // model as the bank of the emergency tool of the phone).
+        Paso {
+            id: "megalint".to_string(),
+            titulo: "the bank of the linter of the workflows (crates/megalint)".to_string(),
+            bloquea: true,
+            accion: Accion::Cargo {
+                dir: raiz.to_path_buf(),
+                args: vec![
+                    "test".to_string(),
+                    "--manifest-path".to_string(),
+                    "crates/megalint/Cargo.toml".to_string(),
+                    "--test".to_string(),
+                    "banco".to_string(),
+                ],
+                limpio: false,
+            },
+        },
         Paso {
             id: "suite".to_string(),
             titulo: "the whole test suite (rust-core)".to_string(),
@@ -287,6 +306,14 @@ mod tests {
             ),
             format!(
                 "cargo test --manifest-path crates/herramientas/Cargo.toml  (in {})",
+                raiz.display()
+            ),
+            format!(
+                "cargo test --manifest-path crates/oneliner/Cargo.toml --test banco  (in {})",
+                raiz.display()
+            ),
+            format!(
+                "cargo test --manifest-path crates/megalint/Cargo.toml --test banco  (in {})",
                 raiz.display()
             ),
             format!(

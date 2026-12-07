@@ -70,6 +70,12 @@ crates/herramientas/target/
 crates/injector-payload/target/
 crates/injector-payload/dist/
 
+# MEASURED (2026-12-07): the linter of the workflows (crates/megalint) is
+# compiled apart (it needs the network: truss-core comes from crates.io) and
+# its target/ was NOT ignored: a 'git add -A' of any agent would have taken
+# the whole target into the repository.
+crates/megalint/target/
+
 # MEDIDO (2026-11-28): 'dist/' (11 MB de binarios compilados: adbonly,
 # mddoctor, hooks...) NO estaba ignorado pese al comentario de arriba
 # ("target/dist nunca se suben").  Un 'git add -A' de un agente se habria

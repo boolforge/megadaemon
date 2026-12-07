@@ -98,6 +98,22 @@ jobs:
           if command -v zizmor >/dev/null 2>&1; then
             zizmor .github/workflows/ || echo "::warning::zizmor reported findings (advisory)"
           fi
+      # MEASURED (2026-12-07): megalint is OURS (the Truss engine, 41
+      # rules, plus the semantics of the repository: the graph of the jobs,
+      # the triggers and the runners) and it is GREEN on the tree, so it
+      # BLOCKS.  jactionlint and zizmor are advisory because they are
+      # third-party and were never proven; megalint is ours and it is proven
+      # (the bank of crates/megalint/tests/banco.rs, which the quality job
+      # runs).  A gate that always passes is a broken gate: this one has
+      # teeth, it stops the job when a workflow breaks.
+      #
+      # It needs the NETWORK to build (truss-core comes from crates.io), so
+      # this step does NOT use --offline: the gates and the native tools of
+      # the flow have NO dependencies and do.
+      - name: "build the linter of the workflows (megalint, with network)"
+        run: cargo build --release --manifest-path crates/megalint/Cargo.toml
+      - name: "the linter of the workflows (megalint, Truss + the semantics) - BLOCKING"
+        run: crates/megalint/target/release/md-megalint .github/workflows/
       - name: parsear cada .rs (RUST)
         run: crates/gates/target/release/md-gates sintaxis
       # MEASURED (2026-11-30): the RATCHETS were not watching because they were NOT
