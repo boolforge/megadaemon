@@ -13,16 +13,16 @@
 # only way forward is to nativize the file.
 deploy/99-megadaemon.rust.sh|30|queda|LANZADOR del supervisor en RUST (megadaemon-core supervisor): el script completo queda como respaldo hasta que el movil lo pruebe.
 deploy/97-megadaemon-keeper.rust.sh|20|queda|LANZADOR del keeper en RUST (megadaemon-core keeper): el script completo queda como respaldo.
-deploy/98-cloudflared.rust.sh|21|queda|LANZADOR del tunel en RUST (megadaemon-core tunel): el script completo queda como respaldo.
-deploy/91-adb-tcp.sh|89|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/98-cloudflared.rust.sh|20|queda|LAUNCHER of the tunnel in RUST (megadaemon-core tunel): the complete script stays as the fallback until the phone proves it.  A failure NEVER exits 0 (it exits 70).
+deploy/91-adb-tcp.sh|89|pendiente|PRODUCT: the native one is `megadaemon-core adb-tcp` (movil/adb.rs, now exposed by the binary of the phone).  It stays until the phone proves it.
 deploy/96-megadaemon-cuidado.sh|180|queda|CUIDADO AUTOMATICO: arranca con el movil (Magisk service.d) y deja el shim en todos los entornos + refresca la credencial de Drive + publica el estado de las credenciales para los nodos.  Es shell porque el refresco necesita HTTPS (curl) y el crate forense no tiene TLS.
-deploy/97-megadaemon-keeper.sh|422|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-deploy/98-cloudflared.sh|468|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-deploy/99-megadaemon.sh|1927|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-deploy/antigravity-task-runner.sh|255|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-deploy/antigravity-task-supervisor.sh|229|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/97-megadaemon-keeper.sh|422|pendiente|PRODUCT: the native one is `megadaemon-core keeper` (movil/keeper.rs).  It stays until the phone proves it.
+deploy/98-cloudflared.sh|468|pendiente|PRODUCT: the native one is `megadaemon-core tunel` (movil/supervisor.rs::correr_tunel + crates/tunnel-watchdog).  It stays until the phone proves it.
+deploy/99-megadaemon.sh|1927|pendiente|PRODUCT: the native one is `megadaemon-core supervisor` (movil/supervisor.rs: the tunnel, the auto-update, the persistent root shell, the energy policy and the pruning are already there).  It stays until the phone proves it.
+deploy/antigravity-task-runner.sh|255|pendiente|PRODUCT: the native one is `megadaemon-core antigravity run` (movil/antigravity.rs).  It stays until the phone proves it.
+deploy/antigravity-task-supervisor.sh|229|pendiente|PRODUCT: the native one is `megadaemon-core antigravity supervisor` (movil/antigravity.rs).  It stays until the phone proves it.
 deploy/backup_phone.sh|192|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-deploy/bootstrap-movil.sh|145|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/bootstrap-movil.sh|145|pendiente|PRODUCT: the native one is movil/bootstrap.rs, but this script is the GATE (it installs the binary it needs): it can only shrink to a launcher.
 deploy/bootstrap_megadaemon.sh|239|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 deploy/build-arm64.sh|44|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 deploy/deploy-arm64.sh|112|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
@@ -116,7 +116,7 @@ tools/verificar-movil-dentro.sh|523|pendiente|PRODUCTO: tiene que pasar a nativo
 tools/verificar-movil.sh|69|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/verify_canal.sh|228|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/movil-diag.sh|42|queda|DIAGNOSTICO del movil por el bus de Drive (solo lectura, arnes de diagnostico: se queda en shell porque corre en el movil, no en el PC).
-deploy/md-doctor.sh|250|pendiente|PRODUCTO: es el SHIM que instala lo ultimo (release + forense) y ejecuta la herramienta NATIVA `mddoctor` (crates/forense) para auditar, recuperar y reparar.  Su logica migra al binario nativo: aqui no hay mas de 100 lineas de diagnostico.
+deploy/md-doctor.sh|250|pendiente|PRODUCT: the SHIM that installs the latest (release + forense) and runs the NATIVE `mddoctor` (crates/forense) to audit, recover and repair.  Its logic migrates to the native binary: there are no more than 100 lines of diagnosis.  It is NOT unused: deploy/md-rescate.sh still downloads it.
 deploy/md-rescate.sh|1580|queda|PORTON DE RESCATE: es lo PRIMERO que corre en un movil averiado (cuando aun no hay binario que instalar) y su parte de HTTPS (release/OAuth/GitHub) no puede ser nativa: el crate forense no tiene TLS.  Su parte de auditoria/reparacion YA es nativa (mddoctor todo --apply).  MEASURED 2026-12-01: +38 lineas = el porton se copia a si mismo a <prefijo>/md-rescate.sh (persistente) para que la web UI (/api/rescate) pueda lanzarlo sin pegar el comando a mano.
 tools/test-md-rescate.sh|502|queda|banco/arnes: falsifica el movil y el curl (tiene que seguir en shell).  MEASURED 2026-12-01: +13 lineas = comprueba que el porton queda instalado en el prefijo (persistente) y que es identico al del repo.
 
@@ -158,4 +158,4 @@ daad/reverse_engineering/public_sources/maluva-public-source/buildall.sh|33|qued
 daad/reverse_engineering/public_sources/maluva-public-source/bzxuno.sh|5|queda|IRREDUCIBLE: el corpus de RE (harvester + tests + scripts).  Es la fuente del indice de funciones; nativizarlo es otro proyecto y no aporta al producto.
 go-retool/scripts/build-fixtures.sh|19|queda|IRREDUCIBLE: utillaje del RE en Go (no es producto del movil).
 lto-decomp/tools/run_checks.sh|57|queda|IRREDUCIBLE: utillaje de descompilacion (PC del analista).
-rust-core/assets/megadaemon-supervisor.sh|228|pendiente|PRODUCTO: scripts del crate (assets).  Bajara con la nativizacion.
+rust-core/assets/megadaemon-supervisor.sh|34|queda|LAUNCHER of the native supervisor (megadaemon-core supervisor): the 228 lines of the stale shell twin are gone.  Nothing installs this file (measured: zero references), so the owner can delete it.
