@@ -134,35 +134,6 @@ jobs:
           echo "motivo=$motivo" >> "$GITHUB_OUTPUT"
 
       # --- la prueba de fuego (tampoco mata el job) -----------------------
-      - name: "la emulacion ejecuta un binario ARM64 de verdad"
-        id: fuego
-        if: steps.emulacion.outputs.disponible == 'true'
-        run: |
-          set -uo pipefail
-          bin="$RUNNER_TEMP/arm64/megadaemon-core-linux-arm64"
-          ok=false
-          motivo=""
-          if [ ! -f "$bin" ]; then
-            motivo="el asset ARM64 no se ha descargado todavia"
-          else
-            chmod 755 "$bin"
-            "$(cat "$RUNNER_TEMP/runner-prefix.txt")" "$bin" cockpit 18199 &
-            pid=$!
-            for _ in $(seq 1 60); do
-              if curl -fsS http://127.0.0.1:18199/health >/dev/null 2>&1; then
-                ok=true
-                break
-              fi
-              sleep 1
-            done
-            kill "$pid" 2>/dev/null || true
-            if [ "$ok" != true ]; then
-              motivo="el binario ARM64 no contesta /health bajo qemu (si el log dice 'version GLIBC_2.39 not found', el runner es viejo: hace falta ubuntu-24.04 o posterior)"
-            fi
-          fi
-          echo "ok=$ok" >> "$GITHUB_OUTPUT"
-          echo "motivo=$motivo" >> "$GITHUB_OUTPUT"
-
       - name: "Instalar Rust estable"
         uses: dtolnay/rust-toolchain@stable
 
@@ -237,6 +208,35 @@ jobs:
           echo "ok=$ok" >> "$GITHUB_OUTPUT"
 
       # --- los tests que NO necesitan ARM64 -------------------------------
+      - name: "la emulacion ejecuta un binario ARM64 de verdad"
+        id: fuego
+        if: steps.emulacion.outputs.disponible == 'true'
+        run: |
+          set -uo pipefail
+          bin="$RUNNER_TEMP/arm64/megadaemon-core-linux-arm64"
+          ok=false
+          motivo=""
+          if [ ! -f "$bin" ]; then
+            motivo="el asset ARM64 no se ha descargado todavia"
+          else
+            chmod 755 "$bin"
+            "$(cat "$RUNNER_TEMP/runner-prefix.txt")" "$bin" cockpit 18199 &
+            pid=$!
+            for _ in $(seq 1 60); do
+              if curl -fsS http://127.0.0.1:18199/health >/dev/null 2>&1; then
+                ok=true
+                break
+              fi
+              sleep 1
+            done
+            kill "$pid" 2>/dev/null || true
+            if [ "$ok" != true ]; then
+              motivo="el binario ARM64 no contesta /health bajo qemu (si el log dice 'version GLIBC_2.39 not found', el runner es viejo: hace falta ubuntu-24.04 o posterior)"
+            fi
+          fi
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+          echo "motivo=$motivo" >> "$GITHUB_OUTPUT"
+
       - name: "los tests del crate (los puros y el daemon de mentira)"
         run: cargo test --manifest-path crates/rescate/Cargo.toml --lib --tests
 
