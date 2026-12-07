@@ -1170,7 +1170,10 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
         ("97-megadaemon-keeper.sh".to_string(), cfg.ruta_keeper()),
         (nombre_cloudflared(), cfg.ruta_cloudflared.clone()),
         (nombre_adb_tcp(), cfg.ruta_adb_tcp.clone()),
-        (nombre_watchdog(), cfg.ruta_watchdog.clone()),
+        // MEASURED (2026-12-07): el vigilante del tunel ya no es un FICHERO
+        // del stack: es nativo y va DENTRO del daemon (el guardian,
+        // mobile/keeper.rs).  Por eso no se comprueba aqui (si se comprobara,
+        // el daemon se quejaria de un stack incompleto para siempre).
     ] {
         if !sis.existe(&ruta) {
             faltan.push(format!("{nombre} ({ruta})"));
@@ -1600,14 +1603,13 @@ pub fn arrancar_tunel(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
 /// Arranca el supervisor canónico y el keeper si no hay ninguno vivo.
 pub fn arrancar_supervisor_y_keeper(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
     let mut acciones = Vec::new();
-    // El watchdog del túnel: si no hay ninguno, `98-cloudflared.sh` no lo
-    // lanzó (o murió): se levanta solo.
-    if vivos_del_rol(sis, cfg, Rol::Watchdog).is_empty() && sis.existe(&cfg.ruta_watchdog) {
-        match sis.lanzar(&["sh", &cfg.ruta_watchdog]) {
-            Ok(_) => acciones.push("watchdog del tunel arrancado".to_string()),
-            Err(e) => acciones.push(format!("FALLO al arrancar el watchdog del tunel: {e}")),
-        }
-    }
+    // MEASURED (2026-12-07): el watchdog del tunel NO se arranca desde aqui.
+    // El vigilante NATIVO va dentro del daemon (el guardian, mobile/keeper.rs,
+    // con la maquina de estados y la parada del cloudflared POR PID) y el
+    // script de shell queda de RESPALDO legacy, y lo lanza el
+    // `98-cloudflared.sh`.  Si el daemon lo arrancara tambien, habria DOS
+    // vigilantes peleandose por el tunel (cada uno relanzando y cambiando el
+    // hostname cada 60 s: la flota se queda ciega).
     if vivos_del_rol(sis, cfg, Rol::Supervisor).is_empty() {
         if sis.existe(&cfg.ruta_supervisor()) {
             match sis.lanzar(&["sh", &cfg.ruta_supervisor()]) {

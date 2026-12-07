@@ -138,8 +138,20 @@ pub const STACK: &[Entrada] = &[
         // auto-actualización del daemon NUNCA lo refrescaba (y `98-cloudflared.sh`
         // lo lanza: sin él, "NO existe $WATCHDOG").  Con el watchdog en el
         // stack, el móvil se autorrepara también con este script.
+        //
+        // MEASURED (2026-12-07): el vigilante del túnel ya es NATIVO
+        // (`megadaemon-tunnel-watchdog`, dentro del propio daemon: lo lleva
+        // el guardián, `mobile/keeper.rs`, con la maquina de estados
+        // VIVO/MUERTO/INCONCLUSO, los fallos consecutivos y la parada del
+        // cloudflared POR PID).  Este script de shell queda SOLO como el
+        // RESPALDO legacy, con el mismo patron que 99/97/98: el nativo manda
+        // y el script completo se queda en el prefijo para los moviles sin el
+        // runtime nativo (`98-cloudflared.sh` lo lanza desde ahi).
+        //
+        // El techo de shell NO baja todavia (el fichero sigue en el repo):
+        // para borrarlo del todo, ver el plan en docs/COORDINATION.md.
         origen: "deploy/tunnel-watchdog.sh",
-        destino: Destino::Prefijo("tunnel-watchdog.sh"),
+        destino: Destino::Prefijo("tunnel-watchdog.sh.completo"),
         modo: 0o755,
         contenido: include_str!("../../deploy/tunnel-watchdog.sh"),
     },

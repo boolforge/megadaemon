@@ -2196,6 +2196,118 @@ mod tests {
     }
 
     #[test]
+    fn a_url_that_does_not_answer_is_never_published() {
+        // MEASURED (2026-12-07): el log del tunel puede traer una URL VIEJA
+        // (la ultima que escribio otro actor).  Si se publicara sin
+        // comprobar, el canal volveria a anunciar una URL quemada.
+        let dir = temporal("urlvieja");
+        fs::write(dir.join("cloudflared"), b"binario falso").unwrap();
+        fs::write(
+            dir.join(TUNNEL_URL_NAME),
+            "https://actual.trycloudflare.com\n",
+        )
+        .unwrap();
+        // El log trae una URL que NO responde (la vieja).
+        fs::write(
+            dir.join(TUNNEL_LOG_NAME),
+            "INF |  https://vieja.trycloudflare.com  |\n",
+        )
+        .unwrap();
+
+        let mut config = config_en(&dir);
+        config.failures = 1;
+        config.url = Some("https://actual.trycloudflare.com".to_string());
+        config.url_wait_s = 1;
+        let watchdog = Watchdog::new(
+            config,
+            Box::new(ProberMuertoEn {
+                // Ni la URL actual ni la VIEJA del log responden: la vieja no
+                // se puede publicar.
+                muertas: vec![
+                    "https://actual.trycloudflare.com".to_string(),
+                    "https://vieja.trycloudflare.com".to_string(),
+                ],
+            }),
+            Box::new(FakeSystem::new(Vec::new())),
+        );
+        let decision = watchdog.run_once();
+        assert_eq!(decision.action, "relaunch");
+        assert_eq!(
+            decision.new_url, None,
+            "una URL que no responde NO se publica: el canal no puede volver a anunciar una URL quemada"
+        );
+        // Y el fichero de la URL publica sigue con la que tenia.
+        assert_eq!(
+            fs::read_to_string(dir.join(TUNNEL_URL_NAME))
+                .unwrap()
+                .trim(),
+            "https://actual.trycloudflare.com"
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// EL CASO DEL MOVIL (2026-12-05, volcado del jefe, NO es teoria): el
+    /// watchdog de SHELL decia
+    ///   "watchdog: tunel MUERTO (HTTP 502) en https://...trycloudflare.com - load1=24"
+    ///   "watchdog: el cloudflared registrado sigue vivo: no lo relanzo"
+    /// => detectaba el tunel muerto y se rendia: el movil se quedaba SIN
+    /// PUERTA DE ENTRADA para siempre (el unico camino de entrada es el tunel
+    /// quick, y ese solo cambia de URL al RELANZARLO).
+    ///
+    /// Aqui: el tunel da 502 y el cloudflared esta VIVO => se para POR PID
+    /// (SIGTERM y luego SIGKILL) y se PUBLICA la URL nueva.
+    #[test]
+    fn el_caso_del_movil_tunel_502_con_proceso_vivo_relanza_y_publica_la_url_nueva() {
+        let dir = temporal("caso-movil");
+        fs::write(dir.join("cloudflared"), b"binario falso").unwrap();
+        // El log del tunel con la URL que imprimio el cloudflared relanzado.
+        fs::write(
+            dir.join(TUNNEL_LOG_NAME),
+            "INF |  https://nueva.trycloudflare.com  |\n",
+        )
+        .unwrap();
+
+        let mut config = config_en(&dir);
+        config.failures = 1;
+        config.url = Some("https://quemao.trycloudflare.com".to_string());
+        config.url_wait_s = 1;
+        let system = Arc::new(FakeSystem::new(vec![cloudflared(1234)]));
+        let watchdog = Watchdog::new(
+            config,
+            // El tunel da 502 (el movil) y la URL nueva responde.
+            Box::new(ProberMuertoEn {
+                muertas: vec!["https://quemao.trycloudflare.com".to_string()],
+            }),
+            Box::new(system.clone()),
+        );
+        let decision = watchdog.run_once();
+
+        // 1) El tunel muerto con el proceso VIVO => se relanza (no "no lo relanzo").
+        assert_eq!(decision.state, "dead");
+        assert_eq!(decision.action, "relaunch");
+        // 2) El cloudflared vivo se PARA POR PID (nunca pkill -f) y se anota.
+        assert_eq!(decision.stopped_pids, vec![1234]);
+        assert_eq!(system.senales(), vec![(1234, SIGTERM)]);
+        // 3) Se arranca uno nuevo y se PUBLICA la URL nueva: la puerta de
+        //    entrada del movil.
+        assert_eq!(decision.new_pid, Some(4242));
+        assert_eq!(
+            decision.new_url.as_deref(),
+            Some("https://nueva.trycloudflare.com")
+        );
+        assert_eq!(
+            fs::read_to_string(dir.join(TUNNEL_URL_NAME))
+                .unwrap()
+                .trim(),
+            "https://nueva.trycloudflare.com",
+            "la URL nueva tiene que quedar publicada: si no, el movil sigue sin puerta"
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn the_latch_of_the_tunnel_is_taken_and_released() {
         let dir = temporal("cerrojo");
         let ruta = dir.join(".lock-cloudflared");
