@@ -73,7 +73,7 @@ fn mentions(text: &str, needle: &str) -> bool {
 // A. The semantics of the repository
 // ========================================================================= //
 
-# [test]
+#[test]
 fn a_workflow_without_on_would_never_run() {
     let text = "name: without on\njobs:\n  work:\n    runs-on: ubuntu-latest\n";
     let found = findings(text);
@@ -85,7 +85,7 @@ fn a_workflow_without_on_would_never_run() {
     );
 }
 
-# [test]
+#[test]
 fn a_job_without_runs_on_is_an_error() {
     let text = "name: without runner\non:\n  push:\njobs:\n  work:\n    steps:\n      - run: echo hi\n";
     let found = findings(text);
@@ -96,7 +96,7 @@ fn a_job_without_runs_on_is_an_error() {
     );
 }
 
-# [test]
+#[test]
 fn a_needs_that_does_not_resolve_kills_every_run() {
     let text = "name: broken needs\non:\n  push:\njobs:\n  work:\n    needs: ghost\n    runs-on: ubuntu-latest\n";
     let found = findings(text);
@@ -107,7 +107,7 @@ fn a_needs_that_does_not_resolve_kills_every_run() {
     );
 }
 
-# [test]
+#[test]
 fn a_needs_that_resolves_stays_quiet() {
     let text = "name: good needs\non:\n  push:\njobs:\n  first:\n    runs-on: ubuntu-latest\n  second:\n    needs: first\n    runs-on: ubuntu-latest\n";
     let found = findings(text);
@@ -122,7 +122,7 @@ fn a_needs_that_resolves_stays_quiet() {
 // B. The engine (Truss)
 // ========================================================================= //
 
-# [test]
+#[test]
 fn every_finding_carries_the_name_of_its_rule() {
     let text = "name: x\non:\n  push:\njobs:\n  work:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"${{ github.event.issue.title }}\"\n";
     let found = findings(text);
@@ -137,7 +137,7 @@ fn every_finding_carries_the_name_of_its_rule() {
     );
 }
 
-# [test]
+#[test]
 fn the_injection_of_an_issue_title_is_a_finding() {
     let text = "name: x\non:\n  push:\njobs:\n  work:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"${{ github.event.issue.title }}\"\n";
     let found = findings(text);
@@ -148,7 +148,7 @@ fn the_injection_of_an_issue_title_is_a_finding() {
     );
 }
 
-# [test]
+#[test]
 fn a_clean_workflow_produces_no_findings() {
     let found = findings(CLEAN);
     assert!(found.is_empty(), "a clean workflow must be quiet: {:?}", found);
@@ -158,7 +158,7 @@ fn a_clean_workflow_produces_no_findings() {
 // C. The binary
 // ========================================================================= //
 
-# [test]
+#[test]
 fn the_binary_expands_a_directory() {
     let d = sample_dir("directory");
     fs::write(
@@ -180,7 +180,7 @@ fn the_binary_expands_a_directory() {
     let _ = fs::remove_dir_all(&d);
 }
 
-# [test]
+#[test]
 fn the_binary_exits_with_zero_on_a_clean_tree() {
     let d = sample_dir("clean");
     fs::write(d.join("good.yml"), CLEAN).unwrap();
@@ -193,7 +193,7 @@ fn the_binary_exits_with_zero_on_a_clean_tree() {
     let _ = fs::remove_dir_all(&d);
 }
 
-# [test]
+#[test]
 fn a_workflow_that_cannot_be_read_is_an_error() {
     let out = Command::new(BINARY)
         .arg("/does/not/exist/the/workflow.yml")
@@ -206,7 +206,7 @@ fn a_workflow_that_cannot_be_read_is_an_error() {
     );
 }
 
-# [test]
+#[test]
 fn without_workflows_the_binary_exits_with_two() {
     let d = sample_dir("empty");
     let out = Command::new(BINARY).arg(&d).output().unwrap();
@@ -218,13 +218,13 @@ fn without_workflows_the_binary_exits_with_two() {
     let _ = fs::remove_dir_all(&d);
 }
 
-# [test]
+#[test]
 fn the_paths_of_an_argument_that_is_not_a_directory_stay() {
     let found = rutas(&["one.yml".to_string(), "two/".to_string()]);
     assert_eq!(found.len(), 2);
 }
 
-# [test]
+#[test]
 fn a_directory_brings_its_workflows_sorted() {
     let d = sample_dir("sorted");
     fs::write(d.join("b.yml"), "name: b\n").unwrap();
@@ -239,14 +239,14 @@ fn a_directory_brings_its_workflows_sorted() {
     let _ = fs::remove_dir_all(&d);
 }
 
-# [test]
+#[test]
 fn a_file_stays_as_it_is() {
     let found = rutas(&["the/file/that/does/not/exist.yml".to_string()]);
     assert_eq!(found.len(), 1);
     assert!(found[0].ends_with("exist.yml"));
 }
 
-# [test]
+#[test]
 fn a_path_that_does_not_exist_is_kept_so_the_linter_reports_it() {
     // It is NOT dropped: a workflow that is not there must be an error of
     // the gate, not a silent success (the same path with a file that cannot
@@ -283,7 +283,7 @@ fn repo_workflows() -> Vec<PathBuf> {
     out
 }
 
-# [test]
+#[test]
 fn the_workflows_of_this_repository_are_clean() {
     let workflows = repo_workflows();
     assert!(!workflows.is_empty(), "the repository must have workflows");
@@ -304,7 +304,7 @@ fn the_workflows_of_this_repository_are_clean() {
     );
 }
 
-# [test]
+#[test]
 fn the_workflows_of_this_repository_have_no_errors() {
     for path in repo_workflows() {
         let text = fs::read_to_string(&path).unwrap();
