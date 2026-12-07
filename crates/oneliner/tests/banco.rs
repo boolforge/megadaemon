@@ -600,3 +600,416 @@ fn help_lists_the_uses_and_the_default_mode() {
     assert!(output.contains("emergency"), "{output}");
     assert!(output.contains("self-update"), "{output}");
 }
+
+
+// --------------------------------------------------------------- channels ---
+
+/// The prefix of the phone in the lab.
+fn prefix_de(l: &Lab) -> PathBuf {
+    let p = l.root.join("prefix");
+    std::fs::create_dir_all(&p).unwrap();
+    p
+}
+
+/// A cloudflared fake: it prints a URL and stays alive.
+fn fake_cloudflared() -> Vec<u8> {
+    b"#!/bin/sh\necho 'https://abc123def.trycloudflare.com'\nsleep 30\n".to_vec()
+}
+
+#[test]
+fn channels_reads_the_url() {
+    let l = lab();
+    let prefix = prefix_de(&l);
+    let port = health_server();
+    // The log of cloudflared has the URL: it is READ, never invented.
+    std::fs::write(
+        prefix.join("tunnel.log"),
+        "2026-12-07 10:00:00 INF | tunnel url: https://abc123def.trycloudflare.com\n",
+    )
+    .unwrap();
+    let (code, output) = run_tool(
+        &l,
+        "http://127.0.0.1:1",
+        3,
+        &[
+            "channels",
+            "--prefix",
+            &prefix.to_string_lossy(),
+            "--port",
+            &port.to_string(),
+        ],
+    );
+    assert_eq!(code, 0, "the best case should exit with 0: {output}");
+    let url = std::fs::read_to_string(l.state.join("tunnel.url")).unwrap_or_default();
+    assert!(
+        url.contains("https://abc123def.trycloudflare.com"),
+        "the URL was not written: {url} / {output}"
+    );
+}
+
+#[test]
+fn channels_needs_the_daemon() {
+    let l = lab();
+    let prefix = prefix_de(&l);
+    let (code, output) = run_tool(
+        &l,
+        "http://127.0.0.1:1",
+        3,
+        &["channels", "--prefix", &prefix.to_string_lossy(), "--port", "1"],
+    );
+    assert_eq!(code, 1, "it should exit with 1 (NOT 0): {output}");
+    assert!(output.contains("NO supervisor"), "{output}");
+}
+
+#[test]
+fn channels_never_invents_the_url() {
+    let l = lab();
+    let prefix = prefix_de(&l);
+    let port = health_server();
+    // The daemon answers but there is NO log and NO cloudflared: the URL
+    // cannot be invented.
+    let (code, output) = run_tool(
+        &l,
+        "http://127.0.0.1:1",
+        3,
+        &[
+            "channels",
+            "--prefix",
+            &prefix.to_string_lossy(),
+            "--port",
+            &port.to_string(),
+        ],
+    );
+    assert_eq!(code, 2, "it should exit with 2 (NOT 0): {output}");
+    assert!(output.contains("NO cloudflared"), "{output}");
+    assert!(
+        !l.state.join("tunnel.url").exists(),
+        "a URL was invented: {output}"
+    );
+}
+
+#[test]
+fn channels_launches_cloudflared() {
+    let l = lab();
+    let prefix = prefix_de(&l);
+    let port = health_server();
+    std::fs::write(prefix.join("cloudflared"), fake_cloudflared()).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(
+            prefix.join("cloudflared"),
+            std::fs::Permissions::from_mode(0o755),
+        );
+    }
+    let (code, output) = run_tool(
+        &l,
+        "http://127.0.0.1:1",
+        3,
+        &[
+            "channels",
+            "--prefix",
+            &prefix.to_string_lossy(),
+            "--port",
+            &port.to_string(),
+        ],
+    );
+    assert_eq!(code, 0, "the URL of the fake cloudflared should be used: {output}");
+    let url = std::fs::read_to_string(l.state.join("tunnel.url")).unwrap_or_default();
+    assert!(url.contains("trycloudflare.com"), "the URL was not written: {url}");
+}
+
+// ---------------------------------------------------------------- pending ---
+
+#[test]
+fn pending_installs_a_good_file() {
+    let l = lab();
+    let prefix = prefix_de(&l);
+    let cuerpo = b"#!/bin/sh\nsleep 5\n".to_vec();
+    std::fs::write(prefix.join("md-coord"), &cuerpo).unwrap();
+    let sha = checksum::sha256_bytes(&cuerpo);
+    std::fs::write(
+        prefix.join("md-coord.sha256"),
+        format!("{sha}  md-coord\n"),
+    )
+    .unwrap();
+    let port = health_server();
+    let (code, output) = run_tool(
+        &l,
+        "http://127.0.0.1:1",
+        3,
+        &[
+            "pending",
+            "md-coord",
+            "--prefix",
+            &prefix.to_string_lossy(),
+            "--port",
+            &port.to_string(),
+            "--no-restart",
+        ],
+    );
+    assert_eq!(code, 0, "the best case should exit with 0: {output}");
+    assert!(prefix.join("md-coord").is_file(), "it was not installed: {output}");
+    assert!(output.contains(&sha[..16]), "the sha16 is not in the output: {output}");
+}
+
+#[test]
+fn pending_refuses_a_bad_file() {
+    let l = lab();
+    let prefix = prefix_de(&l);
+    std::fs::write(prefix.join("md-coord"), b"contenido\n").unwrap();
+    let (code, output) = run_tool(
+        &l,
+        "http://127.0.0.1:1",
+        3,
+        &[
+            "pending",
+            "md-coord",
+            "--prefix",
+            &prefix.to_string_lossy(),
+            "--sha16",
+            "0000000000000000",
+            "--no-restart",
+        ],
+    );
+    assert_eq!(code, 2, "a bad checksum should exit with 2 (NOT 0): {output}");
+    assert!(output.contains("does NOT match"), "{output}");
+    assert!(
+        prefix.join("md-coord").is_file(),
+        "the file with a bad checksum was moved: {output}"
+    );
+}
+
+#[test]
+fn pending_fails_when_the_daemon_is_dead() {
+    let l = lab();
+    let prefix = prefix_de(&l);
+    let cuerpo = b"#!/bin/sh\nsleep 5\n".to_vec();
+    std::fs::write(prefix.join("md-coord"), &cuerpo).unwrap();
+    let sha = checksum::sha256_bytes(&cuerpo);
+    let (code, output) = run_tool(
+        &l,
+        "http://127.0.0.1:1",
+        3,
+        &[
+            "pending",
+            "md-coord",
+            "--prefix",
+            &prefix.to_string_lossy(),
+            "--sha16",
+            &sha[..16],
+            "--no-restart",
+            "--port",
+            "1",
+        ],
+    );
+    assert_eq!(code, 1, "it should exit with 1 (NOT 0): {output}");
+    assert!(output.contains("NOT proven"), "{output}");
+}
+
+// ----------------------------------------------------------------- deploy ---
+
+#[test]
+fn deploy_installs_a_good_binary() {
+    let l = lab();
+    let prefix = prefix_de(&l);
+    let cuerpo = fake_daemon();
+    let sha = checksum::sha256_bytes(&cuerpo);
+    let bin = l.root.join("megadaemon-core");
+    std::fs::write(&bin, &cuerpo).unwrap();
+    let port = health_server();
+    let (code, output) = run_tool(
+        &l,
+        "http://127.0.0.1:1",
+        3,
+        &[
+            "deploy",
+            "--bin",
+            &bin.to_string_lossy(),
+            "--sha256",
+            &sha,
+            "--prefix",
+            &prefix.to_string_lossy(),
+            "--port",
+            &port.to_string(),
+            "--no-start",
+        ],
+    );
+    assert_eq!(code, 0, "the best case should exit with 0: {output}");
+    assert!(prefix.join("megadaemon-core").is_file(), "it was not installed: {output}");
+}
+
+#[test]
+fn deploy_refuses_a_bad_binary() {
+    let l = lab();
+    let prefix = prefix_de(&l);
+    let bin = l.root.join("megadaemon-core");
+    std::fs::write(&bin, b"binario\n").unwrap();
+    let (code, output) = run_tool(
+        &l,
+        "http://127.0.0.1:1",
+        3,
+        &[
+            "deploy",
+            "--bin",
+            &bin.to_string_lossy(),
+            "--sha256",
+            &"0".repeat(64),
+            "--prefix",
+            &prefix.to_string_lossy(),
+            "--no-start",
+        ],
+    );
+    assert_eq!(code, 3, "a bad checksum should exit with 3 (NOT 0): {output}");
+    assert!(
+        !prefix.join("megadaemon-core").exists(),
+        "something was written with a bad checksum: {output}"
+    );
+}
+
+#[test]
+fn deploy_fails_when_the_daemon_is_dead() {
+    // THIS is the lie of the shell: deploy-arm64.sh ended with "exit 0" even
+    // with the daemon dead.
+    let l = lab();
+    let prefix = prefix_de(&l);
+    let cuerpo = fake_daemon();
+    let sha = checksum::sha256_bytes(&cuerpo);
+    let bin = l.root.join("megadaemon-core");
+    std::fs::write(&bin, &cuerpo).unwrap();
+    let (code, output) = run_tool(
+        &l,
+        "http://127.0.0.1:1",
+        3,
+        &[
+            "deploy",
+            "--bin",
+            &bin.to_string_lossy(),
+            "--sha256",
+            &sha,
+            "--prefix",
+            &prefix.to_string_lossy(),
+            "--port",
+            "1",
+            "--no-start",
+        ],
+    );
+    assert_eq!(code, 2, "a dead daemon should exit with 2 (NOT 0): {output}");
+    assert!(output.contains("the deployment FAILED"), "{output}");
+}
+
+// --------------------------------------------------------------- finalize ---
+
+#[test]
+fn finalize_hides_the_credential() {
+    let l = lab();
+    let prefix = prefix_de(&l);
+    let secreto = "clave-secreta-que-no-debe-salir";
+    std::fs::create_dir_all(prefix.join("state")).unwrap();
+    std::fs::write(prefix.join("state").join("megadaemon_api.key"), secreto).unwrap();
+    let port = health_server();
+    let (code, output) = run_tool(
+        &l,
+        "http://127.0.0.1:1",
+        3,
+        &[
+            "finalize",
+            "--prefix",
+            &prefix.to_string_lossy(),
+            "--port",
+            &port.to_string(),
+            "--no-install",
+        ],
+    );
+    assert_eq!(code, 0, "the best case should exit with 0: {output}");
+    assert!(
+        l.state.join("megadaemon_api.key").is_file(),
+        "the credential was not copied to the state dir: {output}"
+    );
+    assert!(!output.contains(secreto), "the secret was PRINTED: {output}");
+    let huella = checksum::sha256_bytes(secreto.as_bytes());
+    assert!(output.contains(&huella[..16]), "the sha16 is not in the output: {output}");
+}
+
+#[test]
+fn finalize_needs_the_credential() {
+    let l = lab();
+    let prefix = prefix_de(&l);
+    let (code, output) = run_tool(
+        &l,
+        "http://127.0.0.1:1",
+        3,
+        &["finalize", "--prefix", &prefix.to_string_lossy(), "--no-install"],
+    );
+    assert_eq!(code, 1, "it should exit with 1 (NOT 0): {output}");
+    assert!(output.contains("NO API key"), "{output}");
+}
+
+#[test]
+fn finalize_fails_when_the_daemon_is_dead() {
+    let l = lab();
+    let prefix = prefix_de(&l);
+    std::fs::create_dir_all(prefix.join("state")).unwrap();
+    std::fs::write(
+        prefix.join("state").join("megadaemon_api.key"),
+        "clave-secreta\n",
+    )
+    .unwrap();
+    let (code, output) = run_tool(
+        &l,
+        "http://127.0.0.1:1",
+        3,
+        &[
+            "finalize",
+            "--prefix",
+            &prefix.to_string_lossy(),
+            "--port",
+            "1",
+            "--no-install",
+        ],
+    );
+    assert_eq!(code, 1, "it should exit with 1 (NOT 0): {output}");
+    assert!(output.contains("the phone is NOT ready"), "{output}");
+}
+
+// -------------------------------------------------------------------- mcp ---
+
+#[test]
+fn mcp_lists_and_hides_the_key() {
+    let l = lab();
+    std::fs::write(l.state.join("megadaemon_api.key"), "clave-secreta-mcp\n").unwrap();
+    let cuerpo = r#"{"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"system_overview","description":"the state of the phone"}]}}"#;
+    let mut rutas = HashMap::new();
+    rutas.insert("/mcp".to_string(), (200, cuerpo.as_bytes().to_vec()));
+    let base = server(rutas);
+    let (code, output) = run_tool(
+        &l,
+        &base,
+        3,
+        &["mcp", "list", "--base-url", &base],
+    );
+    assert_eq!(code, 0, "the best case should exit with 0: {output}");
+    assert!(output.contains("system_overview"), "{output}");
+    assert!(!output.contains("clave-secreta-mcp"), "the key was PRINTED: {output}");
+}
+
+#[test]
+fn mcp_fails_on_a_json_error() {
+    let l = lab();
+    let cuerpo = r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"no such tool"}}"#;
+    let mut rutas = HashMap::new();
+    rutas.insert("/mcp".to_string(), (200, cuerpo.as_bytes().to_vec()));
+    let base = server(rutas);
+    let (code, output) = run_tool(&l, &base, 3, &["mcp", "list", "--base-url", &base]);
+    assert_eq!(code, 2, "it should exit with 2 (NOT 0): {output}");
+    assert!(output.contains("answered with an error"), "{output}");
+}
+
+#[test]
+fn mcp_call_needs_a_tool() {
+    let l = lab();
+    let base = server(HashMap::new());
+    let (code, output) = run_tool(&l, &base, 3, &["mcp", "call", "--base-url", &base]);
+    assert_eq!(code, 2, "{output}");
+    assert!(output.contains("usage: mcp call"), "{output}");
+}

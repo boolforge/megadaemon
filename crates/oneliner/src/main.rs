@@ -29,6 +29,8 @@
 
 use megadaemon_rescate::{checksum, install, journal, net, release};
 use std::io::Write;
+
+mod extra;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -38,6 +40,10 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 const DEFAULT_INSTALL: &str = "/data/adb/megadaemon";
 /// Where the state lives on the phone.
 const DEFAULT_STATE: &str = "/data/adb/megadaemon/state";
+/// The legacy prefix of the phone (the one the shell of deploy/ used).
+const DEFAULT_PREFIX: &str = "/data/local/tmp/megadaemon";
+/// Where Magisk runs the services of the phone.
+const DEFAULT_SERVICE_D: &str = "/data/adb/service.d";
 /// The repository that publishes the releases (PUBLIC: no credential needed).
 const DEFAULT_REPO: &str = "boolforge/megadaemon";
 /// The port of the cockpit.
@@ -528,6 +534,10 @@ fn preguntar_saas(o: &Opts, texto: &str) -> Option<(String, String, Result<Strin
 struct Opts {
     install_dir: PathBuf,
     state_dir: PathBuf,
+    /// The prefix of the phone (the legacy one, the one the shell used).
+    prefix: PathBuf,
+    /// Where the services of Magisk live.
+    service_d: PathBuf,
     repo: String,
     port: u16,
     llm_url: Option<String>,
@@ -535,12 +545,34 @@ struct Opts {
     self_update: bool,
     cmd: String,
     arg: String,
+    arg2: String,
+    arg3: String,
+    /// The expected checksum (SHA-256 or SHA-16).
+    sha: String,
+    /// The binary to install.
+    bin: String,
+    /// Where to install it.
+    dest: String,
+    /// The MCP endpoint (empty: the local one).
+    mcp_url: String,
+    /// The base of the daemon (empty: the local one).
+    base_url: String,
+    /// The legacy tunnel (8765) is wanted.
+    legacy_tunnel: bool,
+    /// Do not start anything (the install only).
+    no_start: bool,
+    /// Do not install the official binary (the diagnosis only).
+    no_install: bool,
+    /// Restart the daemon after the install.
+    restart: bool,
 }
 
 fn parse_args() -> Opts {
     let mut o = Opts {
         install_dir: PathBuf::from(DEFAULT_INSTALL),
         state_dir: PathBuf::from(DEFAULT_STATE),
+        prefix: PathBuf::from(DEFAULT_PREFIX),
+        service_d: PathBuf::from(DEFAULT_SERVICE_D),
         repo: DEFAULT_REPO.to_string(),
         port: DEFAULT_PORT,
         llm_url: std::env::var("MD_ONELINER_LLM_URL").ok(),
@@ -548,27 +580,69 @@ fn parse_args() -> Opts {
         self_update: std::env::var("MD_ONELINER_NO_SELF_UPDATE").is_err(),
         cmd: "emergencia".to_string(),
         arg: String::new(),
+        arg2: String::new(),
+        arg3: String::new(),
+        sha: String::new(),
+        bin: String::new(),
+        dest: String::new(),
+        mcp_url: String::new(),
+        base_url: String::new(),
+        legacy_tunnel: false,
+        no_start: false,
+        no_install: false,
+        restart: true,
     };
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut i = 0;
     while i < args.len() {
         let a = args[i].clone();
-        let mut valor = |i: &mut usize| -> Option<String> {
+        let valor = |i: &mut usize| -> Option<String> {
             *i += 1;
             args.get(*i).cloned()
+        };
+        // The same, but it does NOT swallow a flag: the words of a use are
+        // the ones that are not flags.
+        let palabra = |i: &mut usize| -> Option<String> {
+            let nxt = args.get(*i + 1)?;
+            if nxt.starts_with("--") {
+                return None;
+            }
+            *i += 1;
+            Some(nxt.clone())
         };
         match a.as_str() {
             "--install-dir" => o.install_dir = PathBuf::from(valor(&mut i).unwrap_or_default()),
             "--state-dir" => o.state_dir = PathBuf::from(valor(&mut i).unwrap_or_default()),
+            "--prefix" => o.prefix = PathBuf::from(valor(&mut i).unwrap_or_default()),
+            "--service-d" => o.service_d = PathBuf::from(valor(&mut i).unwrap_or_default()),
             "--repo" => o.repo = valor(&mut i).unwrap_or_default(),
             "--port" => o.port = valor(&mut i).and_then(|v| v.parse().ok()).unwrap_or(DEFAULT_PORT),
             "--llm-url" => o.llm_url = valor(&mut i),
             "--llm-model" => o.llm_model = valor(&mut i).unwrap_or_default(),
             "--no-self-update" => o.self_update = false,
+            "--sha16" | "--sha" | "--sha256" => o.sha = valor(&mut i).unwrap_or_default(),
+            "--bin" => o.bin = valor(&mut i).unwrap_or_default(),
+            "--dest" => o.dest = valor(&mut i).unwrap_or_default(),
+            "--mcp-url" => o.mcp_url = valor(&mut i).unwrap_or_default(),
+            "--base-url" => o.base_url = valor(&mut i).unwrap_or_default(),
+            "--legacy-tunnel" => o.legacy_tunnel = true,
+            "--no-start" => o.no_start = true,
+            "--no-install" => o.no_install = true,
+            "--no-restart" => o.restart = false,
             "-h" | "--help" | "help" => o.cmd = "help".to_string(),
             "enable" => {
                 o.cmd = "enable".to_string();
                 o.arg = valor(&mut i).unwrap_or_default();
+            }
+            "mcp" => {
+                o.cmd = "mcp".to_string();
+                o.arg = palabra(&mut i).unwrap_or_default();
+                o.arg2 = palabra(&mut i).unwrap_or_default();
+                o.arg3 = palabra(&mut i).unwrap_or_default();
+            }
+            "pending" => {
+                o.cmd = "pending".to_string();
+                o.arg = palabra(&mut i).unwrap_or_default();
             }
             otro => o.cmd = otro.to_string(),
         }
@@ -1594,8 +1668,9 @@ fn main() {
     if o.cmd == "help" {
         println!("md-oneliner {VERSION}");
         println!("no arguments = emergency: it recovers, diagnoses, finds intelligence and SENDS the report");
-        println!("usos: recover | reinstall | repair | provide | enable <adb|ssh> | update | analyze | harvest | diagnose | deep | prompt | clean | self-update");
-        println!("opciones: --install-dir D --state-dir S --repo R --port P --llm-url URL --llm-model M --no-self-update");
+        println!("usos: recover | reinstall | repair | provide | enable <adb|ssh> | update | analyze | harvest | diagnose | deep | prompt | clean | channels | pending | deploy | finalize | mcp | self-update");
+        println!("opciones: --install-dir D --state-dir S --prefix P --service-d D --repo R --port P --llm-url URL --llm-model M --no-self-update");
+        println!("         --sha16 HEX --bin PATH --dest PATH --mcp-url URL --base-url URL --legacy-tunnel --no-start --no-install --no-restart");
         std::process::exit(0);
     }
     if o.self_update && o.cmd != "self-update" {
@@ -1622,6 +1697,11 @@ fn main() {
         }
         "prompt" => prompt_cmd(&o),
         "clean" => clean(&o),
+        "channels" => extra::channels(&o),
+        "pending" => extra::pending(&o),
+        "deploy" => extra::deploy(&o),
+        "finalize" => extra::finalize(&o),
+        "mcp" => extra::mcp(&o),
         "self-update" => self_update(&o),
         otro => {
             say("error", &format!("unknown use: {otro} (md-oneliner help)"));
