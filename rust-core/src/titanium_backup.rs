@@ -425,7 +425,7 @@ pub fn extraer_paquete(ruta: &Path, destino: &Path) -> Result<Extraccion, String
             std::fs::create_dir_all(dir)
                 .map_err(|x| format!("no se pudo crear {}: {x}", dir.display()))?;
         }
-        // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de calidad):
+        // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de quality):
         // `fs::write` TRUNCA el destino antes de escribir ⇒ al restaurar
         // On a previous extraction, a failure midway left a
         // PARTIAL file and the good one was already destroyed (data loss

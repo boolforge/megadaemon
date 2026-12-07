@@ -2,7 +2,7 @@
 //!
 // ! THE ORDER OF THE JOB
 //! --------------------
-//! The steps run in the order of the `calidad` job of the CI, and the run
+//! The steps run in the order of the `quality` job of the CI, and the run
 // ! STOPS at the first blocking failure (the shell stopped too, because
 //! every step was a step of the job).  `--no-fail-fast` runs all of them
 // ! and reports all the failures: it costs the minutes of the runner, so it

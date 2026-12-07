@@ -385,7 +385,7 @@ impl ChunkCipher {
     /// pasaba la validación y el primer `seal_chunk` **panicaba** (el
     /// `.expect()` del error de AEGIS) en vez de devolver un error.
     ///
-    /// MEASURED (2026-11-23, auditoría de calidad): `backup_apps` reanuda
+    /// MEASURED (2026-11-23, auditoría de quality): `backup_apps` reanuda
     /// reading the master key from the key file **without validating it**
     /// (`unhex` ⇒ cualquier longitud) ⇒ un fichero de claves corrupto
     /// crashed the daemon with a panic instead of a clear error.
@@ -1263,7 +1263,7 @@ pub fn write_swift_backup(
     let mut out_bytes = Vec::new();
     out_bytes.extend_from_slice(page);
     out_bytes.extend_from_slice(&compressed);
-    // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de calidad): con
+    // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de quality): con
     // `fs::write` el fichero de backup se TRUNCABA antes de escribir ⇒ un
     // cut in half left a corrupt .dat in the final path (and the good
     // (if there was one, it was already destroyed).

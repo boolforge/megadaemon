@@ -136,7 +136,7 @@ pub fn sincronizar_drive() -> Result<Value, String> {
         o
     })
     .map_err(|e| format!("listar cola en Drive: {e}"))?;
-    // MEASURED (2026-11-23, auditoría de calidad): el status HTTP se
+    // MEASURED (2026-11-23, auditoría de quality): el status HTTP se
     // IGNORABA (`resp.1` y nada más).  Un 401/403/500 de Drive devolvía un
     // JSON de error ⇒ `lista["files"]` era `None` ⇒ el bucle no importaba
     // NADA y la función devolvía `{"ok": true, "importadas": 0}`: el
@@ -167,7 +167,7 @@ pub fn sincronizar_drive() -> Result<Value, String> {
         let dest = PathBuf::from(&state).join(format!("sync-{name}"));
         match crate::drive_native::download_file(&id, &dest, Some(&state)) {
             Ok(b) => {
-                // MEASURED (2026-11-23, auditoría de calidad): el `if let Ok`
+                // MEASURED (2026-11-23, auditoría de quality): el `if let Ok`
                 // was swallowing the error ⇒ a corrupt (or unreadable) remote queue
                 // se saltaba en silencio y el informe decía "descargada".
                 match std::fs::read_to_string(&dest) {

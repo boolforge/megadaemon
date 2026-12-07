@@ -74,7 +74,7 @@ pub struct PerfilModelo {
     /// The size of the context, in tokens.
     pub contexto_tokens: u32,
     /// The quality of the answer (0..100).
-    pub calidad: u8,
+    pub quality: u8,
     /// The tokens of the prompt.
     pub tokens_entrada: u32,
     /// The tokens of the answer.
@@ -86,14 +86,14 @@ pub struct PerfilModelo {
 
 impl PerfilModelo {
     /// A profile with the numbers of the test.
-    pub fn nuevo(id: &str, calidad: u8, latencia_ms: u64, coste_por_millon: f64) -> Self {
+    pub fn nuevo(id: &str, quality: u8, latencia_ms: u64, coste_por_millon: f64) -> Self {
         PerfilModelo {
             id: id.to_string(),
             disponible: true,
             latencia_ms,
             coste_por_millon,
             contexto_tokens: 4096,
-            calidad,
+            quality,
             tokens_entrada: 1200,
             tokens_salida: 400,
             tokens_entrada_resumido: 300,
@@ -120,7 +120,7 @@ pub struct Resultado {
     /// The cost of the mode, in dollars.
     pub coste_usd: f64,
     /// The quality of the answer (0..100).
-    pub calidad: u8,
+    pub quality: u8,
     /// The reason, in one line.
     pub explica: String,
 }
@@ -131,7 +131,7 @@ impl Resultado {
         if self.tokens == 0 {
             return 0.0;
         }
-        self.calidad as f64 / self.tokens as f64
+        self.quality as f64 / self.tokens as f64
     }
 
     /// The quality per second (the other measure of the bank).
@@ -139,7 +139,7 @@ impl Resultado {
         if self.ms == 0 {
             return 0.0;
         }
-        self.calidad as f64 / (self.ms as f64 / 1000.0)
+        self.quality as f64 / (self.ms as f64 / 1000.0)
     }
 }
 
@@ -166,10 +166,10 @@ pub fn evaluar(
                 tokens,
                 ms: local.latencia_ms,
                 coste_usd: 0.0,
-                calidad: local.calidad,
+                quality: local.quality,
                 explica: format!(
                     "solo-local: quality {} with {} tokens in {} ms, 0 credits",
-                    local.calidad, tokens, local.latencia_ms
+                    local.quality, tokens, local.latencia_ms
                 ),
             }
         }
@@ -177,7 +177,7 @@ pub fn evaluar(
             if !local.disponible && !remoto.disponible {
                 return imposible(modo, "neither the local engine nor the remote answers");
             }
-            if local.disponible && local.calidad >= calidad_minima {
+            if local.disponible && local.quality >= calidad_minima {
                 let tokens = local.tokens_entrada + local.tokens_salida;
                 return Resultado {
                     modo,
@@ -185,10 +185,10 @@ pub fn evaluar(
                     tokens,
                     ms: local.latencia_ms,
                     coste_usd: 0.0,
-                    calidad: local.calidad,
+                    quality: local.quality,
                     explica: format!(
                         "local-first: the local engine answers (quality {} >= {}), 0 credits",
-                        local.calidad, calidad_minima
+                        local.quality, calidad_minima
                     ),
                 };
             }
@@ -205,10 +205,10 @@ pub fn evaluar(
                 tokens,
                 ms: local.latencia_ms + remoto.latencia_ms,
                 coste_usd: remoto.coste(tokens),
-                calidad: remoto.calidad,
+                quality: remoto.quality,
                 explica: format!(
                     "local-first: the local engine is too weak (quality {} < {}) and the remote answers",
-                    local.calidad, calidad_minima
+                    local.quality, calidad_minima
                 ),
             }
         }
@@ -224,10 +224,10 @@ pub fn evaluar(
                     tokens,
                     ms: remoto.latencia_ms,
                     coste_usd: remoto.coste(tokens),
-                    calidad: remoto.calidad,
+                    quality: remoto.quality,
                     explica: format!(
                         "remote-first: the remote answers (quality {}), the local engine is the fallback",
-                        remoto.calidad
+                        remoto.quality
                     ),
                 };
             }
@@ -238,7 +238,7 @@ pub fn evaluar(
                 tokens,
                 ms: local.latencia_ms,
                 coste_usd: 0.0,
-                calidad: local.calidad,
+                quality: local.quality,
                 explica: "remote-first: the remote is down and the local engine answers"
                     .to_string(),
             }
@@ -257,7 +257,7 @@ pub fn evaluar(
                 tokens,
                 ms: local.latencia_ms + remoto.latencia_ms,
                 coste_usd: remoto.coste(tokens),
-                calidad: remoto.calidad,
+                quality: remoto.quality,
                 explica: format!(
                     "split: the local engine extracts ({} tokens) and the remote reasons with the summary ({} tokens in total)",
                     local.tokens_entrada + local.tokens_salida,
@@ -275,7 +275,7 @@ fn imposible(modo: Modo, motivo: &str) -> Resultado {
         tokens: 0,
         ms: 0,
         coste_usd: 0.0,
-        calidad: 0,
+        quality: 0,
         explica: format!("{}: {}", modo.nombre(), motivo),
     }
 }
@@ -309,7 +309,7 @@ pub fn mejor_modo(local: &PerfilModelo, remoto: &PerfilModelo, calidad_minima: u
             salida.explica = format!(
                 "{} (quality {} with {} tokens in {} ms, {:.6} credits): {}",
                 r.modo.nombre(),
-                r.calidad,
+                r.quality,
                 r.tokens,
                 r.ms,
                 r.coste_usd,
@@ -326,8 +326,8 @@ pub fn mejor_modo(local: &PerfilModelo, remoto: &PerfilModelo, calidad_minima: u
 
 /// Does `a` win against `b`?
 fn gana(a: &Resultado, b: &Resultado) -> bool {
-    if a.calidad != b.calidad {
-        return a.calidad > b.calidad;
+    if a.quality != b.quality {
+        return a.quality > b.quality;
     }
     if (a.coste_usd - b.coste_usd).abs() > f64::EPSILON {
         return a.coste_usd < b.coste_usd;
@@ -377,7 +377,7 @@ mod tests {
     fn con_un_local_debil_manda_el_remoto() {
         let r = mejor_modo(&local_debil(), &remoto(), 60);
         assert_eq!(r.modo, Modo::RemotoPrimero, "{}", r.explica);
-        assert_eq!(r.calidad, 90);
+        assert_eq!(r.quality, 90);
     }
 
     #[test]
@@ -390,7 +390,7 @@ mod tests {
         // tokens of input instead of 1400.  The total is higher because the
         // local engine spends its own tokens, and the bank knows it.
         assert!(rr.tokens_entrada_resumido < rr.tokens_entrada);
-        assert_eq!(div.calidad, rr.calidad, "the remote reasons in both");
+        assert_eq!(div.quality, rr.quality, "the remote reasons in both");
         assert!(div.ms > solo.ms, "the split waits for the two");
     }
 
@@ -430,7 +430,7 @@ mod tests {
     #[test]
     fn el_modo_local_primero_cae_al_remoto_si_el_local_es_malo() {
         let r = evaluar(Modo::LocalPrimero, &local_debil(), &remoto(), 60);
-        assert_eq!(r.calidad, 90);
+        assert_eq!(r.quality, 90);
         assert!(r.explica.contains("too weak"), "{}", r.explica);
     }
 }

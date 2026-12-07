@@ -75,7 +75,7 @@
 //! Las extensiones a registrar salen de [`extensiones`] (la lista completa) o
 //! de [`anuncios`] (sólo las que el cliente ha pedido: el opt-in medido).
 //!
-//! ## Robustez (directiva del jefe: mínimo `unsafe`, calidad máxima)
+//! ## Robustez (directiva del jefe: mínimo `unsafe`, quality máxima)
 //!
 //! MEASURED in this file:
 //!

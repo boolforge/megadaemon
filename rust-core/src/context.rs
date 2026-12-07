@@ -53,7 +53,7 @@
 //! `compaction_epoch::Mensaje::chars`), nunca en tokens inventados.
 
 // ---------------------------------------------------------------------------
-// Lints de este módulo (directiva del jefe: `unsafe` al MÍNIMO, calidad al MÁXIMO)
+// Lints de este módulo (directiva del jefe: `unsafe` al MÍNIMO, quality al MÁXIMO)
 // ---------------------------------------------------------------------------
 // `forbid(unsafe_code)`: este módulo es **100 % seguro por construcción** —
 // arma texto en memoria, no toca el sistema (ni ficheros, ni sockets, ni

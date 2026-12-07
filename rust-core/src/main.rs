@@ -236,7 +236,7 @@ fn main() {
                         "version": env!("CARGO_PKG_VERSION"),
                     }),
                 );
-                // MEASURED (2026-11-23, auditoría de calidad): la cola de tareas
+                // MEASURED (2026-11-23, auditoría de quality): la cola de tareas
                 // se guardaba en disco (`task_scheduler::persist`) pero
                 // `task_scheduler::restore` NO se llamaba NUNCA en todo el
                 // crate => cada reinicio del daemon (o cada auto-actualización
@@ -1195,10 +1195,10 @@ fn main() {
             std::process::exit(if ok { 0 } else { 1 });
         }
 
-        // v18 — El harness de MegaDaemon: el daemon corre los bancos con su
-        // propia linea de comandos (con plazo por paso) y devuelve el informe.
+        // v18 — The MegaDaemon harness: the daemon runs the banks with its
+        // own command line (with deadline per step) and returns the report.
         //   megadaemon-core harness <oneliner|shell|gates> [--json]
-        // Codigo de salida: 0 = todo verde, 1 = algo rojo.
+        // Output code: 0 = all green, 1 = some red.
         "harness" => {
             let banco = args.get(2).cloned().unwrap_or_else(|| "oneliner".to_string());
             let json = args.iter().any(|a| a == "--json");

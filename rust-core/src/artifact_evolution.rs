@@ -161,7 +161,7 @@ impl EvolucionArtefacto {
     }
 }
 
-/// Una medicion de calidad de una propuesta.
+/// Una medicion de quality de una propuesta.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EjecucionCalidad {
     /// Identificador de la ejecucion.
@@ -174,7 +174,7 @@ pub struct EjecucionCalidad {
     pub resumen: String,
 }
 
-/// Estado de una barra de calidad.
+/// Estado de una barra de quality.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum EstadoBarra {
     /// There is still nothing accepted: it continues to improve.

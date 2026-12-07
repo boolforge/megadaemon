@@ -1489,7 +1489,7 @@ impl KeyMaterial {
 
     /// Escribe el fichero de claves con permisos `0600`.
     ///
-    /// MEASURED (2026-11-23, auditoría de calidad): antes usaba
+    /// MEASURED (2026-11-23, auditoría de quality): antes usaba
     /// `fs::write` + `set_permissions(0o600)` ⇒ el fichero (que contiene la
     /// MASTER key and SENSITIVE key in hexadecimal) was created with the mode of the
     /// umask (0644) and only then be restrictive: there is a window in the
@@ -1858,7 +1858,7 @@ pub fn export(
     let manifest_path = opts
         .out_dir
         .join(format!("{}.manifest.json", opts.level.profile()));
-    // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de calidad): con
+    // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de quality): con
     // `fs::write` el manifiesto se TRUNCABA antes de escribir ⇒ un corte a
     // half left a corrupt JSON, and the manifest is the REFERENCE that
     // usa `verify` y el restore ("el manifiesto manda"): un manifiesto a
@@ -2425,7 +2425,7 @@ pub fn restore(
                     continue;
                 }
             }
-            // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de calidad):
+            // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de quality):
             // `fs::write` TRUNCA el destino antes de escribir ⇒ con
             // `--overwrite`, un fallo a mitad dejaba un fichero PARCIAL y
             // the good one was already destroyed.  With tmp + rename, the destination

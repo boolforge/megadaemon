@@ -810,7 +810,7 @@ mod tests {
 
     #[test]
     fn detecta_elf_y_go() {
-        // MEASURED 2026-11-23 (job `calidad`): la ruta estaba FIJA a la máquina
+        // MEASURED 2026-11-23 (job `quality`): la ruta estaba FIJA a la máquina
         // que tiene el binario real (`/workspace/agy-re/...`), así que en el
         // runner the test was skipped WITHOUT SAYING ANYTHING (a green that does not check
         // nothing).  Now:

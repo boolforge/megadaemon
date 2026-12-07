@@ -50,7 +50,7 @@
 //!    habilitado) y llama a [`list_options`].
 
 // ---------------------------------------------------------------------------
-// Lints de este módulo (directiva del jefe: `unsafe` al MÍNIMO, calidad al MÁXIMO)
+// Lints de este módulo (directiva del jefe: `unsafe` al MÍNIMO, quality al MÁXIMO)
 // ---------------------------------------------------------------------------
 // `forbid(unsafe_code)`: este módulo es **100 % seguro** por construcción
 // (sólo datos y JSON: ni ficheros, ni sockets, ni `libc`).  Es `forbid` y no

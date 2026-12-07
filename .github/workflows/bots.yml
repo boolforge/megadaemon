@@ -4,7 +4,7 @@ name: bots
 #
 # WHY A SEPARATE WORKFLOW AND NO MORE GATE STEPS
 # ---------------------------------------------------
-# MEASURED (2026-12-06): el gate del repositorio (`md-calidad`, en
+# MEASURED (2026-12-06): el gate del repositorio (`md-quality`, en
 # `build.yml`) es el VEREDICTO (fmt, clippy, la suite, las puertas y el
 # exit code).  This workflow does NOT decide if the repository is okay:
 # GATHER external reviewers, publish what they see, and annotate the PR.
@@ -135,7 +135,7 @@ jobs:
           path: rust-core/Cargo.lock
 
   profunda:
-    name: "bots de la revision PROFUNDA (la estructura, el orden y la calidad)"
+    name: "bots de la revision PROFUNDA (la estructura, el orden y la quality)"
     # MEASURED (2026-12-06): the gate says whether the repository COMPILES.
     # These reviewers say whether it is WELL BUILT: the structure, the dead
     # code, the unused dependencies, the size of the binary, the coverage of

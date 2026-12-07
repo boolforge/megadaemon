@@ -23,7 +23,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![warn(missing_docs)]
 //
-// MEASURED (2026-12-06, CI run 47665989973): the clippy of the "calidad" job
+// MEASURED (2026-12-06, CI run 47665989973): the clippy of the "quality" job
 // (`cargo clippy --release --all-targets -- -D warnings`) returned 3.382
 // errors, 2.754 of them `missing_docs`: the documentation debt of the old
 // modules (a module of 180 lines with 30 public fields and no comment).
@@ -619,3 +619,7 @@ pub mod tokens_vault;
 // emergency tool of the phone, the shell banks and the gates) with its OWN
 // command line, with a deadline per step, and returns the report in JSON.
 pub mod harness;
+// The history of the versions: the ledger of the installs (state/versions.ndjson)
+// and the state of now (which binary runs, which one is on disk, when the last
+// install was).  It is what /api/versions returns and what the Web UI shows.
+pub mod versions;

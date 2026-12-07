@@ -124,7 +124,7 @@ k "movil real" "ver docs/TELEMETRIA_DRIVE.md (bloqueado: sin tunel ni ADB)"
 
 # --- resumen ----------------------------------------------------------------
 say "== ACCION SIGUIENTE =="
-say "  1) CI: si 'calidad' esta en rojo por tests NUESTOS, se arreglan; los"
+say "  1) CI: si 'quality' esta en rojo por tests NUESTOS, se arreglan; los"
 say "     rojos de audit_scout_* / audit_adversarial son preexistentes."
 say "  2) Movil: sin tunel ni ADB no hay instrumentacion en vivo. La"
 say "     telemetria a Drive es justamente el mecanismo para que se"

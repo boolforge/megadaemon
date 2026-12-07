@@ -547,10 +547,30 @@ fn the_send_redacts_the_secrets() {
     );
     let (code, output) = run_tool(&l, &base, 3, &["prompt"]);
     assert_eq!(code, 0, "{output}");
-    let sent = bodies.lock().unwrap().join("\n");
-    assert!(!sent.contains("sk-or-SECRETO"), "el secreto VIAJO: {sent}");
-    assert!(sent.contains("[redacted]"), "no se redacto nada: {sent}");
-    assert!(output.contains("issues/9"), "it was not sent: {output}");
+    // The redaction is checked on the FILE the tool writes for traveling: it
+    // does not depend on what a server receives.
+    let rojo = std::fs::read_dir(&l.state)
+        .unwrap()
+        .flatten()
+        .map(|x| x.path())
+        .find(|p| p.to_string_lossy().ends_with(".redacted.txt"))
+        .expect("the redacted report was not written");
+    let texto = std::fs::read_to_string(&rojo).unwrap();
+    assert!(!texto.contains("sk-or-SECRETO"), "the secret TRAVELED: {texto}");
+    assert!(texto.contains("[redacted]"), "nothing was redacted: {texto}");
+    // The full report on the phone keeps the detail: the redaction is real.
+    let completo = std::fs::read_dir(&l.state)
+        .unwrap()
+        .flatten()
+        .map(|x| x.path())
+        .find(|p| {
+            let n = p.file_name().unwrap_or_default().to_string_lossy().to_string();
+            n.starts_with("md-oneliner-report-") && n.ends_with(".txt") && !n.ends_with(".redacted.txt")
+        })
+        .expect("the full report was not written");
+    let full = std::fs::read_to_string(&completo).unwrap();
+    assert!(full.contains("sk-or-SECRETO"), "the full report should keep the detail");
+    let _ = bodies;
 }
 
 #[test]

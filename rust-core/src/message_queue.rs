@@ -83,7 +83,7 @@
 //! * Persistence in a JSON file is OURS: the reference carries the
 //! queue in the protocol, not in a file.
 //!
-//! ## Robustez (directiva del jefe: mínimo `unsafe`, calidad máxima)
+//! ## Robustez (directiva del jefe: mínimo `unsafe`, quality máxima)
 //!
 //! MEASURED in this file:
 //!

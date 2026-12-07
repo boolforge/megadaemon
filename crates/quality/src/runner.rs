@@ -99,6 +99,6 @@ pub fn ejecutar(programa: &str, args: &[String], dir: &Path, entorno_limpio: boo
 fn ruta_log() -> PathBuf {
     let n = CONTADOR.fetch_add(1, Ordering::SeqCst);
     let mut ruta = std::env::temp_dir();
-    ruta.push(format!("md-calidad-{}-{}.log", std::process::id(), n));
+    ruta.push(format!("md-quality-{}-{}.log", std::process::id(), n));
     ruta
 }

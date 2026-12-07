@@ -175,7 +175,7 @@ pub fn main_como_binario(args: &[String]) -> ExitCode {
 }
 
 fn uso() {
-    println!("md-calidad [all|suite|steps] [options]");
+    println!("md-quality [all|suite|steps] [options]");
     println!();
     println!("  all      the whole quality check (the default)");
     println!("  suite    only the suite of rust-core (what tools/ci-suite.sh runs)");

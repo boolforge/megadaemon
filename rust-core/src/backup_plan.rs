@@ -496,7 +496,7 @@ pub fn write_plan(path: &Path, decision: &PlanDecision) -> Result<(), String> {
         "decision": decision,
         "hash": decision.hash(),
     });
-    // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de calidad): con
+    // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de quality): con
     // `fs::write` el fichero del plan se TRUNCABA antes de escribir ⇒ un
     // corte a mitad dejaba un plan corrupto y `read_plan` fallaba con
     // "plan inválido" (el plan decide QUÉ se respalda: perderlo es perder

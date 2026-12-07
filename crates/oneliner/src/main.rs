@@ -800,6 +800,20 @@ fn instalar_daemon(o: &Opts, rel: &Release) -> Result<String, String> {
     );
     let rep = install::install_atomically(&o.install_dir, &destino, &esperado)?;
     let _ = std::fs::remove_file(&destino);
+    // The ledger of the versions: when, what, from where and by what.
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(o.state_dir.join("versions.ndjson"))
+    {
+        let _ = writeln!(
+            f,
+            "{{\"ts\":{},\"source\":\"md-oneliner\",\"version\":\"{}\",\"sha256\":\"{}\"}}",
+            journal::now_epoch(),
+            rel.tag,
+            rep.sha256
+        );
+    }
     say(
         "install",
         &format!("installed sha256 {} (the previous one is in .prev)", rep.sha256),
@@ -1138,6 +1152,15 @@ fn prompt_cmd(o: &Opts) -> i32 {
         Ok(_) => {
             say("prompt", &format!("report + prompt written to {}", destino.display()));
             let _ = std::fs::write(format!("/sdcard/{nombre}"), &texto);
+            // The version that TRAVELS is written too: the redaction is then
+            // something the bank can check on disk, without depending on what
+            // a server receives.
+            let rojo = destino.with_extension("redacted.txt");
+            let _ = std::fs::write(&rojo, redactar(&texto));
+            say(
+                "prompt",
+                &format!("the redacted version (the one that travels): {}", rojo.display()),
+            );
             say("prompt", &format!("copy in /sdcard/{nombre} (to take it out of the phone)"));
         }
         Err(e) => say("prompt", &format!("could not write {}: {e}", destino.display())),

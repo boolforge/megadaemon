@@ -12,7 +12,7 @@
 //!   * **cola** de tareas delegables (`submit`),
 //! * **deterministic routing** that always prefers the free account
 //! appropriate and reserve payment accounts as a last resort
-//!     (`pick_account`), incluyendo *learning* por cuenta (EWMA de calidad),
+//!     (`pick_account`), incluyendo *learning* por cuenta (EWMA de quality),
 //!   * **contabilidad** de tokens, coste estimado y éxito por cuenta
 //!     (`stats`),
 //!   * **plantillas de prompt** por tipo de tarea (`prompt_template`),
@@ -60,7 +60,7 @@ pub const MAX_PRIORITY: i32 = 100;
 /// Maximum attempts per task before giving it up as failed.
 pub const MAX_ATTEMPTS: usize = 3;
 
-/// Factor de suavizado (α) de la EWMA de calidad/éxito.
+/// Factor de suavizado (α) de la EWMA de quality/éxito.
 pub const EWMA_ALPHA: f32 = 0.30;
 
 /// Neutral quality prior: an account with no history is worth 0.5 (neither good nor
@@ -297,7 +297,7 @@ pub struct AccountStats {
     pub ok: u32,
     pub failed: u32,
     pub consecutive_failures: u32,
-    /// EWMA de calidad/éxito (0.0..=1.0).
+    /// EWMA de quality/éxito (0.0..=1.0).
     pub score: f32,
     /// Tasa de éxito (0.0..=1.0).
     pub success_rate: f32,
@@ -878,7 +878,7 @@ impl DelegateEngine {
     /// 4. a igualdad de cuota, **menor coste estimado** es mejor;
     /// 5. accounts that failed **recently** (consecutive failures) and
     /// those with the worst overall success rate are penalized;
-    /// 6. desempate por **calidad aprendida** (EWMA) y por **prioridad**
+    /// 6. desempate por **quality aprendida** (EWMA) y por **prioridad**
     ///    declarada; si todo empata, por `id` (alfabético), de modo que el
     /// result is always the same for the same input.
     pub fn pick_account(&self, task: &DelegationTask) -> Result<String, String> {
@@ -994,7 +994,7 @@ impl DelegateEngine {
             crate::effective_config::f64_de("delegacion.coste_puntos_por_usd", 200.0);
         s -= self.effective_cost(acc, task) * coste_puntos;
 
-        // 4) calidad aprendida (EWMA 0..1 → hasta 25 puntos).
+        // 4) quality aprendida (EWMA 0..1 → hasta 25 puntos).
         let calidad_puntos = crate::effective_config::f64_de("delegacion.calidad_puntos", 25.0);
         s += self.score(&acc.id) as f64 * calidad_puntos;
 
@@ -4221,7 +4221,7 @@ mod tests {
         let elegido = e.pick_account(&task("code", &["code"])).unwrap();
         assert!(elegido.starts_with("deepseek"), "elegida: {}", elegido);
         // "research" can be done by kimi and chatgpt; the one with the most quota wins
-        // (desconocida = mediana) desempatando por calidad y prioridad:
+        // (desconocida = mediana) desempatando por quality y prioridad:
         // deterministic, but always within the free capabilities.
         let elegido2 = e.pick_account(&task("research", &["research"])).unwrap();
         assert!(
@@ -4605,7 +4605,7 @@ mod tests {
         let id = e.submit(task("research", &["research"]));
         e.record_attempt(&id, attempt("kimi-free", "kimi-k3", true, None));
         let antes = e.score("kimi-free");
-        assert!(antes > QUALITY_PRIOR, "un acierto sube la calidad: {antes}");
+        assert!(antes > QUALITY_PRIOR, "un acierto sube la quality: {antes}");
 
         // Save and rebuild (what happens on every boot).
         let estado = estado_desde_motor(&e);
@@ -4690,7 +4690,7 @@ mod tests {
         let motor = motor_desde_estado(&estado);
         assert!(
             motor.score("kimi-free") > QUALITY_PRIOR,
-            "un acierto sube la calidad: {}",
+            "un acierto sube la quality: {}",
             motor.score("kimi-free")
         );
         let _ = std::fs::remove_file(&ruta);

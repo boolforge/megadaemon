@@ -1299,7 +1299,7 @@ pub fn open(vault: &str, passphrase: &str, dest: &str) -> Result<Vec<String>, St
             fs::create_dir_all(parent)
                 .map_err(|e| format!("creación de {}: {}", parent.display(), e))?;
         }
-        // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de calidad):
+        // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de quality):
         // `fs::write` TRUNCA el destino antes de escribir ⇒ al abrir una
         // vault above a previous extraction, a failure in the middle
         // It left a PARTIAL file and the good one was already destroyed.
@@ -1664,7 +1664,7 @@ pub fn seal_dir_streaming(
     f.flush()
         .map_err(|e| format!("escritura de {}: {}", out, e))?;
     // fsync + atomic post: in the final path there is always a vault
-    // COMPLETA (MEASURED 2026-11-23, auditoría de calidad).
+    // COMPLETA (MEASURED 2026-11-23, auditoría de quality).
     f.sync_all()
         .map_err(|e| format!("sincronización de {}: {}", out, e))?;
     drop(f);

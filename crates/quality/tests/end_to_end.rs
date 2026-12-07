@@ -33,7 +33,7 @@ impl Drop for Repo {
 impl Repo {
     fn nuevo(nombre: &str) -> Repo {
         let dir =
-            std::env::temp_dir().join(format!("md-calidad-e2e-{}-{}", std::process::id(), nombre));
+            std::env::temp_dir().join(format!("md-quality-e2e-{}-{}", std::process::id(), nombre));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("rust-core")).unwrap();
         fs::create_dir_all(dir.join("tools")).unwrap();
@@ -130,7 +130,7 @@ fn entorno(repo: &Repo, modo: &str) -> Vec<(String, String)> {
 
 // / Runs the binary and returns its exit code and everything is printed.
 fn correr(repo: &Repo, modo: &str, extra: &[&str]) -> (i32, String) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_md-calidad"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_md-quality"));
     cmd.args(extra);
     for (k, v) in entorno(repo, modo) {
         cmd.env(k, v);
@@ -143,7 +143,7 @@ fn correr(repo: &Repo, modo: &str, extra: &[&str]) -> (i32, String) {
 
 // / Runs the binary with some variables of the fakes changed.
 fn correr_con(repo: &Repo, modo: &str, extra: &[&str], cambios: &[(&str, &str)]) -> (i32, String) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_md-calidad"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_md-quality"));
     cmd.args(extra);
     for (k, v) in entorno(repo, modo) {
         cmd.env(k, v);
@@ -294,7 +294,7 @@ fn la_raiz_del_repositorio_se_busca_hacia_arriba() {
     // (the same rule as the gates).
     let repo = Repo::nuevo("raiz");
     repo.cargo_falso();
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_md-calidad"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_md-quality"));
     cmd.args(["steps"]).env_remove("MEGADAEMON_REPO");
     let salida = cmd
         .current_dir(repo.dir.join("rust-core"))

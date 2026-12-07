@@ -1,5 +1,5 @@
 [package]
-name = "megadaemon-calidad"
+name = "megadaemon-quality"
 version = "1.0.0"
 edition = "2021"
 description = "The quality check of MegaDaemon as a binary: the format, the clippy, the tests of the shared crates, the suite of rust-core with the known reds, the gates and the verdict."
@@ -12,11 +12,11 @@ license = "MIT"
 # the same binary the CI invokes today (md-gates), so the checks are the
 # same checks, not a copy of them.
 [lib]
-name = "megadaemon_calidad"
+name = "megadaemon_quality"
 path = "src/lib.rs"
 
 [[bin]]
-name = "md-calidad"
+name = "md-quality"
 path = "src/main.rs"
 
 [dependencies]

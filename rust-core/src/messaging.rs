@@ -3375,7 +3375,7 @@ mod tests {
         // base (`temp_telegram_db(true, 42)` en las líneas 3439, 3490 y 3650)
         // and the tests run IN PARALLEL: one deleted the file with
         // `remove_file` mientras otro lo tenía abierto => "attempt to write a
-        // readonly database" y "disk I/O error" => el job `calidad` de `main`
+        // readonly database" y "disk I/O error" => el job `quality` de `main`
         // caía en rojo (MEASURED en el run 46424406020).
         //
         // Now each call has its OWN route (atomic counter): it is the

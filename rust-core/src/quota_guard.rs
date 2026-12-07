@@ -238,7 +238,7 @@ pub fn persistir() {
     let v = serde_json::to_value(&*m).unwrap_or_else(|_| json!({}));
     drop(m);
     let _ = std::fs::create_dir_all(crate::cockpit_server::state_dir());
-    // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de calidad): con
+    // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de quality): con
     // `fs::write` el fichero de cuota se TRUNCABA antes de escribir ⇒ un
     // corte a mitad dejaba un JSON corrupto y `restaurar_en` lo descartaba
     // silently (the daemon forgot about the supplier's fee and

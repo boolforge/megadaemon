@@ -348,7 +348,7 @@ impl SpamLists {
 
     /// Guarda las listas en el `state_dir` con permisos **0600**.
     ///
-    /// MEASURED (2026-11-23, auditoría de calidad): antes usaba
+    /// MEASURED (2026-11-23, auditoría de quality): antes usaba
     /// `fs::write` + `set_mode_600` (que además ignoraba el error del
     /// chmod) ⇒ the file was created with umask mode (0644) and only
     /// then it becomes restrictive: there is a window in which the lists (numbers

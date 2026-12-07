@@ -154,7 +154,7 @@ jobs:
       # MEASURED (2026-11-28): a test harness that copied a module from the
       # librería (`#[path = "../src/x.rs"]`) rompía la compilación del
       # target de tests (dentro del arnés `crate::` es la raíz del arnés)
-      # => el job "calidad" moría con rc=101 SIN ejecutar ni un test, tras
+      # => el job "quality" moría con rc=101 SIN ejecutar ni un test, tras
       # 15-20 min of runner.  This gate detects it in seconds.
       - name: "the gate of the secrets (no credential in the versioned tree)"
         # MEASURED (2026-12-06): tools/drive_ls.py carried FOUR Google API
@@ -295,7 +295,7 @@ jobs:
         run: cargo test
 
   quality:
-    name: calidad (fmt + clippy + tests)
+    name: quality (fmt + clippy + tests)
     # MEASURED (2026-12-04, the private-repository lane): the HEAVY jobs
     # are the ones that eat the minutes of the free plan (40.5 of the 54.6
     # that a complete run costs).  With the repository variable
@@ -337,7 +337,7 @@ jobs:
       # could not be identified" (MEASURED 2026-11-22) was a bug of a `sed`
       # and a `grep` in a script that only ran in the CI.
       #
-      # Now it is ONE binary (crates/calidad, `md-calidad`): the same
+      # Now it is ONE binary (crates/quality, `md-quality`): the same
       # checks, the same order, the same blocking, ONE verdict and ONE exit
       # code.  It stops at the first blocking failure (the shell stopped
       # too, because every check was a step of the job) and it publishes the
@@ -347,15 +347,15 @@ jobs:
       - name: "build the Rust gates (no dependencies)"
         run: cargo build --release --offline --manifest-path crates/gates/Cargo.toml
       - name: "build the quality binary (Rust, no dependencies)"
-        run: cargo build --release --offline --manifest-path crates/calidad/Cargo.toml
+        run: cargo build --release --offline --manifest-path crates/quality/Cargo.toml
       - name: "the quality check (the format, the clippy, the tests, the suite, the gates and the verdict)"
-        run: crates/calidad/target/release/md-calidad all
+        run: crates/quality/target/release/md-quality all
 
       # MEASURED (2026-12-05): the binary that runs the quality check has its
       # OWN tests (22 unit + 9 end-to-end against a fake cargo and fake gates)
       # and the CI did not run them.
-      - name: "the tests of the quality binary itself (crates/calidad)"
-        run: cargo test --manifest-path crates/calidad/Cargo.toml --lib --tests
+      - name: "the tests of the quality binary itself (crates/quality)"
+        run: cargo test --manifest-path crates/quality/Cargo.toml --lib --tests
 
   build-android:
     name: build ARM64 (Android / NDK)

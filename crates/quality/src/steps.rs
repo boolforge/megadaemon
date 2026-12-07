@@ -3,7 +3,7 @@
 //!
 // ! THE LIST IS THE JOB
 //! -------------------
-//! Every step here is a step of the `calidad` job of the CI, with the same
+//! Every step here is a step of the `quality` job of the CI, with the same
 // ! command, the same directory and the same blocking.  The mapping is in
 //! `docs/CI.md` and the test `las_ordenes_son_las_del_job` checks that
 // ! This list does not drift away from the job.
@@ -313,7 +313,7 @@ mod tests {
     // / A fake repository with one workflow: the shell expanded
     /// `.github/workflows/*.yml` and the gate receives the files.
     fn repo_de_prueba() -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("md-calidad-pasos-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("md-quality-pasos-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let workflows = dir.join(".github").join("workflows");
         fs::create_dir_all(&workflows).unwrap();

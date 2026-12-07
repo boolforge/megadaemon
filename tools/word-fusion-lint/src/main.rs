@@ -21,7 +21,7 @@
 //! * Files **modified in the working tree** are skipped: if another agent
 //! is editing mid-PRESS, this lint cannot make the tree red
 //! shared.  In CI the tree is clean ⇒ everything is scanned.
-//! * Hay una **línea base** (`tests/data/fusion_baseline.txt`): los hallazgos
+//! * There is a **baseline** (`tests/data/fusion_baseline.txt`): the findings
 //! acquaintances are accepted; only the **new** ones fail.
 
 use std::collections::{HashMap, HashSet};
@@ -126,7 +126,7 @@ impl Lint {
     }
 
     /// A2: is this token a fusion "Spanish connector + English word"?
-    /// `freq` = apariciones del token en el corpus (sólo se juzgan los hapax).
+    /// `freq` = occurrences of the token in the corpus (only the hapax are judged).
     ///
     /// The prefix can be a connector **plus a letter**: the actual artifact is
     /// `unydployer` (= "un" + "y" + "deployer"), no "undeployer".  Se exige que

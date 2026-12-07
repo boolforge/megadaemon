@@ -2,7 +2,7 @@
 //! nobody declared.
 //!
 // ! MEASURED (2026-12-03): the CI ran this with a SHELL block (grep + sed +
-//! a for loop) inside the `calidad` job: a script that only runs in the
+//! a for loop) inside the `quality` job: a script that only runs in the
 // ! CI, that the editor cannot check and that nobody can call from a tool.
 // ! Now it is a gate of the repository, in Rust, with a self-test.
 //!

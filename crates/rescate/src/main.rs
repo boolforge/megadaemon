@@ -101,6 +101,9 @@ impl Ctx {
 
     /// Writes the result of a step: in the log of the steps and in the
     /// journal of the phone (one JSON line per operation).
+    ///
+    /// The INSTALL also goes to the ledger of the versions
+    /// (state/versions.ndjson): when, what and by what.
     fn record(&mut self, step: Step, status: StepStatus, detail: &str) {
         self.steps.record(step, status, detail);
         let entry = JournalEntry {

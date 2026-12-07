@@ -3210,6 +3210,12 @@ fn handle_client(mut stream: TcpStream) {
                     &json!({
                         "ok": true,
                         "build": crate::self_update::build_info()["short"].as_str().unwrap_or("?").to_string(),
+                        // The history of the versions in the health itself: when it
+                        // was installed and whether the binary that RUNS is the one
+                        // on disk (the old-binary case was invisible until now).
+                        "installed_at": crate::versions::history()["installed_at"].clone(),
+                        "running_is_disk": crate::versions::history()["running_is_disk"].clone(),
+                        "running_sha256": crate::versions::history()["running_sha256"].clone(),
                         "uptime_sec": uptime_secs(),
                         "charging": st.charging,
                         "battery_pct": st.capacity_pct

@@ -298,7 +298,7 @@ fn los_fixtures_son_pequenos_y_tienen_su_desplazamiento() {
         // in a copy that has them; without them you jump, just like the rest
         // de tests de este fichero (que usan `leer()`).
         // MEASURED (2026-11-23): the test always failed in the IQ with "missing
-        // fixture" y bloqueaba el job `calidad`.
+        // fixture" y bloqueaba el job `quality`.
         let meta = match std::fs::metadata(&ruta) {
             Ok(m) => m,
             Err(_) => {

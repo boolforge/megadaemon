@@ -11,7 +11,7 @@
 //!     --> src/app_intel.rs:2738
 //! ```
 //!
-//! y el target de test `root_hide_app_intel` no compilaba (el job de calidad
+//! y el target de test `root_hide_app_intel` no compilaba (el job de quality
 //! fell).  Now the **library** modules are used, which is what
 //! recommends the original comment of this file.
 

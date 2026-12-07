@@ -535,7 +535,7 @@ pub fn persist() {
 
 /// Restore the queue from disk.
 ///
-/// MEASURED (2026-11-23, auditoría de calidad): antes `restore()` devolvía 0
+/// MEASURED (2026-11-23, auditoría de quality): antes `restore()` devolvía 0
 /// whether there was no queue or the queue was CORRUPT (invalid JSON) ⇒
 /// the caller could not distinguish "there is nothing to restore" from "the
 /// work was lost" (bug class #4 of the 4 real engine bugs
@@ -1091,7 +1091,7 @@ pub fn expirar_leases() -> usize {
     let mut q = queue().lock().unwrap_or_else(|p| p.into_inner());
     let mut n = 0;
     for t in q.iter_mut() {
-        // MEASURED (2026-11-23, auditoría de calidad): `expirar_leases` sólo
+        // MEASURED (2026-11-23, auditoría de quality): `expirar_leases` sólo
         // miraba las tareas EN CURSO (`Running`).  Una tarea REPARTIDA
         // (`repartir_por_nodo` la deja en `Pending` con `node` y
         // `lease_expira` puestos) cuyo nodo moría ANTES de empezarla se

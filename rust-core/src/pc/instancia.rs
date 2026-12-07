@@ -671,7 +671,7 @@ pub fn tablon(
         "movil real", "ver docs/TELEMETRIA_DRIVE.md (bloqueado: sin tunel ni ADB)"
     ));
     s.push_str("== ACCION SIGUIENTE ==\n");
-    s.push_str("  1) CI: si 'calidad' esta en rojo por tests NUESTROS, se arreglan; los\n");
+    s.push_str("  1) CI: si 'quality' esta en rojo por tests NUESTROS, se arreglan; los\n");
     s.push_str("     rojos de audit_scout_* / audit_adversarial son preexistentes.\n");
     s.push_str("  2) Movil: sin tunel ni ADB no hay instrumentacion en vivo. La\n");
     s.push_str("     telemetria a Drive es justamente el mecanismo para que se\n");
