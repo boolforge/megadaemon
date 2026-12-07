@@ -52,21 +52,22 @@ jobs:
       - uses: actions/checkout@v4
 
       # --- la emulacion --------------------------------------------------
-      - name: "qemu-user-static + binfmt + la glibc de ARM64"
+      # MEDIDO (2026-12-07): el job NO depende del binfmt del kernel: usa el
+      # prefijo explicito de qemu-user (qemu-aarch64-static), que funciona
+      # aunque el runner no tenga mounted /proc/sys/fs/binfmt_misc (en el
+      # sandbox de este repo NO se puede montar: "permission denied").
+      - name: "qemu-user-static + la glibc de ARM64 del runner"
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq qemu-user-static
-          # El binfmt: sin el, el kernel no sabe ejecutar un ELF ARM64.
-          if ! grep -q binfmt_misc /proc/mounts; then
-            sudo mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc || true
-          fi
-          sudo update-binfmts --enable qemu-aarch64 || true
-          # El daemon de Linux ARM64 es dinamico: necesita su libc.
+          # La libc del ARM64: el daemon de Linux ARM64 es dinamico.
           sudo dpkg --add-architecture arm64
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libc6:arm64 libgcc-s1:arm64
+          sudo apt-get install -y -qq qemu-user-static libc6:arm64 libgcc-s1:arm64
           qemu-aarch64-static --version | head -1
+          # MEASURED (2026-12-07): el asset ARM64 de la release pide
+          # GLIBC_2.39 (lo compila ubuntu-24.04).  Con una glibc mas vieja el
+          # binario NO arranca ("version GLIBC_2.39 not found") y el job
+          # falla con un mensaje claro, que dice de que es.
 
       - name: "Instalar Rust estable"
         uses: dtolnay/rust-toolchain@stable
@@ -100,7 +101,7 @@ jobs:
           chmod 755 "$bin"
           # La prueba de fuego: el daemon ARM64 contesta /health.  Si esto
           # falla, el fallo es de la emulacion (y no del rescate).
-          "$bin" cockpit 18199 &
+          qemu-aarch64-static -L /usr/aarch64-linux-gnu "$bin" cockpit 18199 &
           pid=$!
           listo=0
           for _ in $(seq 1 60); do
@@ -113,6 +114,7 @@ jobs:
           kill "$pid" 2>/dev/null || true
           if [ "$listo" -ne 1 ]; then
             echo "::error::el binario ARM64 no contesta /health bajo qemu"
+            echo "::error::si el log dice 'version GLIBC_2.39 not found', el runner es viejo (hace falta ubuntu-24.04 o posterior)"
             exit 1
           fi
           echo "el binario ARM64 real contesta /health bajo qemu"
@@ -124,10 +126,15 @@ jobs:
       - name: "el binario ARM64 REAL en el smoke test del rescate"
         env:
           MD_RESCATE_ARM64_BIN: ${runner.temp}}/arm64/megadaemon-core-linux-arm64
+          # El prefijo SOLO aqui: los tests del daemon de mentira son x86_64
+          # y con el prefijo de qemu no arrancarian.
+          MEGADAEMON_RESCATE_RUNNER: qemu-aarch64-static -L /usr/aarch64-linux-gnu
         run: cargo test --manifest-path crates/rescate/Cargo.toml --test arm64_real -- --nocapture
 
       # --- el rescate entero ---------------------------------------------
       - name: "el rescate entero con el binario ARM64 real (el camino feliz)"
+        env:
+          MEGADAEMON_RESCATE_RUNNER: qemu-aarch64-static -L /usr/aarch64-linux-gnu
         run: |
           set -euo pipefail
           cargo build --release --manifest-path crates/rescate/Cargo.toml
@@ -156,6 +163,8 @@ jobs:
           echo "el rescate PROBO el binario ARM64 real y lo instalo"
 
       - name: "el rollback: el binario ARM64 de ANDROID no arranca"
+        env:
+          MEGADAEMON_RESCATE_RUNNER: qemu-aarch64-static -L /usr/aarch64-linux-gnu
         run: |
           set -uo pipefail
           bin="crates/rescate/target/release/md-rescate"

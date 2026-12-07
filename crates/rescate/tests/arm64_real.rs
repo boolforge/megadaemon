@@ -89,10 +89,6 @@ fn un_binario_arm64_real_que_no_arranca_hace_rollback() {
     // is NOT a program anymore, and the kernel/qemu refuses to run it.
     let corte = datos.len().min(64 * 1024);
     std::fs::write(&roto, &datos[..corte]).expect("se puede escribir el corte");
-    std::os::unix::fs::PermissionsExt::set_mode(
-        &std::fs::metadata(&roto).expect("metadata").permissions(),
-        0o755,
-    );
     let sha = checksum::sha256_file(&roto).expect("se puede leer el corte");
     let request = smoke::SmokeRequest {
         binary: roto,
