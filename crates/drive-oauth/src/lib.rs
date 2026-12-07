@@ -651,16 +651,18 @@ impl TokenStatus {
 ///   `EXPIRED`.
 /// * anything else (network, `invalid_client`, HTTP 5xx, garbage) =>
 ///   `UNKNOWN`: the state of the credential is simply not known.
-pub fn classify_refresh_response(status: u16, body: &str) -> TokenStatus {
+pub fn classify_refresh_response(status: u16, body: &str, secretos: &[&str]) -> TokenStatus {
     match parse_token_response(status, body) {
         TokenOutcome::Access { access_token, .. } => TokenStatus::Ok {
             access_token_fingerprint: sha16_hex(access_token.as_bytes()),
         },
         TokenOutcome::Error { error, description } => {
+            // The detail is PRINTED (in the CLI and in the JSON): the
+            // description of Google is free text, asi que se filtra.
             let detail = if description.is_empty() {
                 error.clone()
             } else {
-                format!("{}: {}", error, description)
+                format!("{}: {}", error, redact(&description, secretos))
             };
             if error == "invalid_grant" {
                 let lower = description.to_ascii_lowercase();
@@ -907,7 +909,9 @@ pub fn exchange_authorization_code<T: Transport + ?Sized>(
         } => {
             let refresh_token = refresh_token.ok_or_else(|| {
                 Error::OAuth(
-                    "Google did not return a refresh_token. The account was probably already                      authorized for this client: revoke the access at                      https://myaccount.google.com/permissions and run it again."
+                    "Google did not return a refresh_token. The account was probably already \\
+                     authorized for this client: revoke the access at \\
+                     https://myaccount.google.com/permissions and run it again."
                         .to_string(),
                 )
             })?;
@@ -918,7 +922,13 @@ pub fn exchange_authorization_code<T: Transport + ?Sized>(
             })
         }
         TokenOutcome::Error { error, description } => {
-            Err(Error::OAuth(describe_oauth_error(&error, &description)))
+            // The secret AND the code are redacted: the description of
+            // Google is free text and can echo a parameter of the request.
+            Err(Error::OAuth(describe_oauth_error(
+                &error,
+                &description,
+                &[&config.client_secret, code],
+            )))
         }
         TokenOutcome::Malformed { detail } => Err(Error::Transport(detail)),
     }
@@ -947,7 +957,13 @@ pub fn refresh_access_token<T: Transport + ?Sized>(
             expires_in: expires_in.unwrap_or(3600),
         }),
         TokenOutcome::Error { error, description } => {
-            Err(Error::OAuth(describe_oauth_error(&error, &description)))
+            // The secret AND the refresh token are redacted (the
+            // description of Google is free text).
+            Err(Error::OAuth(describe_oauth_error(
+                &error,
+                &description,
+                &[&config.client_secret, refresh_token],
+            )))
         }
         TokenOutcome::Malformed { detail } => Err(Error::Transport(detail)),
     }
@@ -973,11 +989,69 @@ pub fn check_drive_access<T: Transport + ?Sized>(
     )))
 }
 
-fn describe_oauth_error(error: &str, description: &str) -> String {
+/// The maximum length of an error message that is shown.
+const MAX_ERROR: usize = 200;
+
+/// The shapes of the tokens that must NEVER reach a log or a report.
+///
+/// MEASURED (2026-12-07, revision): the `error_description` of Google is FREE
+/// TEXT (its error server writes it) and can echo the value of a parameter of
+/// the request.  These are the shapes of the tokens of this project.
+const PATRONES_TOKEN: [&str; 6] = [
+    "ya29.",
+    "1//",
+    "4/0A",
+    "ghp_",
+    "mdaemon_sk_live_",
+    "GOCSPX-",
+];
+
+/// Redacts a message that comes from outside (the error of Google): the
+/// secrets that we know AND the shapes of a token are removed, and the
+/// message is cut.
+///
+/// MEASURED (2026-12-07, revision): the description de Google se imprimia
+/// TAL CUAL y es texto libre: puede llevar el valor de un parametro de la
+/// peticion (el `client_secret`, un token).  Ahora se filtra.
+pub fn redact(texto: &str, secretos: &[&str]) -> String {
+    let mut out = texto.to_string();
+    for secreto in secretos {
+        if !secreto.is_empty() {
+            out = out.replace(secreto, "[redactado]");
+        }
+    }
+    for patron in PATRONES_TOKEN {
+        out = redact_por_patron(&out, patron);
+    }
+    if out.chars().count() > MAX_ERROR {
+        out = out.chars().take(MAX_ERROR).collect::<String>() + "...";
+    }
+    out
+}
+
+/// Replaces what follows a pattern (up to a space or a punctuation).
+fn redact_por_patron(texto: &str, patron: &str) -> String {
+    let mut out = String::with_capacity(texto.len());
+    let mut resto = texto;
+    while let Some(pos) = resto.find(patron) {
+        out.push_str(&resto[..pos + patron.len()]);
+        let cola = &resto[pos + patron.len()..];
+        let fin = cola
+            .find(|c: char| c.is_whitespace() || ",;'\"()[]{}".contains(c))
+            .unwrap_or(cola.len());
+        out.push_str("[redactado]");
+        resto = &cola[fin..];
+    }
+    out.push_str(resto);
+    out
+}
+
+/// The error of Google, with the description FILTERED.
+fn describe_oauth_error(error: &str, description: &str, secretos: &[&str]) -> String {
     if description.is_empty() {
         error.to_string()
     } else {
-        format!("{}: {}", error, description)
+        format!("{}: {}", error, redact(description, secretos))
     }
 }
 
@@ -1575,7 +1649,11 @@ pub fn run_verify<T: Transport + ?Sized>(
     ));
     let response = post_form_with_retry(transport, &config.token_url, &form, policy)?;
     Ok(VerifyOutcome {
-        status: classify_refresh_response(response.status, &response.body),
+        status: classify_refresh_response(
+            response.status,
+            &response.body,
+            &[&credential.client_secret, &credential.refresh_token],
+        ),
         credentials_path: paths.credentials.clone(),
         client_id: config.client_id,
         refresh_token_fingerprint: sha16_hex(credential.refresh_token.as_bytes()),
@@ -1652,7 +1730,11 @@ pub fn run_authorize<T: Transport + ?Sized, S: CodeSource + ?Sized, O: Sink + ?S
                 &credential.refresh_token,
             ));
             match post_form_with_retry(transport, &config.token_url, &form, policy) {
-                Ok(response) => match classify_refresh_response(response.status, &response.body) {
+                Ok(response) => match classify_refresh_response(
+                    response.status,
+                    &response.body,
+                    &[&config.client_secret, &credential.refresh_token],
+                ) {
                     TokenStatus::Ok { .. } => {
                         out.message("NO HACE FALTA: el refresh_token actual sigue siendo valido.");
                         return Ok(AuthorizeOutcome::NotNeeded {
@@ -1717,10 +1799,15 @@ pub fn run_authorize<T: Transport + ?Sized, S: CodeSource + ?Sized, O: Sink + ?S
         RedirectOutcome::Error {
             error, description, ..
         } => {
+            // MEASURED (2026-12-07, revision): la descripcion de una URL de
+            // redireccion la escribe el servidor de la redireccion: es texto
+            // libre y puede llevar el valor de un parametro.  Se filtra (el
+            // client_secret y las formas de token; el codigo de autorizacion
+            // cae en el patron 4/0A).
             return Err(Error::OAuth(match description {
-                Some(d) => format!("{}: {}", error, d),
+                Some(d) => format!("{}: {}", error, redact(&d, &[&config.client_secret])),
                 None => error,
-            }))
+            }));
         }
         RedirectOutcome::Invalid { detail } => return Err(Error::Redirect(detail)),
     };
@@ -1799,7 +1886,8 @@ pub fn run_token(input: &str) -> Result<TokenOutcomeReport> {
         } => Ok(TokenOutcomeReport {
             code: None,
             error: Some(error),
-            description,
+            // Se filtra: esta descripcion la imprime el CLI y va al --json.
+            description: description.map(|d| redact(&d, &[])),
             state,
         }),
         RedirectOutcome::Invalid { detail } => Err(Error::Redirect(detail)),
@@ -2054,23 +2142,61 @@ mod tests {
         let revoked = classify_refresh_response(
             400,
             r#"{"error":"invalid_grant","error_description":"Token has been expired or revoked."}"#,
+            &[],
         );
         assert_eq!(revoked.label(), "REVOKED");
         assert!(revoked.needs_renewal());
 
-        let expired = classify_refresh_response(400, r#"{"error":"expired_token"}"#);
+        let expired = classify_refresh_response(400, r#"{"error":"expired_token"}"#, &[]);
         assert_eq!(expired.label(), "EXPIRED");
 
-        let other = classify_refresh_response(400, r#"{"error":"invalid_client"}"#);
+        let other = classify_refresh_response(400, r#"{"error":"invalid_client"}"#, &[]);
         assert_eq!(other.label(), "UNKNOWN");
 
-        let server = classify_refresh_response(503, "not json at all");
+        let server = classify_refresh_response(503, "not json at all", &[]);
         assert_eq!(server.label(), "UNKNOWN");
 
         let fine =
-            classify_refresh_response(200, r#"{"access_token":"ya29.abc","expires_in":3599}"#);
+            classify_refresh_response(200, r#"{"access_token":"ya29.abc","expires_in":3599}"#, &[]);
         assert_eq!(fine.label(), "OK");
         assert!(!fine.needs_renewal());
+    }
+
+    // --- The redaction ----------------------------------------------------
+
+    #[test]
+    fn la_descripcion_de_la_url_de_redireccion_tampoco_esparce_nada() {
+        // MEASURED (2026-12-07, revision): el segundo vector era este: la
+        // descripcion del error de la URL pegada se imprimia TAL CUAL.
+        let url =
+            "http://localhost/?error=access_denied&error_description=el+secreto+GOCSPX-secreto";
+        let error = run_token(url).unwrap();
+        let descripcion = error.description.unwrap_or_default();
+        assert!(!descripcion.contains("GOCSPX-secreto"), "{}", descripcion);
+        assert!(descripcion.contains("[redactado]"), "{}", descripcion);
+    }
+
+    #[test]
+    fn la_descripcion_de_google_no_puede_esparcir_un_secreto() {
+        // MEASURED (2026-12-07, revision): la descripcion de Google es TEXTO
+        // LIBRE y puede llevar el valor de un parametro de la peticion.
+        let secreto = "GOCSPX-secreto-de-prueba";
+        let token = "ya29.un-token-de-acceso";
+        let texto = format!(
+            "invalid_client: el secreto {} y el token {}",
+            secreto, token
+        );
+        let limpio = redact(&texto, &[secreto]);
+        assert!(!limpio.contains(secreto), "{}", limpio);
+        assert!(!limpio.contains(token), "{}", limpio);
+        assert!(limpio.contains("[redactado]"), "{}", limpio);
+        // Y lo que parece un token, aunque no sea nuestro.
+        assert!(!redact("ya29.abc", &[]).contains("ya29.abc"));
+        assert!(!redact("1//refresh-de-google", &[]).contains("refresh-de-google"));
+        assert!(!redact("4/0Aabc-codigo", &[]).contains("4/0Aabc-codigo"));
+        // Y el mensaje se corta.
+        let largo = "x".repeat(500);
+        assert!(redact(&largo, &[]).chars().count() <= 210);
     }
 
     // --- The exchange ------------------------------------------------------

@@ -133,7 +133,13 @@ fn responder(cabecera: &str, cuerpo: &str) -> String {
         }
         if cuerpo.contains("grant_type=authorization_code") {
             if cuerpo.contains("code=codigo-malo") {
-                return http(400, r#"{"error":"invalid_grant"}"#);
+                // La descripcion de Google es TEXTO LIBRE: aqui se
+                // equivoca a ECHAR el secreto del cliente.  El tool no lo
+                // debe imprimir (la revision del 2026-12-07 lo encontro).
+                return http(
+                    400,
+                    r#"{"error":"invalid_grant","error_description":"el secreto es sec y el token es ya29.acceso"}"#,
+                );
             }
             return http(
                 200,
@@ -342,6 +348,58 @@ fn ningun_secreto_se_imprime() {
             salida
         );
     }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn la_descripcion_de_google_no_esparce_el_secreto() {
+    let _ = fake();
+    let (dir, _path) = credencial("fuga", MUERTO);
+    let cli = cli(&dir, Some("codigo-malo"));
+    let paths = resolve_paths(&cli, None, None);
+    let transporte = HttpTransport::new(std::time::Duration::from_secs(5));
+    let mut banco = Banco::default();
+    let mut fuente = Fuente::Codigo("codigo-malo".to_string());
+    let error = run_authorize(
+        &transporte,
+        &mut fuente,
+        &mut banco,
+        &cli,
+        &paths,
+        &RetryPolicy::default(),
+    )
+    .unwrap_err();
+    // El error se imprime: el cliente_secret y el token de acceso que
+    // Google echoes en su descripcion NO pueden salir.
+    let salida = format!("{} {:?}", error, banco.lineas);
+    assert!(!salida.contains("ya29.acceso"), "{}", salida);
+    assert!(!salida.contains("sec"), "{}", salida);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn la_descripcion_del_error_de_la_url_pegada_no_esparce_nada() {
+    let _ = fake();
+    let (dir, _path) = credencial("urlerror", MUERTO);
+    // El jefe pega una url de redireccion con un error: su descripcion la
+    // escribio el servidor de la redireccion (texto libre).
+    let url = "http://localhost/?error=access_denied&error_description=el+secreto+GOCSPX-secreto-de-prueba";
+    let cli = cli(&dir, Some(url));
+    let paths = resolve_paths(&cli, None, None);
+    let transporte = HttpTransport::new(std::time::Duration::from_secs(5));
+    let mut banco = Banco::default();
+    let mut fuente = Fuente::Codigo(String::new());
+    let error = run_authorize(
+        &transporte,
+        &mut fuente,
+        &mut banco,
+        &cli,
+        &paths,
+        &RetryPolicy::default(),
+    )
+    .unwrap_err();
+    let salida = format!("{} {:?}", error, banco.lineas);
+    assert!(!salida.contains("GOCSPX-secreto-de-prueba"), "{}", salida);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

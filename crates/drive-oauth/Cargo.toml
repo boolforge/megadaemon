@@ -51,5 +51,5 @@ ureq = { version = "=3.5.2", features = ["rustls"] }
 [profile.release]
 opt-level = 2
 lto = true
-codegen-unums = 1
+codegen-units = 1
 strip = true
