@@ -19,59 +19,59 @@ static CONTADOR: AtomicUsize = AtomicUsize::new(0);
 
 /// A simulated phone: the root, the install dir and the state dir.
 struct Lab {
-    raiz: PathBuf,
+    root: PathBuf,
     install: PathBuf,
     state: PathBuf,
 }
 
 fn lab() -> Lab {
     let n = CONTADOR.fetch_add(1, Ordering::SeqCst);
-    let raiz = std::env::temp_dir().join(format!("md-oneliner-banco-{}-{}", std::process::id(), n));
-    let _ = std::fs::remove_dir_all(&raiz);
-    let install = raiz.join("install");
-    let state = raiz.join("state");
+    let root = std::env::temp_dir().join(format!("md-oneliner-banco-{}-{}", std::process::id(), n));
+    let _ = std::fs::remove_dir_all(&root);
+    let install = root.join("install");
+    let state = root.join("state");
     std::fs::create_dir_all(&install).unwrap();
     std::fs::create_dir_all(&state).unwrap();
-    Lab { raiz, install, state }
+    Lab { root, install, state }
 }
 
 impl Drop for Lab {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.raiz);
+        let _ = std::fs::remove_dir_all(&self.root);
     }
 }
 
 /// A fake HTTP server: path -> (status, body).
-fn servidor(rutas: HashMap<String, (u16, Vec<u8>)>) -> String {
+fn server(rutas: HashMap<String, (u16, Vec<u8>)>) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let puerto = listener.local_addr().unwrap().port();
+    let port = listener.local_addr().unwrap().port();
     std::thread::spawn(move || {
-        for flujo in listener.incoming() {
-            let Ok(mut f) = flujo else { continue };
-            let Ok(clon) = f.try_clone() else { continue };
-            let mut lector = BufReader::new(clon);
-            let mut linea = String::new();
-            if lector.read_line(&mut linea).is_err() {
+        for stream in listener.incoming() {
+            let Ok(mut f) = stream else { continue };
+            let Ok(clone) = f.try_clone() else { continue };
+            let mut reader = BufReader::new(clone);
+            let mut line = String::new();
+            if reader.read_line(&mut line).is_err() {
                 continue;
             }
-            let ruta = linea.split_whitespace().nth(1).unwrap_or("/").to_string();
+            let route = line.split_whitespace().nth(1).unwrap_or("/").to_string();
             loop {
                 let mut l = String::new();
-                if lector.read_line(&mut l).unwrap_or(0) == 0 || l == "\r\n" || l == "\n" {
+                if reader.read_line(&mut l).unwrap_or(0) == 0 || l == "\r\n" || l == "\n" {
                     break;
                 }
             }
-            let (estado, cuerpo) = rutas.get(&ruta).cloned().unwrap_or((404, b"no".to_vec()));
-            let cabecera = format!(
-                "HTTP/1.1 {estado} X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                cuerpo.len()
+            let (status, body) = rutas.get(&route).cloned().unwrap_or((404, b"no".to_vec()));
+            let header = format!(
+                "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
             );
-            let _ = f.write_all(cabecera.as_bytes());
-            let _ = f.write_all(&cuerpo);
+            let _ = f.write_all(header.as_bytes());
+            let _ = f.write_all(&body);
             let _ = f.flush();
         }
     });
-    format!("http://127.0.0.1:{puerto}")
+    format!("http://127.0.0.1:{port}")
 }
 
 type Mapa = std::sync::Arc<std::sync::Mutex<HashMap<String, (u16, Vec<u8>)>>>;
@@ -79,16 +79,16 @@ type Cuerpos = std::sync::Arc<std::sync::Mutex<Vec<String>>>;
 
 /// A fake server whose routes are filled AFTER it knows its own port, and
 /// that keeps the bodies it receives (to check what was SENT).
-fn servidor_compartido() -> (String, Mapa, Cuerpos) {
+fn shared_server() -> (String, Mapa, Cuerpos) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let puerto = listener.local_addr().unwrap().port();
-    let mapa: Mapa = Default::default();
-    let cuerpos: Cuerpos = Default::default();
-    let m = mapa.clone();
-    let c = cuerpos.clone();
+    let port = listener.local_addr().unwrap().port();
+    let map: Mapa = Default::default();
+    let bodies: Cuerpos = Default::default();
+    let m = map.clone();
+    let c = bodies.clone();
     std::thread::spawn(move || {
-        for flujo in listener.incoming() {
-            let Ok(f) = flujo else { continue };
+        for stream in listener.incoming() {
+            let Ok(f) = stream else { continue };
             // Every connection in its own thread, with a read timeout: a stuck
             // client can NEVER block the bank (this is what hung it).
             let m = m.clone();
@@ -96,25 +96,25 @@ fn servidor_compartido() -> (String, Mapa, Cuerpos) {
             std::thread::spawn(move || {
                 let mut f = f;
                 let _ = f.set_read_timeout(Some(Duration::from_secs(5)));
-                let Ok(clon) = f.try_clone() else { return };
-                let mut lector = BufReader::new(clon);
-                let mut linea = String::new();
-                if lector.read_line(&mut linea).is_err() {
+                let Ok(clone) = f.try_clone() else { return };
+                let mut reader = BufReader::new(clone);
+                let mut line = String::new();
+                if reader.read_line(&mut line).is_err() {
                     return;
                 }
-                let ruta = linea.split_whitespace().nth(1).unwrap_or("/").to_string();
-                let mut largo = 0usize;
+                let route = line.split_whitespace().nth(1).unwrap_or("/").to_string();
+                let mut length = 0usize;
                 let mut espera_100 = false;
                 loop {
                     let mut l = String::new();
-                    if lector.read_line(&mut l).unwrap_or(0) == 0 || l == "
+                    if reader.read_line(&mut l).unwrap_or(0) == 0 || l == "
 " || l == "
 " {
                         break;
                     }
                     let bajo = l.to_lowercase();
                     if let Some(v) = bajo.strip_prefix("content-length:") {
-                        largo = v.trim().parse().unwrap_or(0);
+                        length = v.trim().parse().unwrap_or(0);
                     }
                     if bajo.starts_with("expect:") {
                         espera_100 = true;
@@ -128,34 +128,34 @@ fn servidor_compartido() -> (String, Mapa, Cuerpos) {
 ");
                     let _ = f.flush();
                 }
-                if largo > 0 && largo < 1_000_000 {
-                    let mut buf = vec![0u8; largo];
-                    if lector.read_exact(&mut buf).is_ok() {
+                if length > 0 && length < 1_000_000 {
+                    let mut buf = vec![0u8; length];
+                    if reader.read_exact(&mut buf).is_ok() {
                         c.lock().unwrap().push(String::from_utf8_lossy(&buf).to_string());
                     }
                 }
-                let (estado, cuerpo) =
-                    m.lock().unwrap().get(&ruta).cloned().unwrap_or((404, b"no".to_vec()));
-                let cabecera = format!(
-                    "HTTP/1.1 {estado} X
+                let (status, body) =
+                    m.lock().unwrap().get(&route).cloned().unwrap_or((404, b"no".to_vec()));
+                let header = format!(
+                    "HTTP/1.1 {status} X
 Content-Length: {}
 Connection: close
 
 ",
-                    cuerpo.len()
+                    body.len()
                 );
-                let _ = f.write_all(cabecera.as_bytes());
-                let _ = f.write_all(&cuerpo);
+                let _ = f.write_all(header.as_bytes());
+                let _ = f.write_all(&body);
                 let _ = f.flush();
             });
         }
     });
-    (format!("http://127.0.0.1:{puerto}"), mapa, cuerpos)
+    (format!("http://127.0.0.1:{port}"), map, bodies)
 }
 
 /// Fills the routes of a release whose assets point at the server itself.
-fn release_en(mapa: &Mapa, base: &str, daemon: &[u8], sha_malo: bool) {
-    let sha = if sha_malo { "0".repeat(64) } else { checksum::sha256_bytes(daemon) };
+fn release_into(map: &Mapa, base: &str, daemon: &[u8], bad_sha: bool) {
+    let sha = if bad_sha { "0".repeat(64) } else { checksum::sha256_bytes(daemon) };
     let json = release_json(
         "vbanco",
         &[
@@ -171,7 +171,7 @@ fn release_en(mapa: &Mapa, base: &str, daemon: &[u8], sha_malo: bool) {
             ),
         ],
     );
-    let mut m = mapa.lock().unwrap();
+    let mut m = map.lock().unwrap();
     m.insert("/repos/falso/falso/releases/latest".to_string(), (200, json.into_bytes()));
     m.insert("/assets/megadaemon-core-linux-x86_64".to_string(), (200, daemon.to_vec()));
     m.insert(
@@ -182,33 +182,33 @@ fn release_en(mapa: &Mapa, base: &str, daemon: &[u8], sha_malo: bool) {
 }
 
 /// A fake /health that answers 200.
-fn servidor_salud() -> u16 {
+fn health_server() -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let puerto = listener.local_addr().unwrap().port();
+    let port = listener.local_addr().unwrap().port();
     std::thread::spawn(move || {
-        for flujo in listener.incoming() {
-            let Ok(mut f) = flujo else { continue };
+        for stream in listener.incoming() {
+            let Ok(mut f) = stream else { continue };
             let mut buf = [0u8; 2048];
             let _ = f.read(&mut buf);
-            let cuerpo = b"{\"ok\":true,\"sha256\":\"falso\"}";
-            let cabecera = format!(
+            let body = b"{\"ok\":true,\"sha256\":\"falso\"}";
+            let header = format!(
                 "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                cuerpo.len()
+                body.len()
             );
-            let _ = f.write_all(cabecera.as_bytes());
-            let _ = f.write_all(cuerpo);
+            let _ = f.write_all(header.as_bytes());
+            let _ = f.write_all(body);
         }
     });
-    puerto
+    port
 }
 
 /// The JSON of a release with its assets.
-fn release_json(tag: &str, activos: &[(&str, String, u64)]) -> String {
-    let lista: Vec<String> = activos
+fn release_json(tag: &str, assets: &[(&str, String, u64)]) -> String {
+    let lista: Vec<String> = assets
         .iter()
-        .map(|(nombre, url, tam)| {
+        .map(|(nombre, url, size)| {
             format!(
-                "{{\"name\":\"{nombre}\",\"id\":1,\"browser_download_url\":\"{url}\",\"size\":{tam}}}"
+                "{{\"name\":\"{nombre}\",\"id\":1,\"browser_download_url\":\"{url}\",\"size\":{size}}}"
             )
         })
         .collect();
@@ -216,12 +216,12 @@ fn release_json(tag: &str, activos: &[(&str, String, u64)]) -> String {
 }
 
 /// The fake daemon: it does nothing (the bank decides whether /health answers).
-fn daemon_falso() -> Vec<u8> {
+fn fake_daemon() -> Vec<u8> {
     b"#!/system/bin/sh\nsleep 5\n".to_vec()
 }
 
 /// Runs the real binary in the lab.
-fn ejecutar(l: &Lab, base: &str, deadline: u64, args: &[&str]) -> (i32, String) {
+fn run_tool(l: &Lab, base: &str, deadline: u64, args: &[&str]) -> (i32, String) {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_md-oneliner"));
     cmd.args(args)
         .arg("--install-dir")
@@ -237,81 +237,43 @@ fn ejecutar(l: &Lab, base: &str, deadline: u64, args: &[&str]) -> (i32, String) 
         .env_remove("GEMINI_API_KEY")
         .env_remove("OPENROUTER_API_KEY")
         .env_remove("OPENAI_API_KEY")
-        .current_dir(&l.raiz);
+        .current_dir(&l.root);
     // The run has a deadline: a tool that hangs is killed and the test says so.
-    let mut hijo = cmd.stdout(std::process::Stdio::piped())
+    let mut child = cmd.stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .spawn()
         .unwrap();
-    let limite = std::time::Instant::now() + Duration::from_secs(60);
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
     loop {
-        if let Ok(Some(estado)) = hijo.try_wait() {
-            let salida = hijo.wait_with_output().unwrap_or_else(|_| {
+        if let Ok(Some(status)) = child.try_wait() {
+            let output = child.wait_with_output().unwrap_or_else(|_| {
                 std::process::Output {
-                    status: estado,
+                    status: status,
                     stdout: Vec::new(),
                     stderr: Vec::new(),
                 }
             });
             return (
-                estado.code().unwrap_or(-1),
+                status.code().unwrap_or(-1),
                 format!(
                     "{}{}",
-                    String::from_utf8_lossy(&salida.stdout),
-                    String::from_utf8_lossy(&salida.stderr)
+                    String::from_utf8_lossy(&output.stdout),
+                    String::from_utf8_lossy(&output.stderr)
                 ),
             );
         }
-        if std::time::Instant::now() > limite {
-            let _ = hijo.kill();
+        if std::time::Instant::now() > deadline {
+            let _ = child.kill();
             return (-2, "the tool did NOT finish in 60 s (killed by the bank)".to_string());
         }
         std::thread::sleep(Duration::from_millis(100));
     }
 }
 
-/// The release of the bank: the daemon and its checksum, served from memory.
-fn release_falsa(base: &str, daemon: &[u8], sha_malo: bool) -> HashMap<String, (u16, Vec<u8>)> {
-    let mut rutas = HashMap::new();
-    let sha = if sha_malo {
-        "0".repeat(64)
-    } else {
-        checksum::sha256_bytes(daemon)
-    };
-    let json = release_json(
-        "vbanco",
-        &[
-            (
-                "megadaemon-core-linux-x86_64",
-                format!("{base}/assets/megadaemon-core-linux-x86_64"),
-                daemon.len() as u64,
-            ),
-            (
-                "megadaemon-core-linux-x86_64.sha256",
-                format!("{base}/assets/megadaemon-core-linux-x86_64.sha256"),
-                65,
-            ),
-        ],
-    );
-    rutas.insert(
-        "/repos/falso/falso/releases/latest".to_string(),
-        (200, json.into_bytes()),
-    );
-    rutas.insert(
-        "/assets/megadaemon-core-linux-x86_64".to_string(),
-        (200, daemon.to_vec()),
-    );
-    rutas.insert(
-        "/assets/megadaemon-core-linux-x86_64.sha256".to_string(),
-        (200, format!("{sha}  megadaemon-core-linux-x86_64\n").into_bytes()),
-    );
-    rutas
-}
-
 // ---------------------------------------------------------------- harvest ---
 
 #[test]
-fn harvest_encuentra_las_claves_y_nunca_las_imprime() {
+fn harvest_finds_the_keys_and_never_prints_them() {
     let l = lab();
     std::fs::write(l.state.join("openrouter.key"), "sk-or-falsa-123456\n").unwrap();
     std::fs::write(l.state.join("gemini.key"), "AIza-falsa-987654\n").unwrap();
@@ -320,60 +282,60 @@ fn harvest_encuentra_las_claves_y_nunca_las_imprime() {
         r#"{"openai":{"api_key":"sk-openai-falsa"},"modelo":"x"}"#,
     )
     .unwrap();
-    let base = servidor(HashMap::new());
-    let (codigo, salida) = ejecutar(&l, &base, 3, &["harvest"]);
-    assert_eq!(codigo, 0, "harvest deberia salir con 0: {salida}");
-    assert!(salida.contains("openrouter"), "{salida}");
-    assert!(salida.contains("google"), "{salida}");
-    assert!(salida.contains("openai"), "{salida}");
+    let base = server(HashMap::new());
+    let (code, output) = run_tool(&l, &base, 3, &["harvest"]);
+    assert_eq!(code, 0, "harvest should exit with 0: {output}");
+    assert!(output.contains("openrouter"), "{output}");
+    assert!(output.contains("google"), "{output}");
+    assert!(output.contains("openai"), "{output}");
     // The values must NEVER be in the output.
-    assert!(!salida.contains("sk-or-falsa"), "la clave se imprimio: {salida}");
-    assert!(!salida.contains("AIza-falsa"), "la clave se imprimio: {salida}");
-    assert!(!salida.contains("sk-openai-falsa"), "la clave se imprimio: {salida}");
+    assert!(!output.contains("sk-or-falsa"), "the key was printed: {output}");
+    assert!(!output.contains("AIza-falsa"), "the key was printed: {output}");
+    assert!(!output.contains("sk-openai-falsa"), "the key was printed: {output}");
 }
 
 #[test]
-fn harvest_sin_claves_dice_donde_busca() {
+fn harvest_without_keys_says_where_it_looks() {
     let l = lab();
-    let base = servidor(HashMap::new());
-    let (codigo, salida) = ejecutar(&l, &base, 3, &["harvest"]);
-    assert_eq!(codigo, 1, "sin claves deberia salir con 1: {salida}");
-    assert!(salida.contains("no se encontro"), "{salida}");
-    assert!(salida.contains("GEMINI_API_KEY"), "{salida}");
+    let base = server(HashMap::new());
+    let (code, output) = run_tool(&l, &base, 3, &["harvest"]);
+    assert_eq!(code, 1, "without keys it should exit with 1: {output}");
+    assert!(output.contains("no provider key was found"), "{output}");
+    assert!(output.contains("GEMINI_API_KEY"), "{output}");
 }
 
 // ------------------------------------------------------------------ clean ---
 
 #[test]
-fn clean_borra_los_temporales_y_el_prev_cuando_el_daemon_responde() {
+fn clean_removes_the_temp_files_and_the_prev_when_the_daemon_answers() {
     let l = lab();
     let tmp = l.state.join("tmp");
     std::fs::create_dir_all(&tmp).unwrap();
     std::fs::write(tmp.join("a.part"), vec![0u8; 4096]).unwrap();
     std::fs::write(l.install.join("megadaemon-core.prev"), vec![1u8; 2048]).unwrap();
-    let puerto = servidor_salud();
-    let base = servidor(HashMap::new());
-    let (codigo, salida) = ejecutar(&l, &base, 3, &["clean", "--port", &puerto.to_string()]);
-    assert_eq!(codigo, 0, "clean deberia salir con 0: {salida}");
-    assert!(!tmp.join("a.part").exists(), "el temporal sigue: {salida}");
-    assert!(!l.install.join("megadaemon-core.prev").exists(), "el .prev sigue: {salida}");
+    let port = health_server();
+    let base = server(HashMap::new());
+    let (code, output) = run_tool(&l, &base, 3, &["clean", "--port", &port.to_string()]);
+    assert_eq!(code, 0, "clean should exit with 0: {output}");
+    assert!(!tmp.join("a.part").exists(), "the temp file is still there: {output}");
+    assert!(!l.install.join("megadaemon-core.prev").exists(), "the .prev is still there: {output}");
 }
 
 #[test]
-fn clean_no_toca_el_prev_cuando_el_daemon_no_responde() {
+fn clean_keeps_the_prev_when_the_daemon_does_not_answer() {
     let l = lab();
     std::fs::write(l.install.join("megadaemon-core.prev"), vec![1u8; 2048]).unwrap();
-    let base = servidor(HashMap::new());
+    let base = server(HashMap::new());
     // Port 1: nothing listens there.
-    let (codigo, salida) = ejecutar(&l, &base, 3, &["clean", "--port", "1"]);
-    assert_eq!(codigo, 0, "{salida}");
-    assert!(l.install.join("megadaemon-core.prev").exists(), "el .prev se borro sin daemon: {salida}");
+    let (code, output) = run_tool(&l, &base, 3, &["clean", "--port", "1"]);
+    assert_eq!(code, 0, "{output}");
+    assert!(l.install.join("megadaemon-core.prev").exists(), "the .prev was deleted without a daemon: {output}");
 }
 
 // ---------------------------------------------------------------- analyze ---
 
 #[test]
-fn analyze_cuenta_el_journal() {
+fn analyze_counts_the_journal() {
     let l = lab();
     std::fs::write(
         l.state.join("oneliner.log"),
@@ -381,181 +343,181 @@ fn analyze_cuenta_el_journal() {
     )
     .unwrap();
     std::fs::write(l.state.join("reinicios.log"), "a\nb\nc\n").unwrap();
-    let base = servidor(HashMap::new());
-    let (codigo, salida) = ejecutar(&l, &base, 3, &["analyze"]);
-    assert_eq!(codigo, 0, "{salida}");
-    assert!(salida.contains("2 lineas"), "{salida}");
-    assert!(salida.contains("1 con ok=false"), "{salida}");
-    assert!(salida.contains("daemon restarts: 3"), "{salida}");
+    let base = server(HashMap::new());
+    let (code, output) = run_tool(&l, &base, 3, &["analyze"]);
+    assert_eq!(code, 0, "{output}");
+    assert!(output.contains("2 lines"), "{output}");
+    assert!(output.contains("1 with ok=false"), "{output}");
+    assert!(output.contains("daemon restarts: 3"), "{output}");
 }
 
 // ------------------------------------------------------- diagnose / prompt ---
 
 #[test]
-fn deep_escribe_el_informe_completo() {
+fn deep_writes_the_full_report() {
     let l = lab();
     std::fs::write(l.state.join("tunnel.url"), "https://falso.trycloudflare.com\n").unwrap();
-    let base = servidor(HashMap::new());
-    let (codigo, salida) = ejecutar(&l, &base, 3, &["deep"]);
-    assert_eq!(codigo, 0, "{salida}");
-    for seccion in ["## machine", "## procesos", "## daemon", "## tunnel", "## stack", "## logs"] {
-        assert!(salida.contains(seccion), "falta {seccion}: {salida}");
+    let base = server(HashMap::new());
+    let (code, output) = run_tool(&l, &base, 3, &["deep"]);
+    assert_eq!(code, 0, "{output}");
+    for seccion in ["## machine", "## processes", "## daemon", "## tunnel", "## stack", "## logs"] {
+        assert!(output.contains(seccion), "missing {seccion}: {output}");
     }
-    assert!(salida.contains("md-oneliner"), "{salida}");
+    assert!(output.contains("md-oneliner"), "{output}");
 }
 
 #[test]
-fn prompt_escribe_el_fichero_versionado_y_con_fecha() {
+fn prompt_writes_the_versioned_and_dated_file() {
     let l = lab();
-    let base = servidor(HashMap::new());
-    let (codigo, salida) = ejecutar(&l, &base, 3, &["prompt"]);
-    assert_eq!(codigo, 0, "{salida}");
-    let there are = std::fs::read_dir(&l.state)
+    let base = server(HashMap::new());
+    let (code, output) = run_tool(&l, &base, 3, &["prompt"]);
+    assert_eq!(code, 0, "{output}");
+    let found = std::fs::read_dir(&l.state)
         .unwrap()
         .flatten()
         .any(|e| {
             let n = e.file_name().to_string_lossy().to_string();
             n.starts_with("md-oneliner-informe-") && n.ends_with(".txt")
         });
-    assert!(there are, "no se escribio el informe: {salida}");
-    assert!(salida.contains("PROMPT"), "{salida}");
+    assert!(found, "the report was not written: {output}");
+    assert!(output.contains("PROMPT"), "{output}");
 }
 
 // ---------------------------------------------------------------- recover ---
 
 #[test]
-fn recover_mejor_caso_instala_y_verifica() {
+fn recover_best_case_installs_and_verifies() {
     let l = lab();
-    let daemon = daemon_falso();
-    let (base, mapa, _) = servidor_compartido();
-    release_en(&mapa, &base, &daemon, false);
-    let puerto = servidor_salud();
-    let (codigo, salida) = ejecutar(
+    let daemon = fake_daemon();
+    let (base, map, _) = shared_server();
+    release_into(&map, &base, &daemon, false);
+    let port = health_server();
+    let (code, output) = run_tool(
         &l,
         &base,
         3,
-        &["recover", "--port", &puerto.to_string()],
+        &["recover", "--port", &port.to_string()],
     );
-    assert_eq!(codigo, 0, "el mejor caso deberia salir con 0: {salida}");
-    assert!(salida.contains("instalado sha256"), "{salida}");
-    assert!(salida.contains("the daemon answers /health"), "{salida}");
-    assert!(l.install.join("megadaemon-core").is_file(), "no se instalo: {salida}");
+    assert_eq!(code, 0, "the best case should exit with 0: {output}");
+    assert!(output.contains("installed sha256"), "{output}");
+    assert!(output.contains("the daemon answers /health"), "{output}");
+    assert!(l.install.join("megadaemon-core").is_file(), "it was not installed: {output}");
     let journal = std::fs::read_to_string(l.state.join("oneliner.log")).unwrap_or_default();
     assert!(journal.contains("\"step\":\"install\""), "el journal no tiene install: {journal}");
 }
 
 #[test]
-fn recover_peor_caso_dos_intentos_deja_el_prev_y_avisa() {
+fn recover_worst_case_two_attempts_keeps_the_prev_and_warns() {
     let l = lab();
-    let daemon = daemon_falso();
+    let daemon = fake_daemon();
     std::fs::write(l.install.join("megadaemon-core"), b"viejo").unwrap();
-    let (base, mapa, _) = servidor_compartido();
-    release_en(&mapa, &base, &daemon, false);
+    let (base, map, _) = shared_server();
+    release_into(&map, &base, &daemon, false);
     // Port 1: nothing answers /health, so both attempts fail.
-    let (codigo, salida) = ejecutar(&l, &base, 2, &["recover", "--port", "1"]);
-    assert_eq!(codigo, 1, "el peor caso deberia salir con 1: {salida}");
-    assert!(salida.contains("tumbo el stack atascado"), "{salida}");
-    assert!(salida.contains("NO responde tras dos intentos"), "{salida}");
-    assert!(l.install.join("megadaemon-core.prev").is_file(), "no se guardo el .prev: {salida}");
+    let (code, output) = run_tool(&l, &base, 2, &["recover", "--port", "1"]);
+    assert_eq!(code, 1, "the worst case should exit with 1: {output}");
+    assert!(output.contains("taking the stuck stack down"), "{output}");
+    assert!(output.contains("does NOT answer after two attempts"), "{output}");
+    assert!(l.install.join("megadaemon-core.prev").is_file(), "no se guardo el .prev: {output}");
 }
 
 #[test]
-fn reinstall_quita_los_binarios_antes() {
+fn reinstall_removes_the_binaries_first() {
     let l = lab();
-    let daemon = daemon_falso();
+    let daemon = fake_daemon();
     std::fs::write(l.install.join("megadaemon-core"), b"viejo").unwrap();
     std::fs::write(l.install.join("megadaemon-core.prev"), b"mas viejo").unwrap();
-    let (base, mapa, _) = servidor_compartido();
-    release_en(&mapa, &base, &daemon, false);
-    let puerto = servidor_salud();
-    let (codigo, salida) = ejecutar(
+    let (base, map, _) = shared_server();
+    release_into(&map, &base, &daemon, false);
+    let port = health_server();
+    let (code, output) = run_tool(
         &l,
         &base,
         3,
-        &["reinstall", "--port", &puerto.to_string()],
+        &["reinstall", "--port", &port.to_string()],
     );
-    assert_eq!(codigo, 0, "{salida}");
-    assert!(salida.contains("quitando los binarios"), "{salida}");
+    assert_eq!(code, 0, "{output}");
+    assert!(output.contains("removing the binaries"), "{output}");
     // The .prev of the old binary must NOT come back: it was removed first.
-    assert!(!l.install.join("megadaemon-core.prev").exists(), "el .prev viejo volvio: {salida}");
+    assert!(!l.install.join("megadaemon-core.prev").exists(), "el .prev viejo volvio: {output}");
 }
 
 #[test]
-fn checksum_que_no_cuadra_no_escribe_nada() {
+fn a_checksum_that_does_not_match_writes_nothing() {
     let l = lab();
-    let daemon = daemon_falso();
+    let daemon = fake_daemon();
     std::fs::write(l.install.join("megadaemon-core"), b"viejo").unwrap();
-    let (base, mapa, _) = servidor_compartido();
-    release_en(&mapa, &base, &daemon, true);
-    let (codigo, salida) = ejecutar(&l, &base, 3, &["recover", "--port", "1"]);
-    assert_eq!(codigo, 2, "un checksum malo deberia salir con 2: {salida}");
+    let (base, map, _) = shared_server();
+    release_into(&map, &base, &daemon, true);
+    let (code, output) = run_tool(&l, &base, 3, &["recover", "--port", "1"]);
+    assert_eq!(code, 2, "a bad checksum should exit with 2: {output}");
     let instalado = std::fs::read(l.install.join("megadaemon-core")).unwrap();
-    assert_eq!(instalado, b"viejo", "se escribio algo con un checksum malo: {salida}");
+    assert_eq!(instalado, b"viejo", "something was written with a bad checksum: {output}");
 }
 
 #[test]
-fn descarga_fallida_no_instala_nada() {
+fn a_failed_download_installs_nothing() {
     let l = lab();
     let mut rutas = HashMap::new();
     rutas.insert(
         "/repos/falso/falso/releases/latest".to_string(),
         (500, b"boom".to_vec()),
     );
-    let base = servidor(rutas);
-    let (codigo, salida) = ejecutar(&l, &base, 3, &["recover", "--port", "1"]);
-    assert_eq!(codigo, 2, "una descarga fallida deberia salir con 2: {salida}");
-    assert!(salida.contains("FAILED"), "{salida}");
-    assert!(!l.install.join("megadaemon-core").exists(), "se instalo algo sin descarga: {salida}");
+    let base = server(rutas);
+    let (code, output) = run_tool(&l, &base, 3, &["recover", "--port", "1"]);
+    assert_eq!(code, 2, "a failed download should exit with 2: {output}");
+    assert!(output.contains("FAILED"), "{output}");
+    assert!(!l.install.join("megadaemon-core").exists(), "something was installed without a download: {output}");
 }
 
 #[test]
-fn sin_release_responde_con_error_y_codigo_2() {
+fn without_a_release_it_answers_with_an_error_and_code_2() {
     let l = lab();
-    let base = servidor(HashMap::new()); // 404 for everything
-    let (codigo, salida) = ejecutar(&l, &base, 3, &["recover", "--port", "1"]);
-    assert_eq!(codigo, 2, "{salida}");
-    assert!(salida.contains("FAILED"), "{salida}");
+    let base = server(HashMap::new()); // 404 for everything
+    let (code, output) = run_tool(&l, &base, 3, &["recover", "--port", "1"]);
+    assert_eq!(code, 2, "{output}");
+    assert!(output.contains("FAILED"), "{output}");
 }
 
 // ----------------------------------------------------------------- repair ---
 
 #[test]
-fn repair_borra_los_cerrojos_obsoletos_y_pone_0600() {
+fn repair_removes_the_stale_locks_and_sets_0600() {
     let l = lab();
     std::fs::write(l.install.join(".lock-supervisor"), "1234 5678\n").unwrap();
     std::fs::write(l.state.join("megadaemon_api.key"), "secreto\n").unwrap();
-    let base = servidor(HashMap::new());
-    let (codigo, salida) = ejecutar(&l, &base, 3, &["repair", "--port", "1"]);
-    assert_eq!(codigo, 0, "{salida}");
-    assert!(!l.install.join(".lock-supervisor").exists(), "el cerrojo obsoleto sigue: {salida}");
-    assert!(salida.contains("permisos 0600"), "{salida}");
-    assert!(!salida.contains("secreto"), "el secreto se imprimio: {salida}");
+    let base = server(HashMap::new());
+    let (code, output) = run_tool(&l, &base, 3, &["repair", "--port", "1"]);
+    assert_eq!(code, 0, "{output}");
+    assert!(!l.install.join(".lock-supervisor").exists(), "the stale lock is still there: {output}");
+    assert!(output.contains("permissions 0600"), "{output}");
+    assert!(!output.contains("secreto"), "the secret was printed: {output}");
 }
 
 // ----------------------------------------------------------------- enable ---
 
 #[test]
-fn enable_ssh_sin_sshd_lo_dice() {
+fn enable_ssh_without_sshd_says_so() {
     let l = lab();
-    let base = servidor(HashMap::new());
-    let (codigo, salida) = ejecutar(&l, &base, 3, &["enable", "ssh"]);
-    assert_eq!(codigo, 1, "sin sshd deberia salir con 1: {salida}");
-    assert!(salida.contains("NO there are binario de sshd"), "{salida}");
+    let base = server(HashMap::new());
+    let (code, output) = run_tool(&l, &base, 3, &["enable", "ssh"]);
+    assert_eq!(code, 1, "without sshd it should exit with 1: {output}");
+    assert!(output.contains("there is NO sshd binary on the phone"), "{output}");
 }
 
 #[test]
-fn enable_con_un_valor_desconocido_es_error() {
+fn enable_with_an_unknown_value_is_an_error() {
     let l = lab();
-    let base = servidor(HashMap::new());
-    let (codigo, salida) = ejecutar(&l, &base, 3, &["enable", "telepatia"]);
-    assert_eq!(codigo, 2, "{salida}");
-    assert!(salida.contains("use adb or ssh"), "{salida}");
+    let base = server(HashMap::new());
+    let (code, output) = run_tool(&l, &base, 3, &["enable", "telepatia"]);
+    assert_eq!(code, 2, "{output}");
+    assert!(output.contains("use adb or ssh"), "{output}");
 }
 
 // ------------------------------------------------------------------ send ----
 
 #[test]
-fn el_informe_se_envia_cuando_there are_token() {
+fn the_report_is_sent_when_there_is_a_token() {
     let l = lab();
     std::fs::write(l.state.join("github_token"), "ghp-falso\n").unwrap();
     let mut rutas = HashMap::new();
@@ -563,14 +525,14 @@ fn el_informe_se_envia_cuando_there are_token() {
         "/repos/falso/falso/issues".to_string(),
         (201, b"{\"html_url\":\"https://github.com/falso/falso/issues/7\"}".to_vec()),
     );
-    let base = servidor(rutas);
-    let (codigo, salida) = ejecutar(&l, &base, 3, &["prompt"]);
-    assert_eq!(codigo, 0, "{salida}");
-    assert!(salida.contains("issues/7"), "no se envio: {salida}");
+    let base = server(rutas);
+    let (code, output) = run_tool(&l, &base, 3, &["prompt"]);
+    assert_eq!(code, 0, "{output}");
+    assert!(output.contains("issues/7"), "it was not sent: {output}");
 }
 
 #[test]
-fn el_envio_redacta_los_secretos() {
+fn the_send_redacts_the_secrets() {
     let l = lab();
     std::fs::write(l.state.join("github_token"), "ghp-falso\n").unwrap();
     std::fs::write(
@@ -578,43 +540,43 @@ fn el_envio_redacta_los_secretos() {
         "{\"step\":\"install\",\"ok\":true,\"detail\":\"sk-or-SECRETO-123\"}\n",
     )
     .unwrap();
-    let (base, mapa, cuerpos) = servidor_compartido();
-    mapa.lock().unwrap().insert(
+    let (base, map, bodies) = shared_server();
+    map.lock().unwrap().insert(
         "/repos/falso/falso/issues".to_string(),
         (201, b"{\"html_url\":\"https://github.com/falso/falso/issues/9\"}".to_vec()),
     );
-    let (codigo, salida) = ejecutar(&l, &base, 3, &["prompt"]);
-    assert_eq!(codigo, 0, "{salida}");
-    let enviado = cuerpos.lock().unwrap().join("\n");
-    assert!(!enviado.contains("sk-or-SECRETO"), "el secreto VIAJO: {enviado}");
-    assert!(enviado.contains("[redacted]"), "no se redacto nada: {enviado}");
-    assert!(salida.contains("issues/9"), "no se envio: {salida}");
+    let (code, output) = run_tool(&l, &base, 3, &["prompt"]);
+    assert_eq!(code, 0, "{output}");
+    let sent = bodies.lock().unwrap().join("\n");
+    assert!(!sent.contains("sk-or-SECRETO"), "el secreto VIAJO: {sent}");
+    assert!(sent.contains("[redacted]"), "no se redacto nada: {sent}");
+    assert!(output.contains("issues/9"), "it was not sent: {output}");
 }
 
 #[test]
-fn sin_token_el_informe_se_escribe_y_se_dice() {
+fn without_a_token_the_report_is_written_and_it_is_said() {
     let l = lab();
-    let base = servidor(HashMap::new());
-    let (codigo, salida) = ejecutar(&l, &base, 3, &["prompt"]);
-    assert_eq!(codigo, 0, "{salida}");
-    assert!(salida.contains("there is none ninguna clave de proveedor") || salida.contains("ningun proveedor"), "{salida}");
+    let base = server(HashMap::new());
+    let (code, output) = run_tool(&l, &base, 3, &["prompt"]);
+    assert_eq!(code, 0, "{output}");
+    assert!(output.contains("no provider key was found") || output.contains("no provider with a harvested key"), "{output}");
 }
 
 #[test]
-fn un_uso_desconocido_es_error_y_lista_los_usos() {
+fn an_unknown_use_is_an_error_and_lists_the_uses() {
     let l = lab();
-    let base = servidor(HashMap::new());
-    let (codigo, salida) = ejecutar(&l, &base, 3, &["brujeria"]);
-    assert_eq!(codigo, 2, "{salida}");
-    assert!(salida.contains("unknown use"), "{salida}");
+    let base = server(HashMap::new());
+    let (code, output) = run_tool(&l, &base, 3, &["brujeria"]);
+    assert_eq!(code, 2, "{output}");
+    assert!(output.contains("unknown use"), "{output}");
 }
 
 #[test]
-fn help_lista_los_usos_y_el_modo_por_defecto() {
+fn help_lists_the_uses_and_the_default_mode() {
     let l = lab();
-    let base = servidor(HashMap::new());
-    let (codigo, salida) = ejecutar(&l, &base, 3, &["help"]);
-    assert_eq!(codigo, 0, "{salida}");
-    assert!(salida.contains("emergencia"), "{salida}");
-    assert!(salida.contains("self-update"), "{salida}");
+    let base = server(HashMap::new());
+    let (code, output) = run_tool(&l, &base, 3, &["help"]);
+    assert_eq!(code, 0, "{output}");
+    assert!(output.contains("emergency"), "{output}");
+    assert!(output.contains("self-update"), "{output}");
 }
