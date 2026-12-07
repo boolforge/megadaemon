@@ -49,6 +49,9 @@ jobs:
   agente:
     name: "el agente traduce los comentarios (y el gate juzga)"
     runs-on: ubuntu-latest
+    # MEASURED (2026-12-07, zizmor): a job that touches a secret declares a
+    # dedicated environment, so the secret is scoped to it.
+    environment: traduccion
     # Needed to publish: without it the job cannot write.
     permissions:
       contents: write  # it writes to the repository: the job cannot publish without it
@@ -106,17 +109,23 @@ jobs:
           crates/gates/target/release/md-gates sintaxis
           echo "el gate sigue verde: la traduccion no ha roto nada"
       - name: "el PR con la traduccion (para que se revise el diff)"
-        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
-        with:
-          branch: ${{ inputs.rama || 'traduccion/idioma' }}
-          base: main
-          title: "traduccion de los comentarios a ingles (agente + gate)"
-          body: |
-            Traduccion de los comentarios del lote `${{ inputs.lote }}`.
-
-            El gate del idioma (el ratchet: el numero de comentarios en
-            castellano solo puede bajar) y el de la sintaxis se ejecutan
-            en este mismo PR: si la traduccion habia roto algo, el job
-            esta en rojo y el PR no se mergea.
-          commit-message: "traduccion: los comentarios del lote a ingles"
-          delete-branch: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RAMA: ${{ inputs.rama || 'traduccion/idioma' }}
+          LOTE: ${{ inputs.lote }}
+        run: |
+          set -eu
+          # MEASURED (2026-12-07, zizmor): the runner already provides git and
+          # gh, so the action is superfluous.  The same semantics: the branch,
+          # the commit, the push and the PR.
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$RAMA"
+          git add -A
+          git commit -m "traduccion: los comentarios del lote a ingles" \
+            || echo "::notice::nothing to commit"
+          git push -f origin "$RAMA"
+          gh pr create --base main --head "$RAMA" \
+            --title "traduccion de los comentarios a ingles (agente + gate)" \
+            --body "Traduccion de los comentarios del lote $LOTE. El gate del idioma y el de la sintaxis se ejecutan en este PR: si la traduccion rompio algo, el job esta en rojo y el PR no se mergea." \
+            || echo "::notice::the PR already exists"

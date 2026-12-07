@@ -950,6 +950,9 @@ jobs:
   openrouter:
     name: "OpenRouter (la key funciona en el build)"
     runs-on: ubuntu-latest
+    # MEASURED (2026-12-07, zizmor): a job that touches a secret declares a
+    # dedicated environment, so the secret is scoped to it.
+    environment: build
     timeout-minutes: 45
     needs: [build-linux]
     if: always() && needs.build-linux.result == 'success'

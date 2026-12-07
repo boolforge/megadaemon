@@ -44,6 +44,9 @@ jobs:
   espejos:
     name: the mirrors (push + check)
     runs-on: ubuntu-latest
+    # MEASURED (2026-12-07, zizmor): a job that touches a secret declares a
+    # dedicated environment, so the secret is scoped to it.
+    environment: mirrors
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
