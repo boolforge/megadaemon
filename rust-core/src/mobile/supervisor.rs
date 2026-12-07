@@ -960,6 +960,9 @@ pub struct EstadoTunel {
     pub strikes: u32,
     /// How many times the tunnel has been restarted.
     pub reinicios: u32,
+    /// The notice "the origin does not answer" was already written (the loop
+    /// turns every 5 s: the notice is said ONCE per episode).
+    pub avisado_origen: bool,
 }
 
 /// The *quick tunnel* URLs that are in a text.
@@ -1409,6 +1412,7 @@ pub fn asegurar_tunel(
                 super::log_linea(cfg, &format!("tunel recuperado (HTTP {codigo})"));
             }
             estado.strikes = 0;
+            estado.avisado_origen = false;
         }
         VeredictoTunel::ConEdge => {
             // The cloudflared has connections with the edge: the tunnel is
@@ -1420,12 +1424,15 @@ pub fn asegurar_tunel(
             // ORIGIN does not answer: the cloudflared is NOT touched (it would
             // only change the public hostname and the fleet would lose its
             // URL).  The daemon is the one that has to be revived.
-            super::log_linea(
-                cfg,
-                &format!(
-                    "tunel: no sirve (HTTP {codigo}) pero el ORIGEN local no contesta: no toco el cloudflared (el daemon lo revive su supervisor)"
-                ),
-            );
+            if !estado.avisado_origen {
+                estado.avisado_origen = true;
+                super::log_linea(
+                    cfg,
+                    &format!(
+                        "tunel: no sirve (HTTP {codigo}) pero el ORIGEN local no contesta: no toco el cloudflared (el daemon lo revive su supervisor)"
+                    ),
+                );
+            }
             estado.strikes = 0;
         }
         VeredictoTunel::Muerto => {
