@@ -72,7 +72,9 @@ jobs:
       # automatic job (read-only, it's not a secret) the API answers.
       GITHUB_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       # --- emulation (NEVER kills the job) ---------------------------
       - name: "qemu + la glibc de ARM64 del runner"
@@ -227,12 +229,13 @@ jobs:
         id: assets
         env:
           REPO: boolforge/megadaemon
+          STEPS_RELEASE_OUTPUTS_TAG: ${{ steps.release.outputs.tag }}
         run: |
           set -uo pipefail
           dir="$RUNNER_TEMP/arm64"
           mkdir -p "$dir"
           # With the explicit tag: the log says WHICH release was tested.
-          tag="${{ steps.release.outputs.tag }}"
+          tag="${STEPS_RELEASE_OUTPUTS_TAG}"
           if [ -z "$tag" ]; then
             base="https://github.com/$REPO/releases/latest/download"
           else
@@ -453,9 +456,12 @@ jobs:
       - name: "el veredicto del job"
         run: |
           set -uo pipefail
-          if [ "${{ steps.fuego.outputs.ok }}" != "true" ]; then
-            echo "::error::NO SE HA PODIDO PROBAR EL BINARIO ARM64: ${{ steps.fuego.outputs.motivo }}"
+          if [ "${STEPS_FUEGO_OUTPUTS_OK}" != "true" ]; then
+            echo "::error::NO SE HA PODIDO PROBAR EL BINARIO ARM64: ${STEPS_FUEGO_OUTPUTS_MOTIVO}"
             echo "::error::el runner no puede emular ARM64 (o la glibc es vieja): este job no puede salir en verde"
             exit 1
           fi
           echo "OK: el rescate se ha probado con un binario ARM64 real (arranca, contesta /health, publica su sha y el rollback funciona)"
+        env:
+          STEPS_FUEGO_OUTPUTS_OK: ${{ steps.fuego.outputs.ok }}
+          STEPS_FUEGO_OUTPUTS_MOTIVO: ${{ steps.fuego.outputs.motivo }}

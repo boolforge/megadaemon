@@ -56,7 +56,9 @@ jobs:
     name: sintaxis (rustfmt, sin compilar)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       # MEASURED (2026-12-03): ALL the gates of the repository are RUST
       # (crates/gates, NO dependencies): they compile in ~15 s, they cannot
       # rot and the Python and the shell of the repository go DOWN instead of
@@ -269,10 +271,12 @@ jobs:
     name: forense nativo (crates/forense)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - name: Cache de cargo
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -299,10 +303,12 @@ jobs:
     name: renovacion nativa de Drive (crates/drive-oauth)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - name: Cache de cargo
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -334,13 +340,15 @@ jobs:
       # downloaded to diagnose is readable).
       CARGO_TERM_COLOR: "never"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Instalar Rust estable
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
       - name: Cache de cargo
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -384,16 +392,18 @@ jobs:
     # Sin `needs: quality`: un test rojo de otro módulo NO debe bloquear el
     # ARM64 artifact that uses the master instance. The quality is reported separately.
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android, aarch64-unknown-linux-gnu
-      - uses: nttld/setup-ndk@v1
+      - uses: nttld/setup-ndk@ed92fe6cadad69be94a966a7ee3271275e62f779 # v1.6.0
         id: ndk
         with:
           ndk-version: r26c
       - name: Cache de cargo
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -668,7 +678,7 @@ jobs:
           cd "$DIST"
           sha256sum md-oneliner-arm64 > md-oneliner-arm64.sha256
       - name: Subir artefacto
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: megadaemon-android-arm64
           path: rust-core/dist/
@@ -697,12 +707,14 @@ jobs:
           - target: aarch64-unknown-linux-gnu
             asset: megadaemon-core-linux-arm64
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
       - name: Cache de cargo
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -761,7 +773,7 @@ jobs:
             { echo "| $(basename "$f") | $b | $m |"; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}" 2>/dev/null || true
           done
       - name: Subir artefacto
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: megadaemon-${{ matrix.asset }}
           path: rust-core/dist/
@@ -800,14 +812,16 @@ jobs:
     # nothing is worse than a red).
     if: always() && needs.build-linux.result == 'success'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: "Descargar el binario (x86_64)"
         # MEASURED 2026-12-01: the artifact name is the ASSET name with the
         # "megadaemon-" prefix of the upload step, and the asset name already
         # starts with "megadaemon-": the real name is
         # "megadaemon-megadaemon-core-linux-x86_64".  With the wrong name the
         # job was GREEN but had validated NOTHING.
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: megadaemon-megadaemon-core-linux-x86_64
           path: dist
@@ -879,7 +893,7 @@ jobs:
           exit "$rc"
       - name: "Subir las capturas de la UI"
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-shots
           path: /tmp/ui-shots/
@@ -905,9 +919,11 @@ jobs:
     needs: [build-linux]
     if: always() && needs.build-linux.result == 'success'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: "Descargar el binario (x86_64)"
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: megadaemon-megadaemon-core-linux-x86_64
           path: dist
@@ -1004,7 +1020,9 @@ jobs:
     name: tests del payload (host)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - name: "Dependencias de gum (bindgen necesita libclang)"
         run: |
@@ -1032,7 +1050,9 @@ jobs:
     name: payload de hooks para GLIBC (aarch64)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-unknown-linux-gnu
@@ -1042,7 +1062,7 @@ jobs:
           sudo apt-get install -y gcc-aarch64-linux-gnu libclang-dev clang
           aarch64-linux-gnu-gcc --version | head -1
       - name: Cache de cargo
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -1108,7 +1128,7 @@ jobs:
             echo "::error::el payload glibc no tiene RUNPATH (\$ORIGIN)"; exit 1; }
           echo "payload de glibc compilado y verificado"
       - name: Subir artefacto
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hooks-payload-glibc
           path: ${{ github.workspace }}/dist-glibc/
@@ -1134,8 +1154,10 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
           merge-multiple: true
@@ -1341,7 +1363,7 @@ jobs:
         # created exactly the way the reader expects them, and the release is
         # downloadable with the token of the vault.
         if: steps.visibility.outputs.private != 'true'
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: dist/**
           fail_on_unmatched_files: true
@@ -1381,7 +1403,7 @@ jobs:
           }
           EOF
       - name: Subir el manifiesto de actualización
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: megadaemon-latest-manifest
           path: dist/state/latest.json

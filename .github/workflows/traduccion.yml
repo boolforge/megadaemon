@@ -51,17 +51,18 @@ jobs:
     # The gate is the judge: if the agent leaves the ratchet in red, the job
     # fails and the PR does not merge.
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ inputs.rama || 'main' }}
           fetch-depth: 0
+          persist-credentials: false
       - name: "el estado de partida (el ratchet del idioma)"
         run: |
           set -eu
           cargo build --release --offline --manifest-path crates/gates/Cargo.toml
           crates/gates/target/release/md-gates lang --catalogo || true
       - name: "el agente traduce SOLO los comentarios del lote"
-        uses: anthropics/claude-code-action@v1.0.296
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           prompt: |
@@ -99,7 +100,7 @@ jobs:
           crates/gates/target/release/md-gates sintaxis
           echo "el gate sigue verde: la traduccion no ha roto nada"
       - name: "el PR con la traduccion (para que se revise el diff)"
-        uses: peter-evans/create-pull-request@v8.1.3
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
           branch: ${{ inputs.rama || 'traduccion/idioma' }}
           base: main

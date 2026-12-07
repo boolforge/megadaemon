@@ -42,12 +42,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # ALL the history and ALL the tags: the mirror is a copy of the
           # whole repository, not of the last commit.
           fetch-depth: 0
           fetch-tags: true
+          persist-credentials: false
       - name: "the tokens of the mirrors (0600, never in the argv)"
         env:
           TOK_GITLAB: ${{ secrets.MIRROR_GITLAB_TOKEN }}
