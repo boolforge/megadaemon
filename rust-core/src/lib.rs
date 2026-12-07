@@ -248,6 +248,9 @@ pub mod hook_inbox;
 pub mod interrupted_close;
 pub mod masked_key;
 pub mod mcp_grant;
+// MEASURED (2026-12-06): the 73 modules that the daemon declared and never
+// used, now alive and reachable (see `modulos_vivos`).
+pub mod modulos_vivos;
 #[allow(missing_docs)]
 pub mod message_queue;
 pub mod motor_local_shell;

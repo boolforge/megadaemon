@@ -338,6 +338,8 @@ pub fn todas() -> Vec<&'static Knob> {
     v.extend(crate::effective_config::bus::KNOBS.iter());
     v.extend(crate::effective_config::diagnostico::KNOBS.iter());
     v.extend(crate::effective_config::telemetria::KNOBS.iter());
+    // MEASURED (2026-12-06): the knobs of the resurrected modules.
+    v.extend(crate::effective_config::modulos_vivos::KNOBS.iter());
     v
 }
 
