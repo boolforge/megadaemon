@@ -54,6 +54,10 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+// The frontier of the `unsafe` of this crate (the signals and the session of
+// the tunnel).  All of it lives there and nowhere else.
+mod sys;
+
 // ---------------------------------------------------------------------
 // THE CONSTANTS OF THE REPO
 // ---------------------------------------------------------------------
@@ -588,7 +592,7 @@ impl System for RealSystem {
     }
 
     fn signal(&self, pid: i32, sig: i32) -> bool {
-        send_signal(pid, sig)
+        sys::kill(pid, sig)
     }
 
     fn spawn_tunnel(&self, bin: &Path, target: &str, log: &Path) -> Result<i32, String> {
@@ -612,7 +616,7 @@ impl System for RealSystem {
             .stdout(Stdio::from(salida))
             .stderr(Stdio::from(errores));
         // The tunnel must NOT die with the watchdog: it gets its own session.
-        desensillar(&mut cmd);
+        sys::detach_session(&mut cmd);
         let hijo = cmd
             .spawn()
             .map_err(|e| format!("{}: {e}", bin.display()))?;
@@ -624,31 +628,8 @@ impl System for RealSystem {
     }
 }
 
-/// Sends a signal to a PID.
-fn send_signal(pid: i32, sig: i32) -> bool {
-    if pid <= 0 {
-        return false;
-    }
-    // SAFETY: kill with a positive PID sends the signal to that process.
-    // No pointers, no memory, no locks: it is safe here.
-    unsafe { libc::kill(pid, sig) == 0 }
-}
-
-/// Puts the child in its own session, so it survives the watchdog.
-///
-/// SAFETY: pre_exec runs in the child between fork and exec.  The closure
-/// only calls setsid, which is async-signal-safe.
-fn desensillar(cmd: &mut Command) {
-    use std::os::unix::process::CommandExt;
-    // SAFETY: see the documentation of the function.
-    unsafe {
-        cmd.pre_exec(|| {
-            // setsid takes no pointers and does not allocate.
-            let _ = libc::setsid();
-            Ok(())
-        });
-    }
-}
+// The `unsafe` of this crate lives in the frontier module `sys`: the signals
+// to the processes and the new session of the tunnel are sent from there.
 
 /// The first 16 characters of the SHA-256 of a file.
 pub fn sha16(ruta: &Path) -> Option<String> {
