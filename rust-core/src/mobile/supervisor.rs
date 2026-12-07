@@ -1429,7 +1429,7 @@ pub fn asegurar_tunel(
                 super::log_linea(
                     cfg,
                     &format!(
-                        "tunel: no sirve (HTTP {codigo}) pero el ORIGEN local no contesta: no toco el cloudflared (el daemon lo revive su supervisor)"
+                        "tunnel: it does not serve (HTTP {codigo}) but the local ORIGIN does not answer: the cloudflared is NOT touched (the daemon is revived by its supervisor)"
                     ),
                 );
             }
@@ -1505,14 +1505,14 @@ fn reiniciar_tunel(cfg: &Config, estado: &mut EstadoTunel) {
         procs::Toma::Ocupado => {
             super::log_linea(
                 cfg,
-                "tunel: otro actor esta relanzando el tunel: no lo hago",
+                "tunnel: another actor is relaunching the tunnel: not done",
             );
             return;
         }
         procs::Toma::Desconocido => {
             super::log_linea(
                 cfg,
-                "tunel: no se puede saber si otro actor esta relanzando: no lo hago",
+                "tunnel: it cannot be known if another actor is relaunching: not done",
             );
             return;
         }
@@ -1522,7 +1522,7 @@ fn reiniciar_tunel(cfg: &Config, estado: &mut EstadoTunel) {
     if let Some(pid) = matar_cloudflared_registrado(cfg) {
         super::log_linea(
             cfg,
-            &format!("tunel: cloudflared registrado parado por PID {pid} (identidad verificada)"),
+            &format!("tunnel: the registered cloudflared was stopped by PID {pid} (the identity was verified)"),
         );
     }
     // And the leftovers (the argv is verified: never a process unaffiliated).
@@ -1530,7 +1530,10 @@ fn reiniciar_tunel(cfg: &Config, estado: &mut EstadoTunel) {
     if !muertos.is_empty() {
         super::log_linea(
             cfg,
-            &format!("tunel: cloudflared anteriores eliminados ({:?})", muertos),
+            &format!(
+                "tunnel: the previous cloudflareds were removed ({:?})",
+                muertos
+            ),
         );
     }
     std::thread::sleep(Duration::from_secs(espera_previo_s()));
@@ -1541,9 +1544,12 @@ fn reiniciar_tunel(cfg: &Config, estado: &mut EstadoTunel) {
             estado.pid = Some(pid);
             estado.reinicios += 1;
             estado.strikes = 0;
-            super::log_linea(cfg, &format!("tunel: cloudflared reiniciado (PID {pid})"));
+            super::log_linea(
+                cfg,
+                &format!("tunnel: the cloudflared was restarted (PID {pid})"),
+            );
         }
-        Err(e) => super::log_linea(cfg, &format!("tunel: reinicio fallido: {e}")),
+        Err(e) => super::log_linea(cfg, &format!("tunnel: the restart failed: {e}")),
     }
 }
 
@@ -2044,7 +2050,7 @@ pub fn auto_update_if_due(cfg: &Config, estado: &mut Estado, daemon_alive: bool)
             super::log_linea(
                 cfg,
                 &format!(
-                    "auto-update: el actualizador nativo arranco (PID {})",
+                    "auto-update: the native updater started (PID {})",
                     hijo.id()
                 ),
             );
@@ -2052,7 +2058,7 @@ pub fn auto_update_if_due(cfg: &Config, estado: &mut Estado, daemon_alive: bool)
                 let _ = hijo.wait();
             });
         }
-        Err(e) => super::log_linea(cfg, &format!("auto-update: no se pudo arrancar: {e}")),
+        Err(e) => super::log_linea(cfg, &format!("auto-update: it could not be started: {e}")),
     }
 }
 
@@ -2085,7 +2091,7 @@ pub fn ensure_persistent_shell(cfg: &Config) {
         Ok(mut hijo) => {
             super::log_linea(
                 cfg,
-                &format!("shell root persistente arrancado (PID {})", hijo.id()),
+                &format!("the persistent root shell started (PID {})", hijo.id()),
             );
             std::thread::spawn(move || {
                 let _ = hijo.wait();
@@ -2093,7 +2099,7 @@ pub fn ensure_persistent_shell(cfg: &Config) {
         }
         Err(e) => super::log_linea(
             cfg,
-            &format!("shell root persistente: no se pudo arrancar: {e}"),
+            &format!("the persistent root shell: it could not be started: {e}"),
         ),
     }
 }
@@ -2126,7 +2132,7 @@ pub fn stop_obsolete_mcp_tunnel(cfg: &Config) {
     if !muertos.is_empty() {
         super::log_linea(
             cfg,
-            &format!("tunel: instancias obsoletas del mcp-legacy paradas ({muertos:?})"),
+            &format!("tunnel: the obsolete mcp-legacy instances were stopped ({muertos:?})"),
         );
     }
 }
@@ -2145,7 +2151,10 @@ pub fn stop_obsolete_mcp_tunnel(cfg: &Config) {
 pub fn remove_obsolete_supervisors(cfg: &Config) {
     for p in procs::escanear("99-megadaemon.sh.bak") {
         if procs::senal(p.pid, procs::SIGKILL) {
-            super::log_linea(cfg, &format!("supervisor obsoleto parado (PID {})", p.pid));
+            super::log_linea(
+                cfg,
+                &format!("the obsolete supervisor was stopped (PID {})", p.pid),
+            );
         }
     }
     let Some(service_d) = cfg.prefix.parent().map(|p| p.join("service.d")) else {
@@ -2161,7 +2170,10 @@ pub fn remove_obsolete_supervisors(cfg: &Config) {
         }
         let ruta = e.path();
         if std::fs::remove_file(&ruta).is_ok() {
-            super::log_linea(cfg, &format!("copia obsoleta borrada ({})", ruta.display()));
+            super::log_linea(
+                cfg,
+                &format!("the obsolete copy was deleted ({})", ruta.display()),
+            );
         }
     }
 }
