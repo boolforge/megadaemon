@@ -52,7 +52,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: rescate-arm64-${github.ref}
+  group: rescate-arm64-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -172,7 +172,7 @@ jobs:
       - name: "el binario ARM64 REAL en el smoke test del rescate"
         if: steps.fuego.outputs.ok == 'true'
         env:
-          MD_RESCATE_ARM64_BIN: ${runner.temp}}/arm64/megadaemon-core-linux-arm64
+          MD_RESCATE_ARM64_BIN: ${{ runner.temp }}/arm64/megadaemon-core-linux-arm64
         run: |
           export MEGADAEMON_RESCATE_RUNNER="$(cat "$RUNNER_TEMP/runner-prefix.txt")"
           cargo test --manifest-path crates/rescate/Cargo.toml --test arm64_real -- --nocapture
@@ -245,8 +245,8 @@ jobs:
       - name: "el veredicto del job"
         run: |
           set -uo pipefail
-          if [ "$${ steps.fuego.outputs.ok }" != "true" ]; then
-            echo "::error::NO SE HA PODIDO PROBAR EL BINARIO ARM64: $${ steps.fuego.outputs.motivo }"
+          if [ "${{ steps.fuego.outputs.ok }}" != "true" ]; then
+            echo "::error::NO SE HA PODIDO PROBAR EL BINARIO ARM64: ${{ steps.fuego.outputs.motivo }}"
             echo "::error::el runner no puede emular ARM64 (o la glibc es vieja): este job no puede salir en verde"
             exit 1
           fi
