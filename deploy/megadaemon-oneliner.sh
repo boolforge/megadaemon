@@ -1,4 +1,4 @@
-# !/usr/bin/env sh
+#!/usr/bin/env sh
 # =============================================================================
 # megadaemon-oneliner.sh — THE ONE-LINER FOR INSTALLATION, RUNNING AND DIAGNOSIS
 #

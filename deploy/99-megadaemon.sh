@@ -1,4 +1,4 @@
-# !/system/bin/sh
+#!/system/bin/sh
 # =====================================================================
 # 99-megadaemon.sh — MegaDaemon boot monitor (Magisk)
 #

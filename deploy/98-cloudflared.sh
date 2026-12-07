@@ -1,4 +1,4 @@
-# !/system/bin/sh
+#!/system/bin/sh
 # ---------------------------------------------------------------------------
 # SINGLE and INDEPENDENT CLOUDFLARED of the daemon (Magisk service.d)
 #
