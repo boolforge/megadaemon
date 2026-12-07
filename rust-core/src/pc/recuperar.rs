@@ -565,9 +565,9 @@ pub fn recuperar(movil: &mut dyn Movil, web: &mut dyn Web, opts: &Opciones) -> I
         }
     }
     if let Some(f) = &opts.watchdog {
-        let remoto = format!("{PREFIX_MOVIL}/tunnel-watchdog.sh");
+        let remoto = format!("{PREFIX_MOVIL}/md-watchdog-tunel");
         match desplegar(movil, web, f, &remoto, 0o755, &opts.repo_raw) {
-            Ok(_) => inf.push(Linea::ok("watchdog", "tunnel-watchdog.sh desplegado")),
+            Ok(_) => inf.push(Linea::ok("watchdog", "md-watchdog-tunel desplegado")),
             Err(e) => inf.push(Linea::aviso(
                 "watchdog",
                 e.to_string(),

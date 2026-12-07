@@ -85,11 +85,6 @@ STATE_URL_FILE="$STATE_DIR/tunnel.url"
 # so that the swarm knows the new URL without manual intervention.
 PUBLISH="${MEGADAEMON_PUBLISH:-$PREFIX/channel-publish}"
 TUNNEL_LOG="$LOG_DIR/tunnel.log"
-# MEASURED (2026-12-07): the NATIVE tunnel watcher goes INSIDE the daemon
-# (the guardian, mobile/keeper.rs).  This shell script remains as BACKUP
-# legacy and the stack installs it with the suffix ".completo" (the same pattern as
-# 99/97/98): that's why it's launched from there.
-WATCHDOG="$LOG_DIR/tunnel-watchdog.sh.completo"
 # MEASURED (2026-12-06, mobile SM-G998B): with MAX_LOAD=8 and load1=22 this
 # script se negaba a relanzar el cloudflared ("movil SATURADO (load1=22 >= 8):
 # "I don't recast cloudflared") JUST when the tunnel was dead (530 at
@@ -450,19 +445,5 @@ else
     log "sin publicador ($PUBLISH) o sin URL: no se publica (el /channel.json del daemon sigue siendo la vía principal)"
 fi
 
-# --- watchdog (sondeo + relanzado + publicación) ---------------------------
-if [ -r "$WATCHDOG" ]; then
-    # If there is already a watchdog alive, it is NOT relaunched: two watchdogs fight
-    # through the tunnel (everyone repeats it and the hostname changes every 60 s).
-    pid_estado "$PID_WATCHDOG"; _wd_e=$?
-    if [ "$_wd_e" = "0" ]; then
-        log "ya hay un watchdog vivo: no lo relanzo"
-    else
-        setsid nohup sh "$WATCHDOG" >> "$LOG_DIR/tunnel-watchdog.log" 2>&1 &
-        log "watchdog lanzado"
-    fi
-else
-    log "NO existe $WATCHDOG (copia deploy/tunnel-watchdog.sh al movil)"
-fi
 
 log "cloudflared pids: $(cf_pids | tr '\n' ' ')"
