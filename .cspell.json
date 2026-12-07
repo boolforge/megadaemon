@@ -6,7 +6,7 @@
   // lista de 1000 palabras spanish sale con 30.282 "erratas" que no son
   // erratas.  cspell trae el diccionario de espanol (@cspell/dict-es_es) y
   // con el se ve lo que SI esta mal escrito.
-  "language": "es,en",
+  "language": "en",
   "ignorePaths": [
     "daad/**",
     "uploads/**",
