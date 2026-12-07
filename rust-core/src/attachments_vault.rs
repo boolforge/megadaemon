@@ -640,6 +640,38 @@ pub fn ingesta_fuente(
         // The content is already there: the copy is NOT duplicated.
         let _ = fs::remove_file(&temporal);
     } else {
+        // MEASURED (2026-12-06): the vault reached 5.8 GB.  The copy that
+        // does not fit in the GLOBAL ceiling is not made.
+        if !hay_hueco(bytes) {
+            let _ = fs::remove_file(&temporal);
+            let mut ficha = Ficha::leer(&sha).unwrap_or_default();
+            ficha.sha256 = sha.clone();
+            if ficha.nombre.is_empty() {
+                ficha.nombre = nombre.to_string();
+            }
+            if ficha.mime.is_empty() {
+                ficha.mime = mime.to_string();
+            }
+            if ficha.bytes == 0 {
+                ficha.bytes = bytes;
+            }
+            if ficha.copiado.is_empty() {
+                ficha.copiado = crate::mesh::now_iso();
+            }
+            if ficha.origen.is_empty() {
+                ficha.origen = origen.display().to_string();
+            }
+            ficha.escribir()?;
+            // La copia NO se ha hecho (no hay hueco en la boveda): esta
+            // funcion devuelve el SHA-256, asi que no puede devolver el
+            // adjunto. Se devuelve un ERROR con el motivo: el llamante no
+            // lo indexa como copiado y el adjunto se queda en el dispositivo.
+            return Err(format!(
+                "la boveda no tiene hueco ({} bytes): {}",
+                bytes,
+                motivo_sin_hueco(bytes)
+            ));
+        }
         crate::util_fs::set_mode(&temporal, MODO);
         fs::rename(&temporal, &destino).map_err(|e| {
             let _ = fs::remove_file(&temporal);

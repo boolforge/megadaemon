@@ -378,7 +378,25 @@ pub fn relaunch_supervisor(cfg: &Config) -> bool {
         cmd.stdout(std::process::Stdio::null());
         cmd.stderr(std::process::Stdio::null());
         super::supervisor::desensillar_publica(&mut cmd);
-        return cmd.spawn().is_ok();
+        // MEASURED (2026-12-06, movil): 207 ZOMBIES.  El Child se soltaba SIN
+        // esperar => cada supervisor relanzado dejaba un zombie, y el reaper
+        // del daemon (sys/reaper.rs:59, "if ppid != yo { continue }") solo
+        // recoge SUS propios hijos => los del keeper se acumulaban para
+        // siempre.  Ahora un hilo espera al hijo (el mismo patron que usa
+        // supervisor.rs con el motor local).
+        // El valor del match es el booleano "arrancado": el bloque del
+        // "if" tiene que terminar en (), asi que el match se guarda en una
+        // variable y se devuelve explicitamente.
+        let arrancado = match cmd.spawn() {
+            Ok(mut hijo) => {
+                std::thread::spawn(move || {
+                    let _ = hijo.wait();
+                });
+                true
+            }
+            Err(_) => false,
+        };
+        return arrancado;
     }
     // 2) El script de Magisk (legacy).
     let script = super::RUTA_SUPERVISOR_CANONICO;
@@ -395,7 +413,16 @@ pub fn relaunch_supervisor(cfg: &Config) -> bool {
     cmd.stdout(std::process::Stdio::null());
     cmd.stderr(std::process::Stdio::null());
     super::supervisor::desensillar_publica(&mut cmd);
-    cmd.spawn().is_ok()
+    // El mismo anti-zombie que en la rama nativa (arriba).
+    match cmd.spawn() {
+        Ok(mut hijo) => {
+            std::thread::spawn(move || {
+                let _ = hijo.wait();
+            });
+            true
+        }
+        Err(_) => false,
+    }
 }
 
 // ---------------------------------------------------------------------------
