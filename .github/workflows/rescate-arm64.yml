@@ -136,6 +136,33 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       # --- los assets ARM64 reales de la release -------------------------
+      - name: "la release que se va a probar (trazabilidad)"
+        id: release
+        env:
+          REPO: boolforge/megadaemon
+        run: |
+          set -uo pipefail
+          tag=$(curl -fsSL -H 'User-Agent: megadaemon-rescate' \
+            -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/$REPO/releases/latest" \
+            | grep -o '"tag_name": *"[^"]*"' | head -1 | sed 's/.*: *"//; s/"$//')
+          sha=""
+          if [ -n "$tag" ]; then
+            sha=$(curl -fsSL \
+              "https://github.com/$REPO/releases/download/$tag/megadaemon-core-linux-arm64.sha256" \
+              | awk '{print $1}')
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "asset: $tag $sha"
+          {
+            echo "### El asset que se ha probado de verdad"
+            echo ""
+            echo "| asset | release | sha256 |"
+            echo "|---|---|---|"
+            echo "| megadaemon-core-linux-arm64 | $tag | $sha |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: "bajar los assets ARM64 de la ultima release"
         id: assets
         env:
@@ -144,7 +171,13 @@ jobs:
           set -uo pipefail
           dir="$RUNNER_TEMP/arm64"
           mkdir -p "$dir"
-          base="https://github.com/$REPO/releases/latest/download"
+          # Con el tag explicito: el log dice QUE release se probo.
+          tag="${{ steps.release.outputs.tag }}"
+          if [ -z "$tag" ]; then
+            base="https://github.com/$REPO/releases/latest/download"
+          else
+            base="https://github.com/$REPO/releases/download/$tag"
+          fi
           ok=true
           for asset in megadaemon-core-linux-arm64 megadaemon-core-android-arm64; do
             if ! curl -fsSL --retry 3 -o "$dir/$asset" "$base/$asset"; then
