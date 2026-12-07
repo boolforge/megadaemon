@@ -2681,14 +2681,6 @@ mod tests {
             );
         }
     }
-}
-
-// ---------------------------------------------------------------------------
-// TESTS (without network, without mobile, without daemon)
-// ---------------------------------------------------------------------------
-#[cfg(test)]
-mod tests {
-    use super::*;
 
     /// The grace of the startup: a /health that fails as soon as you start the
     /// daemon is NOT a bug (if it were, the supervisor would kill a daemon
@@ -2720,4 +2712,3 @@ mod tests {
         assert!(segundo >= primero, "el backoff tiene que crecer");
         assert!(primero >= 10);
     }
-}
