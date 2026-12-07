@@ -109,8 +109,8 @@ failure that must NOT exit 0).  Their names are short on purpose:
     rc=0
 
     $ md-gates sintaxis
-    ::notice::ficheros rust analizados: 741 · con error de sintaxis: 0
-    sintaxis OK en los 741 ficheros
+    ::notice::ficheros rust analizados: 738 · con error de sintaxis: 0
+    sintaxis OK en los 738 ficheros
     rc=0
 
     $ md-gates lang
@@ -317,9 +317,41 @@ https://mdtmfnc.duckdns.org`, `rc=0`; `[push] the sha256 is verified`,
    the daemon already covers (`md-relay`, `md-rescue`,
    `md-install`); keep `crates/pc` for the ones the daemon does not
    expose (`md-push`, `md-install build-arm64`).
+6. **THE FLASH ITSELF (Odin and Heimdall) is the next step, and it must be
+   NATIVE, integrated in the daemon and configurable.**  Today the plan is
+   native (`rom_migration.rs`) and the EXECUTOR is the shell
+   (`deploy/rom_migrate.sh`), which calls `heimdall` (a binary
+   that is NOT installed on the PC of the owner) or Odin (Windows).  The
+   native executor has to do, in Rust and inside MegaDaemon:
+   - the **Samsung download mode** over USB (the handshake, the packets with
+     the Samsung CRC-32, the BOOT file, the partition writes with the Odin
+     flash information) and the PIT that says which partitions exist;
+   - the **pre-flight** that the repo already measures (the bootloader
+     locked, the AVB chain, the CSC that does not match, the image that is
+     not stock) and the **safe world** (the copy with the SHA-256 and the
+     comparison against the hashes of the phone);
+   - the **knobs**: the ROM directory, the manifest, the stage, the backend,
+     `--confirm`, `--wipe-confirm`, the timeout, the retries, the
+     partitions to write or to skip, the dry-run by default and the human
+     terminal;
+   - the **surface**: a subcommand of the daemon (`megadaemon-core pc rom`
+     with the flags wired), a **tool of the MCP** and a page of the **web UI**,
+     so the same knobs are reachable from the phone, from the agent and from
+     the browser.
+   It has to be **anti-brick by construction**: the dry-run is the default,
+   nothing is written without the confirmation, the safe world is copied and
+   hashed BEFORE the first write, and a failure in the middle leaves the phone
+   in download mode (recoverable), never half-flashed.
 
 ## 7. The commits
 
 ```text
-PLACEHOLDER_COMMITS
+```text
+9628d29a feat(oneliner): the phone-side jobs of the shell become native subcommands
+9d8cff80 feat(pc): the tooling of the PC becomes native (install, relay, push, rescue)
+daa6fb25 chore(nativizacion): the shell of the installers and the recovery leaves the tree
+```
+
+The patch: `git diff 71c030c35fbbf757c1eb76476ad6172af1b72183 daa6fb25`
+(22 files, +3,888 / -895).  Nothing is pushed.
 ```
