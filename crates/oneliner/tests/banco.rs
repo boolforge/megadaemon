@@ -377,7 +377,7 @@ fn prompt_writes_the_versioned_and_dated_file() {
         .flatten()
         .any(|e| {
             let n = e.file_name().to_string_lossy().to_string();
-            n.starts_with("md-oneliner-informe-") && n.ends_with(".txt")
+            n.starts_with("md-oneliner-report-") && n.ends_with(".txt")
         });
     assert!(found, "the report was not written: {output}");
     assert!(output.contains("PROMPT"), "{output}");

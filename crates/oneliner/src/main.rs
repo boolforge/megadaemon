@@ -96,9 +96,9 @@ fn leer(path: &Path) -> String {
 /// The last n lines of a file.
 fn cola(path: &Path, n: usize) -> String {
     let t = leer(path);
-    let lineas: Vec<&str> = t.lines().collect();
-    let desde = lineas.len().saturating_sub(n);
-    lineas[desde..].join("\n")
+    let lines: Vec<&str> = t.lines().collect();
+    let desde = lines.len().saturating_sub(n);
+    lines[desde..].join("\n")
 }
 
 /// Runs a command and returns its stdout when it worked.
@@ -1066,7 +1066,7 @@ fn analyze(o: &Opts) -> i32 {
             fallos += 1;
         }
     }
-    say("analyze", &format!("journal: {total} lineas, {fallos} con ok=false"));
+    say("analyze", &format!("journal: {total} lines, {fallos} with ok=false"));
     say(
         "analyze",
         &format!(
@@ -1138,7 +1138,7 @@ fn prompt_cmd(o: &Opts) -> i32 {
         Ok(_) => {
             say("prompt", &format!("report + prompt written to {}", destino.display()));
             let _ = std::fs::write(format!("/sdcard/{nombre}"), &texto);
-            say("prompt", &format!("copy in /sdcard/{nombre} (para sacarlo dthe phone)"));
+            say("prompt", &format!("copy in /sdcard/{nombre} (to take it out of the phone)"));
         }
         Err(e) => say("prompt", &format!("could not write {}: {e}", destino.display())),
     }
@@ -1301,7 +1301,7 @@ fn enviar_drive(o: &Opts, nombre: &str, contenido: &str) -> Result<String, Strin
     let token = token_google(&c)?;
     let metadatos = serde_json::json!({
         "name": nombre,
-        "description": "md-oneliner: report dthe phone (redacted)",
+        "description": "md-oneliner: report the phone (redacted)",
     })
     .to_string();
     let cuerpo = format!(
