@@ -1946,6 +1946,54 @@ fn dejar_legible_para_la_app(ruta: &std::path::Path) {
     let _ = ruta;
 }
 
+/// The "fingerprint" of the binary on disk: (size, mtime in seconds).
+///
+/// MEASURED (2026-12-07, the boss's phone): the auto-update **replaces the
+/// file** of the binary, but the process that was already running it keeps
+/// the OLD inode (measured: `/proc/22694/exe` → `megadaemon-core (deleted)`,
+/// sha16 `ccb3b39e…`, against the `ce361553…` of the disk).  That supervisor
+/// ran for 10 h with the old code, and with it the leak of zombies.
+fn firma_del_binario(ruta: &Path) -> Option<(u64, u64)> {
+    let meta = std::fs::metadata(ruta).ok()?;
+    let mtime = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    Some((meta.len(), mtime))
+}
+
+/// If the binary on disk is not the one being executed, the process
+/// **re-executes** with the new one.
+///
+/// It uses `exec` and not `exit`: the PID, the lock and the PID file stay
+/// valid, so the handover **does not depend** on the keeper nor on
+/// `service.d` (neither of them was alive on that phone: measured 2026-12-07).
+fn reejecutar_si_el_binario_cambio(cfg: &Config, inicial: Option<(u64, u64)>) -> bool {
+    let Some(inicial) = inicial else {
+        return false;
+    };
+    let actual = firma_del_binario(&cfg.bin);
+    if actual == Some(inicial) {
+        return false;
+    }
+    super::log_linea(
+        cfg,
+        &format!(
+            "el binario del disco ha cambiado ({}): me re-ejecuto con el nuevo",
+            cfg.bin.display()
+        ),
+    );
+    use std::os::unix::process::CommandExt;
+    let err = std::process::Command::new(&cfg.bin).arg("supervisor").exec();
+    super::log_linea(
+        cfg,
+        &format!("no se pudo re-ejecutar el binario nuevo: {err}"),
+    );
+    false
+}
+
 /// The supervisor loop.
 ///
 /// **No returns**: termina el proceso (como el `while true` del shell).
@@ -1954,6 +2002,20 @@ pub fn correr(cfg: &Config) -> ! {
     if !tomar_puesto(&cfg) {
         std::process::exit(0);
     }
+    // MEASURED (2026-12-07, the boss's phone): 1,464 `[megadaemon-core]`
+    // zombies piled up by a supervisor that had been running the OLD binary
+    // for 10 h.  This thread reaps any zombie of this process every 200 ms
+    // (with a threshold of 2 s, so it does not steal the status from a thread
+    // that is in `child.wait()`): that way NO child can stay a zombie, no
+    // matter where it comes from.
+    std::thread::spawn(|| loop {
+        crate::sys::reaper::recolectar_zombis(2);
+        std::thread::sleep(Duration::from_millis(200));
+    });
+    // La firma del binario con el que arrancamos: si el fichero del disco
+    // cambia (auto-update), el proceso se re-ejecuta con el nuevo en vez de
+    // seguir 10 h con el viejo.
+    let firma_binario = firma_del_binario(&cfg.bin);
     let mio = std::process::id() as i32;
     let _ = procs::pid_escribe(&cfg.pid_supervisor, mio);
     super::log_linea(
@@ -1977,6 +2039,10 @@ pub fn correr(cfg: &Config) -> ! {
     let _ = asegurar_tunel(&cfg, &mut estado.tunel, &sonda);
 
     loop {
+        // El binario del disco puede haber cambiado (auto-update): si es así,
+        // este proceso se re-ejecuta con el nuevo (el PID y el cerrojo
+        // siguen siendo válidos).
+        let _ = reejecutar_si_el_binario_cambio(&cfg, firma_binario);
         rotar_log(&cfg);
         podar_caches(&cfg, super::ahora());
         // The Antigravity bridge resyncs when the token changes or

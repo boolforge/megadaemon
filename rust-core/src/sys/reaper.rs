@@ -84,3 +84,39 @@ pub fn recolectar_zombis(umbral_s: u64) -> usize {
     }
     n
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A child that dies and that NOBODY waits for stays a zombie until its
+    /// parent reaps it.  The reaper is what stops them from piling up.
+    #[test]
+    fn el_reaper_recoge_a_un_hijo_sin_esperar() {
+        let mut hijo = std::process::Command::new("/bin/sh")
+            .arg("-c")
+            .arg("exit 0")
+            .spawn()
+            .expect("debe poder arrancar /bin/sh");
+        let pid = hijo.id() as i32;
+        // The child is NOT waited on purpose: it stays a zombie.
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let antes = zombis_propios().iter().any(|(p, _)| *p == pid);
+        assert!(antes, "el hijo sin esperar debe estar zombi todavia");
+        let n = recolectar_zombis(0);
+        let despues = zombis_propios().iter().any(|(p, _)| *p == pid);
+        assert!(!despues, "el reaper debe recoger el zombi (n={n})");
+    }
+}
+
+// NOTE (2026-12-07, the boss's phone): the reaper of the supervisor
+// (mobile/supervisor.rs) calls `recolectar_zombis` with a threshold of 2 s:
+// a child whose thread is in `child.wait()` is reaped by that thread (which
+// always wins the race, because it reaps in milliseconds) and the reaper
+// **does not steal** its exit status.  At the same time it reaps any other
+// zombie of this process, whatever launched it.
+//
+// MEASURED (2026-12-07): 1,464 `[megadaemon-core]` zombies piled up by a
+// supervisor that had been running the OLD binary for 10 h (the auto-update
+// replaces the FILE, not the process).  `init` reaped them when the
+// supervisor died: the kernel reparented them to PID 1.
