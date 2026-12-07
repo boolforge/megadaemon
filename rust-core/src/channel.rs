@@ -608,11 +608,29 @@ pub fn probe_url(url: &str) -> (u16, bool) {
 /// ⇒ El watchdog puede distinguir "no hay ninguna key configurada" de "la
 /// credencial no coincide" **sin abrir el móvil** y **sin parsear el hint**.
 pub fn probe_url_detalle(url: &str) -> (u16, bool, Value) {
+    probe_url_detalle_con_timeout(url, 0)
+}
+
+/// The same probe with a timeout of its own (seconds).
+///
+/// MEASURED (2026-12-07): the keeper of the phone has its own timeout
+/// (`movil.keeper_timeout_tunel_s`): the network of the phone to Cloudflare
+/// is unstable (timeouts of DNS and UDP) and a short timeout makes the probe
+/// fail for the wrong reason and relaunches a tunnel that is fine.
+pub fn probe_url_con_timeout(url: &str, timeout_s: u64) -> (u16, bool) {
+    let (code, es_daemon, _detalle) = probe_url_detalle_con_timeout(url, timeout_s);
+    (code, es_daemon)
+}
+
+/// The probe with a timeout of its own (`0` = the standard one).
+pub fn probe_url_detalle_con_timeout(url: &str, timeout_s: u64) -> (u16, bool, Value) {
+    let timeout = if timeout_s > 0 {
+        timeout_s
+    } else {
+        crate::effective_config::u64_de("tunel.sonda_timeout_s", 12)
+    };
     let cfg = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(crate::effective_config::u64_de(
-            "tunel.sonda_timeout_s",
-            12,
-        ))))
+        .timeout_global(Some(Duration::from_secs(timeout)))
         .timeout_connect(Some(Duration::from_secs(crate::effective_config::u64_de(
             "tunel.sonda_connect_s",
             5,

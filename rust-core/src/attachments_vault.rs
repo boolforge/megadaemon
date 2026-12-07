@@ -1135,6 +1135,11 @@ pub fn podar_antiguos() -> Poda {
         out.omitida = Some("the prune would remove nothing (boveda.poda_maximo = 0)".to_string());
         return out;
     }
+    // MEASURED (2026-12-06): a prune must NEVER lengthen the extraction
+    // that calls it: when the budget is spent the prune stops and the rest
+    // is left for the next call (the knob is `boveda.poda_segundos`).
+    let presupuesto = crate::effective_config::u64_de("boveda.poda_segundos", 30);
+    let inicio = std::time::Instant::now();
     // The contents that the owner deleted in the app: they are KEPT (rule 3).
     let borrados_marcados = borrados();
     let ahora = std::time::SystemTime::now()
@@ -1145,6 +1150,12 @@ pub fn podar_antiguos() -> Poda {
     let fichas = fichas();
     for f in fichas {
         if out.borrados >= maximo {
+            break;
+        }
+        if presupuesto > 0 && inicio.elapsed().as_secs() >= presupuesto {
+            out.omitida = Some(format!(
+                "the prune spent its budget ({presupuesto} s): the rest is left for the next call"
+            ));
             break;
         }
         // Rule 3: the mark of a deletion of the owner is respected.

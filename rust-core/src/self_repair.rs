@@ -284,6 +284,15 @@ pub trait Sistema {
     /// HTTP probe: returns the response code (0 = no response).
     fn sondear(&self, url: &str) -> Result<u16, String>;
 
+    /// HTTP probe with a timeout of its own (seconds).
+    ///
+    /// The default implementation ignores the timeout and uses the standard
+    /// probe: only the real system has a network with its own timing.
+    fn sondear_con_timeout(&self, url: &str, timeout_s: u64) -> Result<u16, String> {
+        let _ = timeout_s;
+        self.sondear(url)
+    }
+
     /// Launches a **detached** process (does not die with the parent).
     fn lanzar(&self, argv: &[&str]) -> Result<(), String>;
 
@@ -1945,6 +1954,10 @@ impl Sistema for SistemaReal {
 
     fn sondear(&self, url: &str) -> Result<u16, String> {
         Ok(crate::channel::probe_url(url).0)
+    }
+
+    fn sondear_con_timeout(&self, url: &str, timeout_s: u64) -> Result<u16, String> {
+        Ok(crate::channel::probe_url_con_timeout(url, timeout_s).0)
     }
 
     fn lanzar(&self, argv: &[&str]) -> Result<(), String> {

@@ -171,12 +171,25 @@ pub enum EstadoTunel {
 
 /// How often the keeper checks the tunnel (seconds).
 fn keeper_intervalo_tunel_s() -> u64 {
-    crate::effective_config::u64_de("movil.keeper_intervalo_tunel_s", 120)
+    // MEASURED (2026-12-06, the phone): the default of the knob is 30 s
+    // (the value that the factory declares): 120 s x 3 failures left the
+    // phone WITHOUT a way in for 6 minutes.
+    crate::effective_config::u64_de("movil.keeper_intervalo_tunel_s", 30)
 }
 
 /// How many failed probes in a row before the tunnel is relaunched.
 fn keeper_fallos_tunel() -> u32 {
-    crate::effective_config::u64_de("movil.keeper_fallos_tunel", 3).max(1) as u32
+    // MEASURED (2026-12-06, the phone): the default of the knob is 2.
+    crate::effective_config::u64_de("movil.keeper_fallos_tunel", 2).max(1) as u32
+}
+
+/// The timeout of the probe of the tunnel (seconds).
+///
+/// MEASURED: the network of this phone to Cloudflare is unstable (timeouts
+/// of DNS and UDP): a short timeout makes the probe fail for the wrong reason
+/// and relaunches a tunnel that is fine.
+fn keeper_timeout_tunel_s() -> u64 {
+    crate::effective_config::u64_de("movil.keeper_timeout_tunel_s", 10)
 }
 
 /// Probes the public URL of the phone.
@@ -200,7 +213,7 @@ pub fn estado_tunel(cfg: &Config) -> EstadoTunel {
         return EstadoTunel::SinUrl;
     }
     let sis = crate::self_repair::SistemaReal;
-    match sis.sondear(&quick) {
+    match sis.sondear_con_timeout(&quick, keeper_timeout_tunel_s()) {
         Ok(code) if (200..400).contains(&code) => EstadoTunel::Vivo(code),
         Ok(code) => EstadoTunel::Muerto(format!("HTTP {code}")),
         Err(e) => EstadoTunel::Muerto(e),
