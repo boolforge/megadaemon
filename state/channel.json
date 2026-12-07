@@ -1,14 +1,7 @@
 {
   "canonical": "https://mdtmfnc.duckdns.org/channel.json",
-  "credenciales": {
-    "drive": {
-      "ok": true
-    },
-    "github": {
-      "ok": true
-    }
-  },
+  "credenciales": null,
   "duckdns": null,
   "quick": "https://mag-stage-incredible-marijuana.trycloudflare.com",
-  "ts": "2026-12-07T11:05:40Z"
+  "ts": "2026-12-07T22:20:08Z"
 }
