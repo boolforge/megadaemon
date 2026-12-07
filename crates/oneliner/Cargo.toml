@@ -1,9 +1,9 @@
 [package]
 name = "megadaemon-oneliner"
-version = "1.0.0"
+version = "2.0.0"
 edition = "2021"
 publish = false
-description = "The one-liner in Rust: it downloads, verifies, installs, starts and verifies the daemon of the phone."
+description = "The emergency tool of the phone in Rust: recover, reinstall, repair, provide, enable, update, analyze, diagnose (deep), clean, self-update, and a report + prompt to send back."
 license = "MIT"
 
 # ISOLATED CRATE (own workspace): it has to run on a phone whose daemon is
@@ -17,8 +17,13 @@ path = "src/main.rs"
 [dependencies]
 # The rescue crate already does the hard parts (the release, the download
 # with retries, the checksum, the atomic install with the .prev, the
-# journal).  The one-liner only orchestrates them and adds the START.
+# journal).  The tool only orchestrates them and adds the START, the
+# repairs and the report.
 megadaemon-rescate = { path = "../rescate" }
+# Both are already in rust-core/Cargo.lock (the rescue crate uses them):
+# nothing new enters the tree.
+serde_json = "1.0"
+ureq = { version = "=3.5.2", features = ["rustls"] }
 
 [profile.release]
 opt-level = 2
