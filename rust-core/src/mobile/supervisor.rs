@@ -1013,17 +1013,120 @@ pub fn leer_url_tunel(cfg: &Config) -> Option<String> {
 
 /// Is the tunnel **DEAD**?
 ///
-/// MEASURED (2026-11-25): un `502/503/504` significa que el túnel está bien
-/// but the **ORIGIN** (the daemon) does not respond ⇒ the tunnel is NOT touched (the
-/// supervisor now relaunches the daemon); restarting it would change the public url and
-/// would leave the entire fleet with a 530.
+/// MEASURED (2026-11-25): `000` ⇒ **neither edge nor origin** ⇒ the tunnel is
+/// dead (the `cloudflared` process was alive but its host did not resolve).
 ///
-/// MEASURED (2026-11-25): the tunnel was DEAD and no one relaunched it: the
-/// proceso de `cloudflared` seguía vivo pero su host ya no resolvía
-/// (NXDOMAIN) ⇒ `curl` devolvía `000` ⇒ la función decía "está vivo".
-/// `000` ⇒ **no hay ni edge ni origen** ⇒ el túnel está muerto.
+/// MEASURED (2026-12-07, the phone): `502/503/504/530` mean "the edge could
+/// not reach the origin" ⇒ the tunnel is NOT SERVING.  That does NOT say WHO
+/// is to blame: if the local origin does not answer, the daemon is the
+/// culprit (and the supervisor relaunches the daemon); if the origin answers,
+/// the tunnel is the culprit (and the `cloudflared` is restarted by PID).
+/// That is what [`estado_origen`] decides.
+///
+/// `401/403` mean the daemon answered (the credential is the problem, not the
+/// tunnel) ⇒ the tunnel is alive.
 pub fn tunel_muerto(code: u16) -> bool {
-    matches!(code, 0 | 521 | 522 | 530)
+    matches!(code, 0 | 502 | 503 | 504 | 521 | 522 | 530)
+}
+
+/// The state of the local ORIGIN of the tunnel (the cockpit of the daemon).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EstadoOrigen {
+    /// Somebody is listening on the origin port.
+    Vivo,
+    /// Nobody is listening: the origin is conclusively dead.
+    Muerto,
+    /// It could not be determined: **nothing is touched** (golden rule).
+    Inconcluyente,
+}
+
+/// Is the local ORIGIN of the tunnel alive?
+///
+/// MEASURED (2026-12-07): if the origin does not answer, the tunnel is NOT
+/// the culprit: relaunching the `cloudflared` fixes nothing and only changes
+/// the public hostname (the fleet loses the URL it had) ⇒ the daemon is
+/// revived by its supervisor, not the tunnel.
+///
+/// The check reads `/proc/net/tcp` (**zero processes**, the same one the ADB
+/// watcher uses).  If the file cannot be read at all the answer is
+/// INCONCLUSIVE: what is not known is not touched.
+pub fn estado_origen(puerto: u16) -> EstadoOrigen {
+    let mut leido = false;
+    for ruta in ["/proc/net/tcp", "/proc/net/tcp6"] {
+        let Ok(texto) = std::fs::read_to_string(ruta) else {
+            continue;
+        };
+        leido = true;
+        for linea in texto.lines().skip(1) {
+            let Some((local, estado)) = linea
+                .split_whitespace()
+                .nth(1)
+                .zip(linea.split_whitespace().nth(3))
+            else {
+                continue;
+            };
+            if estado == "0A" && super::puerto_de_hex(local) == Some(puerto) {
+                return EstadoOrigen::Vivo;
+            }
+        }
+    }
+    if leido {
+        EstadoOrigen::Muerto
+    } else {
+        EstadoOrigen::Inconcluyente
+    }
+}
+
+/// What the tunnel watchdog has to do with the measurements it took.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VeredictoTunel {
+    /// The tunnel answers: nothing is touched.
+    Vivo,
+    /// The `cloudflared` has connections with the edge: a false positive of
+    /// the *hairpin* (the tunnel has just started and has not spread yet).
+    ConEdge,
+    /// The local origin does not answer (or it could not be determined): the
+    /// `cloudflared` is **not** touched (the daemon is the culprit).
+    OrigenNoContesta,
+    /// The tunnel is really dead: the `cloudflared` has to be restarted.
+    Muerto,
+}
+
+/// The verdict of the tunnel watchdog (pure: no processes, no I/O).
+///
+/// The order of the rules:
+/// 1. The `cloudflared` has connections with the edge ⇒ the tunnel is alive
+///    (a false positive of the *hairpin*): nothing is touched.
+/// 2. The local origin does not answer ⇒ the tunnel is not the culprit: the
+///    `cloudflared` is **not** touched.
+/// 3. Zero connections with the edge, or a code that says the tunnel is not
+///    serving ⇒ DEAD: it is restarted (by PID, with the identity verified).
+/// 4. Otherwise: nothing is touched.
+pub fn veredicto_tunel(
+    codigo: u16,
+    origen: EstadoOrigen,
+    conexiones: Option<u64>,
+) -> VeredictoTunel {
+    if let Some(n) = conexiones {
+        if n > 0 {
+            return VeredictoTunel::ConEdge;
+        }
+    }
+    match origen {
+        EstadoOrigen::Muerto | EstadoOrigen::Inconcluyente => {
+            return VeredictoTunel::OrigenNoContesta
+        }
+        EstadoOrigen::Vivo => {}
+    }
+    if conexiones == Some(0) {
+        // Zero connections with the edge: the process lives but it does not
+        // serve (the code is irrelevant).
+        return VeredictoTunel::Muerto;
+    }
+    if tunel_muerto(codigo) {
+        return VeredictoTunel::Muerto;
+    }
+    VeredictoTunel::Vivo
 }
 
 /// Las conexiones con el edge, según las **métricas** del `cloudflared`.
@@ -1135,6 +1238,13 @@ pub fn resolver_cloudflared(cfg: &Config) -> Option<PathBuf> {
 ///    fallos seguidos (`strikes`) para reiniciar ⇒ un micro-corte de red no
 /// change the public URL.  And if the `cloudflared` has **connections with
 /// the edge**, nothing is touched (false positive of the *hairpin* itself).
+///
+/// MEASURED (2026-12-07, the phone): the liveness of the PROCESS is not the
+/// liveness of the TUNNEL.  The watchdog said "the tunnel is DEAD (HTTP 502)"
+/// and then "the registered cloudflared is still alive: I do not relaunch it"
+/// => the phone stayed WITHOUT AN ENTRANCE DOOR forever.  So step 1 does NOT
+/// return: the tunnel is measured even when the cloudflared is alive, and a
+/// dead tunnel is repaired (by PID, with the identity verified).
 pub fn asegurar_tunel(
     cfg: &Config,
     estado: &mut EstadoTunel,
@@ -1180,13 +1290,16 @@ pub fn asegurar_tunel(
         })
         .collect();
     let hay_vivo = registrado == procs::EstadoPid::Vivo || !vivos.is_empty();
-    if hay_vivo {
-        if registrados_vivo(registrado) {
-            // It is not relaunched: the hostname is preserved.
-            estado.pid = procs::pid_lee(&cfg.pid_cloudflared).map(|(p, _)| p);
-            estado.url = leer_url_tunel(cfg);
-            return Ok(());
-        }
+    if hay_vivo && registrados_vivo(registrado) {
+        // It is not relaunched: the hostname is preserved.
+        //
+        // MEASURED (2026-12-07): but the function does NOT return here: the
+        // liveness of the process is not the liveness of the tunnel.  Before
+        // this fix the supervisor returned and the dead tunnel was never
+        // repaired ("the registered cloudflared is still alive: I do not
+        // relaunch it") ⇒ the phone had no entrance door until a reboot.
+        estado.pid = procs::pid_lee(&cfg.pid_cloudflared).map(|(p, _)| p);
+        estado.url = leer_url_tunel(cfg);
     }
 
     // --- 2) start one (under the bolt) ------------------------------
@@ -1285,33 +1398,48 @@ pub fn asegurar_tunel(
     let Some(url) = estado.url.clone() else {
         return Ok(());
     };
-    let mut codigo = sonda.codigo(&format!("{url}/health"));
-    // Si el `cloudflared` tiene conexiones con el edge, el túnel está VIVO:
-    // a 530 here may be a false positive from the *hairpin* itself (the
-    // tunnel has just started and has not yet spread) ⇒ nothing is touched.
-    if let Some(conexiones) = conexiones_con_el_edge(&cfg.tunnel_log) {
-        if conexiones > 0 {
+    let codigo = sonda.codigo(&format!("{url}/health"));
+    // Las conexiones con el edge (the metrics of the cloudflared) y el estado
+    // del ORIGIN local (the daemon) decide who is to blame.
+    let conexiones = conexiones_con_el_edge(&cfg.tunnel_log);
+    let origen = estado_origen(cfg.port);
+    match veredicto_tunel(codigo, origen, conexiones) {
+        VeredictoTunel::Vivo => {
+            if estado.strikes > 0 {
+                super::log_linea(cfg, &format!("tunel recuperado (HTTP {codigo})"));
+            }
             estado.strikes = 0;
-            return Ok(());
         }
-        codigo = 0; // 0 connections to the edge ⇒ the tunnel is DOWN
-    }
-    if tunel_muerto(codigo) {
-        estado.strikes += 1;
-        super::log_linea(
-            cfg,
-            &format!("tunel sin conexion (HTTP {codigo}) [{}/2]", estado.strikes),
-        );
-        if estado.strikes >= 2 {
+        VeredictoTunel::ConEdge => {
+            // The cloudflared has connections with the edge: the tunnel is
+            // ALIVE (a false positive of the *hairpin* itself).
             estado.strikes = 0;
-            super::log_linea(cfg, "tunel caido de verdad: reiniciando");
-            reiniciar_tunel(cfg, estado);
         }
-    } else {
-        if estado.strikes > 0 {
-            super::log_linea(cfg, &format!("tunel recuperado (HTTP {codigo})"));
+        VeredictoTunel::OrigenNoContesta => {
+            // MEASURED (2026-12-07): the tunnel is not serving but the local
+            // ORIGIN does not answer: the cloudflared is NOT touched (it would
+            // only change the public hostname and the fleet would lose its
+            // URL).  The daemon is the one that has to be revived.
+            super::log_linea(
+                cfg,
+                &format!(
+                    "tunel: no sirve (HTTP {codigo}) pero el ORIGEN local no contesta: no toco el cloudflared (el daemon lo revive su supervisor)"
+                ),
+            );
+            estado.strikes = 0;
         }
-        estado.strikes = 0;
+        VeredictoTunel::Muerto => {
+            estado.strikes += 1;
+            super::log_linea(
+                cfg,
+                &format!("tunel sin conexion (HTTP {codigo}) [{}/2]", estado.strikes),
+            );
+            if estado.strikes >= 2 {
+                estado.strikes = 0;
+                super::log_linea(cfg, "tunel caido de verdad: reiniciando");
+                reiniciar_tunel(cfg, estado);
+            }
+        }
     }
     Ok(())
 }
@@ -1321,10 +1449,76 @@ fn registrados_vivo(estado: procs::EstadoPid) -> bool {
     estado == procs::EstadoPid::Vivo
 }
 
-/// Restart the tunnel (kill the old one and start a new one).
+/// Stops the REGISTERED `cloudflared` by PID, with the identity verified.
+///
+/// The PID file carries `<pid> <starttime>`: if the live process has another
+/// `starttime`, that PID was recycled and it is NOT ours ⇒ nothing is killed
+/// (the golden rule).  Never a `pkill -f`: the identity is the PID **and**
+/// its start time.
+fn matar_cloudflared_registrado(cfg: &Config) -> Option<i32> {
+    let (pid, starttime) = procs::pid_lee(&cfg.pid_cloudflared)?;
+    if pid <= 0 {
+        return None;
+    }
+    if starttime != 0 {
+        match procs::info_proceso(pid) {
+            Some((actual, _)) if actual == starttime => {}
+            // The PID was recycled: it is NOT our cloudflared.
+            _ => return None,
+        }
+    }
+    if !procs::senal(pid, procs::SIGTERM) {
+        return None;
+    }
+    // SIGTERM first; SIGKILL only if it does not obey.
+    for _ in 0..20 {
+        if !procs::existe(pid) {
+            return Some(pid);
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    if procs::senal(pid, procs::SIGKILL) {
+        return Some(pid);
+    }
+    None
+}
+
+/// Restart the tunnel (stop the old one and start a new one).
+///
+/// MEASURED (2026-12-07): the old `cloudflared` is stopped **by PID**, with
+/// the identity verified (PID + start time): a recycled PID is not killed and
+/// a `pkill -f` is never used.
+///
+/// MEASURED (2026-11-28): the SAME bolt as the other actors (the shell's
+/// `98`, the native watchdog of `crates/tunnel-watchdog`): two actors
+/// relaunching at the same time leave two cloudflareds fighting for the
+/// origin and the fleet goes blind.
 fn reiniciar_tunel(cfg: &Config, estado: &mut EstadoTunel) {
-    // Cloudflared are killed **with verified signature** (never a process
-    // unaffiliated).
+    match procs::lock_toma(&cfg.lock_cloudflared) {
+        procs::Toma::Ocupado => {
+            super::log_linea(
+                cfg,
+                "tunel: otro actor esta relanzando el tunel: no lo hago",
+            );
+            return;
+        }
+        procs::Toma::Desconocido => {
+            super::log_linea(
+                cfg,
+                "tunel: no se puede saber si otro actor esta relanzando: no lo hago",
+            );
+            return;
+        }
+        procs::Toma::Tomado => {}
+    }
+    // The registered one first (PID + identity verified).
+    if let Some(pid) = matar_cloudflared_registrado(cfg) {
+        super::log_linea(
+            cfg,
+            &format!("tunel: cloudflared registrado parado por PID {pid} (identidad verificada)"),
+        );
+    }
+    // And the leftovers (the argv is verified: never a process unaffiliated).
     let muertos = procs::matar_firmados(&["cloudflared", "tunnel"]);
     if !muertos.is_empty() {
         super::log_linea(
@@ -1333,10 +1527,14 @@ fn reiniciar_tunel(cfg: &Config, estado: &mut EstadoTunel) {
         );
     }
     std::thread::sleep(Duration::from_secs(espera_previo_s()));
-    match arrancar_cloudflared(cfg) {
+    let r = arrancar_cloudflared(cfg);
+    let _ = procs::lock_suelta(&cfg.lock_cloudflared);
+    match r {
         Ok(pid) => {
             estado.pid = Some(pid);
             estado.reinicios += 1;
+            estado.strikes = 0;
+            super::log_linea(cfg, &format!("tunel: cloudflared reiniciado (PID {pid})"));
         }
         Err(e) => super::log_linea(cfg, &format!("tunel: reinicio fallido: {e}")),
     }
@@ -2614,18 +2812,115 @@ mod tests {
 
     #[test]
     fn el_tunel_muerto_solo_con_los_codigos_explicitos() {
-        // MEASURED (2026-11-25): 502/503/504 = the ORIGIN is down, not the
-        // tunnel ⇒ DO NOT touch the tunnel (if not, change the public URL).
+        // MEASURED (2026-11-25): 000 = neither edge nor origin => dead.
         assert!(tunel_muerto(0));
         assert!(tunel_muerto(530));
         assert!(tunel_muerto(521));
         assert!(tunel_muerto(522));
+        // MEASURED (2026-12-07): 502/503/504 = "the edge could not reach the
+        // origin" => the tunnel is NOT SERVING.  Who is to blame is decided by
+        // the local origin (see `veredicto_tunel`).
+        assert!(tunel_muerto(502));
+        assert!(tunel_muerto(503));
+        assert!(tunel_muerto(504));
+        // The daemon answered (the credential is the problem, not the tunnel).
         assert!(!tunel_muerto(200));
         assert!(!tunel_muerto(401));
         assert!(!tunel_muerto(403));
-        assert!(!tunel_muerto(502));
-        assert!(!tunel_muerto(503));
-        assert!(!tunel_muerto(504));
+    }
+
+    #[test]
+    fn un_tunel_muerto_con_el_proceso_vivo_se_repara() {
+        // MEASURED (2026-12-07, the phone): the watchdog detected the dead
+        // tunnel and gave up because the registered cloudflared was ALIVE
+        // ("the registered cloudflared is still alive: I do not relaunch it").
+        // The liveness of the PROCESS is not the liveness of the TUNNEL: with
+        // the origin answering, a 502 means the tunnel is at fault.
+        assert_eq!(
+            veredicto_tunel(502, EstadoOrigen::Vivo, None),
+            VeredictoTunel::Muerto
+        );
+        assert_eq!(
+            veredicto_tunel(0, EstadoOrigen::Vivo, Some(0)),
+            VeredictoTunel::Muerto,
+            "zero connections with the edge: the process lives but it does not serve"
+        );
+    }
+
+    #[test]
+    fn si_el_origen_local_no_contesta_no_se_toca_el_cloudflared() {
+        // MEASURED (2026-12-07): relaunching the cloudflared when the origin
+        // is dead does not fix anything and only changes the public hostname.
+        assert_eq!(
+            veredicto_tunel(502, EstadoOrigen::Muerto, None),
+            VeredictoTunel::OrigenNoContesta
+        );
+        // An unknown origin is also "do not touch" (the golden rule).
+        assert_eq!(
+            veredicto_tunel(502, EstadoOrigen::Inconcluyente, None),
+            VeredictoTunel::OrigenNoContesta
+        );
+    }
+
+    #[test]
+    fn el_tunel_con_conexiones_al_edge_no_se_toca() {
+        // A false positive of the *hairpin*: the tunnel has just started and
+        // has not spread yet.
+        assert_eq!(
+            veredicto_tunel(502, EstadoOrigen::Vivo, Some(4)),
+            VeredictoTunel::ConEdge
+        );
+    }
+
+    #[test]
+    fn el_tunel_que_responde_no_se_toca() {
+        assert_eq!(
+            veredicto_tunel(200, EstadoOrigen::Vivo, None),
+            VeredictoTunel::Vivo
+        );
+        assert_eq!(
+            veredicto_tunel(401, EstadoOrigen::Vivo, None),
+            VeredictoTunel::Vivo
+        );
+        assert_eq!(
+            veredicto_tunel(403, EstadoOrigen::Vivo, None),
+            VeredictoTunel::Vivo
+        );
+    }
+
+    #[test]
+    fn el_proceso_registrado_vivo_no_impide_reparar_el_tunel() {
+        // GUARD of the MEASURED bug of 2026-12-07: the supervisor MUST NOT
+        // return early when the registered cloudflared is alive, or the dead
+        // tunnel is never repaired.
+        let src = include_str!("supervisor.rs");
+        let i = src
+            .find("if hay_vivo && registrados_vivo(registrado)")
+            .expect("the branch of the live registered cloudflared");
+        let ventana = &src[i..(i + 400).min(src.len())];
+        assert!(
+            !ventana.contains("return Ok"),
+            "the liveness of the process must not skip the check of the tunnel"
+        );
+        // And the verdict is really consulted.
+        assert!(src.contains("veredicto_tunel(codigo, origen, conexiones)"));
+    }
+
+
+
+
+    #[test]
+    fn el_cloudflared_registrado_se_mata_por_pid_con_la_identidad_verificada() {
+        // The kill is by PID and the identity is verified: NEVER a `pkill -f`.
+        let src = include_str!("supervisor.rs");
+        let cuerpo = src
+            .split("fn matar_cloudflared_registrado")
+            .nth(1)
+            .unwrap_or("");
+        let cuerpo = cuerpo.split("pub fn ").next().unwrap_or("");
+        assert!(cuerpo.contains("procs::info_proceso(pid)"));
+        assert!(cuerpo.contains("procs::senal(pid, procs::SIGTERM)"));
+        assert!(!cuerpo.contains("pkill"));
     }
 
     #[test]
