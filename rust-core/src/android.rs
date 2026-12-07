@@ -349,13 +349,23 @@ pub fn audit_dias() -> u64 {
 /// current one to `.1`.  It returns what it did (for the trace).
 pub fn rotar_audit() -> Value {
     let dir = crate::cockpit_server::state_dir();
-    rotar_audit_en(&dir, audit_max_bytes(), audit_ficheros(), audit_dias())
+    rotar_audit_en(
+        std::path::Path::new(&dir),
+        audit_max_bytes(),
+        audit_ficheros(),
+        audit_dias(),
+    )
 }
 
 /// The rotation of the audit log in a GIVEN directory (the pure part: it
 /// can be tested without the state directory of the daemon).
-pub fn rotar_audit_en(dir: &str, max_bytes: u64, keep: usize, dias: u64) -> Value {
-    let _ = std::fs::create_dir_all(dir);
+pub fn rotar_audit_en(dir: &std::path::Path, max_bytes: u64, keep: usize, dias: u64) -> Value {
+    // MEASURED (2026-12-07, CI): the tests passed a `PathBuf` and the
+    // function wanted a `&str`: the target de test no compilaba (E0308 x3).
+    // The function takes a PATH (that is what it is) and the tests go as
+    // they are.
+    let dir = dir.to_string_lossy().to_string();
+    let _ = std::fs::create_dir_all(&dir);
     let base = format!("{}/audit.ndjson", dir);
     let mut rotado = false;
     let mut podados = 0usize;
