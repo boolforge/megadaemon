@@ -145,3 +145,118 @@ filtrado) + los tests de integración de los módulos que se toquen + el gate de
   fichero de un solo dueño que declaraba el root en el informe r2 (§9.10).
 - **No** esperar a la traducción: si el gate de idioma se conecta, el lote 1
   entra con los comentarios en inglés (o no entra).
+
+---
+
+## Correcciones al plan (2026-12-07, a petición del root)
+
+### C1. El type-check es una MEDIDA LOCAL, no una puerta
+
+El root midió que su `cargo check` local **da OOM** en el sandbox; el mío con
+`--offline` aguanta (EXIT=101 con los 6 errores de `ba66dc78`, 19 min, log en
+`check.log`). ⇒ **el type-check local es una MEDIDA (la más útil que hay: ningún
+gate ve los errores de tipos ni el E0428 de los `mod tests`), pero la PUERTA es el
+CI**.
+
+| | Qué es | Dónde |
+|---|---|---|
+| **Puerta** | los 8 gates del §1 del plan + el CI verde del lote | **CI** (nunca local) |
+| **Medida local** | `cargo check --lib -j 2 --offline` (con `CARGO_PROFILE_DEV_DEBUG=0`, `INCREMENTAL=false`) | worktree propio, target dir propio, `nice -n 19` |
+
+El cambio de un lote sigue exigiendo **gate verde EN EL CI**; el type-check local
+sirve para no gastar un ciclo del CI descubriendo un error de tipos.
+
+### C2. El Lote 3c NO modifica `cockpit_server.rs` ni `agent_loop.rs`
+
+Medido en el código de `ba66dc78`:
+
+| Módulo acoplado | Lo que importa | Lo que necesita MI brazo |
+|---|---|---|
+| `masked_key` | **sólo `serde_json`** (`masked_key.rs:21`) | `mask_api_key(&str) -> String`, `api_key_hint`, `mask_account_id`, `is_placeholder_key`, `redacted_key_json` |
+| `agent_adapters` | `crate::agent_loop::{ChatBackend, ChatOutcome, ProviderRef, Router}` y `crate::service_bus::{ServiceBus, TaskType}` (`agent_adapters.rs:16-18`) | `task_type_of(&str) -> TaskType` (para serializarlo: `service_bus::TaskType::as_str`) |
+
+⇒ **el diff del Lote 3c es sólo `rust-core/src/modulos_vivos.rs` (+ sus tests)**:
+llama a la API pública de `cockpit_server`/`agent_loop` **sin modificarlos**. El
+acoplamiento es **de llamada, no de edición** ⇒:
+
+* **no hay conflicto de merge** con el PR de la UI (OAuth), en ningún orden;
+* el riesgo del Lote 3c es **semántico**, no textual: si el PR de OAuth cambia la
+  semántica de `api_key`/`secretos`/`agent_loop` (la autenticación y el
+  enrutado del modelo), mis brazos tienen que **re-verificarse contra la API
+  final**, y eso lo hago yo mejor que el autor del PR de OAuth (que tendría que
+  revisar un diff que no conoce).
+
+### C3. Orden de integración del Lote 3c frente al PR de la UI (OAuth)
+
+**Preferencia: primero el PR de la UI (OAuth) sobre `main`, y después el Lote 3c
+re-apoyado encima.** Tres razones, en orden de peso:
+
+1. **Quien entra último es quien resuelve.** El PR de OAuth toca
+   `cockpit_server.rs` (las rutas y el middleware de autenticación) y quizá
+   `agent_loop` (la resolución de modelo): su autor conoce su diff y la intención
+   de la UI. Mi Lote 3c es **mecánico** (unos brazos más en `modulos_vivos.rs`) ⇒
+   si soy el último, resuelvo yo un conflicto que es mío y él no tiene que
+   re-verificar nada mío.
+2. **El Lote 3c lee justo el territorio que el OAuth cambia**: los brazos de
+   `masked_key` y de `agent_adapters` leen `api_key`, `secretos` y el enrutado
+   del modelo. Escribirlos contra la API **final** (OAuth ya dentro) evita que un
+   cambio de semántica de la autenticación invalide un brazo que yo ya probé.
+3. **La UI del jefe tiene que estar viva**: con el OAuth **encima** de un `main`
+   donde el Lote 3c ya está verde en el CI, una regresión de la UI es
+   evidentemente del cambio de OAuth (el último que entró), y el Lote 3c ya está
+   probado. Al revés, el PR de OAuth se apoyaría sobre un `main` cuyo Lote 3c
+   acaba de tocar el enrutado y la autenticación.
+
+**Corolario operativo**: el Lote 3c entra **después** de que el PR de OAuth esté
+en `main` **y** el CI verde; y su type-check local se corre **contra esa base**
+(no contra `ba66dc78`).
+
+### C4. Ficheros protegidos: qué necesita de verdad mi Lote 1
+
+El root reservó `rust-core/src/effective_config.rs`, `rust-core/src/mobile/supervisor.rs`
+y `rust-core/src/attachments_vault.rs`.
+
+| Fichero | ¿Lo toca mi Lote 1? | Detalle |
+|---|---|---|
+| `rust-core/src/effective_config.rs` | **SÍ, sólo para la sección de knobs** (5 knobs, 21 líneas) | **El gate de knobs sólo lee ese fichero** (`crates/gates/src/knobs.rs:63,157`) ⇒ la sección tiene que estar ahí; no hay alternativa (una sección en otro fichero no se ve) |
+| `rust-core/src/mobile/supervisor.rs` | **NO** | el Lote 1 no lo toca |
+| `rust-core/src/attachments_vault.rs` | **NO** | el Lote 1 no lo toca |
+
+**Propuesta al root (para no pisarnos)**: que **aplique él** el bloque de la sección
+(de 21 líneas) cuando cierre su ciclo del CI, o que me dé **la base exacta** y lo
+aplique yo después. El bloque es exactamente este (del commit `e10d2605`):
+
+```rust
+// The knobs of the resurrected modules.
+//
+// MEASURED (2026-12-06): the 73 modules that the daemon declared and never
+// used are now reachable (modulos_vivos). These knobs are what makes them
+// SAFE to reach: the engine can switch them off, cap what they return, cap
+// what they read and forbid the ones that write.
+crate::seccion_knobs! {
+    seccion_modulos_vivos, mod modulos_vivos {
+        /// Master switch of the resurrected modules.
+        habilitado: bool = true, por ambos;
+        /// Maximum number of elements that a module returns in one answer.
+        max_elementos: u64 = 200, rango 1..=10000, por ambos;
+        /// Ceiling of the bytes of the input of a module.
+        max_bytes_entrada: u64 = 1048576, rango 1024..=16777216, por ambos;
+        /// Declared timeout of one operation of a module.
+        timeout_ms: u64 = 2000, rango 100..=60000, por ambos;
+        /// Whether the modules that WRITE may run (by default: NO).
+        permitir_escrituras: bool = false, por ambos;
+    }
+}
+```
+
+Y el registro de la sección en `rust-core/src/knobs.rs` (función `todas()`), que
+**no** está reservado y es mío:
+
+```rust
+    // MEASURED (2026-12-06): the knobs of the resurrected modules.
+    v.extend(crate::effective_config::modulos_vivos::KNOBS.iter());
+```
+
+⇒ Con eso, el Lote 1 **no toca ningún fichero reservado**: los 5 knobs los declara
+el root y yo sólo **los leo** desde `modulos_vivos.rs` (que es lo que el gate
+mide: declarados = leídos).
