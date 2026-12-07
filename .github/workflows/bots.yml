@@ -165,8 +165,11 @@ jobs:
             -W clippy::perf -W clippy::complexity \
             --message-format=short 2>&1 | tee ../clippy-profundo.txt | tail -60 || true
 
+      # MEASURED (2026-12-07): the tag of `taiki-e/install-action` IS the
+      # name of the tool (there is no `@v2`): with two `@` GitHub rejects the
+      # whole file and the workflow does not even run (0 jobs).
       - name: "cargo-llvm-cov (how much of the daemon is really tested)"
-        uses: taiki-e/install-action@cargo-llvm-cov@v2
+        uses: taiki-e/install-action@cargo-llvm-cov
       - name: "la cobertura de rust-core"
         run: |
           set -eu
@@ -174,14 +177,19 @@ jobs:
           cargo llvm-cov --all-targets --summary-only 2>&1 | tee ../cobertura.txt | tail -30 || true
 
       - name: "cargo-machete (las dependencias que NADIE usa)"
-        uses: taiki-e/install-action@cargo-machete@v2
+        uses: taiki-e/install-action@cargo-machete
       - name: "las dependencias huerfanas"
         run: |
           set -eu
           cargo machete --manifest-path rust-core/Cargo.toml 2>&1 | tee dependencias-huerfanas.txt || true
 
+      # MEASURED (2026-12-07): `taiki-e/install-action` has NO tag for
+      # `cargo-bloat` (checked against the 1.380 tags of the repo), so the
+      # tool is installed with cargo.
       - name: "cargo-bloat (el tamano del binario, simbolo a simbolo)"
-        uses: taiki-e/install-action@cargo-bloat@v2
+        run: |
+          set -eu
+          cargo install --locked cargo-bloat || echo "cargo-bloat no se pudo instalar: se salta el mapa del tamano"
       - name: "el peso del binario"
         run: |
           set -eu
@@ -189,14 +197,18 @@ jobs:
             --manifest-path rust-core/Cargo.toml 2>&1 | tee tamano-binario.txt | tail -40 || true
 
       - name: "cargo-sort (el ORDEN de las dependencias en el manifiesto)"
-        uses: taiki-e/install-action@cargo-sort@v2
+        uses: taiki-e/install-action@cargo-sort
       - name: "el orden del manifiesto"
         run: |
           set -eu
           cargo sort --manifest-path rust-core/Cargo.toml --check --workspace 2>&1 | tee orden-manifiesto.txt || true
 
+      # MEASURED (2026-12-07): `taiki-e/install-action` has NO tag for
+      # `tokei` either (checked against the 1.380 tags of the repo).
       - name: "tokei (el mapa del codigo: donde vive cada lenguaje)"
-        uses: taiki-e/install-action@tokei@v2
+        run: |
+          set -eu
+          cargo install --locked tokei || echo "tokei no se pudo instalar: se salta el mapa del codigo"
       - name: "el mapa del codigo"
         run: |
           set -eu
