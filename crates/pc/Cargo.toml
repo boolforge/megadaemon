@@ -1,0 +1,62 @@
+[package]
+name = "megadaemon-pc"
+version = "1.0.0"
+edition = "2021"
+publish = false
+description = "The tooling of MegaDaemon from the PC: the installer, the relay of the channel and the push of the ARM64 binary (the native replacement of the shell of deploy/)."
+license = "MIT"
+
+# WHY A CRATE OF ITS OWN
+# ----------------------
+# These jobs belong to NEITHER of the two proven homes:
+#   * crates/oneliner is the tool OF THE PHONE: it has to stay small (it is
+#     downloaded to a phone whose daemon is dead) and it must not depend on
+#     the daemon.
+#   * crates/rescate is the rescue of the BINARY of the daemon.
+# The installer, the relay and the push talk to the phone with adb, write
+# files in /etc, reload a system service and resolve a domain: none of that
+# belongs on the phone.  So they live here, in a crate that never reaches
+# the device.
+#
+# The dependencies are the ones that are ALREADY in the tree of the daemon
+# (the CI builds this crate with the same registry cache): nothing new
+# enters the repository.
+#   * serde_json: the JSON of the release.
+#   * ureq: the HTTPS client (rustls, no OpenSSL).
+# The helper crate (the processes, the checksums) is the one of the tools.
+[workspace]
+
+[lib]
+name = "megadaemon_pc"
+path = "src/lib.rs"
+# There is no doctest in this crate and the CI of the sandbox blocks rustdoc
+# (the same rule as crates/forense and crates/rescate).
+doctest = false
+
+[[bin]]
+name = "md-install"
+path = "src/bin/md-install.rs"
+
+[[bin]]
+name = "md-relay"
+path = "src/bin/md-relay.rs"
+
+[[bin]]
+name = "md-push"
+path = "src/bin/md-push.rs"
+
+[[bin]]
+name = "md-rescue"
+path = "src/bin/md-rescue.rs"
+
+[dependencies]
+megadaemon-herramientas = { path = "../herramientas" }
+serde_json = "1.0"
+# EXACTLY on purpose: the provider of 3.5.2 is ring (the measured one).
+ureq = { version = "=3.5.2", features = ["rustls"] }
+
+[profile.release]
+opt-level = 2
+lto = true
+codegen-units = 1
+strip = true

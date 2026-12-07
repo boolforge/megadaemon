@@ -357,6 +357,52 @@ jobs:
         working-directory: crates/drive-oauth
         run: cargo test
 
+  oneliner:
+    name: la herramienta de emergencia nativa (crates/oneliner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: "the Rust toolchain (stable)"
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Cache de cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            crates/oneliner/target
+          key: oneliner-${{ runner.os }}-${{ hashFiles('crates/oneliner/Cargo.lock') }}
+      - name: compilar y probar (el banco contra un movil falso, sin red)
+        working-directory: crates/oneliner
+        run: cargo test
+
+  pc:
+    name: las herramientas del PC (crates/pc)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: "the Rust toolchain (stable)"
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Cache de cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            crates/pc/target
+          key: pc-${{ runner.os }}-${{ hashFiles('crates/pc/Cargo.lock') }}
+      - name: compilar y probar (el banco contra un adb falso, sin red)
+        working-directory: crates/pc
+        run: cargo test
+
   quality:
     name: quality (fmt + clippy + tests)
     # MEASURED (2026-12-04, the private-repository lane): the HEAVY jobs
