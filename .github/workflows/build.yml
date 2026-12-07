@@ -619,6 +619,36 @@ jobs:
           # would find (failure measured on 2026-11-26).
           cd "$DIST"
           sha256sum md-watchdog-tunel-arm64 > md-watchdog-tunel-arm64.sha256
+      - name: El oneliner en Rust (md-oneliner, binario PROPIO para el movil)
+        # MEASURED (2026-12-07, the boss's phone): the daemon died, the tunnel
+        # answered 502 because the origin refused and the only way in was the
+        # LAN.  This binary IS the one-liner in Rust: it downloads the release,
+        # verifies the checksum BEFORE any write, installs atomically keeping
+        # the .prev, starts the supervisor and waits for /health with a
+        # deadline.  It does not depend on the daemon: that is the whole point.
+        #
+        # The same NDK alias as the watchdog: the build script of `ring` looks
+        # for aarch64-linux-android-clang and the NDK calls it
+        # aarch64-linux-android26-clang.
+        #
+        # It does not block the release (continue-on-error): the shell one-liner
+        # is still the one the installer uses.
+        continue-on-error: true
+        working-directory: crates/oneliner
+        env:
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang
+          CC_aarch64_linux_android: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang
+          AR_aarch64_linux_android: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar
+          RANLIB_aarch64_linux_android: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib
+        run: |
+          set -eu
+          mkdir -p "$HOME/alias-ndk"
+          ln -sf "$CC_aarch64_linux_android" "$HOME/alias-ndk/aarch64-linux-android-clang"
+          export PATH="$HOME/alias-ndk:$PATH"
+          cargo build --release --target aarch64-linux-android
+          cp target/aarch64-linux-android/release/md-oneliner "$DIST/md-oneliner-arm64"
+          cd "$DIST"
+          sha256sum md-oneliner-arm64 > md-oneliner-arm64.sha256
       - name: Subir artefacto
         uses: actions/upload-artifact@v7
         with:

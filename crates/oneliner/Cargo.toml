@@ -1,0 +1,27 @@
+[package]
+name = "megadaemon-oneliner"
+version = "1.0.0"
+edition = "2021"
+publish = false
+description = "The one-liner in Rust: it downloads, verifies, installs, starts and verifies the daemon of the phone."
+license = "MIT"
+
+# ISOLATED CRATE (own workspace): it has to run on a phone whose daemon is
+# DEAD, so it cannot depend on the daemon.  Same reason as crates/rescate.
+[workspace]
+
+[[bin]]
+name = "md-oneliner"
+path = "src/main.rs"
+
+[dependencies]
+# The rescue crate already does the hard parts (the release, the download
+# with retries, the checksum, the atomic install with the .prev, the
+# journal).  The one-liner only orchestrates them and adds the START.
+megadaemon-rescate = { path = "../rescate" }
+
+[profile.release]
+opt-level = 2
+lto = true
+codegen-units = 1
+strip = true
