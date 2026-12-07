@@ -623,3 +623,28 @@ pub mod harness;
 // and the state of now (which binary runs, which one is on disk, when the last
 // install was).  It is what /api/versions returns and what the Web UI shows.
 pub mod versions;
+// --- The port of the preserved prototype `core/` (2026-12-07) -------------
+// The Python of `core/` was a prototype that nothing referenced. It is kept
+// (it is the provenance of this port) and its capabilities live here, in the
+// daemon, in Rust.
+// The structured error of the port (no silent failure anywhere).
+pub mod core_error;
+// The Shannon entropy & structure classifier (from `core/entropy.py`).
+pub mod core_entropy;
+// The cross-architecture pointer & script miner (from `core/pointers.py`).
+pub mod core_pointers;
+// The differential memory taint & snapshot tracker (from `core/snapshot_diff.py`).
+pub mod core_snapshot;
+// The universal ROM dumping & de-framing engine (from `core/dumper.py`).
+pub mod core_dump;
+// The privilege & subsystem controller (from `core/privileges.py`).
+pub mod core_privileges;
+// The managed process supervisor (from `core/process_supervisor.py`).
+pub mod core_processes;
+// The client of the local inference engine (from `core/brain.py`).
+pub mod core_llm;
+// The multi-platform audit and the ground-truth synthesis (from `core/megadaemon.py`
+// and `core/minidaemon.py`).
+pub mod core_audit;
+// The command line of the port (`megadaemon-core core <subcommand>`).
+pub mod core_cli;
