@@ -2043,7 +2043,10 @@ pub fn auto_update_if_due(cfg: &Config, estado: &mut Estado, daemon_alive: bool)
         Ok(mut hijo) => {
             super::log_linea(
                 cfg,
-                &format!("auto-update: el actualizador nativo arranco (PID {})", hijo.id()),
+                &format!(
+                    "auto-update: el actualizador nativo arranco (PID {})",
+                    hijo.id()
+                ),
             );
             std::thread::spawn(move || {
                 let _ = hijo.wait();
@@ -2142,10 +2145,7 @@ pub fn stop_obsolete_mcp_tunnel(cfg: &Config) {
 pub fn remove_obsolete_supervisors(cfg: &Config) {
     for p in procs::escanear("99-megadaemon.sh.bak") {
         if procs::senal(p.pid, procs::SIGKILL) {
-            super::log_linea(
-                cfg,
-                &format!("supervisor obsoleto parado (PID {})", p.pid),
-            );
+            super::log_linea(cfg, &format!("supervisor obsoleto parado (PID {})", p.pid));
         }
     }
     let Some(service_d) = cfg.prefix.parent().map(|p| p.join("service.d")) else {
@@ -2161,10 +2161,7 @@ pub fn remove_obsolete_supervisors(cfg: &Config) {
         }
         let ruta = e.path();
         if std::fs::remove_file(&ruta).is_ok() {
-            super::log_linea(
-                cfg,
-                &format!("copia obsoleta borrada ({})", ruta.display()),
-            );
+            super::log_linea(cfg, &format!("copia obsoleta borrada ({})", ruta.display()));
         }
     }
 }
@@ -3178,7 +3175,10 @@ mod tests {
             "the obsolete supervisors must be removed at boot"
         );
         // And never a pattern kill.
-        let bloque = src.split("pub fn stop_obsolete_mcp_tunnel").nth(1).unwrap_or("");
+        let bloque = src
+            .split("pub fn stop_obsolete_mcp_tunnel")
+            .nth(1)
+            .unwrap_or("");
         let bloque = bloque.split("pub fn ").next().unwrap_or("");
         assert!(!bloque.contains("pkill"));
     }
