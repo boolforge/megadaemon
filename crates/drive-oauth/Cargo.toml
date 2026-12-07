@@ -35,7 +35,7 @@ path = "src/main.rs"
 [dependencies]
 # Only the crates that rust-core already locks (rust-core/Cargo.lock):
 # ureq 3.5, serde, serde_json, sha2, base64, rustls, ring.  Nothing new.
-base64 = "0.22"
+base64 = "0.23"
 ring = "0.17"
 # The EXACT versions of rust-core/Cargo.lock, pinned on purpose:
 #   * ureq 3.6 turns its `rustls` feature into aws-lc-rs, which builds the
