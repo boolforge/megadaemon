@@ -1,30 +1,30 @@
-//! Regresión del CORS de la Web UI: el bug del "Failed to fetch".
+//! Regression of the CORS of the Web UI: the "Failed to fetch" bug.
 //!
-//! MEDIDO (2026-12-07, el móvil SM-G998B): el preflight 'OPTIONS' se
-//! respondía ANTES de calcular el origen, así que la respuesta salía con
-//! 'Access-Control-Allow-Origin' VACÍO y el navegador abortaba TODAS las
-//! peticiones de la Web UI con "Failed to fetch" (la página cargaba; el plano
-//! de control y las acciones, no). Además 'X-API-Key' no estaba en
-//! 'Access-Control-Allow-Headers', así que el preflight del navegador se
-//! rechazaba aunque el origen fuese válido.
+//! MEASURED (2026-12-07, the SM-G998B phone): the 'OPTIONS' preflight was
+//! answered BEFORE computing the origin, so the answer came back with an
+//! EMPTY 'Access-Control-Allow-Origin' and the browser aborted EVERY
+//! request of the Web UI with "Failed to fetch" (the page loaded; the
+//! control panel and the actions did not).  Besides, 'X-API-Key' was not in
+//! 'Access-Control-Allow-Headers', so the preflight of the browser was
+//! rejected even with a valid origin.
 //!
-//! Este test NO replica el servidor: levanta el cockpit DE VERDAD
-//! ('megadaemon_core::cockpit_server::run_server') y habla HTTP por TCP, como
-//! el navegador y como 'cloudflared'.
+//! This test does NOT replicate the server: it starts the REAL cockpit
+//! ('megadaemon_core::cockpit_server::run_server') and speaks HTTP over TCP,
+//! like the browser and like 'cloudflared'.
 //!
-//! Contrato que fija:
-//!   (a) 'OPTIONS' con Origin permitido => 200, 'Access-Control-Allow-Origin'
-//!       = ese origin, 'Access-Control-Allow-Headers' con 'X-API-Key' y
+//! The contract it freezes:
+//!   (a) 'OPTIONS' with an allowed origin => 200, 'Access-Control-Allow-Origin'
+//!       = that origin, 'Access-Control-Allow-Headers' with 'X-API-Key' and
 //!       'Access-Control-Max-Age'.
-//!   (b) 'OPTIONS' con Origin NO permitido => NO lo refleja.
-//!   (c) 'GET' con 'X-API-Key' => llega al servidor (la llave se acepta: sin
-//!       ella el mismo GET responde 401) y con el token de sesión responde 200
-//!       con JSON.
+//!   (b) 'OPTIONS' with a NOT allowed origin => it does not reflect it.
+//!   (c) 'GET' with 'X-API-Key' => it reaches the server (the key is
+//!       accepted: without it the same GET answers 401) and with the session
+//!       token it answers 200 with JSON.
 //!
-//! Para que el test sea el del mundo real (el túnel), TODAS las peticiones
-//! llevan 'CF-Connecting-IP': sin esa cabecera el servidor las considera
-//! "navegador local" y las exonera de la API key ('local_browser_request'), y
-//! el test no probaría nada.
+//! For the test to be the one of the real world (the tunnel), EVERY request
+//! carries 'CF-Connecting-IP': without that header the server considers them
+//! a "local browser" and exempts them from the API key
+//! ('local_browser_request'), and the test would prove nothing.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
