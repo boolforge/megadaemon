@@ -22,6 +22,11 @@ megadaemon-gates = { path = "../crates/gates" }
 # Decide cuándo el móvil puede publicar el canal (sin commits repetidos,
 # límite de frecuencia, backoff). Lógica pura y probada en su propio crate.
 megadaemon-canal-guard = { path = "../crates/canal-guard" }
+# El vigilante NATIVO del tunel (el reemplazo de deploy/tunnel-watchdog.sh).
+# MEASURED (2026-12-06): el guardian del movil (keeper.rs) lo usa para vigilar
+# el tunel: sonda la ruta de salud, distingue VIVO/MUERTO/INCONCLUSO, cuenta
+# los fallos consecutivos y para el cloudflared POR PID antes de relanzarlo.
+megadaemon-tunnel-watchdog = { path = "../crates/tunnel-watchdog" }
 # The driver of the login of the native apps: a pure core (the plan of the
 # commands, the recipes as data and the safety rules) plus the thin executor
 # that lives in `rust-core/src/login.rs`.  ZERO dependencies of its own, so
