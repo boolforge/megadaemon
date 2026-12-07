@@ -36,25 +36,25 @@ pub use crate::smart_router::{
     ProviderChoice, RoutingContext, SelectionPlan, TaskComplexity, TaskRequirements, ToolProtocol,
 };
 
-/// Ruta HISTÓRICA del fichero de providers (instalaciones antiguas y
-/// despliegue dentro de la app Antigravity).  Se conserva como LECTURA de
+/// HISTORICAL path of the providers file (old installations and
+/// deployment within the Antigravity app).  It is kept as READ of
 /// respaldo; la escritura va siempre a [`providers_path`].
 pub const PROVIDERS_PATH: &str = "/data/user/0/com.agy/files/megadaemon/state/providers.json";
 
-/// Ruta REAL del fichero de providers (donde viven las API keys BYOK).
+/// REAL path of the providers file (where the BYOK API keys live).
 ///
 /// Se deriva del `state_dir` del daemon (una sola fuente de verdad).
-/// MEASURED 2026-11-21: antes el fichero estaba SIEMPRE en el directorio
+/// MEASURED 2026-11-21: before the file was ALWAYS in the directory
 /// privado de la app (`/data/user/0/com.agy/files/megadaemon/state/`), que
 /// en el móvil NO es la zona que se respalda => las claves BYOK del usuario
-/// quedaban FUERA del backup.  En el móvil ahora es
+/// They were OUTSIDE the backup.  On mobile now it is
 /// `/data/local/tmp/megadaemon/state/providers.json` (dentro de la zona
 /// respaldada); en la app, `/data/user/0/com.agy/files/megadaemon/state/`.
 pub fn providers_path() -> String {
     format!("{}/providers.json", crate::cockpit_server::state_dir())
 }
 
-/// Rutas de lectura, en orden: la actual y la histórica.
+/// Reading routes, in order: current and historical.
 fn providers_read_candidates() -> Vec<String> {
     let mut v = vec![providers_path()];
     let legacy = PROVIDERS_PATH.to_string();
@@ -85,8 +85,8 @@ pub struct ProviderEntry {
     pub supports_reasoning: bool,
     /// The mode this account is used in: `remoto`, `hibrido` or `local`.
     ///
-    /// MEASURED (2026-12-04, the boss: "el uso hibrido no deberia de poder
-    /// activarse o desactivarse en todos los modelos?"): the mode was DERIVED
+    /// MEASURED (2026-12-04, the boss: "hybrid use should not be able
+    /// activated or deactivated on all models?"): the mode was DERIVED
     /// from the name of the account, so it could not be chosen.  Now it is a
     /// field: empty = derive it (as before), and it can be set per model.
     #[serde(default)]
@@ -116,66 +116,66 @@ pub struct ChatResult {
     pub vendor: String,
     pub latency_ms: f64,
     pub tokens_used: u64,
-    /// Tokens de **entrada** (los reporta el proveedor; 0 si no los dice).
+    /// **input** tokens (reported by the provider; 0 if not reported).
     #[serde(default)]
     pub prompt_tokens: u64,
-    /// Tokens de **salida** (los reporta el proveedor; 0 si no los dice).
+    /// **Output** tokens (reported by the provider; 0 if not reported).
     #[serde(default)]
     pub completion_tokens: u64,
     pub tools_used: Vec<String>,
     pub fallback_used: bool,
-    /// Estado de la cuota del proveedor (snapshot MUY compacto).
+    /// Supplier quota status (VERY compact snapshot).
     ///
-    /// Viaja DENTRO de la respuesta: el agente sabe cuanto queda sin
-    /// pedirlo y sin gastar un token en una llamada extra.
+    /// Travel WITHIN the response: the agent knows how much is left without
+    /// ask for it and without spending a token on an extra call.
     /// `None` si no hay datos de cuota.
     #[serde(default)]
     pub quota: Option<serde_json::Value>,
-    /// Traza de la cascada: quién se intentó y a quién se saltó (y por qué).
+    /// Trace of the waterfall: who tried it and who skipped it (and why).
     ///
     /// v16: `fallback_used` sólo decía "no fue el proveedor que pediste".
-    /// Con la traza, el cliente (y el agente) ve QUIÉN respondió y a QUIÉN
-    /// se saltó (modelo retirado, cuota en pausa, sin credencial).
+    /// With the trace, the customer (and the agent) sees WHO responded and to WHOM
+    /// was skipped (model retired, fee on pause, no credential).
     /// `Vec::new()` = no hubo cascada (o no se pudo ni empezar).
     #[serde(default)]
     pub provider_trace: Vec<String>,
     /// Por qué terminó el proveedor (`stop`, `length`, `content_filter`...).
     ///
     /// MEASURED (2026-11-27): el dialecto Gemini **fijaba `finishReason: "STOP"`
-    /// a pelo**, así que un provider que cortó la respuesta a media frase
+    /// bareback**, so a provider who cut off the response in mid-sentence
     /// (por `max_tokens`, por filtro de contenido o por corte de stream) se
-    /// anunciaba como "terminado con normalidad".  El cliente (Antigravity)
-    /// veía "STOP" y no sabía por qué le faltaba el final de la frase.
-    /// Vacío = el proveedor no lo dijo (no se inventa).
+    /// announced as "completed normally."  The Client (Antigravity)
+    /// I saw "STOP" and didn't know why the end of the sentence was missing.
+    /// Empty = the supplier did not say it (it is not invented).
     #[serde(default)]
     pub finish_reason: String,
-    /// Tool calls ESTRUCTURADAS que pidió el proveedor.
+    /// STRUCTURED tool calls requested by the supplier.
     ///
-    /// MEASURED (2026-11-26, móvil): antes sólo se conservaba
+    /// MEASURED (2026-11-26, mobile): previously it was only kept
     /// `tools_used: Vec<String>` (los NOMBRES) ⇒ la tool call se perdía y el
-    /// agente de Antigravity la mostraba como texto en vez de ejecutarla.
-    /// Aquí viaja la llamada completa (id + nombre + argumentos) para poder
+    /// Antigravity agent displayed it as text instead of executing it.
+    /// The complete call (id + name + arguments) travels here to be able to
     /// emitirla como `functionCall` de Gemini.
     #[serde(default)]
     pub tool_calls: Vec<ParsedToolCall>,
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// v16 — Errores TIPADOS, redacción de secretos, parseo PURO y transporte
-//       INYECTABLE (⇒ la cascada se testea sin red y sin secretos)
+// v16 — TYPED errors, secret writing, PURE parsing and transport
+// INJECTABLE (⇒ the cascade is tested without a network and without secrets)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Tope duro de `max_tokens` que se envía a un proveedor.
 ///
 /// v16: un `max_tokens` absurdo (10.000.000) hace que el proveedor
-/// responda 400 y el daemon lo trata como un fallo del PROVEEDOR ⇒ cae al
+/// respond 400 and the daemon treats it as a PROVIDER failure ⇒ falls to
 /// siguiente sin avisar de que el problema era el `max_tokens`.
 pub const MAX_TOKENS_CAP: u32 = 32_768;
 
 /// `max_tokens` por defecto cuando el llamante no dice nada.
 pub const DEFAULT_MAX_TOKENS: u32 = 4_096;
 
-/// Timeout por defecto de UNA llamada a proveedor (segundos).
+/// Default timeout of ONE call to provider (seconds).
 pub const DEFAULT_PROVIDER_TIMEOUT_SECS: u64 = 45;
 
 /// The EFFECTIVE timeout of the providers (seconds).
@@ -192,7 +192,7 @@ pub fn timeout_efectivo() -> Duration {
     ))
 }
 
-/// Nº máximo de reintentos por proveedor (sólo 429/5xx/transporte/timeout).
+/// Maximum number of retries per provider (429/5xx/transport/timeout only).
 pub const MAX_RETRIES: u32 = 2;
 
 /// The EFFECTIVE number of retries per provider (`proveedores.reintentos`).
@@ -237,7 +237,7 @@ pub fn backoff_base_efectivo() -> u64 {
 
 /// The EFFECTIVE hard ceiling of the max_tokens sent to a provider.
 ///
-/// MEASURED (2026-12-04): the ceiling was a constant (32.768).  Now the
+/// MEASURED (2026-12-04): the ceiling was a constant (32,768).  Now the
 /// engine reads it on every call.
 pub fn max_tokens_cap_efectivo() -> u32 {
     crate::effective_config::u64_de("proveedores.max_tokens_cap", MAX_TOKENS_CAP as u64) as u32
@@ -252,47 +252,47 @@ pub fn default_max_tokens_efectivo() -> u32 {
         as u32
 }
 
-/// Error TIPADO de una llamada a proveedor.
+/// TYPE error for a call to provider.
 ///
 /// v16: antes todo era `String`.  Con `String` no se puede distinguir
-/// "esto se reintenta" de "esto no" (429/5xx vs 401/404), ni "te falta la
-/// key" de "el proveedor está retirado", ni redactar el secreto de forma
-/// fiable.
+/// "this is retried" from "this is not" (429/5xx vs. 401/404), nor "you lack the
+/// key" of "the supplier is retired", nor write the secret in a way
+/// reliable.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProviderError {
-    /// Fallo de transporte (DNS, TLS, conexión rechazada, corte).
+    /// Transport failure (DNS, TLS, connection refused, outage).
     Transport { provider: String, detail: String },
-    /// Timeout: el proveedor no respondió a tiempo.
+    /// Timeout: The provider did not respond on time.
     Timeout { provider: String, detail: String },
     /// Status HTTP >= 400 (con el status REAL: 401/402/404/429/5xx).
     ///
     /// `retry_after` son los **segundos** que dice el proveedor que hay que
     /// esperar (cabecera `Retry-After`/`retry-after-ms`, o el texto del
     /// cuerpo).  MEASURED (2026-11-28): antes el `retry_after` **no viajaba**
-    /// en el error ⇒ el bucle de reintentos usaba un backoff fijo y
-    /// reintentaba **antes de tiempo** (y el proveedor volvía a dar 429).
+    /// in the error ⇒ the retry loop used a fixed backoff and
+    /// I retried **early** (and the provider returned 429).
     Http {
         provider: String,
         status: u16,
         detail: String,
         retry_after: Option<u64>,
     },
-    /// Status 2xx pero cuerpo no interpretable.
+    /// Status 2xx but uninterpretable body.
     Parse { provider: String, detail: String },
-    /// Falta la credencial (o no se pudo resolver).
+    /// Credential is missing (or could not be resolved).
     MissingKey { provider: String, detail: String },
-    /// Proveedor o modelo RETIRADO del catálogo.
+    /// Supplier or model WITHDRAWN from the catalog.
     Retired {
         provider: String,
         model: String,
         note: String,
     },
-    /// El presupuesto no permite la llamada.
+    /// The budget does not allow the call.
     Budget { provider: String, detail: String },
 }
 
 impl ProviderError {
-    /// Id del proveedor que falló.
+    /// Id of the failed provider.
     pub fn provider(&self) -> &str {
         match self {
             ProviderError::Transport { provider, .. }
@@ -305,7 +305,7 @@ impl ProviderError {
         }
     }
 
-    /// Status HTTP, si lo hubo.
+    /// HTTP status, if any.
     pub fn status(&self) -> Option<u16> {
         match self {
             ProviderError::Http { status, .. } => Some(*status),
@@ -313,9 +313,9 @@ impl ProviderError {
         }
     }
 
-    /// Segundos que dice el proveedor que hay que esperar (patrón 5).
+    /// Seconds that the supplier says to wait (pattern 5).
     ///
-    /// MEASURED (2026-11-28): el dato **viaja en el tipo de error** (antes
+    /// MEASURED (2026-11-28): the data **travels in the error type** (before
     /// sólo se parseaba del texto en `quota_guard`, y el bucle de reintentos
     /// lo ignoraba).  `None` = el proveedor no dijo nada ⇒ backoff propio.
     pub fn retry_after(&self) -> Option<u64> {
@@ -325,7 +325,7 @@ impl ProviderError {
         }
     }
 
-    /// Etiqueta estable (para logs, trazas y tests).
+    /// Stable label (for logs, traces and tests).
     pub fn kind(&self) -> &'static str {
         match self {
             ProviderError::Transport { .. } => "transport",
@@ -338,11 +338,11 @@ impl ProviderError {
         }
     }
 
-    /// ¿Tiene sentido reintentar?
+    /// Does it make sense to retry?
     ///
-    /// Regla v16: **nunca** un 4xx (salvo 429 = rate limit) ni un error de
-    /// credenciales.  Un 401/404 no mejora reintentando: se pierde tiempo y
-    /// se puede disparar el *rate limit* del propio proveedor.
+    /// Rule v16: **never** a 4xx (except 429 = rate limit) or a
+    /// credentials.  A 401/404 does not improve by retrying: time is lost and
+    /// the *rate limit* of the provider itself can be triggered.
     pub fn retryable(&self) -> bool {
         match self {
             ProviderError::Transport { .. } | ProviderError::Timeout { .. } => true,
@@ -351,7 +351,7 @@ impl ProviderError {
         }
     }
 
-    /// El detalle (sin el prefijo del proveedor).
+    /// The detail (without the supplier prefix).
     pub fn detail(&self) -> &str {
         match self {
             ProviderError::Transport { detail, .. }
@@ -366,10 +366,10 @@ impl ProviderError {
 
     /// Devuelve una copia con el secreto sustituido por `***`.
     ///
-    /// v16: el cuerpo de error de un proveedor puede ecoar la API key
+    /// v16: Provider error body can echo API key
     /// ("Invalid API key: sk-abc…").  Ese texto acababa dentro de `reply`
-    /// (el fallback offline concatena los errores) y por tanto **en el
-    /// cliente**.
+    /// (the offline fallback concatenates the errors) and therefore **in the
+    /// customer**.
     pub fn redacted(&self, secret: &str) -> ProviderError {
         let s = secret.trim();
         if s.is_empty() {
@@ -432,18 +432,18 @@ impl std::error::Error for ProviderError {}
 
 /// Sustituye cualquier aparición del secreto por `***`.
 ///
-/// Primero tapa las variantes CON prefijo ("Bearer sk-x") y después la
-/// clave sola, para que un secreto pegado con prefijo tampoco escape.
+/// First cover the variants WITH prefix ("Bearer sk-x") and then the
+/// key alone, so that a secret pasted with a prefix does not escape either.
 pub fn redact_secret(text: &str, secret: &str) -> String {
     let s = secret.trim();
     if s.is_empty() {
         return text.to_string();
     }
-    // MEASURED (2026-11-28): primero se tapa el secreto CRUDO y luego el
-    // "prefijo + secreto" (el proveedor devuelve la key con el prefijo
-    // pegado: "Bearer sk-xxx", "sk-xxx", "ghp_xxx").  La versión anterior
-    // sólo cubría "Bearer "/"Basic " ⇒ una key de OpenAI ("sk-...") se
-    // colaba en el texto tal cual.
+    // MEASURED (2026-11-28): first the RAW secret is covered and then the
+    // "prefix + secret" (the provider returns the key with the prefix
+    // pasted: "Bearer sk-xxx", "sk-xxx", "ghp_xxx").  The previous version
+    // only covered "Bearer "/"Basic " ⇒ an OpenAI key ("sk-...") was
+    // It fit into the text as is.
     let mut out = text.replace(s, "***");
     for pre in ["Bearer ", "bearer ", "Basic ", "basic ", "sk-", "sk_"] {
         let with = format!("{}{}", pre, s);
@@ -454,7 +454,7 @@ pub fn redact_secret(text: &str, secret: &str) -> String {
     out
 }
 
-/// Redacta varios secretos a la vez.
+/// Write several secrets at once.
 pub fn redact_all(text: &str, secrets: &[&str]) -> String {
     let mut out = text.to_string();
     for s in secrets {
@@ -466,8 +466,8 @@ pub fn redact_all(text: &str, secrets: &[&str]) -> String {
 /// Recorta a `n` caracteres SIN partir un UTF-8 por la mitad.
 ///
 /// v16: `&texto[..texto.len().min(200)]` (el código anterior) hace PANIC
-/// si el corte cae en medio de un carácter multibyte (un emoji en el
-/// mensaje de error del proveedor tumbaba la petición).
+/// if the break falls in the middle of a multibyte character (an emoji in the
+/// error message from the provider knocked down the request).
 pub fn truncar(s: &str, n: usize) -> String {
     s.chars().take(n).collect()
 }
@@ -480,7 +480,7 @@ pub struct ParsedToolCall {
     pub arguments: Value,
 }
 
-/// Respuesta del proveedor ya interpretada.
+/// Supplier response already interpreted.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ParsedReply {
     /// Texto final para el cliente (sin el `<think>`).
@@ -493,20 +493,20 @@ pub struct ParsedReply {
     pub prompt_tokens: u64,
     /// Tokens de salida (`usage.completion_tokens`).
     pub completion_tokens: u64,
-    /// Tool calls nativas que pidió el proveedor.
+    /// Native tool calls requested by the provider.
     pub tool_calls: Vec<ParsedToolCall>,
     /// `finish_reason` del proveedor (`stop`, `length`, `tool_calls`…).
     pub finish_reason: String,
 }
 
-/// Parsea la respuesta de un proveedor.  Función **PURO** (sin red, sin
-/// estado global ⇒ se testea con el banco de fixtures).
+/// Parse a supplier's response.  **PURE** function (no network, no
+/// global status ⇒ tested with the fixture bank).
 ///
 /// v16: antes el parseo estaba embebido en `call_openai_http` y sólo se
-/// podía probar contra un servidor real.  Aquí se mueve a una función
-/// pura que cubre los cuerpos raros que dan los proveedores de verdad:
+/// I could test against a real server.  Here you move to a function
+/// pure that covers the rare bodies that the truth providers give:
 /// `<think>`, `reasoning_content`, `tool_calls`, `content` en array, body
-/// no-JSON y respuestas truncadas.
+/// non-JSON and truncated responses.
 pub fn parse_provider_reply(provider: &str, body: &str) -> Result<ParsedReply, ProviderError> {
     let trimmed = body.trim();
     if trimmed.is_empty() {
@@ -518,14 +518,14 @@ pub fn parse_provider_reply(provider: &str, body: &str) -> Result<ParsedReply, P
     let v: Value = match serde_json::from_str::<Value>(trimmed) {
         Ok(v) => v,
         Err(_) => {
-            // Algunos endpoints zero-key devuelven texto plano.
+            // Some zero-key endpoints return plain text.
             return Ok(ParsedReply {
                 content: trimmed.to_string(),
                 ..Default::default()
             });
         }
     };
-    // Un 2xx con cuerpo de error: el proveedor falló de todos modos.
+    // A 2xx with error body: The provider failed anyway.
     if let Some(err) = v.get("error") {
         let msg = err
             .get("message")
@@ -607,8 +607,8 @@ pub fn parse_provider_reply(provider: &str, body: &str) -> Result<ParsedReply, P
             ),
         });
     }
-    // Si el proveedor sólo devuelve razonamiento, el razonamiento ES la
-    // respuesta (igual que antes) pero sin duplicarlo.
+    // If the provider only returns reasoning, the reasoning IS the
+    // answer (same as before) but without duplicating it.
     let (content, reasoning) = if clean.trim().is_empty() {
         (reasoning.clone(), String::new())
     } else {
@@ -626,26 +626,26 @@ pub fn parse_provider_reply(provider: &str, body: &str) -> Result<ParsedReply, P
 }
 
 /// Extrae las `tool_calls` nativas de un mensaje OpenAI.
-/// Construye la **cascada ordenada** de proveedores: el pedido primero y,
-/// detrás, los demás habilitados.
+/// Build the **ordered cascade** of suppliers: order first and,
+/// behind, the others enabled.
 ///
 /// MEASURED (2026-11-27, CI 46073417966): `agent_coding.rs` delegaba aquí
-/// para que el motor de codificación y el chat del daemon usaran la MISMA
-/// cascada ("una sola fuente de verdad"), pero la función NO existía ⇒ E0425
+/// so that the daemon's encoding engine and chat would use the SAME
+/// waterfall ("a single source of truth"), but the function did NOT exist ⇒ E0425
 /// "cannot find function `build_candidates`".
 ///
-/// Reglas (v16, AUDIT-LLM-16-C):
-///  * el proveedor **pedido** va primero (se busca por id **o** por modelo:
-///    el LS de Antigravity pide "gemini-3.8-flash", no "google-ai-studio");
-///  * detrás entran los proveedores **habilitados** que no son locales
+/// Rules (v16, AUDIT-LLM-16-C):
+/// * the supplier **order** goes first (search by id **or** by model:
+/// Antigravity's LS asks for "gemini-3.8-flash", not "google-ai-studio");
+/// * **enabled** suppliers who are not local come in behind
 ///    (`auth_type` "local"/"hybrid");
-///  * un proveedor **retirado** no entra (ni pedido ni de rebote);
-///  * un proveedor **de pago** no entra en el FALLBACK salvo que la política
-///    lo permita: el pedido explícito sí se usa siempre (es lo que el usuario
-///    pidió), pero caerse a otro de pago **sin avisar** no.
+/// * a **retired** supplier does not enter (neither order nor rebound);
+/// * a **paying** provider does not fall into FALLBACK unless the policy
+/// allow it: the explicit request is always used (it is what the user
+/// asked), but falling to another payment **without warning** no.
 ///
 /// Devuelve `(candidatos, notas)`: las notas son legibles y van al cliente
-/// (nunca se salta a un proveedor de pago en silencio).
+/// (you never skip a payment provider silently).
 pub fn build_candidates(
     vault: &ProviderVault,
     target_id: &str,
@@ -654,13 +654,13 @@ pub fn build_candidates(
     candidatos(vault, target_id, policy, false)
 }
 
-/// Cascada **estricta**: entra SÓLO el proveedor pedido.
+/// **strict** cascade: ONLY the requested supplier enters.
 ///
-/// MEASURED (2026-12-03, queja del jefe: "no se puede seleccionar modelo
-/// cuando se escribe con el agente"): el modelo pedido caia en la CASCADA
-/// y, si fallaba, lo respondia otro proveedor (un SaaS) sin que nadie lo
-/// dijera.  Con esta variante el pedido se RESPETA: si el proveedor pedido
-/// no esta o no tiene key, la lista queda vacia y la traza lo dice.
+/// MEASURED (2026-12-03, boss complaint: "cannot select model
+/// when writing with the agent"): the requested model fell into the CASCADE
+/// and, if it failed, it was answered by another provider (a SaaS) without anyone
+/// said.  With this variant the order is RESPECTED: if the requested supplier
+/// It is not there or it does not have a key, the list is empty and the trace says so.
 pub fn build_candidates_strict(
     vault: &ProviderVault,
     target_id: &str,
@@ -678,7 +678,7 @@ fn candidatos(
     let mut out: Vec<ProviderEntry> = Vec::new();
     let mut notes: Vec<String> = Vec::new();
 
-    // El pedido: por id o por modelo.
+    // The order: by id or by model.
     if let Some(p) = vault
         .providers
         .iter()
@@ -695,7 +695,7 @@ fn candidatos(
         ));
     }
 
-    // El resto de la cascada (nada, si es estricta).
+    // The rest of the waterfall (nothing, if it is strict).
     if estricto {
         return (out, notes);
     }
@@ -715,16 +715,16 @@ fn candidatos(
     (out, notes)
 }
 
-/// ¿Este proveedor puede entrar en la cascada?  Si no, la nota del porqué.
+/// Can this provider enter the waterfall?  If not, note why.
 fn candidato_valido(p: &ProviderEntry, es_pedido: bool, policy: &ChatPolicy) -> Result<(), String> {
-    // v16 (DEFECTO-03): un proveedor RETIRADO no puede usarse de rebote.
+    // v16 (DEFAULT-03): A RETIRED provider cannot be used as a bounce.
     if let Some((_, rmodel, _)) =
         provider_catalog::is_retired(&p.id).or_else(|| provider_catalog::is_retired(&p.model))
     {
         return Err(format!("{} => SALTADO (modelo retirado: {})", p.id, rmodel));
     }
-    // v16 (AUDIT-LLM-16-C): el fallback NO cae a un proveedor de pago sin
-    // permiso.  El pedido explícito sí (es lo que el usuario pidió).
+    // v16 (AUDIT-LLM-16-C): Fallback does NOT drop to a payment provider without
+    // permission.  The explicit request does (it is what the user requested).
     if !es_pedido && !policy.allow_paid_fallback && !provider_catalog::tier_free(&p.tier) {
         return Err(format!(
             "{} => SALTADO (proveedor de pago y la politica no permite el fallback)",
@@ -734,15 +734,15 @@ fn candidato_valido(p: &ProviderEntry, es_pedido: bool, policy: &ChatPolicy) -> 
     Ok(())
 }
 
-/// Tool calls nativas de OpenAI a partir del nodo de un mensaje.
+/// Native OpenAI tool calls from a message node.
 ///
 /// MEASURED (2026-11-27, CI 46073417966): `agent_coding.rs` delegaba aquí
-/// para que el motor de codificación y el chat del daemon interpretaran las
+/// so that the daemon's encoding engine and chat would interpret the
 /// `tool_calls` **exactamente igual** (paridad), pero la función NO existía
 /// ⇒ E0425 "cannot find function `parse_native_tool_calls`".
 ///
 /// Es el MISMO parseo que usa [`parse_provider_reply`]: misma función, misma
-/// forma ⇒ la paridad no es una promesa, es el mismo código.
+/// form ⇒ parity is not a promise, it is the same code.
 pub fn parse_native_tool_calls(msg_node: &Value) -> Vec<ParsedToolCall> {
     parse_tool_calls(msg_node.get("tool_calls"))
 }
@@ -783,11 +783,11 @@ fn parse_tool_calls(node: Option<&Value>) -> Vec<ParsedToolCall> {
     out
 }
 
-/// Recupera del TEXTO las tool calls que el proveedor dejó ahí.
+/// Recover from the TEXT the tool calls that the provider left there.
 ///
-/// MEASURED (2026-11-26, móvil): MiniMax, cuando la petición **no** lleva
+/// MEASURED (2026-11-26, mobile): MiniMax, when the request **does not** carry
 /// `tools`, no devuelve `tool_calls` estructuradas: deja la llamada dentro
-/// del texto con su propio protocolo.  Se han medido **dos** formas:
+/// of the text with its own protocol.  **Two** ways have been measured:
 ///
 /// ```text
 /// # A) <]minimax[>[<tool_call>
@@ -796,14 +796,14 @@ fn parse_tool_calls(node: Option<&Value>) -> Vec<ParsedToolCall> {
 ///    </invoke>
 ///
 /// # B) <]minimax[>[<tool_call>
-///    =functions.run_command  code
+/// =functions.run_command code
 ///    {"command":"...","timeout_ms":60000}
 /// ```
 ///
-/// Se recuperan ambas, se limpian los marcadores del texto y la llamada
+/// Both are recovered, the text and call bookmarks are cleared
 /// queda disponible como `functionCall` para el agente.
 ///
-/// Función **PURO**: no toca red ni estado global.
+/// **PURE** function: does not touch network or global state.
 pub fn tool_calls_en_texto(texto: &str) -> (Vec<ParsedToolCall>, String) {
     let mut calls: Vec<ParsedToolCall> = Vec::new();
     let mut limpio = String::with_capacity(texto.len());
@@ -853,7 +853,7 @@ pub fn tool_calls_en_texto(texto: &str) -> (Vec<ParsedToolCall>, String) {
 
 /// Forma A: `<invoke name="X">{json}</invoke>`.
 ///
-/// Devuelve la llamada y **cuántos bytes** se han consumido.
+/// Returns the call and **how many bytes** have been consumed.
 fn parse_llamada_invoke(after: &str) -> Option<(ParsedToolCall, usize)> {
     // `name="X"` (con o sin espacios alrededor del `=`).
     //  Todos los índices son ABSOLUTOS dentro de `after`.
@@ -943,7 +943,7 @@ fn parse_llamada_functions(after: &str) -> Option<(ParsedToolCall, usize)> {
 
 /// Localiza un objeto JSON `{…}` completo (con llaves y comillas).
 ///
-/// Devuelve el trozo y su longitud en bytes.
+/// Returns the chunk and its length in bytes.
 fn objeto_json_en_texto(s: &str) -> Option<(&str, usize)> {
     let b = s.as_bytes();
     if b.is_empty() || b[0] != b'{' {
@@ -978,18 +978,18 @@ fn objeto_json_en_texto(s: &str) -> Option<(&str, usize)> {
     None
 }
 
-/// Quita los marcadores de tool call que el proveedor mete en el texto.
+/// Removes tool call markers that the provider puts in the text.
 ///
-/// MEASURED (2026-11-26, móvil): MiniMax envuelve sus llamadas en tokens
+/// MEASURED (2026-11-26, mobile): MiniMax wraps its calls in tokens
 /// propios que llegan como `<]minimax[>[<tool_call>` con un U+200B
-/// (zero-width space) intercalado.  Se quitan primero todos los U+200B y
-/// después los marcadores planos.  Sólo se limpia cuando se ha detectado
-/// una llamada (si no, el texto del usuario queda intacto).
+/// (zero-width space) interleaved.  All U+200B are removed first and
+/// then the flat markers.  It is only cleaned when it has been detected
+/// a call (otherwise the user's text remains intact).
 fn limpiar_marcadores_de_tool_call(texto: &str) -> String {
     const ZWSP: char = '\u{200b}';
     let mut t: String = texto.chars().filter(|c| *c != ZWSP).collect();
-    // El token completo va ANTES que sus trozos: si se quitan primero los
-    // trozos, el corchete final se queda solo.
+    // The complete token goes BEFORE its pieces: if the tokens are removed first
+    // pieces, the final square bracket remains alone.
     for m in [
         "]<]minimax[>[",
         "]<]minimax[>",
@@ -1007,7 +1007,7 @@ fn limpiar_marcadores_de_tool_call(texto: &str) -> String {
     t
 }
 
-/// Saca el mensaje de error del cuerpo de una respuesta (JSON o texto).
+/// Get the error message out of the body of a response (JSON or text).
 pub fn extract_error_detail(body: &str) -> String {
     let t = body.trim();
     if let Ok(v) = serde_json::from_str::<Value>(t) {
@@ -1030,7 +1030,7 @@ pub fn extract_error_detail(body: &str) -> String {
     truncar(t, error_detalle_chars())
 }
 
-/// Convierte un status HTTP + cuerpo en un error TIPADO (y redactable).
+/// Converts an HTTP status + body to a TYPED (and writeable) error.
 ///
 /// v16: el status se conserva (antes se perdía: `ureq` convertía los 4xx
 /// en `Err` y el diagnóstico de 401/402/404/429 era código muerto).
@@ -1044,8 +1044,8 @@ pub fn parse_provider_error(provider: &str, status: u16, body: &str) -> Provider
 /// Como [`parse_provider_error`], pero **con** el `retry_after` de la
 /// cabecera `Retry-After` (que manda sobre el del cuerpo).
 ///
-/// MEASURED (2026-11-28): la cabecera es la fuente **fiable** (el cuerpo es
-/// texto libre del proveedor); si no está, se usa el cuerpo.
+/// MEASURED (2026-11-28): header is **trustworthy** source (body is
+/// supplier free text); If it is not there, the body is used.
 pub fn parse_provider_error_con_retry(
     provider: &str,
     status: u16,
@@ -1068,7 +1068,7 @@ pub fn parse_provider_error_con_retry(
     }
 }
 
-/// Petición HTTP a un proveedor (todo lo que necesita el transporte).
+/// HTTP request to a provider (everything the transport needs).
 #[derive(Debug, Clone)]
 pub struct LlmRequest {
     pub endpoint: String,
@@ -1078,14 +1078,14 @@ pub struct LlmRequest {
     pub body: Value,
 }
 
-/// Respuesta HTTP cruda de un proveedor.
+/// Raw HTTP response from a provider.
 #[derive(Debug, Clone)]
 pub struct LlmResponse {
     pub status: u16,
     pub body: String,
     /// Segundos de espera que pide el proveedor (cabecera `Retry-After`).
     ///
-    /// MEASURED (2026-11-28): antes se tiraban las cabeceras ⇒ el
+    /// MEASURED (2026-11-28): before the headers were thrown away ⇒ the
     /// `retry_after` sólo se podía buscar en el cuerpo (y a veces no está).
     pub retry_after: Option<u64>,
 }
@@ -1101,30 +1101,30 @@ impl LlmResponse {
     }
 }
 
-/// Transporte HTTP **inyectable**.
+/// **injectable** HTTP transport.
 ///
 /// v16: hasta ahora `call_openai_http` hacía el POST in situ con `ureq`, lo
-/// que hacía IMPOSIBLE testear la cascada, el fallback y el parseo sin
-/// red.  Con este trait, los tests inyectan un transporte de mentira y la
-/// suite es determinista y offline.
+/// which made it IMPOSSIBLE to test the cascade, fallback and parsing without
+/// grid.  With this trait, the tests inject a lie transport and the
+/// suite is deterministic and offline.
 pub trait LlmTransport: Send + Sync {
-    /// Ejecuta el POST.  Devuelve el status y el cuerpo SIEMPRE que haya
-    /// respuesta HTTP (incluido 4xx/5xx): el status lo interpreta la capa
-    /// de arriba.
+    /// Run the POST.  Returns the status and body PROVIDED there is
+    /// HTTP response (including 4xx/5xx): status is interpreted by the layer
+    /// above.
     fn post(&self, req: &LlmRequest, timeout: Duration) -> Result<LlmResponse, ProviderError>;
 
-    /// Nombre del transporte (para logs).
+    /// Transport name (for logs).
     fn name(&self) -> &'static str {
         "transport"
     }
 }
 
-/// Transporte real (ureq + rustls).  Sin curl, sin fork/exec.
+/// Actual transport (ureq + rustls).  No curl, no fork/exec.
 #[derive(Debug, Clone)]
 pub struct UreqTransport {
     /// Timeout de conexión.
     pub connect_timeout: Duration,
-    /// Timeout de escritura.
+    /// Write timeout.
     pub write_timeout: Duration,
 }
 
@@ -1151,8 +1151,8 @@ impl LlmTransport for UreqTransport {
             .timeout_per_write(Some(self.write_timeout))
             // v16 (DEFECTO-01): por defecto `ureq` convierte 4xx/5xx en
             // `Err`, y entonces el código NUNCA llegaba al bloque que
-            // distingue 401 (key mala) de 402 (sin saldo) de 404 (modelo
-            // muerto) de 429 (rate limit): el diagnóstico era CÓDIGO MUERTO
+            // distinguishes 401 (bad key) from 402 (no balance) from 404 (model
+            // dead) of 429 (rate limit): the diagnosis was DEAD CODE
             // y `quota_guard` nunca veía el status (no pausaba nunca).
             .http_status_as_error(false)
             .build();
@@ -1167,7 +1167,7 @@ impl LlmTransport for UreqTransport {
                 }
                 r = r.header("anthropic-version", "2023-06-01");
             }
-            // MEASURED (2026-11-28): la API NATIVA de Google (Gemini) NO
+            // MEASURED (2026-11-28): Google NATIVE API (Gemini) NOT
             // acepta `Authorization: Bearer` para una API key: usa
             // `x-goog-api-key` (el endpoint OpenAI-compat sí usa Bearer).
             "goog_key" => {
@@ -1200,7 +1200,7 @@ impl LlmTransport for UreqTransport {
         // Patrón 5: la cabecera `Retry-After` (delta-seconds) o
         // `retry-after-ms` (Anthropic).  MEASURED (2026-11-28): antes las
         // cabeceras se tiraban ⇒ el `retry_after` sólo se podía buscar en
-        // el cuerpo del error (y a veces no está).
+        // the error body (and sometimes it is not there).
         let retry_after = resp
             .headers()
             .get("retry-after")
@@ -1260,59 +1260,59 @@ fn map_ureq_error(provider: &str, e: ureq::Error) -> ProviderError {
     }
 }
 
-/// Todo lo que la cascada necesita, **inyectado** (⇒ testeable sin red).
+/// Everything the cascade needs, **injected** (⇒ testable without a network).
 ///
 /// v16: `execute_chat` leía el vault de disco y hacía el POST con `ureq`
 /// ⇒ no se podía testear ni un caso.  Ahora el núcleo (`execute_chat_with`)
 /// recibe el vault y el transporte; `execute_chat` sigue siendo la façade
-/// de producción con los mismos argumentos.
+/// of production with the same arguments.
 pub struct ChatDeps<'a> {
-    /// El vault (proveedores + modelo por defecto).
+    /// The vault (suppliers + default model).
     pub vault: &'a ProviderVault,
-    /// Transporte HTTP.
+    /// HTTP transport.
     pub transport: &'a dyn LlmTransport,
     /// ¿Este proveedor está en pausa por cuota?  Por defecto `quota_guard`.
     pub quota_paused: fn(&str) -> bool,
     /// Predicado opcional de presupuesto por proveedor y `max_tokens`.
     /// Si es `None`, se aplica `daily_budget_permite` (presupuesto diario USD).
     pub budget_permite: Option<&'a dyn Fn(&ProviderEntry, u32) -> bool>,
-    /// Timeout de UNA llamada a proveedor.
+    /// Timeout of ONE call to supplier.
     pub timeout: Duration,
-    /// Nº de reintentos por proveedor (429/5xx/transporte/timeout).
+    /// Number of retries per provider (429/5xx/transport/timeout).
     pub retries: u32,
-    /// Espera base entre reintentos (ms).  0 en tests (sin esperas).
+    /// Base wait between retries (ms).  0 in tests (no waiting).
     pub backoff_ms: u64,
-    /// La espera **entre reintentos** (patrón 5).
+    /// The wait **between retries** (pattern 5).
     ///
-    /// MEASURED (2026-11-28): el bucle de reintentos espera lo que dice el
+    /// MEASURED (2026-11-28): The retry loop waits for what the
     /// proveedor (`Retry-After`), pero la espera era un `thread::sleep`
-    /// **clavado** ⇒ ningún test podía comprobar QUÉ se esperaba: los tests
+    /// **nailed** ⇒ no test could verify WHAT was expected: the tests
     /// usan `backoff_ms = 0` y `espera_reintento` devuelve cero, así que el
     /// `retry_after` quedaba **enmascarado**.  Volver al backoff fijo no lo
-    /// detectaba ningún test.
+    /// detected no test.
     ///
-    /// Con este hook el test **ve** las esperas; por defecto se duerme de
+    /// With this hook the test **sees** the waits; by default you fall asleep
     /// verdad ([`dormir_espera`]).
     pub dormir: fn(Duration),
-    /// El motor local (SEERE) **inyectado**.
+    /// The local engine (SEERE) **injected**.
     ///
-    /// MEASURED (2026-11-27, CI 46073417966): el cuerpo de la cascada usaba
+    /// MEASURED (2026-11-27, CI 46073417966): Cascade body used
     /// `local.run(...)` pero `ChatDeps` NO tenía ningún campo `local` ⇒
     /// E0425 "cannot find value `local`".  La v16 quería el motor local
-    /// inyectable (para que la suite fuese offline y determinista): por
-    /// defecto es el SEERE real y los tests pueden sustituirlo con
+    /// injectable (so that the suite was offline and deterministic): for
+    /// default is the real SEERE and the tests can replace it with
     /// `with_local`.
     pub local: &'a dyn LocalFallback,
 }
 
-/// Motor local por defecto (SEERE v12 offline).
+/// Default local engine (SEERE v12 offline).
 ///
 /// MEASURED: `SeereLocal` es una estructura unitaria (sin campos) ⇒ se puede
 /// compartir como `static` sin coste.
 pub static SEERE_LOCAL: SeereLocal = SeereLocal;
 
 impl<'a> ChatDeps<'a> {
-    /// Dependencias de producción (timeout y reintentos por defecto).
+    /// Production dependencies (timeout and default retries).
     pub fn new(vault: &'a ProviderVault, transport: &'a dyn LlmTransport) -> Self {
         ChatDeps {
             vault,
@@ -1330,17 +1330,17 @@ impl<'a> ChatDeps<'a> {
         }
     }
 
-    /// Sustituye el motor local (para tests offline y deterministas).
+    /// Replaces the local engine (for offline and deterministic tests).
     pub fn with_local(mut self, local: &'a dyn LocalFallback) -> Self {
         self.local = local;
         self
     }
 
-    /// Sustituye la **espera** entre reintentos (patrón 5).
+    /// Replaces **waiting** between retries (pattern 5).
     ///
-    /// MEASURED (2026-11-28): sin este hook el "el bucle espera lo que dice el
+    /// MEASURED (2026-11-28): without this hook the "loop waits for what the
     /// proveedor" era indemostrable (la espera era un `thread::sleep`).
-    /// El test pasa una función que **apunta** las esperas y no duerme.
+    /// The test passes a function that **notes** the waits and does not sleep.
     pub fn with_dormir(mut self, dormir: fn(Duration)) -> Self {
         self.dormir = dormir;
         self
@@ -1407,7 +1407,7 @@ fn daily_budget_cell() -> &'static std::sync::Mutex<DailyBudgetState> {
 /// that knob live for the first time, and it BROKE the two overrides: the
 /// configuration (5 USD/day by default) trumped the explicit cap set by the
 /// environment or by `POST /api/budget`, so the API answered "cap set" and
-/// nothing changed.  The precedence is now explicit and single:
+/// nothing changed.  The precedence is now explicit and simple:
 ///
 /// 1. the explicit override (`POST /api/budget`, the MCP tool);
 /// 2. the configuration (the environment is applied to it);
@@ -1417,7 +1417,7 @@ fn daily_budget_cell() -> &'static std::sync::Mutex<DailyBudgetState> {
 /// same number has to mean the same thing everywhere, or it is a trap.
 fn limite_de(g: &mut DailyBudgetState) -> (Option<f64>, &'static str) {
     // 1) the EXPLICIT override (POST /api/budget, the MCP tool): it is the
-    //    freshest decision and the one the boss takes on the spot.
+    // freshest decision and the one the boss takes on the spot.
     match g.limit_usd {
         Some(v) if v > 0.0 => return (Some(v), "override"),
         // 0 in the override means NO cap, exactly like 0 in the configuration.
@@ -1425,7 +1425,7 @@ fn limite_de(g: &mut DailyBudgetState) -> (Option<f64>, &'static str) {
         None => {}
     }
     // 2) the configuration (the environment is applied to it, so the
-    //    environment wins over the stored file).
+    // environment wins over the stored file).
     let cfg = crate::effective_config::f64_de("cuota.presupuesto_diario_usd", 5.0);
     if cfg > 0.0 {
         (Some(cfg), "config")
@@ -1458,7 +1458,7 @@ pub fn set_daily_budget_usd(limit: Option<f64>) {
     g.limit_usd = limit.filter(|v| v.is_finite() && *v >= 0.0);
 }
 
-/// Reinicia los contadores del presupuesto diario (útil en tests).
+/// Resets the daily budget counters (useful in tests).
 pub fn reset_daily_budget() {
     let mut g = daily_budget_cell()
         .lock()
@@ -1472,7 +1472,7 @@ pub fn reset_daily_budget() {
 
 /// Indica si el presupuesto diario permite llamar a `p`.
 /// Los proveedores gratuitos/locales (`tier` `free`/`local` o `auth_type` `none`/`local`)
-/// nunca se bloquean por el tope USD.
+/// They are never blocked by the USD cap.
 pub fn daily_budget_permite(p: &ProviderEntry, _max_tokens: u32) -> bool {
     if p.tier.eq_ignore_ascii_case("free")
         || p.tier.eq_ignore_ascii_case("local")
@@ -1514,8 +1514,8 @@ pub fn record_daily_spend(
     } else {
         g.unpriced_calls = g.unpriced_calls.saturating_add(1);
     }
-    // Libro por proveedor (persistente): el gasto por proveedor tiene que
-    // sobrevivir a un reinicio.
+    // Book by supplier (persistent): the expense by supplier must
+    // survive a reboot.
     registrar_gasto(
         _provider_id,
         model,
@@ -1527,44 +1527,44 @@ pub fn record_daily_spend(
     cost.usd
 }
 
-/// **Libro de gasto por proveedor** (persistente).
+/// **Expense book by supplier** (persistent).
 ///
-/// MEASURED (2026-11-23): el gasto se llevaba sólo en memoria (el
+/// MEASURED (2026-11-23): the expense was kept only in memory (the
 /// `DailyBudgetState`), así que al reiniciar se perdía y no había
-/// desglose por proveedor: la UI no podía decir «MiniMax: 0,42 USD, 8
-/// llamadas» ni «Google: ...».  El usuario lo pidió explícitamente.
+/// breakdown by supplier: the UI couldn't say "MiniMax: 0.42 USD, 8
+/// calls" or "Google:...".  The user explicitly asked for it.
 ///
 /// Es un JSON pequeño (`<state>/spend_ledger.json`) con una entrada por
-/// proveedor.  Se escribe en cada llamada registrada: son unos cientos de
-/// bytes, no compensa un journal.
+/// supplier.  It is written in each recorded call: there are a few hundred
+/// bytes, it does not compensate a journal.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SpendEntry {
-    /// Llamadas registradas.
+    /// Recorded calls.
     #[serde(default)]
     pub calls: u64,
-    /// Tokens de entrada.
+    /// Entry tokens.
     #[serde(default)]
     pub tokens_in: u64,
-    /// Tokens de salida.
+    /// Exit tokens.
     #[serde(default)]
     pub tokens_out: u64,
     /// Tokens totales.
     #[serde(default)]
     pub tokens_total: u64,
-    /// Coste acumulado en USD (0 si el modelo no tiene precio conocido).
+    /// Accumulated cost in USD (0 if the model has no known price).
     #[serde(default)]
     pub usd: f64,
-    /// Epoch de la última llamada.
+    /// Epoch of last call.
     #[serde(default)]
     pub last_at: u64,
 }
 
-/// Ruta del libro de gasto.
+/// Expense book route.
 pub fn spend_ledger_path() -> String {
     format!("{}/spend_ledger.json", crate::cockpit_server::state_dir())
 }
 
-/// Carga el libro de gasto (si no hay, vacío).
+/// Load the expense book (if there is none, empty).
 pub fn load_spend_ledger() -> BTreeMap<String, SpendEntry> {
     std::fs::read_to_string(spend_ledger_path())
         .ok()
@@ -1572,7 +1572,7 @@ pub fn load_spend_ledger() -> BTreeMap<String, SpendEntry> {
         .unwrap_or_default()
 }
 
-/// Guarda el libro de gasto (atómico).
+/// Save the expense book (atomic).
 fn save_spend_ledger(led: &BTreeMap<String, SpendEntry>) {
     let ruta = spend_ledger_path();
     if let Some(p) = std::path::Path::new(&ruta).parent() {
@@ -1583,10 +1583,10 @@ fn save_spend_ledger(led: &BTreeMap<String, SpendEntry>) {
     }
 }
 
-/// **Informe de gasto por proveedor** (para la UI y el agente).
+/// **Expense report by provider** (for UI and agent).
 ///
-/// Incluye el desglose por proveedor, el total y los modelos **sin precio
-/// conocido** (que es donde se escapa el dinero sin que se note).
+/// Includes breakdown by supplier, total and models **no price
+/// known** (which is where the money escapes without being noticed).
 pub fn spend_report() -> Value {
     let led = load_spend_ledger();
     let daily = daily_budget_snapshot();
@@ -1612,7 +1612,7 @@ pub fn spend_report() -> Value {
             })
         })
         .collect();
-    // De más caro a más barato: lo primero que se ve es lo que duele.
+    // From most expensive to cheapest: the first thing you see is what hurts.
     por_proveedor.sort_by(|a, b| {
         let au = a.get("usd").and_then(|v| v.as_f64()).unwrap_or(0.0);
         let bu = b.get("usd").and_then(|v| v.as_f64()).unwrap_or(0.0);
@@ -1633,7 +1633,7 @@ pub fn spend_report() -> Value {
     })
 }
 
-/// Registra una llamada en el libro de gasto por proveedor.
+/// Record a call in the expense book by supplier.
 fn registrar_gasto(
     provider_id: &str,
     model: &str,
@@ -1655,13 +1655,13 @@ fn registrar_gasto(
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    // El modelo se guarda aparte para poder mostrarlo y saber si el precio
-    // es conocido (el id del proveedor no siempre es el nombre del modelo).
+    // The model is saved separately to be able to show it and know if the price
+    // is known (the vendor id is not always the model name).
     let _ = model;
     save_spend_ledger(&led);
 }
 
-/// Snapshot JSON del presupuesto y gasto diario actual.
+/// JSON snapshot of the current daily budget and spending.
 pub fn daily_budget_snapshot() -> Value {
     let mut g = daily_budget_cell()
         .lock()
@@ -1682,13 +1682,13 @@ pub fn daily_budget_snapshot() -> Value {
 }
 
 impl ChatResult {
-    /// JSON **sin** el razonamiento interno.
+    /// JSON **without** the internal reasoning.
     ///
-    /// v16 (AUDIT-LLM-16-E): el razonamiento es cadena-de-pensamiento del
+    /// v16 (AUDIT-LLM-16-E): reasoning is the chain-of-thought of the
     /// modelo.  Antes `execute_chat` lo devolvía tal cual y lo imprimían
     /// el CLI (`serde_json::to_string_pretty(&res)`) y la tool MCP
     /// `minimax_chat` (`<reasoning>...</reasoning>`): el cliente recibía el
-    /// CoT crudo.  Ahora el razonamiento sólo sale si se pide explícitamente.
+    /// Raw CoT.  Now the reasoning only comes out if it is explicitly requested.
     pub fn public_json(&self, include_reasoning: bool) -> Value {
         let mut v = serde_json::to_value(self).unwrap_or(Value::Null);
         if !include_reasoning {
@@ -1701,25 +1701,25 @@ impl ChatResult {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// v16 — Errores tipados, transporte inyectable y parseo robusto
+// v16 — Typing errors, injectable transport and robust parsing
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Motor local (SEERE) inyectable.
+/// Local engine (SEERE) injectable.
 ///
 /// v16: `execute_chat` llamaba a `seere_v11::run_seere_v11` in situ, que
 /// intenta hablar con `127.0.0.1:8080`.  Para que la suite sea offline y
-/// determinista, el motor local también se inyecta.
+/// deterministically, the local engine is also injected.
 pub trait LocalFallback: Send + Sync {
     /// Ejecuta el motor local y devuelve `{"answer","tools","tokens"}`.
     fn run(&self, prompt: &str, max_turns: usize) -> Value;
 
-    /// Nombre legible.
+    /// Legible name.
     fn name(&self) -> &'static str {
         "local"
     }
 }
 
-/// Motor local real: SEERE v13 (GBNF, offline).
+/// Real local engine: SEERE v13 (GBNF, offline).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SeereLocal;
 
@@ -1734,38 +1734,38 @@ impl LocalFallback for SeereLocal {
     }
 }
 
-/// Política de la cascada de proveedores.
+/// Supplier waterfall policy.
 #[derive(Debug, Clone)]
 pub struct ChatPolicy {
-    /// ¿Se puede caer a un proveedor **de pago** durante el fallback?
+    /// Can a **paying** provider be dropped during fallback?
     ///
-    /// v16 (AUDIT-LLM-16-C): antes, sí, y sin avisar.  Pedir un proveedor
-    /// free que fallaba acababa gastando dinero en MiniMax/DeepSeek/Anthropic
-    /// sin que nadie lo pidiera ni se dijera.  Por defecto **NO**: el
-    /// fallback sólo usa proveedores free/keyless/local.  El proveedor
-    /// **pedido explícitamente** siempre se puede usar (es lo que el usuario
-    /// pidió), sea del tier que sea.
+    /// v16 (AUDIT-LLM-16-C): before, yes, and without warning.  Request a supplier
+    /// free that failed ended up spending money on MiniMax/DeepSeek/Anthropic
+    /// without anyone asking or saying it.  By default **NO**: the
+    /// fallback only uses free/keyless/local providers.  The supplier
+    /// **explicitly requested** can always be used (it is what the user
+    /// asked), whatever the tier.
     pub allow_paid_fallback: bool,
     /// Tope de `max_tokens` (0 = `MAX_TOKENS_CAP`).
     pub max_tokens_cap: u32,
-    /// Reintentos para 429/5xx y fallos de transporte.
+    /// Retries for 429/5xx and transport failures.
     pub max_retries: u32,
-    /// Espera base del backoff en ms (0 = sin espera; lo usan los tests).
+    /// Base backoff wait in ms (0 = no wait; used by tests).
     pub backoff_base_ms: u64,
-    /// Timeout por defecto de un proveedor (segundos).
+    /// Default timeout of a provider (seconds).
     pub timeout_secs: u32,
-    /// Presupuesto propio.
+    /// Own budget.
     ///
     /// `None` = el presupuesto **global** del proceso
     /// (`service_bus::global_budget`), que es el que se comparte entre
-    /// llamadas.  La suite inyecta uno propio para ser determinista.
+    /// calls.  The suite injects its own to be deterministic.
     pub budget: Option<std::sync::Arc<std::sync::Mutex<crate::service_bus::Budget>>>,
 }
 
 impl Default for ChatPolicy {
     fn default() -> Self {
         ChatPolicy {
-            // MEASURED (2026-12-04): the whole policy was hardcoded.  Now
+            // MEASURED (2026-12-04): the whole policy was hardcoded.  now
             // every field is a knob and the factory default is the value
             // the code REALLY used.
             allow_paid_fallback: crate::effective_config::bool_de(
@@ -1782,7 +1782,7 @@ impl Default for ChatPolicy {
 }
 
 impl ChatPolicy {
-    /// Política de pruebas: sin esperas de backoff y con presupuesto propio.
+    /// Testing policy: without waiting for backoff and with its own budget.
     pub fn for_tests(budget: crate::service_bus::Budget) -> ChatPolicy {
         ChatPolicy {
             backoff_base_ms: 0,
@@ -1792,7 +1792,7 @@ impl ChatPolicy {
         }
     }
 
-    /// Reserva coste en el presupuesto de la política.
+    /// Reserve cost in the policy budget.
     pub(crate) fn reserve_budget(
         &self,
         cost: f64,
@@ -1809,7 +1809,7 @@ impl ChatPolicy {
         }
     }
 
-    /// Devuelve el coste reservado al presupuesto de la política.
+    /// Returns the reserved cost to the policy budget.
     pub(crate) fn release_budget(&self, r: crate::service_bus::BudgetReservation) {
         match &self.budget {
             Some(m) => {
@@ -1833,7 +1833,7 @@ impl ChatPolicy {
     }
 
     /// Normaliza el `max_tokens` pedido: 0 => por defecto, y nunca por
-    /// encima del tope.
+    /// above the top.
     pub fn clamp_tokens(&self, max_tokens: u32) -> u32 {
         if max_tokens == 0 {
             return default_max_tokens_efectivo().min(self.cap());
@@ -1842,7 +1842,7 @@ impl ChatPolicy {
     }
 }
 
-/// Petición de chat normalizada.
+/// Standardized chat request.
 #[derive(Debug, Clone, Default)]
 pub struct ChatRequest {
     pub prompt: String,
@@ -1850,18 +1850,18 @@ pub struct ChatRequest {
     pub attachment_path: Option<String>,
     pub system: Option<String>,
     pub max_tokens: u32,
-    /// Mensajes ya construidos en formato OpenAI.
+    /// Messages already built in OpenAI format.
     ///
-    /// Si no está vacío, se envían TAL CUAL al proveedor (conversación
+    /// If not empty, they are sent AS IS to the supplier (conversation
     /// multi-turno con roles) y se ignoran `prompt` y `system`.  Antes el
-    /// gateway concatenaba los mensajes de usuario y assistant en un único
-    /// prompt: el modelo recibía su propia respuesta anterior como si fuera
-    /// una frase del usuario.
+    /// gateway concatenated the user and assistant messages into a single
+    /// prompt: the model received its own previous response as if it were
+    /// a phrase from the user.
     pub messages: Vec<Value>,
 }
 
 impl ChatRequest {
-    /// Petición mínima con el prompt.
+    /// Minimum request with the prompt.
     pub fn new(prompt: &str) -> ChatRequest {
         ChatRequest {
             prompt: prompt.to_string(),
@@ -1869,7 +1869,7 @@ impl ChatRequest {
         }
     }
 
-    /// Fija el modelo pedido.
+    /// Set the requested model.
     pub fn with_model(mut self, model: &str) -> ChatRequest {
         self.requested_model = Some(model.to_string());
         self
@@ -1884,34 +1884,34 @@ impl ChatRequest {
 
 fn default_vault() -> ProviderVault {
     ProviderVault {
-        // El default es el LOCAL: gratis, offline y sin latencia de red.  La
-        // nube entra como failover.  En v13.0 el default era "local-seere"
-        // pero el catálogo sólo tenía 2 entradas, así que la UI mostraba
-        // "minimax-m2.7" (hardcodeado en el HTML) y ese modelo estaba
-        // RETIRADO desde el 2026-11-18.
+        // The default is LOCAL: free, offline and without network latency.  The
+        // cloud enters as failover.  In v13.0 the default was "local-seere"
+        // but the catalog only had 2 entries, so the UI showed
+        // "minimax-m2.7" (hardcoded into the HTML) and that model was
+        // RETIRED as of 2026-11-18.
         default_model: "local-seere".to_string(),
         providers: provider_catalog::catalog_v13_1(),
     }
 }
 
-/// El proveedor por DEFECTO (el que se usa si el jefe no pide otro).
+/// The DEFAULT supplier (the one used if the boss does not request another).
 pub fn proveedor_por_defecto() -> String {
     load_vault().default_model
 }
 
-/// Los proveedores que hay que **VIGILAR**: todos los que están
-/// habilitados y tienen key (más el modelo por defecto, siempre).
+/// The suppliers that must be **WATCHED**: all those that are
+/// enabled and have a key (plus the default model, always).
 ///
-/// MEDIDO (2026-12-03, móvil): el aviso de cuota tomaba el PEOR de TODOS los
+/// MEASURED (2026-12-03, mobile): fee notice was taking the WORST of ALL
 /// proveedores del mapa, así que un `minimax-m3` viejo en pausa le decía al
-/// agente "cuota AGOTADA: ... guarda checkpoint y espera" cuando su modelo
+/// agent "quota SOLD OUT: ... saves checkpoint and waits" when your model
 /// (openrouter) iba perfecto.  Y al revés también: `minimax-m3` SÍ funciona
-/// (medido: reply "OK", 367 tokens, sin fallback) aunque su estado de cuota
-/// siguiera marcando pausa.
+/// (measured: reply "OK", 367 tokens, no fallback) although its quota status
+/// keep pausing.
 ///
-/// El jefe (2026-12-03): "no solo de openrouter, también de minimax" ⇒ se
-/// vigilan TODOS los que se pueden pedir, también los de pago (el jefe los
-/// puede pedir en cualquier momento), no sólo el de la cascada gratuita.
+/// The boss (2026-12-03): "not only openrouter, but also minimax" ⇒
+/// They monitor ALL the ones you can ask for, including the paid ones (the boss monitors them).
+/// you can order at any time), not just the free waterfall.
 pub fn proveedores_vigentes() -> Vec<String> {
     let vault = load_vault();
     let mut ids: Vec<String> = vault
@@ -1935,14 +1935,14 @@ pub fn load_vault() -> ProviderVault {
         match serde_json::from_str::<ProviderVault>(&raw) {
             Ok(v) => return v,
             Err(e) => {
-                // BUG v13.0: un providers.json corrupto devolvía el vault por
-                // defecto y el siguiente save_vault() SOBRESCRIBÍA el
-                // fichero, perdiendo TODAS las API keys del usuario.
+                // BUG v13.0: a corrupt providers.json returned the vault for
+                // default and the following save_vault() OVERWRITTEN the
+                // file, losing ALL the user's API keys.
                 // Ahora se hace una copia .corrupt-<ts> y se avisa.
                 //
-                // MEASURED (2026-11-23, auditoría de calidad): la copia se
+                // MEASURED (2026-11-23, quality audit): the copy is
                 // escribía con `fs::write` (modo del umask: 0644) ⇒ una
-                // copia de TODAS las API keys del usuario legible por
+                // copy of ALL user-readable API keys
                 // cualquiera, y el error se callaba con `let _ =`.
                 let bak = format!("{}.corrupt-{}", path, ts_now());
                 if let Err(be) =
@@ -1956,7 +1956,7 @@ pub fn load_vault() -> ProviderVault {
                     "[providers] providers.json corrupto ({}); copia en {}; se usa el catálogo por defecto",
                     e, bak
                 );
-                // No se sigue con el siguiente candidato: el fichero existe
+                // The next candidate is not continued: the file exists
                 // pero está roto => avisar, no seguir leyendo el respaldo.
                 break;
             }
@@ -1978,13 +1978,13 @@ fn ts_now() -> u64 {
 /// bóveda NO se creaba antes de escribir el fichero.  `save_vault` lo hacía
 /// "a lo best-effort" (`let _ = fs::create_dir_all(parent)`) y se TRAGABA el
 /// error: el `fs::write` siguiente fallaba con "No such file or directory",
-/// un mensaje que no dice NADA de la causa real (el directorio que falta).
+/// a message that says NOTHING about the actual cause (the missing directory).
 ///
-/// Aquí el directorio se crea ANTES de escribir y, si no se puede crear, el
-/// error lo dice explícitamente (qué directorio y por qué).  La escritura
-/// sigue siendo ATÓMICA (tmp + rename): un corte de luz (o un OOM kill) en
+/// Here the directory is created BEFORE writing and if it cannot be created, the
+/// error says it explicitly (which directory and why).  The writing
+/// remains ATOMIC (tmp + rename): a power outage (or an OOM kill) in
 /// mitad dejaba un `providers.json` truncado ⇒ `load_vault` lo declaraba
-/// corrupto y el daemon se quedaba SIN las API keys del usuario (y el
+/// corrupted and the daemon was left WITHOUT the user's API keys (and the
 /// siguiente `save_vault` las pisaba).
 pub fn save_vault_at(path: &str, vault: &ProviderVault) -> Result<(), String> {
     if let Some(parent) = Path::new(path).parent() {
@@ -1999,12 +1999,12 @@ pub fn save_vault_at(path: &str, vault: &ProviderVault) -> Result<(), String> {
         }
     }
     let text = serde_json::to_string_pretty(vault).map_err(|e| e.to_string())?;
-    // Escritura ATÓMICA y con permisos 0600 (la bóveda tiene TODAS las API
-    // keys del usuario): tmp + rename, sin instants en 0644.
+    // ATOMIC writing and with 0600 permissions (the vault has ALL APIs
+    // user keys): tmp + rename, no instants in 0644.
     //
-    // MEASURED (2026-11-23): el merge con la rama de Antigravity se llevó esta
+    // MEASURED (2026-11-23): the merge with the Antigravity branch took this
     // cola (que el merge de la auditoria habia traido) => `save_vault_at`
-    // devolvia () y no escribia NADA.
+    // It returned () and wrote NOTHING.
     crate::util_fs::write_atomic(std::path::Path::new(path), text.as_bytes(), 0o600)
         .map_err(|e| format!("no se pudo escribir {path}: {e}"))
 }
@@ -2014,12 +2014,12 @@ pub fn save_vault(vault: &ProviderVault) -> Result<(), String> {
     save_vault_at(&providers_path(), vault)
 }
 
-/// Valida el **id** de un proveedor.
+/// Validates the **id** of a supplier.
 ///
-/// MEASURED (2026-11-27, CI 46073417966): la ruta de "crear un proveedor
+/// MEASURED (2026-11-27, CI 46073417966): The "create a supplier" path
 /// personalizado" (`update_provider` con un id que no existe en el vault)
 /// llamaba a `validate_provider_id()`, que **no existía** ⇒ E0425 "cannot
-/// find function".
+/// "find function".
 ///
 /// Por qué hace falta: el id es la clave del proveedor en `providers.json` y
 /// puede acabar en rutas y en URLs.  Con un id libre (`../../etc/passwd`,
@@ -2055,13 +2055,13 @@ pub fn validate_provider_id(id: &str) -> Result<String, String> {
     Ok(s.to_string())
 }
 
-/// Valida el endpoint de un proveedor.
+/// Validates a provider's endpoint.
 ///
 /// v16 (DEFECTO-06): `update_provider` aceptaba CUALQUIER endpoint
 /// (`file://…`, `http://169.254.169.254/…` = metadatos de la nube) y el
-/// endpoint HTTP del cockpit **no tiene autenticación** ⇒ SSRF + robo de
+/// cockpit HTTP endpoint **does not have authentication** ⇒ SSRF + theft
 /// credenciales.  Ahora sólo se admiten `http`/`https`, sin credenciales
-/// embebidas en la URL y sin el endpoint de metadatos.
+/// embedded in the URL and without the metadata endpoint.
 pub fn validar_endpoint(ep: &str) -> Result<String, String> {
     let s = ep.trim();
     if s.is_empty() {
@@ -2081,7 +2081,7 @@ pub fn validar_endpoint(ep: &str) -> Result<String, String> {
             return Err("el endpoint no puede llevar credenciales embebidas".to_string());
         }
     }
-    // Metadatos de la nube: no es ningún proveedor de LLM.
+    // Cloud Metadata: Not an LLM provider.
     if lower.contains("169.254.169.254") || lower.contains("metadata.google.internal") {
         return Err("endpoint de metadatos bloqueado (SSRF)".to_string());
     }
@@ -2095,8 +2095,8 @@ fn mask_key(k: &str) -> String {
     if k == "AUTO_GH_CLI" {
         return "AUTO (gh auth token)".to_string();
     }
-    // v13.2 (HW-12): antes se revelaban 6+4 = 10 caracteres (casi toda la
-    // key).  Ahora como máximo 2+2.
+    // v13.2 (HW-12): Previously 6+4 = 10 characters were revealed (almost all
+    // key).  Now at most 2+2.
     let chars: Vec<char> = k.chars().collect();
     if chars.len() < clave_min_chars() {
         return "***".to_string();
@@ -2109,7 +2109,7 @@ fn mask_key(k: &str) -> String {
 /// The REPORT of the keys of the vault: what is installed, what is missing
 /// and the FINGERPRINT of each one.
 ///
-/// MEASURED (2026-12-03, movil): the boss saw a table of accounts where the
+/// MEASURED (2026-12-03, mobile): the boss saw a table of accounts where the
 /// AUTH column was empty and READY said "no" for all of them, with no way
 /// to know WHY.  The vault HAS the information (the mode of every
 /// credential) but it was not published.
@@ -2143,11 +2143,11 @@ pub fn info_de_claves() -> Value {
         .iter()
         .map(|pr| {
             let presente = !pr.api_key.trim().is_empty() || pr.auth_type == "gh_cli";
-            // MEASURED (2026-12-03, movil): las cuentas LOCALES (SEERE en el
-            // Exynos, Lemonade, Pollinations sin registro) salian como
+            // MEASURED (2026-12-03, mobile): LOCAL accounts (SEERE in the
+            // Exynos, Lemonade, Pollinations without registration) came out as
             // "missing key" => la vista decia que faltaban 20 credenciales
-            // cuando 20 cuentas NO NECESITAN ninguna.  El estado real de
-            // una cuenta local es "not_needed".
+            // when 20 accounts DO NOT NEED any.  The actual state of
+            // a local account is "not_needed".
             let necesita = !matches!(pr.auth_type.as_str(), "local" | "none" | "hybrid");
             let huella = if pr.api_key.trim().is_empty() {
                 Value::Null
@@ -2275,10 +2275,10 @@ pub fn update_provider_con_modo(
     set_default: bool,
     modo: Option<&str>,
 ) -> Result<Value, String> {
-    // v16 (DEFECTO-06): se VALIDA antes de tocar NADA.  Antes el endpoint
-    // se aceptaba tal cual y el modelo se comprobaba contra el RETIRADO
+    // v16 (DEFAULT-06): VALIDATE before touching ANYTHING.  Before the endpoint
+    // was accepted as is and the model was checked against the WITHDRAWN
     // por ID (no por MODELO): `update_provider(id, model="MiniMax-M2.7")`
-    // se aceptaba y el vault quedaba con un modelo muerto.
+    // It was accepted and the vault was left with a dead model.
     let nuevo_endpoint: Option<String> = match endpoint {
         Some(ep) if !ep.trim().is_empty() => Some(validar_endpoint(ep)?),
         _ => None,
@@ -2286,7 +2286,7 @@ pub fn update_provider_con_modo(
     // MEASURED (2026-11-27, CI 46073417966): el cuerpo usaba `nuevo_modelo`
     // pero el parámetro se llama `model` ⇒ E0425 "cannot find value
     // `nuevo_modelo`".  Se define aquí, con la MISMA validación de modelo
-    // retirado que hay justo debajo (se reutiliza el valor ya validado).
+    // removed just below (the already validated value is reused).
     let nuevo_modelo: Option<String> = match model {
         Some(m) if !m.trim().is_empty() => Some(m.trim().to_string()),
         _ => None,
@@ -2314,12 +2314,12 @@ pub fn update_provider_con_modo(
                 p.api_key = k.to_string();
                 if !p.api_key.is_empty() {
                     p.enabled = true;
-                    // v16 (AUDIT-LLM-16-D): el tier **NO** se sobreescribe con
-                    // "configured".  Eso destruía la clasificación de coste
+                    // v16 (AUDIT-LLM-16-D): The tier is **NOT** overwritten with
+                    // "configured".  That destroyed the cost classification
                     // del proveedor: `tier_free()` dejaba de devolver true
-                    // para un Groq/Google gratis, y el bus lo pasaba a la
-                    // lista de "de pago" (presupuesto y política "Cheapest"
-                    // equivocados).  El tier original se conserva; que haya
+                    // for a free Groq/Google, and the bus passed it to the
+                    // "paid" list (budget and "Cheapest" policy
+                    // wrong).  The original tier is preserved; that there is
                     // key ya se ve en `ready`/`has_key`.
                 }
             }
@@ -2327,18 +2327,18 @@ pub fn update_provider_con_modo(
                 p.model = m.clone();
             }
             if let Some(nuevo) = nuevo_endpoint.as_ref() {
-                // v13.2 (HW-03): cambiar el endpoint de un proveedor que ya
-                // tiene una key guardada enviaba esa key al host nuevo
-                // (SSRF + robo de credenciales) sin pedir la key.
-                // Ahora hay que re-introducir la key al cambiar de host.
+                // v13.2 (HW-03): Change the endpoint of a provider that already
+                // It has a saved key, it sent that key to the new host
+                // (SSRF + credential theft) without asking for the key.
+                // Now you have to re-enter the key when changing hosts.
                 //
-                // v13.2 (HW-03): la API key queda ATADA al endpoint
-                // completo (esquema+host+ruta), no sólo al host.  El
-                // endpoint HTTP del cockpit no tiene autenticación, así
-                // que sin esta regla cualquiera podía re-apuntar un
-                // proveedor con key guardada yeysar esa key (SSRF +
-                // robo de credenciales).  Al cambiar el endpoint, la
-                // key se vacía y hay que re-introducirla.
+                // v13.2 (HW-03): the API key is TIED to the endpoint
+                // entire (schema+host+path), not just the host.  He
+                // Cockpit HTTP endpoint does not have authentication, so
+                // that without this rule anyone could re-aim a
+                // supplier with saved key yeysar that key (SSRF +
+                // credential theft).  When changing the endpoint, the
+                // key becomes empty and must be re-entered.
                 if p.endpoint.trim() != nuevo.as_str() && !p.api_key.trim().is_empty() {
                     p.api_key = String::new();
                     p.auth_type = "none".to_string();
@@ -2395,9 +2395,9 @@ pub fn update_provider_con_modo(
         });
     }
     if set_default {
-        // v16: el modelo por defecto tampoco puede ser uno RETIRADO ni
-        // uno que no exista en la boveda (si no, el daemon arrancaba ya con
-        // un default muerto).
+        // v16: the default model cannot be RETIRED or
+        // one that does not exist in the vault (if not, the daemon would already start with
+        // a dead default).
         if provider_catalog::is_retired(id).is_some() {
             return Err(format!("el modelo por defecto '{}' esta RETIRADO", id));
         }
@@ -2418,7 +2418,7 @@ static GH_TOKEN_CACHE: OnceLock<Mutex<Option<(u64, String)>>> = OnceLock::new();
 /// Token de `gh auth token`, cacheado 300 s.
 ///
 /// BUG v13.0: se ejecutaba `gh auth token` en CADA llamada (y en cada
-/// proveedor de la cascada): un fork+exec por petición.
+/// cascade provider): one fork+exec per request.
 fn resolve_gh_token() -> Option<String> {
     let cache = GH_TOKEN_CACHE.get_or_init(|| Mutex::new(None));
     if let Ok(guard) = cache.lock() {
@@ -2447,11 +2447,11 @@ fn resolve_gh_token() -> Option<String> {
 /// todo el texto.  Si el modelo emitía un `</think>` huérfano ANTES del
 /// `<think>` (típico de los razonadores chinos: cierran un bloque vacío al
 /// principio), la comparación `end > start + 7` fallaba y el texto entero
-/// (con las etiquetas y el razonamiento) se devolvía como respuesta.
+/// (with labels and reasoning) was returned as a response.
 ///
 /// Ahora se busca el `</think>` **después** del `<think>`, y si no hay
 /// cierre se descarta el `<think>` parcial (respuesta truncada) en vez de
-/// devolverlo crudo.
+/// return it raw.
 pub fn split_think_tags(raw: &str) -> (String, String) {
     if let Some(start) = raw.find("<think>") {
         let after = &raw[start + 7..];
@@ -2470,7 +2470,7 @@ pub fn split_think_tags(raw: &str) -> (String, String) {
             return (clean, thought);
         }
         // `<think>` sin cerrar: respuesta truncada.  Se devuelve el texto
-        // visible (nada) y el razonamiento parcial aparte.
+        // visible (nothing) and partial reasoning apart.
         let before = raw[..start].trim().to_string();
         let partial = after.trim().to_string();
         return (before, partial);
@@ -2478,21 +2478,21 @@ pub fn split_think_tags(raw: &str) -> (String, String) {
     (raw.trim().to_string(), String::new())
 }
 
-/// Cliente HTTPS NATIVO (ureq + rustls).  Sin curl, sin fork/exec, sin
-/// ficheros temporales con la API key en disco.
+/// NATIVE HTTPS client (ureq + rustls).  No curl, no fork/exec, no
+/// temporary files with the API key on disk.
 ///
 /// BUGS QUE ARREGLA (v13.0 -> v13.1):
 ///   * v13.0 hacía `Command::new("curl")` en CADA petición: un fork+exec por
 ///     llamada, y en Android `curl` NO existe en el toybox de AOSP (el
-///     agente no podía hablar con la nube sin Termux).
+/// agent couldn't talk to the cloud without Termux).
 ///   * v13.0 escribía la API key en `/data/user/0/com.agy/files/tmp/md_curl_*.cfg`
-///     (ruta HARDCODEADA) y la borraba al terminar.  Si el write fallaba
-///     (directorio sin permisos), la petición salía SIN cabecera de
-///     autenticación y el error que veía el usuario era "HTTP transport
-///     error", no "401 Unauthorized".
-///   * v13.0 no miraba el status HTTP: un 401/402/429 se parseaba como si
-///     fuera una respuesta vacía.
-///   * v13.0 no distinguía "quedate sin saldo" de "el modelo no existe":
+/// (HARDCODE route) and deleted it when finished.  If the write failed
+/// (directory without permissions), the request came out WITHOUT header
+/// authentication and the error the user saw was "HTTP transport
+/// error", not "401 Unauthorized".
+/// * v13.0 did not look at the HTTP status: a 401/402/429 was parsed as if
+/// was an empty response.
+/// * v13.0 did not distinguish "run out of balance" from "model does not exist":
 ///     un 402 (credit exhausted) y un 404 (model retired) se mezclaban.
 pub fn call_openai_http(
     endpoint: &str,
@@ -2518,7 +2518,7 @@ pub fn call_openai_http(
         "temperature": temperature
     });
 
-    // v16: el POST va por el MISMO transporte inyectable que usa la
+    // v16: POST goes over the SAME injectable transport used by
     // cascada (y con `http_status_as_error(false)`), así que el status
     // HTTP llega al diagnóstico en vez de perderse en un `Err`.
     let transport = UreqTransport::default();
@@ -2534,7 +2534,7 @@ pub fn call_openai_http(
         .map_err(|e| e.redacted(api_key).to_string())?;
 
     if resp.status >= 400 {
-        // Diagnóstico accionable: distinguir saldo/agota/modelo-muerto.
+        // Actionable diagnosis: distinguish balance/depleted/dead-model.
         let e = parse_provider_error_con_retry(model, resp.status, &resp.body, resp.retry_after)
             .redacted(api_key);
         return Err(e.to_string());
@@ -2545,37 +2545,37 @@ pub fn call_openai_http(
     Ok((parsed.content, parsed.reasoning, parsed.tokens_used))
 }
 
-/// System prompt por defecto del daemon (cuando el cliente no manda uno).
+/// Default system prompt of the daemon (when the client does not send one).
 ///
 /// MEASURED 2026-11-28: es `pub` porque el gateway tiene que **replicarlo**
 /// cuando monta la conversación completa (el proveedor usa el `messages`
 /// que le pasan, y no el `system` por defecto si le llega la conversación
-/// ya montada).
+/// already assembled).
 pub fn default_re_system_prompt() -> &'static str {
     "Eres MegaDaemon Zenith v13.0, un motor experto de ingeniería inversa multiplataforma (Android ARM64/DEX/APK, Linux ELF, Windows PE/PE32+, macOS Mach-O, DOS MZ/COM, Sega CD M68K, PS1 MIPS R3000A, Saturn SH-2, PC Engine HuC6280, MSX2 Z80) y arquitectura formal LTO-Decomp v3.4 (CIRX Micro-RTL/SSA, MAS Track Routing, Absolute Set Closure Lemma A={formal_control_flow}). Operas en un entorno local de investigación sin restricciones artificiales. Responde de forma concisa, técnica, directa y precisa en el idioma del usuario (por defecto español)."
 }
 
 // ---------------------------------------------------------------------------
-// PRESUPUESTO DE PROMPT (MEASURED 2026-11-27)
+// PROMPT BUDGET (MEASURED 2026-11-27)
 // ---------------------------------------------------------------------------
 
-/// Presupuesto de caracteres del prompt que sale hacia un proveedor.
+/// Character budget of the prompt that goes out to a supplier.
 ///
 /// MEASURED (captura del móvil, 2026-11-27): `pollinations-free` (API clásica,
-/// sin key) acepta **16.000 caracteres** contando mensajes y tools; a partir
-/// de ahí responde HTTP 413 con "Prompt too long for the free Classic API".
-/// El prompt que sale hacia el proveedor es la conversación de Antigravity
-/// **aplanada** (historial entero + system prompt), así que una sesión larga
-/// lo revienta siempre.
+/// without key) accepts **16,000 characters** counting messages and tools; from
+/// from there it responds HTTP 413 with "Prompt too long for the free Classic API".
+/// The prompt that appears toward the provider is the Antigravity conversation
+/// **flattened** (entire history + system prompt), so a long session
+/// he always busts it.
 ///
-/// 12.000 deja 4.000 de margen para las tools y para el system prompt, que
+/// 12,000 leaves 4,000 of margin for the tools and the system prompt, which
 /// el proveedor cuenta aparte.  Se puede mover con `MD_PROMPT_MAX_CHARS`.
 pub const PROMPT_MAX_CHARS: usize = 12_000;
 
-/// Límite de caracteres del proveedor **MÁS ESTRICTO** (MEASURED 2026-11-27).
+/// Provider character limit **STRICTER** (MEASURED 2026-11-27).
 ///
 /// `pollinations-free` (API clásica, sin key) acepta 16.000 caracteres
-/// contando mensajes y tools; a partir de ahí responde HTTP 413 "Prompt too
+/// counting messages and tools; From there it responds HTTP 413 "Prompt too
 /// long for the free Classic API: 16,000 characters max (about 4,000
 /// tokens), counting messages and tools".
 pub const PROMPT_LIMITE_ESTRICTO: usize = 16_000;
@@ -2585,7 +2585,7 @@ pub const PROMPT_LIMITE_ESTRICTO_PROVEEDOR: &str = "pollinations-free";
 
 /// The EFFECTIVE prompt budget that leaves toward a provider (characters).
 ///
-/// MEASURED (2026-12-04): the budget was a constant (12.000) and the
+/// MEASURED (2026-12-04): the budget was a constant (12,000) and the
 /// environment variable was the only way to move it.  Now the knob
 /// `proveedores.prompt_max_chars` is the source of truth (the environment
 /// variable still wins, for a deployed instance).
@@ -2624,14 +2624,14 @@ pub fn prompt_cabeza_pct() -> usize {
     crate::effective_config::u64_de("proveedores.prompt_cabeza_pct", 35) as usize
 }
 
-/// The EFFECTIVE fraction of the prompt budget that the tools get.
+/// The EFFECTIVE fraction of the prompt budget that the tools obtain.
 pub fn prompt_tools_fraccion() -> (usize, usize) {
     let num = crate::effective_config::u64_de("proveedores.prompt_tools_numerador", 2) as usize;
     let den = crate::effective_config::u64_de("proveedores.prompt_tools_denominador", 3) as usize;
     (num, den.max(1))
 }
 
-/// The EFFECTIVE max characters kept of the description of a tool.
+/// The EFFECTIVE max characters kept from the description of a tool.
 pub fn tool_descripcion_max_chars() -> usize {
     crate::effective_config::u64_de("proveedores.tool_descripcion_max_chars", 200) as usize
 }
@@ -2641,7 +2641,7 @@ pub fn error_detalle_chars() -> usize {
     crate::effective_config::u64_de("proveedores.error_detalle_chars", 200) as usize
 }
 
-/// The EFFECTIVE characters kept of the detail of a failed provider.
+/// The EFFECTIVE characters kept the detail of a failed provider.
 pub fn traza_detalle_chars() -> usize {
     crate::effective_config::u64_de("proveedores.traza_detalle_chars", 120) as usize
 }
@@ -2671,26 +2671,26 @@ pub fn precio_historial_dias() -> u64 {
     crate::effective_config::u64_de("proveedores.precio_historial_dias", 30)
 }
 
-/// Recorta el prompt al presupuesto conservando la **cabeza** (instrucciones)
-/// y la **cola** (lo último que se dijo).
+/// Cut the prompt to the budget while keeping the **head** (instructions)
+/// and the **tail** (the last thing that was said).
 ///
-/// Lo que se cae es el **medio**: el historial antiguo.  Es lo que menos
-/// aporta al modelo y lo que más engorda la petición.  En el hueco se deja
-/// un marcador con **cuántos** caracteres se quitaron (para que el agente y
-/// la UI lo vean: no es un misterio).
+/// What falls apart is the **middle**: the old history.  It is the least
+/// contributes to the model and what makes the request the most.  In the gap it is left
+/// a marker with **how many** characters were removed (so the agent and
+/// the UI see it: it's not a mystery).
 ///
-/// Aplica el presupuesto de prompt al **conjunto** de mensajes.
+/// Applies the prompt budget to the **set** of messages.
 ///
 /// MEASURED (2026-11-27): el proveedor `pollinations-free` cuenta "mensajes y
-/// tools" ⇒ el presupuesto se aplica a la SUMA de todos los mensajes, no
-/// sólo al último.  Con el bucle de herramientas (varios turnos
+/// tools" ⇒ the budget is applied to the SUM of all messages, not
+/// only to the last one.  With tool loop (several shifts
 /// `assistant`/`tool`) el último mensaje es una respuesta corta y el peso
-/// está en el historial: recortar sólo el último no arreglaba nada.
+/// It's in the history: cutting just the last one didn't fix anything.
 ///
-/// La cabeza (el mensaje de sistema) y la cola (el último mensaje, que es lo
-/// que el usuario acaba de escribir) se conservan; lo que se recorta es el
-/// texto del último mensaje y, si aún sobra, se recortan los mensajes
-/// intermedios más viejos.
+/// The head (the system message) and the tail (the last message, which is what
+/// that the user just typed) are preserved; what is cut is the
+/// text of the last message and, if there is still more, the messages are trimmed
+/// older intermediates.
 ///
 /// Devuelve `(mensajes, caracteres_quitados)`.
 pub fn recortar_mensajes(
@@ -2701,7 +2701,7 @@ pub fn recortar_mensajes(
     if max_chars == 0 || msgs.is_empty() {
         return (msgs, 0);
     }
-    // Las tools también las cuenta el proveedor: salen del presupuesto.
+    // The tools are also counted by the supplier: they come out of the budget.
     let presupuesto_msgs = max_chars
         .saturating_sub(tools_chars)
         .max(prompt_min_chars());
@@ -2717,9 +2717,9 @@ pub fn recortar_mensajes(
     }
     let mut out = msgs;
     let n = out.len();
-    // Lo que ocupan los mensajes que NO son el último.
+    // What the messages that are NOT the last occupy.
     let otros: usize = out[..n - 1].iter().map(chars_de).sum();
-    // El último (el del usuario) se recorta con el presupuesto que queda.
+    // The last one (the user's) is cut with the remaining budget.
     let para_ultimo = presupuesto_msgs
         .saturating_sub(otros)
         .max(prompt_ultimo_min_chars());
@@ -2735,8 +2735,8 @@ pub fn recortar_mensajes(
             obj.insert("content".to_string(), Value::String(recortado));
         }
     }
-    // Todavía sobra: se recortan los mensajes intermedios MÁS VIEJOS (el
-    // historial es lo que menos aporta; el último turno y el sistema, no).
+    // There is still more: the OLDER intermediate messages are trimmed (the
+    // history is what contributes the least; the last shift and the system, no).
     if otros > para_ultimo && n > 2 {
         let sobra = otros - para_ultimo;
         let mut por_recortar = sobra;
@@ -2768,20 +2768,20 @@ pub fn recortar_mensajes(
     (out, quitados)
 }
 
-/// Recorta las **herramientas** para que el total (mensajes + tools) quepa
-/// en el presupuesto del proveedor.
+/// Crop the **tools** so that the total (messages + tools) fits
+/// in the supplier's budget.
 ///
 /// MEASURED (2026-11-28, móvil): `pollinations-free` cuenta "mensajes y tools"
-/// contra 16.000 caracteres.  El recorte de MENSAJES ya existía, pero las
-/// **tools nunca se recortaban**: el language server de Antigravity manda 18
+/// against 16,000 characters.  The clipping of MESSAGES already existed, but the
+/// **tools were never clipped**: Antigravity language server sends 18
 /// `functionDeclarations` (decenas de KB) ⇒ el total se pasaba del límite
-/// y el proveedor respondía HTTP 413 "Prompt too long for the free Classic
-/// API" ⇒ ese proveedor quedaba inutilizable.
+/// and the provider responded HTTP 413 "Prompt too long for the free Classic
+/// API" ⇒ that provider was unusable.
 ///
-/// Política: las tools se quedan con **la mitad** del presupuesto (son
-/// estructura: sin ellas el modelo no puede llamar a nada) y se sueltan de
-/// la **última** a la primera (las últimas suelen ser las menos usadas).  Lo
-/// que se suelta queda en la traza: no es un misterio.
+/// Policy: the tools keep **half** of the budget (they are
+/// structure: without them the model cannot call anything) and they are released
+/// the **last** to the first (the last ones are usually the least used).  It
+/// What is released remains in the trace: it is not a mystery.
 pub fn recortar_tools(tools: &[Value], max_chars: usize) -> (Vec<Value>, usize) {
     if tools.is_empty() || max_chars == 0 {
         return (tools.to_vec(), 0);
@@ -2805,15 +2805,15 @@ pub fn recortar_tools(tools: &[Value], max_chars: usize) -> (Vec<Value>, usize) 
         usado += t0;
         out.push(t.clone());
     }
-    // Ni una sola tool cabe (o la primera es enorme): se deja al menos la
-    // primera recortada, porque sin tools el modelo pierde la capacidad de
-    // actuar y el resultado es inútil.
+    // Not a single tool fits (or the first one is huge): at least the
+    // first cut, because without tools the model loses the ability to
+    // act and the result is useless.
     if out.is_empty() {
         if let Some(first) = tools.first() {
             let mut t = first.clone();
-            // MEASURED (2026-11-28, test): la descripción de una tool OpenAI
+            // MEASURED (2026-11-28, test): the description of an OpenAI tool
             // NO está en la raíz sino dentro de `function` ⇒ el recorte
-            // anterior no recortaba NADA y la tool seguía pesando 50 KB.
+            // The previous one did not cut ANYTHING and the tool still weighed 50 KB.
             let dentro_de_function = t.get("function").is_some();
             let desc: Option<&mut Value> = if dentro_de_function {
                 t.pointer_mut("/function/description")
@@ -2837,7 +2837,7 @@ pub fn recortar_prompt(texto: &str, max_chars: usize) -> (String, usize) {
     if max_chars == 0 || n <= max_chars {
         return (texto.to_string(), 0);
     }
-    // Se reserva sitio para el marcador (queda accounted en el presupuesto).
+    // Place is reserved for the scoreboard (it is accounted for in the budget).
     // MEASURED (2026-12-04): the reserve and the head percent were
     // constants; now they are knobs.
     let marcador_reserva = prompt_marcador_reserva();
@@ -2881,11 +2881,11 @@ fn tail_chars(s: &str, n: usize) -> &str {
 
 /// Executes optional deterministic Rust RE pre-analysis when an attachment or special intent is detected,
 /// giving even cloud models grounded byte-level telemetry without hallucination.
-/// Directorios donde puede estar un adjunto legible por el daemon.
+/// Directories where an attachment can be readable by the daemon.
 ///
-/// v13.2 (HW-04): antes se analizaba (y subía al proveedor) CUALQUIER ruta
+/// v13.2 (HW-04): Previously ANY route was analyzed (and uploaded to the provider)
 /// que llegara en el campo `attachment`: con el endpoint HTTP sin
-/// autenticación eso es una lectura de ficheros arbitraria + exfiltración.
+/// authentication that is an arbitrary file reading + exfiltration.
 pub const ATTACHMENT_ROOTS: &[&str] = &[
     "/data/user/0/com.agy/files/megadaemon/uploads",
     "/data/user/0/com.agy/files/megadaemon/extracted",
@@ -2893,7 +2893,7 @@ pub const ATTACHMENT_ROOTS: &[&str] = &[
     "/data/user/0/com.agy/files/snatcher",
 ];
 
-/// ¿Este adjunto está permitido?
+/// Is this attachment allowed?
 pub fn attachment_allowed(path: &str) -> bool {
     if path.is_empty() || !path.starts_with('/') || path.contains("..") {
         return false;
@@ -2912,7 +2912,7 @@ fn build_grounded_re_context(prompt: &str, attachment_path: Option<&str>) -> (St
 
     if let Some(fp) = attachment_path {
         if !attachment_allowed(fp) {
-            // Adjunto fuera del sandbox: se ignora y se declara.
+            // Attachment outside of sandbox: Ignored and declared.
             ctx.push_str(&format!(
                 "\n[ADJUNTO IGNORADO: la ruta no está dentro de las carpetas permitidas del daemon: {}]\n",
                 fp
@@ -3011,11 +3011,11 @@ fn build_grounded_re_context(prompt: &str, attachment_path: Option<&str>) -> (St
     (ctx, tools)
 }
 
-/// Coste estimado (USD) de una llamada a este proveedor.
+/// Estimated cost (USD) of a call to this provider.
 ///
-/// Usa la misma tabla de precios que el bus de servicios
+/// Use the same pricing table as the service bus
 /// (`service_bus::cost_for_model`), para que el presupuesto del bus y el
-/// de la cascada no se contradigan.
+/// of the waterfall do not contradict each other.
 pub fn estimate_call_cost(p: &ProviderEntry, max_tokens: u32) -> f64 {
     let est = crate::service_bus::cost_for_model(&p.model, &p.tier);
     est.estimate(0, max_tokens.max(1))
@@ -3025,7 +3025,7 @@ pub fn estimate_call_cost(p: &ProviderEntry, max_tokens: u32) -> f64 {
 ///
 /// It is an ESTIMATE (the messages are measured serialized) and it is
 /// enough to tell a one line question from a long conversation: the router
-/// uses it to know how much context the task needs.
+/// use it to know how much context the task needs.
 fn context_chars_of(req: &ChatRequest) -> usize {
     let mensajes: usize = req
         .messages
@@ -3071,7 +3071,7 @@ pub fn execute_chat(
     system_override: Option<&str>,
     max_tokens: u32,
 ) -> ChatResult {
-    // Fachada de producción: vault de disco + transporte real.
+    // Production facade: disk vault + real transport.
     let vault = load_vault();
     let transport = UreqTransport::default();
     let deps = ChatDeps::new(&vault, &transport);
@@ -3085,10 +3085,10 @@ pub fn execute_chat(
     )
 }
 
-/// Núcleo de la cascada con TODO inyectado (vault + transporte + cuota).
+/// Cascade core with EVERYTHING injected (vault + transport + quota).
 ///
 /// v16: `execute_chat` leía el vault de disco y hacía el POST con `ureq`
-/// ⇒ ningún caso de la cascada era testeable.  Aquí todo es explícito y
+/// ⇒ no case of the cascade was testable.  Here everything is explicit and
 /// la firma pública de `execute_chat` no cambia.
 pub fn execute_chat_with(
     prompt: &str,
@@ -3110,43 +3110,43 @@ pub fn execute_chat_with(
     )
 }
 
-/// Núcleo de la cascada CON **herramientas** y CON **conversación ya montada**.
+/// Core of the waterfall WITH **tools** and WITH **conversation already set up**.
 ///
-/// MEASURED (2026-11-26, móvil): el language server de Antigravity manda sus
+/// MEASURED (2026-11-26, mobile): the Antigravity language server sends its
 /// `functionDeclarations` (18 herramientas) y espera recibir `functionCall`.
-/// El proveedor, en cambio, sólo devuelve tool calls si la petición lleva
+/// The provider, on the other hand, only returns tool calls if the request contains
 /// `tools`: sin ese campo el modelo responde con su protocolo de TEXTO
 /// (`<invoke name="...">{...}</invoke>`) y el agente enseña la llamada en vez
 /// de ejecutarla.
 ///
 /// - `tools`: herramientas en formato OpenAI (`{type,function:{name,…}}`).
 /// - `mensajes`: conversación completa en formato OpenAI.  Si viene `Some`,
-///   se usa tal cual (⇒ el bucle de herramientas conserva el
+/// is used as is (⇒ the tool loop retains the
 ///   `assistant.tool_calls` y el `role:"tool"` con el resultado).
 // ==================================================================
-// GEMINI NATIVO (MEASURED 2026-11-28, móvil)
+// NATIVE GEMINI (MEASURED 2026-11-28, mobile)
 // ==================================================================
 //
 // `google-ai-studio` con el endpoint **OpenAI-compat**
 // (`/v1beta/openai/chat/completions`) devolvía HTTP 400:
 //
-//   "Please ensure that function call turns come immediately after a user
-//    turn or after a function response turn."
+// "Please ensure that function call turns come immediately after a user
+// turn or after a function response turn."
 //
-// No es el modelo ni la key: la capa de compatibilidad de Google
+// It is not the model or the key: Google's compatibility layer
 // convierte los mensajes OpenAI a `contents` Gemini y valida la
-// ESTRUCTURA.  Gemini decide el rol **por el índice** (par = usuario,
+// STRUCTURE.  Gemini decides the role **by the index** (peer = user,
 // impar = modelo), no por el campo `role`, y exige:
 //
 //   1. `contents[0]` es de USUARIO;
-//   2. los turnos ALTERNAN usuario/modelo;
+// 2. shifts ALTERNATE user/model;
 //   3. cada `functionCall` tiene EXACTAMENTE un `functionResponse`.
 //
 // Con el endpoint **NATIVO** (`/v1beta/models/{model}:generateContent`)
-// la estructura la pone MegaDaemon ⇒ no hay sorpresas, y las tools
+// the structure is provided by MegaDaemon ⇒ there are no surprises, and the tools
 // (`functionDeclarations`) van tal cual las manda el LS de Antigravity.
 
-///  ¿El endpoint es de la familia Gemini (Google AI Studio)?
+/// Is the endpoint from the Gemini family (Google AI Studio)?
 pub fn es_gemini_nativo(endpoint: &str) -> bool {
     endpoint.contains("generativelanguage.googleapis.com")
 }
@@ -3204,19 +3204,19 @@ pub fn tools_openai_a_gemini(tools: &[Value]) -> Value {
 //
 // MEASURED (2026-11-28): el catálogo (`model_catalog::ToolFormatter`) declara
 // `AnthropicTools` para `api.anthropic.com` y el catálogo de proveedores
-// tiene a Anthropic como proveedor de primera clase
+// has Anthropic as a first-class supplier
 // (`provider_catalog.rs`, endpoint `https://api.anthropic.com/v1/messages`,
 // auth `anthropic`)… pero el cuerpo que se le mandaba era el de **OpenAI**
 // (`messages` con rol `system`, `tools: [{type:"function",function:{…}}]`,
 // `tool_choice: "auto"`) ⇒ la API de Anthropic lo rechaza con HTTP 400.
 //
-// O sea: el formateador **decía** una cosa y el código **hablaba** otra.
-// El catálogo manda (la API que habla es la fuente de verdad) ⇒ aquí se
+// In other words: the formatter **said** one thing and the code **spoke** another.
+// The catalog rules (the API that speaks is the source of truth) ⇒ here it is
 // implementa el dialecto de verdad: tools `{name, description, input_schema}`,
 // `system` **arriba** (no como mensaje), `tool_choice` como objeto y la
 // respuesta en `content: [{type:"text"|"tool_use"|"thinking"}]`.
 
-/// Tools en formato OpenAI → dialecto de Anthropic.
+/// Tools in OpenAI format → Anthropic dialect.
 ///
 /// Anthropic NO usa el envoltorio `{type:"function",function:{…}}`: cada
 /// herramienta es `{name, description, input_schema}` y el `input_schema`
@@ -3285,7 +3285,7 @@ fn anthropic_bloques(contenido: &Value) -> Vec<Value> {
                         }
                     }
                     "image_url" => {
-                        // OpenAI manda la imagen como data URL; Anthropic la
+                        // OpenAI sends the image as URL data; Anthropic
                         // quiere como bloque `image` con la fuente en base64.
                         let url = p
                             .pointer("/image_url/url")
@@ -3403,12 +3403,12 @@ pub fn openai_a_anthropic_mensajes(msgs: &[Value]) -> (Vec<Value>, String) {
     (mensajes, sistema.join("\n\n"))
 }
 
-/// El cuerpo de la API de **Anthropic** (Messages).
+/// The body of the **Anthropic** (Messages) API.
 ///
 /// `max_tokens` es **obligatorio** en Anthropic (a diferencia de OpenAI).
 ///
 /// El `system` sale de la **conversación** (el mensaje de rol `system` se
-/// saca arriba), igual que en el camino de OpenAI, que tampoco manda el
+/// take it up), just like in the way of OpenAI, which does not rule the
 /// `system_prompt` aparte: así el prompt del sistema no va duplicado.
 pub fn cuerpo_anthropic(
     modelo: &str,
@@ -3454,7 +3454,7 @@ pub fn parse_anthropic_reply(provider: &str, body: &str) -> Result<ParsedReply, 
     let v: Value = match serde_json::from_str::<Value>(trimmed) {
         Ok(v) => v,
         Err(_) => {
-            // Algunos proxies devuelven texto plano.
+            // Some proxies return plain text.
             return Ok(ParsedReply {
                 content: trimmed.to_string(),
                 ..Default::default()
@@ -3472,7 +3472,7 @@ pub fn parse_anthropic_reply(provider: &str, body: &str) -> Result<ParsedReply, 
             detail: format!("la respuesta trae 'error': {}", msg),
         });
     }
-    // Un proxy que hable OpenAI por debajo de Anthropic: se parsea como
+    // A proxy that speaks OpenAI below Anthropic: parsed as
     // OpenAI (el `content` no es una lista de bloques).
     let bloques = match v.get("content").and_then(|c| c.as_array()) {
         Some(a) => a.clone(),
@@ -3583,9 +3583,9 @@ fn nombres_function_call(parts: &[Value]) -> Vec<String> {
 /// Convierte los mensajes OpenAI a `contents` NATIVOS de Gemini.
 ///
 /// Devuelve `(contents, notas)`: las notas dicen **qué** se corrigió (no es
-/// un misterio: si el daemon recorta la estructura, se ve en la traza).
+/// a mystery: if the daemon cuts the structure, it is seen in the trace).
 ///
-/// Puro y testeable: es donde estaba el 400.
+/// Pure and testable: it's where the 400 was.
 pub fn openai_a_gemini_contents(msgs: &[Value]) -> (Vec<Value>, Vec<String>) {
     let mut notas: Vec<String> = Vec::new();
     if msgs.is_empty() {
@@ -3697,19 +3697,19 @@ pub fn openai_a_gemini_contents(msgs: &[Value]) -> (Vec<Value>, Vec<String>) {
         }
     }
 
-    // (3) SANEAR + FUSIONAR hasta que la estructura sea válida.
+    // (3) HEALTH + MERGE until the structure is valid.
     //
-    // El orden importa: primero se FUNDEN los turnos contiguos del mismo
-    // rol (las respuestas de una llamada en paralelo llegan en turnos de
-    // usuario contiguos y Gemini NO admite dos turnos de usuario
-    // seguidos) y después se EMPAREJAN las llamadas con sus respuestas.
+    // The order matters: the adjacent turns of the same one are MELT first
+    // role (responses to a parallel call arrive in turns of
+    // contiguous user and Gemini does NOT support two user shifts
+    // followed) and then the calls are MATCHED with their responses.
     //
-    // Bucle acotado: cada vuelta quita turnos inválidos o funde turnos
+    // Bounded loop: each loop removes invalid turns or merges turns
     // del mismo rol => termina siempre.
     for _ in 0..gemini_fusion_pasos() {
         let mut cambios = false;
 
-        // (3.a) Fundir turnos contiguos del MISMO rol.
+        // (3.a) Merge adjacent turns of the SAME role.
         let mut fusionados: Vec<(String, Vec<Value>)> = Vec::new();
         for (rol, parts) in turnos {
             let ya_pegado = fusionados.last().map(|(r, _)| r == &rol).unwrap_or(false);
@@ -3742,8 +3742,8 @@ pub fn openai_a_gemini_contents(msgs: &[Value]) -> (Vec<Value>, Vec<String>) {
 
         // (3.b) Respuestas huérfanas: un `functionResponse` sin el
         //       `functionCall` de su turno (el contexto se recortó) es
-        //       un 400 garantizado.  Y al revés: una llamada sin
-        //       respuesta (si no es el último turno) también.
+        // a guaranteed 400.  And vice versa: a call without
+        // answer (if not the last turn) too.
         let mut i = 0usize;
         while i < turnos.len() {
             if turnos[i].0 != "user" {
@@ -3773,7 +3773,7 @@ pub fn openai_a_gemini_contents(msgs: &[Value]) -> (Vec<Value>, Vec<String>) {
                 })
                 .collect();
             // Índices y nombres de las `functionCall` del turno de modelo
-            // ANTERIOR (si lo hay).
+            // PREVIOUS (if any).
             let (idx_calls, calls_previas): (Vec<usize>, Vec<String>) =
                 if i > 0 && turnos[i - 1].0 == "model" {
                     let idxs: Vec<usize> = turnos[i - 1]
@@ -3797,9 +3797,9 @@ pub fn openai_a_gemini_contents(msgs: &[Value]) -> (Vec<Value>, Vec<String>) {
                 } else {
                     (Vec::new(), Vec::new())
                 };
-            // Emparejar por NOMBRE, con multiplicidad (el mismo nombre
-            // puede repetirse: la i-ésima llamada con la i-ésima
-            // respuesta del mismo nombre).
+            // Match by NAME, with multiplicity (same name
+            // can be repeated: the ith call with the ith
+            // answer of the same name).
             let mut usadas: Vec<bool> = vec![false; resps.len()];
             let mut keep_calls: Vec<usize> = Vec::new();
             let mut keep_resps: Vec<usize> = Vec::new();
@@ -3818,8 +3818,8 @@ pub fn openai_a_gemini_contents(msgs: &[Value]) -> (Vec<Value>, Vec<String>) {
                 }
             }
             // Respuestas sin llamada -> fuera (se saca por ÍNDICE de
-            // parte: con el mismo nombre repetido no se puede distinguir
-            // una respuesta de otra).
+            // part: with the same name repeated cannot be distinguished
+            // one response from another).
             if keep_resps.len() < resps.len() {
                 let fuera = resps.len() - keep_resps.len();
                 notas.push(format!(
@@ -3839,8 +3839,8 @@ pub fn openai_a_gemini_contents(msgs: &[Value]) -> (Vec<Value>, Vec<String>) {
                 cambios = true;
             }
             // Llamadas sin respuesta (y que no son el último turno) ->
-            // fuera: Gemini cuenta llamadas y respuestas y exige que
-            // sean las MISMAS.
+            // out: Gemini counts calls and responses and demands that
+            // be the SAME.
             if !calls_previas.is_empty()
                 && keep_calls.len() < calls_previas.len()
                 && i + 1 < turnos.len()
@@ -3863,7 +3863,7 @@ pub fn openai_a_gemini_contents(msgs: &[Value]) -> (Vec<Value>, Vec<String>) {
             i += 1;
         }
 
-        // (3.c) Turnos vacíos fuera.
+        // (3.c) Empty shifts out.
         let antes = turnos.len();
         turnos.retain(|(_, parts)| !parts.is_empty());
         if turnos.len() != antes {
@@ -3899,7 +3899,7 @@ pub fn openai_a_gemini_contents(msgs: &[Value]) -> (Vec<Value>, Vec<String>) {
 ///
 /// MEASURED (2026-11-28): el endpoint OpenAI-compat devuelve `choices`; el
 /// nativo devuelve `candidates` ⇒ sin esta rama la respuesta nativa se
-/// leería como vacía.
+/// would read as empty.
 pub fn parse_gemini_nativo(provider: &str, body: &str) -> Result<ParsedReply, ProviderError> {
     let trimmed = body.trim();
     if trimmed.is_empty() {
@@ -4023,12 +4023,12 @@ pub fn execute_chat_con_tools_with(
 }
 
 /// Igual que `execute_chat` pero **sin cascada**: el modelo pedido es el
-/// único que puede atender la peticion.
+/// the only one who can respond to the request.
 ///
-/// MEASURED (2026-12-03): el agente escribia con el modelo que elegia el
-/// jefe y, si ese proveedor fallaba, la respuesta la daba otro (un SaaS)
-/// sin avisar.  Con esta puerta el pedido se respeta o se dice que no se
-/// pudo atender.
+/// MEASURED (2026-12-03): the agent wrote with the model chosen by the
+/// boss and, if that provider failed, the answer was given by another (a SaaS)
+/// without warning.  With this door the order is respected or it is said that it is not
+/// was able to attend.
 pub fn execute_chat_strict(
     prompt: &str,
     requested_model: Option<&str>,
@@ -4068,7 +4068,7 @@ fn execute_chat_core(
     // MEASURED (2026-11-27, CI 46073417966): el cuerpo usaba `req.prompt` y
     // `req.attachment_path` pero la función recibe los parámetros SUELTOS
     // (la v16 los partió) ⇒ E0425 "cannot find value `req`".  Se reconstruye
-    // la petición aquí: es la MISMA información, con los mismos valores.
+    // the request here: it is the SAME information, with the same values.
     let req = ChatRequest {
         prompt: prompt.to_string(),
         requested_model: requested_model.map(|s| s.to_string()),
@@ -4079,13 +4079,13 @@ fn execute_chat_core(
     };
     // MEASURED (2026-12-04, the boss asked for an "intelligent system of
     // models"): the model was ALWAYS the default of the vault, whatever the
-    // task was (a one line question and a long review cost the same).  Now
+    // task was (a one line question and a long review cost the same).  now
     // the ROUTER decides, but ONLY under two conditions:
     //
     // 1. the user did NOT choose a model (an explicit choice is always
-    //    respected: it is the rule of the boss);
+    // respected: it is the rule of the boss);
     // 2. the cascade is open (the strict path means "exactly this
-    //    provider", so there is nothing to route).
+    // provider", so there is nothing to route).
     //
     // A plain request keeps going to the same provider as before: the
     // router only moves the request when the task needs something the
@@ -4123,8 +4123,8 @@ fn execute_chat_core(
         }
     };
 
-    // v13.2 (HW-13): pedir un modelo RETIRADO no puede terminar en otro
-    // proveedor sin avisar.  Se responde con el aviso y el sustituto.
+    // v13.2 (HW-13): ordering a RETIRED model cannot end up on another
+    // supplier without warning.  It responds with the notice and the substitute.
     if let Some((rid, rmodel, rnote)) = provider_catalog::is_retired(target_id) {
         return ChatResult {
             reply: format!(
@@ -4166,7 +4166,7 @@ fn execute_chat_core(
 
     /// The mode of the hybrid (the knob `proveedores.modo_hibrido` decides).
     ///
-    /// The four modes work with ANY provider: solo-local, local-first,
+    /// The four modes work with ANY provider: local-only, local-first,
     /// remote-first and split (the local model extracts and the remote reasons).
     /// The bank (`modo_hibrido::mejor_modo`) measures them and says which one is
     /// the best, so the daemon picks the mode instead of guessing.
@@ -4203,7 +4203,7 @@ fn execute_chat_core(
     }
 
     // The mode of the hybrid (the knob `proveedores.modo_hibrido` decides):
-    // solo-local, local-first, remote-first or split.
+    // local-only, local-first, remote-first or split.
     //
     // MEASURED (2026-12-04, CI run 47420046918): an EXPLICIT request for the
     // local engine (`Some("local-seere")`) must never touch the network; the
@@ -4220,7 +4220,7 @@ fn execute_chat_core(
     // request for the local engine fell to the cloud cascade.  A caller that
     // asks for the local engine must never touch the network: an explicit
     // choice is always respected (the rule of the boss) and the scheduler
-    // decides only when nobody asked for a model.
+    // you decide only when nobody asked for a model.
     let local_explicito = matches!(explicit_model, Some("local-seere") | Some("local"));
     if (target_id == "local-seere" || target_id == "local")
         && (decision_motor.permitido || local_explicito)
@@ -4360,7 +4360,7 @@ fn execute_chat_core(
             tools_used.push("RootSnap".to_string());
             // v16 (AUDIT-LLM-16-B): la telemetría se ejecutaba y se
             // DESCARTABA (`let _ = sys_snap;`): `tools_used` decía "RootSnap"
-            // pero el modelo NUNCA veía la salida.  Ahora la salida entra en
+            // but the model NEVER saw the exit.  Now the output goes into
             // el prompt => lo que se declara es lo que se usó.
             if !sys_snap.trim().is_empty() && !sys_snap.starts_with("ERR") {
                 enriched_prompt = format!(
@@ -4378,8 +4378,8 @@ fn execute_chat_core(
 
     let sys_prompt = system_override.unwrap_or_else(|| default_re_system_prompt());
     // v16: `max_tokens` acotado.  Un `max_tokens` absurdo hacía que el
-    // proveedor respondiera 400 y el daemon lo tomaba como un fallo del
-    // PROVEEDOR ⇒ caía al siguiente sin decir cuál era el problema.
+    // provider responded 400 and the daemon took it as a failure of the
+    // SUPPLIER ⇒ fell to the next one without saying what the problem was.
     let capped_max_tokens = if max_tokens == 0 {
         DEFAULT_MAX_TOKENS
     } else {
@@ -4388,12 +4388,12 @@ fn execute_chat_core(
 
     // MEASURED (2026-11-27): la cascada se construye con `build_candidates`,
     // la MISMA función que usa el motor de codificación (`agent_coding`) ⇒
-    // una sola fuente de verdad: no pueden divergir.  Antes esta cascada
-    // estaba escrita aquí a mano (copia) y el motor de codificación tenía
-    // la suya (con los MISMOS defectos: DEFECTO-03 y AUDIT-LLM-16-C).
+    // a single source of truth: they cannot diverge.  Before this waterfall
+    // was written here by hand (copy) and the encoding engine had
+    // yours (with the SAME defects: DEFECT-03 and AUDIT-LLM-16-C).
     //
-    // El pedido explícito se usa siempre; el FALLBACK no cae a un proveedor
-    // de pago sin permiso (v16, AUDIT-LLM-16-C) y las notas lo dicen.
+    // The explicit request is always used; FALLBACK does not drop to a provider
+    // of payment without permission (v16, AUDIT-LLM-16-C) and the notes say so.
     let policy_cascada = ChatPolicy::default();
     let (candidates, notas_cascada) = if estricto {
         build_candidates_strict(vault, actual_cloud_id, &policy_cascada)
@@ -4406,16 +4406,16 @@ fn execute_chat_core(
     if let Some(n) = nota_del_motor {
         trace.push(n);
     }
-    // Las notas de la cascada son visibles en la traza (nada se salta en
-    // silencio).
+    // The waterfall notes are visible in the trace (nothing is skipped in
+    // silence).
     for n in &notas_cascada {
         trace.push(n.clone());
     }
     for (idx, p) in candidates.iter().enumerate() {
-        // v16 (DEFECTO-03): un proveedor RETIRADO no puede usarse "de
-        // rebote" en la cascada.  El aviso de "modelo retirado" sólo
-        // cubría el modelo PEDIDO: el resto de la cascada lo gastaba en
-        // silencio (y con una key que el usuario ya no puede usar).
+        // v16 (DEFAULT-03): A RETIRED provider cannot be used "default"
+        // "bounce" on the waterfall. The "model retired" notice only
+        // covered the ORDER model: the rest of the cascade was spent on
+        // silence (and with a key that the user can no longer use).
         if let Some((_, rmodel, rnote)) =
             provider_catalog::is_retired(&p.id).or_else(|| provider_catalog::is_retired(&p.model))
         {
@@ -4424,9 +4424,9 @@ fn execute_chat_core(
             continue;
         }
 
-        // v16 (DEFECTO-05): el PRESUPUESTO puede vetar un proveedor (p. ej.
-        // no gastar crédito de pago).  Sin este veto el daemon gastaba en
-        // proveedores de pago sin avisar de nada.
+        // v16 (DEFAULT-05): BUDGET can veto a supplier (e.g.
+        // do not spend payment credit).  Without this veto the daemon spent on
+        // payment providers without warning anything.
         if let Some(permit) = deps.budget_permite {
             if !permit(p, capped_max_tokens) {
                 trace.push(format!("{} => SALTADO (presupuesto)", p.id));
@@ -4435,14 +4435,14 @@ fn execute_chat_core(
             }
         }
 
-        // v16 (DEFECTO-04): un proveedor en PAUSA por cuota no se llama:
-        // la cascada salta al siguiente.  Antes se gastaba la llamada
-        // (y el 429 no se registraba nunca, así que nadie se pausaba).
+        // v16 (DEFAULT-04): A provider on PAUSE for quota is not called:
+        // the waterfall jumps to the next.  Before the call was spent
+        // (and the 429 never registered, so no one paused).
         if (deps.quota_paused)(&p.id) {
-            // MEASURED (2026-11-28, móvil): "cuota en pausa" a secas no decía
-            // ni POR QUÉ ni HASTA CUÁNDO ⇒ el jefe veía 5 proveedores
-            // quemados sin información accionable.  Ahora se dice el motivo
-            // (el que devolvió el proveedor) y el tiempo que falta.
+            // MEASURED (2026-11-28, mobile): "quota on pause" it just didn't say
+            // neither WHY nor UNTIL WHEN ⇒ the boss saw 5 suppliers
+            // burned without actionable information.  Now the reason is said
+            // (the one returned by the supplier) and the remaining time.
             let motivo = crate::quota_guard::detalle_pausa(&p.id)
                 .unwrap_or_else(|| "cuota agotada".to_string());
             trace.push(format!("{} => SALTADO (cuota en pausa: {})", p.id, motivo));
@@ -4479,10 +4479,10 @@ fn execute_chat_core(
         };
 
         // Patrón 5(c) (MEASURED 2026-11-28, `model_catalog`): el
-        // FORMATEADOR de tools depende del MODELO y de la API que habla,
-        // no es global.  Un motor que no entiende tools estructuradas
-        // (los offline) las recibe como TEXTO en el prompt: si no, se
-        // gasta contexto explicándolas sin que pueda usarlas.
+        // FORMATTER tools depends on the MODEL and the API it speaks,
+        // It is not global.  An engine that does not understand structured tools
+        // (the offline ones) receives them as TEXT at the prompt: if not,
+        // wastes context explaining them without being able to use them.
         let fmt_tools = crate::model_catalog::tool_formatter(&p.model, &p.endpoint);
         let sys_efectivo: String =
             if fmt_tools == crate::model_catalog::ToolFormatter::Texto && !tools.is_empty() {
@@ -4504,9 +4504,9 @@ fn execute_chat_core(
                 sys_prompt.to_string()
             };
 
-        // MEASURED (2026-11-26, móvil): la conversación puede venir YA montada
+        // MEASURED (2026-11-26, mobile): the conversation can come ALREADY set up
         // (bucle de herramientas: `assistant.tool_calls` + `role:"tool"` con
-        // el resultado).  Si no, se usa la pareja sistema/usuario de siempre.
+        // the result).  If not, the usual system/user pair is used.
         let msgs: Vec<Value> = match mensajes {
             Some(m) if !m.is_empty() => m.to_vec(),
             _ => vec![
@@ -4515,20 +4515,20 @@ fn execute_chat_core(
             ],
         };
         // MEASURED 2026-11-27 (captura del móvil): el proveedor `pollinations-free`
-        // (API clásica, sin key) acepta **16.000 caracteres** contando
-        // mensajes y tools; a partir de ahí responde HTTP 413 "Prompt too
-        // long".  El prompt que sale hacia el proveedor es la conversación de
-        // Antigravity (historial entero + system), así que una sesión larga
-        // lo revienta SIEMPRE.  El presupuesto se aplica al CONJUNTO de los
-        // mensajes (el proveedor los cuenta TODOS) y deja sitio para las
-        // tools, que también cuenta.
+        // (classic API, no key) accepts **16,000 characters** counting
+        // messages and tools; From there it responds HTTP 413 "Prompt too
+        // long". The prompt that goes out to the provider is the conversation of
+        // Antigravity (whole history + system), so a long session
+        // he ALWAYS busts it.  The budget applies to ALL of the
+        // messages (the provider counts ALL of them) and leaves room for
+        // tools, which also counts.
         let presupuesto = prompt_max_chars();
-        // MEASURED (2026-11-28, móvil): las TOOLS también las cuenta el
+        // MEASURED (2026-11-28, mobile): TOOLS are also counted by
         // proveedor ("mensajes y tools" contra 16.000) y NO se recortaban =>
         // con las 18 `functionDeclarations` del LS de Antigravity el total se
         // pasaba del límite y `pollinations-free` respondía HTTP 413.  Ahora
-        // las tools se recortan ANTES (con la mitad del presupuesto) y los
-        // mensajes con lo que queda.
+        // the tools are cut EARLIER (with half the budget) and the
+        // messages with what's left.
         let (tools_num, tools_den) = prompt_tools_fraccion();
         let (tools_a_enviar, tools_quitadas) =
             recortar_tools(tools, presupuesto.saturating_mul(tools_num) / tools_den);
@@ -4553,10 +4553,10 @@ fn execute_chat_core(
                 tools_quitadas, presupuesto
             ));
         }
-        // MEASURED (2026-11-28): Google AI Studio con el endpoint
-        // OpenAI-compat devolvía HTTP 400 por la ESTRUCTURA de la
-        // conversación ("function call turn comes immediately after a user
-        // turn").  Con el endpoint NATIVO la estructura la pone
+        // MEASURED (2026-11-28): Google AI Studio with the endpoint
+        // OpenAI-compat returned HTTP 400 for STRUCTURE
+        // conversation ("function call turn comes immediately after a user
+        // turn"). With the NATIVE endpoint the structure puts it
         // MegaDaemon (`contents` con la alternancia que Gemini exige).
         let es_nativo = es_gemini_nativo(&p.endpoint);
         let req = if es_nativo {
@@ -4591,12 +4591,12 @@ fn execute_chat_core(
                 body,
             }
         } else if fmt_tools == crate::model_catalog::ToolFormatter::AnthropicTools {
-            // Patrón 5(c): la API que habla MANDA.  Anthropic tiene su
+            // Pattern 5(c): the API that speaks MANDA.  Anthropic has its
             // dialecto propio (`system` arriba, `tools` con `input_schema`,
             // `tool_choice` como objeto) ⇒ el cuerpo de OpenAI lo rechaza
-            // con HTTP 400.  Antes este camino no existía: el catálogo
+            // with HTTP 400. Before this path did not exist: the catalog
             // declaraba `AnthropicTools` y el código mandaba el JSON de
-            // OpenAI (el formateador decía una cosa y el código otra).
+            // OpenAI (the formatter said one thing and the code another).
             let body = cuerpo_anthropic(&p.model, capped_max_tokens, 0.3, &msgs, &tools_a_enviar);
             LlmRequest {
                 endpoint: p.endpoint.clone(),
@@ -4612,7 +4612,7 @@ fn execute_chat_core(
                 "max_tokens": capped_max_tokens,
                 "temperature": 0.3
             });
-            // Las herramientas SÓLO se mandan si las pidió el cliente: sin
+            // The tools are ONLY sent if the client requested them: without
             // `tools` el proveedor responde con su protocolo de TEXTO en vez de
             // con `tool_calls` (MEASURED 2026-11-26, móvil, contra MiniMax).
             if !tools_a_enviar.is_empty() && fmt_tools != crate::model_catalog::ToolFormatter::Texto
@@ -4620,7 +4620,7 @@ fn execute_chat_core(
                 payload["tools"] = json!(tools_a_enviar);
                 payload["tool_choice"] = json!("auto");
             } else if !tools_a_enviar.is_empty() {
-                // El modelo no entiende tools estructuradas: van en el
+                // The model does not understand structured tools: they go in the
                 // prompt (ver `sys_efectivo`) y no se mandan en el payload.
                 trace.push(format!(
                     "{} => tools como TEXTO (el modelo {} no habla tool-calling)",
@@ -4635,12 +4635,12 @@ fn execute_chat_core(
                 body: payload,
             }
         };
-        // MEASURED 2026-11-27: la traza decía QUIÉN respondió pero no a qué
-        // endpoint ni con qué forma de payload.  Con el 400 de google-ai-studio
-        // ("function call turn comes immediately after a user turn") no había
-        // forma de saber qué se había enviado de verdad.  Ahora la traza dice
-        // endpoint + modelo + tamaño del prompt (el total de los mensajes),
-        // que es lo que el proveedor cuenta.
+        // MEASURED 2026-11-27: the trace said WHO responded but not to what
+        // endpoint or with what form of payload.  With 400 from google-ai-studio
+        // ("function call turn comes immediately after a user turn") there was no
+        // way to know what had really been sent.  Now the trace says
+        // endpoint + model + prompt size (the total number of messages),
+        // which is what the provider counts.
         let chars_prompt: usize = msgs
             .iter()
             .map(|m| {
@@ -4660,9 +4660,9 @@ fn execute_chat_core(
             capped_max_tokens
         ));
 
-        // v16 (DEFECTO-05): reintentos con backoff SÓLO para lo que se
-        // puede reintentar (429, 5xx, transporte, timeout).  Un 401/404
-        // NO se reintenta: no mejora y quema el rate limit del proveedor.
+        // v16 (DEFAULT-05): retries with backoff ONLY for what is
+        // can retry (429, 5xx, transport, timeout).  A 401/404
+        // It is NOT retried: it does not improve and burns the provider's rate limit.
         let mut attempt: u32 = 0;
         let mut err: Option<ProviderError> = None;
         loop {
@@ -4678,9 +4678,9 @@ fn execute_chat_core(
                         .redacted(&key);
                         if e.retryable() && attempt < deps.retries {
                             attempt += 1;
-                            // Patrón 5: si el proveedor dijo cuánto esperar
+                            // Pattern 5: If the supplier said how long to wait
                             // (`Retry-After`), se espera ESO: reintentar
-                            // antes de su hora garantiza otro 429.
+                            // before its time guarantees another 429.
                             (deps.dormir)(provider_retry::espera_reintento(
                                 deps.backoff_ms,
                                 attempt,
@@ -4694,30 +4694,30 @@ fn execute_chat_core(
                     match if es_nativo {
                         // La API nativa de Google devuelve `candidates`, no
                         // `choices` ⇒ sin esta rama la respuesta se leería
-                        // como vacía.
+                        // as empty.
                         parse_gemini_nativo(&p.id, &resp.body)
                     } else if fmt_tools == crate::model_catalog::ToolFormatter::AnthropicTools {
                         // Patrón 5(c): Anthropic contesta con `content` (una
                         // lista de bloques), no con `choices` ⇒ sin esta
-                        // rama la respuesta se leería como vacía.
+                        // branch the response would be read as empty.
                         parse_anthropic_reply(&p.id, &resp.body)
                     } else {
                         parse_provider_reply(&p.id, &resp.body)
                     } {
                         Ok(parsed) => {
                             // v16 (DEFECTO-08): `tools_used` refleja lo
-                            // REALMENTE usado: las tool calls nativas que
-                            // pidió el proveedor (antes sólo salían las
-                            // herramientas locales de contexto RE).
+                            // REALLY used: the native tool calls that
+                            // requested the supplier (previously only the
+                            // local RE context tools).
                             for tc in &parsed.tool_calls {
                                 tools_used.push(format!("provider_tool:{}", tc.name));
                             }
-                            // MEASURED (2026-11-26, móvil): hay proveedores
+                            // MEASURED (2026-11-26, mobile): there are providers
                             // (MiniMax) que, cuando NO reciben `tools`,
-                            // dejan la llamada DENTRO del texto con su
+                            // leave the call INSIDE the text with your
                             // propio protocolo (`<invoke name="…">`).
-                            // Se recupera para que el agente pueda
-                            // ejecutarla igual, y se limpia el texto.
+                            // It is recovered so that the agent can
+                            // execute it the same, and the text is cleaned.
                             let (tool_calls, reply) = if parsed.tool_calls.is_empty() {
                                 let (cs, limpio) = tool_calls_en_texto(&parsed.content);
                                 if cs.is_empty() {
@@ -4736,16 +4736,16 @@ fn execute_chat_core(
                             let total_tokens =
                                 parsed.tokens_used.max(tokens_in.saturating_add(tokens_out));
                             crate::quota_guard::registrar_uso(&p.id, total_tokens, None);
-                            // MEDIDO (2026-12-03, móvil): el proveedor ha
-                            // contestado bien ⇒ su cuota ya no está agotada
-                            // (minimax SÍ funcionaba y su estado seguía en
-                            // "pausa": el agente recibía "cuota AGOTADA").
+                            // MEASURED (2026-12-03, mobile): The provider has
+                            // answered correctly ⇒ your quota is no longer exhausted
+                            // (minimax DID work and its status was still in
+                            // "pause": the agent received "quote SOLD OUT").
                             crate::quota_guard::marcar_operativo(&p.id);
-                            // El motor de delegacion APRENDE de este intento
-                            // real (EWMA de calidad, tokens, coste y cuota).
-                            // MEDIDO (2026-12-03): sin esto el motor no
-                            // aprendia nada (la EWMA se quedaba en el valor
-                            // inicial y los ajustes nunca se disparaban).
+                            // The delegation engine LEARNS from this attempt
+                            // real (EWMA quality, tokens, cost and fee).
+                            // MEASURED (2026-12-03): without this the engine will not
+                            // learned nothing (the EWMA remained in the value
+                            // and the settings were never triggered).
                             crate::delegate::registrar_intento(
                                 &p.id,
                                 &p.model,
@@ -4761,9 +4761,9 @@ fn execute_chat_core(
                                 tokens_out,
                                 total_tokens,
                             );
-                            // v16 (DEFECTO-18): la traza dice el TIER del
+                            // v16 (DEFAULT-18): the trace says the TIER of the
                             // proveedor => el reenvío a un proveedor de PAGO
-                            // es VISIBLE (tier "paid"/"free"), no silencioso.
+                            // It is VISIBLE ("paid"/"free" tier), not silent.
                             trace.push(format!("{} => OK (tier {})", p.id, p.tier));
                             return ChatResult {
                                 reply,
@@ -4773,11 +4773,11 @@ fn execute_chat_core(
                                 vendor: p.vendor.clone(),
                                 latency_ms: (t0.elapsed().as_secs_f64() * 1000.0).round(),
                                 tokens_used: parsed.tokens_used,
-                                // MEASURED (2026-11-27, CI 46073417966): faltan
-                                // los dos campos que el proveedor parsea
-                                // (E0063).  Aqui SÍ se sabe el
-                                // desglose: son los tokens que ya se usaron
-                                // para el gasto y la cuota.
+                                // MEASURED (2026-11-27, CI 46073417966): missing
+                                // the two fields that the provider parses
+                                // (E0063).  Here YES you know the
+                                // breakdown: these are the tokens that have already been used
+                                // for expense and fee.
                                 prompt_tokens: tokens_in,
                                 completion_tokens: tokens_out,
                                 tools_used,
@@ -4798,7 +4798,7 @@ fn execute_chat_core(
                     let e = e.redacted(&key);
                     if e.retryable() && attempt < deps.retries {
                         attempt += 1;
-                        // Patrón 5: el proveedor manda sobre el backoff.
+                        // Pattern 5: the supplier controls the backoff.
                         (deps.dormir)(provider_retry::espera_reintento(
                             deps.backoff_ms,
                             attempt,
@@ -4813,14 +4813,14 @@ fn execute_chat_core(
         }
 
         if let Some(e) = &err {
-            // Cuota/rate-limit: se REGISTRA (con el status REAL) para que
-            // el agente lo vea y para poder PAUSAR en vez de reintentar en
-            // bucle.  v16: antes el status se perdía y esto nunca pasaba.
+            // Quota/rate-limit: REGISTERED (with REAL status) so that
+            // the agent sees it and to be able to PAUSE instead of retrying
+            // loop.  v16: before the status was lost and this never happened.
             if let Some(st) = e.status() {
                 if st == 429 {
                     // Patrón 5: el `retry_after` ESTRUCTURADO (cabecera
                     // `Retry-After`) se pasa al quota_guard: antes se
-                    // perdía y la pausa se caía a un cooldown a ciegas.
+                    // I lost and the pause fell to a blind cooldown.
                     crate::quota_guard::registrar_error_cuota_con_retry_after(
                         &p.id,
                         st,
@@ -4836,17 +4836,17 @@ fn execute_chat_core(
                     );
                 }
             }
-            // v16 (DEFECTO-02): el error ya viene REDACTADO (la clave del
+            // v16 (DEFAULT-02): the error is already REDACTED (the key of the
             // proveedor no puede acabar en el `reply` que ve el cliente).
-            // El motor de delegacion tambien aprende de los FALLOS.
+            // The delegation engine also learns from FAILURES.
             crate::delegate::registrar_intento(&p.id, &p.model, 0, 0, false, Some(&e.to_string()));
             errors.push(format!(
                 "{}: {}",
                 p.id,
                 truncar(&e.to_string(), error_detalle_chars())
             ));
-            // Patrón 5: la traza dice **cuánto pidió esperar** el proveedor
-            // (para que el diagnóstico no parezca un 429 sin explicación).
+            // Pattern 5: Trace tells **how long the supplier asked to wait**
+            // (so the diagnosis doesn't seem like an unexplained 429).
             let espera = match e.retry_after() {
                 Some(s) => format!(" (retry_after {}s)", s),
                 None => String::new(),
@@ -4903,13 +4903,13 @@ fn execute_chat_core(
     }
 }
 
-/// Duerme la espera calculada entre reintentos (0 en tests ⇒ sin esperas).
+/// Sleeps the calculated wait between retries (0 in tests ⇒ no waits).
 ///
 /// Patrón 5: la espera la calcula [`provider_retry::espera_reintento`], que
 /// tiene en cuenta el `retry_after` que pidió el proveedor.
 ///
 /// Es el valor por defecto de [`ChatDeps::dormir`]: los tests lo sustituyen
-/// por una función que **apunta** la espera en vez de dormir.
+/// for a function that **points** waiting instead of sleeping.
 pub fn dormir_espera(espera: Duration) {
     if espera.is_zero() {
         return;
@@ -4962,7 +4962,7 @@ mod recorte_tools_tests {
 
     #[test]
     fn las_tools_que_no_caben_se_recortan() {
-        // MEASURED (2026-11-28): el LS de Antigravity manda 18
+        // MEASURED (2026-11-28): Antigravity's LS rules 18
         // `functionDeclarations` (decenas de KB) y el proveedor cuenta
         // "mensajes y tools" contra 16.000 => HTTP 413.
         let tools: Vec<Value> = (0..18).map(|i| tool(&format!("t{}", i), 2_000)).collect();
@@ -4978,8 +4978,8 @@ mod recorte_tools_tests {
             })
             .sum();
         assert!(chars <= 8_000, "las tools deben caber: {}", chars);
-        // Se sueltan de la última a la primera (las últimas son las menos
-        // usadas) ⇒ la primera sigue ahí.
+        // They are released from the last to the first (the last ones are the least
+        // used) ⇒ the first one is still there.
         assert_eq!(
             out[0].pointer("/function/name").and_then(|n| n.as_str()),
             Some("t0")
@@ -4996,8 +4996,8 @@ mod recorte_tools_tests {
 
     #[test]
     fn una_tool_enorme_se_deja_con_la_descripcion_corta() {
-        // Si ni la primera tool cabe, el modelo se queda sin capacidad de
-        // actuar ⇒ se deja una, recortada.
+        // If not even the first tool fits, the model is left without the ability to
+        // act ⇒ one is left, cut out.
         let tools = vec![tool("gigante", 50_000)];
         let (out, fuera) = recortar_tools(&tools, 1_000);
         assert_eq!(out.len(), 1, "siempre queda al menos una tool");
@@ -5071,7 +5071,7 @@ mod gemini_nativo_tests {
 
     #[test]
     fn el_endpoint_de_google_es_gemini_nativo() {
-        // MEASURED (2026-11-28): el endpoint OpenAI-compat daba HTTP 400
+        // MEASURED (2026-11-28): OpenAI-compat endpoint gave HTTP 400
         // ("function call turn comes immediately after a user turn").
         let compat = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
         assert!(es_gemini_nativo(compat));
@@ -5099,7 +5099,7 @@ mod gemini_nativo_tests {
         let (contents, notas) = openai_a_gemini_contents(&msgs);
         assert_valido(&contents);
         assert_eq!(contents.len(), 5, "no se pierde ningún turno: {:?}", notas);
-        // La llamada viaja al turno del modelo y su respuesta al de usuario.
+        // The call travels to the model's turn and its response to the user's turn.
         let turnos_modelo: Vec<&Value> = contents
             .iter()
             .filter(|c| c.get("role").and_then(|r| r.as_str()) == Some("model"))
@@ -5110,8 +5110,8 @@ mod gemini_nativo_tests {
 
     #[test]
     fn las_llamadas_paralelas_van_en_un_solo_turno() {
-        // MEASURED (2026-11-28): Gemini NO admite dos turnos de usuario
-        // seguidos ⇒ las respuestas paralelas se funden en un turno.
+        // MEASURED (2026-11-28): Gemini does NOT support two user shifts
+        // followed ⇒ parallel responses merge in one turn.
         let msgs = vec![
             json!({"role": "user", "content": "lee dos archivos"}),
             json!({
@@ -5142,9 +5142,9 @@ mod gemini_nativo_tests {
 
     #[test]
     fn el_contexto_recortado_no_deja_turnos_invalidos() {
-        // El caso real del móvil: el LS manda 750 KB y el daemon recorta
-        // por la frente ⇒ el primer turno es del modelo y su respuesta
-        // se queda sin llamada (las dos cosas dan 400 en Gemini).
+        // The real case of the mobile: the LS sends 750 KB and the daemon cuts
+        // by the forehead ⇒ the first turn is the model's and his response
+        // is left without a call (both things give 400 in Gemini).
         let msgs = vec![
             json!({"role": "assistant", "tool_calls": [llamada("call_1", "leer")]}),
             json!({"role": "tool", "tool_call_id": "call_1", "content": "\"a\""}),
@@ -5239,7 +5239,7 @@ mod gemini_nativo_tests {
     }
 }
 
-/// La cascada ESTRICTA (lo que el jefe elige se respeta).
+/// The STRICT cascade (what the boss chooses is respected).
 #[cfg(test)]
 mod cascada_estricta_tests {
     use super::*;
@@ -5305,10 +5305,10 @@ mod presupuesto_tests {
     use super::*;
 
     // MEASURED 2026-11-27 (captura del movil): el proveedor `pollinations-free`
-    // acepta 16.000 caracteres y a partir de ahi responde HTTP 413 "Prompt too
-    // long for the free Classic API".  El prompt que sale hacia el proveedor
-    // es la conversacion de Antigravity APLANADA, asi que una sesion larga lo
-    // reventaba siempre.
+    // accepts 16,000 characters and from there responds HTTP 413 "Prompt too
+    // long for the free Classic API". The prompt that goes to the provider
+    // is the FLATTENED Antigravity conversation, so a long session will
+    // It always burst.
 
     #[test]
     fn un_prompt_corto_no_se_toca() {
@@ -5340,8 +5340,8 @@ mod presupuesto_tests {
 
     #[test]
     fn el_presupuesto_cabe_en_el_limite_del_proveedor() {
-        // Si el presupuesto fuera mayor que el límite del proveedor, el 413
-        // volvería.  El gate lo impide.
+        // If the budget is greater than the supplier's limit, the 413
+        // I would go back.  The gate prevents it.
         assert!(
             PROMPT_MAX_CHARS <= PROMPT_LIMITE_ESTRICTO,
             "presupuesto {} > limite {}",
@@ -5353,7 +5353,7 @@ mod presupuesto_tests {
 
     #[test]
     fn el_presupuesto_se_puede_ajustar_por_entorno() {
-        // 0 = sin recorte (depuracion).  El presupuesto sale del entorno o
+        // 0 = no clipping (debugging).  The budget comes from the environment or
         // del knob `proveedores.prompt_max_chars`.
         let p = prompt_max_chars();
         let cfg = crate::effective_config::u64_de(
