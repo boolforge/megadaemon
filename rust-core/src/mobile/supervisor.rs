@@ -1982,6 +1982,186 @@ pub struct Estado {
     pub proximo_reinicio: Option<std::time::Instant>,
 }
 
+// ---------------------------------------------------------------------------
+// THE JOBS THAT ONLY THE SHELL DID
+//
+// MEASURED (2026-12-07, lane N3): the shell supervisor (`99-megadaemon.sh`,
+// 1,927 lines) did four things that the Rust supervisor did NOT do.  The
+// launcher (`99-megadaemon.rust.sh`) is only SUFFICIENT when these jobs are
+// here: without them the phone would boot with a daemon but without the
+// persistent root shell, without the auto-update and with the obsolete
+// scripts of Magisk still in `service.d`.
+// ---------------------------------------------------------------------------
+
+/// The auto-update (the `try_update` of the shell).
+///
+/// MEASURED (2026-12-04): the shell ran `"$BIN" movil auto-update` every
+/// `MEGADAEMON_UPDATE_EVERY` seconds (6 h by default).  The cadence was
+/// ALREADY declared in the state (`update_every`) and the field
+/// (`ultimo_update`) existed, but NOTHING read them ⇒ the job was declared
+/// and never wired.
+///
+/// The updater runs in a CHILD PROCESS (it may replace the binary and restart
+/// the daemon: doing it in this process would take the supervisor down with
+/// it).  And it only runs when the daemon is NOT alive: the daemon has its
+/// own updater (every 30 min) and two updaters would install the same
+/// release twice.
+pub fn auto_update_if_due(cfg: &Config, estado: &mut Estado, daemon_alive: bool) {
+    if cfg.update_every == 0 {
+        // 0 = never (the knob says so).
+        return;
+    }
+    if daemon_alive {
+        // The daemon updates itself.
+        return;
+    }
+    let ahora = super::ahora();
+    if estado.ultimo_update != 0 && (ahora - estado.ultimo_update) < cfg.update_every as i64 {
+        return;
+    }
+    estado.ultimo_update = ahora;
+    let Ok(ejecutable) = std::env::current_exe() else {
+        return;
+    };
+    let mut cmd = std::process::Command::new(ejecutable);
+    cmd.args(["movil", "auto-update"]);
+    cmd.env_clear();
+    for (k, v) in cfg.entorno_del_hijo(false) {
+        cmd.env(k, v);
+    }
+    cmd.stdin(std::process::Stdio::null());
+    cmd.stdout(std::process::Stdio::null());
+    cmd.stderr(std::process::Stdio::null());
+    match cmd.spawn() {
+        Ok(mut hijo) => {
+            super::log_linea(
+                cfg,
+                &format!("auto-update: el actualizador nativo arranco (PID {})", hijo.id()),
+            );
+            std::thread::spawn(move || {
+                let _ = hijo.wait();
+            });
+        }
+        Err(e) => super::log_linea(cfg, &format!("auto-update: no se pudo arrancar: {e}")),
+    }
+}
+
+/// The persistent ROOT shell (the `ensure_shell_service` of the shell).
+///
+/// MEASURED (2026-11-21): the agentic loop cannot open a `su` per call: on
+/// this phone each call creates 2+ processes and the machine goes to the
+/// limit (load 17.65, 876 processes) ⇒ a closed loop takes the phone down.
+/// With ONE live shell per unix socket the calls cost 0 processes.
+///
+/// The binary (`md-shell-serve`) is a separate one that lives in the prefix.
+/// If it is not there, nothing is done (it is optional).
+pub fn ensure_persistent_shell(cfg: &Config) {
+    let bin = cfg.prefix.join("md-shell-serve");
+    if !bin.exists() {
+        return;
+    }
+    if !procs::escanear("md-shell-serve").is_empty() {
+        // It is alive: nothing is done.
+        return;
+    }
+    let socket = cfg.state_dir().join("shell.sock");
+    let _ = std::fs::create_dir_all(cfg.state_dir());
+    let mut cmd = std::process::Command::new("su");
+    cmd.arg("-mm")
+        .arg("-c")
+        .arg(format!("{} {}", bin.display(), socket.display()));
+    cmd.stdin(std::process::Stdio::null());
+    match cmd.spawn() {
+        Ok(mut hijo) => {
+            super::log_linea(
+                cfg,
+                &format!("shell root persistente arrancado (PID {})", hijo.id()),
+            );
+            std::thread::spawn(move || {
+                let _ = hijo.wait();
+            });
+        }
+        Err(e) => super::log_linea(
+            cfg,
+            &format!("shell root persistente: no se pudo arrancar: {e}"),
+        ),
+    }
+}
+
+/// The OBSOLETE MCP legacy tunnel (port 8765) is stopped.
+///
+/// MEASURED (2025-11-23, S21): MCP is served by the daemon on the SAME port
+/// as the cockpit (`$PORT`).  Nobody listens on 8765 ⇒ that tunnel could
+/// never work, and yet the supervisor relaunched it every ~30 s: the log was
+/// full of "the new URL does NOT respond" and the phone sat in the "thermal"
+/// class (53-62 C) because of that loop.
+///
+/// It is off by default and it can be turned on with
+/// `MD_MCP_LEGACY_TUNNEL=1` (for an old client that still points to 8765).
+pub fn stop_obsolete_mcp_tunnel(cfg: &Config) {
+    if std::env::var("MD_MCP_LEGACY_TUNNEL").ok().as_deref() == Some("1") {
+        return;
+    }
+    // The instances of the tunnel of 8765 (the argv is verified: never a
+    // `pkill -f`).
+    let (candidatos, _) = roles::barrido(roles::RolMovil::Cloudflared);
+    let mut muertos: Vec<i32> = Vec::new();
+    for p in candidatos {
+        if p.argv.iter().any(|a| a.contains("127.0.0.1:8765")) {
+            if procs::senal(p.pid, procs::SIGTERM) {
+                muertos.push(p.pid);
+            }
+        }
+    }
+    if !muertos.is_empty() {
+        super::log_linea(
+            cfg,
+            &format!("tunel: instancias obsoletas del mcp-legacy paradas ({muertos:?})"),
+        );
+    }
+}
+
+/// The OBSOLETE supervisors (`.bak`) are removed at boot.
+///
+/// MEASURED (2026-11-28, mobile): Magisk runs EVERY executable in
+/// `/data/adb/service.d/`, so the backup of the supervisor
+/// (`99-megadaemon.sh.bak-50k`) was a SECOND supervisor: the two fought over
+/// the daemon ("daemon not responding /health (failure 3/3)" every ~5 min)
+/// and the old one relaunched the `mcp-legacy` tunnel in a loop (measured:
+/// 12 reboots / 15 min).
+///
+/// The processes are stopped BY PID (the argv is verified) and the files are
+/// deleted: Magisk would run them at the next boot.
+pub fn remove_obsolete_supervisors(cfg: &Config) {
+    for p in procs::escanear("99-megadaemon.sh.bak") {
+        if procs::senal(p.pid, procs::SIGKILL) {
+            super::log_linea(
+                cfg,
+                &format!("supervisor obsoleto parado (PID {})", p.pid),
+            );
+        }
+    }
+    let Some(service_d) = cfg.prefix.parent().map(|p| p.join("service.d")) else {
+        return;
+    };
+    let Ok(entradas) = std::fs::read_dir(&service_d) else {
+        return;
+    };
+    for e in entradas.flatten() {
+        let nombre = e.file_name().to_string_lossy().to_string();
+        if !nombre.starts_with("99-megadaemon.sh.bak") {
+            continue;
+        }
+        let ruta = e.path();
+        if std::fs::remove_file(&ruta).is_ok() {
+            super::log_linea(
+                cfg,
+                &format!("copia obsoleta borrada ({})", ruta.display()),
+            );
+        }
+    }
+}
+
 /// Take the **position** of the supervisor (single supervisor on mobile).
 ///
 /// MEASURED (2026-11-28): 4 supervisores vivos ⇒ 4 daemons + 4 `cloudflared`
@@ -2229,9 +2409,13 @@ pub fn correr(cfg: &Config) -> ! {
     // shell lo hacía en `ensure_web_template` y `sync_antigravity_bridge`).
     asegurar_plantilla_web(&cfg);
     sincronizar_puente_antigravity(&cfg);
+    // The obsolete supervisors (`.bak`) of `service.d`: Magisk would run
+    // them at the next boot and there would be TWO supervisors fighting.
+    remove_obsolete_supervisors(&cfg);
 
     let sonda = SondaReal;
     let mut estado = Estado::default();
+    let mut turno_shell_jobs: u64 = 0;
     // Tunnels are raised BEFORE starting the daemon: the public URL
     // It does not depend on the cockpit being ready.
     let _ = asegurar_tunel(&cfg, &mut estado.tunel, &sonda);
@@ -2243,6 +2427,13 @@ pub fn correr(cfg: &Config) -> ! {
         let _ = reejecutar_si_el_binario_cambio(&cfg, firma_binario);
         rotar_log(&cfg);
         podar_caches(&cfg, super::ahora());
+        // The jobs that only the shell did (once a minute: they are cheap
+        // and they must NOT be done on every turn of the loop).
+        turno_shell_jobs = turno_shell_jobs.wrapping_add(1);
+        if turno_shell_jobs % 12 == 0 {
+            ensure_persistent_shell(&cfg);
+            stop_obsolete_mcp_tunnel(&cfg);
+        }
         // The Antigravity bridge resyncs when the token changes or
         // the file (the fingerprint avoids touching anything if it has not changed).
         sincronizar_puente_antigravity(&cfg);
@@ -2264,6 +2455,12 @@ pub fn correr(cfg: &Config) -> ! {
                 );
             }
             procs::EstadoPid::Muerto => {
+                // MEASURED (2026-12-07): the auto-update of the shell
+                // (`try_update`) had no native counterpart: the cadence was
+                // declared and never read.  It only runs when the daemon is
+                // NOT alive (the daemon updates itself: two updaters would
+                // install the same release twice).
+                auto_update_if_due(&cfg, &mut estado, false);
                 super::log_linea(&cfg, "megadaemon no esta corriendo: relanzando");
                 match arrancar_daemon(&cfg) {
                     Arranque::Vivo(_) => {
@@ -2906,8 +3103,78 @@ mod tests {
         assert!(src.contains("veredicto_tunel(codigo, origen, conexiones)"));
     }
 
+    #[test]
+    fn las_copias_obsoletas_del_supervisor_se_borran() {
+        // MEASURED (2026-11-28): Magisk runs EVERY executable of service.d:
+        // a `.bak` of the supervisor was a SECOND supervisor and the two
+        // fought over the daemon every ~5 min.
+        let raiz = temporal("bak");
+        let dir = raiz.join("megadaemon");
+        let service_d = raiz.join("service.d");
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::create_dir_all(&service_d);
+        let obsoleto = service_d.join("99-megadaemon.sh.bak-50k");
+        let canonico = service_d.join("99-megadaemon.sh");
+        std::fs::write(&obsoleto, b"#!/system/bin/sh\n").unwrap();
+        std::fs::write(&canonico, b"#!/system/bin/sh\n").unwrap();
+        let cfg = Config::en_prefijo(&dir);
+        remove_obsolete_supervisors(&cfg);
+        assert!(
+            !obsoleto.exists(),
+            "the obsolete copy must be deleted: Magisk would run it at the next boot"
+        );
+        assert!(
+            canonico.exists(),
+            "the canonical supervisor must NOT be touched"
+        );
+        let _ = std::fs::remove_dir_all(&raiz);
+    }
 
+    #[test]
+    fn el_auto_update_solo_corre_cuando_el_daemon_no_vive() {
+        // The cadence (`update_every`) and the field (`ultimo_update`) were
+        // declared and NEVER read: the job of the shell (`try_update`) was
+        // missing in the native supervisor.
+        let mut estado = Estado::default();
+        let mut cfg = Config::en_prefijo(Path::new("/tmp/md-n3-auto-update"));
+        cfg.update_every = 21_600;
+        // The daemon alive => IT updates itself (two updaters would install
+        // the same release twice).
+        auto_update_if_due(&cfg, &mut estado, true);
+        assert_eq!(
+            estado.ultimo_update, 0,
+            "with the daemon alive the supervisor does not update"
+        );
+        // 0 = never: the spawn is never reached.
+        cfg.update_every = 0;
+        auto_update_if_due(&cfg, &mut estado, false);
+        assert_eq!(estado.ultimo_update, 0, "the knob 0 means NEVER");
+    }
 
+    #[test]
+    fn los_trabajos_del_shell_estan_cableados() {
+        let src = include_str!("supervisor.rs");
+        assert!(
+            src.contains("auto_update_if_due(&cfg, &mut estado, false)"),
+            "the auto-update must be wired in the loop of the supervisor"
+        );
+        assert!(
+            src.contains("ensure_persistent_shell(&cfg)"),
+            "the persistent root shell must be wired in the loop of the supervisor"
+        );
+        assert!(
+            src.contains("stop_obsolete_mcp_tunnel(&cfg)"),
+            "the obsolete mcp-legacy tunnel must be stopped"
+        );
+        assert!(
+            src.contains("remove_obsolete_supervisors(&cfg)"),
+            "the obsolete supervisors must be removed at boot"
+        );
+        // And never a pattern kill.
+        let bloque = src.split("pub fn stop_obsolete_mcp_tunnel").nth(1).unwrap_or("");
+        let bloque = bloque.split("pub fn ").next().unwrap_or("");
+        assert!(!bloque.contains("pkill"));
+    }
 
     #[test]
     fn el_cloudflared_registrado_se_mata_por_pid_con_la_identidad_verificada() {
