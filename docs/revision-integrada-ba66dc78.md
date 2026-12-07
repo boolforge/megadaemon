@@ -238,3 +238,73 @@ para el root: (1) decidir quién arregla el E0428 (5 líneas) y si entra antes d
 lote 1; (2) si el gate `lang` se conecta, mi lote 1 tiene que entrar **con los
 comentarios ya traducidos** (73 módulos nuevos en español empeorarían el número);
 (3) el orden 3a→3b→3c del lote 3.
+
+---
+
+## 5. EL BASELINE DEL LOTE 3c: type-check contra `152a1b00` (ANTES del parche de OAuth)
+
+**MEDIDO** (el mismo comando y los mismos flags que en §2, con el target dir
+propio y `nice -n 19`): `cargo check --lib -j 2 --offline` sobre `152a1b00`
+(log: `check_152a1b00.log`).
+
+### 5.1 Los tres fixes del root: CONFIRMADOS dentro
+
+| Fix | Verificación | Resultado |
+|---|---|---|
+| E0428 de los `mod tests` | `python3 tools/auditar-mod-duplicados.py` sobre los **725** `.rs` de `152a1b00` | **0 duplicados** en todo el árbol ✅ |
+| E0425 de la bóveda | `grep -n "fn hay_hueco\|fn motivo_sin_hueco" rust-core/src/attachments_vault.rs` | `hay_hueco` en `:147`, `motivo_sin_hueco` en `:157` ✅ |
+| E0428 de los knobs | `grep -c supervisor_fallos_sin_respuesta rust-core/src/effective_config.rs` | **1** (era 2) ✅ |
+
+### 5.2 Queda UN error, y es de UNA línea
+
+```
+error: no rules expected `,`
+   --> src/android.rs:502:65
+    |
+502 |                     out.insert(k.clone(), json!("[redactado:{}]", huella));
+    |                                                                 ^ no rules expected this token in macro call
+    |
+note: while trying to match meta-variable `$other:expr`
+```
+
+* **Fichero:línea**: `rust-core/src/android.rs:502`
+* **Causa**: `serde_json::json!` acepta **una** expresión; la llamada lleva dos
+  (la plantilla y el valor). Es la **forma de `printf`, no la de `json!`**.
+* **Quién lo metió**: `git log -S "redactado:{}" -- rust-core/src/android.rs` →
+  **`05efc240`**, o sea **el propio fix del root** para el E0425 (que resucitó
+  `1ba9351f`, y de ahí viene la línea).
+* **El arreglo mínimo** (una línea, y **NO lo aplico**: `android.rs` está
+  reservado por el root):
+
+  ```rust
+  out.insert(k.clone(), json!(format!("[redactado:{}]", huella)));
+  ```
+
+  (o, si la forma lo permite, `json!({ "[redactado]": huella })`).
+
+### 5.3 POR QUÉ EL GATE DE SINTAXIS NO LO VIO (y por qué el CI lo verá)
+
+```
+$ md-gates sintaxis
+::notice::ficheros rust analizados: 724 · con error de sintaxis: 0
+sintaxis OK en los 724 ficheros
+```
+
+El gate **parsea con rustfmt**, y **rustfmt no valida el contenido de una
+invocación de macro**: `json!("...:{}", x)` es sintácticamente válido para
+rustfmt (lo deja como está) ⇒ **el error sólo lo ve `cargo check`**.
+
+⇒ **Regla que sale de aquí**: *un error de tipos o de sintaxis DENTRO de una
+macro no lo ve ningún gate del repo* ⇒ el type-check es la puerta real (y por
+eso el plan lo exige en cada lote), y el gate de sintaxis no sustituye al
+type-check.
+
+### 5.4 El baseline, en una línea
+
+**`152a1b00` no compila por UN error, en UN fichero, en UNA línea** (`android.rs:502`,
+reservado por el root). **Arreglando esa línea, `152a1b00` compila.**
+
+Y como esta medida se ha tomado **antes** del parche de OAuth (que es lo que
+pidió el root), el diagnóstico del Lote 3c queda limpio: si el type-check cambia
+después de aplicar el OAuth, el cambio es **del OAuth**, y su diff será la lista
+exacta de lo que hay que re-adaptar.
