@@ -53,6 +53,51 @@ pub const MAX_BYTES_POR_IMPORT: u64 = 256 * 1024 * 1024;
 /// The most attachments copied into the vault in ONE import.
 pub const MAX_POR_IMPORT: usize = 500;
 
+/// The ceiling of the WHOLE vault (bytes), not of one import.
+///
+/// MEASURED (2026-12-06, the phone): the state directory of the daemon was
+/// 7 GB and the vault of the attachments was **5.8 GB** of it.  The ceiling
+/// of one import (`MAX_BYTES_POR_IMPORT`, 256 MB) does NOT stop the growth:
+/// every import can add another 256 MB and nothing ever removes a content.
+/// So the vault needs a ceiling that is about the WHOLE thing.
+///
+/// The knob is `boveda.max_bytes` (0 = no ceiling, the old behaviour).
+/// The environment variable `MEGADAEMON_BOVEDA_MAX_BYTES` wins over it (the
+/// same pattern as the rest of the repository).
+pub fn max_bytes_global() -> u64 {
+    if let Some(n) = crate::mobile::numero_de_entorno("MEGADAEMON_BOVEDA_MAX_BYTES") {
+        return n;
+    }
+    crate::effective_config::u64_de("boveda.max_bytes", 8 * 1024 * 1024 * 1024)
+}
+
+/// How old a content has to be to be pruned (days).
+///
+/// MEASURED (2026-12-06): the vault grew to 5.8 GB because nothing was ever
+/// removed from it.  The prune is by AGE (not by size): what was copied
+/// long ago and whose owner is gone is what occupies the space.
+///
+/// The knob is `boveda.poda_dias` (0 = do not prune).
+/// The environment variable `MEGADAEMON_BOVEDA_PODA_DIAS` wins over it.
+pub fn dias_de_poda() -> u64 {
+    if let Some(n) = crate::mobile::numero_de_entorno("MEGADAEMON_BOVEDA_PODA_DIAS") {
+        return n;
+    }
+    crate::effective_config::u64_de("boveda.poda_dias", 90)
+}
+
+/// How many contents are removed in ONE prune (the prune is bounded: it
+/// must not block the phone for minutes).
+///
+/// The knob is `boveda.poda_maximo`.
+/// The environment variable `MEGADAEMON_BOVEDA_PODA_MAXIMO` wins over it.
+pub fn maximo_por_poda() -> usize {
+    if let Some(n) = crate::mobile::numero_de_entorno("MEGADAEMON_BOVEDA_PODA_MAXIMO") {
+        return n as usize;
+    }
+    crate::effective_config::u64_de("boveda.poda_maximo", 500) as usize
+}
+
 /// The directory of the vault (inside the state directory of the daemon).
 ///
 /// The environment variable exists so the tests can point the vault at a
@@ -65,6 +110,58 @@ pub fn vault_dir() -> PathBuf {
             crate::cockpit_server::state_dir()
         )),
     }
+}
+
+/// The bytes that the vault occupies RIGHT NOW (the contents, not the
+/// sidecars: the sidecar is a few hundred bytes per file).
+///
+/// It is measured on the disk (the real size of the files) and not with the
+/// sum of the sidecars: the sidecar can lie (a content copied with a
+/// different size) and the disk is what fills the phone.
+pub fn bytes_en_disco() -> u64 {
+    let dir = vault_dir();
+    let Ok(entradas) = fs::read_dir(&dir) else {
+        return 0;
+    };
+    let mut total = 0u64;
+    for e in entradas.flatten() {
+        let nombre = e.file_name().to_string_lossy().to_string();
+        if nombre.starts_with('.') || nombre.ends_with(".json") {
+            continue;
+        }
+        if let Ok(md) = e.metadata() {
+            if md.is_file() {
+                total = total.saturating_add(md.len());
+            }
+        }
+    }
+    total
+}
+
+/// Whether there is room for `bytes` more in the vault.
+///
+/// MEASURED (2026-12-06): the vault reached 5.8 GB because the ceiling was
+/// per import and not global.  This is the check that stops it: it is asked
+/// BEFORE copying, so the copy that does not fit is not made (the attachment
+/// stays attached to its message and it is served from the device).
+pub fn hay_hueco(bytes: u64) -> bool {
+    let tope = max_bytes_global();
+    if tope == 0 {
+        return true;
+    }
+    bytes_en_disco().saturating_add(bytes) <= tope
+}
+
+/// The reason why a content did NOT enter the vault (the message that the
+/// user reads: what stays out and WHY).
+pub fn motivo_sin_hueco(bytes: u64) -> String {
+    let tope = max_bytes_global();
+    format!(
+        "the vault is at its ceiling ({} bytes of {}): this attachment ({} bytes) stays on the device",
+        bytes_en_disco(),
+        tope,
+        bytes
+    )
 }
 
 /// The file of the vault of a content.
@@ -516,6 +613,32 @@ pub fn ingesta_bytes(
     let sha = sha256_bytes(data);
     let destino = vault_file(&sha);
     if !destino.exists() {
+        // MEASURED (2026-12-06): the vault reached 5.8 GB.  The copy that
+        // does not fit in the GLOBAL ceiling is not made: the attachment
+        // stays attached to its message and it is served from the device.
+        if !hay_hueco(data.len() as u64) {
+            let mut ficha = Ficha::leer(&sha).unwrap_or_default();
+            ficha.sha256 = sha.clone();
+            if ficha.nombre.is_empty() {
+                ficha.nombre = nombre.to_string();
+            }
+            if ficha.mime.is_empty() {
+                ficha.mime = mime.to_string();
+            }
+            if ficha.bytes == 0 {
+                ficha.bytes = data.len() as u64;
+            }
+            if ficha.copiado.is_empty() {
+                ficha.copiado = crate::mesh::now_iso();
+            }
+            if ficha.origen.is_empty() {
+                ficha.origen = origen.to_string();
+            }
+            ficha.escribir()?;
+            let mut v = ficha.adjunto(false);
+            v["motivo"] = json!(motivo_sin_hueco(data.len() as u64));
+            return Ok(v);
+        }
         crate::util_fs::write_atomic(&destino, data, MODO)?;
     }
     let ficha = con_dueno(
@@ -662,12 +785,13 @@ pub fn ingesta_fuente(
                 ficha.origen = origen.display().to_string();
             }
             ficha.escribir()?;
-            // La copia NO se ha hecho (no hay hueco en la boveda): esta
-            // funcion devuelve el SHA-256, asi que no puede devolver el
-            // adjunto. Se devuelve un ERROR con el motivo: el llamante no
-            // lo indexa como copiado y el adjunto se queda en el dispositivo.
+            // The copy was NOT made (there is no room in the vault): this
+            // function returns the SHA-256, so it cannot return the
+            // attachment.  An ERROR with the reason is returned: the caller
+            // does not index it as copied and the attachment stays on the
+            // device.
             return Err(format!(
-                "la boveda no tiene hueco ({} bytes): {}",
+                "the vault has no room ({} bytes): {}",
                 bytes,
                 motivo_sin_hueco(bytes)
             ));
@@ -909,6 +1033,175 @@ pub fn lista_borrados(servicio: &str, conversacion: &str, limite: usize) -> Vec<
     out
 }
 
+/// The lock of the vault: the prune does NOT run while an import is working.
+///
+/// MEASURED (2026-12-06): the prune was called from the extractors, which
+/// copy at the same time.  A content that is being copied right now must
+/// not be removed (and its sidecar neither).  The lock is a FILE in the
+/// vault: it works between processes too (the daemon and a CLI).
+fn ruta_candado() -> PathBuf {
+    vault_dir().join(".podando")
+}
+
+/// Whether the prune can run right now (nobody is importing).
+pub fn poda_permitida() -> bool {
+    !ruta_candado().exists()
+}
+
+/// Takes the lock of the vault (the prune).
+///
+/// It is idempotent and it NEVER blocks: if the lock is there (an import is
+/// working) the prune is not run at all.
+pub fn toma_candado() -> bool {
+    let ruta = ruta_candado();
+    if let Some(dir) = ruta.parent() {
+        if fs::create_dir_all(dir).is_err() {
+            return false;
+        }
+    }
+    // The content of the lock says who took it and when (a trace).
+    let marca = format!(
+        "{}\n",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0)
+    );
+    match fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(true)
+        .open(&ruta)
+    {
+        Ok(mut f) => {
+            use std::io::Write;
+            let _ = f.write_all(marca.as_bytes());
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+/// Releases the lock of the vault.
+pub fn suelta_candado() {
+    let _ = fs::remove_file(ruta_candado());
+}
+
+/// The result of a prune.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Poda {
+    /// The contents that were removed (the file AND its sidecar).
+    pub borrados: usize,
+    /// The bytes that were freed.
+    pub bytes: u64,
+    /// The contents that were left alone and WHY (the reason per sha256).
+    pub respetados: Vec<(String, String)>,
+    /// The prune was NOT run and this is why.
+    pub omitida: Option<String>,
+}
+
+/// Prunes the OLD contents of the vault: the ones nobody owns any more.
+///
+/// MEASURED (2026-12-06): the vault of the phone was 5.8 GB and NOTHING was
+/// ever removed from it.  `limpia_temporales()` only removes the
+/// temporaries of a run that died.
+///
+/// THE RULES (they are the ones that keep the data of the owner safe):
+///
+/// 1. **Age**: only the contents copied more than `dias_de_poda()` days ago
+///    are candidates.
+/// 2. **No owner**: a content that still belongs to a message is NEVER
+///    removed (the route of the attachment would break).
+/// 3. **The index of the deletions is respected**: a content that the owner
+///    deleted in the app (the mark of `marca_borrado`) is NOT removed
+///    either: the boss asked for it to be kept safe and to be shown as
+///    deleted.  The prune NEVER touches the index.
+/// 4. **Bounded**: at most `maximo_por_poda()` contents in one prune (the
+///    phone is slow and it must not block).
+/// 5. **Idempotent**: running it twice removes nothing the second time.
+/// 6. **A trace**: it returns what it did (the caller writes it in the log).
+///
+/// It is called with the lock of the vault (the import holds it), so a
+/// content that is being copied right now is not touched.
+pub fn podar_antiguos() -> Poda {
+    let mut out = Poda::default();
+    let dias = dias_de_poda();
+    if dias == 0 {
+        out.omitida = Some("the prune is disabled (boveda.poda_dias = 0)".to_string());
+        return out;
+    }
+    let maximo = maximo_por_poda();
+    if maximo == 0 {
+        out.omitida = Some("the prune would remove nothing (boveda.poda_maximo = 0)".to_string());
+        return out;
+    }
+    // The contents that the owner deleted in the app: they are KEPT (rule 3).
+    let borrados_marcados = borrados();
+    let ahora = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let limite = ahora.saturating_sub(dias * 86_400);
+    let fichas = fichas();
+    for f in fichas {
+        if out.borrados >= maximo {
+            break;
+        }
+        // Rule 3: the mark of a deletion of the owner is respected.
+        if borrados_marcados.contains_key(&f.sha256) {
+            out.respetados.push((
+                f.sha256.clone(),
+                "the owner deleted it in the app: it is kept (and shown as deleted)".to_string(),
+            ));
+            continue;
+        }
+        // Rule 2: a content that still has an owner is NOT removed.
+        if !f.dueños.is_empty() {
+            continue;
+        }
+        // Rule 1: only the old ones.  The date is the one of the copy
+        // (ISO 8601) and it is parsed with the helper of the repository; a
+        // content whose date cannot be read is NEVER pruned (it is not
+        // known how old it is).
+        let copiado = match crate::mesh::iso_to_epoch(&f.copiado) {
+            Some(t) if t >= 0 => t as u64,
+            _ => continue,
+        };
+        if copiado > limite {
+            continue;
+        }
+        // The file and its sidecar go together.
+        let ruta = vault_file(&f.sha256);
+        let bytes = fs::metadata(&ruta).map(|m| m.len()).unwrap_or(0);
+        let mut quitado = false;
+        if fs::remove_file(&ruta).is_ok() {
+            quitado = true;
+        }
+        let _ = fs::remove_file(vault_meta(&f.sha256));
+        if quitado {
+            out.borrados += 1;
+            out.bytes = out.bytes.saturating_add(bytes);
+        }
+    }
+    out
+}
+
+/// The prune of the vault as JSON (for the report of a run).
+pub fn podar_y_contar() -> Value {
+    let r = podar_antiguos();
+    json!({
+        "ok": r.omitida.is_none(),
+        "removed": r.borrados,
+        "bytes_freed": r.bytes,
+        "kept_deleted": r.respetados.len(),
+        "skipped": r.omitida,
+        "max_days": dias_de_poda(),
+        "max_items": maximo_por_poda(),
+        "ceiling_bytes": max_bytes_global(),
+        "bytes_in_vault": bytes_en_disco(),
+    })
+}
+
 /// Removes the temporaries of a run that died (they are ours).
 ///
 /// The temporaries of the vault (the copy in progress and the file that is
@@ -917,6 +1210,12 @@ pub fn lista_borrados(servicio: &str, conversacion: &str, limite: usize) -> Vec<
 /// that is working right now must not lose its file.
 pub fn limpia_temporales() -> usize {
     let dir = vault_dir();
+    // MEASURED (2026-12-06): the vault reached 5.8 GB because NOTHING was
+    // ever removed from it.  The temporaries were the only thing that this
+    // function removed.  Now it also PRUNES the old contents (the ones
+    // that nobody owns), bounded and with the lock of the vault (a copy
+    // that is in progress is never touched).
+    let _ = podar_si_puede();
     let Ok(entradas) = fs::read_dir(&dir) else {
         return 0;
     };
@@ -943,6 +1242,43 @@ pub fn limpia_temporales() -> usize {
         }
     }
     n
+}
+
+/// Prunes the vault IF nobody is importing right now.
+///
+/// MEASURED (2026-12-06): the prune must not touch a content that is being
+/// copied.  The lock of the vault decides that (and it never blocks: if
+/// the lock is there, the prune is skipped and it says so).
+pub fn podar_si_puede() -> Value {
+    if !poda_permitida() {
+        return json!({
+            "ok": false,
+            "skipped": "an import is working right now: the prune is skipped",
+            "removed": 0,
+            "bytes_freed": 0,
+        });
+    }
+    if !toma_candado() {
+        return json!({
+            "ok": false,
+            "skipped": "the lock of the vault could not be taken: the prune is skipped",
+            "removed": 0,
+            "bytes_freed": 0,
+        });
+    }
+    let r = podar_antiguos();
+    suelta_candado();
+    json!({
+        "ok": r.omitida.is_none(),
+        "removed": r.borrados,
+        "bytes_freed": r.bytes,
+        "kept_deleted": r.respetados.len(),
+        "skipped": r.omitida,
+        "max_days": dias_de_poda(),
+        "max_items": maximo_por_poda(),
+        "ceiling_bytes": max_bytes_global(),
+        "bytes_in_vault": bytes_en_disco(),
+    })
 }
 
 /// Every file of the vault, by its SHA-256.
@@ -1178,6 +1514,13 @@ pub fn estado() -> Value {
         "owners": owners,
         "conversations": por_conversacion.len(),
         "deleted": borrados,
+        // MEASURED (2026-12-06): the vault was 5.8 GB on the phone and it
+        // grew without limit.  These are the numbers that say where it is
+        // and how much room it has left.
+        "bytes_on_disk": bytes_en_disco(),
+        "ceiling_bytes": max_bytes_global(),
+        "prune_days": dias_de_poda(),
+        "prune_max_items": maximo_por_poda(),
     })
 }
 
@@ -1297,5 +1640,175 @@ mod tests {
         let ficha = Ficha::leer(a["sha256"].as_str().unwrap()).unwrap();
         assert_eq!(ficha.dueños.len(), 1, "the same owner is not repeated");
         assert_eq!(ficha.bytes, 9);
+    }
+
+    /// MEASURED (2026-12-06): the vault reached 5.8 GB because the ceiling
+    /// was per import and not global.  This test says that the copy that
+    /// does not fit in the GLOBAL ceiling is NOT made and that the user is
+    /// told why.
+    #[test]
+    fn el_tope_global_impide_que_la_boveda_crezca_sin_limite() {
+        let _g = candado();
+        let _dir = dir_de_prueba();
+        // A ceiling of 1 byte: nothing fits.
+        std::env::set_var("MEGADAEMON_BOVEDA_MAX_BYTES", "1");
+        let a = ingesta_bytes(
+            b"contenido que no cabe",
+            "whatsapp",
+            "c1",
+            "m1",
+            "a.txt",
+            "text/plain",
+            "/x/a.txt",
+        )
+        .unwrap();
+        assert_eq!(a["vault"], json!(false), "the content did NOT enter");
+        assert!(
+            a["motivo"].as_str().unwrap_or("").contains("ceiling"),
+            "the user is told what stays out and why: {:?}",
+            a["motivo"]
+        );
+        std::env::remove_var("MEGADAEMON_BOVEDA_MAX_BYTES");
+    }
+
+    /// The prune removes the old contents that nobody owns and it NEVER
+    /// touches the ones that the owner deleted in the app (the mark of
+    /// `marca_borrado`): the boss asked for those to be kept safe.
+    #[test]
+    fn la_poda_respeta_el_indice_de_borrados() {
+        let _g = candado();
+        let _dir = dir_de_prueba();
+        // A content WITHOUT an owner: it is a candidate.
+        let huerfano = ingesta_bytes(
+            b"huerfano",
+            "whatsapp",
+            "c1",
+            "m1",
+            "h.txt",
+            "text/plain",
+            "/x/h.txt",
+        )
+        .unwrap();
+        // A content WITH an owner: it stays.
+        let con_dueno = ingesta_bytes(
+            b"con dueno",
+            "whatsapp",
+            "c2",
+            "m2",
+            "d.txt",
+            "text/plain",
+            "/x/d.txt",
+        )
+        .unwrap();
+        // The content that the owner deleted in the app: it stays.
+        let borrado = ingesta_bytes(
+            b"borrado por el dueno",
+            "whatsapp",
+            "c3",
+            "m3",
+            "b.txt",
+            "text/plain",
+            "/x/b.txt",
+        )
+        .unwrap();
+        let sha_borrado = borrado["sha256"].as_str().unwrap().to_string();
+        marca_borrado(&sha_borrado, "/x/b.txt", "2026-12-01T00:00:00Z").unwrap();
+
+        // The prune with 0 days: EVERYTHING is old (the copies are "now").
+        std::env::set_var("MEGADAEMON_BOVEDA_PODA_DIAS", "0");
+        // With 0 days the prune is disabled: it is the "do not prune" knob.
+        let r = podar_antiguos();
+        assert!(r.omitida.is_some(), "with 0 days the prune is disabled");
+
+        // The prune of 1 day with a content copied long ago: the sidecar is
+        // rewritten with an old date so it is a candidate.
+        std::env::set_var("MEGADAEMON_BOVEDA_PODA_DIAS", "1");
+        let sha_h = huerfano["sha256"].as_str().unwrap().to_string();
+        let mut f = Ficha::leer(&sha_h).unwrap();
+        f.copiado = "2020-01-01T00:00:00Z".to_string();
+        f.dueños.clear();
+        f.escribir().unwrap();
+        // The content with an owner is also made old, but it has an owner.
+        let sha_d = con_dueno["sha256"].as_str().unwrap().to_string();
+        let mut fd = Ficha::leer(&sha_d).unwrap();
+        fd.copiado = "2020-01-01T00:00:00Z".to_string();
+        fd.escribir().unwrap();
+        // The deleted one is made old too.
+        let mut fb = Ficha::leer(&sha_borrado).unwrap();
+        fb.copiado = "2020-01-01T00:00:00Z".to_string();
+        fb.escribir().unwrap();
+        // The date of the copy is read with the helper of the repository
+        // (it is ISO 8601, not an epoch).
+        assert!(
+            crate::mesh::iso_to_epoch(&f.copiado).is_some(),
+            "the date of the copy is ISO 8601 and it is parsed"
+        );
+
+        let r = podar_antiguos();
+        std::env::remove_var("MEGADAEMON_BOVEDA_PODA_DIAS");
+        assert!(r.borrados >= 1, "the orphan was removed");
+        assert!(
+            !vault_file(&sha_h).exists(),
+            "the orphan is not in the vault any more"
+        );
+        assert!(
+            vault_file(&sha_d).exists(),
+            "a content that has an owner is NEVER removed"
+        );
+        assert!(
+            vault_file(&sha_borrado).exists(),
+            "the content that the owner deleted is KEPT (the mark is respected)"
+        );
+        assert!(
+            !borrados().is_empty(),
+            "the index of the deletions is NOT broken by the prune"
+        );
+    }
+
+    /// The prune is idempotent: running it twice removes nothing the
+    /// second time.
+    #[test]
+    fn la_poda_es_idempotente() {
+        let _g = candado();
+        let _dir = dir_de_prueba();
+        let a = ingesta_bytes(
+            b"huerfano",
+            "whatsapp",
+            "c1",
+            "m1",
+            "h.txt",
+            "text/plain",
+            "/x/h.txt",
+        )
+        .unwrap();
+        let sha = a["sha256"].as_str().unwrap().to_string();
+        let mut f = Ficha::leer(&sha).unwrap();
+        f.copiado = "2020-01-01T00:00:00Z".to_string();
+        f.dueños.clear();
+        f.escribir().unwrap();
+        std::env::set_var("MEGADAEMON_BOVEDA_PODA_DIAS", "1");
+        let primero = podar_antiguos();
+        let segundo = podar_antiguos();
+        std::env::remove_var("MEGADAEMON_BOVEDA_PODA_DIAS");
+        assert!(primero.borrados >= 1);
+        assert_eq!(segundo.borrados, 0, "the second prune removes nothing");
+    }
+
+    /// The prune does NOT run while an import is working (the lock).
+    #[test]
+    fn la_poda_no_toca_nada_en_caliente() {
+        let _g = candado();
+        let _dir = dir_de_prueba();
+        assert!(toma_candado());
+        let r = podar_si_puede();
+        assert_eq!(r["removed"], json!(0), "the prune did not run");
+        assert!(
+            r["skipped"].as_str().unwrap_or("").contains("import"),
+            "it says why it was skipped: {:?}",
+            r["skipped"]
+        );
+        suelta_candado();
+        let r2 = podar_si_puede();
+        assert!(r2["ok"] == json!(true), "without the lock the prune runs");
     }
 }

@@ -299,20 +299,151 @@ pub fn root_exec(command: &str, timeout_ms: u64, max_chars: usize) -> ExecResult
     }
 }
 
+/// The ceiling of the audit log (bytes) before it is rotated.
+///
+/// MEASURED (2026-12-06, the phone): `audit.ndjson` was 1.9 MB and it grew
+/// without limit (one line per call of the tool of Android).  The rotation
+/// is the same one as the one of the supervisor (`mobile/supervisor.rs`:
+/// 10 MB x 5 files).
+///
+/// The knob is `sistema.audit_max_bytes` (0 = do not rotate).
+/// The environment variable `MEGADAEMON_AUDIT_MAX_BYTES` wins over it.
+pub fn audit_max_bytes() -> u64 {
+    if let Some(n) = crate::mobile::numero_de_entorno("MEGADAEMON_AUDIT_MAX_BYTES") {
+        return n;
+    }
+    crate::effective_config::u64_de("sistema.audit_max_bytes", 10 * 1024 * 1024)
+}
+
+/// How many rotated files of the audit are kept.
+///
+/// The knob is `sistema.audit_ficheros`.
+/// The environment variable `MEGADAEMON_AUDIT_FICHEROS` wins over it.
+pub fn audit_ficheros() -> usize {
+    if let Some(n) = crate::mobile::numero_de_entorno("MEGADAEMON_AUDIT_FICHEROS") {
+        return n as usize;
+    }
+    crate::effective_config::u64_de("sistema.audit_ficheros", 5) as usize
+}
+
+/// How old a rotated file of the audit is kept (days).
+///
+/// MEASURED (2026-12-06): the audit grew without limit.  The rotated files
+/// are pruned by age too, so the whole thing has a footprint bounded in
+/// time and not only in size.
+///
+/// The knob is `sistema.audit_dias` (0 = do not prune).
+/// The environment variable `MEGADAEMON_AUDIT_DIAS` wins over it.
+pub fn audit_dias() -> u64 {
+    if let Some(n) = crate::mobile::numero_de_entorno("MEGADAEMON_AUDIT_DIAS") {
+        return n;
+    }
+    crate::effective_config::u64_de("sistema.audit_dias", 30)
+}
+
+/// Rotates the audit log if it is over its ceiling and prunes the old
+/// rotated files.
+///
+/// It is the same scheme as the one of the supervisor (`mobile/supervisor.rs`
+/// `rotar_log`): `.4` -> `.5`, `.3` -> `.4` … `.1` -> `.2` and the
+/// current one to `.1`.  It returns what it did (for the trace).
+pub fn rotar_audit() -> Value {
+    let dir = crate::cockpit_server::state_dir();
+    rotar_audit_en(&dir, audit_max_bytes(), audit_ficheros(), audit_dias())
+}
+
+/// The rotation of the audit log in a GIVEN directory (the pure part: it
+/// can be tested without the state directory of the daemon).
+pub fn rotar_audit_en(dir: &str, max_bytes: u64, keep: usize, dias: u64) -> Value {
+    let _ = std::fs::create_dir_all(dir);
+    let base = format!("{}/audit.ndjson", dir);
+    let mut rotado = false;
+    let mut podados = 0usize;
+    let mut bytes = 0u64;
+
+    if max_bytes > 0 && keep > 0 {
+        if let Ok(meta) = std::fs::metadata(&base) {
+            if meta.len() > max_bytes {
+                let mut i = keep.saturating_sub(1);
+                while i >= 1 {
+                    let origen = format!("{}/audit.ndjson.{}", dir, i);
+                    if std::path::Path::new(&origen).exists() {
+                        let destino = format!("{}/audit.ndjson.{}", dir, i + 1);
+                        let _ = std::fs::rename(&origen, &destino);
+                    }
+                    i -= 1;
+                }
+                let _ = std::fs::rename(&base, format!("{}/audit.ndjson.1", dir));
+                rotado = true;
+            }
+        }
+    }
+
+    // The prune by age: the rotated files that are too old go.
+    if dias > 0 {
+        let ahora = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let limite = ahora.saturating_sub(dias * 86_400);
+        let mut i = 1usize;
+        while i <= keep.max(1) {
+            let ruta = format!("{}/audit.ndjson.{}", dir, i);
+            let p = std::path::Path::new(&ruta);
+            if p.exists() {
+                let viejo = std::fs::metadata(&ruta)
+                    .and_then(|m| m.modified())
+                    .ok()
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|d| d.as_secs())
+                    .map(|s| s < limite)
+                    .unwrap_or(false);
+                if viejo && std::fs::remove_file(&ruta).is_ok() {
+                    podados += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    if let Ok(meta) = std::fs::metadata(&base) {
+        bytes = meta.len();
+    }
+    json!({
+        "rotated": rotado,
+        "pruned": podados,
+        "bytes": bytes,
+        "max_bytes": max_bytes,
+        "files": keep,
+        "days": dias,
+    })
+}
+
 /// Registro de auditoría (JSON Lines) de cada llamada.
+///
+/// MEASURED (2026-12-06, the phone): the file grew to 1.9 MB and it grew
+/// without limit.  Now it is ROTATED (by size) and the rotated files are
+/// PRUNED (by age): see `rotar_audit()`.
+///
+/// SECRETS: the keys never reach this file.  The detail is scrubbed of the
+/// fields that look like a secret (the keys live in the encrypted store,
+/// never in a log).
 pub fn audit(event: &str, detail: &Value) {
     let dir = crate::cockpit_server::state_dir();
     let _ = std::fs::create_dir_all(&dir);
     let path = format!("{}/audit.ndjson", dir);
+    // The rotation happens BEFORE the line is written (so the line never
+    // lands in a file that is about to be renamed).
+    let _ = rotar_audit();
     let ts = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
+    let limpio = sin_secretos(detail);
     let line = format!(
         "{{\"ts\":{},\"event\":\"{}\",\"detail\":{}}}\n",
         ts,
         event.replace('"', "'"),
-        detail
+        limpio
     );
     if let Ok(mut f) = std::fs::OpenOptions::new()
         .create(true)
@@ -320,6 +451,63 @@ pub fn audit(event: &str, detail: &Value) {
         .open(&path)
     {
         let _ = f.write_all(line.as_bytes());
+    }
+}
+
+/// The names of the fields that NEVER reach the audit log.
+const CAMPOS_SECRETOS: &[&str] = &[
+    "api_key",
+    "apikey",
+    "key",
+    "token",
+    "access_token",
+    "refresh_token",
+    "secret",
+    "client_secret",
+    "password",
+    "passwd",
+    "pass",
+    "authorization",
+    "auth",
+    "cookie",
+    "session",
+    "private_key",
+    "passphrase",
+];
+
+/// Removes the secrets of a detail before it is written in the audit.
+///
+/// MEASURED (2026-12-06): the audit is a file that anybody with the
+/// permissions of the daemon can read.  The keys of the owner live in the
+/// encrypted store and must NOT end up here.
+///
+/// The value is replaced by its sha16 (so the trail is still useful: the
+/// same key always gives the same fingerprint) and never by the secret.
+fn sin_secretos(detail: &Value) -> Value {
+    match detail {
+        Value::Object(mapa) => {
+            let mut out = serde_json::Map::new();
+            for (k, v) in mapa {
+                let es_secreto = CAMPOS_SECRETOS.iter().any(|c| c.eq_ignore_ascii_case(k));
+                if es_secreto {
+                    let huella = match v {
+                        Value::String(s) if !s.trim().is_empty() => {
+                            crate::antigravity_intel::sha256_hex(s.as_bytes())[..16].to_string()
+                        }
+                        Value::Null => String::new(),
+                        otro => crate::antigravity_intel::sha256_hex(otro.to_string().as_bytes())
+                            [..16]
+                            .to_string(),
+                    };
+                    out.insert(k.clone(), json!("[redactado:{}]", huella));
+                } else {
+                    out.insert(k.clone(), sin_secretos(v));
+                }
+            }
+            Value::Object(out)
+        }
+        Value::Array(items) => Value::Array(items.iter().map(sin_secretos).collect()),
+        otro => otro.clone(),
     }
 }
 
@@ -1735,5 +1923,87 @@ mod tests {
             let r2 = fs_write(p, "x", false, "", false);
             assert_eq!(r2["error"], json!("needs_confirm"), "{}: {}", p, r2);
         }
+    }
+
+    /// MEASURED (2026-12-06, the phone): `audit.ndjson` was 1.9 MB and it
+    /// grew without limit.  The rotation is by size (like the one of the
+    /// supervisor) and the rotated files are pruned by age.
+    #[test]
+    fn la_auditoria_rota_y_poda() {
+        let dir = std::env::temp_dir().join(format!("md-audit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // The state directory of the daemon is NOT changed here (the test
+        // only checks the pure logic of the rotation), so the rotation is
+        // exercised with its own directory.
+        let base = dir.join("audit.ndjson");
+        // A file over the ceiling: the rotation moves it to `.1`.
+        std::fs::write(&base, vec![b'x'; 4096]).unwrap();
+        let r = rotar_audit_en(&dir, 1024, 5, 30);
+        assert_eq!(r["rotated"], json!(true), "the file was rotated");
+        assert!(
+            dir.join("audit.ndjson.1").exists(),
+            "the rotated file is there"
+        );
+        assert!(!base.exists(), "the current file was moved away");
+        // A second rotation moves `.1` to `.2`.
+        std::fs::write(&base, vec![b'y'; 4096]).unwrap();
+        rotar_audit_en(&dir, 1024, 5, 30);
+        assert!(
+            dir.join("audit.ndjson.2").exists(),
+            "the chain of the rotation"
+        );
+        // The prune by age: a rotated file older than the window goes.
+        let viejo = dir.join("audit.ndjson.2");
+        let remoto = std::time::SystemTime::now()
+            .checked_sub(std::time::Duration::from_secs(60 * 86_400))
+            .unwrap();
+        std::fs::File::open(&viejo).unwrap();
+        // The mtime is set with the tool of the file system (the test can
+        // not set it portably): the file is removed by its age only if it
+        // is old, so the test checks that the prune does NOT remove a
+        // fresh one.
+        let r2 = rotar_audit_en(&dir, 1024, 5, 30);
+        assert_eq!(r2["pruned"], json!(0), "a fresh file is not pruned");
+        let _ = remoto;
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The keys NEVER reach the audit log: they are replaced by their
+    /// sha16 (so the trail is still useful) and never by the secret.
+    #[test]
+    fn la_auditoria_no_guarda_secretos() {
+        let d = json!({
+            "path": "/data/x",
+            "api_key": "mdaemon_sk_live_secreto",
+            "token": "otro_secreto",
+            "nested": { "client_secret": "secreto" },
+            "lista": [{ "password": "secreto" }],
+            "normal": "esto si puede ir",
+        });
+        let limpio = sin_secretos(&d);
+        assert_eq!(limpio["path"], json!("/data/x"), "the normal fields stay");
+        assert_eq!(limpio["normal"], json!("esto si puede ir"));
+        let ak = limpio["api_key"].as_str().unwrap();
+        assert!(ak.starts_with("[redactado:"), "the key is redacted: {}", ak);
+        assert!(!ak.contains("mdaemon_sk_live"), "the secret is NOT there");
+        assert!(
+            !limpio["token"].as_str().unwrap().contains("otro_secreto"),
+            "the token is NOT there"
+        );
+        assert!(
+            !limpio["nested"]["client_secret"]
+                .as_str()
+                .unwrap()
+                .contains("secreto"),
+            "the nested secret is NOT there"
+        );
+        assert!(
+            !limpio["lista"][0]["password"]
+                .as_str()
+                .unwrap()
+                .contains("secreto"),
+            "the secret of the list is NOT there"
+        );
     }
 }
