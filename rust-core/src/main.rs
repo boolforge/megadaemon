@@ -11,6 +11,11 @@ fn print_usage() {
     eprintln!("Usage: megadaemon-core <command> [args...]");
     eprintln!("Commands:");
     eprintln!("  cockpit [port]                              Launch 100% Pure-Rust Multi-Threaded Cockpit HTTP Server (default: 3000)");
+    eprintln!("  supervisor                                   The mobile supervisor (the native 99-megadaemon.sh)");
+    eprintln!("  keeper                                       The keeper/guardian (the native 97-megadaemon-keeper.sh)");
+    eprintln!("  tunel                                        The tunnel loop (the native 98-cloudflared.sh)");
+    eprintln!("  adb-tcp [on|off|status|watch]                ADB over TCP, persistent (the native 91-adb-tcp.sh)");
+    eprintln!("  antigravity [run|status|catchup|supervisor]  The Antigravity backlog (the native task runner/supervisor)");
     eprintln!("  mcp-server                                  Run Antigravity JSON-RPC 2.0 MCP Server over stdio (MiniMax + RE Tools)");
     eprintln!("  chat <model_id> <prompt>                    Query any catalog provider (MiniMax M3.1-Flash/M3, Groq, OpenRouter, Google AI Studio, ...) or Local SEERE");
     eprintln!("  chat <model_id> <prompt> [--reasoning]      Same, but also prints the model's reasoning (off by default)");
@@ -132,6 +137,83 @@ fn main() {
         "tunel" => {
             let cfg = megadaemon_core::mobile::Config::desde_entorno();
             megadaemon_core::mobile::supervisor::correr_tunel(&cfg);
+        }
+        // MEASURED (2026-12-07, lane N3): the natives of `91-adb-tcp.sh` and of
+        // the Antigravity backlog already existed (`movil/adb.rs` and
+        // `movil/antigravity.rs`), but they were only reachable through
+        // `megadaemon-movil`, a binary that the CI does NOT publish for the
+        // phone => ON THE DEVICE the native path did not exist and the shell
+        // was the only way.  These two subcommands put them in
+        // `megadaemon-core`, the binary that IS installed in the prefix.
+        //
+        //   megadaemon-core adb-tcp [on|off|status|watch]
+        //   megadaemon-core antigravity [run|status|catchup|supervisor]
+        "adb-tcp" | "adb" => {
+            let acfg = megadaemon_core::mobile::adb::ConfigAdb::desde_entorno();
+            match args.get(2).map(|s| s.as_str()).unwrap_or("watch") {
+                "on" | "enable" => {
+                    let ok = megadaemon_core::mobile::adb::enable(&acfg);
+                    std::process::exit(if ok { 0 } else { 1 });
+                }
+                "off" | "disable" => {
+                    megadaemon_core::mobile::adb::disable(&acfg);
+                    std::process::exit(0);
+                }
+                "status" => {
+                    let v = megadaemon_core::mobile::adb::status(&acfg);
+                    println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
+                    std::process::exit(0);
+                }
+                "watch" => megadaemon_core::mobile::adb::correr(&acfg),
+                otro => {
+                    eprintln!(
+                        "uso: megadaemon-core adb-tcp [on|off|status|watch] (recibido: {otro})"
+                    );
+                    std::process::exit(2);
+                }
+            }
+        }
+        "antigravity" => {
+            // The Config of Antigravity is ANOTHER type than the one of the
+            // mobile: it reads `AGY_ROOT` and `ANTIGRAVITY_*` with the SAME
+            // names and the SAME defaults as the shell did.
+            let acfg = megadaemon_core::mobile::antigravity::Config::desde_entorno();
+            match args.get(2).map(|s| s.as_str()).unwrap_or("supervisor") {
+                "run" | "once" | "ciclo" => {
+                    let informe = megadaemon_core::mobile::antigravity::correr_ciclo(&acfg);
+                    let v = informe.a_json(&acfg);
+                    println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
+                    // A failure NEVER exits 0 (the codes are the shell's:
+                    // 75 = another cycle is running, 78 = preflight, 124 =
+                    // timeout, 1 = the cycle failed).
+                    std::process::exit(if informe.ok {
+                        0
+                    } else if informe.rc != 0 {
+                        informe.rc
+                    } else {
+                        1
+                    });
+                }
+                "status" => {
+                    let v = megadaemon_core::mobile::antigravity::estado(&acfg);
+                    println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
+                    std::process::exit(0);
+                }
+                "catchup" => {
+                    let hechos = megadaemon_core::mobile::antigravity::ejecutar_catchup(&acfg);
+                    println!("{}", serde_json::to_string_pretty(&hechos).unwrap_or_default());
+                    std::process::exit(0);
+                }
+                "supervisor" | "watch" => {
+                    megadaemon_core::mobile::antigravity::correr_supervisor(&acfg)
+                }
+                otro => {
+                    eprintln!(
+                        "uso: megadaemon-core antigravity [run|status|catchup|supervisor] (recibido: {otro})"
+                    );
+                    std::process::exit(2);
+                }
+            }
         }
         "cockpit" => {
             let port = args
