@@ -502,6 +502,26 @@ pub const TCP_NO_RESUELVE: i32 = -1;
 /// MANO (bits sobre un `bitfield` de la libc): era el punto más frágil
 /// del binario.  `poll` hace lo mismo con un array ⇒ menos código y
 /// CERO `unsafe` de bajo nivel.
+/// The value of `errno` right now.
+///
+/// MEASURED (2026-12-07, CI): `__errno_location` is the GNU/Linux name and
+/// Android (bionic) has `__errno`: with the Linux name the colonel could not
+/// be built for ARM64 and the mobile was left without the report.
+#[cfg(target_os = "android")]
+fn errno_actual() -> libc::c_int {
+    // SAFETY: `__errno` returns the pointer to the thread-local `errno` of
+    // the libc: reading it is what every libc call does.
+    unsafe { *libc::__errno() }
+}
+
+/// The value of `errno` right now (the GNU/Linux name).
+#[cfg(not(target_os = "android"))]
+fn errno_actual() -> libc::c_int {
+    // SAFETY: `__errno_location` returns the pointer to the thread-local
+    // `errno` of the libc: reading it is what every libc call does.
+    unsafe { *libc::__errno_location() }
+}
+
 pub fn tcp_puerto(host: &str, puerto: i32, ms: i32) -> i32 {
     let Some(h) = ruta_c(host) else {
         return TCP_NO_RESUELVE;
@@ -536,7 +556,7 @@ pub fn tcp_puerto(host: &str, puerto: i32, ms: i32) -> i32 {
                 libc::close(fd);
                 break;
             }
-            let errno = *libc::__errno_location();
+            let errno = errno_actual();
             if errno == libc::EINPROGRESS {
                 let mut pfd = libc::pollfd {
                     fd,
