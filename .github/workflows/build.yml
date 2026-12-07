@@ -594,8 +594,24 @@ jobs:
         # target de rust-core): hay que construirlo aqui y publicarlo como
         # asset, o el movil no lo tendria (el instalador lo deja en el
         # prefijo PERSISTENTE /data/adb/megadaemon).
+        #
+        # MEASURED (2026-12-07): el build script de `ring` (el motor de TLS de
+        # `ureq`) busca el compilador `aarch64-linux-android-clang` SIN el
+        # nivel de API y el NDK lo llama `aarch64-linux-android26-clang`: el
+        # build del vigilante moria ahi y el ARM64 entero se caia (y sin el
+        # ARM64 no hay release).  Se hace un alias con el nombre que busca.
+        #
+        # El paso NO bloquea la release (`continue-on-error`): el guardian del
+        # tunel que lleva el movil esta DENTRO del daemon (`mobile/keeper.rs`)
+        # y el script de shell sigue en el stack como respaldo, asi que este
+        # binario es un extra, no una pieza del release.
+        continue-on-error: true
         working-directory: crates/tunnel-watchdog
         run: |
+          set -eu
+          mkdir -p "$HOME/alias-ndk"
+          ln -sf "$CC_aarch64_linux_android" "$HOME/alias-ndk/aarch64-linux-android-clang"
+          export PATH="$HOME/alias-ndk:$PATH"
           cargo build --release --target aarch64-linux-android
           cp target/aarch64-linux-android/release/md-watchdog-tunel "$DIST/md-watchdog-tunel-arm64"
           # El .sha256 con el NOMBRE (no con la ruta absoluta): el job del
