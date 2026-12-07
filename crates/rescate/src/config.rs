@@ -52,6 +52,8 @@ pub struct Cli {
     pub install_dir: Option<PathBuf>,
     /// `--repo`
     pub repo: Option<String>,
+    /// `--asset`
+    pub asset: Option<String>,
     /// `--port`
     pub port: Option<u16>,
     /// `--timeout`
@@ -126,6 +128,16 @@ impl Cli {
                     cli.install_dir =
                         Some(PathBuf::from(take_value("--install-dir", &inline, &mut i)?))
                 }
+                "--asset" => {
+                    let valor = take_value("--asset", &inline, &mut i)?;
+                    if valor.trim().is_empty() {
+                        return Err(CliError::BadValue {
+                            flag: "--asset",
+                            value: valor,
+                        });
+                    }
+                    cli.asset = Some(valor.trim().to_string());
+                }
                 "--repo" => {
                     let repo = take_value("--repo", &inline, &mut i)?;
                     if repo.trim().is_empty() || !repo.contains('/') {
@@ -184,6 +196,12 @@ pub struct Config {
     pub install_dir: PathBuf,
     /// The repository of the releases (`owner/name`).
     pub repo: String,
+    /// The name of the asset to download and to test.
+    ///
+    /// MEASURED (2026-12-07): the Android ARM64 binary needs bionic, so it
+    /// CANNOT run under qemu-user on a Linux runner (the CI proves the
+    /// rescue with the Linux ARM64 binary and the same code path).
+    pub asset: String,
     /// The port where the daemon answers `/health`.
     pub port: u16,
     /// The budget of each step, in seconds.
@@ -227,6 +245,11 @@ impl Config {
                 .clone()
                 .or_else(|| env_value("MEGADAEMON_REPO"))
                 .unwrap_or_else(|| DEFAULT_REPO.to_string()),
+            asset: cli
+                .asset
+                .clone()
+                .or_else(|| env_value("MEGADAEMON_RESCATE_ASSET"))
+                .unwrap_or_else(|| ASSET_BINARY.to_string()),
             port: cli
                 .port
                 .or_else(|| {

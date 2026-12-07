@@ -1,0 +1,187 @@
+name: megadaemon-rescate-arm64
+
+# POR QUE EXISTE ESTE JOB
+# -----------------------
+# MEASURED (2026-12-07): el rescate (crates/rescate) PRUEBA el binario antes
+# de instalarlo: arranca el binario DESCARGADO en una caja y exige que
+# conteste /health con 200 y con su propio sha256.  Hasta ahora esa prueba
+# solo se habia hecho con un daemon de mentira, porque todos los runners (y
+# el sandbox) son x86_64 y el binario que se publica para el movil es ARM64
+# de ANDROID.
+#
+# Aqui se ejecuta el rescate contra un binario ARM64 DE VERDAD, con
+# qemu-user-static + binfmt: el kernel del runner ejecuta el ELF ARM64 como
+# si fuera nativo.
+#
+# EL BINARIO DE ANDROID NECESITA BIONIC: no corre en un runner Linux (ni con
+# qemu-user, que no tiene el enlazador de Android).  Asi que:
+#   * el camino FELIZ usa el asset Linux ARM64 de la MISMA release (el mismo
+#     daemon, el mismo /health y el mismo sha);
+#   * el camino de ROLLBACK usa el asset ANDROID ARM64: es un binario ARM64
+#     real que NO arranca, que es justo el caso que el rescate tiene que
+#     revertir sin tocar el binario en servicio.
+#
+# Aqui no hay push ni release: este job SOLO prueba.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'crates/rescate/**'
+      - '.github/workflows/rescate-arm64.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'crates/rescate/**'
+      - '.github/workflows/rescate-arm64.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rescate-arm64-${github.ref}
+  cancel-in-progress: true
+
+jobs:
+  rescate-arm64:
+    name: rescate con un binario ARM64 real (qemu-user-static + binfmt)
+    runs-on: ubuntu-latest
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@v4
+
+      # --- la emulacion --------------------------------------------------
+      - name: "qemu-user-static + binfmt + la glibc de ARM64"
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-user-static
+          # El binfmt: sin el, el kernel no sabe ejecutar un ELF ARM64.
+          if ! grep -q binfmt_misc /proc/mounts; then
+            sudo mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc || true
+          fi
+          sudo update-binfmts --enable qemu-aarch64 || true
+          # El daemon de Linux ARM64 es dinamico: necesita su libc.
+          sudo dpkg --add-architecture arm64
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libc6:arm64 libgcc-s1:arm64
+          qemu-aarch64-static --version | head -1
+
+      - name: "Instalar Rust estable"
+        uses: dtolnay/rust-toolchain@stable
+
+      # --- los assets ARM64 reales de la release -------------------------
+      - name: "bajar los assets ARM64 de la ultima release"
+        env:
+          REPO: boolforge/megadaemon
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/arm64"
+          mkdir -p "$dir"
+          base="https://github.com/$REPO/releases/latest/download"
+          for asset in megadaemon-core-linux-arm64 megadaemon-core-android-arm64; do
+            curl -fsSL --retry 3 -o "$dir/$asset" "$base/$asset"
+            curl -fsSL --retry 3 -o "$dir/$asset.sha256" "$base/$asset.sha256"
+            esperado=$(awk '{print $1}' "$dir/$asset.sha256")
+            real=$(sha256sum "$dir/$asset" | awk '{print $1}')
+            if [ "$esperado" != "$real" ]; then
+              echo "::error::el sha256 del asset $asset no cuadra ($esperado != $real)"
+              exit 1
+            fi
+            echo "$asset: sha256 $real (ok)"
+          done
+
+      # --- la emulacion funciona de verdad -------------------------------
+      - name: "la emulacion ejecuta un binario ARM64 de verdad"
+        run: |
+          set -euo pipefail
+          bin="$RUNNER_TEMP/arm64/megadaemon-core-linux-arm64"
+          chmod 755 "$bin"
+          # La prueba de fuego: el daemon ARM64 contesta /health.  Si esto
+          # falla, el fallo es de la emulacion (y no del rescate).
+          "$bin" cockpit 18199 &
+          pid=$!
+          listo=0
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:18199/health >/dev/null 2>&1; then
+              listo=1
+              break
+            fi
+            sleep 1
+          done
+          kill "$pid" 2>/dev/null || true
+          if [ "$listo" -ne 1 ]; then
+            echo "::error::el binario ARM64 no contesta /health bajo qemu"
+            exit 1
+          fi
+          echo "el binario ARM64 real contesta /health bajo qemu"
+
+      # --- los tests del crate -------------------------------------------
+      - name: "los tests del crate (los puros y el daemon de mentira)"
+        run: cargo test --manifest-path crates/rescate/Cargo.toml --lib --tests
+
+      - name: "el binario ARM64 REAL en el smoke test del rescate"
+        env:
+          MD_RESCATE_ARM64_BIN: ${runner.temp}}/arm64/megadaemon-core-linux-arm64
+        run: cargo test --manifest-path crates/rescate/Cargo.toml --test arm64_real -- --nocapture
+
+      # --- el rescate entero ---------------------------------------------
+      - name: "el rescate entero con el binario ARM64 real (el camino feliz)"
+        run: |
+          set -euo pipefail
+          cargo build --release --manifest-path crates/rescate/Cargo.toml
+          bin="crates/rescate/target/release/md-rescate"
+          state="$RUNNER_TEMP/state"
+          install="$RUNNER_TEMP/install"
+          mkdir -p "$state" "$install"
+          # El binario que esta en servicio (uno de mentira): tiene que
+          # quedar intacto, en el .prev.
+          printf 'el binario que estaba en servicio\n' > "$install/megadaemon-core"
+          chmod 755 "$install/megadaemon-core"
+          "$bin" --state-dir "$state" --install-dir "$install" \
+                 --repo boolforge/megadaemon --asset megadaemon-core-linux-arm64 \
+                 --port 18100 --timeout 180
+          # El binario instalado es EXACTAMENTE el asset publicado.
+          esperado=$(awk '{print $1}' "$RUNNER_TEMP/arm64/megadaemon-core-linux-arm64.sha256")
+          real=$(sha256sum "$install/megadaemon-core" | awk '{print $1}')
+          if [ "$esperado" != "$real" ]; then
+            echo "::error::el binario instalado no es el asset publicado"
+            exit 1
+          fi
+          # El anterior quedo en el .prev y el journal conto la operacion.
+          test -f "$install/megadaemon-core.prev" || { echo "::error::no hay .prev"; exit 1; }
+          grep -q '"step":"test","ok":true' "$state/rescate.log"
+          grep -q '"step":"install","ok":true' "$state/rescate.log"
+          echo "el rescate PROBO el binario ARM64 real y lo instalo"
+
+      - name: "el rollback: el binario ARM64 de ANDROID no arranca"
+        run: |
+          set -uo pipefail
+          bin="crates/rescate/target/release/md-rescate"
+          state="$RUNNER_TEMP/state2"
+          install="$RUNNER_TEMP/install2"
+          mkdir -p "$state" "$install"
+          printf 'el binario que estaba en servicio\n' > "$install/megadaemon-core"
+          chmod 755 "$install/megadaemon-core"
+          antes=$(sha256sum "$install/megadaemon-core" | awk '{print $1}')
+          # El binario de ANDROID es ARM64 de verdad y no puede arrancar en
+          # un runner Linux (necesita bionic): el rescate tiene que revertir.
+          "$bin" --state-dir "$state" --install-dir "$install" \
+                 --repo boolforge/megadaemon --asset megadaemon-core-android-arm64 \
+                 --port 18101 --timeout 180
+          codigo=$?
+          if [ "$codigo" -eq 0 ]; then
+            echo "::error::el rescate deberia haber fallado con el binario de ANDROID"
+            exit 1
+          fi
+          despues=$(sha256sum "$install/megadaemon-core" | awk '{print $1}')
+          if [ "$antes" != "$despues" ]; then
+            echo "::error::se toco el binario en servicio: el rollback no revierte"
+            exit 1
+          fi
+          grep -q '"step":"rollback"' "$state/rescate.log" || {
+            echo "::error::no hay linea de rollback en el journal"
+            exit 1
+          }
+          echo "el binario ARM64 que no arranca hizo ROLLBACK y el binario en servicio quedo intacto (exit $codigo)"

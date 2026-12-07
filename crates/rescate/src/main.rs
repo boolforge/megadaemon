@@ -319,7 +319,7 @@ fn run() -> i32 {
             return EXIT_FAIL;
         }
     };
-    let chosen = match release::choose_assets(&release, config::ASSET_BINARY) {
+    let chosen = match release::choose_assets(&release, &ctx.config.asset) {
         Ok(chosen) => chosen,
         Err(e) => {
             ctx.line("download", &format!("FAILED: {e}"));

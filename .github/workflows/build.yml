@@ -101,12 +101,22 @@ jobs:
       # `tests/test_bootstrap_canal.py` (26 tests of the channel bootstrap) and
       # `tools/check-propietario.py` (the gate that forbids COPYING third
       # party code instead of documenting it).
+      #
+      # MEASURED (2026-12-06, the channel bootstrap lane): the bootstrap of the
+      # channel is a BINARY now (`md-bootstrap-canal`, crates/herramientas; the
+      # script it replaces is gone): the bank calls the binary (it still runs
+      # in this job because it needs neither cargo nor network).
       - name: "test banks (no cargo, no network)"
         run: |
           BIN=crates/gates/target/release/md-gates
           python3 tools/test_bus_orden.py
           python3 tests/test_bootstrap_canal.py
           "$BIN" propietario
+      # MEASURED (2026-12-06, the channel bootstrap lane): the native tools have
+      # their OWN tests (the 26 deterministic checks of the channel bootstrap
+      # among them) and the CI did not run them.
+      - name: "the tests of the native tools of the flow (crates/herramientas)"
+        run: cargo test --offline --manifest-path crates/herramientas/Cargo.toml
       # MEASURED (2026-12-01): the texts the boss READS must be English.  The
       # gate BLOCKS, and it is proven to have teeth: a gate that always
       # passes is a broken gate (the `ui-chromium` job was green without

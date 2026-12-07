@@ -58,6 +58,10 @@ path = "src/bin/md-movil-autocontenido.rs"
 name = "md-cuota"
 path = "src/bin/md-cuota.rs"
 
+[[bin]]
+name = "md-bootstrap-canal"
+path = "src/bin/md-bootstrap-canal.rs"
+
 [dependencies]
 megadaemon-gates = { path = "../gates" }
 
