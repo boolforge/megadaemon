@@ -44,7 +44,6 @@ CASOS=0
 # Marcadores: si alguno sale por la salida, el script ha filtrado un secreto.
 export GH_MALO="GH_MALO_MARCADOR_1111111111"
 export GH_BUENO="GH_BUENO_MARCADOR_2222222222"
-export REFRESH_MALO="REFRESH_MALO_MARCADOR_3333333333"
 
 ESCENARIO=0
 say() { res; ESCENARIO=$((ESCENARIO + 1)); printf '\n== %s ==\n' "$*"; }
@@ -88,14 +87,6 @@ case "$url" in
     esac
     [ -n "$code" ] && printf '%s' "$r"
     exit 0 ;;
-  *oauth2.googleapis.com/token*)
-    # El refresh_token del marcador es el revocado.
-    case "$form" in
-      *"$REFRESH_MALO"*)
-        printf '{"error":"invalid_grant","error_description":"Token has been expired or revoked."}'
-        exit 0 ;;
-      *) printf '{"access_token":"ACCESO_MARCADOR_4444","expires_in":3599}'; exit 0 ;;
-    esac ;;
 esac
 # El "repo" del banco (si existe): ficheros servidos tal cual.
 _src=""
@@ -276,7 +267,13 @@ else
 fi
 
 # ===========================================================================
-say "6. la credencial de Drive REVOCADA se detecta y no se destruye"
+# MEASURED (2026-12-07): la renovacion de Drive la hace el binario NATIVO
+# `md-drive-oauth` (crate crates/drive-oauth), NO el shell.  La revocada la
+# detecta el tool y su banco esta en RUST (crates/drive-oauth/tests/banco.rs:
+# "el_token_revocado_dice_revoked" y "un_canje_fallido_no_toca_la_credencial").
+# Aqui se mide lo que es del shell: que AVISA de lo que no ha comprobado y que
+# no toca el fichero bueno.
+say "6. sin el tool nativo el porton AVISA (y no toca la credencial)"
 montar_movil
 cat > "$LAB/phone/state/gdrive_credentials.json" <<'CRED'
 {
@@ -288,10 +285,10 @@ cat > "$LAB/phone/state/gdrive_credentials.json" <<'CRED'
 CRED
 cp "$LAB/phone/state/gdrive_credentials.json" "$LAB/cred.antes"
 correr --auto --sin-github
-if grep -q 'REVOCADA' <<< "$OUT"; then
-  ok "detectada la credencial revocada (invalid_grant)"
+if grep -q 'NO se ha comprobado' <<< "$OUT"; then
+  ok "el porton AVISA de que no ha comprobado la credencial (no hay md-drive-oauth)"
 else
-  mal "no detectó la credencial revocada"
+  mal "no avisa de que no ha comprobado la credencial"
 fi
 if cmp -s "$LAB/cred.antes" "$LAB/phone/state/gdrive_credentials.json"; then
   ok "el fichero de credenciales quedó INTACTO"

@@ -885,34 +885,6 @@ fi
 # TIRABA: la respuesta de Google traía un token nuevo y el script lo
 # descartaba.  Si Google rota el refresh_token, el fichero acaba con un
 # token muerto y el siguiente refresco falla otra vez.
-guardar_credencial_drive() {
-  # guardar_credencial_drive FICHERO REFRESH_TOKEN_NUEVO
-  # Reescribe el fichero de credenciales de forma ATÓMICA, con copia de
-  # seguridad y 0600.  Nunca imprime el secreto.
-  _f="$1"; _new="$2"
-  [ -n "$_f" ] && [ -n "$_new" ] && [ -f "$_f" ] || return 1
-  _cid="$(leer_json "$_f" client_id)"
-  _sec="$(leer_json "$_f" client_secret)"
-  _typ="$(leer_json "$_f" type)"
-  [ -n "$_typ" ] || _typ="authorized_user"
-  _uni="$(leer_json "$_f" universe_domain)"
-  cp -f "$_f" "$_f.bak" 2>/dev/null || true
-  _tmp="$_f.nuevo.$$"
-  {
-    printf '{\n'
-    printf '  "client_id": "%s",\n' "$_cid"
-    printf '  "client_secret": "%s",\n' "$_sec"
-    printf '  "refresh_token": "%s",\n' "$_new"
-    printf '  "type": "%s"' "$_typ"
-    [ -n "$_uni" ] && printf ',\n  "universe_domain": "%s"' "$_uni"
-    printf '\n}\n'
-  } > "$_tmp" 2>/dev/null
-  chmod 600 "$_tmp" 2>/dev/null
-  mv -f "$_tmp" "$_f" 2>/dev/null || { rm -f "$_tmp" 2>/dev/null; return 1; }
-  chmod 600 "$_f" 2>/dev/null
-  return 0
-}
-
 publicar_estado_credenciales() {
   # El ESTADO de las credenciales del nodo, SIN secretos: es lo que leen
   # los nodos (va en el canal público).  Con esto la flota sabe que este
@@ -993,6 +965,12 @@ else
       acumula 2
     fi
     nota "sha16 de la credencial: $(sha16 "$CRED")"
+  else
+    # MEASURED (2026-12-07): sin el tool NATIVO la credencial NO se
+    # comprueba, y antes el script se lo callaba (la revocada pasaba
+    # desapercibida).  Ahora lo dice y el veredicto lo cuenta como critico.
+    aviso "sin md-drive-oauth: la credencial de Drive NO se ha comprobado"
+    acumula 2
   fi
 fi
 
