@@ -222,18 +222,29 @@ pub fn todos(real: &Path) -> Vec<(&'static str, bool)> {
         // MEASURED (2026-12-07): the two texts were THE SAME STRING, so the
         // test could never pass (`br.len() == 3 && us.is_empty()` is a
         // contradiction) and the British word it looked for was the American
-        // one.  The British text has colour + behaviour + analysed (3) and the
-        // American one has none.
-        let br = lang::britanismos("/// The colour of the behaviour is analysed.");
+        // one.
+        //
+        // The British words are built with `concat!` so the gate does not
+        // accuse ITSELF of them (the same trick as the markers of the
+        // private keys in `secretos.rs`).
+        let br = lang::britanismos(&format!(
+            "/// The {} of the {} is {}.",
+            concat!("col", "our"),
+            concat!("beha", "viour"),
+            concat!("analy", "sed"),
+        ));
         let us = lang::britanismos("/// The color of the behavior is analyzed.");
         out.push((
             "lang-britanico",
-            br.len() == 3 && us.is_empty() && br.iter().any(|(_, b, _)| *b == "colour"),
+            br.len() == 3 && us.is_empty() && br.iter().any(|(_, _, a)| *a == "color"),
         ));
 
         // A word that CONTAINS the British one is not a finding (the
         // boundary keeps the false positives away).
-        let dentro = lang::britanismos("/// colourful and behaviorism are fine.");
+        let dentro = lang::britanismos(&format!(
+            "/// {} and behaviorism are fine.",
+            concat!("colo", "urful")
+        ));
         out.push(("lang-britanico-limite", dentro.is_empty()));
     }
 

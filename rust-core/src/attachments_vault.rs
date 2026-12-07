@@ -61,7 +61,7 @@ pub const MAX_POR_IMPORT: usize = 500;
 /// every import can add another 256 MB and nothing ever removes a content.
 /// So the vault needs a ceiling that is about the WHOLE thing.
 ///
-/// The knob is `boveda.max_bytes` (0 = no ceiling, the old behaviour).
+/// The knob is `boveda.max_bytes` (0 = no ceiling, the old behavior).
 /// The environment variable `MEGADAEMON_BOVEDA_MAX_BYTES` wins over it (the
 /// same pattern as the rest of the repository).
 pub fn max_bytes_global() -> u64 {

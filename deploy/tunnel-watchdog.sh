@@ -76,14 +76,14 @@ LOCK_CLOUDFLARED="$LOG_DIR/.lock-cloudflared"
 LOCK_WATCHDOG="$LOG_DIR/.lock-watchdog"
 
 # >>> BLOQUE PID-FILES (copia idéntica en los 4 scripts del stack) >>>
-# --- PID: identidad del proceso (SIN cmdline) -----------------------------
+# --- PID: process identity (WITHOUT cmdline) -----------------------------
 # Imprime "<starttime> <estado>" de /proc/<pid>/stat.  rc=1 si no se puede
-# leer (entonces NO se puede confirmar la identidad del proceso).
+# read (then the identity of the process CANNOT be confirmed).
 pid_proc_info() {
     _pi_s=$(cat "/proc/$1/stat" 2>/dev/null) || return 1
     [ -n "$_pi_s" ] || return 1
     # "pid (comm) ..." => se quita hasta el ÚLTIMO ") " (el comm puede llevar
-    # paréntesis dentro).  Lo que queda empieza por el estado.
+    # parentheses inside).  What remains begins with the state.
     _pi_s=${_pi_s##*) }
     set -- $_pi_s
     [ $# -ge 20 ] || return 1
@@ -92,7 +92,7 @@ pid_proc_info() {
 
 # --- FICHEROS DE PID ------------------------------------------------------
 # "<pid> <starttime>", escritos de forma ATÓMICA (a .tmp y mv) para que
-# nadie lea un PID a medias.
+# no one reads a PID halfway.
 pid_escribe() {
     _pe_f=$1
     _pe_p=$2
@@ -108,11 +108,11 @@ pid_escribe() {
     return 0
 }
 
-# --- Estado del actor con fichero de PID ----------------------------------
-#   0 = VIVO           (demostrado: el PID existe y es el nuestro)
-#   1 = MUERTO         (demostrado: el PID ya no existe)
-#   2 = INCONCLUYENTE  (el fichero existe pero no se puede interpretar)
-#   3 = SIN REGISTRO   (no hay fichero)
+# --- Actor status with PID file ----------------------------------
+# 0 = LIVE (proven: the PID exists and is ours)
+# 1 = DEAD (demonstrated: PID no longer exists)
+# 2 = INCONCLUSIVE (the file exists but cannot be interpreted)
+# 3 = NO REGISTRATION (no file)
 pid_estado() {
     _pe_f=$1
     if [ ! -e "$_pe_f" ]; then return 3; fi
@@ -126,7 +126,7 @@ pid_estado() {
     esac
     if ! kill -0 "$_pe_p" 2>/dev/null; then
         # Si /proc/<pid> sigue ahí, el proceso existe pero no se puede
-        # señalar (permisos): NO se puede afirmar que esté muerto.
+        # point(permissions): CANNOT be claimed to be dead.
         [ -d "/proc/$_pe_p" ] && return 2
         return 1
     fi
@@ -139,11 +139,11 @@ pid_estado() {
     return 1                                    # el PID se ha reciclado
 }
 
-# --- CERROJOS (creación ATÓMICA con noclobber) ----------------------------
+# --- LOCKS (ATOMIC creation with noclobber) ----------------------------
 # Un cerrojo es un fichero con "<pid> <starttime>" de quien lo tiene.
-#   0 = lo tiene un proceso VIVO
-#   1 = libre (o el titular está muerto)
-#   2 = INCONCLUYENTE (no se puede saber)
+# 0 = a LIVE process has it
+# 1 = free (or the owner is dead)
+# 2 = INCONCLUSIVE (cannot be known)
 lock_estado() {
     _le_f=$1
     if [ ! -e "$_le_f" ]; then return 1; fi
@@ -166,19 +166,19 @@ lock_estado() {
     return 1
 }
 
-# Toma el cerrojo.  rc: 0 = tomado, 1 = otro lo tiene (vivo), 2 = no se pudo
+# Take the lock.  rc: 0 = taken, 1 = someone else has it (alive), 2 = could not
 # saber (NO se toca).  La creación es ATÓMICA: con `set -C` el `>` falla si
 # el fichero ya existe => dos actores no pueden tomar el mismo puesto.
 lock_toma() {
     _lt_f=$1
     lock_estado "$_lt_f"
     _lt_r=$?
-    # 0 = lo tiene uno vivo: NO se toca.
+    # 0 = a living person has it: it is NOT touched.
     if [ "$_lt_r" = "0" ]; then return 1; fi
     if [ "$_lt_r" = "2" ]; then
-        # No se puede saber si lo tiene alguien vivo.  Sólo se roba si el
-        # fichero es BASURA (no tiene un PID válido): si tiene un PID pero no
-        # se puede comprobar, NO se toca (regla de oro).
+        # You can't know if anyone alive has it.  It is only stolen if the
+        # file is GARBAGE (does not have a valid PID): if it has a PID but no
+        # It can be checked, it is NOT touched (golden rule).
         if [ -r "$_lt_f" ]; then
             _lt_e=$(cat "$_lt_f" 2>/dev/null)
             _lt_p=${_lt_e%% *}
@@ -191,7 +191,7 @@ lock_toma() {
         fi
     fi
     # Libre (o basura): se roba.  El fichero viejo se borra ANTES (el `>`
-    # con noclobber no pisa) y la creación nueva es ATÓMICA: si otro lo
+    # with noclobber you don't step) and the new creation is ATOMIC: if someone else does it
     # toma entre medias, el `>` falla y su estado decide.
     [ -e "$_lt_f" ] && rm -rf "$_lt_f" 2>/dev/null
     _lt_s=$(pid_proc_info "$$") || _lt_s="0 ?"
@@ -206,7 +206,7 @@ lock_toma() {
     return 2
 }
 
-# Suelta el cerrojo (sólo si lo tenemos nosotros).
+# Release the bolt (only if we have it).
 lock_suelta() {
     _ls_f=$1
     _ls_l=$(cat "$_ls_f" 2>/dev/null)
@@ -215,11 +215,11 @@ lock_suelta() {
     return 0
 }
 
-# --- BARRIDO DE /proc (TRIVIAL) -------------------------------------------
-# Rellena _PIDS (PIDs separados por espacios) y _LECTURA:
-#   ok      = se pudo leer TODOS los cmdlines (barrido CONCLUYENTE)
-#   parcial = algún cmdline NO se pudo leer (barrido INCONCLUYENTE)
-# PROC_DIR se puede cambiar para poder PROBAR la función sin /proc real.
+# --- SWEEP /proc (TRIVIAL) -------------------------------------------
+# Fill in _PIDS (PIDs separated by spaces) and _READ:
+# ok = ALL cmdlines could be read (CONCLUSIVE sweep)
+# partial = some cmdline could NOT be read (INCONCLUSIVE sweep)
+# PROC_DIR can be changed to be able to TEST the function without actual /proc.
 PROC_DIR="${PROC_DIR:-/proc}"
 _PIDS=""
 _LECTURA=ok
@@ -227,30 +227,30 @@ proc_pids_scan() {
     _pat=$1; shift
     _PIDS=""
     _LECTURA=ok
-    # MEASURED (2026-11-30, movil): esto leia el cmdline de LOS 849 procesos
+    # MEASURED (2026-11-30, mobile): this read the cmdline of THE 849 processes
     # con un `tr` POR CADA UNO => ~850 forks en CADA barrido.  Con los 4
-    # scripts del stack barriendo cada 60 s, el movil se ahogaba: la cola de
+    # stack scripts sweeping every 60 s, the phone was drowning: the queue
     # `tr` se acumulaba (MEASURED: 2 procesos `tr` con 3 h de CPU cada uno), el
-    # load1 llegaba a 26 y el daemon NO arrancaba (el movil quedaba con
-    # "supervisor: 2 procesos" y sin daemon).
-    # AHORA: (1) una pasada de SOLO tests (sin forks) para saber si se puede
+    # load1 reached 26 and the daemon did NOT start (the mobile phone was left with
+    # "supervisor: 2 processes" and no daemon).
+    # NOW: (1) a pass of ONLY tests (without forks) to see if it can be done
     # leer TODO; (2) UN `grep` da los CANDIDATOS y solo se lee el cmdline de
     # esos (unos pocos).  La lectura va ACOTADA (`head -c`): si la fuente no
     # terminara, el `tr` se quedaria al 100% de CPU para siempre.
     for _pp in "$PROC_DIR"/[0-9]*; do
         [ -d "$_pp" ] || continue
         if [ ! -f "$_pp/cmdline" ] || [ ! -r "$_pp/cmdline" ]; then
-            # El cmdline no se puede leer (SELinux) o no es un fichero normal:
-            # el barrido es PARCIAL: no se puede concluir que ese proceso no
+            # The cmdline cannot be read (SELinux) or is not a normal file:
+            # the sweep is PARTIAL: it cannot be concluded that this process is not
             # existe (y antes se descartaba en silencio => el guardian
-            # relanzaba el supervisor DETRAS del vivo).
+            # the supervisor relaunched BEHIND the live).
             [ -d "$_pp" ] || continue
             _LECTURA=parcial
         fi
     done
-    # El primer token del patron basta para el grep: el patron COMPLETO se
-    # comprueba despues sobre la cadena convertida ("cloudflared tunnel"
-    # ocupa DOS elementos del argv, separados por NUL).
+    # The first token of the pattern is enough for the grep: the ENTIRE pattern is
+    # then check the converted string ("cloudflared tunnel"
+    # occupies TWO elements of the argv, separated by NUL).
     _pat1=${_pat%% *}
     for _f in $(grep -lsaF "$_pat1" "$PROC_DIR"/[0-9]*/cmdline 2>/dev/null); do
         _pp=${_f%/cmdline}
@@ -262,7 +262,7 @@ proc_pids_scan() {
         fi
         _pc=$(head -c 4096 "$_pp/cmdline" 2>/dev/null | tr '\0' ' ')
         if [ -z "$_pc" ]; then
-            # El proceso se ha ido entre el glob y ahora: no es un problema.
+            # The process is gone between the glob and now: it's not a problem.
             [ -d "$_pp" ] || continue
             _LECTURA=parcial
             continue
@@ -280,14 +280,14 @@ proc_pids_scan() {
     return 0
 }
 
-# La versión que imprime (la de siempre).
+# The version that prints (the usual one).
 proc_pids() {
     proc_pids_scan "$@"
     for _p in $_PIDS; do printf '%s\n' "$_p"; done
 }
 
-# --- matar SOLO lo que es NUESTRO ------------------------------------------
-# Por fichero de PID: el starttime registrado tiene que coincidir con el de
+# --- kill ONLY what is OURS ------------------------------------------
+# By PID file: the registered starttime has to match that of
 # /proc/<pid>/stat (si el PID se ha reciclado, NO se mata).
 matar_pid_fichero() {
     _mf_f=$1
@@ -305,8 +305,8 @@ matar_pid_fichero() {
     kill -9 "$_mf_p" 2>/dev/null
 }
 
-# Por barrido: el cmdline se relee JUSTO antes del kill; si ya no se puede
-# leer, NO se mata (podría ser otro proceso con el PID reciclado).
+# By sweep: the cmdline is reread JUST before the kill; if it is no longer possible
+# read, it is NOT killed (it could be another process with the recycled PID).
 matar_pid_barrido() {
     _mb_p=$1
     _mb_pat=$2
