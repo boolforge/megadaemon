@@ -17,6 +17,10 @@ name: presupuesto
 # It runs ONCE A DAY (a job of its own: 1 minute a day, 30 a month).  Item
 # does NOT build anything.
 
+concurrency:
+  group: presupuesto-${{ github.ref }}
+  cancel-in-progress: false
+
 on:
   schedule:
     # every day at 04:41

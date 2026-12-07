@@ -27,6 +27,10 @@ name: traduccion
 # the American English identifier, and the MEASURED annotations intact.
 # At the end the gate is executed: if the translation is bad, the ratchet sees it.
 
+concurrency:
+  group: traduccion-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
     inputs:
@@ -45,9 +49,10 @@ jobs:
   agente:
     name: "el agente traduce los comentarios (y el gate juzga)"
     runs-on: ubuntu-latest
+    # Needed to publish: without it the job cannot write.
     permissions:
-      contents: write
-      pull-requests: write
+      contents: write  # it writes to the repository: the job cannot publish without it
+      pull-requests: write  # it writes to the repository: the job cannot publish without it
     timeout-minutes: 60
     # The gate is the judge: if the agent leaves the ratchet in red, the job
     # fails and the PR does not merge.

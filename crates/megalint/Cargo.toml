@@ -1,0 +1,23 @@
+[package]
+name = "megadaemon-megalint"
+version = "1.0.0"
+edition = "2021"
+publish = false
+description = "The linter of the workflows of MegaDaemon: the Truss engine (41 rules, Rust) plus the semantics of the repository (the job graph, the triggers, the runners)."
+license = "MIT"
+
+[workspace]
+
+[lib]
+name = "megadaemon_megalint"
+path = "src/lib.rs"
+
+[[bin]]
+name = "md-megalint"
+path = "src/main.rs"
+
+[dependencies]
+# The engine: Truss (truss-core), the Rust validator of workflows.
+truss-core = "0.1.0"
+# The semantics of the repository: the gate that already lints the YAML.
+megadaemon-gates = { path = "../gates" }
