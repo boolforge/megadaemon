@@ -802,9 +802,21 @@ pub fn ingesta_fuente(
                 ficha.origen = origen.display().to_string();
             }
             ficha.escribir()?;
-            let mut v = ficha.adjunto(false);
-            v["motivo"] = json!(motivo_sin_hueco(bytes));
-            return Ok(v);
+            // The copy has NOT been made (there is no room in the vault): this
+            // function returns the SHA-256, so it can NOT return the attachment.
+            // An ERROR with the reason is returned: the caller does not index
+            // it as copied and the attachment stays on the device.
+            //
+            // MEASURED (2026-12-07): this was a type error (E0308, "expected
+            // String, found Value") caught by the type-check of the
+            // integrated branch: the branch of `ingesta_fichero()` (which
+            // returns the attachment, a `Value`) had been copied here (which
+            // returns the SHA-256, a `String`).
+            return Err(format!(
+                "the vault has no room ({} bytes): {}",
+                bytes,
+                motivo_sin_hueco(bytes)
+            ));
         }
         crate::util_fs::set_mode(&temporal, MODO);
         fs::rename(&temporal, &destino).map_err(|e| {
