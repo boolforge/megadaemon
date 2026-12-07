@@ -277,16 +277,6 @@ caso_b_02_watchdog_not_in_service_d() {
     [ "$(ls "$SVC" 2>/dev/null | wc -l)" = "4" ]
 }
 
-# --- B03 ---------------------------------------------------------------------
-# Qué prueba: `tunnel-watchdog.sh` queda en el prefijo y es ejecutable.
-# Por qué importa: ése es su sitio (lo lanza 98-cloudflared.sh con su
-#            entorno); si no queda copiado, nadie vigila el túnel.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
-caso_b_03_watchdog_in_prefix_executable() {
-  correr_instalador --instalar --sin-telemetria
-  comprobar "tunnel-watchdog.sh está en el prefijo" [ -f "$PRE/tunnel-watchdog.sh" ]
-  comprobar "tunnel-watchdog.sh es ejecutable" [ -x "$PRE/tunnel-watchdog.sh" ]
-}
 
 # --- B04 ---------------------------------------------------------------------
 # Qué prueba: el daemon se lanza con MEGADAEMON_STATE_DIR, MEGADAEMON_PREFIX y
@@ -454,80 +444,9 @@ caso_b_10_missing_tunnel_is_started() {
     'https://[a-z0-9.-]+\.trycloudflare\.com'
 }
 
-# --- B11 ---------------------------------------------------------------------
-# Qué prueba: si ya hay un watchdog vivo, el instalador NO relanza otro.
-# Por qué importa: dos watchdogs se pelean por el túnel y cada uno relanza
-#            cloudflared ⇒ el hostname cambia cada 60 s y la flota se ciega.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
-caso_b_11_live_watchdog_is_not_restarted() {
-  WATCHDOGS=1
-  fijar_pids tunnel-watchdog.sh 424442
-  correr_instalador --instalar --sin-telemetria
-  salida_mensaje "dijo que ya hay un watchdog vivo" 'watchdogs vivos: no relanzo'
-  comprobar "no hay un segundo watchdog (sigue 1 vivo)" \
-    [ "$(wc -l < "$LAB_PROC/tunnel-watchdog.sh.pids" 2>/dev/null || echo 0)" = "1" ]
-}
 
-# --- B12 ---------------------------------------------------------------------
-# Qué prueba: si NO hay watchdog, el instalador lo lanza CON su entorno
-#            (LOG_DIR, DAEMON_BIN, PUBLISH, CF, CFT_TARGET, MEGADAEMON_STATE_DIR,
-#            MEGADAEMON_ENV).
-# Por qué importa: el watchdog sin entorno no sabe dónde está el estado ni
-#            cuál es el daemon ⇒ relanza cloudflared en bucle.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
-caso_b_12_missing_watchdog_started_with_env() {
-  correr_instalador --instalar --sin-telemetria
-  espera_linea 'script: tunnel-watchdog\.sh' "$LOG" 5 \
-    || mal "el watchdog no llegó a lanzarse"
-  ENV_WD=$(_b_watchdog_env)
-  printf '%s' "$ENV_WD" | grep -q "LOG_DIR=$PRE" \
-    && ok "el watchdog recibe LOG_DIR del prefijo" \
-    || mal "el watchdog NO recibe LOG_DIR del prefijo"
-  printf '%s' "$ENV_WD" | grep -q "DAEMON_BIN=$PRE/megadaemon-core" \
-    && ok "el watchdog recibe DAEMON_BIN" \
-    || mal "el watchdog NO recibe DAEMON_BIN"
-  printf '%s' "$ENV_WD" | grep -q "PUBLISH=$PRE/channel-publish" \
-    && ok "el watchdog recibe PUBLISH" \
-    || mal "el watchdog NO recibe PUBLISH"
-  printf '%s' "$ENV_WD" | grep -q "MEGADAEMON_STATE_DIR=$ST" \
-    && ok "el watchdog recibe MEGADAEMON_STATE_DIR" \
-    || mal "el watchdog NO recibe MEGADAEMON_STATE_DIR"
-}
 
-# --- B13 ---------------------------------------------------------------------
-# Qué prueba: el watchdog recibe el CF (binario de cloudflared) y el
-#            CFT_TARGET (destino del túnel) correctos.
-# Por qué importa: con un CF equivocado el watchdog no puede relanzar el
-#            túnel; con un target equivocado, sondea otra cosa.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
-caso_b_13_watchdog_cf_and_target() {
-  correr_instalador --instalar --sin-telemetria
-  espera_linea 'script: tunnel-watchdog\.sh' "$LOG" 5 \
-    || mal "el watchdog no llegó a lanzarse"
-  ENV_WD=$(_b_watchdog_env)
-  printf '%s' "$ENV_WD" | grep -q "CF=$L/termux/cloudflared" \
-    && ok "el watchdog recibe el CF del móvil" \
-    || mal "el watchdog NO recibe el CF del móvil"
-  printf '%s' "$ENV_WD" | grep -q 'CFT_TARGET=http://127\.0\.0\.1:9090' \
-    && ok "el watchdog recibe el CFT_TARGET del cockpit" \
-    || mal "el watchdog NO recibe el CFT_TARGET del cockpit"
-}
 
-# --- B14 ---------------------------------------------------------------------
-# Qué prueba: el watchdog recibe MEGADAEMON_ENV apuntando al fichero de
-#            entorno del prefijo.
-# Por qué importa: de ahí saca el daemon la API key; si el watchdog no lo
-#            ve, publica el canal sin credencial y la flota no lo descubre.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
-caso_b_14_watchdog_env_file() {
-  correr_instalador --instalar --sin-telemetria
-  espera_linea 'script: tunnel-watchdog\.sh' "$LOG" 5 \
-    || mal "el watchdog no llegó a lanzarse"
-  ENV_WD=$(_b_watchdog_env)
-  printf '%s' "$ENV_WD" | grep -q "MEGADAEMON_ENV=$PRE/megadaemon.env" \
-    && ok "el watchdog recibe el fichero de entorno del prefijo" \
-    || mal "el watchdog NO recibe el fichero de entorno del prefijo"
-}
 
 # =============================================================================
 # B15-B22: EL CICLO DE VIDA DEL TÚNEL

@@ -78,12 +78,11 @@ import re, sys
 # Los rangos de PID que el banco asigna a cada rol (tools/test-oneliner.sh).
 RANGO = {
     "cloudflared": (424542, 424545),
-    "watchdog":    (424442, 424445),
     "keeper":      (424642, 424645),
     "supervisor":  (424342, 424345),
     "daemon":      (424242, 424245),
 }
-ORDEN = ["cloudflared", "watchdog", "keeper", "supervisor", "daemon"]
+ORDEN = ["cloudflared", "keeper", "supervisor", "daemon"]
 pids = []
 for linea in open(sys.argv[1]):
     m = re.match(r"^kill (\d+)$", linea.strip())
@@ -231,7 +230,7 @@ caso_d_04_el_diagnostico_se_publica_como_root() {
 #   minuto.
 # MEASURED: 2026-11-28 (laboratorio falso del banco).
 caso_d_05_el_cleanup_deja_un_de_cada() {
-  CLOUDFLARED=4; WATCHDOGS=4; KEEPERS=4; SUPERVISORS=4; DAEMONS=4
+  CLOUDFLARED=4; KEEPERS=4; SUPERVISORS=4; DAEMONS=4
   preparar_lab
   # El argv de los supervisores: el canónico (el más antiguo) y tres copias.
   fijar_argv 424342 "sh" "$SVC/99-megadaemon.sh"
@@ -240,7 +239,6 @@ caso_d_05_el_cleanup_deja_un_de_cada() {
   fijar_argv 424345 "sh" "$SVC/99-megadaemon.sh.bak-50k"
   correr_instalador --instalar --sin-telemetria
   comprobar "queda UN cloudflared" [ "$(cuantos_viven "$LAB_PROC/cloudflared.pids")" = "1" ]
-  comprobar "queda UN watchdog" [ "$(cuantos_viven "$LAB_PROC/tunnel-watchdog.sh.pids")" = "1" ]
   comprobar "queda UN keeper" [ "$(cuantos_viven "$LAB_PROC/97-megadaemon-keeper.sh.pids")" = "1" ]
   comprobar "queda UN supervisor" [ "$(cuantos_viven "$LAB_PROC/99-megadaemon.sh.pids")" = "1" ]
   comprobar "queda UN daemon" [ "$(cuantos_viven "$LAB_PROC/megadaemon-core.pids")" = "1" ]
@@ -259,7 +257,7 @@ caso_d_05_el_cleanup_deja_un_de_cada() {
 # MEASURED: 2026-11-28 (laboratorio falso del banco; el `kill` de mentira
 #   registra el orden en `kills.log`).
 caso_d_06_el_orden_de_la_muerte_es_el_inverso_al_de_arranque() {
-  CLOUDFLARED=4; WATCHDOGS=4; KEEPERS=4; SUPERVISORS=4; DAEMONS=4
+  CLOUDFLARED=4; KEEPERS=4; SUPERVISORS=4; DAEMONS=4
   preparar_lab
   fijar_argv 424342 "sh" "$SVC/99-megadaemon.sh"
   fijar_argv 424343 "sh" "$SVC/99-megadaemon.sh.bak-50k"

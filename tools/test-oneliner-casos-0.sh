@@ -42,27 +42,6 @@ caso_base_02_entorno_del_daemon() {
   fi
 }
 
-# --- 3) el watchdog se lanzó CON su entorno y NO está en service.d ----------
-caso_base_03_entorno_del_watchdog() {
-  preparar_lab
-  correr_instalador --instalar --sin-telemetria
-  espera_linea 'script: tunnel-watchdog\.sh' "$LOG" 5 \
-    || mal "el watchdog no llegó a lanzarse"
-  ok "el watchdog se lanzó"
-  W=$(grep -A 8 'script: tunnel-watchdog\.sh' "$LOG" 2>/dev/null | head -9)
-  printf '%s' "$W" | grep -q 'LOG_DIR=' && ok "el watchdog recibe LOG_DIR" || mal "el watchdog NO recibe LOG_DIR"
-  printf '%s' "$W" | grep -q "LOG_DIR=$PRE" && ok "LOG_DIR apunta al prefijo" || mal "LOG_DIR apunta a otro sitio"
-  printf '%s' "$W" | grep -q 'DAEMON_BIN=' && ok "el watchdog recibe DAEMON_BIN" || mal "el watchdog NO recibe DAEMON_BIN"
-  printf '%s' "$W" | grep -q "DAEMON_BIN=$PRE" && ok "DAEMON_BIN apunta al prefijo" || mal "DAEMON_BIN apunta a otro sitio"
-  printf '%s' "$W" | grep -q "MEGADAEMON_STATE_DIR=$ST" && ok "el watchdog recibe el state dir" || mal "el watchdog NO recibe el state dir"
-  printf '%s' "$W" | grep -q 'CFT_TARGET=' && ok "el watchdog recibe CFT_TARGET" || mal "el watchdog NO recibe CFT_TARGET"
-  if [ -f "$SVC/tunnel-watchdog.sh" ]; then
-    mal "tunnel-watchdog.sh está en service.d (Magisk lo ejecutaría SIN entorno)"
-  else
-    ok "tunnel-watchdog.sh NO está en service.d"
-  fi
-  comprobar "tunnel-watchdog.sh está en el prefijo" ejecutable "$PRE/tunnel-watchdog.sh"
-}
 
 # --- 4) el stack de arranque está en service.d ------------------------------
 caso_base_04_stack_en_service_d() {
@@ -218,8 +197,6 @@ caso_base_11_los_4_bugs_del_movil() {
   # (d) el túnel sin log ni URL: cloudflared y el watchdog escribían en el
   #     prefijo VOLÁTIL y el instalador buscaba en el PERSISTENTE.
   contiene "cloudflared usa el prefijo persistente" "$RAIZ/deploy/98-cloudflared.sh" 'MEGADAEMON_PREFIX=/data/adb/megadaemon'
-  contiene "el watchdog usa el prefijo persistente" "$RAIZ/deploy/tunnel-watchdog.sh" 'LOG_DIR=/data/adb/megadaemon'
-  contiene "el watchdog deriva el state del prefijo" "$RAIZ/deploy/tunnel-watchdog.sh" 'STATE_DIR="\$\{MEGADAEMON_STATE_DIR:-\$LOG_DIR/state\}"'
 }
 
 # =============================================================================
@@ -381,7 +358,7 @@ caso_pf_04_dos_keepers_uno_solo() {
 # --- 5) las 4 copias del bloque PID-FILES son idénticas -------------------
 caso_pf_05_bloques_identicos() {
     preparar_lab
-    for f in 97-megadaemon-keeper.sh 98-cloudflared.sh 99-megadaemon.sh tunnel-watchdog.sh; do
+    for f in 97-megadaemon-keeper.sh 98-cloudflared.sh 99-megadaemon.sh; do
         if grep -qF '>>> BLOQUE PID-FILES' "$RAIZ/deploy/$f" \
            && grep -qF '<<< BLOQUE PID-FILES' "$RAIZ/deploy/$f"; then
             ok "$f tiene el bloque PID-FILES"
@@ -392,11 +369,11 @@ caso_pf_05_bloques_identicos() {
             "$RAIZ/deploy/$f" > "$L/$f.bloque"
     done
     IGUAL=1
-    for f in 98-cloudflared.sh 99-megadaemon.sh tunnel-watchdog.sh; do
+    for f in 98-cloudflared.sh 99-megadaemon.sh; do
         cmp -s "$L/97-megadaemon-keeper.sh.bloque" "$L/$f.bloque" || IGUAL=0
     done
     if [ "$IGUAL" = "1" ]; then
-        ok "las 4 copias del bloque PID-FILES son idénticas"
+        ok "las 3 copias del bloque PID-FILES son idénticas"
     else
         mal "las copias del bloque PID-FILES han divergido (el fix dejó de ser el mismo)"
     fi

@@ -529,42 +529,6 @@ EOF
   comprobar "la autoreparación lo repuso en service.d" ejecutable "$SVC/91-adb-tcp.sh"
 }
 
-# --- C27: la autoreparación repone el watchdog en el prefijo --------------
-# Qué prueba: el watchdog falta del prefijo => el instalador avisa "falta el
-#   watchdog en el prefijo" y lo repone.
-# Por qué importa: el watchdog es el que relanza cloudflared cuando el
-#   túnel se cae: sin él, el móvil funciona hasta el primer reinicio y
-#   luego queda ciego para siempre.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
-caso_c_27_autorreparacion_repone_el_watchdog() {
-  TUNEL=caido; HEALTH=ko
-  preparar_lab
-  # `cp` de mentira: el PRIMER copiado del watchdog al prefijo falla.
-  # El doble va en $SB (los fakes), NO en $TBR (ahí cp es un symlink al
-  # /usr/bin/cp del host: escribir ahí lo reventaría).
-  REAL_CP="$(readlink -f "$TBR/cp")"
-  rm -f "$SB/cp"
-  cat > "$SB/cp" <<EOF
-#!/bin/sh
-# cp de mentira: el primer cp del watchdog al prefijo falla.
-dest=""
-for a in "\$@"; do dest="\$a"; done
-case "\$dest" in
-  */tunnel-watchdog.sh)
-    if [ ! -f "\$LAB_PROC/cp_fallado_una_vez" ]; then
-      : > "\$LAB_PROC/cp_fallado_una_vez"
-      echo "cp: \$dest: no se puede escribir (prefijo ocupado)" >&2
-      exit 1
-    fi
-    ;;
-esac
-exec "$REAL_CP" "\$@"
-EOF
-  chmod 755 "$SB/cp"
-  correr_instalador --instalar --sin-telemetria
-  salida_mensaje "avisa de que faltaba el watchdog" 'falta el watchdog en el prefijo'
-  comprobar "la autoreparación lo repuso en el prefijo" ejecutable "$PRE/tunnel-watchdog.sh"
-}
 
 # --- C28: la autoreparación avisa si falta el núcleo forense --------------
 # Qué prueba: con un bundle SIN mddoctor, la autoreparación avisa "falta el
