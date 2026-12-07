@@ -112,5 +112,17 @@
   "routes.post.api.v2.enviar.send_message": "Sends a message inside a conversation of the client of the phone (without confirm=true it only shows the plan).",
   "routes.post.api.v2.enviar.send_attachment": "Sends an attachment (an image, a document) inside a conversation of the client of the phone (without confirm=true it only shows the plan).",
   "routes.post.api.v2.enviar.send_audio": "Sends a voice note inside a conversation of the client of the phone (without confirm=true it only shows the plan).",
-  "routes.get.api.v2.mantenimiento": "The versions of the daemon that are on disk (the active binary, the previous one and the versions of the supervisor), which one is running and the trace of the updater."
+  "routes.get.api.v2.mantenimiento": "The versions of the daemon that are on disk (the active binary, the previous one and the versions of the supervisor), which one is running and the trace of the updater.",
+  "ui.login.title": "Native app login",
+  "ui.login.hint": "sign in to the AI apps of the phone with the account of the owner · the password and the 2FA code are never typed",
+  "ui.login.account": "Account",
+  "ui.login.account_hint": "The account is shown as its fingerprint only: the address never reaches the browser.",
+  "ui.login.no_account": "no account configured",
+  "ui.login.run": "Log in",
+  "ui.login.preview": "Preview",
+  "ui.login.previewing": "Previewing ",
+  "ui.login.signing_in": "Signing in to ",
+  "ui.login.package": "package",
+  "ui.login.package_hint": "the app is NOT installed: the daemon needs the package of the app",
+  "ui.login.fingerprint": "fingerprint"
 }

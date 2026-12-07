@@ -1682,6 +1682,29 @@
         </div>
       </div>
 
+      <!-- ══════════════════ LOGIN OF THE NATIVE APPS ══════════════════
+           The owner signs in to the native AI apps of the phone (ChatGPT,
+           MiniMax, Manus...) from the browser, with the account that the
+           daemon has configured.  The password and the 2FA code are NEVER
+           typed: the driver stops and says so.  The address of the account
+           never reaches the DOM: the page keeps it in memory (the value of
+           the option is the INDEX of the list) and it paints the fingerprint
+           (16 hex characters) that the daemon sends. -->
+      <div class="card">
+        <div class="card__head">
+          <h2 class="card__title">Native app login</h2>
+          <span class="card__hint">sign in to the AI apps of the phone with the account of the owner · the password and the 2FA code are never typed</span>
+        </div>
+        <div id="login-estado"></div>
+        <div class="field mt-3">
+          <label class="field__label" for="login-cuenta">Account</label>
+          <select class="input" id="login-cuenta"></select>
+          <span class="field__hint">The account is shown as its fingerprint only: the address never reaches the browser.</span>
+        </div>
+        <div id="login-apps" class="mt-3"></div>
+        <div id="login-resultado" class="mt-3"></div>
+      </div>
+
       <div class="card">
         <div class="card__head">
           <h2 class="card__title">Rescue</h2>
@@ -2644,6 +2667,7 @@ const CONV_SERVICIOS = [
   { id: "grok", label: "Grok" },
   { id: "minimax", label: "MiniMax" },
   { id: "kimi", label: "Kimi" },
+  { id: "manus", label: "Manus" },
   { id: "perplexity", label: "Perplexity" },
   { id: "mistral", label: "Mistral" },
   { id: "copilot", label: "Copilot" },
@@ -8517,6 +8541,9 @@ async function loadMovil() {
   }
   if (creds) pintarCredenciales(creds);
   if (resc) pintarRescate(resc);
+  // The login of the native apps: the state comes with the view (the card
+  // says it if the daemon does not answer).
+  try { await loginCargar(); } catch (e) { /* the card paints it */ }
   pintarPendientes(creds, resc);
   if (!movilState.mantenimientoCargado) {
     movilState.mantenimientoCargado = true;
@@ -8591,6 +8618,170 @@ function pintarCredenciales(c) {
   if (de) de.innerHTML = kvCredencial(drive);
   const ge = $("#movil-github-estado");
   if (ge) ge.innerHTML = kvCredencial(gh);
+}
+
+/* ── Login of the native apps ─────────────────────────────────────────────
+   The owner signs in to the native AI apps of the phone (ChatGPT, MiniMax,
+   Manus...) from the browser.  Two calls and no more:
+     GET  /api/login/estado -> the recipes, the accounts and the rules.
+     POST /api/login        -> {app, email, dry_run}.
+   The password and the 2FA code are NEVER typed: the driver stops and says
+   so.  The address of the account never reaches the DOM: the page keeps it
+   in memory (the value of the option is the INDEX of the list) and it paints
+   the FINGERPRINT that the daemon sends. */
+const loginState = { cuentas: [], apps: [] };
+
+/** The text of the catalog, with the English fallback when it is not loaded. */
+function loginT(clave, english) {
+  const t = i18nText(clave);
+  return (t && t !== clave) ? t : english;
+}
+
+/** Reads the state of the login and paints it (the recipes, the accounts). */
+async function loginCargar() {
+  const caja = $("#login-estado");
+  if (!caja) return;
+  let d = null;
+  try {
+    d = await apiGet("/api/login/estado", 0, () => fetch("/api/login/estado", { cache: "no-store", headers: authHeaders() }));
+  } catch (e) {
+    caja.innerHTML = '<div class="notice notice--danger"><div><div class="notice__title">The login state could not be read</div>' +
+      '<div class="wrap-anywhere">' + esc(String((e && e.message) || e)) + "</div></div></div>";
+    return;
+  }
+  loginPintarEstado(d);
+}
+
+function loginPintarEstado(d) {
+  d = d || {};
+  let cuentas = Array.isArray(d.accounts) ? d.accounts : [];
+  if (!cuentas.length && d.account) cuentas = [d.account];
+  // The address stays in the memory of the page: the value of the option is
+  // the INDEX of the list, so the address never reaches the DOM.
+  loginState.cuentas = cuentas.map(function (c) {
+    return { email: c.id || "", label: c.label || "", fingerprint: c.fingerprint || "" };
+  });
+  const sel = $("#login-cuenta");
+  if (sel) {
+    const previo = sel.value;
+    sel.innerHTML = loginState.cuentas.length
+      ? loginState.cuentas.map(function (c, i) {
+          return '<option value="' + i + '">' + esc(c.label || ("account " + (i + 1))) + " · " + esc(c.fingerprint || "—") + "</option>";
+        }).join("")
+      : '<option value="">' + esc(loginT("ui.login.no_account", "no account configured")) + "</option>";
+    if (previo !== "" && Number(previo) < loginState.cuentas.length) sel.value = previo;
+  }
+  const apps = Array.isArray(d.apps) ? d.apps : [];
+  loginPintarApps(apps, Array.isArray(d.installed) ? d.installed : []);
+  const reglas = Array.isArray(d.rules) ? d.rules : [];
+  const caja = $("#login-estado");
+  if (caja) {
+    caja.innerHTML = reglas.length
+      ? '<ul class="small muted" style="margin:var(--sp-2) 0 0;padding-left:1.1em;">' +
+        reglas.map(function (r) { return "<li>" + esc(r) + "</li>"; }).join("") + "</ul>"
+      : "";
+  }
+}
+
+/** The recipes of the login, as a table: one row per app of the phone. */
+function loginPintarApps(apps, instaladas) {
+  const caja = $("#login-apps");
+  if (!caja) return;
+  if (!apps.length) {
+    caja.innerHTML = '<div class="empty"><div class="empty__title">No recipes</div><div class="empty__reason">The daemon has no recipe of login for the apps of the phone.</div></div>';
+    return;
+  }
+  const filas = apps.map(function (a) {
+    const app = a.app || "";
+    const paquete = a.package || "";
+    const verificado = !!a.package_verified;
+    const instalada = (instaladas || []).indexOf(app) >= 0;
+    const pasos = Array.isArray(a.steps) ? a.steps.length : (Number(a.steps) || 0);
+    const entrada = verificado ? "" :
+      '<div class="field mt-2"><label class="field__label" for="login-pkg-' + esc(app) + '">package</label>' +
+      '<input class="input mono input--sm" id="login-pkg-' + esc(app) + '" placeholder="com.example.app" autocomplete="off" spellcheck="false">' +
+      '<span class="field__hint">' + esc(loginT("ui.login.package_hint", "the app is NOT installed: the daemon needs the package of the app")) + "</span></div>";
+    return "<tr>"
+      + '<td><b>' + esc(a.label || app) + '</b><div class="small muted mono">' + esc(app) + "</div></td>"
+      + "<td>" + (verificado ? '<span class="chip chip--accent mono">' + esc(paquete) + "</span>" : '<span class="chip chip--warn">NOT VERIFIED</span>') + "</td>"
+      + "<td>" + (instalada ? '<span class="chip chip--accent">installed</span>' : '<span class="chip chip--ghost">not installed</span>') + "</td>"
+      + "<td>" + (a.verified ? '<span class="chip chip--accent">verified</span>' : '<span class="chip chip--warn">not verified</span>') + " · " + pasos + "</td>"
+      + '<td><div class="btn-row">'
+      + '<button class="btn btn--sm btn--primary" data-login-app="' + esc(app) + '" data-login-dry="0">' + esc(loginT("ui.login.run", "Log in")) + "</button>"
+      + '<button class="btn btn--sm btn--ghost" data-login-app="' + esc(app) + '" data-login-dry="1">' + esc(loginT("ui.login.preview", "Preview")) + "</button>"
+      + "</div>" + entrada + "</td>"
+      + "</tr>";
+  }).join("");
+  caja.innerHTML = '<div class="table-wrap"><table class="table"><thead><tr>'
+    + "<th>App</th><th>Package</th><th>On the phone</th><th>Recipe</th><th>Action</th>"
+    + "</tr></thead><tbody>" + filas + "</tbody></table></div>";
+}
+
+/** Signs in (or previews) the login of one app of the phone. */
+async function loginAccion(app, dryRun) {
+  const sel = $("#login-cuenta");
+  const idx = sel ? Number(sel.value) : -1;
+  const cuenta = idx >= 0 ? loginState.cuentas[idx] : null;
+  const cuerpo = { app: app, email: cuenta ? cuenta.email : "", dry_run: !!dryRun };
+  const pkg = $("#login-pkg-" + app);
+  if (pkg && pkg.value.trim()) cuerpo.package = pkg.value.trim();
+  const salida = $("#login-resultado");
+  if (salida) {
+    const verb = dryRun ? loginT("ui.login.previewing", "Previewing ") : loginT("ui.login.signing_in", "Signing in to ");
+    salida.innerHTML = '<div class="small muted">' + esc(verb + app) + "…</div>";
+  }
+  let r = null;
+  try {
+    r = await apiCall("/api/login", () => fetch("/api/login", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(cuerpo)
+    }));
+  } catch (e) {
+    if (salida) {
+      salida.innerHTML = '<div class="notice notice--danger"><div><div class="notice__title">The call failed</div>' +
+        '<div class="wrap-anywhere">' + esc(String((e && e.message) || e)) + "</div></div></div>";
+    }
+    return;
+  }
+  loginPintarResultado(r);
+  loginCargar();
+}
+
+/** The result of the call: the state, the fingerprint and the trace. */
+function loginPintarResultado(r) {
+  const caja = $("#login-resultado");
+  if (!caja) return;
+  r = r || {};
+  const ok = r.ok !== false;
+  const ident = r.account || {};
+  const chips = [];
+  if (r.app) chips.push('<span class="chip chip--info">' + esc(r.app) + "</span>");
+  if (r.state) chips.push('<span class="chip ' + (ok ? "chip--accent" : "chip--warn") + '">' + esc(r.state) + "</span>");
+  if (r.dry_run) chips.push('<span class="chip chip--ghost">dry run</span>');
+  // The identity of the account: the FINGERPRINT and nothing else.
+  if (ident.fingerprint) chips.push('<span class="chip chip--ghost mono">fp ' + esc(ident.fingerprint) + "</span>");
+  let html = '<div class="row" style="gap:var(--sp-2);flex-wrap:wrap;">' + chips.join("") + "</div>";
+  if (r.error) {
+    html += '<div class="notice notice--danger mt-2"><div><div class="notice__title">' + esc(r.error.code || "error") + "</div>" +
+      "<div>" + esc(r.error.detail || "") + "</div></div></div>";
+  }
+  const pasos = r.steps;
+  if (Array.isArray(pasos)) {
+    html += '<ol class="small mt-3">' + pasos.map(function (s) {
+      const cmds = Array.isArray(s.commands) ? s.commands : [];
+      return "<li>" + esc(s.description || "") +
+        (cmds.length ? '<div class="small muted mono">' + cmds.map(function (c) { return esc(typeof c === "string" ? c : JSON.stringify(c)); }).join("<br>") + "</div>" : "") +
+        "</li>";
+    }).join("") + "</ol>";
+  }
+  const log = Array.isArray(r.log) ? r.log : [];
+  if (log.length) {
+    html += '<pre class="logbox mono mt-3">' + log.map(function (l) {
+      return esc([l.step, l.event, l.detail].filter(Boolean).join(" · "));
+    }).join("\n") + "</pre>";
+  }
+  caja.innerHTML = html;
 }
 
 /** Abre (o cierra) la caja de importar una credencial. */
@@ -9261,6 +9452,9 @@ function bindEvents() {
 
     const pendAccion = e.target.closest("[data-pend-accion]");
     if (pendAccion) { pendienteAccion(pendAccion.getAttribute("data-pend-accion")); return; }
+
+    const login = e.target.closest("[data-login-app]");
+    if (login) { loginAccion(login.getAttribute("data-login-app"), login.getAttribute("data-login-dry") === "1"); return; }
 
     const canal = e.target.closest("[data-alert-channel]");
     if (canal) { alertChannel(canal.getAttribute("data-alert-channel")); return; }
