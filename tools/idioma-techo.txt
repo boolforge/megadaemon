@@ -47,5 +47,8 @@
 # the guard was rewritten in American English.  The ceiling goes to the REAL
 # measured value (20.444), as this very file says: it is still a ratchet and
 # from here it can only go DOWN.
-idioma|18457
+# MEASURED (2026-12-07, the integrator): google_auth.rs traducido (solo
+# comentarios: 76 lineas, 0 lineas de codigo cambiadas) y el porton de rescate
+# reescrito: el techo baja al valor REAL medido por el gate (18.429).
+idioma|18429
 britanico|0
