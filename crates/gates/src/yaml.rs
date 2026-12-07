@@ -263,6 +263,85 @@ impl BTreeMapStr {
     }
 }
 
+/// The SEMANTICS of a workflow: the job graph, the triggers and the runners.
+///
+/// MEASURED (2026-12-07): a rename of the job `calidad` to `quality` left the
+/// tree consistent, but a `needs:` pointing at a job that no longer exists
+/// makes GitHub kill EVERY run at startup with zero jobs, which means no
+/// release.  The structural linter cannot see that: this can.
+pub fn semantica(texto: &str) -> Vec<(usize, String)> {
+    let mut errores: Vec<(usize, String)> = Vec::new();
+    let lineas: Vec<&str> = texto.lines().collect();
+    // 1) The triggers: a workflow without "on:" never runs.
+    let tiene_on = lineas
+        .iter()
+        .any(|l| l.trim_start() == "on:" || l.starts_with("on:"));
+    if !tiene_on {
+        errores.push((1, "the workflow has no 'on:' block: it would never run".to_string()));
+    }
+    // 2) The jobs: the keys at two spaces under "jobs:".
+    let mut jobs: Vec<(String, usize)> = Vec::new();
+    let mut en_jobs = false;
+    for (n, l) in lineas.iter().enumerate() {
+        if l.trim_end() == "jobs:" {
+            en_jobs = true;
+            continue;
+        }
+        if en_jobs {
+            if !l.starts_with(' ') && !l.trim().is_empty() && !l.trim_start().starts_with('#') {
+                en_jobs = false;
+                continue;
+            }
+            let sangria = l.len() - l.trim_start().len();
+            if sangria == 2 {
+                if let Some(nombre) = l.trim().strip_suffix(':') {
+                    if !nombre.starts_with('#') && !nombre.contains(' ') {
+                        jobs.push((nombre.to_string(), n + 1));
+                    }
+                }
+            }
+        }
+    }
+    // 3) Every job needs a runner, and every "needs" has to exist.
+    let nombres: Vec<&str> = jobs.iter().map(|(n, _)| n.as_str()).collect();
+    for (nombre, linea) in &jobs {
+        let mut tiene_runner = false;
+        let mut necesita: Vec<String> = Vec::new();
+        for l in lineas.iter().skip(*linea) {
+            let sangria = l.len() - l.trim_start().len();
+            if sangria <= 2 && !l.trim().is_empty() && !l.trim_start().starts_with('#') {
+                break;
+            }
+            let t = l.trim();
+            if t.starts_with("runs-on:") {
+                tiene_runner = true;
+            }
+            if let Some(rest) = t.strip_prefix("needs:") {
+                let r = rest.trim();
+                if !r.is_empty() {
+                    necesita.push(r.trim_matches(['[', ']', '"', '\'']).to_string());
+                }
+            } else if !necesita.is_empty() && t.starts_with("- ") {
+                // A list of needs.
+                necesita.push(t[2..].trim().trim_matches(['"', '\'']).to_string());
+            }
+        }
+        if !tiene_runner {
+            errores.push((*linea, format!("the job '{nombre}' has no 'runs-on'")));
+        }
+        for n in &necesita {
+            let n = n.trim();
+            if !n.is_empty() && !nombres.contains(&n) {
+                errores.push((
+                    *linea,
+                    format!("the job '{nombre}' needs '{n}' and that job does NOT exist: every run would die at startup"),
+                ));
+            }
+        }
+    }
+    errores
+}
+
 /// The gate: `md-gates yaml <file>…`.
 pub fn cmd(args: &[String], _raiz: &std::path::Path) -> ExitCode {
     let ficheros: Vec<PathBuf> = args
@@ -285,7 +364,8 @@ pub fn cmd(args: &[String], _raiz: &std::path::Path) -> ExitCode {
                 continue;
             }
         };
-        let errs = lint(&texto);
+        let mut errs = lint(&texto);
+        errs.extend(semantica(&texto));
         total += errs.len();
         if !solo_json {
             for (linea, msg) in &errs {
