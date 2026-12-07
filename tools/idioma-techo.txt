@@ -50,5 +50,11 @@
 # MEASURED (2026-12-07, the integrator): google_auth.rs traducido (solo
 # comments: 76 lines, 0 lines of code changed) and the rescue gate
 # rewritten: the ceiling goes down to the REAL value measured by the gate (18.429).
-idioma|18429
+# MEASURED (2026-12-07, the integration of the delta): the translation with the
+# DETECTOR of the repo (lang.rs::detectar) leaves 6,861 Spanish comments of
+# 76,979 reviewed.  The ceiling goes to the REAL measured value.  What is
+# left are the lines the translator refuses to touch on purpose (the ones
+# that carry code punctuation, fences and tables) and the ones the detector
+# does not classify as Spanish.
+idioma|6861
 britanico|0
