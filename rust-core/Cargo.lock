@@ -1981,6 +1981,7 @@ dependencies = [
  "lzma-rs",
  "megadaemon-canal-guard",
  "megadaemon-gates",
+ "megadaemon-intel",
  "megadaemon-login",
  "megadaemon-redact",
  "megadaemon-tunnel-watchdog",
@@ -2023,6 +2024,10 @@ dependencies = [
 
 [[package]]
 name = "megadaemon-gates"
+version = "1.0.0"
+
+[[package]]
+name = "megadaemon-intel"
 version = "1.0.0"
 
 [[package]]

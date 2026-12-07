@@ -246,6 +246,10 @@ pub mod diff_comparison;
 pub mod effective_config;
 pub mod hook_inbox;
 pub mod interrupted_close;
+// The SHARED intelligence (the chain of providers, the retries and the
+// redaction) applied to the diagnosis of the node: the HTTP is injected
+// here (ureq) and the chain itself has NO dependencies of its own.
+pub mod intel_diagnostico;
 pub mod masked_key;
 pub mod mcp_grant;
 // MEASURED (2026-12-06): the 73 modules that the daemon declared and never

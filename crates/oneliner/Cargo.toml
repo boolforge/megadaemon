@@ -14,12 +14,25 @@ license = "MIT"
 name = "md-oneliner"
 path = "src/main.rs"
 
+[lib]
+# The seam that the bank tests: the shared chain and the transport that
+# carries it (the binary is the tool of the phone).
+name = "megadaemon_oneliner"
+path = "src/lib.rs"
+# No doctests: the documentation is prose (same as crates/intel).
+doctest = false
+
 [dependencies]
 # The rescue crate already does the hard parts (the release, the download
 # with retries, the checksum, the atomic install with the .prev, the
 # journal).  The tool only orchestrates them and adds the START, the
 # repairs and the report.
 megadaemon-rescate = { path = "../rescate" }
+# The SHARED intelligence: the chain of providers, the retries, the
+# redaction and the prompts live in ONE crate with NO dependencies of its
+# own.  The HTTP transport is INJECTED by the caller: here it is ureq, the
+# one the phone already has (no new dependency enters the tree).
+megadaemon-intel = { path = "../intel" }
 # Both are already in rust-core/Cargo.lock (the rescue crate uses them):
 # nothing new enters the tree.
 serde_json = "1.0"

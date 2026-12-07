@@ -27,6 +27,7 @@
 //!
 //! EXIT CODES: 0 = done; 1 = done with warnings; 2 = failure.
 
+use megadaemon_oneliner::{keys, redact, seek, Insight, Keyless, UreqTransport};
 use megadaemon_rescate::{checksum, install, journal, net, release};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -415,7 +416,10 @@ fn cosechar_todo(o: &Opts) -> Vec<Clave> {
 }
 
 /// A keyless endpoint that answers on this machine or on the gateway of the LAN.
-fn detectar_keyless() -> Option<(String, String)> {
+///
+/// It returns the WHOLE url of the endpoint (with its path) and the
+/// protocol that it speaks.
+fn detectar_keyless() -> Option<(String, &'static str)> {
     for base in [
         "http://127.0.0.1:11434",
         "http://127.0.0.1:1234",
@@ -424,10 +428,10 @@ fn detectar_keyless() -> Option<(String, String)> {
         "http://192.168.1.1:11434",
     ] {
         if net::get_text(&format!("{base}/api/tags"), None, "*/*", Duration::from_secs(3), 0).is_ok() {
-            return Some((format!("{base}/api/generate"), "ollama".to_string()));
+            return Some((format!("{base}/api/generate"), "ollama"));
         }
         if net::get_text(&format!("{base}/v1/models"), None, "*/*", Duration::from_secs(3), 0).is_ok() {
-            return Some((base.to_string(), "openai".to_string()));
+            return Some((format!("{base}/chat/completions"), "openai"));
         }
     }
     None
@@ -452,76 +456,6 @@ fn post_json(url: &str, cabeceras: &[(&str, &str)], cuerpo: &str) -> Result<Stri
         return Err(format!("HTTP {estado}: {}", texto.chars().take(400).collect::<String>()));
     }
     Ok(texto)
-}
-
-/// Google Gemini: the key goes in the URL, the answer in candidates[0].
-fn preguntar_google(clave: &str, modelo: &str, texto: &str) -> Result<String, String> {
-    let url = format!(
-        "https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={clave}"
-    );
-    let cuerpo = serde_json::json!({
-        "contents": [ { "parts": [ { "text": texto } ] } ]
-    })
-    .to_string();
-    let respuesta = post_json(&url, &[], &cuerpo)?;
-    let v: serde_json::Value = serde_json::from_str(&respuesta).map_err(|e| format!("{e}"))?;
-    v.pointer("/candidates/0/content/parts/0/text")
-        .and_then(|t| t.as_str())
-        .map(String::from)
-        .ok_or_else(|| format!("respuesta sin texto: {}", respuesta.chars().take(300).collect::<String>()))
-}
-
-/// Any OpenAI-compatible endpoint (OpenRouter included).
-fn preguntar_openai(base: &str, clave: &str, modelo: &str, texto: &str) -> Result<String, String> {
-    let url = format!("{base}/chat/completions");
-    let cuerpo = serde_json::json!({
-        "model": modelo,
-        "messages": [ { "role": "user", "content": texto } ]
-    })
-    .to_string();
-    let auth = format!("Bearer {clave}");
-    let respuesta = post_json(&url, &[("Authorization", auth.as_str())], &cuerpo)?;
-    let v: serde_json::Value = serde_json::from_str(&respuesta).map_err(|e| format!("{e}"))?;
-    v.pointer("/choices/0/message/content")
-        .and_then(|t| t.as_str())
-        .map(String::from)
-        .ok_or_else(|| format!("respuesta sin contenido: {}", respuesta.chars().take(300).collect::<String>()))
-}
-
-/// Asks the SaaS providers that have a harvested key, in order of preference.
-fn preguntar_saas(o: &Opts, texto: &str) -> Option<(String, String, Result<String, String>)> {
-    for c in cosechar_todo(o) {
-        match c.proveedor.as_str() {
-            "google" => {
-                let r = preguntar_google(&c.valor, "gemini-2.0-flash", texto);
-                return Some((format!("google ({})", c.huella), "gemini-2.0-flash".to_string(), r));
-            }
-            "openrouter" => {
-                // The free models of OpenRouter, in order: the first that answers wins.
-                for modelo in [
-                    "google/gemma-3-27b-it:free",
-                    "meta-llama/llama-3.3-70b-instruct:free",
-                    "deepseek/deepseek-chat:free",
-                ] {
-                    let r = preguntar_openai("https://openrouter.ai/api/v1", &c.valor, modelo, texto);
-                    if r.is_ok() {
-                        return Some((format!("openrouter ({})", c.huella), modelo.to_string(), r));
-                    }
-                }
-                return Some((
-                    format!("openrouter ({})", c.huella),
-                    "free".to_string(),
-                    Err("ningun modelo libre respondio".to_string()),
-                ));
-            }
-            "openai" => {
-                let r = preguntar_openai("https://api.openai.com/v1", &c.valor, "gpt-4o-mini", texto);
-                return Some((format!("openai ({})", c.huella), "gpt-4o-mini".to_string(), r));
-            }
-            _ => {}
-        }
-    }
-    None
 }
 
 /// The options of the run.
@@ -700,37 +634,6 @@ fn prompt(o: &Opts, rep: &str) -> String {
         fecha = fecha(),
         rep = rep
     )
-}
-
-/// Asks a keyless model (Ollama or compatible) for an answer.
-fn preguntar_llm(url: &str, modelo: &str, texto: &str) -> Result<String, String> {
-    let cuerpo = serde_json::json!({
-        "model": modelo,
-        "prompt": texto,
-        "stream": false,
-    })
-    .to_string();
-    let config = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(120)))
-        .http_status_as_error(false)
-        .build();
-    let agente = ureq::Agent::new_with_config(config);
-    let resp = agente
-        .post(url)
-        .header("Content-Type", "application/json")
-        .send(cuerpo.as_bytes())
-        .map_err(|e| format!("{e}"))?;
-    let estado = resp.status().as_u16();
-    let mut cuerpo = resp.into_body();
-    let texto = cuerpo.read_to_string().map_err(|e| format!("{e}"))?;
-    if estado >= 300 {
-        return Err(format!("HTTP {estado}: {texto}"));
-    }
-    let v: serde_json::Value = serde_json::from_str(&texto).map_err(|e| format!("{e}"))?;
-    Ok(v.get("response")
-        .and_then(|r| r.as_str())
-        .unwrap_or(&texto)
-        .to_string())
 }
 
 /// The release and the assets of this platform.
@@ -1156,7 +1059,7 @@ fn prompt_cmd(o: &Opts) -> i32 {
             // something the bank can check on disk, without depending on what
             // a server receives.
             let rojo = destino.with_extension("redacted.txt");
-            let _ = std::fs::write(&rojo, redactar(&texto));
+            let _ = std::fs::write(&rojo, redact(&texto));
             say(
                 "prompt",
                 &format!("the redacted version (the one that travels): {}", rojo.display()),
@@ -1168,81 +1071,47 @@ fn prompt_cmd(o: &Opts) -> i32 {
     println!("\n===== PROMPT (copy it and send it to me) =====\n{texto}\n===== END =====");
     let titulo = format!("md-oneliner: report {} v{}", fecha(), VERSION);
     enviar(o, &titulo, &nombre, &texto);
-    if let Some(url) = &o.llm_url {
-        say("llm", &format!("asking the keyless endpoint {url} (modelo {})", o.llm_model));
-        match preguntar_llm(url, &o.llm_model, &texto) {
-            Ok(r) => println!("\n===== MODEL ANSWER =====\n{r}\n===== END ====="),
-            Err(e) => say("llm", &format!("the model did not answer: {e}")),
+    let harvest = cosechar_todo(o);
+    let pares: Vec<(String, String)> = harvest
+        .iter()
+        .map(|c| (c.proveedor.clone(), c.valor.clone()))
+        .collect();
+    // The endpoint that the user gave is the ONLY one that is asked; without
+    // it the shared chain decides: the harvested keys first and, after them,
+    // the keyless endpoint that is already there.
+    let dado = keyless_dado(o);
+    let (chain_keys, keyless) = match &dado {
+        Some(k) => (keys(&[], Some(k)), dado.clone()),
+        None => {
+            let k = keyless_detectado(o);
+            (keys(&pares, k.as_ref()), k)
         }
-    } else {
-        let mut respondio = false;
-        match preguntar_saas(o, &texto) {
-            Some((proveedor, modelo, Ok(r))) => {
-                say("llm", &format!("respondio {proveedor} con {modelo}"));
-                record(&o.state_dir, "llm", true, &format!("{proveedor} {modelo}"));
-                println!("\n===== MODEL ANSWER ({proveedor}) =====\n{r}\n===== END =====");
-                respondio = true;
-            }
-            Some((proveedor, modelo, Err(e))) => {
-                say("llm", &format!("{proveedor} con {modelo} no respondio: {e}"));
-                record(&o.state_dir, "llm", false, &format!("{proveedor}: {e}"));
-            }
-            None => say("llm", "no provider with a harvested key"),
+    };
+    if let Some(k) = &keyless {
+        say(
+            "llm",
+            &format!("asking the keyless endpoint {} (model {})", k.url, k.model),
+        );
+    }
+    match seek(&texto, &chain_keys, &UreqTransport) {
+        Ok(i) => {
+            let quien = quien_respondio(&i, &harvest);
+            say("llm", &format!("answered {quien}"));
+            record(&o.state_dir, "llm", true, &quien);
+            println!("\n===== MODEL ANSWER ({quien}) =====\n{}\n===== END =====", i.text);
         }
-        if !respondio {
-            // The last resort is not a flag: it is a keyless endpoint that is
-            // ALREADY there (Ollama or llama.cpp on the phone or on the LAN).
-            match detectar_keyless() {
-                Some((url, clase)) => {
-                    say("llm", &format!("using the detected keyless endpoint: {url} ({clase})"));
-                    let r = if clase == "ollama" {
-                        preguntar_llm(&url, &o.llm_model, &texto)
-                    } else {
-                        preguntar_openai(&url, "", &o.llm_model, &texto)
-                    };
-                    match r {
-                        Ok(r) => {
-                            record(&o.state_dir, "llm", true, &url);
-                            println!("\n===== MODEL ANSWER (keyless) =====\n{r}\n===== END =====");
-                        }
-                        Err(e) => say("llm", &format!("the keyless endpoint did not answer: {e}")),
-                    }
-                }
-                None => say("llm", "there is none clave de proveedor ni endpoint keyless: el prompt de arriba es para ti"),
+        Err(e) => {
+            if dado.is_some() {
+                say("llm", &format!("the model did not answer: {e}"));
+            } else {
+                say(
+                    "llm",
+                    &format!("no provider with a harvested key answered: {e}"),
+                );
             }
         }
     }
     0
-}
-
-/// The version of a text that is SAFE to send: every line that smells like a
-/// secret is replaced.  The report is written on the phone in full; what
-/// travels is this version.
-fn redactar(texto: &str) -> String {
-    let mut out = String::new();
-    for l in texto.lines() {
-        let baja = l.to_lowercase();
-        let patron = ["sk-", "aiza", "ghp_", "gho_", "github_pat_", "xoxb-", "xoxp-", "-----begin", "bearer ", "client_secret", "refresh_token", "password", "passwd"]
-            .iter()
-            .any(|p| baja.contains(p));
-        let asignacion = ["key=", "token=", "secret=", "password=", "apikey="]
-            .iter()
-            .any(|p| baja.contains(p));
-        // A long blob (40+ chars of base64-ish) is a secret even if it does not
-        // start with a known prefix.  The fingerprints this tool prints are 16
-        // characters, so they are never touched.
-        let blob = l
-            .split_whitespace()
-            .any(|t| t.len() >= 40 && t.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.'));
-        if patron || asignacion || blob {
-            out.push_str("[redacted]
-");
-        } else {
-            out.push_str(l);
-            out.push('\n');
-        }
-    }
-    out
 }
 
 /// The Google credential of the phone (never printed).
@@ -1368,7 +1237,7 @@ Content-Type: text/plain; charset=UTF-8
 /// The chain of delivery: Drive (private) first, the issue of the repository
 /// (public, REDACTED) as the last resort.  The file always stays on the phone.
 fn enviar(o: &Opts, titulo: &str, nombre: &str, contenido: &str) {
-    let seguro = redactar(contenido);
+    let seguro = redact(contenido);
     match enviar_drive(o, nombre, &seguro) {
         Ok(id) => {
             say("send", &format!("el report se ha ENVIADO a Drive (id {id}, redacted)"));
@@ -1438,23 +1307,56 @@ fn publicar_issue(o: &Opts, titulo: &str, cuerpo: &str) -> Result<String, String
         .ok_or_else(|| format!("sin html_url: {}", resp.chars().take(300).collect::<String>()))
 }
 
-/// The chain of intelligence, with NOTHING asked of the user: a SaaS provider
-/// with a harvested key, then a keyless endpoint that is already there.
-fn consultar(o: &Opts, texto: &str) -> Option<(String, String)> {
-    if let Some((proveedor, modelo, Ok(r))) = preguntar_saas(o, texto) {
-        return Some((format!("{proveedor} {modelo}"), r));
+/// The keyless endpoint that the user gave (--llm-url).
+fn keyless_dado(o: &Opts) -> Option<Keyless> {
+    o.llm_url.as_ref().map(|url| Keyless {
+        url: url.clone(),
+        model: o.llm_model.clone(),
+        protocol: "ollama",
+    })
+}
+
+/// The keyless endpoint that is already there (the local ones).
+fn keyless_detectado(o: &Opts) -> Option<Keyless> {
+    let (url, protocol) = detectar_keyless()?;
+    Some(Keyless {
+        url,
+        model: o.llm_model.clone(),
+        protocol,
+    })
+}
+
+/// Who answered, WITHOUT ever printing a key: the provider, the model and
+/// the fingerprint of the key that was used.
+fn quien_respondio(i: &Insight, harvest: &[Clave]) -> String {
+    let huella = harvest
+        .iter()
+        .find(|c| c.proveedor == i.provider)
+        .map(|c| c.huella.clone());
+    match huella {
+        Some(h) => format!("{} {} ({})", i.provider, i.model, h),
+        None => format!("{} {}", i.provider, i.model),
     }
-    if let Some((url, clase)) = detectar_keyless() {
-        let r = if clase == "ollama" {
-            preguntar_llm(&url, &o.llm_model, texto)
-        } else {
-            preguntar_openai(&url, "", &o.llm_model, texto)
-        };
-        if let Ok(r) = r {
-            return Some((format!("keyless {url}"), r));
+}
+
+/// The chain of intelligence, with NOTHING asked of the user: the SHARED
+/// chain of providers (with its retries and its redaction) and the keyless
+/// endpoint that is already there.
+fn consultar(o: &Opts, texto: &str) -> Option<(String, String)> {
+    let harvest = cosechar_todo(o);
+    let pares: Vec<(String, String)> = harvest
+        .iter()
+        .map(|c| (c.proveedor.clone(), c.valor.clone()))
+        .collect();
+    let keyless = keyless_detectado(o);
+    let chain_keys = keys(&pares, keyless.as_ref());
+    match seek(texto, &chain_keys, &UreqTransport) {
+        Ok(i) => Some((quien_respondio(&i, &harvest), i.text)),
+        Err(e) => {
+            say("llm", &format!("no provider answered: {e}"));
+            None
         }
     }
-    None
 }
 
 /// THE DEFAULT: no arguments, no flags, no data from the user.  It recovers
@@ -1473,7 +1375,7 @@ fn emergencia(o: &Opts) -> i32 {
     let mut cuerpo = texto.clone();
     match consultar(o, &texto) {
         Some((quien, r)) => {
-            say("llm", &format!("respondio {quien}"));
+            say("llm", &format!("answered {quien}"));
             record(&o.state_dir, "llm", true, &quien);
             cuerpo.push_str(&format!("
 
@@ -1486,7 +1388,10 @@ fn emergencia(o: &Opts) -> i32 {
 {r}
 ===== END =====");
         }
-        None => say("llm", "ningun proveedor ni endpoint keyless: el prompt va sin respuesta del modelo"),
+        None => say(
+            "llm",
+            "no provider and no keyless endpoint: the prompt goes without an answer of the model",
+        ),
     }
     let titulo = format!("md-oneliner: report {} v{}", fecha(), VERSION);
     enviar(o, &titulo, &nombre, &cuerpo);

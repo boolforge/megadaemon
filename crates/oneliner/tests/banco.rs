@@ -6,6 +6,8 @@
 //! what says whether each use does what it says.  It uses no network: the
 //! API base points at a local server and the assets are served from memory.
 
+use megadaemon_intel::{Request, Transport};
+use megadaemon_oneliner::{keys, seek, Keyless};
 use megadaemon_rescate::checksum;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -235,8 +237,12 @@ fn run_tool(l: &Lab, base: &str, deadline: u64, args: &[&str]) -> (i32, String) 
         .env("MD_ONELINER_NO_SELF_UPDATE", "1")
         .env_remove("GITHUB_TOKEN")
         .env_remove("GEMINI_API_KEY")
+        .env_remove("GOOGLE_API_KEY")
+        .env_remove("GOOGLE_GENAI_API_KEY")
         .env_remove("OPENROUTER_API_KEY")
         .env_remove("OPENAI_API_KEY")
+        .env_remove("MINIMAX_API_KEY")
+        .env_remove("ANTHROPIC_API_KEY")
         .current_dir(&l.root);
     // The run has a deadline: a tool that hangs is killed and the test says so.
     let mut child = cmd.stdout(std::process::Stdio::piped())
@@ -599,4 +605,159 @@ fn help_lists_the_uses_and_the_default_mode() {
     assert_eq!(code, 0, "{output}");
     assert!(output.contains("emergency"), "{output}");
     assert!(output.contains("self-update"), "{output}");
+}
+
+// ------------------------------------------------------- shared intelligence --
+
+/// A transport that RECORDS what the chain sends and answers what the test
+/// says: it is the proof that the consumer really calls the shared chain
+/// (and not a copy of it).
+struct Falso {
+    /// The requests that the chain sent.
+    enviadas: std::sync::Mutex<Vec<Request>>,
+    /// What it answers.
+    cuerpo: String,
+}
+
+impl Falso {
+    fn nuevo(cuerpo: &str) -> Falso {
+        Falso {
+            enviadas: std::sync::Mutex::new(Vec::new()),
+            cuerpo: cuerpo.to_string(),
+        }
+    }
+}
+
+impl Transport for Falso {
+    fn send(&self, request: &Request) -> Result<String, String> {
+        self.enviadas.lock().unwrap().push(request.clone());
+        Ok(self.cuerpo.clone())
+    }
+}
+
+#[test]
+fn the_consumer_asks_the_shared_chain_and_the_prompt_travels_redacted() {
+    let falso = Falso::nuevo("{\"choices\":[{\"message\":{\"content\":\"the answer\"}}]}");
+    let claves = keys(
+        &[("openrouter".to_string(), "sk-or-falsa".to_string())],
+        None,
+    );
+    let informe = "the daemon is DEAD\nthe key of the provider is sk-or-SECRETO-1234567890\n";
+    let i = seek(informe, &claves, &falso).expect("the chain must answer");
+    assert_eq!(i.provider, "openrouter");
+    assert_eq!(i.model, "google/gemma-3-27b-it:free");
+    assert_eq!(i.text, "the answer");
+    assert_eq!(i.attempts, 1);
+    // The chain REALLY sent the request of the report...
+    let enviadas = falso.enviadas.lock().unwrap();
+    assert_eq!(enviadas.len(), 1, "the chain must send one request");
+    let enviada = &enviadas[0];
+    assert_eq!(enviada.proveedor, "openrouter");
+    assert!(
+        enviada.cuerpo.contains("the daemon is DEAD"),
+        "the prompt did not travel: {}",
+        enviada.cuerpo
+    );
+    // ...and the secret of the report was REDACTED before traveling.
+    assert!(
+        !enviada.cuerpo.contains("sk-or-SECRETO"),
+        "the secret traveled: {}",
+        enviada.cuerpo
+    );
+    assert!(
+        enviada.cuerpo.contains("[redacted]"),
+        "nothing was redacted: {}",
+        enviada.cuerpo
+    );
+    // The key of the provider goes ONLY in the header, never in the body.
+    assert!(
+        !enviada.cuerpo.contains("sk-or-falsa"),
+        "the key traveled in the body: {}",
+        enviada.cuerpo
+    );
+    let cabeceras: Vec<&str> = enviada
+        .cabeceras
+        .iter()
+        .map(|(_, valor)| valor.as_str())
+        .collect();
+    assert!(
+        cabeceras.iter().any(|v| v.contains("sk-or-falsa")),
+        "the key did not reach the provider: {:?}",
+        cabeceras
+    );
+}
+
+#[test]
+fn the_consumer_gives_the_ollama_endpoint_to_the_shared_chain() {
+    let falso = Falso::nuevo("{\"response\":\"from ollama\"}");
+    let keyless = Keyless {
+        url: "http://127.0.0.1:11434/api/generate".to_string(),
+        model: "llama3".to_string(),
+        protocol: "ollama",
+    };
+    let claves = keys(&[], Some(&keyless));
+    let i = seek("the report", &claves, &falso).expect("the chain must answer");
+    assert_eq!(i.provider, "keyless");
+    assert_eq!(i.model, "llama3");
+    assert_eq!(i.text, "from ollama");
+    let enviadas = falso.enviadas.lock().unwrap();
+    assert_eq!(enviadas.len(), 1);
+    assert_eq!(enviadas[0].url, "http://127.0.0.1:11434/api/generate");
+    assert!(
+        enviadas[0].cuerpo.contains("\"model\":\"llama3\""),
+        "{}",
+        enviadas[0].cuerpo
+    );
+}
+
+#[test]
+fn the_consumer_gives_the_openai_endpoint_to_the_shared_chain() {
+    let falso = Falso::nuevo("{\"choices\":[{\"message\":{\"content\":\"from llama.cpp\"}}]}");
+    let keyless = Keyless {
+        url: "http://127.0.0.1:1234/chat/completions".to_string(),
+        model: "llama3".to_string(),
+        protocol: "openai",
+    };
+    let claves = keys(&[], Some(&keyless));
+    let i = seek("the report", &claves, &falso).expect("the chain must answer");
+    assert_eq!(i.provider, "keyless-openai");
+    assert_eq!(i.text, "from llama.cpp");
+    let enviadas = falso.enviadas.lock().unwrap();
+    assert_eq!(enviadas.len(), 1);
+    assert_eq!(enviadas[0].url, "http://127.0.0.1:1234/chat/completions");
+    assert!(
+        enviadas[0].cuerpo.contains("\"messages\""),
+        "{}",
+        enviadas[0].cuerpo
+    );
+}
+
+// -------------------------------------------------------- the emergency path --
+
+#[test]
+fn the_emergency_path_asks_the_shared_chain_and_says_when_there_is_none() {
+    let l = lab();
+    let (base, map, _) = shared_server();
+    release_into(&map, &base, &fake_daemon(), false);
+    let port = health_server();
+    // NO arguments at all: that IS the emergency path (recover, diagnose,
+    // find an intelligence by itself, write the report and send it).
+    let (_code, output) = run_tool(&l, &base, 3, &["--port", &port.to_string()]);
+    // The message of the SHARED chain is the one that is printed: nobody
+    // answered because there is no key and no keyless endpoint.
+    assert!(
+        output.contains("no provider answered: no provider"),
+        "the shared chain was not asked: {output}"
+    );
+    assert!(
+        output.contains("no provider and no keyless endpoint"),
+        "the emergency path did not say it: {output}"
+    );
+    // The report was written anyway: the prompt goes without an answer.
+    let found = std::fs::read_dir(&l.state).unwrap().flatten().any(|e| {
+        e.file_name()
+            .to_string_lossy()
+            .starts_with("md-oneliner-report-")
+    });
+    assert!(found, "the report was not written: {output}");
 }

@@ -29,8 +29,24 @@ pub struct Peticion {
 /// The transport: the caller decides how the bytes travel.
 pub trait Transporte {
     /// Sends one request and returns the body of the answer.
-    fn enviar(&self, peticion: &Peticion) -> Result<String, String>;
+    fn send(&self, request: &Peticion) -> Result<String, String>;
 }
+
+/// The English name of [Peticion]: ONE request of the chain.
+pub type Request = Peticion;
+
+/// The English name of [Transporte]: the transport that the caller injects.
+pub use Transporte as Transport;
+
+/// The English name of [Claves]: the keys that the caller harvested.
+pub type Keys = Claves;
+
+/// The English name of [Respuesta]: the answer and who gave it.
+pub type Answer = Respuesta;
+
+/// The English name of [redactar]: the version of a text that is SAFE to
+/// send.
+pub use redactar as redact;
 
 /// The keys the caller harvested.  The VALUES never leave the process except
 /// in the request to the provider.
@@ -44,6 +60,11 @@ pub struct Claves {
     pub openai: Option<String>,
     /// A keyless endpoint that is already there (Ollama, llama.cpp).
     pub keyless: Option<String>,
+    /// The model to ask for in the keyless endpoints (the local ones).
+    pub model_keyless: Option<String>,
+    /// A keyless endpoint that speaks the OpenAI protocol (llama.cpp, LM
+    /// Studio): the body is the one of a chat, not the one of Ollama.
+    pub keyless_openai: Option<String>,
 }
 
 /// A stable, non-reversible tag for the journal (FNV-1a 64, 16 hex).
@@ -154,13 +175,27 @@ pub fn cadena(texto: &str, claves: &Claves) -> Vec<Peticion> {
             ),
         });
     }
+    // The keyless endpoints: the model is the one the caller asks for (the
+    // local models have their own names, not "local").
+    let model = json_escape(claves.model_keyless.as_deref().unwrap_or("local"));
     if let Some(url) = &claves.keyless {
         v.push(Peticion {
             proveedor: "keyless",
-            modelo: "local".to_string(),
+            modelo: model.clone(),
             url: url.clone(),
             cabeceras: vec![("Content-Type".into(), "application/json".into())],
-            cuerpo: format!("{{\"model\":\"local\",\"prompt\":\"{t}\",\"stream\":false}}"),
+            cuerpo: format!("{{\"model\":\"{model}\",\"prompt\":\"{t}\",\"stream\":false}}"),
+        });
+    }
+    if let Some(url) = &claves.keyless_openai {
+        v.push(Peticion {
+            proveedor: "keyless-openai",
+            modelo: model.clone(),
+            url: url.clone(),
+            cabeceras: vec![("Content-Type".into(), "application/json".into())],
+            cuerpo: format!(
+                "{{\"model\":\"{model}\",\"messages\":[{{\"role\":\"user\",\"content\":\"{t}\"}}]}}"
+            ),
         });
     }
     v
@@ -214,6 +249,10 @@ pub struct Respuesta {
     pub intentos: usize,
 }
 
+/// The English name of [preguntar]: asks the chain until ONE provider
+/// answers something usable.
+pub use preguntar as ask;
+
 /// Asks the chain until ONE provider answers something usable.
 ///
 /// It is extremely redundant on purpose: every provider is tried REINTENTOS
@@ -234,7 +273,7 @@ pub fn preguntar(
     for p in &peticiones {
         for _ in 0..REINTENTOS {
             intentos += 1;
-            match transporte.enviar(p) {
+            match transporte.send(p) {
                 Ok(cuerpo) => match extraer(&cuerpo) {
                     Some(t) if !t.trim().is_empty() => {
                         return Ok(Respuesta {

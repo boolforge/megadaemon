@@ -65,6 +65,11 @@ megadaemon-redact = { path = "../crates/redact" }
 # reason as the gates: the part that speaks a protocol does NOT need the
 # device, so it compiles in seconds and it is tested without a browser.
 megadaemon-webcdp = { path = "../crates/webcdp" }
+# The SHARED intelligence: the chain of providers, the retries, the redaction
+# and the prompts live in ONE crate with NO dependencies of its own.  The HTTP
+# transport is INJECTED by the caller (ureq here): no new dependency enters
+# the tree.
+megadaemon-intel = { path = "../crates/intel" }
 # Backup Engine KDF: **Argon2id** (RFC 9106), the same KDF that measures
 # Swift Backup. `default-features = false` + `alloc` deja fuera `password-hash`
 # y `rand` => **cero dependencias de entropía del sistema** (Android no siempre
