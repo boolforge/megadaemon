@@ -47,5 +47,5 @@
 # the guard was rewritten in American English.  The ceiling goes to the REAL
 # measured value (20.444), as this very file says: it is still a ratchet and
 # from here it can only go DOWN.
-idioma|18742
+idioma|18538
 britanico|0

@@ -1,79 +1,79 @@
-//! MegaDaemon — **AUTORREPARACIÓN AUTOMÁTICA**: el daemon se arregla SOLO.
+//! MegaDaemon — **AUTOMATIC SELF-REPAIR**: The daemon fixes itself.
 //!
 //! QUÉ ES
 //!   `reparar_entorno` sabe **reparar el entorno** (ficheros, binario, key,
-//!   plantilla) pero hay que **llamarlo**.  Este módulo convierte esa
-//!   capacidad en un **ciclo automático**: el daemon **detecta** los fallos,
-//!   **se autorrepara** sin que nadie lance un script a mano, y **deja
-//!   rastro** de lo que hizo.
+//! template) but you have to **call it**.  This module converts that
+//! capacity in an **automatic cycle**: the daemon **detects** failures,
+//! **heals itself** without anyone launching a script by hand, and **lets
+//! trace** of what he did.
 //!
-//! EL PROCESO QUE SE AUTOMATIZA
+//! THE PROCESS THAT IS AUTOMATED
 //!   El guion es el de `tools/restaurar-movil.sh` (el script de referencia):
-//!   **PARAR** todo el stack (orden inverso al de arranque: keeper → watchdog
+//! **STOP** the entire stack (reverse order of start: keeper → watchdog
 //!   → supervisor → cloudflared → daemon) → **LIMPIAR** (copias `.bak*` en
 //!   `service.d`, URLs de túnel reseteadas) → **ARRANCAR** uno de cada →
-//!   **VERIFICAR**.  Aquí se hace lo mismo, pero **desde dentro** y con un
-//!   presupuesto para no entrar en bucle.
+//! **VERIFY**.  The same thing is done here, but **from within** and with a
+//! Budget to avoid going into a loop.
 //!
-//! MEASURED (2026-11-28, móvil): el "pastel" de procesos (4 supervisores, 4
-//! watchdogs, 5 cloudflared, 6 daemons, load1=58) **no es un residuo: se
+//! MEASURED (2026-11-28, mobile): the process "pie" (4 supervisors, 4
+//! watchdogs, 5 cloudflared, 6 daemons, load1=58) **not a residual: it
 //!   relanza**.  La causa está en el keeper: `[ -r /proc/<pid>/cmdline ] ||
 //!   continue` ⇒ si el cmdline no es legible el proceso se cuenta como MUERTO
-//!   ⇒ el guardian relanza el supervisor detrás del que ya está vivo.
+//! ⇒ the guardian relaunches the supervisor behind the one who is already alive.
 //!
-//! LAS DOS REGLAS QUE LO CAMBIAN TODO
-//!   1. **Ficheros de PID, no leer cmdlines.**  La comprobación de vida es
+//! THE TWO RULES THAT CHANGE EVERYTHING
+//! 1. **PID files, do not read cmdlines.** The live check is
 //!      **PID + `/proc/<pid>` + señal 0**.  "No se pudo leer" **NO** puede
-//!      contar como "no existe": si no, el motor de reparación sería el
-//!      siguiente que multiplica los procesos.
-//!   2. **Identificar el canónico comparando el argv ELEMENTO a ELEMENTO.**
+//! count as "does not exist": if not, the repair engine would be the
+//! following that multiplies the processes.
+//! 2. **Identify the canonical by comparing the argv ELEMENT to ELEMENT.**
 //!      La copia `.bak-50k` tiene la ruta canónica como **prefijo**: un
 //!      `contains` la tomaría por la canónica (y la dejaría duplicando).
 //!
 //! IDEMPOTENCIA
-//!   Restaurar dos veces seguidas no rompe nada ni mata lo que está sano:
-//!   la fase de desinfección sólo mata **duplicados**, nunca el canónico.
+//! Restoring twice in a row doesn't break anything or kill what's healthy:
+//! the disinfection phase only kills **duplicates**, never the canonical one.
 //!
-//! EL BUCLE (lo que NO debe pasar)
-//!   * **Presupuesto**: máximo de restauraciones por hora (3 por defecto).
-//!   * **Marca de "ya restaurado"** con marca de tiempo: si vuelve a salir
-//!     el **mismo** conjunto de síntomas dentro del enfriamiento, no se
-//!     repite (si aparece un síntoma **nuevo**, sí se actúa).
-//!   * **Backoff creciente** tras un fallo: 5 → 15 → 45 → 120 min.
-//!   * Un fallo **no** reintenta acciones **históricas**: cada intento
-//!     recalcula el plan desde el estado actual.
+//! THE LOOP (what should NOT happen)
+//! * **Budget**: maximum restorations per hour (3 by default).
+//! * **"already restored" mark** with timestamp: if it comes back
+//! the **same** set of symptoms within the chill, not
+//! repeat (if a **new** symptom appears, action is taken).
+//! * **Increasing backoff** after a failure: 5 → 15 → 45 → 120 min.
+//! * A failure **does not** retry **historical** actions: each attempt
+//! recalculates the plan from the current state.
 //!
 //! Autoría: sesión root de MegaDaemon (2026-11-28).
 
 use serde_json::{json, Value};
 use std::path::Path;
 
-/// Versión del esquema (la UI la usa para detectar deriva).
+/// Schema version (used by the UI to detect drift).
 pub const VERSION: &str = "autorreparacion/v1";
 
 /// Fichero de estado (presupuesto + registro) dentro del `state_dir`.
 pub const FICHERO_ESTADO: &str = "autorreparacion.json";
 
-/// Log de las restauraciones (en el prefijo, junto al resto del stack).
+/// Log of the restorations (in the prefix, along with the rest of the stack).
 pub const FICHERO_LOG: &str = "autorreparacion.log";
 
-/// Puerto **legacy** del MCP (0x2235).  Si algo lo escucha, sobra.
+/// MCP **legacy** port (0x2235).  If you listen to something, it's superfluous.
 pub const PUERTO_LEGACY: u16 = 8765;
 
-/// Script del túnel (levanta cloudflared + watchdog).
+/// Tunnel script (raises cloudflared + watchdog).
 pub const NOMBRE_CLOUDFLARED: &str = "98-cloudflared.sh";
 
-/// Script del watchdog del túnel.
+/// Tunnel watchdog script.
 pub const NOMBRE_WATCHDOG: &str = "tunnel-watchdog.sh";
 
-/// Script del puente ADB.
+/// ADB Bridge Script.
 pub const NOMBRE_ADB_TCP: &str = "91-adb-tcp.sh";
 
-/// Antigüedad máxima (segundos) de la última publicación de telemetría
-/// antes de dar la telemetría por **fallida**.
+/// Maximum age (seconds) of last telemetry publication
+/// before giving the telemetry as **failed**.
 ///
-/// MEASURED (2026-11-28): la telemetría se publica cada 15 min ⇒ 3 ciclos
-/// de margen (45 min) antes de sospechar.
+/// MEASURED (2026-11-28): Telemetry published every 15 min ⇒ 3 cycles
+/// margin (45 min) before suspecting.
 pub const TELEMETRIA_MAX_VIEJA_S: i64 = 45 * 60;
 
 /// Ficheros de `service.d` cuya copia `.bak*` es **un segundo servicio**
@@ -131,26 +131,26 @@ fn ficheros_service_d() -> Vec<String> {
 }
 
 // ---------------------------------------------------------------------------
-// PROCESOS
+// PROCESSES
 // ---------------------------------------------------------------------------
 
-/// Un proceso del sistema, con su argv **elemento a elemento**.
+/// A system process, with its argv **element by element**.
 ///
 /// `legible == false` significa que **no se pudo leer** el `cmdline`
-/// (SELinux).  Eso **NO** significa que el proceso esté muerto: la vida se
+/// (SELinux).  That does **NOT** mean that the process is dead: life is
 /// comprueba por PID + `/proc/<pid>` + señal 0.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Proceso {
     /// PID.
     pub pid: i32,
-    /// argv partido por NUL (vacío si no se pudo leer).
+    /// argv split by NUL (empty if could not be read).
     pub argv: Vec<String>,
     /// ¿Se pudo leer el `cmdline`?
     pub legible: bool,
 }
 
 impl Proceso {
-    /// Un proceso con argv conocido.
+    /// A process with known argv.
     pub fn nuevo(pid: i32, argv: &[&str]) -> Proceso {
         Proceso {
             pid,
@@ -160,7 +160,7 @@ impl Proceso {
     }
 
     /// Un proceso cuyo `cmdline` **no se pudo leer** (pero que puede estar
-    /// vivo: no lo confundimos con "muerto").
+    /// alive: we do not confuse it with "dead").
     pub fn ilegible(pid: i32) -> Proceso {
         Proceso {
             pid,
@@ -169,25 +169,25 @@ impl Proceso {
         }
     }
 
-    /// ¿El argv **elemento a elemento** contiene este valor exacto?
+    /// Does the **element by element** argv contain this exact value?
     pub fn tiene_elemento(&self, valor: &str) -> bool {
         self.argv.iter().any(|a| a == valor)
     }
 
     /// ¿Algún elemento **empieza** por este valor?  (la copia `.bak-50k`
-    /// tiene la ruta canónica como prefijo ⇒ NO es la canónica, pero se
-    /// parece).
+    /// has the canonical route as a prefix ⇒ It is NOT the canonical, but it is
+    /// seems).
     pub fn empieza_por(&self, valor: &str) -> bool {
         self.argv.iter().any(|a| a.starts_with(valor))
     }
 
-    /// ¿Algún elemento **termina** en este valor?
+    /// Do any elements **end** at this value?
     pub fn termina_en(&self, valor: &str) -> bool {
         self.argv.iter().any(|a| a.ends_with(valor))
     }
 }
 
-/// Un rol del stack del móvil.
+/// A role of the mobile stack.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Rol {
     /// El supervisor de Magisk (`99-megadaemon.sh`).
@@ -203,7 +203,7 @@ pub enum Rol {
 }
 
 impl Rol {
-    /// Nombre estable (para logs y tests).
+    /// Stable name (for logs and tests).
     pub fn nombre(&self) -> &'static str {
         match self {
             Rol::Supervisor => "supervisor",
@@ -217,8 +217,8 @@ impl Rol {
     /// **Orden INVERSO al de arranque** (el de `restaurar-movil.sh`):
     /// keeper → watchdog → supervisor → cloudflared → daemon.
     ///
-    /// Se para al revés porque el keeper es el que **relanza** al
-    /// supervisor: si se para el supervisor antes, el keeper lo revive.
+    /// It stops backwards because the keeper is the one who **relaunches** the
+    /// supervisor: if the supervisor is stopped before, the keeper revives it.
     pub fn orden_parada() -> [Rol; 5] {
         [
             Rol::Keeper,
@@ -229,23 +229,23 @@ impl Rol {
         ]
     }
 
-    /// ¿Es el supervisor?  (es el único con "canónico" propio).
+    /// Is it the supervisor?  (it is the only one with its own "canonical").
     pub fn es_supervisor(&self) -> bool {
         matches!(self, Rol::Supervisor)
     }
 }
 
 // ---------------------------------------------------------------------------
-// LA COSTURA: EL SISTEMA
+// SEWING: THE SYSTEM
 // ---------------------------------------------------------------------------
 
-/// Todo lo que el motor necesita del sistema **pasa por aquí** ⇒ el módulo
-/// es testeable en un PC, sin disco y sin móvil.
+/// Everything the engine needs from the system **passes here** ⇒ the module
+/// It can be tested on a PC, without a disk and without a mobile phone.
 pub trait Sistema {
-    /// Instante actual (epoch, segundos).
+    /// Current instant (epoch, seconds).
     fn ahora(&self) -> i64;
 
-    /// Lista los procesos del sistema.
+    /// List the system processes.
     fn procesos(&self) -> Vec<Proceso>;
 
     /// ¿Existe `/proc/<pid>`?
@@ -254,25 +254,25 @@ pub trait Sistema {
     /// Envía una señal (0 = "¿existe?").  `true` = entregada.
     fn senal(&self, pid: i32, sig: i32) -> bool;
 
-    /// Lee un fichero de texto.
+    /// Read a text file.
     fn leer(&self, ruta: &str) -> Option<String>;
 
-    /// Escribe un fichero (sobrescribe).
+    /// Writes a file (overwrites).
     fn escribir(&self, ruta: &str, contenido: &str, modo: u32) -> Result<(), String>;
 
-    /// **Añade** una línea a un fichero (log).
+    /// **Adds** a line to a file (log).
     fn anadir(&self, ruta: &str, linea: &str) -> Result<(), String>;
 
-    /// ¿Existe la ruta?
+    /// Does the route exist?
     fn existe(&self, ruta: &str) -> bool;
 
-    /// ¿Es un directorio?
+    /// Is it a directory?
     fn es_dir(&self, ruta: &str) -> bool;
 
-    /// Borra un fichero.
+    /// Delete a file.
     fn remover(&self, ruta: &str) -> Result<(), String>;
 
-    /// Nombres de las entradas de un directorio.
+    /// Names of directory entries.
     fn listar(&self, dir: &str) -> Vec<String>;
 
     /// Modo de un fichero (`0o7777`).
@@ -281,48 +281,48 @@ pub trait Sistema {
     /// Puertos con **listener** (leídos de `/proc/net/tcp`).
     fn puertos_listen(&self) -> Vec<u16>;
 
-    /// Sonda HTTP: devuelve el código de respuesta (0 = no hubo respuesta).
+    /// HTTP probe: returns the response code (0 = no response).
     fn sondear(&self, url: &str) -> Result<u16, String>;
 
-    /// Lanza un proceso **desligado** (no muere con el padre).
+    /// Launches a **detached** process (does not die with the parent).
     fn lanzar(&self, argv: &[&str]) -> Result<(), String>;
 
-    /// SHA-256 de un fichero.
+    /// SHA-256 of a file.
     fn sha256(&self, ruta: &str) -> Option<String>;
 
-    // --- Acciones que son del INTERIOR del daemon ------------------------
-    // (van por el trait para que el test pueda simularlas)
+    // --- Actions that are INSIDE the daemon ------------------------
+    // (they go through the trait so that the test can simulate them)
 
-    /// Reconcilia el stack embebido (ficheros del supervisor, keeper, ...).
+    /// Reconcile the embedded stack (supervisor files, keeper, ...).
     fn reconciliar_stack(&self) -> Vec<String>;
 
-    /// Repara el entorno (binario, API key, plantilla): el motor base.
+    /// Fix the environment (binary, API key, template): the base engine.
     fn reparar_entorno_base(&self) -> Vec<String>;
 
-    /// Publica la telemetría en Drive.
+    /// Publish telemetry to Drive.
     fn publicar_telemetria(&self) -> Result<(), String>;
 
-    /// Publica el canal (estado local + paste).
+    /// Publish the channel (local state + paste).
     fn publicar_canal(&self) -> Result<(), String>;
 
-    /// Abre (o crea) el tablero de la instancia.
+    /// Open (or create) the instance dashboard.
     fn abrir_tablero(&self, ruta: &str) -> Result<(), String>;
 
-    /// SHA-256 del binario **en servicio** (la foto del arranque).
+    /// SHA-256 binary **in service** (boot photo).
     fn sha_de_arranque(&self) -> String;
 
     /// Candidatas donde puede vivir `board.sqlite`.
     fn dirs_tablero(&self) -> Vec<String>;
 
     /// Los **eslabones** del motor base (`reparar_entorno`: prefijo,
-    /// binario en servicio, supervisor, keeper, API key, credenciales,
-    /// plantilla).  Van al mismo informe que los síntomas.
+    /// binary in service, supervisor, keeper, API key, credentials,
+    /// template).  They go to the same report as the symptoms.
     fn eslabones_entorno(&self) -> Vec<Value>;
 
-    /// Las 3 líneas del informe del motor base (qué / toca / bloquea).
+    /// The 3 lines of the base engine report (what/touches/blocks).
     fn informe_entorno(&self) -> Vec<String>;
 
-    /// Nº de ficheros del stack desfasados.
+    /// Number of outdated stack files.
     fn desfasados_stack(&self) -> u32;
 }
 
@@ -330,7 +330,7 @@ pub trait Sistema {
 // CONFIGURACIÓN
 // ---------------------------------------------------------------------------
 
-/// Configuración del restaurador.
+/// Recloser configuration.
 #[derive(Debug, Clone)]
 pub struct Config {
     /// La configuración del motor base (`reparar_entorno`).
@@ -341,21 +341,21 @@ pub struct Config {
     pub entorno: crate::repair_environment::Config,
     /// Directorio de los scripts de Magisk (`service.d`).
     pub service_d: String,
-    /// Ruta del script del túnel.
+    /// Tunnel script path.
     pub ruta_cloudflared: String,
-    /// Ruta del watchdog del túnel.
+    /// Tunnel watchdog route.
     pub ruta_watchdog: String,
-    /// Ruta del puente ADB.
+    /// ADB Bridge Route.
     pub ruta_adb_tcp: String,
     /// Puerto del cockpit (el que sirve `/health`).
     pub puerto: u16,
-    /// Máximo de restauraciones **por hora**.
+    /// Maximum restorations **per hour**.
     pub max_por_hora: u32,
-    /// Enfriamiento tras una restauración correcta (segundos).
+    /// Cooldown after successful reset (seconds).
     pub enfriamiento_s: i64,
-    /// Backoff creciente tras un fallo (minutos).
+    /// Increasing backoff after a failure (minutes).
     pub backoff_min: Vec<u64>,
-    /// Periodo del ciclo automático (minutos).
+    /// Automatic cycle period (minutes).
     pub intervalo_min: u64,
 }
 
@@ -363,7 +363,7 @@ impl Config {
     /// Configuración autodetectada.
     pub fn del_entorno() -> Config {
         // Las rutas vienen del motor base (`repair_environment::Config`): una
-        // sola fuente de verdad (aquí no se repite ninguna).
+        // single source of truth (none is repeated here).
         let entorno = crate::repair_environment::Config::del_entorno();
         let service_d = entorno.service_d.clone();
         let puerto = entorno.puerto;
@@ -385,37 +385,37 @@ impl Config {
         }
     }
 
-    /// Ruta del **binario en servicio** (la manda el motor base).
+    /// Route of the **binary in service** (it is sent by the base engine).
     pub fn binario(&self) -> String {
         self.entorno.binario()
     }
 
-    /// Ruta del supervisor **canónico**.
+    /// Supervisor path **canonical**.
     pub fn ruta_supervisor(&self) -> String {
         self.entorno.ruta_supervisor.clone()
     }
 
-    /// Ruta del keeper.
+    /// Keeper route.
     pub fn ruta_keeper(&self) -> String {
         self.entorno.ruta_keeper.clone()
     }
 
-    /// Ruta del estado.
+    /// State route.
     pub fn state_dir(&self) -> String {
         self.entorno.state_dir.clone()
     }
 
-    /// Ruta del fichero de estado (presupuesto + registro).
+    /// Path of the status file (budget + registration).
     pub fn ruta_estado(&self) -> String {
         format!("{}/{}", self.state_dir(), FICHERO_ESTADO)
     }
 
-    /// Ruta del log de restauraciones.
+    /// Restoration log path.
     pub fn ruta_log(&self) -> String {
         format!("{}/{}", self.entorno.prefijo, FICHERO_LOG)
     }
 
-    /// Candidatas del fichero de URL del túnel (en este orden).
+    /// Tunnel URL file candidates (in this order).
     pub fn rutas_url_tunel(&self) -> Vec<String> {
         vec![
             format!("{}/tunnel.url", self.entorno.prefijo),
@@ -429,24 +429,24 @@ impl Config {
 // SÍNTOMAS
 // ---------------------------------------------------------------------------
 
-/// Un síntoma medido del móvil (2026-11-28) con su acción.
+/// A measured symptom of the mobile phone (2026-11-28) with its action.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Sintoma {
-    /// Más de un supervisor / watchdog / cloudflared / daemon.
+    /// More than one supervisor/watchdog/cloudflared/daemon.
     MultiplicacionProcesos,
     /// `tunnel.url` es la URL de la API (o está vacía).
     UrlTunelInvalida,
-    /// El túnel no responde (sonda HTTP 0).
+    /// The tunnel is not responding (HTTP probe 0).
     TunelCaido,
-    /// El 8765 (legacy) tiene listener ⇒ sobra.
+    /// The 8765 (legacy) has plenty of listener ⇒.
     PuertoLegacyVivo,
     /// El daemon no responde en `/health`.
     DaemonSinHealth,
-    /// El binario en servicio ≠ el de disco (build desfasado).
+    /// The binary in service ≠ the one on disk (outdated build).
     BinarioDesfasado,
-    /// La telemetría no se publica (credenciales ausentes/0600 o falla).
+    /// Telemetry is not published (missing credentials/0600 or failure).
     TelemetriaNoPublicada,
-    /// El canal no está publicado (repo/relé/paste/Drive).
+    /// Channel is not published (repo/relay/paste/Drive).
     CanalNoPublicado,
     /// La base de la instancia no existe (`board.sqlite`).
     BaseInstanciaAusente,
@@ -457,7 +457,7 @@ pub enum Sintoma {
 }
 
 impl Sintoma {
-    /// Todos los síntomas (en el orden de la lista del jefe).
+    /// All symptoms (in the order of the boss's list).
     pub fn todos() -> [Sintoma; 11] {
         [
             Sintoma::MultiplicacionProcesos,
@@ -474,7 +474,7 @@ impl Sintoma {
         ]
     }
 
-    /// Nombre estable (para logs, informes y tests).
+    /// Stable name (for logs, reports and tests).
     pub fn nombre(&self) -> &'static str {
         match self {
             Sintoma::MultiplicacionProcesos => "multiplicacion_procesos",
@@ -491,7 +491,7 @@ impl Sintoma {
         }
     }
 
-    /// Qué pasa (el nombre del síntoma, en palabras).
+    /// What's wrong (the name of the symptom, in words).
     pub fn que(&self) -> &'static str {
         match self {
             Sintoma::MultiplicacionProcesos => "hay mas de un proceso por rol (pastel de procesos)",
@@ -510,7 +510,7 @@ impl Sintoma {
         }
     }
 
-    /// Qué hace el motor para arreglarlo.
+    /// What does the engine do to fix it?
     pub fn toca(&self) -> &'static str {
         match self {
             Sintoma::MultiplicacionProcesos => {
@@ -536,22 +536,22 @@ impl Sintoma {
     }
 }
 
-/// El veredicto de un síntoma.
+/// The verdict of a symptom.
 #[derive(Debug, Clone)]
 pub struct Diagnostico {
     /// Qué síntoma.
     pub sintoma: Sintoma,
-    /// ¿Está presente?
+    /// Is it present?
     pub presente: bool,
-    /// ¿El daemon puede **arreglarlo solo**?
+    /// Can the daemon **fix it itself**?
     ///
-    /// No todos los fallos se pueden arreglar sin una persona: si faltan
-    /// las credenciales de Drive, el daemon **no puede inventarlas**
+    /// Not all faults can be fixed without a person: if they are missing
+    /// Drive credentials, the daemon **cannot invent them**
     /// (`reparar_entorno` lo dice: "el daemon no puede inventarlas").
-    /// Ese síntoma se INFORMA pero no dispara una restauración ⇒ no
-    /// consume presupuesto ni entra en bucle.
+    /// That symptom is REPORTED but does not trigger a restore ⇒ no
+    /// consumes budget or enters a loop.
     pub accionable: bool,
-    /// Detalle (cifras, rutas, PIDs).
+    /// Detail (figures, routes, PIDs).
     pub detalle: String,
 }
 
@@ -565,7 +565,7 @@ impl Diagnostico {
         }
     }
 
-    /// Un síntoma que el daemon **no** puede arreglar solo.
+    /// A symptom that the daemon **cannot** fix itself.
     fn no_accionable(sintoma: Sintoma, presente: bool, detalle: impl Into<String>) -> Diagnostico {
         Diagnostico {
             sintoma,
@@ -575,7 +575,7 @@ impl Diagnostico {
         }
     }
 
-    /// JSON del veredicto.
+    /// JSON of the verdict.
     pub fn a_json(&self) -> Value {
         json!({
             "sintoma": self.sintoma.nombre(),
@@ -589,15 +589,15 @@ impl Diagnostico {
 }
 
 // ---------------------------------------------------------------------------
-// LA URL DEL TÚNEL
+// THE TUNNEL URL
 // ---------------------------------------------------------------------------
 
-/// ¿Es esta URL un **túnel** válido?
+/// Is this URL a valid **tunnel**?
 ///
 /// MEASURED (2026-11-23, móvil): el `grep` cogía `https://api.trycloudflare.com`
-/// (la URL de la **API** que el propio cloudflared escribe en su log) ⇒ el
+/// (the URL of the **API** that cloudflared itself writes in its log) ⇒ the
 /// fichero `tunnel.url` guardaba una URL que **no** es el túnel ⇒ el móvil se
-/// quedaba "sin URL pública".
+/// was left with "no public URL".
 ///
 /// Criterio (el de `deploy/99-megadaemon.sh:500-511`): host `*.trycloudflare.com`
 /// que **no** sea `api.` ni `developers.`.
@@ -605,7 +605,7 @@ pub fn url_tunel_valida(url: &str) -> bool {
     motivo_url_tunel(url).is_empty()
 }
 
-/// Por qué la URL **no** es válida (vacío = válida).
+/// Why the URL is **not** valid (empty = valid).
 pub fn motivo_url_tunel(url: &str) -> String {
     let u = url.trim();
     if u.is_empty() {
@@ -627,7 +627,7 @@ pub fn motivo_url_tunel(url: &str) -> String {
     String::new()
 }
 
-/// Host de una URL (sin esquema, puerto ni ruta).
+/// Host of a URL (no scheme, port or route).
 fn host_de(url: &str) -> Option<String> {
     let resto = match url.split_once("://") {
         Some((_, r)) => r,
@@ -644,14 +644,14 @@ fn host_de(url: &str) -> Option<String> {
 }
 
 // ---------------------------------------------------------------------------
-// IDENTIFICAR LOS PROCESOS
+// IDENTIFY THE PROCESSES
 // ---------------------------------------------------------------------------
 
-/// ¿Este proceso es el **supervisor canónico**?
+/// Is this process the **canonical supervisor**?
 ///
 /// Se compara el argv **elemento a elemento**: la copia `.bak-50k` tiene la
 /// ruta canónica como **prefijo**, así que `contains` la tomaría por la
-/// canónica (y dejaría el pastel de supervisores).
+/// canonical (and would leave the supervisor pie).
 pub fn es_supervisor_canonico(p: &Proceso, ruta_canonica: &str) -> bool {
     p.tiene_elemento(ruta_canonica)
 }
@@ -686,16 +686,16 @@ pub fn rol_de(p: &Proceso, cfg: &Config) -> Option<Rol> {
     None
 }
 
-/// ¿El proceso **está vivo**?
+/// Is the process **alive**?
 ///
 /// MEASURED (2026-11-28): la comprobación es **PID + `/proc/<pid>` + señal 0**.
-/// "No se pudo leer el cmdline" **NO** cuenta como "no existe": si contara,
-/// el motor de reparación sería el siguiente que multiplica los procesos.
+/// "Could not read cmdline" **NOT** counts as "does not exist": if it did,
+/// The repair engine would be the next one that multiplies the processes.
 pub fn vivo(sis: &dyn Sistema, pid: i32) -> bool {
     sis.proc_existe(pid) && sis.senal(pid, 0)
 }
 
-/// Los procesos de un rol **que están vivos**.
+/// The processes of a role **that are alive**.
 pub fn vivos_del_rol(sis: &dyn Sistema, cfg: &Config, rol: Rol) -> Vec<Proceso> {
     sis.procesos()
         .into_iter()
@@ -705,32 +705,32 @@ pub fn vivos_del_rol(sis: &dyn Sistema, cfg: &Config, rol: Rol) -> Vec<Proceso> 
 }
 
 // ---------------------------------------------------------------------------
-// EL PRESUPUESTO (el "no entrar en bucle")
+// THE BUDGET (the "not entering a loop")
 // ---------------------------------------------------------------------------
 
-/// El estado persistente: presupuesto + registro de restauraciones.
+/// The persistent state: budget + restoration log.
 #[derive(Debug, Clone, Default)]
 pub struct Estado {
-    /// Las restauraciones (historial).  Cada una dice qué la disparó.
+    /// Restorations (history).  Each one says what triggered her.
     pub restauraciones: Vec<Restauracion>,
-    /// Fallos **consecutivos** (⇒ backoff creciente).
+    /// **Consecutive** failures (⇒ increasing backoff).
     pub fallos_consecutivos: u32,
-    /// Instante del último intento (haya sido o no un éxito).
+    /// Moment of the last attempt (whether or not it was a success).
     pub ultimo_intento: i64,
-    /// Instante del último **éxito**.
+    /// Moment of the last **success**.
     pub ultimo_exito: i64,
-    /// Instante a partir del cual se puede volver a restaurar.
+    /// Moment from which it can be restored again.
     pub proximo_permitido: i64,
 }
 
-/// Una restauración (una entrada del registro).
+/// A restore (a registry entry).
 #[derive(Debug, Clone)]
 pub struct Restauracion {
     /// Cuándo.
     pub ts: i64,
     /// Qué síntomas la Propagation.
     pub sintomas: Vec<String>,
-    /// Qué se hizo.
+    /// What was done.
     pub acciones: Vec<String>,
     /// Resultado: `ok` | `fallo` | `presupuesto`.
     pub resultado: String,
@@ -750,7 +750,7 @@ impl Restauracion {
     }
 }
 
-/// Carga el estado del disco (tolerante: si no hay, estado vacío).
+/// Load disk state (tolerant: if none, empty state).
 pub fn cargar_estado(sis: &dyn Sistema, ruta: &str) -> Estado {
     let Some(raw) = sis.leer(ruta) else {
         return Estado::default();
@@ -806,7 +806,7 @@ pub fn cargar_estado(sis: &dyn Sistema, ruta: &str) -> Estado {
     e
 }
 
-/// Guarda el estado en disco.
+/// Save the state to disk.
 pub fn guardar_estado(sis: &dyn Sistema, ruta: &str, e: &Estado) -> Result<(), String> {
     let v = json!({
         "version": VERSION,
@@ -841,7 +841,7 @@ pub fn motivo_presupuesto_hora(cfg: &Config, e: &Estado, ahora: i64) -> String {
     String::new()
 }
 
-/// Por qué **no** se puede restaurar ahora (vacío = se puede).
+/// Why **can't** be restored now (empty = can).
 pub fn motivo_bloqueo(
     sis: &dyn Sistema,
     cfg: &Config,
@@ -850,7 +850,7 @@ pub fn motivo_bloqueo(
     ahora: i64,
 ) -> String {
     let _ = sis;
-    // 1) backoff por fallos consecutivos.
+    // 1) backoff for consecutive failures.
     if e.fallos_consecutivos > 0 && ahora < e.proximo_permitido {
         return format!(
             "backoff: {} fallo(s) consecutivo(s); faltan {} s",
@@ -865,12 +865,12 @@ pub fn motivo_bloqueo(
         return tope;
     }
 
-    // 3) la marca de "ya restaurado" (enfriamiento).
+    // 3) the mark "already restored" (cooling).
     if ahora < e.proximo_permitido {
-        // Si el conjunto de síntomas es el MISMO que el de la última
-        // restauración correcta, no se repite: es el bucle que hay que
-        // evitar.  Si son síntomas **nuevos**, se actúa (es un problema
-        // distinto).
+        // If the set of symptoms is the SAME as the last
+        // correct restoration, it is not repeated: it is the loop that must be
+        // avoid.  If they are **new** symptoms, action is taken (it is a problem
+        // distinct).
         let mismos = e
             .restauraciones
             .iter()
@@ -898,11 +898,11 @@ pub fn motivo_bloqueo(
 // EL DIAGNÓSTICO
 // ---------------------------------------------------------------------------
 
-/// Diagnostica **todos** los síntomas medidos.
+/// Diagnoses **all** measured symptoms.
 pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
     let mut v = Vec::new();
 
-    // --- 1) MULTIPLICACIÓN DE PROCESOS ---------------------------------
+    // --- 1) MULTIPLICATION OF PROCESSES ---------------------------------
     let mut detalle = String::new();
     let mut multiplicado = false;
     for rol in [
@@ -934,7 +934,7 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
         },
     ));
 
-    // --- 2) URL DEL TÚNEL INVÁLIDA ---------------------------------------
+    // --- 2) INVALID TUNNEL URL ---------------------------------------
     let url = leer_url_tunel(sis, cfg);
     let motivo = motivo_url_tunel(&url);
     v.push(Diagnostico::nuevo(
@@ -947,7 +947,7 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
         },
     ));
 
-    // --- 3) EL TÚNEL NO RESPONDE ----------------------------------------
+    // --- 3) THE TUNNEL IS NOT RESPONSING ----------------------------------------
     let (caido, detalle) = if motivo.is_empty() {
         match sis.sondear(&url) {
             Ok(code) => {
@@ -961,7 +961,7 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
     };
     v.push(Diagnostico::nuevo(Sintoma::TunelCaido, caido, detalle));
 
-    // --- 4) EL 8765 (LEGACY) TIENE LISTENER ------------------------------
+    // --- 4) 8765 (LEGACY) HAS LISTENER ------------------------------
     let puertos = sis.puertos_listen();
     let legacy = puertos.contains(&puerto_legacy());
     v.push(Diagnostico::nuevo(
@@ -978,7 +978,7 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
         ),
     ));
 
-    // --- 5a) EL DAEMON NO RESPONDE EN /health -----------------------------
+    // --- 5a) THE DAEMON DOES NOT RESPONSE IN /health -----------------------------
     let url_health = format!("http://127.0.0.1:{}/health", cfg.puerto);
     let (sin_health, detalle) = match sis.sondear(&url_health) {
         Ok(code) => (code != 200, format!("sonda {url_health} -> HTTP {code}")),
@@ -990,7 +990,7 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
         detalle,
     ));
 
-    // --- 5b) EL BINARIO EN SERVICIO != EL DE DISCO -----------------------
+    // --- 5b) THE BINARY IN SERVICE != THE ONE ON DISK -----------------------
     let sha_servicio = sis.sha_de_arranque();
     let sha_disco = sis.sha256(&cfg.binario());
     let desfasado = match (sha_servicio.as_str(), sha_disco.as_deref()) {
@@ -1012,12 +1012,12 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
         ),
     ));
 
-    // --- 6) LA TELEMETRÍA NO SE PUBLICA ----------------------------------
-    // MEASURED (2026-11-28): el diagnóstico NO publica nada (subir a Drive en
-    // cada diagnóstico es caro yfulminoso).  Se mira:
-    //   * las credenciales (¿están? ¿con el modo 0600?);
-    //   * el índice local: cuándo se publicó la última vez (si es viejo,
-    //     la publicación está fallando).
+    // --- 6) TELEMETRY IS NOT PUBLISHED ----------------------------------
+    // MEASURED (2026-11-28): Diagnostic does NOT publish anything (upload to Drive in
+    // each diagnosis is expensive and fulminous).  It looks:
+    // * credentials (are they? with mode 0600?);
+    // * the local index: when it was last published (if old,
+    // publishing is failing).
     let creds = format!("{}/gdrive_credentials.json", cfg.state_dir());
     let modo = sis.modo(&creds);
     let (sin_creds, creds_mal) = match modo {
@@ -1025,8 +1025,8 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
         Some(m) => (false, m != 0o600),
     };
     let diag_telemetria = if sin_creds {
-        // Sin credenciales el daemon NO puede inventarlas: se informa,
-        // pero no se dispara una restauración (no se puede arreglar solo).
+        // Without credentials the daemon CANNOT invent them: it is reported,
+        // but it doesn't trigger a restore (it can't fix itself).
         Diagnostico::no_accionable(
             Sintoma::TelemetriaNoPublicada,
             true,
@@ -1042,7 +1042,7 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
             ),
         )
     } else {
-        // ¿Cuándo se publicó la última vez?
+        // When was it last published?
         let indice = crate::telemetria::ruta_indice(Some(&cfg.state_dir()));
         let ultima = sis
             .leer(&indice.display().to_string())
@@ -1072,15 +1072,15 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
     };
     v.push(diag_telemetria);
 
-    // --- 7) EL CANAL NO ESTÁ PUBLICADO -----------------------------------
+    // --- 7) THE CHANNEL IS NOT PUBLISHED -----------------------------------
     // MEASURED (2026-11-28, CI): esto leía con `channel::read_channel_json`,
-    // que va al SISTEMA DE FICHEROS REAL.  En el banco (y en cualquier
+    // which goes to the REAL FILE SYSTEM.  In the bank (and in any
     // prueba con el `Fake`) el `channel.json` del entorno de mentira no se
     // veía => el síntoma salía SIEMPRE presente (falso positivo) y rompía
     // `un_entorno_sano_no_tiene_sintomas` y
     // `el_ciclo_no_hace_nada_si_no_hay_sintomas`.
     // Ahora se lee por el MISMO `sis` que el resto del diagnóstico (igual que
-    // la telemetría, justo arriba).
+    // telemetry, just above).
     let canal_path =
         crate::channel::channel_path(Some(&cfg.state_dir()), crate::channel::CHANNEL_JSON)
             .display()
@@ -1136,7 +1136,7 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
         detalle,
     ));
 
-    // --- 8a) LA BASE DE LA INSTANCIA NO EXISTE ----------------------------
+    // --- 8a) THE BASIS OF THE INSTANCE DOES NOT EXIST ----------------------------
     let dirs = sis.dirs_tablero();
     let base = dirs
         .iter()
@@ -1163,17 +1163,17 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
         format!("stack: {desfasados} fichero(s) desfasado(s)"),
     ));
 
-    // --- 9) FALTAN FICHEROS DEL STACK ------------------------------------
+    // --- 9) FILES ARE MISSING FROM THE STACK ------------------------------------
     let mut faltan: Vec<String> = Vec::new();
     for (nombre, ruta) in [
         ("99-megadaemon.sh".to_string(), cfg.ruta_supervisor()),
         ("97-megadaemon-keeper.sh".to_string(), cfg.ruta_keeper()),
         (nombre_cloudflared(), cfg.ruta_cloudflared.clone()),
         (nombre_adb_tcp(), cfg.ruta_adb_tcp.clone()),
-        // MEASURED (2026-12-07): el vigilante del tunel ya no es un FICHERO
-        // del stack: es nativo y va DENTRO del daemon (el guardian,
-        // mobile/keeper.rs).  Por eso no se comprueba aqui (si se comprobara,
-        // el daemon se quejaria de un stack incompleto para siempre).
+        // MEASURED (2026-12-07): the tunnel guard is no longer a FILE
+        // of the stack: it is native and goes INSIDE the daemon (the guardian,
+        // mobile/keeper.rs).  That's why it is not checked here (if it were checked,
+        // the daemon would complain about an incomplete stack forever).
     ] {
         if !sis.existe(&ruta) {
             faltan.push(format!("{nombre} ({ruta})"));
@@ -1192,7 +1192,7 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
     v
 }
 
-/// Lee la URL del túnel de donde esté (la primera que exista).
+/// Read the URL of the tunnel from wherever it is (the first one that exists).
 pub fn leer_url_tunel(sis: &dyn Sistema, cfg: &Config) -> String {
     for ruta in cfg.rutas_url_tunel() {
         if let Some(c) = sis.leer(&ruta) {
@@ -1209,14 +1209,14 @@ pub fn leer_url_tunel(sis: &dyn Sistema, cfg: &Config) -> String {
 // LA RESTAURACIÓN
 // ---------------------------------------------------------------------------
 
-/// Cómo terminó una restauración.
+/// How a restoration ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Resultado {
     /// Se arregló.
     Ok,
-    /// Falló (⇒ backoff creciente).
+    /// Failed (⇒ increasing backoff).
     Fallo,
-    /// No se tocó nada por el presupuesto / la marca de "ya restaurado".
+    /// Nothing was touched due to the budget/marking of "already restored".
     Presupuesto,
     /// No había ningún síntoma.
     SinSintomas,
@@ -1233,27 +1233,27 @@ impl Resultado {
     }
 }
 
-/// El informe de una restauración.
+/// The report of a restoration.
 #[derive(Debug, Clone)]
 pub struct Informe {
     /// Cómo terminó.
     pub resultado: Resultado,
-    /// Qué síntomas la dispararon.
+    /// What symptoms triggered it.
     pub sintomas: Vec<String>,
-    /// Qué se hizo.
+    /// What was done.
     pub acciones: Vec<String>,
     /// Qué quedó (la verificación).
     pub verificacion: Vec<String>,
-    /// Por qué no se hizo (si aplica).
+    /// Why it was not done (if applicable).
     pub motivo: Option<String>,
-    /// Instante.
+    /// Instant.
     pub ts: i64,
     /// Duración.
     pub duracion_s: i64,
 }
 
 impl Informe {
-    /// JSON del informe.
+    /// JSON of the report.
     pub fn a_json(&self) -> Value {
         json!({
             "ok": self.resultado == Resultado::Ok,
@@ -1267,7 +1267,7 @@ impl Informe {
         })
     }
 
-    /// Las líneas del informe (para el log y el CLI).
+    /// The report lines (for the log and the CLI).
     pub fn lineas(&self) -> Vec<String> {
         let mut v = vec![format!(
             "autorreparacion: {} (resultado: {})",
@@ -1291,16 +1291,16 @@ impl Informe {
     }
 }
 
-/// **Restaura** el entorno: desinfecta, limpia, reinstala, arranca y verifica.
+/// **Restore** the environment: disinfect, clean, reinstall, boot and verify.
 ///
-/// Es **IDEMPOTENTE**: llamarla dos veces no rompe nada ni mata lo sano.
+/// It is **IDEMPOTENT**: calling it twice does not break anything nor kill what is healthy.
 pub fn restaurar(sis: &dyn Sistema, cfg: &Config, sintomas: &[Sintoma], forzar: bool) -> Informe {
     let inicio = sis.ahora();
     let mut acciones: Vec<String> = Vec::new();
     let mut verificacion: Vec<String> = Vec::new();
     let nombres: Vec<String> = sintomas.iter().map(|s| s.nombre().to_string()).collect();
 
-    // --- 0) el presupuesto (el bucle) -----------------------------------
+    // --- 0) the budget (the loop) -----------------------------------
     let ruta_estado = cfg.ruta_estado();
     let mut estado = cargar_estado(sis, &ruta_estado);
     // MEASURED (2026-12-06, the forensic audit): `forzar` skipped the budget
@@ -1326,19 +1326,19 @@ pub fn restaurar(sis: &dyn Sistema, cfg: &Config, sintomas: &[Sintoma], forzar: 
         return informe;
     }
 
-    // --- 1) PARAR: el stack, en el ORDEN INVERSO al de arranque ---------
-    // keeper → watchdog → supervisor → cloudflared → daemon (el de
-    // tools/restaurar-movil.sh).  Se matan los duplicados y NUNCA el
-    // canónico; el daemon nunca se suicida.
+    // --- 1) STOP: the stack, in the REVERSE ORDER of starting ---------
+    // keeper → watchdog → supervisor → cloudflared → daemon (the one from
+    // tools/restore-mobile.sh).  Duplicates are killed and NEVER the
+    // canonical; the daemon never commits suicide.
     if sintomas.contains(&Sintoma::MultiplicacionProcesos)
         || sintomas.contains(&Sintoma::TunelCaido)
     {
         acciones.extend(parar(sis, cfg, sintomas));
     }
 
-    // --- 2) LIMPIAR: copias .bak* y URLs del túnel ----------------------
+    // --- 2) CLEAN: .bak* copies and tunnel URLs ----------------------
     // La URL se resetea si es invalida (la de la API) o si el túnel está
-    // caído (la URL vieja apuntaría a un túnel muerto).
+    // down (the old URL would point to a dead tunnel).
     if sintomas.contains(&Sintoma::UrlTunelInvalida) || sintomas.contains(&Sintoma::TunelCaido) {
         acciones.extend(limpiar_urls(sis, cfg));
     }
@@ -1348,7 +1348,7 @@ pub fn restaurar(sis: &dyn Sistema, cfg: &Config, sintomas: &[Sintoma], forzar: 
         acciones.extend(limpiar_copias_service_d(sis, cfg));
     }
 
-    // --- 3) REINSTALAR: el motor base + el stack ------------------------
+    // --- 3) REINSTALL: the base engine + the stack ------------------------
     if sintomas.contains(&Sintoma::FicherosStackAusentes)
         || sintomas.contains(&Sintoma::StackDesfasado)
     {
@@ -1360,7 +1360,7 @@ pub fn restaurar(sis: &dyn Sistema, cfg: &Config, sintomas: &[Sintoma], forzar: 
         acciones.push(format!("entorno: {l}"));
     }
 
-    // --- 4) ARRANCAR: uno de cada ---------------------------------------
+    // --- 4) STARTER: one of each ---------------------------------------
     if sintomas.contains(&Sintoma::TunelCaido)
         || sintomas.contains(&Sintoma::UrlTunelInvalida)
         || sintomas.contains(&Sintoma::MultiplicacionProcesos)
@@ -1371,18 +1371,18 @@ pub fn restaurar(sis: &dyn Sistema, cfg: &Config, sintomas: &[Sintoma], forzar: 
         acciones.extend(arrancar_supervisor_y_keeper(sis, cfg));
     }
 
-    // --- 5) EL DAEMON: uno de cada, y no puede matarse a sí mismo ------
+    // --- 5) THE DAEMON: one of each, and he cannot kill himself ------
     if sintomas.contains(&Sintoma::DaemonSinHealth) || sintomas.contains(&Sintoma::BinarioDesfasado)
     {
         acciones.extend(reiniciar_daemon(sis, cfg));
     }
 
-    // --- 6) EL 8765 LEGACY: sobra ---------------------------------------
+    // --- 6) THE 8765 LEGACY: leftover ---------------------------------------
     if sintomas.contains(&Sintoma::PuertoLegacyVivo) {
         acciones.extend(parar_legacy(sis, cfg));
     }
 
-    // --- 7) TELEMETRÍA Y CANAL ------------------------------------------
+    // --- 7) TELEMETRY AND CHANNEL ------------------------------------------
     if sintomas.contains(&Sintoma::TelemetriaNoPublicada) {
         acciones.extend(arreglar_telemetria(sis, cfg));
     }
@@ -1390,15 +1390,15 @@ pub fn restaurar(sis: &dyn Sistema, cfg: &Config, sintomas: &[Sintoma], forzar: 
         acciones.extend(arreglar_canal(sis, cfg));
     }
 
-    // --- 8) LA BASE DE LA INSTANCIA -------------------------------------
+    // --- 8) THE BASIS OF THE INSTANCE -------------------------------------
     if sintomas.contains(&Sintoma::BaseInstanciaAusente) {
         acciones.extend(crear_base(sis, cfg));
     }
 
-    // --- 9) VERIFICAR ----------------------------------------------------
+    // --- 9) VERIFY ----------------------------------------------------
     verificacion.extend(verificar(sis, cfg));
 
-    // --- 10) el registro -------------------------------------------------
+    // --- 10) registration -------------------------------------------------
     let fin = sis.ahora();
     let duracion = fin - inicio;
     let hay_fallo = acciones
@@ -1420,7 +1420,7 @@ pub fn restaurar(sis: &dyn Sistema, cfg: &Config, sintomas: &[Sintoma], forzar: 
         duracion_s: duracion,
     };
 
-    // presupuesto + marca de "ya restaurado"
+    // quote + "already restored" mark
     estado.ultimo_intento = fin;
     if informe.resultado == Resultado::Ok {
         estado.fallos_consecutivos = 0;
@@ -1440,7 +1440,7 @@ pub fn restaurar(sis: &dyn Sistema, cfg: &Config, sintomas: &[Sintoma], forzar: 
         resultado: informe.resultado.as_str().to_string(),
         duracion_s: duracion,
     });
-    // el historial no crece sin límite
+    // history does not grow without limit
     if estado.restauraciones.len() > 50 {
         let exceso = estado.restauraciones.len() - 50;
         estado.restauraciones.drain(0..exceso);
@@ -1455,29 +1455,29 @@ pub fn restaurar(sis: &dyn Sistema, cfg: &Config, sintomas: &[Sintoma], forzar: 
     informe
 }
 
-/// **PARA** el stack en el **orden inverso al de arranque**
+/// **STOP** the stack in the **reverse order of starting**
 /// (keeper → watchdog → supervisor → cloudflared → daemon).
 ///
 /// MEASURED (2026-11-28): ese orden es el de `tools/restaurar-movil.sh` y
-/// no es casualidad: el keeper va **primero** porque es el que **relanza**
-/// al supervisor (si se para el supervisor antes, el keeper lo revive y
-/// volvemos a tener dos supervisores: el "pastel" de procesos).
+/// It is not a coincidence: the keeper goes **first** because he is the one who **relaunches**
+/// to the supervisor (if the supervisor is stopped before, the keeper revives him and
+/// we once again have two supervisors: the "cake" of processes).
 ///
-/// Las reglas duras (y por qué):
-///   * el supervisor **canónico** nunca se mata: es el que sabe relanzar
+/// The tough rules (and why):
+/// * the **canonical** supervisor is never killed: he is the one who knows how to relaunch
 ///     el daemon y el túnel;
-///   * el daemon **nunca** se mata a sí mismo (es un suicidio): si el
-///     duplicado es **nosotros**, se avisa y se sigue;
-///   * de cada rol se deja **UNO**: el canónico, o el más antiguo.
+/// * the daemon **never** kills itself (it is a suicide): if the
+/// duplicate is **we**, be warned and followed;
+/// * **ONE** is left for each role: the canonical one, or the oldest.
 ///   * con el túnel **caído** el `cloudflared` se para **entero** (arranque
-///     en frío): es el único caso en que se para el que se quedaba.
+/// cold): it is the only case in which the one who stayed stops.
 /// Stops a process with grace: SIGTERM first and SIGKILL only if it does not
 /// die.
 ///
 /// MEASURED (2026-12-06, the forensic audit): the processes were killed with
 /// SIGKILL and they may be WRITING board.sqlite: the kill could leave the
 /// database half written.  Now the process is ASKED to die (SIGTERM), it has
-/// a second to close what it has open, and only then is it killed.
+/// a second to close what it has opened, and only then is it killed.
 pub fn parar_proceso(sis: &dyn Sistema, pid: i32) -> bool {
     let _ = sis.senal(pid, 15);
     std::thread::sleep(std::time::Duration::from_millis(1000));
@@ -1497,14 +1497,14 @@ pub fn parar(sis: &dyn Sistema, cfg: &Config, sintomas: &[Sintoma]) -> Vec<Strin
         if vs.is_empty() {
             continue;
         }
-        // El que se queda: el canónico (si lo hay), si no el más antiguo
-        // (menor PID) ⇒ el que lleva más tiempo con vida.
+        // The one who stays: the canonical (if there is one), if not the oldest
+        // (lowest PID) ⇒ the one that has been alive the longest.
         let se_queda = vs
             .iter()
             .find(|p| rol.es_supervisor() && es_supervisor_canonico(p, &cfg.ruta_supervisor()))
             .cloned()
             .unwrap_or_else(|| vs.iter().min_by_key(|p| p.pid).cloned().unwrap());
-        // ¿Toca parar el rol ENTERO (arranque en frío)?
+        // Is it necessary to stop the ENTIRE role (cold start)?
         let frio = rol == Rol::Cloudflared && tunel_caido;
 
         for p in &vs {
@@ -1543,7 +1543,7 @@ pub fn parar(sis: &dyn Sistema, cfg: &Config, sintomas: &[Sintoma]) -> Vec<Strin
     acciones
 }
 
-/// Resetea las URLs del túnel (las reescribe el supervisor al arrancar).
+/// Resets the tunnel URLs (the supervisor rewrites them when booting).
 pub fn limpiar_urls(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
     let mut acciones = Vec::new();
     for ruta in cfg.rutas_url_tunel() {
@@ -1580,7 +1580,7 @@ pub fn limpiar_copias_service_d(sis: &dyn Sistema, cfg: &Config) -> Vec<String> 
     acciones
 }
 
-/// Arranca el túnel (y su watchdog) si no hay ninguno vivo.
+/// Start the tunnel (and its watchdog) if none are alive.
 pub fn arrancar_tunel(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
     let mut acciones = Vec::new();
     if !vivos_del_rol(sis, cfg, Rol::Cloudflared).is_empty() {
@@ -1600,16 +1600,16 @@ pub fn arrancar_tunel(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
     acciones
 }
 
-/// Arranca el supervisor canónico y el keeper si no hay ninguno vivo.
+/// Starts the canonical supervisor and the keeper if none are alive.
 pub fn arrancar_supervisor_y_keeper(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
     let mut acciones = Vec::new();
-    // MEASURED (2026-12-07): el watchdog del tunel NO se arranca desde aqui.
-    // El vigilante NATIVO va dentro del daemon (el guardian, mobile/keeper.rs,
-    // con la maquina de estados y la parada del cloudflared POR PID) y el
-    // script de shell queda de RESPALDO legacy, y lo lanza el
+    // MEASURED (2026-12-07): the tunnel watchdog is NOT started from here.
+    // The NATIVE watchdog goes inside the daemon (the guardian, mobile/keeper.rs,
+    // with the state machine and the cloudflared stop BY PID) and the
+    // shell script remains BACKUP legacy, and is launched by
     // `98-cloudflared.sh`.  Si el daemon lo arrancara tambien, habria DOS
-    // vigilantes peleandose por el tunel (cada uno relanzando y cambiando el
-    // hostname cada 60 s: la flota se queda ciega).
+    // watchmen fighting through the tunnel (each relaunching and changing the
+    // hostname every 60s: fleet goes blind).
     if vivos_del_rol(sis, cfg, Rol::Supervisor).is_empty() {
         if sis.existe(&cfg.ruta_supervisor()) {
             match sis.lanzar(&["sh", &cfg.ruta_supervisor()]) {
@@ -1639,10 +1639,10 @@ pub fn arrancar_supervisor_y_keeper(sis: &dyn Sistema, cfg: &Config) -> Vec<Stri
     acciones
 }
 
-/// Reinicia el daemon (para que cargue el binario de disco / desatraseque).
+/// Restart the daemon (so that it loads the disk/unbackup binary).
 ///
-/// El daemon **no se mata a sí mismo**: se lanza un ayudante desligado que
-/// lo mata un instante después, y lo revive el supervisor.
+/// The daemon **does not kill itself**: an unbound helper is released that
+/// He kills him a moment later, and the supervisor revives him.
 pub fn reiniciar_daemon(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
     let mut acciones = Vec::new();
     let yo = std::process::id() as i32;
@@ -1651,8 +1651,8 @@ pub fn reiniciar_daemon(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
         acciones.push("no hay daemon vivo: lo arranca el supervisor (no se toca nada)".to_string());
         return acciones;
     }
-    // Si no hay supervisor vivo, **no** se toca el daemon: sin supervisor
-    // nadie lo relanzaría y el móvil se quedaría sin daemon para siempre.
+    // If no supervisor is alive, the daemon is **not** touched: no supervisor
+    // No one would relaunch it and the phone would be left without a daemon forever.
     if vivos_del_rol(sis, cfg, Rol::Supervisor).is_empty() {
         acciones.push(
             "no hay supervisor vivo: NO se reinicia el daemon (quedaria sin quien lo relance)"
@@ -1683,13 +1683,13 @@ pub fn reiniciar_daemon(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
     acciones
 }
 
-/// Para el listener del 8765 (el MCP legacy sobra).
+/// For the 8765 listener (the MCP legacy is unnecessary).
 pub fn parar_legacy(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
     let mut acciones = Vec::new();
     if !sis.puertos_listen().contains(&puerto_legacy()) {
         return acciones;
     }
-    // Se para el proceso del MCP legacy (el que tiene el 8765).
+    // The legacy MCP process (the one with 8765) is stopped.
     let yo = std::process::id() as i32;
     for p in sis.procesos() {
         if !p.termina_en("android-mcp") && !p.termina_en("mcp-legacy") {
@@ -1715,7 +1715,7 @@ pub fn parar_legacy(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
     acciones
 }
 
-/// Arregla el modo de las credenciales y republica la telemetría.
+/// Fix credentials mode and republish telemetry.
 pub fn arreglar_telemetria(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
     let mut acciones = Vec::new();
     let creds = format!("{}/gdrive_credentials.json", cfg.state_dir());
@@ -1734,7 +1734,7 @@ pub fn arreglar_telemetria(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
     acciones
 }
 
-/// Republica el canal.
+/// Republish the channel.
 pub fn arreglar_canal(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
     let mut acciones = Vec::new();
     match sis.publicar_canal() {
@@ -1745,7 +1745,7 @@ pub fn arreglar_canal(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
     acciones
 }
 
-/// Crea (abre) el tablero de la instancia.
+/// Creates (opens) the instance dashboard.
 pub fn crear_base(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
     let mut acciones = Vec::new();
     let dirs = sis.dirs_tablero();
@@ -1758,7 +1758,7 @@ pub fn crear_base(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
     acciones
 }
 
-/// Verifica el estado final (lo que queda).
+/// Check the final state (what remains).
 pub fn verificar(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
     let mut v = Vec::new();
     for rol in [
@@ -1788,10 +1788,10 @@ pub fn verificar(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
 }
 
 // ---------------------------------------------------------------------------
-// EL CICLO AUTOMÁTICO
+// THE AUTOMATIC CYCLE
 // ---------------------------------------------------------------------------
 
-/// Un ciclo: diagnostica y, si hay síntomas, restaura.
+/// One cycle: diagnose and, if there are symptoms, restore.
 ///
 /// Devuelve el informe (o `None` si no había nada que hacer).
 pub fn ciclo(sis: &dyn Sistema, cfg: &Config) -> Option<Informe> {
@@ -1802,7 +1802,7 @@ pub fn ciclo(sis: &dyn Sistema, cfg: &Config) -> Option<Informe> {
     Some(restaurar(sis, cfg, &presentes, false))
 }
 
-/// El ciclo automático en segundo plano (el hilo del daemon).
+/// The automatic loop in the background (the daemon thread).
 pub fn bucle(minutos: u64) -> Result<std::thread::JoinHandle<()>, String> {
     std::thread::Builder::new()
         .name("autorreparacion".to_string())
@@ -1810,8 +1810,8 @@ pub fn bucle(minutos: u64) -> Result<std::thread::JoinHandle<()>, String> {
             let cfg = Config::del_entorno();
             let sis = SistemaReal;
             loop {
-                // MEASURED (2026-11-28): con la bateria en "seal" el trabajo
-                // discrecional se espacia (mismo criterio que el resto).
+                // MEASURED (2026-11-28): with the battery in "signal" the work
+                // discretionary is spaced (same criteria as the rest).
                 let espera = if crate::battery_advanced::modo_ahorro_activo() {
                     minutos * 4
                 } else {
@@ -1829,7 +1829,7 @@ pub fn bucle(minutos: u64) -> Result<std::thread::JoinHandle<()>, String> {
 }
 
 // ---------------------------------------------------------------------------
-// LA IMPLEMENTACIÓN REAL
+// THE ACTUAL IMPLEMENTATION
 // ---------------------------------------------------------------------------
 
 /// El sistema real (disco + `/proc` + red).
@@ -1845,9 +1845,9 @@ impl Sistema for SistemaReal {
 
     fn procesos(&self) -> Vec<Proceso> {
         // MEASURED (2026-11-30): la lectura de `/proc` vive en `crate::procs`,
-        // la **fuente única** (el mismo módulo que usará el runtime nativo
+        // the **single source** (the same module that the native runtime will use
         // `megadaemon-movil`). Aquí sólo se delega: no puede haber dos
-        // implementaciones del barrido.
+        // sweep implementations.
         //
         // La lectura del `cmdline` está **acotada** a 4.096 B (antes se leía
         // entero): es el mismo tope que usa el shell con `head -c 4096`.
@@ -1932,7 +1932,7 @@ impl Sistema for SistemaReal {
                 let Ok(p) = u16::from_str_radix(hex, 16) else {
                     continue;
                 };
-                // El estado 0A es LISTEN.
+                // State 0A is LISTEN.
                 let estado = linea.split_whitespace().nth(3).unwrap_or("");
                 if estado == "0A" && !v.contains(&p) {
                     v.push(p);
@@ -1963,9 +1963,9 @@ impl Sistema for SistemaReal {
             .stdin(std::process::Stdio::null())
             .spawn()
             // MEASURED (2026-12-05, el móvil): el `Child` se soltaba sin
-            // esperarle y cada relanzamiento dejaba un zombi de
+            // wait for him and each relaunch left a zombie of
             // `megadaemon-core` (más de 20 en el móvil).  `setsid` sale
-            // enseguida, así que esperarle es inmediato y lo recoge.
+            // right away, so waiting for him is immediate and he picks it up.
             .and_then(|mut h| h.wait().map(|_| ()))
             .map_err(|e| format!("lanzar {argv:?}: {e}"))
     }
@@ -2064,10 +2064,10 @@ impl Sistema for SistemaReal {
 }
 
 // ---------------------------------------------------------------------------
-// LAS TRES ENTRADAS: MCP, HTTP y CLI
+// THE THREE ENTRIES: MCP, HTTP and CLI
 // ---------------------------------------------------------------------------
 
-/// El estado completo (diagnóstico + presupuesto + registro) en JSON.
+/// The complete status (diagnosis + quote + registration) in JSON.
 pub fn estado_json(sis: &dyn Sistema, cfg: &Config) -> Value {
     let diagnostico = diagnosticar(sis, cfg);
     let estado = cargar_estado(sis, &cfg.ruta_estado());
@@ -2091,10 +2091,10 @@ pub fn estado_json(sis: &dyn Sistema, cfg: &Config) -> Value {
     json!({
         "version": VERSION,
         "ok": presentes.is_empty(),
-        // Las MISMAS claves que daba el motor base (ok / reparado /
-        // eslabones / informe) MAS las del motor de autorreparacion: los
-        // eslabones del motor base (que/toque/bloquea) y los síntomas (la
-        // acción de cada uno) van en el MISMO informe.
+        // The SAME keys that the base engine gave (ok / repaired /
+        // links / report) PLUS those of the self-repair engine: the
+        // base engine links (that/touches/locks) and symptoms (the
+        // action of each one) are in the SAME report.
         "reparado": false,
         "eslabones": sis.eslabones_entorno(),
         "informe": sis.informe_entorno(),
@@ -2116,12 +2116,12 @@ pub fn estado_json(sis: &dyn Sistema, cfg: &Config) -> Value {
     })
 }
 
-/// Los síntomas presentes que **exigen** una restauración.
+/// The symptoms present that **demand** a restoration.
 pub fn sintomas_presentes(sis: &dyn Sistema, cfg: &Config) -> (Vec<Sintoma>, Vec<Diagnostico>) {
     let diagnostico = diagnosticar(sis, cfg);
-    // Sólo los ACCIONABLES: un síntoma que el daemon no puede arreglar solo
-    // (p.ej. credenciales de Drive ausentes) se informa pero no consume
-    // presupuesto ni dispara una restauración.
+    // Only ACTIONABLES: a symptom that the daemon cannot fix alone
+    // (e.g. missing Drive credentials) is reported but not consumed
+    // budget or trigger a restoration.
     let presentes: Vec<Sintoma> = diagnostico
         .iter()
         .filter(|d| d.presente && d.accionable)
@@ -2130,7 +2130,7 @@ pub fn sintomas_presentes(sis: &dyn Sistema, cfg: &Config) -> (Vec<Sintoma>, Vec
     (presentes, diagnostico)
 }
 
-/// Diagnostica **y** repara (el motor base + los síntomas).
+/// Diagnose **and** repair (base engine + symptoms).
 pub fn reparar_ahora() -> Value {
     let cfg = Config::del_entorno();
     let sis = SistemaReal;
@@ -2222,8 +2222,8 @@ pub fn run_cli(args: &[String]) -> i32 {
     } else {
         if let Some(arr) = v.get("sintomas").and_then(|x| x.as_array()) {
             for d in arr {
-                // En el informe de una restauracion los sintomas son
-                // NOMBRES (strings); en el diagnostico son objetos.
+                // In the restoration report the symptoms are
+                // NAMES (strings); in the diagnosis they are objects.
                 if let Some(s) = d.as_str() {
                     println!("  - {s}");
                     continue;
@@ -2300,8 +2300,8 @@ mod tests {
         fn nuevo() -> Fake {
             Fake {
                 ahora: RefCell::new(1_700_000_000),
-                // Por defecto el binario de disco es el MISMO que el en
-                // servicio (entorno sano); un test lo aparta para el
+                // By default the disk binary is the SAME as the one on
+                // service (healthy environment); a test separates it for him
                 // build desfasado.
                 sha_disco: RefCell::new("sha-en-servicio".to_string()),
                 ..Default::default()
@@ -2495,9 +2495,9 @@ mod tests {
             .con_fichero("/data/adb/megadaemon/tunnel-watchdog.sh", "sh")
             .con_fichero("/data/adb/megadaemon/state/gdrive_credentials.json", "{}")
             .con_fichero("/data/adb/megadaemon/state/board.sqlite", "sqlite")
-            // El indice de telemetria: la ultima publicacion (el sintoma
-            // "la telemetria no se publica" se mira desde aqui, SIN
-            // publicar nada).
+            // The telemetry index: the latest publication (the symptom
+            // "telemetry is not published" can be seen from here, WITHOUT
+            // publish nothing).
             .con_fichero(
                 "/data/adb/megadaemon/state/telemetria/indice.json",
                 r#"{"ts":1700000000}"#,
@@ -2521,7 +2521,7 @@ mod tests {
         d.iter().any(|x| x.sintoma == s && x.presente)
     }
 
-    // --- la URL del túnel ------------------------------------------------
+    // --- the tunnel URL ------------------------------------------------
 
     #[test]
     fn la_url_de_la_api_no_es_un_tunel() {
@@ -2543,7 +2543,7 @@ mod tests {
         assert!(motivo_url_tunel("https://abc.trycloudflare.com").is_empty());
     }
 
-    // --- la multiplicación de procesos -----------------------------------
+    // --- the multiplication of processes -----------------------------------
 
     #[test]
     fn la_multiplicacion_de_procesos_se_detecta() {
@@ -2598,7 +2598,7 @@ mod tests {
 
     #[test]
     fn el_canonico_se_reconoce_elemento_a_elemento() {
-        // MEASURED (2026-11-28): la copia .bak-50k tiene la ruta canonica como
+        // MEASURED (2026-11-28): The .bak-50k copy has the canonical path as
         // PREFIJO => un `contains` la tomaria por la canonica.
         let canonica = "/data/adb/service.d/99-megadaemon.sh";
         let p = Proceso::nuevo(11, &["sh", "/data/adb/service.d/99-megadaemon.sh.bak-50k"]);
@@ -2626,8 +2626,8 @@ mod tests {
 
     #[test]
     fn el_daemon_nunca_se_mata_a_si_mismo() {
-        // Si el propio daemon es el DUPLICADO (o sea, hay otro mas
-        // antiguo), el motor NO lo mata: matarse seria un suicidio.
+        // If the daemon itself is the DUPLICATE (that is, there is another one
+        // old), the engine DOES NOT kill you: killing yourself would be suicide.
         let mut f = entorno_sano();
         let yo = std::process::id() as i32;
         let antiguo = yo.saturating_sub(1).max(1);
@@ -2657,8 +2657,8 @@ mod tests {
 
     #[test]
     fn el_duplicado_mas_nuevo_del_daemon_se_mata() {
-        // El caso normal: el propio daemon es el mas antiguo (se queda)
-        // y el duplicado mas nuevo se mata.
+        // The normal case: the daemon itself is the oldest (it stays)
+        // and the newest duplicate is killed.
         let mut f = entorno_sano();
         let yo = std::process::id() as i32;
         let nuevo = yo + 1;
@@ -2680,7 +2680,7 @@ mod tests {
         );
     }
 
-    // --- el presupuesto ---------------------------------------------------
+    // --- the budget ---------------------------------------------------------------
 
     #[test]
     fn el_presupuesto_limita_las_restauraciones_por_hora() {
@@ -2699,7 +2699,7 @@ mod tests {
         }
         let bloqueo = motivo_bloqueo(&f, &cfg, &e, &[Sintoma::TunelCaido], ahora);
         assert!(bloqueo.contains("presupuesto"), "{bloqueo}");
-        // Y con 2 restauraciones todavia se puede.
+        // And with 2 restorations it is still possible.
         e.restauraciones.pop();
         let bloqueo = motivo_bloqueo(&f, &cfg, &e, &[Sintoma::TunelCaido], ahora);
         assert!(bloqueo.is_empty(), "{bloqueo}");
@@ -2726,7 +2726,7 @@ mod tests {
         // 4 fallos => 120 min
         let e = mk(4, ahora + 120 * 60);
         assert!(motivo_bloqueo(&f, &cfg, &e, &[Sintoma::TunelCaido], ahora).contains("backoff"));
-        // pasado el backoff, se puede
+        // after the backoff, you can
         let e = mk(1, ahora - 1);
         assert!(motivo_bloqueo(&f, &cfg, &e, &[Sintoma::TunelCaido], ahora).is_empty());
     }
@@ -2749,18 +2749,18 @@ mod tests {
             ultimo_exito: ahora - 60,
             proximo_permitido: ahora + 1800,
         };
-        // Los MISMOS síntomas dentro del enfriamiento: no se repite.
+        // The SAME symptoms within the cooling: it does not repeat.
         let bloqueo = motivo_bloqueo(&f, &cfg, &e, &[Sintoma::TunelCaido], ahora);
         assert!(bloqueo.contains("ya restaurado"), "{bloqueo}");
-        // Un síntoma NUEVO: sí se actúa (es otro problema).
+        // A NEW symptom: it does act (it's another problem).
         let bloqueo = motivo_bloqueo(&f, &cfg, &e, &[Sintoma::CanalNoPublicado], ahora);
         assert!(bloqueo.is_empty(), "{bloqueo}");
     }
 
     #[test]
     fn un_fallo_no_reintenta_el_historial() {
-        // Un fallo NO debe reejecutar las acciones de una restauracion
-        // anterior: cada intento recalcula el plan desde el estado actual.
+        // A failure should NOT reexecute the actions of a restore
+        // previous: Each attempt recalculates the plan from the current state.
         let f = Fake::nuevo();
         let cfg = cfg_de_prueba();
         let mut e = Estado::default();
@@ -2773,14 +2773,14 @@ mod tests {
         });
         e.fallos_consecutivos = 1;
         let ahora = 1_700_000_000i64;
-        // El backoff esta EN FUTURO (el fallo fue hace nada): bloquea.
+        // The backoff is IN FUTURE (the bug was nothing ago): it blocks.
         e.proximo_permitido = ahora + 500;
-        // El backoff bloquea (fallo reciente)...
+        // Backoff blocks (recent bug)...
         let bloqueo = motivo_bloqueo(&f, &cfg, &e, &[Sintoma::TunelCaido], ahora);
         assert!(bloqueo.contains("backoff"), "{bloqueo}");
         // ...y el estado se PERSISTE (es el que lee `restaurar`).
         guardar_estado(&f, &cfg.ruta_estado(), &e).unwrap();
-        // El informe NO arrastra las acciones antiguas.
+        // The report does NOT carry over old actions.
         let informe = restaurar(&f, &cfg, &[Sintoma::TunelCaido], false);
         assert_eq!(informe.resultado, Resultado::Presupuesto);
         assert!(
@@ -2791,8 +2791,8 @@ mod tests {
             "no se reintenta el historial: {:?}",
             informe.acciones
         );
-        // Y el estado guardado sigue siendo el mismo (el bloqueo no
-        // consume presupuesto ni ensucia el registro).
+        // And the saved state remains the same (the lock does not
+        // consume budget or dirty the registry).
         let leido = cargar_estado(&f, &cfg.ruta_estado());
         assert_eq!(leido.restauraciones.len(), 1);
         assert_eq!(leido.fallos_consecutivos, 1);
@@ -2823,7 +2823,7 @@ mod tests {
             assert!(!s.toca().is_empty(), "{} sin 'toca'", s.nombre());
             assert!(!s.nombre().is_empty());
         }
-        // Los 11 nombres son distintos (son el contrato con el jefe).
+        // The 11 names are different (they are the contract with the boss).
         let mut nombres: Vec<&str> = Sintoma::todos().iter().map(|s| s.nombre()).collect();
         nombres.sort_unstable();
         let n = nombres.len();
@@ -2864,9 +2864,9 @@ mod tests {
     #[test]
     fn el_build_desfasado_se_detecta() {
         let f = entorno_sano();
-        // El binario EN SERVICIO es el del arranque; el de DISCO es otro
+        // The IN SERVICE binary is the boot one; DISCO's is another
         // => el proceso lleva un build viejo (MEASURED 2026-11-25: 7 h de
-        // desfase entre /health y el codigo real).
+        // mismatch between /health and the real code).
         f.sha_disco.replace("sha-nuevo-en-disco".to_string());
         let cfg = cfg_de_prueba();
         let d = diagnosticar(&f, &cfg);
@@ -2889,7 +2889,7 @@ mod tests {
         let i1 = restaurar(&f, &cfg, &[Sintoma::UrlTunelInvalida], false);
         assert_eq!(i1.resultado, Resultado::Ok);
         let i2 = restaurar(&f, &cfg, &[Sintoma::UrlTunelInvalida], false);
-        // La segunda pasada no hace nada (la marca de "ya restaurado").
+        // The second pass does nothing (the "already restored" mark).
         assert_eq!(i2.resultado, Resultado::Presupuesto);
         assert!(i2.motivo.unwrap().contains("ya restaurado"));
     }
@@ -2905,7 +2905,7 @@ mod tests {
         assert_eq!(r.sintomas, vec!["url_tunel_invalida".to_string()]);
         assert!(!r.acciones.is_empty(), "el registro dice que se hizo");
         assert_eq!(r.resultado, "ok");
-        // Y hay log.
+        // And there is log.
         let log = f.leer(&cfg.ruta_log()).unwrap_or_default();
         assert!(log.contains("url_tunel_invalida"), "{log}");
         assert!(!informe.verificacion.is_empty());
@@ -2952,7 +2952,7 @@ mod tests {
             .iter()
             .any(|a| a.contains("99-megadaemon.sh.bak-50k")));
         assert!(acciones.iter().any(|a| a.contains("98-cloudflared.sh.bak")));
-        // El canónico NO se toca.
+        // The canonical is NOT touched.
         assert!(f.leer("/data/adb/service.d/99-megadaemon.sh").is_some());
     }
 
@@ -2960,11 +2960,11 @@ mod tests {
     fn el_tunel_se_arranca_solo_si_no_hay_ninguno() {
         let f = entorno_sano();
         let cfg = cfg_de_prueba();
-        // No hay cloudflared: se arranca.
+        // There is no cloudflared - it bootstraps.
         let acciones = arrancar_tunel(&f, &cfg);
         assert!(acciones.iter().any(|a| a.contains("tunel arrancado")));
         assert_eq!(f.lanzados.borrow().len(), 1);
-        // Ahora hay uno: no se arranca otro.
+        // Now there is one: another is not started.
         let mut f2 = entorno_sano();
         f2.con_proceso(Proceso::nuevo(
             30,
@@ -3020,8 +3020,8 @@ mod tests {
 
     #[test]
     fn la_parada_va_en_el_orden_inverso_al_de_arranque() {
-        // keeper → watchdog → supervisor → cloudflared → daemon: el keeper
-        // va PRIMERO porque es el que relanza al supervisor.
+        // keeper → watchdog → supervisor → cloudflared → daemon: the keeper
+        // He goes FIRST because he is the one who relaunches the supervisor.
         let orden: Vec<&str> = Rol::orden_parada().iter().map(|r| r.nombre()).collect();
         assert_eq!(
             orden,
@@ -3031,7 +3031,7 @@ mod tests {
 
     #[test]
     fn el_tunel_caido_arranca_en_frio() {
-        // Con el tunel caido el cloudflared se para ENTERO (se relanza).
+        // With the tunnel down the cloudflared stops ENTIRE (it restarts).
         let mut f = entorno_sano();
         f.con_proceso(Proceso::nuevo(
             30,

@@ -17,7 +17,7 @@ deploy/98-cloudflared.rust.sh|21|queda|LANZADOR del tunel en RUST (megadaemon-co
 deploy/91-adb-tcp.sh|89|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 deploy/96-megadaemon-cuidado.sh|180|queda|CUIDADO AUTOMATICO: arranca con el movil (Magisk service.d) y deja el shim en todos los entornos + refresca la credencial de Drive + publica el estado de las credenciales para los nodos.  Es shell porque el refresco necesita HTTPS (curl) y el crate forense no tiene TLS.
 deploy/97-megadaemon-keeper.sh|422|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-deploy/98-cloudflared.sh|460|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+deploy/98-cloudflared.sh|468|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 deploy/99-megadaemon.sh|1927|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 deploy/antigravity-task-runner.sh|255|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 deploy/antigravity-task-supervisor.sh|229|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
@@ -51,7 +51,7 @@ deploy/recover_channels.sh|110|pendiente|PRODUCTO: tiene que pasar a nativo (Fas
 deploy/relay-pc.sh|304|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 deploy/repatch_csc_disclaimer.sh|11|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 deploy/rom_migrate.sh|329|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-deploy/tunnel-watchdog.sh|586|pendiente|EL VIGILANTE YA ES NATIVO (crate megadaemon-tunnel-watchdog DENTRO del daemon: lo lleva el guardian con VIVO/MUERTO/INCONCLUSO, los fallos consecutivos y la parada del cloudflared POR PID).  Este script queda como RESPALDO legacy: el stack lo instala como .completo (el patron de 99/97/98) y el 98-cloudflared.sh lo lanza desde ahi.  MEDIDO: 586 lineas (crecio 58 con los arreglos del P1 del 2026-12-06: MAX_LOAD 8->32 con load1=22, el binario del prefijo /data/adb/megadaemon/cloudflared, y el relanzado CON FUERZA cuando el tunel esta muerto pero el cloudflared vivo).  El techo baja a 0 cuando se borre el fichero del repo: el plan exacto (fichero y linea) esta en docs/COORDINATION.md.
+deploy/tunnel-watchdog.sh|528|pendiente|EL VIGILANTE YA ES NATIVO (crate megadaemon-tunnel-watchdog DENTRO del daemon: lo lleva el guardian con VIVO/MUERTO/INCONCLUSO, los fallos consecutivos y la parada del cloudflared POR PID).  Este script queda como RESPALDO legacy: el stack lo instala como .completo (el patron de 99/97/98) y el 98-cloudflared.sh lo lanza desde ahi.  MEDIDO: 586 lineas (crecio 58 con los arreglos del P1 del 2026-12-06: MAX_LOAD 8->32 con load1=22, el binario del prefijo /data/adb/megadaemon/cloudflared, y el relanzado CON FUERZA cuando el tunel esta muerto pero el cloudflared vivo).  El techo baja a 0 cuando se borre el fichero del repo: el plan exacto (fichero y linea) esta en docs/COORDINATION.md.
 tools/acceptance_release.sh|109|queda|infraestructura del CI (no se instala en el movil).
 tools/agente-entrega.sh|30|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/agy_harness/launch_ls_online.sh|153|queda|arnes/fixture de desarrollo (el modo `--online` de la suite del LS; no se instala en el movil).

@@ -15,20 +15,20 @@
 //!
 //! 1. It probes the health path of the tunnel with a plain HTTP GET.
 //! 2. It classifies the answer into THREE states:
-//!    * Alive - the tunnel answered (HTTP 2xx/3xx).  Also 401/403: the
-//!      daemon answered, so the problem is the credential, not the tunnel
-//!      (killing the tunnel would only regenerate the URL and the key).
-//!    * Dead - the tunnel is conclusively broken: HTTP 502/503/504/530 or the
-//!      connection was refused.
-//!    * Inconclusive - we could not tell (timeout, network down, DNS
-//!      failure, TLS failure).  NOTHING is touched.  This is the golden rule
-//!      of the repo: an inconclusive check never changes anything.
+//! * Alive - the tunnel answered (HTTP 2xx/3xx).  Also 401/403: the
+//! daemon answered, so the problem is the credential, not the tunnel
+//! (killing the tunnel would only regenerate the URL and the key).
+//! * Dead - the tunnel is conclusively broken: HTTP 502/503/504/530 or the
+//! connection was refused.
+//! * Inconclusive - we could not tell (timeout, network down, DNS
+//! failure, TLS failure).  NOTHING is touched.  This is the golden rule
+//! of the repo: an inconclusive check never changes anything.
 //! 3. It counts the CONSECUTIVE failures.  After N of them (3 by default)
-//!    the tunnel is relaunched.
+//! the tunnel is relaunched.
 //! 4. When the tunnel is relaunched and a cloudflared is still alive, that
-//!    process is stopped BY PID (SIGTERM first, SIGKILL after the grace
-//!    period) and a new one is started.  NEVER pkill -f: that kills the
-//!    watchdog's own shell.
+//! process is stopped BY PID (SIGTERM first, SIGKILL after the grace
+//! period) and a new one is started.  NEVER pkill -f: that kills the
+//! watchdog's own shell.
 //!
 //! The state is read with the SAME paths the daemon uses (tunnel.url and
 //! tunnel.log inside the state directory), so both agree on what the current
@@ -41,9 +41,9 @@
 //!
 //! EXIT CODES
 //! ----------
-//! * 0 - the tunnel answered; nothing to do.
+//! * 0 - the tunnel responded; nothing to do.
 //! * 1 - the tunnel is dead (it was relaunched, or it is still counting
-//!   failures toward the threshold).
+//! failures toward the threshold).
 //! * 2 - the check was inconclusive: NOTHING was touched.
 
 use serde::Serialize;
@@ -174,10 +174,10 @@ pub fn classify_code(code: u16) -> TunnelState {
 
 /// Classifies a transport error of the probe.
 ///
-/// * Connection refused - the peer answered with a TCP RST: the tunnel is
+/// * Connection refused - the peer responded with a TCP RST: the tunnel is
 ///   there but nothing serves it => DEAD (conclusive).
 /// * Timeout, network down, DNS failure, TLS failure - we could not tell =>
-///   INCONCLUSIVE (nothing is touched).
+/// INCONCLUSIVE (nothing is touched).
 pub fn classify_error(error: &ureq::Error) -> TunnelState {
     match error {
         // The status code arrived as an error (only when the agent is built
@@ -250,7 +250,7 @@ pub fn health_url(url: &str) -> String {
 // THE PROBE
 // ---------------------------------------------------------------------
 
-/// The thing that answers "is the tunnel alive?".
+/// The thing that answers "is the tunnel alive?"
 ///
 /// It is a trait so the tests can decide the state without touching the
 /// network.
@@ -429,7 +429,7 @@ pub fn is_cloudflared_tunnel(argv: &[String]) -> bool {
     if argv.len() < 2 {
         return false;
     }
-    // The wrapper: sh -c "cloudflared tunnel ...".
+    // The wrapper: sh -c "cloudflared tunnel...".
     if argv[0].ends_with("sh") && argv[1] == "-c" {
         return false;
     }
@@ -667,7 +667,7 @@ pub fn sha16(ruta: &Path) -> Option<String> {
 /// Everything the watchdog needs to know.
 #[derive(Debug, Clone)]
 pub struct Config {
-    /// The URL to probe.  When it is None, the URL is read from
+    /// The URL to test.  When it is None, the URL is read from
     /// <state-dir>/tunnel.url.
     pub url: Option<String>,
     /// The state directory of the daemon (persistent).
@@ -813,9 +813,9 @@ pub struct Decision {
 impl Decision {
     /// The exit code of this decision.
     ///
-    /// * 0 - the tunnel answered.
+    /// * 0 - the tunnel responded.
     /// * 1 - the tunnel is dead (it was relaunched, or it is still counting
-    ///   failures toward the threshold).
+    /// failures toward the threshold).
     /// * 2 - the check was inconclusive: nothing was touched.
     pub fn exit_code(&self) -> i32 {
         match self.action.as_str() {
@@ -831,7 +831,7 @@ impl Decision {
 pub struct JournalEntry {
     /// The moment of the decision (UTC, ISO 8601).
     pub ts: String,
-    /// The kind of event (always watchdog-tunel).
+    /// The kind of event (always watchdog-tunnel).
     pub event: &'static str,
     /// The decision.
     #[serde(flatten)]
@@ -839,7 +839,7 @@ pub struct JournalEntry {
 }
 
 impl JournalEntry {
-    /// The journal line of a decision (one line of JSON, no newline inside).
+    /// The journal line of a decision (one line of JSON, not newline inside).
     pub fn line(decision: Decision) -> String {
         let entrada = JournalEntry {
             ts: now_iso8601(),
@@ -856,7 +856,7 @@ impl JournalEntry {
 // THE WATCHDOG
 // ---------------------------------------------------------------------
 
-/// The watchdog: one probe, one decision.
+/// The watchdog: one try, one decision.
 pub struct Watchdog {
     /// The configuration of this round.
     pub config: Config,
@@ -1174,11 +1174,11 @@ pub enum Toma {
     Desconocido,
 }
 
-/// Takes the latch of the tunnel.
+/// Take the latch of the tunnel.
 ///
 /// It is the same file and the same format that the supervisor and the
 /// shell use ("<pid> <starttime>"): the creation is atomic, so two actors
-/// cannot take the same place.  A latch whose owner is dead can be taken; a
+/// cannot take the same place.  A latch whose owner is dead can be taken; to
 /// latch that cannot be interpreted is NEVER stolen (the golden rule of the
 /// repo: an inconclusive check never changes anything).
 pub fn lock_toma(ruta: &Path, system: &dyn System) -> Toma {
@@ -2136,7 +2136,7 @@ mod tests {
         )
         .unwrap();
         // The counter says that two failures were already seen: the dry run
-        // reaches the threshold and decides what it WOULD do.
+        // You reach the threshold and decide what it WOULD do.
         fs::write(
             dir.join(COUNTER_NAME),
             "{\"consecutive_failures\":2}\n",
@@ -2197,9 +2197,9 @@ mod tests {
 
     #[test]
     fn a_url_that_does_not_answer_is_never_published() {
-        // MEASURED (2026-12-07): el log del tunel puede traer una URL VIEJA
-        // (la ultima que escribio otro actor).  Si se publicara sin
-        // comprobar, el canal volveria a anunciar una URL quemada.
+        // MEASURED (2026-12-07): the tunnel log may bring an OLD URL
+        // (the last one another actor wrote).  If it were published without
+        // check, the channel would announce a burned URL again.
         let dir = temporal("urlvieja");
         fs::write(dir.join("cloudflared"), b"binario falso").unwrap();
         fs::write(
@@ -2207,7 +2207,7 @@ mod tests {
             "https://actual.trycloudflare.com\n",
         )
         .unwrap();
-        // El log trae una URL que NO responde (la vieja).
+        // The log shows a URL that does NOT respond (the old one).
         fs::write(
             dir.join(TUNNEL_LOG_NAME),
             "INF |  https://vieja.trycloudflare.com  |\n",
@@ -2221,8 +2221,8 @@ mod tests {
         let watchdog = Watchdog::new(
             config,
             Box::new(ProberMuertoEn {
-                // Ni la URL actual ni la VIEJA del log responden: la vieja no
-                // se puede publicar.
+                // Neither the current URL nor the OLD URL in the log respond: the old one does not
+                // can be published.
                 muertas: vec![
                     "https://actual.trycloudflare.com".to_string(),
                     "https://vieja.trycloudflare.com".to_string(),
@@ -2236,7 +2236,7 @@ mod tests {
             decision.new_url, None,
             "una URL que no responde NO se publica: el canal no puede volver a anunciar una URL quemada"
         );
-        // Y el fichero de la URL publica sigue con la que tenia.
+        // And the public URL file continues with what it had.
         assert_eq!(
             fs::read_to_string(dir.join(TUNNEL_URL_NAME))
                 .unwrap()
@@ -2247,21 +2247,21 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// EL CASO DEL MOVIL (2026-12-05, volcado del jefe, NO es teoria): el
-    /// watchdog de SHELL decia
+    /// THE MOBILE CASE (2026-12-05, boss dump, NOT theory): the
+    /// SHELL watchdog said
     ///   "watchdog: tunel MUERTO (HTTP 502) en https://...trycloudflare.com - load1=24"
-    ///   "watchdog: el cloudflared registrado sigue vivo: no lo relanzo"
+    /// "watchdog: registered cloudflared is still alive: I'm not relaunching it"
     /// => detectaba el tunel muerto y se rendia: el movil se quedaba SIN
-    /// PUERTA DE ENTRADA para siempre (el unico camino de entrada es el tunel
-    /// quick, y ese solo cambia de URL al RELANZARLO).
+    /// ENTRANCE DOOR forever (the only way in is the tunnel
+    /// quick, and that only changes URL when RELAUNCHING IT).
     ///
     /// Aqui: el tunel da 502 y el cloudflared esta VIVO => se para POR PID
-    /// (SIGTERM y luego SIGKILL) y se PUBLICA la URL nueva.
+    /// (SIGTERM and then SIGKILL) and the new URL is PUBLISHED.
     #[test]
     fn el_caso_del_movil_tunel_502_con_proceso_vivo_relanza_y_publica_la_url_nueva() {
         let dir = temporal("caso-movil");
         fs::write(dir.join("cloudflared"), b"binario falso").unwrap();
-        // El log del tunel con la URL que imprimio el cloudflared relanzado.
+        // The log of the tunnel with the URL that the relaunched cloudflared printed.
         fs::write(
             dir.join(TUNNEL_LOG_NAME),
             "INF |  https://nueva.trycloudflare.com  |\n",
@@ -2275,7 +2275,7 @@ mod tests {
         let system = Arc::new(FakeSystem::new(vec![cloudflared(1234)]));
         let watchdog = Watchdog::new(
             config,
-            // El tunel da 502 (el movil) y la URL nueva responde.
+            // The tunnel gives 502 (the mobile) and the new URL responds.
             Box::new(ProberMuertoEn {
                 muertas: vec!["https://quemao.trycloudflare.com".to_string()],
             }),
@@ -2286,11 +2286,11 @@ mod tests {
         // 1) El tunel muerto con el proceso VIVO => se relanza (no "no lo relanzo").
         assert_eq!(decision.state, "dead");
         assert_eq!(decision.action, "relaunch");
-        // 2) El cloudflared vivo se PARA POR PID (nunca pkill -f) y se anota.
+        // 2) The live cloudflared is STOPPED BY PID (never pkill -f) and logged.
         assert_eq!(decision.stopped_pids, vec![1234]);
         assert_eq!(system.senales(), vec![(1234, SIGTERM)]);
-        // 3) Se arranca uno nuevo y se PUBLICA la URL nueva: la puerta de
-        //    entrada del movil.
+        // 3) A new one is started and the new URL is PUBLISHED: the door
+        // mobile entry.
         assert_eq!(decision.new_pid, Some(4242));
         assert_eq!(
             decision.new_url.as_deref(),
