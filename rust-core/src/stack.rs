@@ -133,29 +133,6 @@ pub const STACK: &[Entrada] = &[
         contenido: include_str!("../../deploy/98-cloudflared.sh"),
     },
     Entrada {
-        // MEASURED (2026-11-26): tunnel watchdog was OUT of the stack
-        // embedded ⇒ only the manual installer installed it ⇒ the
-        // auto-actualización del daemon NUNCA lo refrescaba (y `98-cloudflared.sh`
-        // lo lanza: sin él, "NO existe $WATCHDOG").  Con el watchdog en el
-        // stack, the mobile also repairs itself with this script.
-        //
-        // MEASURED (2026-12-07): the tunnel guard is now NATIVE
-        // (`megadaemon-tunnel-watchdog`, dentro del propio daemon: lo lleva
-        // el guardián, `mobile/keeper.rs`, con la maquina de estados
-        // LIVE/DEAD/UNFINISHED, consecutive failures and stoppage of the
-        // cloudflared BY PID).  This shell script is ONLY as the
-        // Legacy BACKUP, with the same pattern as 99/97/98: the native rules
-        // and the complete script remains in the prefix for mobile phones without the
-        // runtime nativo (`98-cloudflared.sh` lo lanza desde ahi).
-        //
-        // The shell ceiling is NOT lowered yet (the file is still in the repo):
-        // to delete it completely, see the plan in docs/COORDINATION.md.
-        origen: "deploy/tunnel-watchdog.sh",
-        destino: Destino::Prefijo("tunnel-watchdog.sh.completo"),
-        modo: 0o755,
-        contenido: include_str!("../../deploy/tunnel-watchdog.sh"),
-    },
-    Entrada {
         origen: "deploy/91-adb-tcp.sh",
         destino: Destino::Servicio("91-adb-tcp.sh"),
         modo: 0o755,
@@ -1059,18 +1036,19 @@ mod tests {
     /// MEASURED (2026-11-26): was out of the stack ⇒ auto-update
     /// of the daemon never refreshed him.
     #[test]
-    fn el_watchdog_del_tunel_esta_en_el_stack() {
-        let w = STACK
-            .iter()
-            .find(|e| e.origen == "deploy/tunnel-watchdog.sh")
-            .expect("el watchdog del tunel esta en el stack");
+    fn el_watchdog_del_tunel_ya_NO_es_shell() {
+        // MEASURED (2026-12-07): el vigilante del tunel es NATIVO (crate
+        // megadaemon-tunnel-watchdog, dentro del daemon: lo lleva el
+        // guardian con VIVO/MUERTO/INCONCLUSO, los fallos consecutivos y la
+        // parada del cloudflared POR PID).  El shell se borro del repo: el
+        // include_str! era lo que lo mantenia vivo, y el binario nativo lo
+        // publica el CI (dist/md-watchdog-tunel-arm64) y lo instala el
+        // instalador en el prefijo PERSISTENTE.
         assert!(
-            w.contenido.contains("publicar_repo"),
-            "el watchdog embebido no publica el canal en el repo"
-        );
-        assert!(
-            matches!(w.destino, Destino::Prefijo(_)),
-            "el watchdog va al prefijo (lo lanza 98-cloudflared.sh desde ahi)"
+            !STACK
+                .iter()
+                .any(|e| e.origen == "deploy/tunnel-watchdog.sh"),
+            "el watchdog de SHELL ya no esta en el stack: el nativo lo sustituye"
         );
     }
 

@@ -64,7 +64,7 @@ pub const PUERTO_LEGACY: u16 = 8765;
 pub const NOMBRE_CLOUDFLARED: &str = "98-cloudflared.sh";
 
 /// Tunnel watchdog script.
-pub const NOMBRE_WATCHDOG: &str = "tunnel-watchdog.sh";
+pub const NOMBRE_WATCHDOG: &str = "md-watchdog-tunel";
 
 /// ADB Bridge Script.
 pub const NOMBRE_ADB_TCP: &str = "91-adb-tcp.sh";
@@ -2479,7 +2479,7 @@ mod tests {
                 ruta_keeper: "/data/adb/service.d/97-megadaemon-keeper.sh".to_string(),
                 service_d: "/data/adb/service.d".to_string(),
                 ruta_cloudflared: "/data/adb/service.d/98-cloudflared.sh".to_string(),
-                ruta_watchdog: "/data/adb/megadaemon/tunnel-watchdog.sh".to_string(),
+                ruta_watchdog: "/data/adb/megadaemon/md-watchdog-tunel".to_string(),
                 ruta_adb_tcp: "/data/adb/service.d/91-adb-tcp.sh".to_string(),
                 puerto: 9090,
                 android: true,
@@ -2505,7 +2505,7 @@ mod tests {
             .con_fichero("/data/adb/service.d/97-megadaemon-keeper.sh", "sh")
             .con_fichero("/data/adb/service.d/98-cloudflared.sh", "sh")
             .con_fichero("/data/adb/service.d/91-adb-tcp.sh", "sh")
-            .con_fichero("/data/adb/megadaemon/tunnel-watchdog.sh", "sh")
+            .con_fichero("/data/adb/megadaemon/md-watchdog-tunel", "ELF")
             .con_fichero("/data/adb/megadaemon/state/gdrive_credentials.json", "{}")
             .con_fichero("/data/adb/megadaemon/state/board.sqlite", "sqlite")
             // The telemetry index: the latest publication (the symptom
