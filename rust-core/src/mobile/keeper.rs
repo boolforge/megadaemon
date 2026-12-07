@@ -412,7 +412,7 @@ pub fn correr(cfg: &Config) -> ! {
         // "if" tiene que terminar en (), asi que el match se guarda en una
         // variable y se devuelve explicitamente.
         let arrancado = match cmd.spawn() {
-            Ok(hijo) => {
+            Ok(mut hijo) => {
                 std::thread::spawn(move || {
                     let _ = hijo.wait();
                 });
@@ -439,7 +439,7 @@ pub fn correr(cfg: &Config) -> ! {
     super::supervisor::desensillar_publica(&mut cmd);
     // El mismo anti-zombie que en la rama nativa (arriba).
     match cmd.spawn() {
-        Ok(hijo) => {
+        Ok(mut hijo) => {
             std::thread::spawn(move || {
                 let _ = hijo.wait();
             });
