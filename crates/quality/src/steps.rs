@@ -157,6 +157,26 @@ pub fn pasos(raiz: &Path) -> Vec<Paso> {
                 limpio: false,
             },
         },
+        // The bank of the SHARED intelligence: the chain of providers, the
+        // retries and the redaction that the emergency tool of the phone and
+        // the daemon use.  It is a blocking step because the crate is now a
+        // REAL dependency: if its bank rots, the intelligence rots with it.
+        Paso {
+            id: "intel".to_string(),
+            titulo: "the bank of the shared intelligence (crates/intel)".to_string(),
+            bloquea: true,
+            accion: Accion::Cargo {
+                dir: raiz.to_path_buf(),
+                args: vec![
+                    "test".to_string(),
+                    "--manifest-path".to_string(),
+                    "crates/intel/Cargo.toml".to_string(),
+                    "--test".to_string(),
+                    "banco".to_string(),
+                ],
+                limpio: false,
+            },
+        },
         // The bank of the linter of the workflows (megalint): it is a
         // BLOCKING gate of the CI, so its bank runs here too (the same
         // model as the bank of the emergency tool of the phone).
@@ -310,6 +330,10 @@ mod tests {
             ),
             format!(
                 "cargo test --manifest-path crates/oneliner/Cargo.toml --test banco  (in {})",
+                raiz.display()
+            ),
+            format!(
+                "cargo test --manifest-path crates/intel/Cargo.toml --test banco  (in {})",
                 raiz.display()
             ),
             format!(

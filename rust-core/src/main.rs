@@ -2177,7 +2177,7 @@ fn main() {
             }
         }
 
-        //   megadaemon-core diagnostico [--publicar] [--json]
+        //   megadaemon-core diagnostico [--publicar] [--json] [--intel]
         //
         // Collects the full state of the node and, with --publish, uploads it to
         //   Drive (MegaDaemon/diagnostico/<nodo>/).  Asi el root ve el
@@ -2202,6 +2202,41 @@ fn main() {
                     }
                     Err(e) => {
                         eprintln!("diagnostico: {e}");
+                        std::process::exit(1);
+                    }
+                }
+            }
+            // The reading of the diagnosis by a model: the SHARED chain of
+            // providers (with its retries and its redaction) with the
+            // transport of the daemon (ureq).  Without a key there is no
+            // chain and the command says so.
+            let intel = args[2..]
+                .iter()
+                .any(|a| a == "--intel" || a == "--preguntar" || a == "intel");
+            if intel {
+                match megadaemon_core::intel_diagnostico::read_diagnosis() {
+                    Ok(i) => {
+                        if json {
+                            println!(
+                                "{}",
+                                serde_json::json!({
+                                    "ok": true,
+                                    "provider": i.provider,
+                                    "model": i.model,
+                                    "attempts": i.attempts,
+                                    "answer": i.text,
+                                })
+                            );
+                        } else {
+                            println!(
+                                "===== MODEL ANSWER ({} {}) =====\n{}\n===== END =====",
+                                i.provider, i.model, i.text
+                            );
+                        }
+                        std::process::exit(0);
+                    }
+                    Err(e) => {
+                        eprintln!("diagnostico --intel: {e}");
                         std::process::exit(1);
                     }
                 }

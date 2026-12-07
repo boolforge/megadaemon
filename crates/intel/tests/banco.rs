@@ -23,8 +23,8 @@ impl Falso {
 }
 
 impl Transporte for Falso {
-    fn enviar(&self, peticion: &Peticion) -> Result<String, String> {
-        self.recibidas.borrow_mut().push(peticion.clone());
+    fn send(&self, request: &Peticion) -> Result<String, String> {
+        self.recibidas.borrow_mut().push(request.clone());
         let mut g = self.guion.borrow_mut();
         if g.is_empty() {
             return Err("the transport ran out of answers".to_string());
@@ -39,6 +39,20 @@ fn claves_todas() -> Claves {
         openrouter: Some("sk-or-falsa".to_string()),
         openai: Some("sk-openai-falsa".to_string()),
         keyless: Some("http://127.0.0.1:11434/api/generate".to_string()),
+        model_keyless: None,
+        keyless_openai: None,
+    }
+}
+
+/// The keyless endpoints, with the model the local server really has.
+fn claves_keyless() -> Claves {
+    Claves {
+        google: None,
+        openrouter: None,
+        openai: None,
+        keyless: Some("http://127.0.0.1:11434/api/generate".to_string()),
+        model_keyless: Some("llama3".to_string()),
+        keyless_openai: Some("http://127.0.0.1:1234/v1/chat/completions".to_string()),
     }
 }
 
@@ -185,4 +199,65 @@ fn el_cuerpo_json_escapa_las_comillas_y_los_saltos() {
     assert!(c[0].cuerpo.contains("\\\""), "{}", c[0].cuerpo);
     assert!(c[0].cuerpo.contains("\\n"), "{}", c[0].cuerpo);
     assert!(!c[0].cuerpo.contains('\n'), "el cuerpo tiene un salto real");
+}
+
+#[test]
+fn the_keyless_endpoint_asks_for_the_model_the_caller_wants() {
+    let c = cadena("pregunta", &claves_keyless());
+    let ollama = c
+        .iter()
+        .find(|p| p.proveedor == "keyless")
+        .expect("the Ollama one");
+    assert_eq!(ollama.modelo, "llama3");
+    assert!(
+        ollama.cuerpo.contains("\"model\":\"llama3\""),
+        "{}",
+        ollama.cuerpo
+    );
+    assert!(
+        ollama.cuerpo.contains("\"prompt\":\"pregunta"),
+        "{}",
+        ollama.cuerpo
+    );
+    assert!(
+        ollama.cuerpo.contains("\"stream\":false"),
+        "{}",
+        ollama.cuerpo
+    );
+}
+
+#[test]
+fn the_openai_shaped_keyless_endpoint_uses_the_body_of_a_chat() {
+    let c = cadena("pregunta", &claves_keyless());
+    let openai = c
+        .iter()
+        .find(|p| p.proveedor == "keyless-openai")
+        .expect("the OpenAI-shaped one");
+    assert_eq!(openai.url, "http://127.0.0.1:1234/v1/chat/completions");
+    assert_eq!(openai.modelo, "llama3");
+    assert!(openai.cuerpo.contains("\"messages\""), "{}", openai.cuerpo);
+    assert!(
+        openai.cuerpo.contains("\"role\":\"user\""),
+        "{}",
+        openai.cuerpo
+    );
+    // The Ollama body is NOT the one of a chat.
+    assert!(!openai.cuerpo.contains("\"prompt\""), "{}", openai.cuerpo);
+}
+
+#[test]
+fn the_two_keyless_endpoints_are_the_last_of_the_chain() {
+    let c = cadena("pregunta", &claves_keyless());
+    let nombres: Vec<&str> = c.iter().map(|p| p.proveedor).collect();
+    assert_eq!(nombres, vec!["keyless", "keyless-openai"]);
+}
+
+#[test]
+fn without_a_keyless_model_the_chain_asks_for_local() {
+    let c = cadena("pregunta", &claves_todas());
+    let ollama = c
+        .iter()
+        .find(|p| p.proveedor == "keyless")
+        .expect("the Ollama one");
+    assert_eq!(ollama.modelo, "local");
 }
