@@ -408,7 +408,10 @@ pub fn correr(cfg: &Config) -> ! {
         // recoge SUS propios hijos => los del keeper se acumulaban para
         // siempre.  Ahora un hilo espera al hijo (el mismo patron que usa
         // supervisor.rs con el motor local).
-        match cmd.spawn() {
+        // El valor del match es el booleano "arrancado": el bloque del
+        // "if" tiene que terminar en (), asi que el match se guarda en una
+        // variable y se devuelve explicitamente.
+        let arrancado = match cmd.spawn() {
             Ok(hijo) => {
                 std::thread::spawn(move || {
                     let _ = hijo.wait();
@@ -416,7 +419,8 @@ pub fn correr(cfg: &Config) -> ! {
                 true
             }
             Err(_) => false,
-        }
+        };
+        return arrancado;
     }
     // 2) El script de Magisk (legacy).
     let script = super::RUTA_SUPERVISOR_CANONICO;
