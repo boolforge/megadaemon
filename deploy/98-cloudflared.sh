@@ -87,7 +87,11 @@ STATE_URL_FILE="$STATE_DIR/tunnel.url"
 # para que el enjambre conozca la URL nueva sin intervención manual.
 PUBLISH="${MEGADAEMON_PUBLISH:-$PREFIX/channel-publish}"
 TUNNEL_LOG="$LOG_DIR/tunnel.log"
-WATCHDOG="$LOG_DIR/tunnel-watchdog.sh"
+# MEASURED (2026-12-07): el vigilante NATIVO del tunel va DENTRO del daemon
+# (el guardian, mobile/keeper.rs).  Este script de shell queda como RESPALDO
+# legacy y el stack lo instala con el sufijo ".completo" (el mismo patron que
+# 99/97/98): por eso se lanza desde ahi.
+WATCHDOG="$LOG_DIR/tunnel-watchdog.sh.completo"
 # MEASURED (2026-12-06, movil SM-G998B): con MAX_LOAD=8 y load1=22 este
 # script se negaba a relanzar el cloudflared ("movil SATURADO (load1=22 >= 8):
 # no relanzo cloudflared") JUSTO cuando el tunel estaba muerto (530 a las
