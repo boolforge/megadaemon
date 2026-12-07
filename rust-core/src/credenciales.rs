@@ -66,13 +66,13 @@ pub const REDIRECT_URIS: &[&str] = &[
 /// exchange fails with `invalid_grant` even when the code is good.  And
 /// the base of the URL is the REAL `redirect_uri` Google used => there is
 /// nothing to guess.
-pub fn extraer_codigo(pegado: &str) -> (String, String) {
+pub fn extraer_codigo(pegado: &str) -> (String, String, String) {
     let p = pegado.trim();
     if p.is_empty() {
-        return (String::new(), String::new());
+        return (String::new(), String::new(), String::new());
     }
     if !p.starts_with("http://") && !p.starts_with("https://") {
-        return (p.to_string(), String::new());
+        return (p.to_string(), String::new(), String::new());
     }
     let (base, query) = match p.split_once('?') {
         Some((b, q)) => (b.to_string(), q.to_string()),
@@ -84,14 +84,18 @@ pub fn extraer_codigo(pegado: &str) -> (String, String) {
         None => query,
     };
     let mut code = String::new();
+    let mut state = String::new();
     for par in query.split('&') {
         if let Some((k, v)) = par.split_once('=') {
             if k.eq_ignore_ascii_case("code") {
                 code = percent_decode(v);
             }
+            if k.eq_ignore_ascii_case("state") {
+                state = percent_decode(v);
+            }
         }
     }
-    (code, base)
+    (code, base, state)
 }
 
 /// Minimal percent-decoding (`+` = space).
@@ -127,14 +131,16 @@ pub fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).to_string()
 }
 
-/// The chosen `redirect_uri`: the preferred one if it is in the list;
-/// otherwise the first one (the one the rescue script uses).
-pub fn elegir_redirect_uri(preferido: &str) -> String {
-    let p = preferido.trim();
-    if !p.is_empty() && REDIRECT_URIS.contains(&p) {
-        return p.to_string();
-    }
-    REDIRECT_URIS[0].to_string()
+/// The chosen `redirect_uri`: **the one registered in the Cloud console**.
+///
+/// MEASURED (2026-12-07, the complaint: "29 URLs and none of them works"):
+/// the UI offered FIVE candidates and the boss had to guess which one was
+/// the registered one.  Google wants the `redirect_uri` EXACTLY as
+/// registered, so offering others only made him guess: now there is only
+/// one (§REDIRECT_URL§, the same one the installer and the rescue use).
+/// A `redirect_uri` sent by a client is ignored on purpose.
+pub fn elegir_redirect_uri(_preferido: &str) -> String {
+    REDIRECT_URL.to_string()
 }
 
 /// Variants of a `redirect_uri` (with and without the trailing slash).
@@ -158,18 +164,20 @@ pub fn variantes_redirect_uri(uri: &str) -> Vec<String> {
     v
 }
 
-/// `redirect_uri` candidates for the exchange, in order of preference:
-/// the **one deduced from the pasted URL** (the one Google really used),
-/// with and without the trailing slash; and then the one used when the
-/// authorization was requested.
+/// The `redirect_uri` with which the exchange is DONE: **the registered one**
+/// (and its variant without the trailing slash, the quirk that the browser
+/// adds).
+///
+/// MEASURED (2026-12-07): the origin deduced from the pasted URL is NOT used:
+/// Google wants the `redirect_uri` EXACTLY as in the authorization request,
+/// and that is the registered one.  The five candidates were the "29 URLs" of
+/// the complaint.
 pub fn candidatas_redirect_uri(url_base: &str, elegido: &str) -> Vec<String> {
+    let _ = url_base;
     let mut v: Vec<String> = vec![];
-    for u in variantes_redirect_uri(url_base)
-        .iter()
-        .chain(variantes_redirect_uri(elegido).iter())
-    {
-        if !v.contains(u) {
-            v.push(u.clone());
+    for u in variantes_redirect_uri(elegido) {
+        if !v.contains(&u) {
+            v.push(u);
         }
     }
     if v.is_empty() {
@@ -228,9 +236,32 @@ fn estado_path() -> PathBuf {
 }
 
 /// Writes a file ATOMICALLY (new file + rename) with 0600.
+///
+/// MEASURED (2026-12-07): the temporary file was created with the default
+/// mode (0644 with a normal umask) and only THEN chmod'ed to 0600 => there
+/// was a WINDOW in which the secret was readable by anybody of the device.
+/// Now it is created with 0600 from the first byte.
 fn escribir_atomico(path: &Path, datos: &[u8]) -> Result<(), String> {
+    use std::io::Write;
     let tmp = path.with_extension("tmp-nuevo");
-    std::fs::write(&tmp, datos).map_err(|e| format!("could not write {:?}: {}", tmp, e))?;
+    let mut opciones = std::fs::OpenOptions::new();
+    opciones.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opciones.mode(0o600);
+    }
+    let mut fichero = opciones
+        .open(&tmp)
+        .map_err(|e| format!("could not write {:?}: {}", tmp, e))?;
+    fichero
+        .write_all(datos)
+        .map_err(|e| format!("could not write {:?}: {}", tmp, e))?;
+    fichero
+        .flush()
+        .map_err(|e| format!("could not write {:?}: {}", tmp, e))?;
+    let _ = fichero.sync_all();
+    drop(fichero);
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -664,7 +695,9 @@ pub fn drive_autorizar(redirect_uri: &str) -> Value {
         "url": url,
         "aviso": "open this URL in the browser, approve it and paste the code here (or the whole URL).",
         "redirect_uri": elegido,
-        "redirect_uris": REDIRECT_URIS,
+        // MEASURED (2026-12-07): the FIVE candidates are gone: there is only
+        // the registered one (the «29 URLs» of the complaint).
+        "redirect_uri_registrada": REDIRECT_URL,
     })
 }
 
@@ -673,7 +706,7 @@ pub fn drive_codigo(pegado: &str) -> Value {
     // The boss pastes the `code` or the whole URL.  MEASURED (2026-12-01):
     // the address bar URL carries the ENCODED code (`%2F`) => it has to be
     // decoded, and its base is the REAL `redirect_uri` Google used.
-    let (codigo, redirect_de_url) = extraer_codigo(pegado);
+    let (codigo, redirect_de_url, state) = extraer_codigo(pegado);
     if codigo.is_empty() {
         return json!({"ok": false, "error": "codigo_vacio", "motivo": "you did not paste any code"});
     }
@@ -698,6 +731,23 @@ pub fn drive_codigo(pegado: &str) -> Value {
         .and_then(|v| v.as_str())
         .unwrap_or(REDIRECT_URL)
         .to_string();
+    // MEASURED (2026-12-07): the `state` of the pasted URL is the CSRF of
+    // OUR authorization request.  If it does not match, the code is not ours
+    // (it is the login-CSRF that the browser dance opens).  A bare code (no
+    // URL pasted) cannot be checked: then it is accepted (Google binds it to
+    // the client id and to the redirect_uri anyway).
+    let csrf = pend
+        .get("csrf")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    if !csrf.is_empty() && !state.is_empty() && state != csrf {
+        return json!({
+            "ok": false,
+            "error": "el_state_no_cuadra",
+            "motivo": "the state of the pasted URL is not the one of the authorization URL: it is not the code of this request (ask for the URL again)",
+        });
+    }
     // Candidates: the one deduced from the pasted URL (with and without
     // the trailing slash) and the one used when the authorization was
     // requested.  Google demands they match EXACTLY (RFC 6749 §4.1.3).
@@ -735,7 +785,7 @@ pub fn drive_codigo(pegado: &str) -> Value {
                 "ok": false,
                 "error": "no_se_pudo_canjear",
                 "motivo": format!("{ultima} · these redirect_uri were tried: {}", candidatas.join(", ")),
-                "redirect_uris": REDIRECT_URIS,
+                "redirect_uri_registrada": REDIRECT_URL,
             })
         }
     };
@@ -1347,5 +1397,52 @@ mod tests {
         // But it does say the useful thing (what type it is and the
         // client_id, which is not a secret).
         assert!(d.contains("google"), "{d}");
+    }
+
+    /// MEASURED (2026-12-07): hay SOLO una `redirect_uri` (la registrada): las
+    /// cinco candidatas eran las «29 URLs» de la queja del jefe.
+    #[test]
+    fn el_redirect_uri_es_el_registrado_y_solo_uno() {
+        assert_eq!(elegir_redirect_uri(""), REDIRECT_URL);
+        assert_eq!(elegir_redirect_uri("http://localhost:8080"), REDIRECT_URL);
+        assert_eq!(elegir_redirect_uri("http://127.0.0.1"), REDIRECT_URL);
+        // Y el canje se hace con esa (nunca con el origen deducido de la url
+        // pegada: Google quiere la EXACTA de la peticion de autorizacion).
+        assert_eq!(
+            candidatas_redirect_uri("http://localhost:8080", REDIRECT_URL),
+            vec![REDIRECT_URL.to_string()]
+        );
+    }
+
+    /// El `state` de la url pegada es el CSRF de NUESTRA peticion: hay que
+    /// sacarlo para poder compararlo (anti-CSRF).
+    #[test]
+    fn el_state_de_la_url_pegada_se_extrae() {
+        let (codigo, base, state) =
+            extraer_codigo("http://localhost/?code=4%2F0Abc&state=st123&scope=x");
+        assert_eq!(codigo, "4/0Abc");
+        assert_eq!(base, "http://localhost");
+        assert_eq!(state, "st123");
+        // Un codigo suelto: no hay state que comprobar.
+        let (codigo, base, state) = extraer_codigo("4/0Abc");
+        assert_eq!(codigo, "4/0Abc");
+        assert_eq!(base, "");
+        assert_eq!(state, "");
+    }
+
+    /// La credencial se escribe con 0600 DESDE EL PRIMER BYTE: antes el
+    /// temporal se creaba con 0644 y se chmodaba despues (habia una ventana
+    /// con el secreto legible).
+    #[test]
+    fn la_credencial_se_escribe_con_0600() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("md_cred_{}", crate::webui::now_epoch()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("gdrive_credentials.json");
+        escribir_atomico(&path, br#"{"refresh_token":"1//secreto"}"#).unwrap();
+        let modo = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(modo, 0o600, "the mode is {modo:o}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

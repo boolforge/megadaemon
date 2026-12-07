@@ -1627,15 +1627,9 @@
           <button class="btn btn--sm btn--ghost" id="btn-drive-importar">Import a JSON…</button>
         </div>
         <div class="field mt-3">
-          <label class="field__label" for="drive-redirect">redirect_uri (it has to be in the Google Cloud console)</label>
-          <select class="input" id="drive-redirect">
-            <option value="http://localhost">http://localhost</option>
-            <option value="http://localhost:8080">http://localhost:8080</option>
-            <option value="http://localhost:3000">http://localhost:3000</option>
-            <option value="http://127.0.0.1:8765">http://127.0.0.1:8765</option>
-            <option value="http://127.0.0.1">http://127.0.0.1</option>
-          </select>
-          <span class="field__hint">MEASURED (2026-12-01): Google requires it to match <strong>exactly</strong> (port included) or it answers <span class="mono">redirect_uri_mismatch</span>. If you change this, the URL is rebuilt.</span>
+          <label class="field__label" for="drive-redirect">redirect_uri (the one registered in the Google Cloud console)</label>
+          <input class="input mono" id="drive-redirect" value="http://localhost" readonly>
+          <span class="field__hint">MEASURED (2026-12-07): Google requires the <strong>exact</strong> URI registered in the console (port included) or it answers <span class="mono">redirect_uri_mismatch</span>. There is only one (<span class="mono">http://localhost</span>): the five candidates were the "29 URLs that never work" of the complaint, so they are gone.</span>
         </div>
         <div id="movil-drive-url" class="mt-3"></div>
         <div class="field mt-3 hidden" id="movil-drive-campo">
@@ -1643,7 +1637,7 @@
           <input class="input mono" id="drive-codigo" placeholder="4/0Aean…  ·  o  https://localhost/?code=…" autocomplete="off" spellcheck="false">
           <span class="field__hint">Open the URL above, approve the access and paste the <span class="mono">code</span> here (or the complete URL from the address bar).</span>
         </div>
-        <button class="btn btn--sm btn--primary mt-2 hidden" id="btn-drive-codigo">2 · Redeem code and save</button>
+        <button class="btn btn--sm btn--primary mt-2 hidden" id="btn-drive-codigo">2 · Redeem the code, verify it against Drive and save</button>
 
         <div class="divider"></div>
 
@@ -8765,10 +8759,15 @@ async function credencialesVerificar() {
   else toast("warn", "Some credentials are not valid", [d.motivo, g.motivo].filter(Boolean).join(" · "));
 }
 
-/** El `redirect_uri` elegido en el desplegable (vacío = el que pone el daemon). */
+/**
+ * El `redirect_uri`: el REGISTRADO (no hay menu).
+ *
+ * MEASURED (2026-12-07): el desplegable con las cinco candidatas era la
+ * queja del jefe ("29 URLs y ninguna va").  El daemon usa la registrada
+ * (`http://localhost`) y por eso aqui no se manda ninguna preferencia.
+ */
 function driveRedirectElegido() {
-  const sel = $("#drive-redirect");
-  return (sel && sel.value) || "";
+  return "";
 }
 
 /** Paso 1: la URL de autorización de Drive (con PKCE). */
@@ -8792,11 +8791,24 @@ async function driveAutorizar() {
   }
   const caja = $("#movil-drive-url");
   if (caja) {
-    caja.innerHTML = '<div class="notice notice--accent"><div><div class="notice__title">Open this URL and approve the access</div>' +
+    caja.innerHTML = '<div class="notice notice--accent"><div><div class="notice__title">1 · Open this URL and approve the access</div>' +
       '<div class="wrap-anywhere mono small">' + esc(r.url) + "</div></div></div>" +
-      '<button class="btn btn--sm mt-2" id="btn-drive-abrir">Open in the browser</button>';
+      '<div class="btn-row mt-2">' +
+      '<button class="btn btn--sm" id="btn-drive-abrir">Open in the browser</button>' +
+      '<button class="btn btn--sm btn--ghost" id="btn-drive-copiar">Copy the URL</button>' +
+      "</div>" +
+      '<p class="small muted mt-2">The browser will fail to open <span class="mono">http://localhost</span> (nothing listens there): that is EXPECTED. Copy the whole address of the failed page (it carries the <span class="mono">code</span>) and paste it below.</p>';
     const abrir = $("#btn-drive-abrir");
     if (abrir) abrir.onclick = function () { window.open(r.url, "_blank", "noopener"); };
+    const copiar = $("#btn-drive-copiar");
+    if (copiar) copiar.onclick = async function () {
+      try {
+        await navigator.clipboard.writeText(r.url);
+        toast("ok", "URL copied", "paste it in the browser");
+      } catch (e) {
+        toast("warn", "Could not copy it", "copy the URL by hand");
+      }
+    };
   }
   const campo = $("#movil-drive-campo");
   if (campo) campo.classList.remove("hidden");
@@ -8828,7 +8840,8 @@ async function driveCanjear() {
     return;
   }
   if (r && r.ok) {
-    toast("ok", "Drive credential saved", r.motivo || "");
+    toast("ok", "Drive credential saved",
+      (r.motivo || "") + (r.sha16 ? " (sha16 " + r.sha16 + ")" : ""));
     if (input) input.value = "";
     const campo = $("#movil-drive-campo");
     if (campo) campo.classList.add("hidden");

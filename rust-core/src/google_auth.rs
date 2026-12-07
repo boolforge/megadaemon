@@ -562,7 +562,16 @@ pub fn build_pkce_auth_url(
     let (pkce_challenge, pkce_verifier) = PkceCodeChallenge::new_random_sha256();
     let mut req = client
         .authorize_url(CsrfToken::new_random)
-        .set_pkce_challenge(pkce_challenge);
+        .set_pkce_challenge(pkce_challenge)
+        // MEASURED (2026-12-07): WITHOUT these two, Google does NOT give
+        // back a `refresh_token` when the app was ALREADY authorized (the
+        // account keeps the OLD grant) => the exchange works but the daemon
+        // answers `sin_refresh_token` and the credential is NOT renewed.
+        // The shell that worked had them (`tools/renovar-drive.sh`) and the
+        // Rust rewrite had lost them: the button «Authorize in the browser»
+        // could never finish.
+        .add_extra_param("access_type", "offline")
+        .add_extra_param("prompt", "consent");
     for sc in scopes {
         req = req.add_scope(Scope::new((*sc).to_string()));
     }
@@ -739,6 +748,39 @@ mod tests {
         };
         assert!(debe_reintentar("abc", Some(&f), 1060));
         assert!(debe_reintentar("abc", Some(&f), 5000));
+    }
+
+    /// MEASURED (2026-12-07): la url de autorizacion tiene que PEDIR un
+    /// refresh_token NUEVO: sin `access_type=offline` ni `prompt=consent`,
+    /// Google no lo devuelve cuando la app ya estaba autorizada (la cuenta
+    /// conserva el permiso viejo) => el canje va bien pero el daemon responde
+    /// `sin_refresh_token` y la credencial NO se renueva.
+    ///
+    /// El shell que funcionaba los tenia y el modulo del arbol
+    /// (`mobile/drive_renovar.rs`) tambien; el camino de la UI los habia
+    /// perdido.
+    #[test]
+    fn la_url_de_autorizacion_pide_un_refresh_token_nuevo() {
+        let (url, _verifier, _csrf) = build_pkce_auth_url(
+            "cid.apps.googleusercontent.com",
+            Some("sec"),
+            "https://accounts.google.com/o/oauth2/auth",
+            "https://oauth2.googleapis.com/token",
+            "http://localhost",
+            &["https://www.googleapis.com/auth/drive"],
+        )
+        .expect("the url has to be built");
+        assert!(url.contains("access_type=offline"), "{}", url);
+        assert!(url.contains("prompt=consent"), "{}", url);
+        assert!(
+            url.contains("redirect_uri=http%3A%2F%2Flocalhost"),
+            "{}",
+            url
+        );
+        assert!(url.contains("code_challenge="), "{}", url);
+        assert!(url.contains("code_challenge_method=S256"), "{}", url);
+        assert!(url.contains("response_type=code"), "{}", url);
+        assert!(url.contains("state="), "{}", url);
     }
 
     #[test]

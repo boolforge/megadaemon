@@ -838,10 +838,11 @@ fn construir_candidatas(
                 format!("no se pudo construir la URL de autorización: {}", e),
             )
         })?;
-        // `access_type=offline` es lo que hace que Google devuelva un
-        // `refresh_token`; `prompt=consent` fuerza el consentimiento (MEASURED
-        // 2026-11-30: sin esto, Google no renueva el refresh token).
-        let url = format!("{}&access_type=offline&prompt=consent", url0);
+        // `access_type=offline` y `prompt=consent` los pone ya el constructor
+        // de la URL (`google_auth::build_pkce_auth_url`, MEASURED 2026-12-07:
+        // sin ellos Google no renueva el refresh token).  `ordenar_url` los
+        // deja al final, sin duplicar.
+        let url = url0;
         out.push(Candidata {
             redirect: r,
             url: ordenar_url(&url),
