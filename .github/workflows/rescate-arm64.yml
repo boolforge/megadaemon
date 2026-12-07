@@ -272,7 +272,13 @@ jobs:
             chmod 755 "$bin"
             # The stderr of the daemon to a file: the reason for the failure has
             # to be in the log.
-            "$(cat "$RUNNER_TEMP/runner-prefix.txt")" "$bin" cockpit 18199 \
+            # The prefix is "qemu -L sysroot": it MUST be word-split (the
+            # rescue tool splits it the same way).  Quoted as ONE word the
+            # shell looked for a binary called
+            # "/usr/bin/qemu-aarch64 -L /usr/aarch64-linux-gnu" and the fire
+            # test could never pass (MEASURED, run 47856726318).
+            read -r -a PREFIJO < "$RUNNER_TEMP/runner-prefix.txt"
+            "${PREFIJO[@]}" "$bin" cockpit 18199 \
               > "$RUNNER_TEMP/arm64/daemon.out" 2> "$RUNNER_TEMP/arm64/daemon.err" &
             pid=$!
             for _ in $(seq 1 60); do
@@ -306,7 +312,7 @@ jobs:
         env:
           # Without a token the GitHub API responds 403 (rate limit) and the
           # rescue cannot download (measured, run 47785710147).
-          GITHUB_TOKEN: $${ secrets.GITHUB_TOKEN }
+          GITHUB_TOKEN: ${{ github.token }}
           MD_RESCATE_ARM64_BIN: ${{ runner.temp }}/arm64/megadaemon-core-linux-arm64
         run: |
           export MEGADAEMON_RESCATE_RUNNER="$(cat "$RUNNER_TEMP/runner-prefix.txt")"
@@ -317,7 +323,7 @@ jobs:
         env:
           # Without token the API responds 403 (rate limit): the ransom does not
           # can neither download (measured, run 47785710147).
-          GITHUB_TOKEN: $${ secrets.GITHUB_TOKEN }
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           export MEGADAEMON_RESCATE_RUNNER="$(cat "$RUNNER_TEMP/runner-prefix.txt")"
@@ -351,7 +357,7 @@ jobs:
       - name: "el rollback: el binario ARM64 de ANDROID no arranca"
         env:
           # Without a token the API responds 403 (rate limit) (metered).
-          GITHUB_TOKEN: $${ secrets.GITHUB_TOKEN }
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
           # The binary is compiled here too: the happy path step
