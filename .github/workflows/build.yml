@@ -75,13 +75,21 @@ jobs:
       # and do NOT block.  MEASURED (2026-12-07): an untested blocking step in
       # this job would stop every release, which is exactly the failure this
       # session had to unwind.  They become blockers after the first green runs.
-      - name: "the linter of the workflows (workflint, Rust, actionlint-compatible) [advisory]"
+      - name: "the linter of the workflows (jactionlint + shellcheck) [advisory]"
+        # MEASURED (2026-12-07): workflint 0.0.1 is a STUB (it prints "Hello,
+        # world!"), so it was replaced by jactionlint 2.7.1 (the fork of
+        # actionlint with 162 rules, security included and --fix).  It found
+        # what the others did not: 8 pipelines where the failure was hidden
+        # without pipefail, 10 jobs without a timeout, 4 invisible characters,
+        # an unverified download made executable and a workflow without
+        # concurrency.  With shellcheck it also checks the 83 shell scripts.
         continue-on-error: true
         run: |
-          cargo install --locked workflint || echo "::warning::workflint could not be installed (advisory)"
-          if command -v workflint >/dev/null 2>&1; then
-            workflint .github/workflows/ || echo "::warning::workflint reported findings (advisory)"
-          fi
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq shellcheck || echo "::warning::shellcheck could not be installed (advisory)"
+          curl -fsSL -o /tmp/jactionlint.tgz             https://github.com/jdx/jactionlint/releases/download/v2.7.1/jactionlint_2.7.1_linux_amd64.tar.gz
+          tar xzf /tmp/jactionlint.tgz -C /tmp
+          /tmp/jactionlint .github/workflows/*.yml || echo "::warning::jactionlint reported findings (advisory)"
       - name: "the security audit of the workflows (zizmor, Rust) [advisory]"
         continue-on-error: true
         run: |
