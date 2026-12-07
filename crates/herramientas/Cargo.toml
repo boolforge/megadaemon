@@ -54,6 +54,10 @@ path = "src/bin/md-bundle.rs"
 name = "md-movil-autocontenido"
 path = "src/bin/md-movil-autocontenido.rs"
 
+[[bin]]
+name = "md-cuota"
+path = "src/bin/md-cuota.rs"
+
 [dependencies]
 megadaemon-gates = { path = "../gates" }
 
