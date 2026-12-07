@@ -56,5 +56,5 @@
 # left are the lines the translator refuses to touch on purpose (the ones
 # that carry code punctuation, fences and tables) and the ones the detector
 # does not classify as Spanish.
-idioma|6861
+idioma|6851
 britanico|0
