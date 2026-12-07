@@ -1479,7 +1479,7 @@ jobs:
           # MEASURED (2026-12-07, zizmor): the runner already provides
           # "gh release", so the action is superfluous.  The same semantics:
           # every file of dist, the notes generated, the tag of the commit.
-          gh release create "$TAG" dist/* --generate-notes --verify-tag ||             gh release upload "$TAG" dist/* --clobber
+          gh release create "$TAG" dist/* --generate-notes --target "$SHA" ||             gh release upload "$TAG" dist/* --clobber
       - name: Publicar artefactos como release con la API (repo PRIVADO)
         if: steps.visibility.outputs.private == 'true'
         env:
