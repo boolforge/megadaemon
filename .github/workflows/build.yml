@@ -1484,7 +1484,19 @@ jobs:
           # failed again.  The tag IS "v<sha>": the target is derived from it,
           # and the tag is created when it does not exist (--verify-tag used to
           # abort the whole release).
-          gh release create "$TAG" dist/* --generate-notes --target "${TAG#v}" ||             gh release upload "$TAG" dist/* --clobber
+          # MEASURED (2026-12-07): `dist/*` includes the DIRECTORY dist/state, and
+          # gh tried to upload it as an asset ("read dist/state: is a directory"),
+          # which aborted the release after creating it.  Only FILES are assets (the
+          # private path below already uses `find dist -type f`), and the manifest
+          # must be published as `latest.json` because the phone resolves
+          # releases/latest/download/latest.json.
+          ASSETS=$(find dist -maxdepth 1 -type f | sort)
+          if [ -f dist/state/latest.json ]; then
+            cp -f dist/state/latest.json dist/latest.json
+            ASSETS="$ASSETS dist/latest.json"
+          fi
+          # shellcheck disable=SC2086
+          gh release create "$TAG" $ASSETS --generate-notes --target "${TAG#v}" || gh release upload "$TAG" $ASSETS --clobber
       - name: Publicar artefactos como release con la API (repo PRIVADO)
         if: steps.visibility.outputs.private == 'true'
         env:
