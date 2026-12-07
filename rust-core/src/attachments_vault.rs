@@ -802,9 +802,15 @@ pub fn ingesta_fuente(
                 ficha.origen = origen.display().to_string();
             }
             ficha.escribir()?;
-            let mut v = ficha.adjunto(false);
-            v["motivo"] = json!(motivo_sin_hueco(bytes));
-            return Ok(v);
+            // La copia NO se ha hecho (no hay hueco en la boveda): esta
+            // funcion devuelve el SHA-256, asi que no puede devolver el
+            // adjunto. Se devuelve un ERROR con el motivo: el llamante no
+            // lo indexa como copiado y el adjunto se queda en el dispositivo.
+            return Err(format!(
+                "la boveda no tiene hueco ({} bytes): {}",
+                bytes,
+                motivo_sin_hueco(bytes)
+            ));
         }
         crate::util_fs::set_mode(&temporal, MODO);
         fs::rename(&temporal, &destino).map_err(|e| {
