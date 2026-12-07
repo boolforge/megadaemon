@@ -10,8 +10,8 @@ name: megadaemon-rescate-arm64
 # de ANDROID.
 #
 # Aqui se ejecuta el rescate contra un binario ARM64 DE VERDAD, con
-# qemu-user-static + binfmt: el kernel del runner ejecuta el ELF ARM64 como
-# si fuera nativo.
+# qemu-user: el binario ARM64 se ejecuta con qemu-aarch64 (sin depender
+# del binfmt del kernel).
 #
 # EL BINARIO DE ANDROID NECESITA BIONIC: no corre en un runner Linux (ni con
 # qemu-user, que no tiene el enlazador de Android).  Asi que:
@@ -44,8 +44,11 @@ concurrency:
 
 jobs:
   rescate-arm64:
-    name: rescate con un binario ARM64 real (qemu-user-static + binfmt)
-    runs-on: ubuntu-latest
+    name: rescate con un binario ARM64 real (qemu-user)
+    # MEASURED (2026-12-07): el asset ARM64 de la release pide GLIBC_2.39
+    # (lo compila ubuntu-24.04).  Con un runner mas viejo el binario NO
+    # arranca ("version GLIBC_2.39 not found"), asi que el runner se FIJA.
+    runs-on: ubuntu-24.04
     env:
       CARGO_TERM_COLOR: never
     steps:
@@ -56,14 +59,34 @@ jobs:
       # prefijo explicito de qemu-user (qemu-aarch64-static), que funciona
       # aunque el runner no tenga mounted /proc/sys/fs/binfmt_misc (en el
       # sandbox de este repo NO se puede montar: "permission denied").
-      - name: "qemu-user-static + la glibc de ARM64 del runner"
+      - name: "qemu + la glibc de ARM64 del runner"
         run: |
-          set -euo pipefail
+          # SIN "set -e": si un paquete no esta, el job tiene que DECIRLO
+          # (el log lo leen), no morir en el paso sin explicar nada.
+          set -uo pipefail
           # La libc del ARM64: el daemon de Linux ARM64 es dinamico.
           sudo dpkg --add-architecture arm64
           sudo apt-get update -qq
-          sudo apt-get install -y -qq qemu-user-static libc6:arm64 libgcc-s1:arm64
-          qemu-aarch64-static --version | head -1
+          sudo apt-get install -y -qq libc6:arm64 libgcc-s1:arm64 \
+            || echo "::warning::no se pudo instalar la libc de ARM64 (el asset ARM64 no podra arrancar)"
+          # MEASURED (2026-12-07): en el runner de GitHub el paquete
+          # qemu-user-static no tiene candidato de instalacion ("E: Package
+          # 'qemu-user-static' has no installation candidate"), asi que se
+          # prueban las dos variantes y se usa la que haya.
+          sudo apt-get install -y -qq qemu-user-static \
+            || sudo apt-get install -y -qq qemu-user \
+            || echo "::warning::no se pudo instalar qemu-user (puede que ya este en la imagen)"
+          qemu=$(command -v qemu-aarch64-static || command -v qemu-aarch64 || true)
+          if [ -z "$qemu" ]; then
+            echo "::error::no hay qemu-aarch64 en el runner (ni qemu-aarch64-static ni qemu-aarch64): aqui no se puede probar el binario ARM64"
+            exit 1
+          fi
+          echo "qemu: $qemu"
+          "$qemu" --version | head -1
+          # El prefijo se guarda en un FICHERO (y no en el GITHUB_ENV) para
+          # que lo usen SOLO los pasos del binario ARM64: los tests del
+          # daemon de mentira son x86_64 y con el prefijo no arrancarian.
+          echo "$qemu -L /usr/aarch64-linux-gnu" > "$RUNNER_TEMP/runner-prefix.txt"
           # MEASURED (2026-12-07): el asset ARM64 de la release pide
           # GLIBC_2.39 (lo compila ubuntu-24.04).  Con una glibc mas vieja el
           # binario NO arranca ("version GLIBC_2.39 not found") y el job
@@ -101,7 +124,7 @@ jobs:
           chmod 755 "$bin"
           # La prueba de fuego: el daemon ARM64 contesta /health.  Si esto
           # falla, el fallo es de la emulacion (y no del rescate).
-          qemu-aarch64-static -L /usr/aarch64-linux-gnu "$bin" cockpit 18199 &
+          "$(cat "$RUNNER_TEMP/runner-prefix.txt")" "$bin" cockpit 18199 &
           pid=$!
           listo=0
           for _ in $(seq 1 60); do
@@ -128,15 +151,16 @@ jobs:
           MD_RESCATE_ARM64_BIN: ${runner.temp}}/arm64/megadaemon-core-linux-arm64
           # El prefijo SOLO aqui: los tests del daemon de mentira son x86_64
           # y con el prefijo de qemu no arrancarian.
-          MEGADAEMON_RESCATE_RUNNER: qemu-aarch64-static -L /usr/aarch64-linux-gnu
-        run: cargo test --manifest-path crates/rescate/Cargo.toml --test arm64_real -- --nocapture
+        run: |
+          export MEGADAEMON_RESCATE_RUNNER="$(cat "$RUNNER_TEMP/runner-prefix.txt")"
+          cargo test --manifest-path crates/rescate/Cargo.toml --test arm64_real -- --nocapture
 
       # --- el rescate entero ---------------------------------------------
       - name: "el rescate entero con el binario ARM64 real (el camino feliz)"
         env:
-          MEGADAEMON_RESCATE_RUNNER: qemu-aarch64-static -L /usr/aarch64-linux-gnu
         run: |
           set -euo pipefail
+          export MEGADAEMON_RESCATE_RUNNER="$(cat "$RUNNER_TEMP/runner-prefix.txt")"
           cargo build --release --manifest-path crates/rescate/Cargo.toml
           bin="crates/rescate/target/release/md-rescate"
           state="$RUNNER_TEMP/state"
@@ -164,9 +188,9 @@ jobs:
 
       - name: "el rollback: el binario ARM64 de ANDROID no arranca"
         env:
-          MEGADAEMON_RESCATE_RUNNER: qemu-aarch64-static -L /usr/aarch64-linux-gnu
         run: |
           set -uo pipefail
+          export MEGADAEMON_RESCATE_RUNNER="$(cat "$RUNNER_TEMP/runner-prefix.txt")"
           bin="crates/rescate/target/release/md-rescate"
           state="$RUNNER_TEMP/state2"
           install="$RUNNER_TEMP/install2"
