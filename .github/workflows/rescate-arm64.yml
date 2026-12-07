@@ -353,23 +353,23 @@ jobs:
           # that worked into a red step (MEASURED, run 47884330015: the tool
           # installed the binary and the step died with exit code 1).
           python3 - "$state/rescate.log" <<'PY'
-import json, sys
-steps = {}
-for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
-    line = line.strip()
-    if not line:
-        continue
-    try:
-        d = json.loads(line)
-    except Exception:
-        continue
-    steps[d.get("step")] = d.get("ok")
-missing = [s for s in ("test", "install") if steps.get(s) is not True]
-if missing:
-    print("::error::the journal has no %s with ok=true (steps found: %s)" % (missing, steps))
-    sys.exit(1)
-print("journal: test ok, install ok (%d steps)" % len(steps))
-PY
+          import json, sys
+          steps = {}
+          for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
+              line = line.strip()
+              if not line:
+                  continue
+              try:
+                  d = json.loads(line)
+              except Exception:
+                  continue
+              steps[d.get("step")] = d.get("ok")
+          missing = [s for s in ("test", "install") if steps.get(s) is not True]
+          if missing:
+              print("::error::the journal has no %s with ok=true (steps found: %s)" % (missing, steps))
+              sys.exit(1)
+          print("journal: test ok, install ok (%d steps)" % len(steps))
+          PY
           echo "el rescate PROBO el binario ARM64 real y lo instalo"
 
       # --- el rollback (NO necesita emulacion: el binario de ANDROID no
@@ -409,27 +409,27 @@ PY
             exit 1
           fi
           if ! python3 -c "
-import json,sys
-ok=False
-for line in open(sys.argv[1], encoding='utf-8', errors='replace'):
-    line=line.strip()
-    if not line: continue
-    try: d=json.loads(line)
-    except Exception: continue
-    if d.get('step')=='rollback': ok=True
-sys.exit(0 if ok else 1)
-" "$state/rescate.log"; then
+          import json,sys
+          ok=False
+          for line in open(sys.argv[1], encoding='utf-8', errors='replace'):
+              line=line.strip()
+              if not line: continue
+              try: d=json.loads(line)
+              except Exception: continue
+              if d.get('step')=='rollback': ok=True
+          sys.exit(0 if ok else 1)
+          " "$state/rescate.log"; then
             if python3 -c "
-import json,sys
-ok=False
-for line in open(sys.argv[1], encoding='utf-8', errors='replace'):
-    line=line.strip()
-    if not line: continue
-    try: d=json.loads(line)
-    except Exception: continue
-    if d.get('step')=='install' and d.get('ok') is True: ok=True
-sys.exit(0 if ok else 1)
-" "$state/rescate.log"; then
+          import json,sys
+          ok=False
+          for line in open(sys.argv[1], encoding='utf-8', errors='replace'):
+              line=line.strip()
+              if not line: continue
+              try: d=json.loads(line)
+              except Exception: continue
+              if d.get('step')=='install' and d.get('ok') is True: ok=True
+          sys.exit(0 if ok else 1)
+          " "$state/rescate.log"; then
               echo "::warning::LA PREMISA HA CAMBIADO: el binario de ANDROID SI ha arrancado en este runner (el rescate lo ha instalado bien).  El caso determinista del rollback lo cubre el test del crate (crates/rescate/tests/arm64_real.rs: un binario ARM64 truncado no arranca => veredicto Rollback)"
             else
               echo "::error::no hay linea de rollback en el journal"
