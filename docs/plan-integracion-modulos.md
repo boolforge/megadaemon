@@ -260,3 +260,52 @@ Y el registro de la sección en `rust-core/src/knobs.rs` (función `todas()`), q
 ⇒ Con eso, el Lote 1 **no toca ningún fichero reservado**: los 5 knobs los declara
 el root y yo sólo **los leo** desde `modulos_vivos.rs` (que es lo que el gate
 mide: declarados = leídos).
+
+### C5. Lote 0: RESUELTO por el root (no lo repito)
+
+El root lo hizo (no es mio): 
+
+| Commit | Qué arregla |
+|---|---|
+| `05efc240` | **E0425 de la boveda**: resucita `1ba9351f` entero (el tope global, la poda por edad con candado y la auditoría que rota) ⇒ `hay_hueco`/`motivo_sin_hueco` vuelven a existir |
+| `cd8c33bb` | **E0428 de los `mod tests`: UN solo bloque** (los 13 tests juntos) |
+| `152a1b00` | **la llave que faltaba**: al fusionar los dos bloques se comió el cierre y el fichero parseaba con `unclosed delimiter` ⇒ por eso caía el build ARM64. **+1 línea** |
+
+**HEAD de referencia para las medidas: `152a1b00`** (no `ba66dc78`).
+
+⇒ **El Lote 0 del plan queda CERRADO y no lo ejecuto.** Lo que sí hago es el
+**Lote 1** (que ya no depende del Lote 0) y el **Lote 2**, y el **Lote 3c** con la
+base del PR de OAuth encima.
+
+### C6. Ficheros reservados: se suma `android.rs`
+
+Reservados por el root (**no los toco**): 
+
+* `rust-core/src/effective_config.rs`
+* `rust-core/src/mobile/supervisor.rs`
+* `rust-core/src/attachments_vault.rs`
+* `rust-core/src/android.rs` *(nuevo en esta reserva)*
+
+Míos: `crates/gates/src/knobs.rs` (el registro en `todas()`, +2 líneas) y lo que
+añada el Lote 1.
+
+**El bloque de los 5 knobs lo pone el root** (sección C4) ⇒ mi Lote 1 **no toca
+ningún fichero reservado**: los knobs los declara él y yo **sólo los leo** desde
+`modulos_vivos.rs` (que es lo que mide el gate: declarados = leídos).
+
+### C7. El baseline del Lote 3c: el type-check ANTES del parche de OAuth
+
+Procedimiento que pide el root, y que queda escrito para que el diagnóstico sea
+de una vez:
+
+1. **ANTES** de aplicar el parche de OAuth: `cargo check --lib -j 2 --offline`
+   contra la base **sin** OAuth ⇒ **medida base** (con los tres fixes ya dentro:
+   152a1b00).
+2. Aplicar el parche de OAuth.
+3. **DESPUÉS**: el mismo type-check.
+4. Si el resultado **cambia**, el cambio lo causó el OAuth (y no mi Lote 3c): el
+   diff del type-check es la lista exacta de lo que hay que re-adaptar.
+
+⇒ Por eso el Lote 3c **nunca se aplica sobre una base sin medir**: la medida
+base se toma **siempre** antes, y el Lote 3c se aplica encima de OAuth **con las
+dos medidas** en la mano.
