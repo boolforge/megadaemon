@@ -342,6 +342,19 @@ https://mdtmfnc.duckdns.org`, `rc=0`; `[push] the sha256 is verified`,
    nothing is written without the confirmation, the safe world is copied and
    hashed BEFORE the first write, and a failure in the middle leaves the phone
    in download mode (recoverable), never half-flashed.
+   **What blocked it in THIS sandbox (measured, not assumed):** the reference
+   of the protocol could not be read (the fetch of the Heimdall sources fails
+   here: "file load failed"), there is **no USB stack in the lockfiles**
+   (`ureq`, `rustls`, `serde`, `serde_json`, `sha2`,
+   `blake3`, `zip`, `flate2`, `rusqlite`, `oauth2`:
+   the transport would have to be raw ioctls on `/dev/bus/usb`) and
+   `rust-core` **cannot be compiled here** (the OOM killer: MEASURED on
+   this box).  Writing the byte layouts of a flash **without the reference and
+   without a device to prove it** is exactly the way to BRICK a phone, so this
+   lane stops at the design and does not ship a guessed protocol.  The pieces
+   that CAN be built and proven offline (the CRC-32 of the protocol, the
+   framing of the packets, the PIT and the plan) belong in a crate with a bank
+   (`crates/pc`) and then in the daemon.
 
 ## 7. The commits
 
@@ -350,6 +363,8 @@ https://mdtmfnc.duckdns.org`, `rc=0`; `[push] the sha256 is verified`,
 9628d29a feat(oneliner): the phone-side jobs of the shell become native subcommands
 9d8cff80 feat(pc): the tooling of the PC becomes native (install, relay, push, rescue)
 daa6fb25 chore(nativizacion): the shell of the installers and the recovery leaves the tree
+96d11827 docs(report): the exact verification, the commits and the next step
+cd6b155b docs(report): why the flash executor is not shipped here (measured)
 ```
 
 The patch: `git diff 71c030c35fbbf757c1eb76476ad6172af1b72183 daa6fb25`
