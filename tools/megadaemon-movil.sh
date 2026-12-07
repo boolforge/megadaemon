@@ -117,7 +117,7 @@ res() {
 }
 
 # ===========================================================================
-# THE RESTORATOR'S HELPERS (role detection, stop, start)
+# LOS HELPERS DEL RESTAURADOR (detección de roles, parada, arranque)
 # ===========================================================================
 # --- helpers: the argv of a process, ELEMENT by element --------------------
 # MEASURED: el `case` sobre el texto UNIDO no vale: la copia `.bak-50k` tiene
@@ -545,7 +545,7 @@ fase_arrancar() {
 }
 
 # ===========================================================================
-# THE VERIFICATION HELPERS (roles, real CPU, ports)
+# LOS HELPERS DE LA VERIFICACIÓN (roles, CPU real, puertos)
 # ===========================================================================
 # El % de CPU REAL de un proceso: se calcula con utime+stime y el tiempo
 # que lleva vivo (NO con `top`, que en un solo instante miente: en el movil

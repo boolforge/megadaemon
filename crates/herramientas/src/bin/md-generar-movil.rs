@@ -250,35 +250,32 @@ fn real_main() -> i32 {
         }
     };
 
-    let Some(rest_helpers) = cut(
-        &rest,
-        "# --- helpers: el argv de un proceso, ELEMENTO a elemento",
-        Some("# --- descargar: el \u{60}curl\u{60} de Termux NO esta en el PATH de root"),
-    ) else {
+    // The markers are the CUT POINTS of the sources: they are written with
+    // the stable part only (the prefix of the section), because a translation
+    // of the comments must not break the generator.  Every miss PRINTS why.
+    let Some(rest_helpers) = cut(&rest, "# --- helpers:", Some("# --- descargar:")) else {
+        eprintln!("md-generar-movil: a cut point is not in restaurar-movil.sh");
         return 1;
     };
-    let Some(rest_dl) = cut(
-        &rest,
-        "# --- descargar: el \u{60}curl\u{60} de Termux NO esta en el PATH de root",
-        Some("# --- 0/5 ESPACIO"),
-    ) else {
+    let Some(rest_dl) = cut(&rest, "# --- descargar:", Some("# --- 0/5")) else {
+        eprintln!("md-generar-movil: a cut point is not in restaurar-movil.sh");
         return 1;
     };
-    let Some(rest_fases) = cut(&rest, "# --- 0/5 ESPACIO", Some("# --- 5/5 VERIFICAR")) else {
+    let Some(rest_fases) = cut(&rest, "# --- 0/5", Some("# --- 5/5")) else {
+        eprintln!("md-generar-movil: a cut point is not in restaurar-movil.sh");
         return 1;
     };
     let Some(veri_helpers) = cut(&veri, "# El % de CPU REAL de un proceso", Some("\ncontar_roles\n"))
     else {
+        eprintln!("md-generar-movil: the cut point of the CPU is not in verificar-movil-dentro.sh");
         return 1;
     };
-    let Some(veri_checks_a) = cut(
-        &veri,
-        "# --- 1) service.d: sólo los canónicos",
-        Some("# --- 19) EL DISCO"),
-    ) else {
+    let Some(veri_checks_a) = cut(&veri, "# --- 1) service.d:", Some("# --- 19)")) else {
+        eprintln!("md-generar-movil: a cut point is not in verificar-movil-dentro.sh");
         return 1;
     };
-    let Some(veri_checks_b) = cut(&veri, "# --- 19) EL DISCO", Some("# --- veredicto")) else {
+    let Some(veri_checks_b) = cut(&veri, "# --- 19)", Some("# --- veredicto")) else {
+        eprintln!("md-generar-movil: a cut point is not in verificar-movil-dentro.sh");
         return 1;
     };
 
