@@ -129,7 +129,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca  # stable
       - name: "cargo-deny (las licencias, los avisos y las dependencias prohibidas)"
         uses: EmbarkStudios/cargo-deny@ad2e4bfa0993badcdc05f40041a967f181494886 # 0.22.3
         with:
@@ -157,7 +157,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca  # stable
         with:
           components: rustfmt, clippy
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
@@ -177,7 +177,7 @@ jobs:
       # name of the tool (there is no `@v2`): with two `@` GitHub rejects the
       # whole file and the workflow does not even run (0 jobs).
       - name: "cargo-llvm-cov (how much of the daemon is really tested)"
-        uses: taiki-e/install-action@cargo-llvm-cov
+        uses: taiki-e/install-action@e84908970a1382fc59610f774352e02d2a3bd167  # cargo-llvm-cov
       - name: "la cobertura de rust-core"
         run: |
           set -eu
@@ -185,7 +185,7 @@ jobs:
           cargo llvm-cov --all-targets --summary-only 2>&1 | tee ../cobertura.txt | tail -30 || true
 
       - name: "cargo-machete (las dependencias que NADIE usa)"
-        uses: taiki-e/install-action@cargo-machete
+        uses: taiki-e/install-action@1be8381d143f5b1fb7dfca98b1edc78923f15dfa  # cargo-machete
       - name: "las dependencias huerfanas"
         run: |
           set -eu
@@ -205,7 +205,7 @@ jobs:
             --manifest-path rust-core/Cargo.toml 2>&1 | tee tamano-binario.txt | tail -40 || true
 
       - name: "cargo-sort (el ORDEN de las dependencias en el manifiesto)"
-        uses: taiki-e/install-action@cargo-sort
+        uses: taiki-e/install-action@e461bd72526d5bcd9330850bd07784c95b190b5c  # cargo-sort
       - name: "el orden del manifiesto"
         run: |
           set -eu
