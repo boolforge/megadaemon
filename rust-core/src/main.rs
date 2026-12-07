@@ -963,6 +963,154 @@ fn main() {
             }
         }
 
+        // v19 — THE NATIVE RECOVERY OF THE PHONE (lane N2).
+        //   megadaemon-core recuperacion <estado|verificar|recuperar|limpiar|clave|canal|doctor>
+        //
+        // The recovery of the phone lived in `tools/*.sh` (34 scripts, 6,424 lines
+        // of shell that ran ON THE PHONE as root, under `/system/bin/sh`).  These
+        // subcommands are their native replacement: the same jobs, with a REAL exit
+        // code and a structured error (a failure is NEVER 0: the `rc=0` lie of the
+        // shell is the anti-pattern this lane has to kill).
+        //
+        // The kills are made **by PID with the identity verified** (pid + starttime
+        // of `/proc/<pid>/stat`); `pkill -f` does not exist in this path.
+        "recuperacion" => {
+            let sub = args.get(2).cloned().unwrap_or_else(|| "estado".to_string());
+            if matches!(sub.as_str(), "ayuda" | "help" | "--help" | "-h") {
+                println!("megadaemon-core recuperacion <estado|verificar|recuperar|limpiar|clave|canal|doctor>");
+                println!(
+                    "  --json               the report in JSON (the default is the human report)"
+                );
+                println!("  --dominio=D          the domain of the swarm (canal, doctor)");
+                println!("  --telefono=IP        the mobile on the LAN (doctor)");
+                println!("  --sin-actualizar     the recovery does not install the new release");
+                println!("  --sin-reiniciar      the recovery does not restart the daemon");
+                println!("  --sin-tunel          the recovery does not touch the tunnel");
+                std::process::exit(0);
+            }
+            let valor = |nombre: &str| -> Option<String> {
+                let prefijo = format!("{nombre}=");
+                args.iter()
+                    .find_map(|a| a.strip_prefix(prefijo.as_str()))
+                    .map(|s| s.to_string())
+            };
+            let solo_json = args.iter().any(|a| a == "--json");
+            let cfg = megadaemon_core::mobile::instalador::Config::del_entorno();
+            // (payload, human lines, exit code)
+            let (salida, lineas, codigo): (serde_json::Value, Vec<String>, i32) = match sub.as_str()
+            {
+                "estado" | "state" => {
+                    let v = megadaemon_core::recuperacion::recuperar::estado_json(&cfg);
+                    let mut l = Vec::new();
+                    if let Some(b) = v.get("binario") {
+                        l.push(format!(
+                            "binario en servicio: {} B (sha16 {})",
+                            b.get("bytes").and_then(|x| x.as_u64()).unwrap_or(0),
+                            b.get("sha16").and_then(|x| x.as_str()).unwrap_or("")
+                        ));
+                    }
+                    if let Some(d) = v.get("daemon") {
+                        l.push(format!(
+                            "daemon: pid {} (starttime {})",
+                            d.get("pid").and_then(|x| x.as_i64()).unwrap_or(0),
+                            d.get("starttime").and_then(|x| x.as_u64()).unwrap_or(0)
+                        ));
+                    } else {
+                        l.push("daemon: NO corre".to_string());
+                    }
+                    match v.get("tunel").and_then(|x| x.as_str()) {
+                        Some(u) => l.push(format!("tunel: {u}")),
+                        None => l.push("tunel: sin tunnel.url".to_string()),
+                    }
+                    (v, l, 0)
+                }
+                "verificar" | "verify" => {
+                    let informe = megadaemon_core::recuperacion::verificar::correr(&cfg);
+                    let codigo = informe.exit_code();
+                    (informe.a_json(), informe.lineas(), codigo)
+                }
+                "recuperar" | "recover" => {
+                    let mut opts = megadaemon_core::recuperacion::recuperar::Opciones::default();
+                    if args.iter().any(|a| a == "--sin-actualizar") {
+                        opts.actualizar = false;
+                    }
+                    if args.iter().any(|a| a == "--sin-reiniciar") {
+                        opts.reiniciar = false;
+                    }
+                    if args.iter().any(|a| a == "--sin-reparar") {
+                        opts.reparar = false;
+                    }
+                    if args.iter().any(|a| a == "--sin-tunel") {
+                        opts.tunel = false;
+                    }
+                    let informe = megadaemon_core::recuperacion::recuperar::recuperar(&cfg, &opts);
+                    let codigo = informe.exit_code();
+                    (informe.a_json(), informe.lineas(), codigo)
+                }
+                "limpiar" | "cleanup" => {
+                    let r = megadaemon_core::recuperacion::limpiar::limpiar(&cfg);
+                    let mut l: Vec<String> = r
+                        .muertos
+                        .iter()
+                        .map(|(pid, m)| format!("pid {pid}: {}", m.as_str()))
+                        .collect();
+                    l.push(format!("conservados: {}", r.conservados.len()));
+                    (r.a_json(), l, 0)
+                }
+                "clave" | "key" => match megadaemon_core::recuperacion::clave::sincronizar(&cfg) {
+                    Ok(r) => {
+                        let l = vec![format!("huella (fnv1a64): {}", r.huella)];
+                        (r.a_json(), l, 0)
+                    }
+                    Err(e) => (
+                        serde_json::json!({"ok": false, "error": e}),
+                        vec![format!("ERROR: {e}")],
+                        1,
+                    ),
+                },
+                "canal" | "channel" => {
+                    let dominio = valor("--dominio").unwrap_or_else(|| {
+                        megadaemon_core::recuperacion::canal::DOMINIO_POR_DEFECTO.to_string()
+                    });
+                    let c = megadaemon_core::recuperacion::canal::Canal::con_dominio(&dominio);
+                    let informe = megadaemon_core::recuperacion::canal::comprobar(&c, 10);
+                    let codigo = informe.exit_code();
+                    (informe.a_json(), informe.lineas(), codigo)
+                }
+                "doctor" => {
+                    let mut o = megadaemon_core::recuperacion::doctor::Opciones::default();
+                    if let Some(d) = valor("--dominio") {
+                        o.dominio = d;
+                    }
+                    if let Some(t) = valor("--telefono") {
+                        o.telefono = t;
+                    }
+                    let informe = megadaemon_core::recuperacion::doctor::diagnosticar(&o);
+                    let codigo = informe.exit_code();
+                    (informe.a_json(), informe.lineas(), codigo)
+                }
+                _ => {
+                    eprintln!("subcomando desconocido: {sub}");
+                    eprintln!(
+                        "megadaemon-core recuperacion <estado|verificar|recuperar|limpiar|clave|canal|doctor>"
+                    );
+                    std::process::exit(2);
+                }
+            };
+            if solo_json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&salida).unwrap_or_default()
+                );
+            } else {
+                for l in &lineas {
+                    println!("{l}");
+                }
+            }
+            // A failure is NEVER 0: the exit code comes from the report.
+            std::process::exit(codigo);
+        }
+
         // v18 — THE MOBILE CONTROL PLANE, in the CLI (native).
         //   megadaemon-core movil <estado|comprobar|auto-update|instalar|reparar|recuperar|selftest>
         //
