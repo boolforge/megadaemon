@@ -1348,6 +1348,11 @@ pub fn tool_definitions() -> Value {
     if let Some(extra) = crate::mcp_control::tool_definitions().as_array() {
         out.extend(extra.clone());
     }
+    // MEASURED (2026-12-06): los 73 módulos que el daemon declaraba y no
+    // usaba, ya resucitados y accesibles desde el agente.
+    if let Some(extra) = crate::modulos_vivos::tool_definitions_mcp().as_array() {
+        out.extend(extra.clone());
+    }
     Value::Array(out)
 }
 
@@ -1403,6 +1408,21 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     }
 
     let r = match name {
+        // MEASURED (2026-12-06): los 73 módulos que el daemon declaraba y no
+        // usaba, ya resucitados: el agente los llama por su id y su operación.
+        "modulos_vivos" => {
+            let modulo = s("modulo");
+            let operacion = s("operacion");
+            let args = args.get("args").cloned().unwrap_or(serde_json::Value::Null);
+            crate::modulos_vivos::despachar(&modulo, &operacion, &args).unwrap_or_else(|| {
+                json!({
+                    "ok": false,
+                    "error": "unknown_module",
+                    "module": modulo,
+                    "hint": "ask for the operation 'catalogo' to see the 73 modules and their operations",
+                })
+            })
+        }
         // Las capacidades propias (cola de mensajes, subagentes, opciones de
         // modelo, contexto y revert por pasos): una sola fachada.
         "capacidades" => {
