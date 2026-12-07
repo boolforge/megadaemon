@@ -157,24 +157,74 @@ macro_rules! knob_autor {
 }
 
 /// The lowest value of a declared knob (none when it has no range).
+///
+/// MEASURED (2026-12-07): the literal of the range is typed as f64 HERE (not
+/// with a cast): an integer literal without a type is inferred as i32 and the
+/// range `0..=1099511627776` (1 TB) of `boveda.max_bytes` killed the build
+/// with "literal out of range for i32".
 #[macro_export]
 macro_rules! knob_minimo {
-    () => {
+    ($tipo:ident,) => {
         None
     };
-    ($v:expr) => {
+    (u64, $v:literal) => {{
+        let v: i64 = $v;
+        Some(v as f64)
+    }};
+    (f64, $v:literal) => {{
         Some($v as f64)
-    };
+    }};
+    ($tipo:ident, $v:literal) => {{
+        Some($v as f64)
+    }};
 }
 
 /// The highest value of a declared knob (none when it has no range).
 #[macro_export]
 macro_rules! knob_maximo {
-    () => {
+    ($tipo:ident,) => {
         None
     };
-    ($v:expr) => {
+    (u64, $v:literal) => {{
+        let v: i64 = $v;
+        Some(v as f64)
+    }};
+    (f64, $v:literal) => {{
         Some($v as f64)
+    }};
+    ($tipo:ident, $v:literal) => {{
+        Some($v as f64)
+    }};
+}
+
+/// The value of a knob, with the type of its declaration.
+///
+/// MEASURED (2026-12-07): the default `8589934592` (8 GB) of
+/// `boveda.max_bytes` does NOT fit in an i32, and a literal without a type is
+/// inferred as i32: the build died with "literal out of range for i32".
+/// Here the literal takes the type of the declaration (i64 for the whole
+/// numbers, f64 for the decimals) and then it is converted.
+#[macro_export]
+macro_rules! knob_valor {
+    (u64, $v:expr) => {{
+        let v: i64 = $v;
+        v as u64
+    }};
+    (f64, $v:expr) => {{
+        let v: f64 = $v as f64;
+        v
+    }};
+    (bool, $v:expr) => {
+        $v
+    };
+    (str, $v:expr) => {
+        $v
+    };
+    (lista, $v:expr) => {
+        $v
+    };
+    (mapa, $v:expr) => {
+        $v
     };
 }
 
@@ -220,7 +270,7 @@ macro_rules! seccion_knobs {
     }) => {
         fn $fn_seccion() -> serde_json::Value {
             let mut m = serde_json::Map::new();
-            $( m.insert(stringify!($clave).to_string(), serde_json::json!($valor)); )*
+            $( m.insert(stringify!($clave).to_string(), serde_json::json!($crate::knob_valor!($tipo, $valor))); )*
             serde_json::Value::Object(m)
         }
 
@@ -233,8 +283,8 @@ macro_rules! seccion_knobs {
                     clave: stringify!($clave),
                     tipo: $crate::knob_tipo!($tipo),
                     por_defecto: stringify!($valor),
-                    min: $crate::knob_minimo!($($min)?),
-                    max: $crate::knob_maximo!($($max)?),
+                    min: $crate::knob_minimo!($tipo, $($min)?),
+                    max: $crate::knob_maximo!($tipo, $($max)?),
                     descripcion: &[$($doc),*],
                     autor: $crate::knob_autor!($($autor)?),
                 },
@@ -242,7 +292,7 @@ macro_rules! seccion_knobs {
             $(
                 $(#[doc = $doc])*
                 pub fn $clave() -> $crate::knob_retorno!($tipo) {
-                    $crate::knob_leer!($tipo, concat!(stringify!($modulo), ".", stringify!($clave)), $valor)
+                    $crate::knob_leer!($tipo, concat!(stringify!($modulo), ".", stringify!($clave)), $crate::knob_valor!($tipo, $valor))
                 }
             )*
         }
