@@ -110,7 +110,87 @@ que es barato y no necesita cargo.)
 
 ## 2. EL TYPE-CHECK DEL MAIN INTEGRADO
 
-_(resultado del `cargo check --lib -j 1` sobre `ba66dc78`: pendiente de cerrar)_
+## 2. EL TYPE-CHECK DEL MAIN INTEGRADO: **6 ERRORES DE TIPOS** (`cargo check --lib -j 2`)
+
+**MEDIDO**: `cargo check --lib -j 2 --offline` sobre `ba66dc78`, con
+`CARGO_PROFILE_DEV_DEBUG=0` y `CARGO_PROFILE_DEV_INCREMENTAL=false`, en el
+worktree `/workspace/scratch/revive-r1`. **EXIT=101** (no compila) y **18 avisos**.
+Log íntegro: `check.log` en el worktree.
+
+| # | Error | Fichero:línea | Causa |
+|---|---|---|---|
+| 1 | `error[E0428]: the name supervisor_fallos_sin_respuesta is defined multiple times` | `rust-core/src/knobs.rs:244:17` | knob declarado **dos veces** |
+| 2 | `error[E0428]: the name supervisor_gracia_arranque_s is defined multiple times` | `rust-core/src/knobs.rs:244:17` | ídem |
+| 3 | `error[E0428]: the name supervisor_espera_sigterm_s is defined multiple times` | `rust-core/src/knobs.rs:244:17` | ídem |
+| 4 | `error[E0428]: the name supervisor_sonda_read_timeout_s is defined multiple times` | `rust-core/src/knobs.rs:244:17` | ídem |
+| 5 | `error[E0425]: cannot find function hay_hueco in this scope` | `rust-core/src/attachments_vault.rs:645:13` | **la función no existe** |
+| 6 | `error[E0425]: cannot find function motivo_sin_hueco in this scope` | `rust-core/src/attachments_vault.rs:672:17` | **la función no existe** |
+
+### 2.1 Los cuatro E0428: los mismos 4 knobs declarados DOS veces
+
+`rust-core/src/effective_config.rs` los declara **en dos bloques distintos**:
+
+| Bloque `seccion_knobs!` | Líneas de las claves | De quién es |
+|---|---|---|
+| el que empieza en `:1985` | `:202` `supervisor_fallos_sin_respuesta`, `:206` `supervisor_gracia_arranque_s`, `:210` `supervisor_espera_sigterm_s`, `:215` `supervisor_sonda_read_timeout_s` | **el P0** (junto a `supervisor_backoff_base_s`, `supervisor_keep_logs`, `supervisor_reintento_s`) |
+| el que empieza en `:2231` | `:239`, `:242`, `:248`, `:254` (los mismos cuatro) | **el root**, commit `e9c5cde7` («declara los 15 knobs de los cuatro frentes del movil saturado») |
+
+El macro `seccion_knobs!` (`rust-core/src/knobs.rs:244`) genera **`pub fn <clave>()`**
+dentro de `pub mod <seccion>`: como las dos declaraciones caen en **el mismo módulo
+declarado**, el macro genera dos getters con el mismo nombre ⇒ E0428 (el error se
+reporta en la línea del macro, `knobs.rs:244:17`, que es donde vive el código
+generado).
+
+**El culpable es `e9c5cde7`** (`git log -S supervisor_fallos_sin_respuesta` lo da como
+introducción), que es **ancestro de `ba66dc78`**: el root declaró los 15 knobs de los
+cuatro frentes **sin quitar los que el P0 ya había declarado** ⇒ los 4 del supervisor
+existen dos veces.
+
+**El arreglo mínimo**: borrar **una** de las dos declaraciones de los 4 knobs (la del
+bloque `:2231`, que es la del root, o la del `:1985`, que es la del P0; hay que
+quedarse con la que tenga el rango y el valor correctos) ⇒ 4 líneas fuera.
+
+### 2.2 Los dos E0425: una llamada a una función que nunca entró en `main`
+
+`rust-core/src/attachments_vault.rs:645` y `:672` **llaman** a `hay_hueco(bytes)` y
+`motivo_sin_hueco(bytes)`, y **ninguna de las dos existe**.
+
+La historia, medida con `git merge-base --is-ancestor`:
+
+| Commit | Qué es | ¿Ancestro de `ba66dc78`? |
+|---|---|---|
+| `1ba9351f` («fix(boveda): el tope global y la poda (5,8 GB) + la auditoria que rota») | **define** `fn hay_hueco` y `fn motivo_sin_hueco` | **NO** ⇒ ese commit **nunca entró en `main`** |
+| `48503a1c` («fix(tipos): el guardian espera al hijo (Child mut) y la boveda devuelve el motivo del hueco») | **añade las llamadas** (`+32` líneas en el vault) | **SÍ** |
+
+⇒ Es exactamente el hazard que el §9.10 del informe r2 dejó escrito: *«un frente no
+puede llamar a una función que otro frente introduce en el mismo cambio»*. Aquí no
+fue en el mismo cambio: fue **un commit que llama a lo que otro commitRSA traía y
+que nunca se integró** ⇒ el `main` quedó con la llamada sin la definición.
+
+**El arreglo mínimo**: **integrar el commit `1ba9351f`** (o volver a añadir las dos
+funciones) ⇒ es lo que devuelve el E0425. Comprobado: `git show ba66dc78:rust-core/src/attachments_vault.rs | grep -c "fn hay_hueco"` → **0**.
+
+### 2.3 Lo que esto significa para la release
+
+| Target | Estado en `ba66dc78` |
+|---|---|
+| `cargo check --lib` | **ROJO** (6 errores) |
+| `cargo build --release` (el binario del móvil) | **ROJO** (los 6 son del lib) |
+| `cargo test --lib` | **ROJO** por los 6 + el E0428 del `mod tests` |
+| `cargo check --tests` | **ROJO** por el E0428 del `mod tests` |
+
+⇒ **El main integrado no compila.** Los 6 errores son de **cosición entre commits**
+(knobs duplicados y una llamada sin definición), no de lógica: se arreglan con
+**9 líneas** (4 del E0428 + las 2 funciones del E0425, o integrando `1ba9351f`) y
+**5 líneas** del E0428 del `mod tests` ⇒ **14 líneas** separan este main de compilar.
+
+### 2.4 Lo que el type-check NO puede ver (y el gate de knobs tampoco)
+
+El gate `md-gates knobs` **no lo detecta**: lee las declaraciones por texto y ve
+las 4 claves dos veces, pero **no expande el macro** ⇒ no ve el E0428. Y `cargo
+check --lib` **no** ve el E0428 del `mod tests` (los `#[cfg(test)]` no se compilan).
+⇒ **Ningún gate del repo ve los 6 errores**: el type-check es la única puerta real
+(y por eso el lote 0 del plan pone el type-check como puerta de cada lote).
 
 ---
 
