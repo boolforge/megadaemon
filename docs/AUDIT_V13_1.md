@@ -1,4 +1,4 @@
-# MegaDaemon v13.0 → v13.1 — Auditoría adversarial, correcciones y hoja de ruta
+# MegaDaemon v13.0 → v13.1 — Adversarial audit, fixes and roadmap
 
 **Repo auditado:** `github.com/boolforge/megadaemon` (commit `77f5ae4`, "v13.0-zenith").
 **Superficie:** 45 ficheros Python (10 037 líneas) + 31 Rust (11 146) + 2 Java (102) + 1 HTML (1 707).
@@ -12,7 +12,7 @@ llama-server b12202 + **Qwen2.5-0.5B-Instruct Q4_K_M real** para el E2E del agen
 
 ---
 
-## 0. Veredicto
+# #0. Verdict
 
 **"Apareces como minimax 2.7"** no es un bug de estilo: **es un modelo muerto**.
 
@@ -36,7 +36,7 @@ de nube.
 
 ---
 
-## 1. Los 20 hallazgos
+# #1. The 20 findings
 
 Todos con evidencia ejecutable (test o medición), ordenados por impacto.
 
@@ -81,9 +81,9 @@ Hallazgos menores incluidos en el arreglo:
 
 ---
 
-## 2. Lo que está arreglado y medido
+# # 2. What is fixed and measured
 
-### 2.1 El LLM local (SEERE v13.1 en Rust)
+# ## 2.1 The local LLM (SEERE v13.1 in Rust)
 
 `rust-core/src/seere_v11.rs` — reescrito por dentro, misma interfaz pública más `SeereConfig`.
 
@@ -113,7 +113,7 @@ v13.0 (con fingerprint)  routed= 6/12   sens= 3/12   grounded= 6/12
 v13.1 (sin fingerprint)  routed= 8/12   sens= 8/12   grounded= 9/12
 ```
 
-### 2.2 El catálogo de modelos
+# ## 2.2 The model catalog
 
 `rust-core/src/provider_catalog.rs` — **18 proveedores**, verificados contra la documentación oficial
 (hoy): 2 offline, **2 zero-key** (sin cuenta ni key), **13 con plan gratuito sin tarjeta**.
@@ -151,7 +151,7 @@ Z.ai <https://z.ai/> · Mistral <https://console.mistral.ai/> · Cohere <https:/
 NVIDIA <https://build.nvidia.com/> · SambaNova <https://cloud.sambanova.ai/>.
 Y **sin nada de eso**: `pollinations-free` y `ovhcloud-free` funcionan con la key vacía.
 
-### 2.3 El cliente HTTPS
+# ## 2.3 The HTTPS client
 
 `call_openai_http` ya no hace `Command::new("curl")`: usa **ureq + rustls** (nativo, con CA embebido
 → funciona en Android sin nada instalado). Cero procesos, cero ficheros con la key en disco, y errores
@@ -179,7 +179,7 @@ HTTP 429: (rate limit o cuota diaria agotada)
 Conectado a: `/api/chat` (recorta turnos y tokens), `/api/power` (nuevo), el comando `megadaemon-core power`,
 y la cabecera del cockpit (`BAT 62% CHG`). **El daemon deja de quemar el móvil cuando no toca.**
 
-### 2.5 La interfaz web
+# ## 2.5 The web interface
 
 - **El cockpit ahora sirve la UI fuera del móvil** (antes: 45 bytes; ahora 64 788).
 - El selector de modelo ya no propone un modelo **retirado** (`local-seere` por defecto).
@@ -190,7 +190,7 @@ y la cabecera del cockpit (`BAT 62% CHG`). **El daemon deja de quemar el móvil 
 
 ---
 
-## 3. Lo que NO he hecho (y por qué) — hoja de ruta honesta
+# # 3. What I have NOT done (and why) — honest roadmap
 
 | Petición | Estado | Por qué / cómo seguir |
 |---|---|---|
@@ -237,7 +237,7 @@ python3 rust-core/e2e_seere_rust.py     # A/B con/sin fingerprint
 
 ---
 
-## 5. Lo que aprendí auditando (resumen)
+# #5. What I learned auditing (summary)
 
 1. **Un catálogo de modelos es código, y caduca.** El README del repo prometía GitHub Models y
    MiniMax M2.7; los dos dejaron de existir. El catálogo debe llevar **fecha de verificación** y
@@ -257,7 +257,7 @@ python3 rust-core/e2e_seere_rust.py     # A/B con/sin fingerprint
 
 ---
 
-### Fuentes verificadas (nov-2026)
+# ## Verified sources (Nov-2026)
 
 - [MiniMax — Model List (M2.5/M2.7 retirados el 2026-11-18; M3 y M3.1-Flash vigentes)](https://platform.minimax.io/docs/faq/models)
 - [MiniMax — API Overview (base OpenAI `https://api.minimax.io/v1`, 1 M de contexto, `reasoning_effort`)](https://platform.minimax.io/docs/api-reference/api-overview)
@@ -270,7 +270,7 @@ python3 rust-core/e2e_seere_rust.py     # A/B con/sin fingerprint
 
 ---
 
-## Addendum v13.2 — «NPU real»: de la telemetría decorativa al offload ejecutable
+# # Addendum v13.2 — “Real NPU”: from decorative telemetry to executable offload
 
 El hallazgo **F-28** de esta auditoría decía, con razón, que la *hybrid routing
 policy* era una declaración sin código detrás. La v13.2 cierra ese hallazgo:
@@ -292,7 +292,7 @@ habrían producido detección de UI silenciosamente rota en el móvil.
 
 Detalles, evidencia y bibliografía: **`docs/NPU_REAL.md`**.
 
-### Hallazgos nuevos de esta auditoría (v13.2)
+# ## New findings from this audit (v13.2)
 
 | ID | Hallazgo | Gravedad | Estado |
 |---|---|---|---|

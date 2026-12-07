@@ -1,37 +1,37 @@
 #!/system/bin/sh
 # ---------------------------------------------------------------------------
-# 96-megadaemon-cuidado.sh — el CUIDADO AUTOMÁTICO del stack de MegaDaemon.
+# 96-megadaemon-cuidado.sh — AUTOMATIC CARE of the MegaDaemon stack.
 #
-# POR QUÉ EXISTE (petición del jefe, 2026-12-01):
+# WHY IT EXISTS (chief request, 2026-12-01):
 #
-#   "que sea fácil, muy fácil, se integre automáticamente en MegaDaemon".
+# "make it easy, very easy, automatically integrate into MegaDaemon."
 #
-#   El stack de MegaDaemon vive en Magisk (/data/adb/service.d), NO en
-#   Termux.  MEASURED en el móvil del jefe: el directorio del stack
-#   (/data/adb/megadaemon) NO está en el PATH de los entornos de las apps
-#   (Antigravity → /data/user/0/com.agy/files/runtime/bin, Termux, ni
-#   cualquier otra) ⇒ "tener Antigravity" y "tener el móvil" eran cosas
-#   distintas, y el token de Google se quedaba obsoleto sin que nadie se
+# The MegaDaemon stack lives in Magisk (/data/adb/service.d), NOT in
+# Termux.  MEASURED on the boss's mobile: the stack directory
+# (/data/adb/megadaemon) is NOT in the PATH of the app environments
+# (Antigravity → /data/user/0/com.agy/files/runtime/bin, Termux, nor
+# any other) ⇒ "having Antigravity" and "having the cell phone" were things
+# different, and the Google token became obsolete without anyone
 #   enterase.
 #
-#   Este script se arranca SOLO con el móvil (Magisk service.d) y:
+# This script starts ONLY with the mobile (Magisk service.d) and:
 #     1. deja el SHIM (`megadaemon`) en el PATH de TODOS los entornos que
-#        encuentra, para que el stack se pueda usar desde cualquiera de
-#        ellos, incluso desde fuera (el shim cae al túnel si no hay root);
+# located, so that the stack can be used from any of
+# them, even from the outside (the shim falls into the tunnel if there is no root);
 #     2. mira la credencial de Google Drive: si el `refresh_token` sigue
-#        vivo, refresca y GUARDA el token (Google a veces lo rota: si no se
-#        guarda, el fichero se queda con un token muerto);
-#     3. publica el ESTADO de las credenciales en el canal, que es lo que
-#        leen los nodos (nunca el secreto, sólo ok/sha16).
+# live, refresh and SAVE the token (Google sometimes rotates it: if not
+# save, the file is left with a dead token);
+# 3. publishes the STATUS of the credentials to the channel, which is what
+# they read the nodes (never the secret, just ok/sha16).
 #
-# REGLAS:
-#   * NO reinicia el móvil y NO reinstala nada (eso es del instalador).
-#   * Es IDEMPOTENTE: se puede ejecutar cada día sin consequence.
-#   * Si no hay red, no hace nada destructivo: sólo lo deja dicho.
-#   * Los secretos NUNCA se imprimen: sólo su sha16.
+# RULES:
+# * DOES NOT restart the mobile and DOES NOT reinstall anything (that's from the installer).
+# * It is IDEMPOTENT: it can be executed every day without consequence.
+# * If there is no network, it does not do anything destructive: it just leaves it said.
+# * Secrets are NEVER printed: only their sha16.
 #
-# Uso:  96-megadaemon-cuidado.sh            (una pasada)
-#       96-megadaemon-cuidado.sh --status    (qué ha hecho la última vez)
+# Use: 96-megadaemon-cuidado.sh (a pass)
+# 96-megadaemon-cuidado.sh --status (what did it do last time)
 # ---------------------------------------------------------------------------
 set -u
 
@@ -42,8 +42,8 @@ LOG="${MEGADAEMON_CUIDADO_LOG:-$PREFIXO/cuidado.log}"
 STATUS_FILE="$PREFIXO/cuidado.status"
 SHIM_NOMBRE="megadaemon"
 
-# Los PATH de los entornos donde el shim tiene que estar.  Cada uno se
-# comprueba de verdad (que exista y se pueda escribir).
+# The PATHs of the environments where the shim has to be.  Each one
+# really check (that it exists and can be written).
 SHIM_DIRS=""
 for d in \
   "/data/adb/megadaemon/bin" \
@@ -66,7 +66,7 @@ leer_json() {
   tr -d '\n' < "$1" | sed -n 's/.*"'"$2"'"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1
 }
 
-# --- 1) el shim en todos los entornos ---------------------------------------
+# --- 1) the shim in all environments ---------------------------------------
 instalar_shim() {
   _src="$PREFIXO/$SHIM_NOMBRE"
   [ -s "$_src" ] || return 1
@@ -86,8 +86,8 @@ instalar_shim() {
   return 0
 }
 
-# --- 2) la credencial de Google ---------------------------------------------
-# Escribe el fichero de credenciales de forma ATÓMICA (0600 + .bak).
+# --- 2) Google credential ---------------------------------------------
+# Write the credentials file ATOMICLY (0600 + .bak).
 guardar_credencial() {
   _f="$1"; _new="$2"
   [ -n "$_f" ] && [ -n "$_new" ] && [ -f "$_f" ] || return 1
@@ -143,7 +143,7 @@ cuidar_drive() {
   return 1
 }
 
-# --- 3) el estado de las credenciales para los nodos ------------------------
+# --- 3) the status of the credentials for the nodes ------------------------
 publicar_credenciales() {
   _c="$ESTADO/gdrive_credentials.json"
   _g="$PREFIXO/.gh_token"

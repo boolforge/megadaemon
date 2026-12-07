@@ -3,7 +3,7 @@
 MEASURED 2026-12-01 (on `integracion/nativa-v2` @ `1596898`).  Every number
 below is counted, not estimated.
 
-## 0) The short version
+# #0) The short version
 
 * The conversion of `deploy/` to Rust is **already planned and tracked** in
   this repo: `tools/nativo-allowlist.txt` is the ledger (117 entries) and
@@ -177,7 +177,7 @@ and the Rust RTL (`src/cirx_micro_rtl_v2.rs`), which is already native.
 If the boss wants them native anyway, the order is `lint_spec.py` (the big
 one, it has the most logic) then the four small ones.
 
-## 6) The plan (phases, each one with a commit of exact paths)
+# #6) The plan (phases, each one with a commitment of exact paths)
 
 1. **Phase A (safe, mechanical)** — the scripts whose Rust counterpart
    EXISTS and is wired: verify it, delete the `.sh`, drop its line from

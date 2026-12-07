@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Auditar ramas y rota
+# Audit branches and rota
 
 > Sesión `7ee40e68-2773-484b-8323-eef801aadebf` · agente **General** · 100 mensajes
 
@@ -2585,7 +2585,7 @@ Todo verificado. Aquí va el informe.
 
 **Rama:** `rama/ramas-auditoria-2026-11-23` · **SHA:** `77804b9` (3 commits pendientes de integrar; los 5 anteriores ya están en `origin/main`)
 
-## 1. Las 2 ramas bloqueadas (GH013) — historial limpio YA creado
+# #1. The 2 locked branches (GH013) — clean history ALREADY created
 
 **Causa exacta medida:** la clave completa de 80 chars (`mdaemon_sk_live_396b96…3562cb`) está **sólo** en el commit `93e0503` (`docs/CONNECT_PRIMARY_SAMSUNG.md`, 3 ocurrencias). En `main` la misma clave sale **elipsizada** (`mdaemon_sk_live_396b96fc…`) en `docs/COORDINATION.md` (`61722ed`, `50ab675`) ⇒ no es el valor real, y por eso GH013 sólo bloquea esas dos ramas.
 
@@ -2604,7 +2604,7 @@ git push --force-with-lease origin fix/mobile-web-bridge agent/merge-flota-pendi
 
 **Rotación (tuya, tienes el móvil):** `su -mm -c 'cat /data/user/0/com.agy/files/megadaemon/state/megadaemon_api.key'` y compara su sha16 con el de la clave expuesta. Medido: la clave expuesta da **403** contra el nodo del túnel, pero **ninguna** credencial local (`3df6fd…`, `9b31c3…`, `3839e4…`) autentica contra ese túnel ⇒ el túnel apunta a un nodo cuya key no está en `/workspace/md-secrets` ⇒ la comprobación autoritativa es la del móvil, no la del sandbox.
 
-## 2. Credenciales a rotar (sin valores)
+# #2. Credentials to rotate (without values)
 
 | # | Credencial | Dónde | Prioridad |
 |---|---|---|---|
@@ -2630,7 +2630,7 @@ Falsos positivos descartados con prueba: `inventory/inventory.json` (componentes
 
 **Tarea 3 (puntos del histórico):** Frida con inyección real ✅ ya integrado (`crates/hooks-payload/`, `crates/injector-payload/`, `frida_dbi.rs`, `frida_hooks.rs`; `git log main..rama/inyeccion-frida` vacío). MITM SQLite con bind-mount real ✅ ya integrado (`deploy/magisk-mitm-sqlite/`, `rust-core/src/sqlite_mitm.rs`). agyshim como proxy real ✅ ya integrado (`rust-core/src/agyshim.rs`).
 
-## 4. Integración con tu sistema + backlog
+# #4. Integration with your system + backlog
 
 - `web/cockpit_antigravity.html` — el shell *Jetski Web* de Antigravity fusionado con la API v2 de tu daemon (canje `POST /api/session/exchange` → `X-Seere-Auth-Token`, sin cachear el token), más **chat con el agente** por `POST /api/chat` y panel de *Antigravity* con el iframe de la IDE. JS validado con `node --check`; **no compilado** (cargo bloqueado).
 - `tools/registrar-agente-general.py` — me da de alta como nodo del bus (`instances` + tareas), idempotente y **dry-run por defecto**. `state/agents/agent-general.json` es el registro.

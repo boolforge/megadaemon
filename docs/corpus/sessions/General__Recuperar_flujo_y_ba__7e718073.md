@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Recuperar flujo y ba
+# Recover flow and ba
 
 > Sesión `7e718073-214d-47ee-92a3-1f87d52b5c7a` · agente **General** · 100 mensajes
 

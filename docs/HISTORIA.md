@@ -7,7 +7,7 @@
 
 ---
 
-## Index of this file
+# # Index of this file
 
 1. [How to read the dates](#1-how-to-read-the-dates)
 2. [2026-11-20 — the channel to the phone](#2-2026-11-20--the-channel-to-the-phone)
@@ -24,7 +24,7 @@
 
 ---
 
-## 1. How to read the dates
+# #1.How to read the dates
 
 **The branch history was rewritten.** `git log` on
 `integracion/nativa-v2` contains **150 commits and every one of them is
@@ -45,7 +45,7 @@ Where a hash comes from a memory topic rather than from `git log`, it is
 marked as such: those commits belong to branches that were merged or
 rewritten away.
 
-## 2. 2026-11-20 — the channel to the phone
+# # 2. 2026-11-20 — the channel to the phone
 
 Measured on the Samsung S21 (memory topic `megadaemon-fleet-collab`):
 
@@ -61,7 +61,7 @@ Measured on the Samsung S21 (memory topic `megadaemon-fleet-collab`):
   "refresh" of `instance.env` that copies the local file brings the **old**
   key back, so an exchange must be tested before the key is believed.
 
-## 3. 2026-11-21 — the four red jobs and the broken main
+# # 3. 2026-11-21 — the four red jobs and the broken main
 
 The measured state of 2026-11-21 15:00 → 2026-11-22 01:00 (memory topic
 `megadaemon-estado-2026-11-22`):
@@ -103,7 +103,7 @@ Also on the 21st:
   `channel.json` ⇒ the relay could not give the live URL and the swarm went
   blind **even with the tunnel working**. The rule: one source of truth.
 
-## 4. 2026-11-22 — the state directory and the gateway
+# # 4. 2026-11-22 — the state directory and the gateway
 
 - `rust-core/src/state_dir.rs:5-16` records the reason the module was
   extracted: the ARM64 binary `md-backup` asked the compiler for **~2.2 GB**
@@ -118,7 +118,7 @@ Also on the 21st:
   `megadaemon-core chat minimax-m3.1-flash "..."` returned
   `{"vendor":"MiniMax","latency_ms":1232,"fallback_used":false,…}`.
 
-## 5. 2026-11-23 — Antigravity, the MITM and the supervisor that killed itself
+# #5. 2026-11-23 — Antigravity, the MITM and the supervisor that killed itself
 
 ### 5.1 Antigravity assimilated (memory topic `antigravity-asimilacion-movil`)
 
@@ -161,7 +161,7 @@ the `crates/redact/` crate, so the second pass could not be put there
 without an add/add conflict; it stayed in `redact_forma.rs` (pure, no
 dependencies) and **cannot be lost silently** when merging.
 
-### 5.3 The supervisor that killed itself
+# ## 5.3 The supervisor that killed himself
 
 `deploy/99-megadaemon.sh` had **two autofunnels** against its own daemon:
 a **fixed 200 MB RSS ceiling** (`:892`) and three failed `/health` probes
@@ -188,7 +188,7 @@ records the request, the parts of the repository that could support it
 `agent_loop.rs`, `service_bus.rs`, `antigravity_bridge.rs`) and the state:
 **nothing implemented**.
 
-## 6. 2026-11-24 — everyone pushes to main
+# #6. 2026-11-24 — everyone pushes to main
 
 - The owner's literal order (memory topic `megadaemon-fleet-collab`):
   "that you and all the agents and subagents commit **and** push to the main
@@ -209,7 +209,7 @@ records the request, the parts of the repository that could support it
   `origin/main`) ⇒ the coordination bus does not start. Named culprits:
   `d148c95` (`merge(flota)`) and `d902a7e` (`docs=theirs, codigo=ours`).
 
-## 7. 2026-11-25 to 2026-11-28 — the phone saturates
+# # 7. 2026-11-25 to 2026-11-28 — the phone saturates
 
 | Date | What happened |
 |---|---|
@@ -224,7 +224,7 @@ expensive — the worktree `/workspace/md-root` is used by other agents too
 `/workspace/scratch-*` directory that **disappeared** while an agent was
 editing in it, losing 500 lines.
 
-## 8. 2026-11-30 — the unsafe directive and the gates
+# # 8. 2026-11-30 — the unsafe directive and the gates
 
 From the memory topic `megadaemon-directiva-unsafe-calidad` (the owner's
 directive of that date):
@@ -249,7 +249,7 @@ writes in `TransactionBehavior::Immediate` (with `DEFERRED` the upgrade to
 write can return `SQLITE_BUSY` **without waiting**), and a `busy_timeout`
 that bounds every wait.
 
-### 8.1 The gate that was lying
+# ## 8.1 The gate that was lying
 
 On the second pass the same day, the measured census turned out to be
 **false**: the `strip_comments` of `tools/unsafe_gate.py` and
@@ -272,7 +272,7 @@ strings, lifetimes versus character literals, escapes. Its invariant: after
 the cleaning, a Rust file that compiles has a **brace balance of 0** —
 measured **351/351** files comply.
 
-### 8.2 The protocol change of that date
+# ## 8.2 The protocol change of that date
 
 **No `cargo build`/`check`/`test` by the agents**: the root compiles
 (60 worktrees, 14 cargo processes in 3 GB ⇒ OOM risk). The sanctioned local
@@ -287,7 +287,7 @@ children with `#[path]`), with the measured detail that a `#[path]` in a
 file that is **not** `mod.rs` resolves **relative to the directory of the
 file**, and that `movil.rs` and `movil/mod.rs` cannot coexist (E0761).
 
-## 9. 2026-12-01 to 2026-12-03 — the gates become Rust
+# # 9. 2026-12-01 to 2026-12-03 — the gates become Rust
 
 | Date | Change |
 |---|---|
@@ -306,7 +306,7 @@ file**, and that `movil.rs` and `movil/mod.rs` cannot coexist (E0761).
 All 150 commits of this branch are dated 2026-12-04. They fall into six
 groups.
 
-### 10.1 The knobs (from decoration to a single declaration)
+# ## 10.1 The knobs (from decoration to a single declaration)
 
 | Commit | What |
 |---|---|
@@ -323,7 +323,7 @@ groups.
 | `cdb2f34f` | feat(ui): the self-tuning panel: what the agent would adjust, what it did, revert and veto |
 | `61a7500a` | fix: the real interval of the auto-updater is 30 min |
 
-### 10.2 The conversations
+# ## 10.2 The conversations
 
 | Commit | What |
 |---|---|
@@ -334,7 +334,7 @@ groups.
 | `de4df122` | fix(tools): the conversations hub was not in the chain of `POST /api/v2/tools/<name>` |
 | `afe1173b` | fix(mcp): `get_conversation` was declared twice in the catalog |
 
-### 10.3 The agent and the chat
+# ## 10.3 The agent and the chat
 
 | Commit | What |
 |---|---|
@@ -351,7 +351,7 @@ groups.
 | `4d2cfb14` | test(agente): the EXTREME battery of agentic tests (20 tests) |
 | `992f1c07` | fix: the critical battery vetoed nothing and the planner lost the reason (two reds of the CI) |
 
-### 10.4 The language migration
+# ## 10.4 The language migration
 
 | Commit | What |
 |---|---|
@@ -362,7 +362,7 @@ groups.
 | `cb8fa7f7` | fix(idioma): three Spanish comment lines of the knobs batch |
 | `3d5b0dfb`, `5e74ea08`, `c714ab0f`, `e0af5539`, `d6f96df8`, `62db342b` | the **user-visible** error texts moved to English |
 
-### 10.5 The API, the UI and the phone
+# ## 10.5 The API, the UI and the phone
 
 | Commit | What |
 |---|---|
@@ -375,7 +375,7 @@ groups.
 | `6dfa4f4e` | fix(movil): the panel will no longer say that the binary "is NOT installed" |
 | `f33e044a` | fix(rescate): the rescue is installed by itself if it is missing |
 
-### 10.6 The reverse-engineering campaign
+# ## 10.6 The reverse-engineering campaign
 
 | Commit | What |
 |---|---|
@@ -387,7 +387,7 @@ groups.
 | `9778e58d`, `998b93b8` | two ports are **parked** (translated, not wired) until the CI is green |
 | `3cbec57f` | the durable turn log enters `rust-core` (13 tests, 7/7 mutations detected) |
 
-## 11. The landmark commits
+# #11.The landmark commits
 
 The commits that changed the shape of the system, in order:
 
@@ -404,7 +404,7 @@ The commits that changed the shape of the system, in order:
 | `9d469204` (2026-12-04) | the conversation hub imports every source |
 | `18eb62d4` (2026-12-04) | one API under `/api/v2` |
 
-## 12. What is missing
+# # 12. What is missing
 
 | Gap | Detail |
 |---|---|

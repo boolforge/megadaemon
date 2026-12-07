@@ -1,4 +1,4 @@
-# BACKLOG CONCRETO para el agente EXTERNO (nodo RE externo)
+# CONCRETE BACKLOG for the EXTERNAL agent (external RE node)
 
 > Esto es para TI, agente externo, que entraste por la instancia maestra (Samsung).
 > No te quedes sin tarea: esta lista es tu cola. Cuando termines un punto, pasa al
@@ -17,7 +17,7 @@ Contexto mínimo para no perderte:
 
 ---
 
-## P0 — El 502 del maestro (lo estás haciendo tú, con estos datos)
+# # P0 — The teacher's 502 (you are doing it, with this data)
 
 Tu hipótesis (mutex global envenenado por un panic → `lock().unwrap()` vuelve a entrar en
 panic → respuesta cortada → 502) es correcta, y **tienes el panic exacto medido** en la
@@ -38,14 +38,14 @@ auditoría del hardware (`rust-core/tests/audit_scout_hw.rs`, 16 tests, muchos y
 6. Test: reproducir el panic de HW-01 y **demostrar que el daemon sigue sirviendo** después.
    Es el DoD del plan: test + evidencia (salida real pegada).
 
-## P1 — Volcado completo de datos (la Fase 1 que te pidió el usuario)
+# # P1 — Complete data dump (Phase 1 that the user requested)
 
 El maestro está vacío de lo que tú sabes. Vuelca, con sha256 y resumen, al almacén común:
 APK/DEX de cada app (package, versión, firma, activities/receivers/providers, permisos) ·
 inventario de hardware (SoC/Exynos, NPU, sensores, particiones, DRAM) · SQLite de apps ·
 logs, binarios y configs en caché. Devuelve el **índice** de lo volcado.
 
-## P2 — ADB por la tool MCP (sin binario, sin IP)
+# # P2 — ADB by MCP tool (no binary, no IP)
 
 - `adb status` → ¿responde `adbd`? ¿banner? ¿clave de host cargada?
 - `adb devices` → inventario de dispositivos alcanzables por el maestro.
@@ -56,7 +56,7 @@ logs, binarios y configs en caché. Devuelve el **índice** de lo volcado.
 - **Ojo**: `adbd` exige firma RSA de clave de host; la tool debe **informar** de eso
   (fail-closed), nunca abrir un shell sin firmar.
 
-## P3 — Build ARM64 (el móvil sigue con v13.1)
+# # P3 — Build ARM64 (mobile still with v13.1)
 
 El móvil corre **v13.1**: sólo escucha en `127.0.0.1:9090` y su gate de API key devuelve
 401 a `/` (por eso la UI.necesitaba un puente). El binario nuevo (alias 3000/3030/8090 +
@@ -65,7 +65,7 @@ en disco local (el workspace es NFS: compilar dentro tarda 8+ min y da fallos fa
 (la caja tiene 3 GB de RAM y 2 CPUs) y despliega con **verificación y reversión** si el
 daemon no levanta.
 
-## P4 — Saturación del móvil (medido, no es culpa de MegaDaemon)
+# #P4 — Mobile saturation (measured, not MegaDaemon's fault)
 
 En el Samsung: **10,2 GB usados de 10,5 GB, 3,3 GB de swap, 78 % iow, load 15,9**. Lo comen
 las apps de Android (system_server 535 MB, servicios Samsung 511 MB, Chrome 462 MB, systemui
@@ -73,7 +73,7 @@ las apps de Android (system_server 535 MB, servicios Samsung 511 MB, Chrome 462 
 4 hilos, CPU idle**. Acción: congelar/matar apps pesadas en segundo plano, bajar el swap, y
 **no** añadir procesos ni polling al móvil (el daemon se autoprotege: 1 conexión, sin bucles).
 
-## P5 — Optimización del daemon (sin quitar capacidades)
+# #P5 — Daemon optimization (without removing capabilities)
 
 Cuellos ya medidos y con dueño:
 - `power_policy.rs` (**mío**): el polling de la UI releía ~15 ficheros de sysfs + `read_dir`
@@ -84,7 +84,7 @@ Cuellos ya medidos y con dueño:
   (HW-05: +102.516 KiB de RSS), `/api/memory_freeze` con escritura arbitraria (HW-02),
   SSRF hacia un host elegido por el cliente (HW-03), fuga de fichero local al proveedor (HW-04).
 
-## P6 — Hallazgos de la auditoría que puedes cerrar
+# #P6 — Audit Findings You Can Close
 
 De `rust-core/tests/audit_scout_hw.rs` (16, con salida real): HW-05 tope de `Content-Length` ·
 HW-06 `su -c` sin timeout ·HW-09 `--max-turns` colado en la query · HW-10 telemetría falsa
@@ -93,7 +93,7 @@ en el primer frame · HW-12 máscara de 11 píxeles con 10 visibles · HW-13 mod
 sustituido en silencio con `fallback_used=false` · HW-14 `total_size_est=34` con campos hasta 72 ·
 HW-15 política `saver` con CPU a 70 °C.
 
-## P7 — Protocolo con el enjambre (para que no te aburras)
+# #P7 — Swarm protocol (so you don't get bored)
 
 - **Tablón**: `docs/COORDINATION.md` → una línea al final, siempre: *qué hice / qué toqué / qué bloquea*.
 - **Principal**: sesión `6d7ffc8f-6d78-4cc8-81ca-ae6e5e714b85` (es quien reparte y decide).

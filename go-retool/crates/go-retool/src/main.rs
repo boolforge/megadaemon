@@ -35,9 +35,9 @@ fn run()->Result<(),String>{
  let mut offset=None;let mut text_base=None;let mut module_index=0u32;let mut i=2;
  while i<a.len(){match a[i].as_str(){"--offset"=>{i+=1;offset=Some(number(a.get(i).ok_or("missing --offset value")?)?);},"--text-base"=>{i+=1;text_base=Some(number(a.get(i).ok_or("missing --text-base value")?)?);},"--module-index"=>{i+=1;module_index=a.get(i).ok_or("missing module index")?.parse().map_err(|e|format!("bad module index: {e}"))?;},"--out"=>{i+=1;out=Some(a.get(i).ok_or("missing output path")?.clone());},x=>return Err(format!("unknown option {x}"))}i+=1;}
  let bytes=fs::read(&path).map_err(|e|format!("read {path}: {e}"))?;
- // Si el llamante NO da --text-base, se estima desde las secciones del
+ // If the caller does NOT give --text-base, it is estimated from the sections of the
  // contenedor (ver container::text_base_hint).  Es una estimacion: el
- // valor definitivo sale de moduledata.text, que este crate no localiza.
+ // final value comes from moduledata.text, which this crate does not locate.
  let (text_base,text_base_source)=match text_base{
   Some(v)=>(Some(v),Some("explicitly-supplied".to_string())),
   None=>{let rep=scan_container(&bytes).map_err(|e|e.to_string())?;
@@ -50,8 +50,8 @@ fn run()->Result<(),String>{
 
 /// `export`: escribe los simbolos en JSON + TSV (+ script de Rizin).
 ///
-/// Es el comando que usan Ghidra y Rizin: la direccion es la REAL (base de
-/// texto + entryoff) y el nombre es el REAL de Go (no el mangled).
+// / It is the command that Ghidra and Rizin use: the address is the REAL one (base of
+// /text + entryoff) and the name is the REAL Go one (not the mangled one).
 ///
 /// Formatos admitidos:
 ///   * `export tsv  <file> ... --out X.tsv`   (TSV de simbolos)
@@ -90,12 +90,12 @@ fn run_export(a:&[String])->Result<(),String>{
  };
  let opt=ParseOptions{module_index:0,file_offset:offset.ok_or("--offset is required")?,text_base,text_base_source,..Default::default()};
  let analysis=parse_go118_plus(&bytes,opt).map_err(|e|e.to_string())?;
- // COMPROBACION CRUZADA: la base de texto tiene que encajar con el
+ // CROSS CHECKING: the text base has to match the
  // `moduledata` del binario (minpc = base+entryoff[0], maxpc = base+fin de
- // la ultima).  MEASURED 2026-11-23: con la estimacion por secciones estas dos
+ // the last one).  MEASURED 2026-11-23: with the estimate by sections these two
  // comprobaciones FALLAN (desplazamiento de 0x83F8 bytes) => sin esta
- // comprobacion, el export sale con direcciones equivocadas y nadie se
- // entera hasta que el pseudocodigo no cuadra con el nombre.
+ // verification, the export comes out with wrong addresses and no one notices
+ // integer until the pseudocode does not match the name.
  if let Some(base)=text_base{
   if let Some(md)=go_retool::moduledata::read_moduledata(&bytes){
    let funcs=&analysis.modules[0].functions;
@@ -108,8 +108,8 @@ fn run_export(a:&[String])->Result<(),String>{
   }
  }
  let mut export=build_export(&analysis,&path);
- // Anclajes: se leen del TSV, se cruzan con los simbolos (paquete, fichero,
- // linea y tamano) y se incrustan en el documento JSON.
+ // Anchors: they are read from the TSV, they are crossed with the symbols (package, file,
+ // line and size) and are embedded in the JSON document.
  let mut anchor_doc=None;
  if let Some(ap)=&anchors_in{
   let text=fs::read_to_string(ap).map_err(|e|format!("read {ap}: {e}"))?;

@@ -1,10 +1,10 @@
-# ADB sobre TCP contra el Samsung: diagnóstico exacto y parche propuesto
+# ADB over TCP against Samsung: exact diagnosis and proposed patch
 
 > Encargo E2 del tablero (`ext-adb-handshake`). Todo lo de aquí está **medido en el
 > dispositivo** (S21 Ultra, `SM-G998B`, ROM Dr.Ketan U08, kernel 5.4.242, Magisk v27.2-kitsune-4).
 > Reproducible con `tools/adbsweep.py` (subido al móvil como `/data/local/tmp/adbsweep.py`).
 
-## 1. Resumen
+# #1. Summary
 
 El cliente ADB **nunca obtiene el banner** de `adbd`. El bloqueo **no es de red ni de formato
 de mensaje**: `adbd` acepta la conexión TCP, **consume** los bytes del `CNXN` y **no responde**.
@@ -24,7 +24,7 @@ Las 64 combinaciones de (CRC × payload × `arg1`) probadas dan `TIMEOUT`, y `ad
 **Conclusión:** el `adbd` de este ROM acepta el transporte TCP y **descarta** el `CNXN` en
 silencio. Es un rechazo a nivel de `adbd`, no del cliente.
 
-## 2. Evidenciacollected (medida)
+# #2. Evidencecollected (measurement)
 
 ```
 # el socket lo posee adbd
@@ -59,7 +59,7 @@ aosp  host::\0               arg1=4096    TIMEOUT
 `logcat -c` + intento + volcado: **cero líneas** de `adbd` (ni `CNXN`, ni `AUTH`, ni
 `connection terminated`). El descarte es mudo.
 
-## 3. Defecto real en el cliente Rust (independiente del silencio)
+# #3. Actual defect in Rust client (independent of silence)
 
 `rust-core/src/adb_client.rs` implementa el CRC-32 del protocolo ADB así:
 
@@ -121,7 +121,7 @@ pub fn crc32(data: &[u8]) -> u32 {
 }
 ```
 
-## 4. Camino alternativo (recomendado mientras tanto)
+# #4. Alternative path (recommended in the meantime)
 
 En el propio móvil **no hace falta ADB**: la tool `root_exec` ya da shell root
 (`uid=0`, `u:r:magisk:s0`). Para un nodo externo, ADB es imprescindible; para el maestro local,
@@ -130,7 +130,7 @@ En el propio móvil **no hace falta ADB**: la tool `root_exec` ya da shell root
 activarlo en *Opciones de desarrollador* —imposible sin tocar la pantalla, que el usuario está
 usando— y que además está **desactivado** en este ROM (`adb_wifi_enabled=0`).
 
-## 5. Reproducir
+# #5. Play
 
 ```bash
 # en el móvil (Termux python3)

@@ -1,6 +1,6 @@
 # Three-Tier Cross-Platform, Multi-Architecture Framework for Verifiable Decompilation of LTO-Optimized Binaries
 
-## Formal Reconstruction (Track A), Partial-Metadata Rehabilitation (Track A′), and Probabilistic Behavioral Triage (Track B)
+# # Formal Reconstruction (Track A), Partial-Metadata Rehabilitation (Track A′), and Probabilistic Behavioral Triage (Track B)
 
 **Version:** 3.4 (distribution & agent-ingestion edition: inherits all closed findings and the research-contract obligations of v3.3; adds machine-readable obligation matrix, formal claim index, stronger discharge metrics, and explicit LLM/agent consumption contracts; zero new document-local defects)  
 **Status:** Normative architecture specification + engineering contract + distribution package. Document-local defects closed. Remaining work is explicitly scoped, ranked, acceptance-tested, and machine-readable. This edition is the recommended artifact for human and agent consumption.  
@@ -48,7 +48,7 @@ LLM context is managed by one primary pattern, contract-driven interprocedural d
 
 ## 1. Introduction
 
-### 1.1 The Problem
+# ## 1.1 The Problem
 
 Compilation discards variable names, types, function boundaries, and high-level control structure. LTO defers optimization to link time. C++ adds further loss: templates are instantiated and leave no residue, virtual calls become indirect branches through vtables, exception handling reduces to unwind tables (`.eh_frame` and `.gcc_except_table` on ELF; `.pdata` and `.xdata` on PE), and STL containers lose type identity.
 
@@ -63,7 +63,7 @@ Bitcode produced by the two modes can be distinguished by the presence of module
 
 The v2.2 empirical sentence "Linux kernel LTO raises the cross-file inlined function count from 6 895 to 8 058" is removed because no primary source was located (Appendix A, item L-14).
 
-### 1.2 Rice's Theorem and the Decidability Ceiling
+# ## 1.2 Rice's Theorem and the Decidability Ceiling
 
 **Theorem (Rice, 1953; Trans. AMS 74(2):358–366; https://doi.org/10.1090/S0002-9947-1953-0053041-6).** Let $\varphi_e$ denote the partial computable function computed by program index $e$, and let $\mathcal{S}$ be a set of partial computable functions that is neither empty nor the set of all of them. Then $\{e : \varphi_e \in \mathcal{S}\}$ is undecidable.
 
@@ -87,7 +87,7 @@ where each $r_i$ is a code region (a fragment, a merged body, or an inlined regi
 
 **Does not claim:** a closed-form characterization of $\mathcal{L}$; $\mathcal{L}$ is a descriptive operator, not an algorithm.
 
-### 1.4 The Three-Tier Mandate
+# ## 1.4 The Three-Tier Mandate
 
 Earlier unified pipelines let 60–80 % of LTO functions fall through every formal layer (source-document observation, not a measured result in this specification). Two-track splits left a partial-metadata gap. The three tracks share CIRX and the provenance badge but share no risk router, no verification layer, and no evaluation metric.
 
@@ -156,7 +156,7 @@ Invariants:
 3. **I3 (explicit loss).** Every semantic approximation is recorded in `semantic_loss`; a lifter that cannot record its loss MUST NOT be used for Track A.
 4. **I4 (determinism).** Lifting the same bytes with the same pinned lifter version yields byte-identical CIRX, so `cirx_sha256` is reproducible.
 
-### 3.2 Stage 1 – Micro-RTL Normalization (pre-SSA)
+# ## 3.2 Stage 1 – Micro-RTL Normalization (pre-SSA)
 
 The Rust types below are the normative Stage 1 data model *for AArch64*. They are self-contained: every referenced type is defined. Section 20.2 defines the architecture-parametric generalization (`ArchProfile`, `RegId`, `FlagSet`, and the extended instruction set); the AArch64 types below are obtained from it by instantiating `ArchProfile::aarch64()`, and every other architecture uses the generalization.
 
@@ -283,7 +283,7 @@ where $b' = b$ for addition and $b' = \lnot b$ for subtraction, and $c_{in} = 0$
 
 **Does not claim:** support for SVE/SME vector semantics, pointer-authentication instruction semantics, or memory-tagging semantics. Those instructions lift to opaque operations and set the corresponding `SemanticLoss`; any function containing them is ineligible for Layers 2 and 5.
 
-### 3.3 Memory Aliasing Model and SMT Theories
+# ## 3.3 Memory Aliasing Model and SMT Theories
 
 ### 3.3.1 Memory model
 
@@ -331,7 +331,7 @@ v2.2 defined aliasing as "$\mathrm{BVAdd}(p,o_1) = \mathrm{BVAdd}(q,o_2)$ is sat
 
 **Provenance regions.** A pointer value carries a region tag in $\{\text{stack}, \text{heap}, \text{global}, \text{tls}, \text{unknown}\}$. Cross-region no-alias is assumed only when the region tags are both known and the tag-assignment evidence is recorded in `metadata_provenance`. This is a *provenance-based* assumption in the sense of the C memory-model literature (Kang et al., PLDI 2015, https://doi.org/10.1145/2737924.2738005; Memarian et al., POPL 2019, https://doi.org/10.1145/3290380); it is unsound for programs that cast integers to pointers across regions, and any function containing an `IndirectBranchUnresolved` or integer-to-pointer cast of unknown origin MUST use region `unknown`. v2.2 attributed provenance-aware modeling to SoftBound; SoftBound (Nagarakatte et al., PLDI 2009, https://doi.org/10.1145/1542476.1542504) is a bounds-metadata instrumentation scheme, not a provenance semantics, and the attribution is withdrawn.
 
-### 3.3.3 Exclusive monitors, YIELD, and barriers
+# ## 3.3.3 Exclusive monitors, YIELD, and barriers
 
 `LoadExclusive` followed by `StoreExclusive` on the same address with no intervening exclusive access is lowered, **in the sequential model only**, to a read-modify-write that always succeeds (status register $= 0$) on the success path and a second path on which the store is skipped and the status register is $1$. The failure path models spurious exclusive-monitor loss, which the architecture permits (Arm Architecture Reference Manual for A-profile, https://developer.arm.com/documentation/ddi0487/latest). `Hint { imm: 1 }` (`YIELD`) has no architectural effect and is lowered to a no-op with a recorded annotation. Acquire/release orderings are recorded but have no effect in the sequential model.
 
@@ -366,7 +366,7 @@ Definitions follow the SMT-LIB Standard 2.6 (Barrett, Fontaine, Tinelli, 2017; h
 
 **Does not claim:** that a `sat` or `unsat` answer is correct beyond the soundness of the solver binary; solver bugs are an unmodeled residual risk. Mitigation: for Layer 5, obligations MAY be cross-checked with a second solver; disagreement is recorded as `unknown`.
 
-### 3.4 Stage 2 – Type and Memory Reconstruction
+# ## 3.4 Stage 2 – Type and Memory Reconstruction
 
 **Tier 2a (fast heuristic).** Pattern-based inference (load width gives integer size; sign extension suggests signedness; alignment patterns suggest struct pointers). It runs per function in milliseconds and emits `type_confidence` in $[0.0, 0.6]$.
 
@@ -376,7 +376,7 @@ NotDec (Wang et al., ICSE 2026; https://conf.researchr.org/details/icse-2026/ics
 
 **Does not claim:** that any type recovery here is sound; type substitutions are hypotheses carrying a confidence value, and Layer 2 consumes only substitutions with confidence $\ge 0.70$ together with the Layer 2 coupling check.
 
-### 3.5 Stage 3 – SSA Conversion and Provenance Join
+# ## 3.5 Stage 3 – SSA Conversion and Provenance Join
 
 SSA is introduced only after Stage 2, at the **dominance-frontier** points of Cytron et al. (TOPLAS 13(4), 1991; https://doi.org/10.1145/115372.115320), computed independently for four variable classes: general registers (including `sp`), vector registers, each of the four flag bits, and memory. Memory is renamed as a versioned array variable $M_k$ (each `Store` and `StoreExclusive` produces $M_{k+1} = \mathrm{store}(M_k, \cdot, \cdot)$), so that Section 3.3 formulae apply unchanged.
 
@@ -406,7 +406,7 @@ The provenance record of a $\phi$-node with arguments $\pi_1, \dots, \pi_n$ is t
 | `!cirx.rtld_relocation` | record | `resolved(kind, addend)` or `unsupported(kind)` (Section 8.3) |
 | `!cirx.metadata_provenance` | set of enum | Metadata sources that contributed |
 
-### 3.7 Verification Record Schema
+# ## 3.7 Verification Record Schema
 
 The record is a JSON object validated against the following JSON Schema (draft 2020-12). Every record MUST validate; a record that fails validation is discarded and the function is reported `unknown`.
 
@@ -457,7 +457,7 @@ The record is a JSON object validated against the following JSON Schema (draft 2
 
 The v2.2 record used the guarantee-class strings `control_flow`, `control_data_flow`, `byte_exact`, `empirical_high_coverage`, and others that were inconsistent with Section 5.3 and Section 9.2. The enumeration above is the single normative set.
 
-### 3.8 Lowering Rules for Unwind and C++ Runtime Metadata
+# ## 3.8 Lowering Rules for Unwind and C++ Runtime Metadata
 
 The following rules are required of any lifter claiming Track A eligibility. Each rule is a *lowering* from binary metadata to CIRX annotations; none is a proof of anything.
 
@@ -482,7 +482,7 @@ No existing lifter fully satisfies invariants I1–I4. CIRX is a multi-year rese
 
 ---
 
-## 4. The Metadata Spectrum and Routing
+# #4. The Metadata Spectrum and Routing
 
 ### 4.1 Metadata Availability Score
 
@@ -576,9 +576,9 @@ Track A′ reports, per layer, the fraction of functions rehabilitated and the f
 
 ---
 
-## 6. Track A: Formal Evidence-Backed Reconstruction
+# #6. Track A: Formal Evidence-Backed Reconstruction
 
-### 6.1 Applicability and Risk-Budgeted Scheduler
+# ## 6.1 Applicability and Risk-Budgeted Scheduler
 
 $\mathrm{MAS}_{\%} \ge 70$. The static risk score is a deterministic, integer-valued, normalized function of five features. It is valid only where a symbol table or debug information exists, so it is a Track A and A′ instrument. High-risk functions (security-critical, cryptographic, privilege-boundary) are routed through Layers 2–5 first and are *exempt from budget-based skipping but not from walls*: a wall (§6.7) is a soundness boundary and is never bypassed. v2.2 stated that high-risk functions "bypass Layer 5 abandonment thresholds", which contradicts the hard-wall rule of §6.6; the statement is withdrawn.
 
@@ -608,7 +608,7 @@ $\mathrm{MAS}_{\%} \ge 70$. The static risk score is a deterministic, integer-va
 
 **Does not claim:** that $R$ is a probability, that the weights are optimal, or that $R$ is comparable across architectures. The score is a routing heuristic, not a verification claim. The acceptance test for H-RS1 is: on the testbed, the calibration constant $S_{\text{cal}}$ is re-fit by isotonic regression against a held-out set of expert-labeled security-critical functions, and the re-fit $S_{\text{cal}}'$ satisfies $\lvert R - R' \rvert \le 5$ for $\ge 90\%$ of the test set.
 
-### 6.2 Layer 1 – Control-Flow Equivalence (CF-GKAT)
+# ## 6.2 Layer 1 – Control-Flow Equivalence (CF-GKAT)
 
 CF-GKAT (Zhang, Kappé, Narváez, Naus; POPL 2025; https://arxiv.org/abs/2411.13220; https://doi.org/10.1145/3704857) extends Guarded Kleene Algebra with Tests (Kozen, TOPLAS 19(3), 1997, https://doi.org/10.1145/256167.256195; Smolka et al., POPL 2020, https://doi.org/10.1145/3371129) to non-local control flow (`goto`, `break`, `return`) and hardcoded values. The paper states that it soundly and completely decides trace equivalence for its program class with nearly linear efficiency. The symbolic decision procedures of Zhang et al. (https://arxiv.org/abs/2601.09986) were evaluated on 237 Coreutils functions compiled with Clang and decompiled with Ghidra, and the work reports a confirmed and fixed Ghidra bug (mismatch on `copy_internal`, Coreutils 9.5). The symbolic implementation is written in Rust and uses SAT solvers; it therefore is "algebraic" in this specification's badge sense (no SMT) but not solver-free.
 
@@ -618,7 +618,7 @@ CF-GKAT (Zhang, Kappé, Narváez, Naus; POPL 2025; https://arxiv.org/abs/2411.13
 
 **What it proves:** control-flow trace equivalence *assuming* corresponding primitives are semantically equivalent. **Does not claim:** data-flow equivalence, equivalence of the primitives themselves, or anything about functions outside the supported control-flow fragment.
 
-### 6.3 Layer 2 – Data-Flow Equivalence (Faultless-style)
+# ## 6.3 Layer 2 – Data-Flow Equivalence (Faultless-style)
 
 Faultless (Dramko, Le Goues, Schwartz; https://arxiv.org/abs/2609.34089) is a translation-validation technique that, per its abstract, "compares code produced by a deterministic decompiler with that of a neural decompiler"; its input is *two C functions*, it uses static symbolic execution with a custom execution and memory model, and its reference implementation (a Python package described as a proof of concept) depends on Z3. The authors note that deterministic decompilers are themselves often unsound, in predictable ways.
 
@@ -632,7 +632,7 @@ Faultless (Dramko, Le Goues, Schwartz; https://arxiv.org/abs/2609.34089) is a tr
 
 **Does not claim:** that the reference decompiler is correct; that heap-mediated dependencies are captured (the source reports unsound verdicts concentrated in a heap-modeling bug); or that globals are matched without an inferred mapping.
 
-### 6.4 Layer 3 – Execution-Based Validation (PCodeTrans and CHISEL)
+# ## 6.4 Layer 3 – Execution-Based Validation (PCodeTrans and CHISEL)
 
 PCodeTrans (Cui, Gao, He, Qin, Zhang; https://arxiv.org/abs/2603.14855) extracts a minimal coherent context, hot-swaps the recompiled function into the original running binary, and uses fine-grained differential tracing to guide LLM repair. Its abstract frames the goal as function-level dynamic validation using Hex-Rays pseudocode as input. The v2.2 figures 100 % function-level compilability on unstripped binaries, 99.55 % and 99.89 % test-validated behavioral consistency on Coreutils and Binutils, and over 96 % on stripped binaries are *reported figures* carried forward from the source document (Appendix A, L-03); their evaluation architecture is not stated as ARM64. The v2.2 sentence "100 % compilability" is a property of one benchmark, not a guarantee.
 
@@ -649,13 +649,13 @@ Figures reported by the package for CHISEL's own benchmark (120 ExeBench functio
 
 **Soundness boundary.** Execution validation can *refute* equivalence (a divergence is a counterexample) but can never prove it. Its guarantee class is `execution_empirical`, and every Layer 3 record MUST report the number of tests and the fraction of basic blocks covered. A 9.4 % oracle false-accept rate means roughly one in eleven accepted candidates is wrong at the oracle's own measured rate, so Layer 3 acceptance MUST be paired with the oracle false-positive rate in the badge (Section 10).
 
-### 6.5 Layer 4 – Byte-Exact Matching (Echo)
+# ## 6.5 Layer 4 – Byte-Exact Matching (Echo)
 
 Echo (Bi et al.; https://arxiv.org/abs/2609.18706) performs matching decompilation via *trusted back-translation*: compile candidates under a fixed configuration, compare assembly, and repair mismatches with rule-based, neural, and reasoning-based refinement. The paper reports 2.43× more exact assembly matches on average than the strongest baseline on function-level benchmarks and, on the Mirai malware binary, matching 2.75× and 7.4× as many functions as GPT-5.6 and Codex respectively (ratios read from the retrieved abstract of arXiv:2609.18706 in this review). The v2.2 text "2.75× more matches than GPT-5.6 and substantially more than Codex" is replaced by the exact ratios; the source document's "35.5 % exact match" figure was not located and is removed (Appendix A, L-07).
 
 *Precondition:* known compiler, version, and flags (for Track A′, narrowed by Section 5.2 R3). *Pipeline policy:* abandon after $10^3$ configurations per function. *Soundness:* a byte-exact match under a pinned configuration means the candidate compiles to the same bytes; it is evidence of source-level plausibility, not of source identity (different sources can compile to identical bytes), and it is `byte_exact` rather than `formal_*`. **Does not claim:** that a wrong configuration yields only false negatives; a wrong configuration can in principle produce a coincidental match, and the verification record stores the configuration hash.
 
-### 6.6 Layer 5 – Formal Translation Validation (BASIL and DecIR)
+# ## 6.6 Layer 5 – Formal Translation Validation (BASIL and DecIR)
 
 BASIL ("Binary Analysis for Secure Information-Flow Logics"; UQ-PAC; https://github.com/UQ-PAC/BASIL) is a Scala pipeline that takes a GTIRB semantics file (`.gts`, from `gtirb-semantics`) and `readelf` output for an AArch64 binary and emits a Boogie program, optionally running Boogie (`boogie /useArrayAxioms`). Instruction semantics come from ASLp (https://github.com/UQ-PAC/aslp). v2.2 expanded the acronym incorrectly ("Boogie Analysis for Secure Information-Flow Logics"), listed BASIL's language as OCaml (Section 15), and credited BAP as the lifter; the repository documents Scala, GTIRB, and ASLp.
 
@@ -665,7 +665,7 @@ BASIL ("Binary Analysis for Secure Information-Flow Logics"; UQ-PAC; https://git
 
 *Pipeline policy:* abandonment wall at 2,000 instructions or more than 2 nested loops. Instructions without ASLp coverage force a sound over-approximation (the lifted program may exhibit more behaviors, never fewer); a safety property proved on an over-approximation holds on the original, but an equivalence cannot be concluded from an over-approximation of both sides. DecIR (LLM decompilation with iterative compilation-error correction and SMT-backed consistency checks) is cited from the source document and is not re-read (Appendix A, L-06).
 
-### 6.7 Cascade Summary and Eligibility Predicates
+# ## 6.7 Cascade Summary and Eligibility Predicates
 
 | Layer | Eligibility predicate (policy) | Guarantee class | Abandonment wall | Logic |
 |-------|-------------------------------|-----------------|------------------|-------|
@@ -700,7 +700,7 @@ Even when every layer returns a positive verdict:
 
 ## 7. Track B: Probabilistic Behavioral Triage
 
-### 7.1 Fundamental Distinction
+# ## 7.1 Fundamental Distinction
 
 Track B makes no formal verification claim, does not route functions through Layers 2 or 5, and delivers ranked hypotheses with conformal prediction sets.
 
@@ -799,7 +799,7 @@ $$
 
 **Does not claim:** conditional coverage for an individual binary; coverage on distributions different from the testbed; that the obfuscation-level detector is itself correct. Detector error enters as stratum misassignment and is a residual risk.
 
-### 7.7 Block-Sequential SPRT and Intra-Block Correlation Correction
+# ## 7.7 Block-Sequential SPRT and Intra-Block Correlation Correction
 
 **Model.** Each evaluated cluster yields $X \in \{0, 1\}$ ($1$ iff top-1 prediction is correct). Test $H_0 : p = p_0 = 0.55$ against $H_1 : p = p_1 = 0.70$ (policy parameters; $p_1$ is the pre-registered target of H-B1). Blocks have $m = 15$ clusters, one per stratification cell. For block $j$ with $S_j$ successes the log-likelihood-ratio increment is
 
@@ -850,7 +850,7 @@ Track B is a triage engine for analysts and incident responders; it ranks hypoth
 
 This section replaces the v2.2 Switch tier. It is grounded in public switchbrew documentation and open-source tools. It makes no claim about proprietary loader behavior beyond those sources.
 
-### 8.1 NSO and NRO Container Formats
+# ## 8.1 NSO and NRO Container Formats
 
 NSO ("Nintendo Shared Object") is the main executable format of commercial titles, system modules, and the ExeFS `main` binary. NRO ("Nintendo Relocatable Object") is the homebrew format.
 
@@ -863,7 +863,7 @@ Both describe three segments (`.text`, `.rodata`, `.data`) in a compact header c
 
 Reference tools: nx2elf (https://github.com/shuffle2/nx2elf), hactool (https://github.com/SciresM/hactool), nxdumptool (https://github.com/DarkMatterCore/nxdumptool), NSTool (https://github.com/jakcron/nstool), nsnsotool (https://github.com/0CBH0/nsnsotool).
 
-### 8.2 Segment Compression: LZ4 and ZBIC
+# ## 8.2 Segment Compression: LZ4 and ZBIC
 
 Each NSO segment may be compressed independently. The switchbrew NSO0 page documents the flag word at header offset 0x0C as follows (verified in this review against the page's revision history): bits 0–2 mark `.text`, `.rodata`, and `.data` as compressed; bits 3–5 request hash checking at load; **bit 7 (`UseZbicCompression`, firmware 22.0.0 and later) selects a zstd-based method instead of LZ4**. The v2.2-era integration package additionally listed bit 6 as "ExecuteOnlyMemory, firmware 20.0.0 and later"; that row was not found in the retrieved documentation and is removed (Appendix A, L-10).
 
@@ -872,7 +872,7 @@ Each NSO segment may be compressed independently. The switchbrew NSO0 page docum
 
 **Routing consequence (corrected).** The integration package routed every ZBIC binary to Track B as "opaque for static analysis" while also listing open-source ZBIC decompressors; those statements conflict. Decompression, where a documented implementation exists, is a pre-processing step and does not by itself change the track. A binary that cannot be decompressed is `compression_unknown`, is not analyzed, and is reported as such. Track assignment then follows MAS (Section 4); commercial retail binaries are fully stripped and fall to Track B because their MAS is below 30, not because of compression.
 
-### 8.3 Static rtld Emulation: Relocation Set
+# ## 8.3 Static rtld Emulation: Relocation Set
 
 switchbrew's Rtld page (https://switchbrew.org/wiki/Rtld) is cited by the integration package as listing the relocation types the official runtime linker processes. Relocation types per AAELF64 (https://github.com/ARM-software/abi-aa/blob/main/aaelf64/aaelf64.rst):
 
@@ -896,7 +896,7 @@ The statement that these five are the *only* types the official rtld handles was
 
 **Scope of the static-rtld claim.** Static rtld emulation is asserted only for uncompressed or decompressed homebrew binaries whose dynamic sections conform to the documented libnx and switchbrew patterns. Commercial titles and any binary with unsupported relocations receive no static-rtld guarantee.
 
-### 8.4 Official SDK and Toolchain
+# ## 8.4 Official SDK and Toolchain
 
 The 2018 LLVM Developers' Meeting talk "Developer Toolchain for the Nintendo Switch" (https://www.youtube.com/watch?v=9_7exO60EA8) is cited by the integration package for these statements: the first-party toolchain is Clang/LLVM with libc++, libc++abi, and later LLD; LTO is used; a gain of about 3 % on Zelda titles is reported; and PGO with LTO was evaluated. The talk was not re-watched in this review (Appendix A, L-11), so the statements are carried forward as *reported by the cited talk*, and no title-specific claim (such as which title ships with Full LTO or ThinLTO) is made.
 
@@ -926,7 +926,7 @@ NSO / NRO (lawfully obtained; Section 8.7)
           -> Track B (partial-execution trace hashing or static symbolic fallback)
 ```
 
-### 8.7 Lawful Use
+# ## 8.7 Lawful Use
 
 The pipeline accepts only binaries the operator is entitled to analyze, such as dumps from the operator's own hardware or homebrew. This specification does not describe how to obtain proprietary binaries, console keys, or leaked builds, and no component of the pipeline retrieves them.
 
@@ -934,7 +934,7 @@ The pipeline accepts only binaries the operator is entitled to analyze, such as 
 
 ## 9. LLM Context Management: Contract-Driven Interprocedural Decomposition
 
-### 9.1 Pattern and Modeled Savings
+# ## 9.1 Pattern and Modeled Savings
 
 For a target function $f$ with callees $g_1, \dots, g_k$, the orchestrator supplies the LLM with the CIRX body of $f$ and, for each callee, a *contract* $\kappa(g_i)$ (pre-conditions, post-conditions, side effects, ABI) rather than the callee's body. Contracts are stored in an external scratchpad (Section 9.2) keyed by `cirx_sha256`.
 
@@ -1094,7 +1094,7 @@ The three digests above are the SHA-256 values of the ASCII strings `example-cir
 
 ---
 
-## 11. Cross-Platform ABI Considerations
+# #11. Cross-Platform ABI Considerations
 
 | Concern | Linux (Itanium, AArch64) | Windows (MSVC, ARM64 and Arm64EC) | Switch (Horizon) |
 |---------|--------------------------|-----------------------------------|------------------|
@@ -1108,7 +1108,7 @@ Entries marked "not verified" are intentionally conservative: the lifter records
 
 ---
 
-## 12. End-to-End Pipeline
+# #12. End-to-End Pipeline
 
 1. **Ingest and classify** the container (ELF, PE, Mach-O, MZ and its relatives, NSO, NRO, console containers, WebAssembly) through the `ContainerIngest` interface of Section 29.1; decompress where documented; read the architecture, byte order, and ABI from the container, never assume them.
 1a. **Dispatch on the architecture profile** (Section 20.1). An architecture without a profile exits with `unsupported_architecture` and receives no layer verdict.
@@ -1133,13 +1133,13 @@ Every step that invokes an SMT solver obeys the Unknown rule of Section 3.3.4.
 
 ---
 
-## 14. Benchmark Versus Production and Adversarial Stress Tests
+# #14. Benchmark Versus Production and Adversarial Stress Tests
 
-### 14.1 Benchmark Versus Production
+# ## 14.1 Benchmark Versus Production
 
 Reported figures from the cited tools come from benchmark settings (compiled open-source programs, often without LTO). Production binaries differ in compiler version, flags, LTO, and stripping. This specification therefore treats all reported figures as upper bounds of plausibility, not as targets.
 
-### 14.2 Stress Test S1 – Extreme LTO, Full Stripping, Virtualizing Protector, Unknown Compiler
+# ## 14.2 Stress Test S1 – Extreme LTO, Full Stripping, Virtualizing Protector, Unknown Compiler
 
 MAS is at most 20 (no `.symtab`, no debug data, no `.comment`); Track B applies; the classification is Hostile; static emulation is attempted and, for virtualization-based protectors, abandoned (Section 7.5). Output: `[Cluster: unknown_obfuscated, Confidence: N/A]`, `[Formal: Not_applicable]`, `[SMT: {none}]`. No verification claim is made.
 
@@ -1147,15 +1147,15 @@ MAS is at most 20 (no `.symtab`, no debug data, no `.comment`); Track B applies;
 
 The layer abandons the function. The badge shows `Formal: Unknown` (or `Out_of_envelope` if a wall was hit), `SMT` shows the logic attempted, and the record shows `abandonment_reason`. No fallback verdict is produced from a partial run. If a second solver is configured and returns a definite answer, the answer is accepted only if the second solver's version and resources are recorded and no first-solver `sat`/`unsat` contradicts it.
 
-### 14.4 Stress Test S3 – Sandbox Classified Hostile
+# ## 14.4 Stress Test S3 – Sandbox Classified Hostile
 
 The binary is not executed (Section 7.3). Static emulation produces traces labeled `static`; calibration is applied only inside the calibrated domain.
 
-### 14.5 Stress Test S4 – Wrong Propagated Types in Track A′
+# ## 14.5 Stress Test S4 – Wrong Propagated Types in Track A′
 
 Rehabilitated types that are wrong cause Layer 2 to return `disproved` or `unknown`, because Layer 2 re-checks types against the body (Section 6.3); the layer never returns `proved` on the strength of a propagated type alone.
 
-### 14.6 Fallback Cascade and Cost
+# ## 14.6 Fallback Cascade and Cost
 
 When a layer abandons, the orchestrator may try the next eligible layer. Total fallback compute per binary is capped at 5 times the primary-path compute (policy parameter), and per-function fallback attempts are capped at 3. v2.2 stated both caps in different places with different units; this section is the single normative statement.
 
@@ -1165,7 +1165,7 @@ When a layer abandons, the orchestrator may try the next eligible layer. Total f
 
 This section elevates every residual roadmap item into a **measurable engineering contract**. An obligation is discharged only when its acceptance criteria are met and the corresponding badge or ledger entry is produced. Planning estimates remain indicative; they are not contractual.
 
-### 15.1 Priority Matrix
+# ## 15.1 Priority Matrix
 
 | ID | Obligation | Priority | Acceptance Criteria (must all hold) | Evidence Artifact |
 |----|------------|----------|-------------------------------------|-------------------|
@@ -1224,7 +1224,7 @@ Any automated agent or LLM that consumes this specification MUST:
 
 ---
 
-## 16. Pre-Registered Hypotheses
+# #16. Pre-Registered Hypotheses
 
 | ID | Hypothesis | Test |
 |----|------------|------|
@@ -1260,7 +1260,7 @@ A hypothesis that fails is reported as failed.
 
 ---
 
-## 18. Limitations and Future Work
+# # 18. Limitations and Future Work
 
 1. Layers 2 and 5 depend on lifter and instruction-semantics correctness; no end-to-end mechanized proof exists. Absolute data-flow claims remain forbidden until O-3 is discharged.
 2. Concurrency, SVE/SME, pointer authentication, and memory tagging are out of scope (Section 3.2).
@@ -1282,7 +1282,7 @@ The architecture routes binaries by available metadata, pairs each positive clai
 
 ## 20. Architecture-Parametric Foundations
 
-### 20.1 The Architecture Profile
+# ## 20.1 The Architecture Profile
 
 Every obligation in Part I that mentions AArch64 is a *parameter binding*, not a property of the framework. An **architecture profile** $\mathcal{A}$ binds the following parameters. A lifter claiming support for an architecture MUST publish its profile; a binary whose architecture has no profile is reported `unsupported_architecture` and receives no verification claim (Section 28).
 
@@ -1318,7 +1318,7 @@ Failure of any item yields `unsupported_architecture` for that ISA.
 | `unwind` | Exception and unwinding metadata | DWARF CFI; `.pdata`/`.xdata`; `.ARM.exidx`; SEH chains; WebAssembly exception tags |
 | `reloc_design_set` | Relocation types the static loader emulates | Per-architecture tables in Sections 21–27 |
 
-### 20.2 Architecture-Parametric Rust Data Model (CIRX schema version 4)
+# ## 20.2 Architecture-Parametric Rust Data Model (CIRX schema version 4)
 
 The following module is the generalization of Section 3.2. It is self-contained and replaces the hard-coded `Reg` enum with an architecture-indexed `RegId`. The AArch64 types of Section 3.2 are a view obtained by instantiating `ArchProfile::aarch64()` and are retained because Part I's examples use them.
 
@@ -1905,7 +1905,7 @@ The `u8` in `GenCond::FlagBit(u8)` and `NotFlagBit(u8)` indexes the per-architec
 
 ### 20.4 Memory Model Parameterization
 
-### 20.4.1 Address width and byte order
+# ## 20.4.1 Address width and byte order
 
 The memory array of Section 3.3.1 generalizes to $\mathrm{Mem}_s : \mathrm{Array}(\mathrm{BV}_{a_s}, \mathrm{BV}_8)$ for each address space $s$ with address width $a_s$ from the profile. Multi-byte access composes bytes in the profile's byte order. For a little-endian $n$-byte load, byte at the lowest address is the least significant; for big-endian it is the most significant:
 
@@ -1933,7 +1933,7 @@ A bi-endian architecture (ARM, MIPS, PowerPC, RISC-V in principle) is instantiat
 
 Section 3.3.2's overlap predicate generalizes to width $a$: accesses $(p, s_1)$ and $(q, s_2)$ overlap iff $(q - p) <_u s_1 \lor (p - q) <_u s_2$ with subtraction in $\mathrm{BV}_a$. For architectures whose bus is narrower than the register (68000 has 24 address bits; real-mode x86 has 20), the address expression is first masked to the bus width, so wrap-around aliasing (for example, real-mode offset overflow without the A20 line) is represented exactly.
 
-### 20.4.3 Segmented and multi-space memory
+# ## 20.4.3 Segmented and multi-space memory
 
 For x86-16, the effective linear address of a segment:offset pair is $\mathrm{lin}(\mathit{seg}, \mathit{off}) = (16 \cdot \mathit{seg} + \mathit{off}) \bmod 2^{20}$ (A20 line masked) or $\bmod\ 2^{21}$ (A20 enabled, high memory area):
 
@@ -1966,7 +1966,7 @@ Many $(\mathit{seg}, \mathit{off})$ pairs alias one linear address; an aliasing 
 
 A function that performs a possibly unaligned access on a trap-on-unaligned architecture is lowered with an explicit alignment-fault branch, so the unaligned path is represented rather than ignored.
 
-### 20.5 Delay Slots, Modes, and Predication (Stage 1 Normalization Rules)
+# ## 20.5 Delay Slots, Modes, and Predication (Stage 1 Normalization Rules)
 
 **Delay-slot elimination (MIPS, SPARC, SuperH).** Stage 1 MUST remove delay slots, producing straight-line CIRX with no slot. For an unconditional or conditional branch `B` with slot instruction `D`:
 
@@ -2062,7 +2062,7 @@ The Safe/Suspect/Hostile classification of Section 7.3 and its fail-closed rule 
 
 *Console and firmware binaries.* A binary for a console CPU runs only under an emulator that implements the platform's system services; the emulator adapter defines the stub set and is part of the platform tier (Section 29). Where no emulator is available the binary is analyzed statically only.
 
-### 20.10 Generalized Solver Logics, Floating Point, and Normalized Walls
+# ## 20.10 Generalized Solver Logics, Floating Point, and Normalized Walls
 
 **Floating-point logics.** The SMT-LIB FloatingPoint theory (https://smt-lib.org/theories-FloatingPoint.shtml) defines IEEE 754 arithmetic. The logics `QF_ABVFP` (arrays, bit-vectors, floating point) and `QF_AUFBVFP` (adds uninterpreted functions) are used when a function performs floating-point arithmetic that lifts without loss. Floating-point reasoning is expensive; the walls of Section 6.7 apply with a tighter default: a Layer 2 obligation containing floating-point division, square root, or fused multiply-add whose solver time exceeds the per-query limit is `unknown`.
 
@@ -2085,15 +2085,15 @@ Both micro-operation bounds are policy parameters, calibrated by hypothesis H-X1
 ---
 ## 21. x86-64 (AMD64, Intel 64)
 
-### 21.1 Scope and Platforms
+# ## 21.1 Scope and Platforms
 
 Architecture identifier `x86_64`. Platforms: Linux, Android, and BSD ELF64 (System V ABI); Windows PE32+ (Microsoft x64 ABI); macOS Mach-O 64-bit (System V-derived calling convention with Apple extensions); x86-64 game consoles are informational only and run on platform-specific containers (Section 29). Arm64EC on Windows ARM is an ARM64 binary interface that interoperates with x64 code; Arm64EC modules are specified by Section 2.2 and not by this section. Layer applicability is stated in Section 21.8.
 
-### 21.2 Containers and Metadata Indicators
+# ## 21.2 Containers and Metadata Indicators
 
 ELF64, PE32+, and Mach-O 64-bit; indicator predicates are in Section 20.8. Linux distribution binaries commonly keep `.dynsym` and often carry `.gnu_debugdata`; Windows system binaries commonly ship stripped with public PDBs available from a symbol server, so a locally absent PDB yields $I_{\text{sym}} = 0$ until the PDB is supplied, after which the lifter records `metadata_provenance: Pdb`.
 
-### 21.3 ABI and Calling Convention
+# ## 21.3 ABI and Calling Convention
 
 | Property | System V AMD64 (Linux, BSD, macOS) | Microsoft x64 (Windows) |
 |----------|------------------------------------|--------------------------|
@@ -2108,7 +2108,7 @@ ELF64, PE32+, and Mach-O 64-bit; indicator predicates are in Section 20.8. Linux
 
 Sources: System V AMD64 psABI (https://gitlab.com/x86-psABIs/x86-64-ABI); Microsoft x64 calling convention (https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention). **Red-zone rule.** For `sysv_amd64`, memory in $[\mathtt{rsp} - 128, \mathtt{rsp})$ of a leaf function is live stack and MUST NOT be treated as free by stack-region analysis or by Layer 2; the Windows ABI has no red zone, and kernel code compiled with `-mno-red-zone` has none.
 
-### 21.4 Instruction-Set Hazards and CIRX Lowering
+# ## 21.4 Instruction-Set Hazards and CIRX Lowering
 
 1. **Variable-length decoding.** Instructions are 1–15 bytes; a wrong entry point yields overlapping, valid-looking decodings. CFG recovery MUST seed from symbol, export, unwind-table, and relocation evidence, and any region reached only by linear sweep is marked `IndirectBranchUnresolved` for safety.
 2. **Prefixes.** Operand-size (`66`), address-size (`67`), segment overrides, `LOCK` (`F0`), `REP`/`REPNE` (`F3`/`F2`), `REX`, `VEX`, and `EVEX` change width, addressing, and atomicity; the lifter MUST decode them into explicit micro-operation attributes, not discard them.
@@ -2122,11 +2122,11 @@ Sources: System V AMD64 psABI (https://gitlab.com/x86-psABIs/x86-64-ABI); Micros
 10. **Control-flow protections.** `ENDBR64` (Intel CET indirect-branch tracking marker) lowers to a no-op with an annotation; shadow-stack instructions (`INCSSP`, `RDSSP`) are `SystemRegisterOpaque`. Retpoline thunks (for example, `__x86_indirect_thunk_rax`) are recognized by symbol or by their fixed `call`/`mov`/`ret` pattern and lowered to an indirect call or jump.
 11. **Floating point and vectors.** Scalar SSE and SSE2 arithmetic lowers to `Float` with the rounding mode from $MXCSR$ (dynamic unless the lifter proves it constant); x87 is `X87Opaque`; MMX, SSE packed, AVX, AVX2, and AVX-512 are `VectorOpaque` until a semantics source attaches (the K-framework semantics of Dasgupta et al. cover user-level x86-64 including many vector instructions; coverage is not re-verified here, Appendix A, L-17).
 
-### 21.5 Memory Model, Atomics, and Ordering
+# ## 21.5 Memory Model, Atomics, and Ordering
 
 x86-TSO (Section 20.7). The sequential lowering is the verified model. `LOCK` operations and `MFENCE`, `SFENCE`, `LFENCE` lower to `Fence`/`AtomicRmw` and carry no sequential-model effect. The verification claim is restricted to single-threaded or data-race-free execution, as in Section 3.3.3.
 
-### 21.6 Unwind and C++ Runtime Lowering
+# ## 21.6 Unwind and C++ Runtime Lowering
 
 | Source structure | Lowering | Primary source |
 |------------------|----------|----------------|
@@ -2137,7 +2137,7 @@ x86-TSO (Section 20.7). The sequential lowering is the verified model. `LOCK` op
 | MSVC RTTI on x64 | `CompleteObjectLocator` with signature value 1 and RVA-valued fields (type descriptor, class hierarchy descriptor, self), located at vftable index $-1$ | As Section 3.8 |
 | Itanium vtable and `typeinfo` (System V) | As Section 3.8 | Itanium C++ ABI |
 
-### 21.7 Relocation Design Set
+# ## 21.7 Relocation Design Set
 
 | ELF x86-64 type | Value | Semantics |
 |-----------------|-------|-----------|
@@ -2167,7 +2167,7 @@ PE32+: `IMAGE_REL_AMD64_ADDR64` (1), `ADDR32` (2), `ADDR32NB` (3), `REL32` (4) i
 | 4 Matching | Available for GCC and Clang; for MSVC requires the compiler to be executable in the analysis environment | Configuration space is large; the $10^3$ configuration wall applies |
 | 5 Formal | **No backend** (Section 30.5) | Reported `Out_of_envelope` with abandonment reason `no_semantics_backend` |
 
-### 21.9 Track B Sandbox and Anti-Analysis
+# ## 21.9 Track B Sandbox and Anti-Analysis
 
 The x86 stub set is in Section 20.9. For the Suspect class, the specification adds: `RDTSC` and `RDTSCP` return a counter that advances by a fixed small increment per read (policy: 25 cycles); `CPUID` leaf 1 returns the hypervisor-present bit cleared and leaf `0x40000000` returns an invalid-leaf response; `PEB.BeingDebugged` and `NtGlobalFlag` read as clear; `int 2dh` and single-step traps behave as without a debugger; `ptrace(PTRACE_TRACEME)` returns 0. Virtualizing protectors (VMProtect, Themida, and similar) are classified Hostile; their devirtualization is out of scope (Section 7.5). Obfuscation signals specific to x86: opaque predicates built from flag tricks, junk-byte jumps into the middle of instructions, and `call`/`pop` GetPC sequences.
 
@@ -2224,7 +2224,7 @@ public:
 
 `PAUSE` is encoded as `F3 90`, which executes as a no-operation on processors without the extension. A compiler targeting an architecture-level baseline that guarantees `CMPXCHG` may emit a `LOCK CMPXCHG` loop instead of `XCHG`; the idiom's presence depends on the generating compiler.
 
-### 21.11 Hypotheses, Stress Tests, Does Not Claim
+# ## 21.11 Hypotheses, Stress Tests, Does Not Claim
 
 - **H-x86-1.** On the testbed, the fraction of x86-64 functions that are Layer 2 eligible (no `X87Opaque`, `VectorOpaque`, `UndefinedFlagRead`) under `-O2` without LTO is at least 50 %; with ThinLTO it is within 10 percentage points of that value.
 - **Stress test X1 (CET and retpolines).** A binary built with `-fcf-protection=full` and `-mindirect-branch=thunk` has an `ENDBR64` at every indirect target and an indirect-call thunk at every indirect call; the lifter treats the former as a no-op marker and the latter as an indirect call, and CFG recovery uses the markers as *evidence* of valid indirect targets without treating them as a complete target set.
@@ -2234,13 +2234,13 @@ public:
 
 ---
 
-## 22. IA-32 (i386) and x86-16 (Real Mode and DOS)
+# #22. IA-32 (i386) and x86-16 (Real Mode and DOS)
 
-### 22.1 Scope and Platforms
+# ## 22.1 Scope and Platforms
 
 Architecture identifiers `x86_32` and `x86_16`. IA-32 platforms: Linux i386 ELF32, Win32 PE32, early macOS Mach-O i386, BSD. x86-16 platforms: DOS (MZ `.EXE` and flat `.COM`), Windows 3.x and OS/2 1.x (NE), DOS-extender and OS/2 2.x (LE and LX), and protected-mode DOS programs. 16-bit code appears inside 32-bit containers through 16-bit segments and thunks.
 
-### 22.2 Containers and Metadata Indicators
+# ## 22.2 Containers and Metadata Indicators
 
 | Container | Description | MAS notes |
 |-----------|-------------|-----------|
@@ -2252,7 +2252,7 @@ Architecture identifiers `x86_32` and `x86_16`. IA-32 platforms: Linux i386 ELF3
 
 The authoritative public documentation for MZ, NE, LE, and LX is informal and community-maintained (for example, https://wiki.osdev.org/MZ); no vendor-published normative specification was located, so these container descriptions are *informational* and every parser MUST validate field ranges against file size (Appendix A, L-18).
 
-### 22.3 ABI and Calling Convention
+# ## 22.3 ABI and Calling Convention
 
 | Convention | Argument passing | Stack cleanup | Return | Source |
 |------------|------------------|---------------|--------|--------|
@@ -2267,7 +2267,7 @@ Callee-saved registers for i386 `cdecl` are `ebx`, `esi`, `edi`, `ebp`. A floati
 
 **Convention recovery.** The convention is inferred from stack cleanup (`ret` vs `ret N`), register use at entry (`ecx` read before write suggests `thiscall` or `fastcall`), and demangled names (MSVC mangling encodes the convention). Where the evidence is ambiguous the contract records `abi: unknown` and Layer 2 derives the contract from the body.
 
-### 22.4 Instruction-Set Hazards and CIRX Lowering
+# ## 22.4 Instruction-Set Hazards and CIRX Lowering
 
 All items in Section 21.4 that apply to 32-bit mode apply here, with these changes and additions:
 
@@ -2281,11 +2281,11 @@ All items in Section 21.4 that apply to 32-bit mode apply here, with these chang
 8. **Self-modifying code.** DOS-era code frequently writes into its own code segment (decompressors, copy protection, self-relocation). The lifter MUST detect any store whose address can alias the code range (using the linear-address aliasing of Section 20.4.3) and mark the function `SelfModifying`; such functions are ineligible for Layers 2 and 5 and produce no formal claim (Section 22.8).
 9. **Win32 SEH.** Stack-based exception frames are installed by writing `FS:[0]` (Section 22.6).
 
-### 22.5 Memory Model, Atomics, and Ordering
+# ## 22.5 Memory Model, Atomics, and Ordering
 
 IA-32 follows x86-TSO. x86-16 DOS programs are single-threaded except for interrupt handlers and timer callbacks, which run asynchronously with respect to the main code; a function that shares memory with an interrupt handler is `ConcurrencyOpaque`.
 
-### 22.6 Unwind and Runtime Lowering
+# ## 22.6 Unwind and Runtime Lowering
 
 | Source structure | Lowering | Primary source |
 |------------------|----------|----------------|
@@ -2294,7 +2294,7 @@ IA-32 follows x86-TSO. x86-16 DOS programs are single-threaded except for interr
 | MSVC C++ EH on x86 | `FuncInfo` via `__CxxFrameHandler3`; as Section 21.6 with absolute addresses instead of RVAs | As Section 21.6 |
 | DOS and 16-bit | No standard unwinding; `setjmp` and `longjmp` are library-defined; any C++ exception mechanism is compiler-specific | A function using it is `Out_of_envelope` |
 
-### 22.7 Relocation Design Set
+# ## 22.7 Relocation Design Set
 
 | Format | Types in the design set |
 |--------|-------------------------|
@@ -2316,7 +2316,7 @@ Any type outside the design set is `unsupported(kind)`; the MZ relocation additi
 | 4 Matching | Compilers (GCC, Clang, MSVC) as Section 21.8 | Period compilers (Borland, Microsoft C, Watcom) must run in the analysis environment; a compiler that cannot run removes Layer 4 |
 | 5 Formal | No backend (Section 30.5) | No backend |
 
-### 22.9 Track B Sandbox and Anti-Analysis
+# ## 22.9 Track B Sandbox and Anti-Analysis
 
 IA-32 uses the x86 stubs of Section 21.9. x86-16 requires a DOS emulator with a fixed virtual clock (`INT 1Ah`, port `0x40`), disabled hardware interrupts other than the timer, and a virtual file system. Typical Suspect behaviors: self-decrypting loaders, `INT 3` and `INT 1` anti-debugging, TSR installation through `INT 21h` function `31h`, and interrupt-vector hooking by writing the interrupt table at `0000:0000`. Boot-sector and TSR code that hooks the interrupt table is Hostile. A DOS binary with no map and an unrecognizable compiler is Track B with $\mathrm{MAS}_\% = 0$.
 
@@ -2359,7 +2359,7 @@ Far-pointer construction in 16-bit C (a compiler-specific `far` extension, not I
     ((void far *)(((unsigned long)(segment) << 16) | (unsigned long)(offset)))
 ```
 
-### 22.11 Hypotheses, Stress Tests, Does Not Claim
+# ## 22.11 Hypotheses, Stress Tests, Does Not Claim
 
 - **H-x86-2.** On a testbed of 16-bit DOS functions with maps, Layer 1 reaches a positive verdict on at least 50 % of functions that lack self-modification and overlay stubs.
 - **Stress test X3 (overlay and self-relocating loader).** A DOS program using an overlay manager: the pipeline records one address space per overlay, treats overlay stubs as indirect calls, and reports functions with unknown overlay bodies `Out_of_envelope`.
@@ -2368,17 +2368,17 @@ Far-pointer construction in 16-bit C (a compiler-specific `far` extension, not I
 **Does not claim:** that MZ, NE, LE, or LX parsing is validated against a vendor specification; that DOS interrupt services are modeled; or that any x86-16 function with unresolved overlays or self-modification is covered.
 
 ---
-## 23. AArch32 (ARM and Thumb-2; ARMv4T through ARMv8-A AArch32; M-profile)
+# #23. AArch32 (ARM and Thumb-2; ARMv4T through ARMv8-A AArch32; M-profile)
 
-### 23.1 Scope and Platforms
+# ## 23.1 Scope and Platforms
 
 Architecture identifier `aarch32`. Instruction sets: A32 (ARM, 32-bit fixed width), T32 (Thumb and Thumb-2, 16- and 32-bit), and for M-profile cores Thumb-2 only. Platforms: Linux and Android 32-bit ARM ELF (`armel` soft-float and `armhf` hard-float); Windows on ARM 32-bit PE (informational); bare-metal Cortex-M firmware images (no container; Section 23.2); and game and embedded devices whose containers are in Section 29 (Game Boy Advance and Nintendo DS cores, the Nintendo 3DS ARM11, and the PlayStation Vita Cortex-A9 are informational; Appendix A, L-19).
 
-### 23.2 Containers and Metadata Indicators
+# ## 23.2 Containers and Metadata Indicators
 
 ELF32 and PE are covered by Section 20.8. A **raw Cortex-M firmware image** has no container: the first two words are the initial stack pointer and the reset vector (with bit 0 set to select Thumb state), followed by the vector table. The lifter validates that the initial stack pointer points into a plausible RAM range and that every vector entry has bit 0 set; images that fail the check are `unsupported_architecture`. A raw image has $\mathrm{MAS}_\% = 0$ unless a linker map or debug file is supplied. ELF files carry the build attributes section `.ARM.attributes` (architecture profile, instruction-set use, floating-point and ABI options); the lifter MUST read it to select decoders and the float ABI.
 
-### 23.3 ABI and Calling Convention
+# ## 23.3 ABI and Calling Convention
 
 Procedure Call Standard for the Arm Architecture, AAPCS32 (https://github.com/ARM-software/abi-aa/blob/main/aapcs32/aapcs32.rst):
 
@@ -2396,7 +2396,7 @@ Procedure Call Standard for the Arm Architecture, AAPCS32 (https://github.com/AR
 
 The float ABI is read from `.ARM.attributes` and recorded in `abi` (`aapcs32` or `aapcs32_vfp`). **C++ differences.** The Arm C++ ABI for the 32-bit architecture (https://github.com/ARM-software/abi-aa/blob/main/cppabi32/cppabi32.rst) deviates from the generic Itanium ABI: its member-function-pointer representation places the virtual-function flag in the low bit of the *adjustment* field, its array cookie layout differs, and constructors and destructors return `this`. A contract derived for a constructor MUST therefore record a return value equal to the `this` argument; omitting it is a defect (these deviations were read from the cited specification's summary and not re-checked line by line; Appendix A, L-17).
 
-### 23.4 Instruction-Set Hazards and CIRX Lowering
+# ## 23.4 Instruction-Set Hazards and CIRX Lowering
 
 1. **Conditional execution.** Nearly every A32 instruction has a condition field; T32 uses `IT` blocks. Section 20.5 gives the predication lowering.
 2. **`PC` reads.** In A32 a read of `r15` yields the address of the instruction plus 8; in T32 it yields the address plus 4 (and for some uses the word-aligned value). The lifter resolves the constant at lift time; a computed write to `PC` is a branch.
@@ -2408,11 +2408,11 @@ The float ABI is read from `.ARM.attributes` and recorded in `abi` (`aapcs32` or
 8. **VFP, NEON, coprocessors, and system instructions.** VFP scalar arithmetic lowers to `Float`; NEON is `VectorOpaque`; `MRC`, `MCR`, `MRS`, `MSR`, `CPSID`, and `CPSIE` are `SystemRegisterOpaque`; `SVC` lowers to `Syscall` with the number in `r7` (Linux EABI) or in the instruction immediate (legacy).
 9. **M-profile.** There is no ARM state; exceptions push a hardware frame (eight words) on the stack and return through special `EXC_RETURN` values in `lr`; handlers are reached through the vector table, not by call. Functions reachable only from the vector table are entry points, not callees.
 
-### 23.5 Memory Model, Atomics, and Ordering
+# ## 23.5 Memory Model, Atomics, and Ordering
 
 ARMv7-A and later use the ARM weak memory model (Section 20.7). Atomics are `LDREX`/`STREX` (and `LDREXB`, `LDREXH`, `LDREXD`) with the exclusive-monitor lowering of Section 3.3.3; barriers are `DMB`, `DSB`, `ISB`. `YIELD`, `WFE`, `WFI`, and `SEV` are hints with no sequential-model effect on data. Pre-ARMv6 cores lack exclusives and use the `SWP` instruction, which lowers to `AtomicRmw` with `Swap`.
 
-### 23.6 Unwind and C++ Runtime Lowering
+# ## 23.6 Unwind and C++ Runtime Lowering
 
 AArch32 uses the Arm exception-handling ABI (EHABI, https://github.com/ARM-software/abi-aa/blob/main/ehabi32/ehabi32.rst) instead of `.eh_frame`:
 
@@ -2423,7 +2423,7 @@ AArch32 uses the Arm exception-handling ABI (EHABI, https://github.com/ARM-softw
 | Unwind opcodes | `00xxxxxx` (virtual stack pointer addition), `01xxxxxx` (subtraction), `1000iiii iiiiiiii` (pop registers `r4`–`r15` by mask), `1001nnnn` (set `vsp` from `rn`), `10100nnn` and `10101nnn` (pop `r4`–`r(4+nnn)` with optional `r14`), `10110000` (finish), `10110001 0000iiii` (pop `r0`–`r3` by mask), `10110010 uleb128` (large `vsp` addition), and the VFP register-pop forms; the table is lowered to CFA rules and an unsupported opcode marks the function `unsupported_instruction` |
 | ARM C++ RTTI and vtables | As Section 3.8 with the differences of Section 23.3 |
 
-### 23.7 Relocation Design Set
+# ## 23.7 Relocation Design Set
 
 ELF for the Arm Architecture, AAELF32 (https://github.com/ARM-software/abi-aa/blob/main/aaelf32/aaelf32.rst):
 
@@ -2456,7 +2456,7 @@ The Thumb bit of a function symbol (bit 0 of `st_value`) is part of the *symbol*
 | 4 Matching | Available for GCC and Clang; the configuration space includes ARM/Thumb mode, float ABI, and architecture version | $10^3$ configuration wall |
 | 5 Formal | **No backend** (Section 30.5) | |
 
-### 23.9 Track B Sandbox and Anti-Analysis
+# ## 23.9 Track B Sandbox and Anti-Analysis
 
 Stubs: `ptrace(PTRACE_TRACEME)` returns 0; reads of the performance cycle counter (`PMCCNTR`) or the generic timer (`CNTVCT`) where enabled advance by a fixed increment; `MIDR` returns a fixed profile. Bare-metal Cortex-M firmware cannot run in a user-space emulator: it requires a system-mode emulation with a peripheral model, which is out of scope; such images are statically analyzed only and classified Hostile when peripherals gate behavior.
 
@@ -2510,7 +2510,7 @@ public:
 
 `WFE` waits for an event and is paired with `SEV` by the unlocker in event-driven designs; the C++ reconstruction uses `YIELD` and is behaviorally equivalent only up to the permitted spurious wake-ups.
 
-### 23.11 Hypotheses, Stress Tests, Does Not Claim
+# ## 23.11 Hypotheses, Stress Tests, Does Not Claim
 
 - **H-a32-1.** CFG recovery with literal-pool marking misclassifies fewer than 1 % of pool bytes as instructions on the testbed.
 - **Stress test A1 (interworking).** A function that returns through `LDR PC` with a data-dependent bit 0 is `ModeSwitchUnresolved` and receives no Layer 2 or Layer 5 claim.
@@ -2520,17 +2520,17 @@ public:
 
 ---
 
-## 24. RISC-V (RV32 and RV64)
+# #24.RISC-V (RV32 and RV64)
 
-### 24.1 Scope and Platforms
+# ## 24.1 Scope and Platforms
 
 Architecture identifiers `riscv32` and `riscv64`. Base ISAs RV32I, RV64I (and RV32E for embedded); standard extensions M, A, F, D, C, V and others. Platforms: Linux RISC-V ELF (usually `rv64gc`), bare-metal and RTOS firmware (ELF or raw), and BSD.
 
-### 24.2 Containers and Metadata Indicators
+# ## 24.2 Containers and Metadata Indicators
 
 ELF32 and ELF64 (Section 20.8). The ELF attribute section `.riscv.attributes` records the architecture string (for example, `rv64i2p1_m2p0_a2p1_f2p2_d2p2_c2p0`), the stack alignment, and unaligned-access policy; the lifter MUST read it to select the extension set, because the C extension changes instruction length and alignment. A raw firmware image has $\mathrm{MAS}_\% = 0$.
 
-### 24.3 ABI and Calling Convention
+# ## 24.3 ABI and Calling Convention
 
 RISC-V psABI (https://github.com/riscv-non-isa/riscv-elf-psabi-doc/blob/master/riscv-elf.adoc):
 
@@ -2548,7 +2548,7 @@ RISC-V psABI (https://github.com/riscv-non-isa/riscv-elf-psabi-doc/blob/master/r
 
 The ABI is named by integer and floating-point widths: `ilp32`, `ilp32f`, `ilp32d`, `lp64`, `lp64f`, `lp64d` (and `ilp32e`). In the `d` variants floating-point arguments use `fa0`–`fa7`; in the others they travel in integer registers. The stack is 16-byte aligned. Aggregates larger than two XLEN-sized registers are passed by reference. Variadic floating-point arguments are passed in integer registers.
 
-### 24.4 Instruction-Set Hazards and CIRX Lowering
+# ## 24.4 Instruction-Set Hazards and CIRX Lowering
 
 1. **No condition flags.** Section 20.3.4. Compare-and-branch instructions lower to `Compare`/`Branch`; `slt` and `sltu` lower to `Select` of 1 and 0.
 2. **Sign-extension of word results.** On RV64, the W-suffixed instructions (`addw`, `subw`, `sllw`, `lw`) compute 32-bit results and **sign-extend** to 64 bits (`NarrowWrite::SignExtend`); this differs from x86-64 and AArch64 and from PowerPC's zero-extending `lwz`.
@@ -2563,15 +2563,15 @@ The ABI is named by integer and floating-point widths: `ilp32`, `ilp32f`, `ilp32
 11. **Floating point.** F and D arithmetic lowers to `Float` with the rounding mode from the instruction's `rm` field or the dynamic `frm` register; `fcsr` flag accumulation is recorded as state; NaN-boxing of single-precision values in double registers is part of the `d`-register semantics. The vector extension is `VectorOpaque`.
 12. **Instruction length.** With the C extension, instructions are 16 or 32 bits and 2-byte aligned; a jump target may be a 2-byte boundary.
 
-### 24.5 Memory Model, Atomics, and Ordering
+# ## 24.5 Memory Model, Atomics, and Ordering
 
 RVWMO (or RVTSO with the Ztso extension; Section 20.7). LR/SC succeeds only if the reservation holds; the architecture guarantees forward progress only for *constrained* loops (a short sequence with a restricted instruction mix), so the sequential lowering of Section 3.3.3 applies with the same spurious-failure path. Misaligned atomics may trap.
 
-### 24.6 Unwind and C++ Runtime Lowering
+# ## 24.6 Unwind and C++ Runtime Lowering
 
 `.eh_frame` with DWARF register numbers `x0`–`x31` = 0–31 and `f0`–`f31` = 32–63, return address column 1 (`ra`) per the psABI; LSDA and Itanium C++ RTTI as Section 3.8. There is no table analogous to `.pdata`.
 
-### 24.7 Relocation Design Set
+# ## 24.7 Relocation Design Set
 
 | Name | Value | Semantics |
 |------|-------|-----------|
@@ -2604,7 +2604,7 @@ RVWMO (or RVTSO with the Ztso extension; Section 20.7). LR/SC succeeds only if t
 | 4 Matching | Available; configuration space includes the `-march` string, ABI, relaxation, and code model | The linker's relaxation MUST be reproduced (Section 24.4 item 6) |
 | 5 Formal | **No backend** (Section 30.5) | A Sail-derived Boogie or SMT-LIB generator is a design option, not an existing component |
 
-### 24.9 Track B Sandbox and Anti-Analysis
+# ## 24.9 Track B Sandbox and Anti-Analysis
 
 QEMU user mode; stubs for `rdcycle`, `rdtime`, `rdinstret` (fixed increment), and `ptrace`. Obfuscation of RISC-V binaries in the field is rare; the Hostile classification is driven by integrity self-checks and encrypted sections as in Section 7.3.
 
@@ -2659,7 +2659,7 @@ public:
 
 On processors without Zihintpause the encoding executes as a valid `FENCE` with an empty successor set and has no architectural effect on correctness.
 
-### 24.11 Hypotheses, Stress Tests, Does Not Claim
+# ## 24.11 Hypotheses, Stress Tests, Does Not Claim
 
 - **H-rv-1.** On the testbed, reproducing linker relaxation raises the Layer 4 match rate by at least 10 percentage points over ignoring relaxation.
 - **Stress test R1 (relaxation).** A call that the linker shortened from `AUIPC`+`JALR` to `JAL` is lifted to a single call; the removed instruction is not an omission in the lift.
@@ -2668,17 +2668,17 @@ On processors without Zihintpause the encoding executes as a valid `FENCE` with 
 **Does not claim:** semantics for the vector or hypervisor extensions, or support for custom vendor extensions; any such instruction is `Opaque`.
 
 ---
-## 25. MIPS (MIPS32 and MIPS64; o32, n32, n64; Little- and Big-Endian)
+# #25. MIPS (MIPS32 and MIPS64; o32, n32, n64; Little- and Big-Endian)
 
-### 25.1 Scope and Platforms
+# ## 25.1 Scope and Platforms
 
 Architecture identifiers `mips32` and `mips64`. Releases: MIPS I through V, MIPS32 and MIPS64 Release 1 through 6; compressed encodings MIPS16e and microMIPS. Platforms: Linux MIPS ELF (embedded devices, routers, and network equipment; both byte orders), historical IRIX, and game consoles whose CPUs are MIPS derivatives (PlayStation, Nintendo 64, PlayStation 2, PlayStation Portable; informational, Appendix A, L-19).
 
-### 25.2 Containers and Metadata Indicators
+# ## 25.2 Containers and Metadata Indicators
 
 ELF32 and ELF64. The `e_flags` field encodes the ISA level, ABI (o32, n32, n64), PIC and CPIC flags, and architecture; `EI_DATA` gives the byte order; `.MIPS.abiflags` records the ISA level and floating-point ABI; the legacy `.mdebug` section carries symbolic debugging data from older toolchains and may supply $I_{\text{sym}}$ and $I_{\text{line}}$ evidence once decoded. The lifter MUST read all of these before decoding (ISA level selects delay-slot rules and branch-likely validity). Source: MIPS ABI supplement to the System V ABI (https://refspecs.linuxfoundation.org/elf/mipsabi.pdf). Raw console images have $\mathrm{MAS}_\% = 0$ unless a map or symbol file is supplied (Section 29).
 
-### 25.3 ABI and Calling Convention
+# ## 25.3 ABI and Calling Convention
 
 | Property | o32 (MIPS32) | n32 and n64 |
 |----------|--------------|-------------|
@@ -2693,7 +2693,7 @@ ELF32 and ELF64. The `e_flags` field encodes the ISA level, ABI (o32, n32, n64),
 
 `$zero` (`$0`) is hardwired zero, `$at` (`$1`) is the assembler temporary, `$k0` and `$k1` (`$26`, `$27`) are reserved for the kernel, and `$gp` (`$28`) is the global pointer. **PIC convention.** In position-independent code the callee computes `$gp` from `$t9`, which holds the callee's own address on entry (`lui`/`addiu` against `$t9` as the first instructions), and callers invoke functions with `jalr $t9` after loading `$t9` from the GOT (`%call16`). An indirect call through `$t9` is therefore an ordinary call, and its target set is the GOT entry; it is not an opaque computed jump. The exact floating-point callee-saved set differs among o32, n32, and n64; the lifter reads the set from the ABI named in `e_flags` and records `abi` (`mips_o32`, `mips_n32`, `mips_n64`). The o32, n32, and n64 specifics beyond the System V supplement are carried from the Linux-MIPS ABI documentation and were not re-fetched (Appendix A, L-17).
 
-### 25.4 Instruction-Set Hazards and CIRX Lowering
+# ## 25.4 Instruction-Set Hazards and CIRX Lowering
 
 1. **Delay slots and branch-likely.** Section 20.5 gives the normative elimination rules, including evaluating condition operands before the slot executes and annulment for branch-likely instructions (removed in Release 6, which adds compact branches without delay slots).
 2. **No flags.** Section 20.3.4. Integer `ADD`, `ADDI`, and `SUB` trap on signed overflow; the `U` forms do not.
@@ -2708,15 +2708,15 @@ ELF32 and ELF64. The `e_flags` field encodes the ISA level, ABI (o32, n32, n64),
 11. **Floating point.** Before Release 6 comparisons (`C.cond.fmt`) set condition-code bits read by `BC1T` and `BC1F`; Release 6 writes the comparison result into a floating-point register (`CMP.cond.fmt`) tested by `BC1EQZ` and `BC1NEZ`. The floating-point register file width depends on the FR mode (32 or 64 bits wide; o32 `FP64` and `FPXX` variants); the lifter reads the mode from `.MIPS.abiflags`. SIMD (MSA) and DSP extensions are `VectorOpaque`.
 12. **Compressed ISA.** microMIPS and MIPS16e are selected by bit 0 of the target address (and `JALX`); Section 20.5 applies.
 
-### 25.5 Memory Model, Atomics, and Ordering
+# ## 25.5 Memory Model, Atomics, and Ordering
 
 Weakly ordered with `SYNC` (stype selects the ordering) and `LL`/`SC` atomics; the sequential lowering of Section 3.3.3 is the only verified model, and the verification claim is restricted to single-threaded or data-race-free execution.
 
-### 25.6 Unwind and C++ Runtime Lowering
+# ## 25.6 Unwind and C++ Runtime Lowering
 
 MIPS Linux uses `.eh_frame` with DWARF CFI; the lifter MUST take the return-address column and the register-to-column mapping from the CIE's augmentation and the cited ABI rather than assuming AArch64 or x86 numbering. The Itanium C++ ABI applies (vtable, `typeinfo`, LSDA, as Section 3.8). Old toolchains use setjmp/longjmp-based exceptions or `.mdebug`-driven unwinding; any function using such a mechanism is `Out_of_envelope`.
 
-### 25.7 Relocation Design Set
+# ## 25.7 Relocation Design Set
 
 | Name | Value | Semantics |
 |------|-------|-----------|
@@ -2744,7 +2744,7 @@ MIPS Linux uses `.eh_frame` with DWARF CFI; the lifter MUST take the return-addr
 | 4 Matching | Available if the original compiler (commonly an old GCC for embedded SDKs) can run in the analysis environment | Configuration space includes ABI, ISA level, byte order, and PIC mode |
 | 5 Formal | **No backend** (Section 30.5) | |
 
-### 25.9 Track B Sandbox and Anti-Analysis
+# ## 25.9 Track B Sandbox and Anti-Analysis
 
 QEMU user mode; stubs: `RDHWR $2` (cycle counter) advances by a fixed increment, `RDHWR $29` returns a fixed thread pointer, `ptrace(PTRACE_TRACEME)` returns 0. Console binaries run only under a platform emulator (Section 29). IoT firmware with network behavior is classified by Section 7.3 and its network access is denied.
 
@@ -2794,7 +2794,7 @@ public:
 };
 ```
 
-### 25.11 Hypotheses, Stress Tests, Does Not Claim
+# ## 25.11 Hypotheses, Stress Tests, Does Not Claim
 
 - **H-mips-1.** Delay-slot elimination (Section 20.5) preserves behavior on at least 99.9 % of testbed basic blocks as measured by differential execution against QEMU.
 - **Stress test M1 (branch-likely).** A branch-likely whose slot instruction writes a register read by the next block is lowered with the slot guarded by the taken condition; a mismatch against QEMU is a lifter defect.
@@ -2804,17 +2804,17 @@ public:
 
 ---
 
-## 26. PowerPC (PowerPC 32 and 64; Big- and Little-Endian)
+# #26. PowerPC (PowerPC 32 and 64; Big- and Little-Endian)
 
-### 26.1 Scope and Platforms
+# ## 26.1 Scope and Platforms
 
 Architecture identifiers `ppc32` and `ppc64`. Platforms: Linux PowerPC (32-bit and 64-bit, big-endian `ppc64` ELFv1 and little-endian `ppc64le` ELFv2), AIX (XCOFF; informational), historical Mac OS and macOS Mach-O PowerPC, and game consoles with PowerPC CPUs (GameCube Gekko, Wii Broadway, Wii U Espresso, Xbox 360 Xenon, PlayStation 3 Cell PPE; informational, Appendix A, L-19). Gekko and Broadway add paired-single floating-point instructions beyond the base Power ISA.
 
-### 26.2 Containers and Metadata Indicators
+# ## 26.2 Containers and Metadata Indicators
 
 ELF32 and ELF64 (either byte order), Mach-O PowerPC, and XCOFF. Console containers (DOL, REL, RPX/RPL, XEX, SELF/PRX) are in Section 29. In ELFv1 (64-bit big-endian) a function symbol `foo` names a *function descriptor* in `.opd`, and a dot-prefixed symbol `.foo` names the code entry; $I_{\text{sym}}$ counts a function once, resolved through the descriptor.
 
-### 26.3 ABI and Calling Convention
+# ## 26.3 ABI and Calling Convention
 
 | Property | PowerPC 32 SysV | 64-bit ELFv1 (big-endian) | 64-bit ELFv2 |
 |----------|------------------|---------------------------|--------------|
@@ -2831,7 +2831,7 @@ ELF32 and ELF64 (either byte order), Mach-O PowerPC, and XCOFF. Console containe
 
 Stack frames carry a back chain at `0(r1)`. In ELFv2 each function may have a *global entry* (which sets `r2` from `r12`) and a *local entry* (which assumes `r2` is valid); the offset between them is encoded in the symbol's `st_other` bits, and a direct call within one module jumps to the local entry. After a call that can change the TOC (an external function through a PLT stub), the caller restores `r2` from its save slot; the instruction after a `bl` that reloads `r2` from `24(r1)` (ELFv2) or `40(r1)` (ELFv1) is part of the call sequence, not user code. Sources: 64-bit ELF V2 ABI (https://openpowerfoundation.org/specifications/64bitelfabi/); PowerPC 32 SysV ABI supplement (https://refspecs.linuxfoundation.org/elf/elfspec_ppc.pdf). The `abi` values are `ppc32_sysv`, `ppc64_elfv1`, and `ppc64_elfv2`.
 
-### 26.4 Instruction-Set Hazards and CIRX Lowering
+# ## 26.4 Instruction-Set Hazards and CIRX Lowering
 
 1. **Condition register and XER.** Section 20.3.3. A compare writes a named CR field; a branch tests one CR bit (`BO`/`BI` encoding), possibly decrementing `CTR` and branching on its zero state; the lifter decodes `BO` into the explicit conditions (branch if the tested bit is true or false, optionally combined with `CTR != 0` or `CTR == 0`).
 2. **Rotate-and-mask family.** `rlwinm`, `rlwimi`, `rlwnm`, `rldicl`, `rldicr`, `rldic`, `rldimi` compute $\mathrm{ROTL}(rs, SH) \,\&\, \mathrm{MASK}(MB, ME)$ with IBM bit numbering (bit 0 is the most significant bit). For the 32-bit forms $\mathrm{MASK}(MB, ME)$ has bits $MB$ through $ME$ set when $MB \le ME$ and bits $MB$ through 31 and 0 through $ME$ set when $MB > ME$. A lift MUST implement the wrap-around case; many shifts and field extracts are encoded this way (`slwi` is `rlwinm rA,rS,n,0,31-n`; `clrlwi` is `rlwinm rA,rS,0,n,31`).
@@ -2845,15 +2845,15 @@ Stack frames carry a back chain at `0(r1)`. In ELFv2 each function may have a *g
 10. **System and trap.** `sc` is `Syscall` (Linux: number in `r0`); `tw`/`twi` with condition 31 is the unconditional trap; `mfspr`, `mtspr`, `mftb`, `mtmsr` are `SystemRegisterOpaque`.
 11. **Variable-length encoding (VLE).** Embedded cores (e200, e500mc series) may decode a page as VLE with 16- and 32-bit instructions; a binary using VLE is selected by a section flag or page attribute and is otherwise `unsupported_architecture`.
 
-### 26.5 Memory Model, Atomics, and Ordering
+# ## 26.5 Memory Model, Atomics, and Ordering
 
 The POWER memory model (Section 20.7) with a reservation granule for `lwarx`/`stwcx.`. `lwsync` is the usual release and acquire-release barrier; `isync` after a conditional branch implements acquire. The sequential model of Section 3.3.3 applies; ordering-dependent code is `Out_of_envelope`.
 
-### 26.6 Unwind and C++ Runtime Lowering
+# ## 26.6 Unwind and C++ Runtime Lowering
 
 `.eh_frame` with DWARF CFI. The lifter takes the return-address column from the CIE and the register mapping from the cited ABI. The Itanium C++ ABI applies (Section 3.8); a 64-bit ELFv1 vtable holds *function descriptors*, not code addresses, so each virtual-table slot dereferences to an entry address in `.opd`. AIX and Mac OS runtimes use different exception mechanisms and are `Out_of_envelope`.
 
-### 26.7 Relocation Design Set
+# ## 26.7 Relocation Design Set
 
 | Name | Value | Semantics |
 |------|-------|-----------|
@@ -2880,7 +2880,7 @@ The POWER memory model (Section 20.7) with a reservation granule for `lwarx`/`st
 | 4 Matching | Available if the original compiler runs in the analysis environment; console-era matching decompilation projects in the community use the period compiler toolchains (for example the Metrowerks CodeWarrior toolchain for GameCube and Wii) and a matching platform such as decomp.me (https://decomp.me), as reported by those projects (Appendix A, L-13) | Compiler flags and version dominate the configuration space; the $10^3$ wall applies |
 | 5 Formal | **No backend** (Section 30.5) | |
 
-### 26.9 Track B Sandbox and Anti-Analysis
+# ## 26.9 Track B Sandbox and Anti-Analysis
 
 QEMU user mode for Linux PowerPC; stubs: `mftb`/`mftbu` advance by a fixed increment, `mfspr` of `PVR` returns a fixed value, `ptrace(PTRACE_TRACEME)` returns 0. Console PowerPC binaries run only under a platform emulator whose adapter defines the stubs (Section 29).
 
@@ -2936,7 +2936,7 @@ public:
 };
 ```
 
-### 26.11 Hypotheses, Stress Tests, Does Not Claim
+# ## 26.11 Hypotheses, Stress Tests, Does Not Claim
 
 - **H-ppc-1.** Rotate-and-mask lowering with wrap-around masks agrees with QEMU on 100 % of a generated test set covering all $(MB, ME, SH)$ combinations for the 32-bit forms.
 - **Stress test P1 (TOC restore).** After an external call in ELFv2 the reload of `r2` from `24(r1)` is recognized as part of the call sequence, not as an application load.
@@ -2945,21 +2945,21 @@ public:
 **Does not claim:** paired-single, AltiVec, VSX, or VLE semantics; AIX or Mac OS runtime behavior; or the layout of any console container beyond Section 29's informational description.
 
 ---
-## 27. WebAssembly (wasm32 and wasm64)
+# #27.WebAssembly (wasm32 and wasm64)
 
-### 27.1 Scope and Platforms
+# ## 27.1 Scope and Platforms
 
 Architecture identifiers `wasm32` and `wasm64` (the memory64 proposal). WebAssembly is a *virtual* instruction set: a typed stack machine with structured control flow, executed by a host runtime (browser engines, standalone runtimes) with all external capability provided through imports. Compilers (Clang/LLVM with `wasm-ld`, Rust, Emscripten, AssemblyScript, Go, and others) target it, and LTO is available through `wasm-ld`. The normative reference is the WebAssembly core specification (https://webassembly.github.io/spec/core/). The compiler-side calling convention for C and C++ is the Basic C ABI (https://github.com/WebAssembly/tool-conventions/blob/main/BasicCABI.md).
 
-### 27.2 Containers and Metadata Indicators
+# ## 27.2 Containers and Metadata Indicators
 
 A module is a sequence of sections (type, import, function, table, memory, global, export, start, element, code, data, and custom sections). Indicator predicates are in Section 20.8: the `name` custom section supplies function and local names ($I_{\text{sym}}$); the export section gives $I_{\text{dyn}}$; DWARF custom sections (`.debug_info`, `.debug_line`, and others) give $I_{\text{type}}$ and $I_{\text{line}}$; the `producers` custom section gives $I_{\text{cmt}}$. `$I_{\text{map}}$` and `$I_{\text{lto}}$` are 0 unless the supplementary files are provided. Production modules are frequently shipped without the `name` section; their $\mathrm{MAS}_\%$ is then driven by exports alone.
 
-### 27.3 ABI and Calling Convention
+# ## 27.3 ABI and Calling Convention
 
 WebAssembly functions have explicit parameter and result types (`i32`, `i64`, `f32`, `f64`, `v128`, and reference types), so the *signature is part of the binary* and needs no inference. The C ABI (Basic C ABI, above) passes scalars as parameters, aggregates by pointer into linear memory, and keeps a software stack in linear memory whose pointer is the mutable global `__stack_pointer`; the shadow stack is therefore a *data structure in memory*, not a hardware stack. The `abi` value is `wasm_basic_c_abi`. A module compiled by another language runtime (for example Go or Emscripten with exceptions) can use different conventions, recorded as `unknown`.
 
-### 27.4 Instruction-Set Hazards and CIRX Lowering
+# ## 27.4 Instruction-Set Hazards and CIRX Lowering
 
 1. **Structured control flow.** `block`, `loop`, `if`/`else`, `br`, `br_if`, `br_table`, and `return` express control flow with labels; there are no arbitrary jumps, so every function has a reducible control-flow graph. Lowering to a CFG assigns each label to a basic block and resolves branch depths to targets. `br_table` is an explicit multiway branch with a default, which removes the jump-table recovery problem of native architectures (`TableJumpUnresolved` does not arise).
 2. **Operand stack.** The value stack is eliminated at lift time into SSA temporaries; stack heights at each program point are determined statically by the validation algorithm, so lowering is deterministic.
@@ -2973,15 +2973,15 @@ WebAssembly functions have explicit parameter and result types (`i32`, `i64`, `f
 10. **SIMD.** `v128` operations are `VectorOpaque`.
 11. **Host interaction.** Every imported function is an opaque callee whose behavior is the host's; calls to imports lower to `Call` with a clobber set equal to the memory and globals the import may touch (all of linear memory unless the import is known pure).
 
-### 27.5 Memory Model, Atomics, and Ordering
+# ## 27.5 Memory Model, Atomics, and Ordering
 
 Non-atomic accesses follow the sequential model of Section 3.3.3; with the threads proposal, atomics are sequentially consistent and data races on non-atomic locations have defined-but-unordered semantics in the specification. The verification claim remains single-threaded or data-race-free.
 
-### 27.6 Unwind and C++ Runtime Lowering
+# ## 27.6 Unwind and C++ Runtime Lowering
 
 There is no unwind table: exceptions use tags or are compiled away (Emscripten's JavaScript-based exceptions and `setjmp`/`longjmp` emulation are runtime-library behaviors and are `Out_of_envelope`). C++ RTTI and vtables are data in linear memory using the Itanium layout with 32-bit pointers; the vtable-recovery rule of Section 3.8 applies to the data segments.
 
-### 27.7 Relocation Design Set
+# ## 27.7 Relocation Design Set
 
 A linked module has no relocations. Object files carry the `linking` and `reloc.*` custom sections with relocation types such as `R_WASM_FUNCTION_INDEX_LEB`, `R_WASM_MEMORY_ADDR_LEB`, `R_WASM_TABLE_INDEX_SLEB`, and `R_WASM_TYPE_INDEX_LEB` (tool-conventions Linking document, https://github.com/WebAssembly/tool-conventions/blob/main/Linking.md); the lifter's design set for object files is these four types, and anything else is `unsupported(kind)`. Position-independent modules use a dynamic-linking section (`dylink.0`) with memory and table base globals; the base values are symbolic constants.
 
@@ -2997,7 +2997,7 @@ A linked module has no relocations. Object files carry the `linking` and `reloc.
 
 NotDec (Wang et al., ICSE 2026) evaluates Retypd-style inter-procedural type recovery on WebAssembly (Section 3.4); its reported figures apply only to that setting.
 
-### 27.9 Track B Sandbox and Anti-Analysis
+# ## 27.9 Track B Sandbox and Anti-Analysis
 
 Execution is inside a runtime with no imports other than capability stubs; a module with an unknown import is Hostile (Section 20.9). The principal threats are resource exhaustion (memory growth, infinite loops) and runtime-specific escapes, not native-code anti-debugging; bounds are those of Section 7.3 with the instruction budget enforced by runtime fuel metering.
 
@@ -3044,7 +3044,7 @@ Spin lock with the threads proposal:
 
 `i32.atomic.rmw.cmpxchg` returns the old value; it equals 0 when the lock was acquired. There is no processor hint instruction; a production lock uses `memory.atomic.wait32` and `memory.atomic.notify` instead of a busy loop.
 
-### 27.11 Hypotheses, Stress Tests, Does Not Claim
+# ## 27.11 Hypotheses, Stress Tests, Does Not Claim
 
 - **H-wasm-1.** On a testbed of Clang-compiled modules with `name` sections stripped, the Layer 2 eligible fraction is at least 70 % (signature types are exact, so the type-confidence gate is trivially met).
 - **Stress test W1 (indirect calls).** A `call_indirect` through a mutable table is resolved to all functions whose type matches; the verification record lists the table as an `assumption` if any `table.set` is reachable.
@@ -3054,7 +3054,7 @@ Spin lock with the threads proposal:
 
 ---
 
-## 28. Extension Protocol and Catalog of Further Instruction Sets
+# # 28. Extension Protocol and Catalog of Further Instruction Sets
 
 ### 28.1 Protocol
 
@@ -3069,7 +3069,7 @@ An architecture not instantiated in Sections 21–27 enters the framework only a
 7. **Sandbox backend and stubs.** An execution backend and the time and identification stubs (Section 20.9).
 8. **Hypotheses.** Architecture-specific hypotheses of the form of Section 31, pre-registered before evaluation.
 
-### 28.2 Catalog and CIRX Hazards
+# ## 28.2 Catalog and CIRX Hazards
 
 The catalog records, for each architecture, the properties that change CIRX. It is an *inventory of obligations*, not a claim of support. Facts are from the cited architecture documents; where no stable primary source was located the entry is marked informational (Appendix A, L-19).
 
@@ -3094,7 +3094,7 @@ The catalog records, for each architecture, the properties that change CIRX. It 
 
 ---
 
-## 29. Platform and Container Tiers
+# #29. Platform and Container Tiers
 
 ### 29.1 Ingest Interface
 
@@ -3151,7 +3151,7 @@ pub trait ContainerIngest {
 
 Every parser MUST validate that every offset and size lies inside the file (`Truncated`, `OutOfRange`) before use; a parser that panics or reads out of bounds on a malformed file is a defect, because inputs are untrusted by definition.
 
-### 29.2 Platform Matrix
+# ## 29.2 Platform Matrix
 
 Facts in the "Container" and "Architecture" columns for consoles and legacy systems are informational unless a primary source is cited (Appendix A, L-19). The pipeline's guarantees never depend on them.
 
@@ -3171,13 +3171,13 @@ Facts in the "Container" and "Architecture" columns for consoles and legacy syst
 | Sega Dreamcast and Saturn, Mega Drive | SuperH, m68k (28) | ROM images | Catalog only |
 | Browsers and runtimes | WebAssembly (27) | `.wasm` | |
 
-### 29.3 Lawful Use
+# ## 29.3 Lawful Use
 
 The statement of Section 8.7 applies to every platform: the pipeline analyzes only binaries the operator is entitled to analyze, and no component retrieves proprietary binaries, console keys, or leaked builds.
 
 ---
 
-## 30. Cross-Architecture Matrices
+# #30. Cross-Architecture Arrays
 
 ### 30.1 Calling-Convention Summary
 
@@ -3197,7 +3197,7 @@ The statement of Section 8.7 applies to every platform: the pipeline analyzes on
 
 Stack-alignment entries for IA-32, MIPS o32, and n64 are summarized from the cited ABI documents and are not re-fetched (L-17).
 
-### 30.2 Flag-Model and Word-Extension Summary
+# ## 30.2 Flag-Model and Word-Extension Summary
 
 | Architecture | Flag model | Subtraction carry | 32-bit result in a 64-bit register |
 |--------------|-----------|-------------------|-----------------------------------|
@@ -3210,11 +3210,11 @@ Stack-alignment entries for IA-32, MIPS o32, and n64 are summarized from the cit
 | MIPS | none | n/a | MIPS64 32-bit results sign-extend |
 | WebAssembly | none | n/a | Separate `i32` and `i64` values |
 
-### 30.3 Memory-Order, Atomics, and Alignment Summary
+# ## 30.3 Memory-Order, Atomics, and Alignment Summary
 
 See Section 20.7 (ordering) and Section 20.4.4 (alignment). Atomic primitives: x86 `LOCK`; AArch64 exclusives and LSE; AArch32 `LDREX`/`STREX`; RISC-V `LR`/`SC` and AMO; MIPS `LL`/`SC`; PowerPC `lwarx`/`stwcx.`; WebAssembly atomic read-modify-write.
 
-### 30.4 Unwind and Relocation Summary
+# ## 30.4 Unwind and Relocation Summary
 
 | Architecture | Unwind source | Relocation source |
 |--------------|---------------|-------------------|
@@ -3240,15 +3240,15 @@ See Section 20.7 (ordering) and Section 20.4.4 (alignment). Atomic primitives: x
 
 "Design only" for AArch64 means Section 6.6's relational harness does not exist; "No backend" means no documented lifter to a verifier language exists for that architecture in the sources cited by this specification (BASIL and ASLp are AArch64-specific). A formal layer for another architecture requires a new Boogie or SMT-LIB generator driven by a formal semantics source (Sail for RISC-V; none documented for the others) and is a research obligation, not a configuration option.
 
-### 30.6 Soundness Boundary Restated for Every Architecture
+# ## 30.6 Soundness Boundary Restated for Every Architecture
 
 For every architecture, an output carries a positive formal claim only if: (a) the function is inside the walls of Section 20.10 and Section 6.7; (b) the lifted CIRX contains no semantic loss; (c) the layer's logic and solver are recorded; (d) the semantics source is named with its assurance class (formal or tested); and (e) the Unknown rule of Section 3.3.4 was never invoked for the verdict. Otherwise the output is `unknown` or `out_of_envelope`, and for architectures without a Layer 5 backend the formal field is `Out_of_envelope` by construction.
 
 ---
 
-## 31. Per-Architecture Hypotheses and Cross-Cutting Stress Tests
+# #31. Per-Architecture Hypotheses and Cross-Cutting Stress Tests
 
-### 31.1 Cross-Cutting Hypotheses
+# ## 31.1 Cross-Cutting Hypotheses
 
 | ID | Hypothesis | Test |
 |----|------------|------|
@@ -3262,7 +3262,7 @@ For every architecture, an output carries a positive formal claim only if: (a) t
 
 H-x86-1, H-x86-2 (Sections 21.11, 22.11); H-a32-1 (Section 23.11); H-rv-1 (Section 24.11); H-mips-1 (Section 25.11); H-ppc-1 (Section 26.11); H-wasm-1 (Section 27.11). A hypothesis that fails is reported as failed.
 
-### 31.3 Cross-Cutting Stress Tests
+# ## 31.3 Cross-Cutting Stress Tests
 
 - **S-A1 (mixed-architecture container).** A universal Mach-O (fat) binary carries several architectures; each slice is a separate input with its own track, badge, and CIRX hash.
 - **S-A2 (wrong architecture declared).** A container whose header declares one architecture while the code is another (for example, Thumb code in an ARM-mode region) is detected by decode-failure rate and reported `unsupported_architecture` rather than analyzed.
@@ -3321,11 +3321,11 @@ H-x86-1, H-x86-2 (Sections 21.11, 22.11); H-a32-1 (Section 23.11); H-rv-1 (Secti
 
 ---
 
-## Appendix B. Case Study: Metroid Prime Series
+# # Appendix B. Case Study: Metroid Prime Series
 
 This appendix illustrates how the three tracks apply to a real, commercially released series. It describes public tooling only. It does not describe how to obtain game binaries, keys, or assets, and the pipeline analyzes only lawfully obtained files (Section 8.7).
 
-### B.1 GameCube Era (Metroid Prime, Echoes, Corruption)
+# ## B.1 GameCube Era (Metroid Prime, Echoes, Corruption)
 
 These titles were developed by Retro Studios for GameCube and Wii. Public decompilation projects, as reported by the integration packages (Appendix A, L-13):
 
@@ -3338,11 +3338,11 @@ These titles were developed by Retro Studios for GameCube and Wii. Public decomp
 
 Where a matching decompilation exists, it is a *ground-truth oracle* for evaluating a pipeline on a different build of related code. It is not evidence that a later title shares the same implementation, and name or layout priors drawn from it MUST be marked `hypothesis`.
 
-### B.2 Metroid Prime Remastered (Switch)
+# ## B.2 Metroid Prime Remastered (Switch)
 
 Public format tools: PrimeDecomp/retrotool (PAK extraction, texture conversion; https://github.com/PrimeDecomp/retrotool) and PrimeRemasterStructs (010 Editor templates; https://github.com/PrimeDecomp/PrimeRemasterStructs). The tools operate on asset formats; they are not code-recovery tools.
 
-### B.3 Metroid Prime 4: Beyond
+# ## B.3 Metroid Prime 4: Beyond
 
 Public tooling as reported by the integration packages (community reports, not independently verified here; L-13):
 
@@ -3367,9 +3367,9 @@ Public tooling as reported by the integration packages (community reports, not i
 
 ---
 
-## Appendix C. AArch64 Alignment and Spin-Lock Idioms
+# # Appendix C. AArch64 Alignment and Spin-Lock Idioms
 
-### C.1 Memory Architecture Note
+# ## C.1 Memory Architecture Note
 
 The Switch uses a unified LPDDR4 pool managed by the Horizon OS memory manager; there is no hardware split like the GameCube's MEM1 and MEM2. Engines MAY emulate split arenas in a custom allocator. Whether any particular title does so is a property of its binary and MUST be established by evidence; the pipeline recovers *arena or pool allocation patterns*, not named hardware segments. References: Arm Cortex-A57 Technical Reference Manual (https://developer.arm.com/documentation/ddi0488/latest); Arm Architecture Reference Manual (https://developer.arm.com/documentation/ddi0487/latest).
 
@@ -3413,7 +3413,7 @@ inline std::size_t AlignSize(std::size_t size, std::size_t alignment) noexcept {
 
 Both helpers are correct only when `alignment` is a power of two; the lift records that as a pre-condition.
 
-### C.3 Exclusive-Monitor Spin Lock
+# ## C.3 Exclusive-Monitor Spin Lock
 
 ```asm
 // x0 = address of a 32-bit lock word (0 = free)
@@ -3462,9 +3462,9 @@ The patterns above are standard ARMv8 idioms. Their presence in any particular b
 
 ---
 
-## Appendix D. Reference Implementation of CIRX Stage 1 and Stage 2 (AArch64 Subset)
+# # Appendix D. Reference Implementation of CIRX Stage 1 and Stage 2 (AArch64 Subset)
 
-### D.1 Provenance and Status
+# ## D.1 Provenance and Status
 
 The ingestion package supplied a Rust module `cirx_micro_rtl.rs` (revision 1) described as a functional Stage 1 and Stage 2 implementation. This review compiled it with rustc 1.75 (edition 2021) and ran its built-in tests, which pass. It was then attacked with probes beyond its own tests. Revision 2, reproduced in full below, fixes every defect found and adds multi-block SSA construction. Revision 2 is a *reference prototype for an AArch64 subset*; it is not the architecture-parametric model of Section 20.2 and it implements no vector, floating-point, atomic, system-register, or pointer-authentication semantics.
 
@@ -3483,7 +3483,7 @@ The ingestion package supplied a Rust module `cirx_micro_rtl.rs` (revision 1) de
 | F9 | Region tags per 4 KiB page; stack and globals can share a page | Design inspection | Explicit region ranges |
 | F10 | Tests could not kill obvious mutants | Revision 2's first suite let two of four injected bugs survive (equal operands almost never arise from random 64-bit sampling; one overlap direction was untested) | Edge-value enumeration and reverse-direction alias tests; 8 of 8 compiling mutants killed (Appendix E.7) |
 
-### D.3 Scope Statement for Revision 2
+# ## D.3 Scope Statement for Revision 2
 
 *Covered:* `Mov`, `BinOp` (add, sub, and, or, xor, mul, shifts) at 32 and 64 bits with exact NZCV, loads and stores of 1, 2, 4, 8 bytes (little-endian), conditional branches over all 14 condition codes, calls with explicit return addresses and clobbers, returns, a concrete interpreter, CFG dominators and dominance frontiers, SSA construction and checking, and an SMT-LIB overlap-query generator whose output was accepted by Z3 (`sat`).
 
@@ -4265,7 +4265,7 @@ For address width 8 and all pairs $(a, b)$ with $s_1, s_2 \in \{1, 2, 4, 8, 16\}
 
 Exhaustively over all 65,536 pairs of 8-bit operands: the x86 $CF$, $OF$, and $AF$ formulas of Section 20.3.2 for addition and subtraction agree with reference arithmetic (zero mismatches), and the x86 subtraction $CF$ (borrow) is the exact complement of the Arm subtraction $C$ (no borrow) in every case.
 
-### E.4 Conformal Quantile (Seed 1, 40,000 Trials per Row)
+# ## E.4 Conformal Quantile (Seed 1, 40,000 Trials per Row)
 
 | $n$ | Target coverage | Upper bound $0.9 + 1/(n+1)$ | Corrected rule | v2.2 rule |
 |-----|-----------------|------------------------------|----------------|-----------|
@@ -4276,7 +4276,7 @@ Exhaustively over all 65,536 pairs of 8-bit operands: the x86 $CF$, $OF$, and $A
 
 Standard error of each estimate is at most 0.0015; 0.899 is within sampling noise of 0.900.
 
-### E.5 Truncated, Block-Sequential SPRT
+# ## E.5 Truncated, Block-Sequential SPRT
 
 Constants: $\ln A = 2.7726$, $\ln B = -1.5581$, increments $+0.24116$ (success) and $-0.40547$ (failure). Study: beta-binomial blocks with intraclass correlation $\rho$, $m = 15$, one-way ANOVA estimate of $\rho$ from 4 burn-in blocks, truncation at 24 blocks, seed 7, 20,000 replications per cell. Results are in the table of Section 7.7. The VIF correction is not a guarantee.
 
@@ -4306,9 +4306,9 @@ All relocation names and values used in Sections 3.8, 8.3, 21.7, 22.7, 23.7, 24.
 
 The WebAssembly spin lock was validated but not executed, because shared memory was disabled in the engine configuration used. The AArch64, AArch32, RISC-V, MIPS, and PowerPC snippets were assembled but not executed; their semantics are reviewed against the architecture manuals only.
 
-## Appendix F. Verification and Packaging Tools (Complete Source)
+# # Appendix F. Verification and Packaging Tools (Complete Source)
 
-### F.1 Purpose and Use
+# ## F.1 Purpose and Use
 
 The tools below reproduce every executable result of Appendices D and E. They are the same files shipped in the package. Dependencies: Python 3.10 or later with `z3-solver` and `numpy`; optionally `rustc` (2021 edition), `g++`, NASM, GNU binutils cross assemblers, and `wasmtime`. A missing optional tool is reported as a skipped check, never as a pass. `run_all.sh` runs everything in order. Each tool builds the Markdown code-fence marker at run time so that its own source can be embedded in this document without breaking the fences.
 
@@ -4506,7 +4506,7 @@ if __name__ == "__main__":
     sys.exit(1 if FAILURES else 0)
 ```
 
-### F.3 sprt_study.py (truncated, VIF-adjusted block-sequential SPRT)
+# ## F.3 sprt_study.py (truncated, VIF-adjusted block-sequential SPRT)
 
 ```python
 #!/usr/bin/env python3
@@ -4577,7 +4577,7 @@ if __name__ == "__main__":
             print(f"{rho:4.2f}  {str(adjust):5} {a:9.4f} {b:9.4f} {i:10.4f}")
 ```
 
-### F.4 check_relocations.py (relocation constants against LLVM tables)
+# ## F.4 check_relocations.py (relocation constants against LLVM tables)
 
 ```python
 #!/usr/bin/env python3
@@ -4655,7 +4655,7 @@ if __name__ == "__main__":
     sys.exit(main())
 ```
 
-### F.5 lint_spec.py (structural lint of this document)
+# ## F.5 lint_spec.py (structural lint of this document)
 
 **v3.2.1 — extends the v3.1 linter with five new checks (closes N6/N21):**
 - **C-GC** grammar closure: every non-terminal used in the §10.1 badge grammar is defined as a production
@@ -4918,7 +4918,7 @@ if __name__ == "__main__":
     sys.exit(main(sys.argv[1]))
 ```
 
-### F.6 extract_blocks.py (extract every code block with a manifest)
+# ## F.6 extract_blocks.py (extract every code block with a manifest)
 
 ```python
 #!/usr/bin/env python3
@@ -4961,7 +4961,7 @@ if __name__ == "__main__":
     sys.exit(main(sys.argv[1], sys.argv[2]))
 ```
 
-### F.7 check_snippets.sh (compile, assemble, or validate extracted blocks)
+# ## F.7 check_snippets.sh (compile, assemble, or validate extracted blocks)
 
 ```bash
 #!/usr/bin/env bash
@@ -5007,7 +5007,7 @@ echo "summary: pass=$pass fail=$fail skip=$skip (Rust and C++ only; SMT and WAT 
 [ "$fail" -eq 0 ]
 ```
 
-### F.8 check_asm.py (assemble every assembly block for its architecture)
+# ## F.8 check_asm.py (assemble every assembly block for its architecture)
 
 ```python
 #!/usr/bin/env python3
@@ -5098,7 +5098,7 @@ if __name__ == "__main__":
     sys.exit(main(sys.argv[1]))
 ```
 
-### F.9 run_all.sh (run every check)
+# ## F.9 run_all.sh (run every check)
 
 ```bash
 #!/usr/bin/env bash
@@ -5130,7 +5130,7 @@ exit $status
 
 ---
 
-## Appendix G. Open Research Items and Next-Phase Agenda
+# # Appendix G. Open Research Items and Next-Phase Agenda
 
 This appendix lists everything this specification does *not* yet establish, in priority order. It is the handoff for the next research phase; every item names the section it would change.
 
@@ -5298,7 +5298,7 @@ This section is for the human reader.
 14. **`std::this_thread::yield()` equated with the AArch64 `YIELD` hint** in the spin-lock example. Corrected, with the LSE caveat (Appendix C.3).
 15. **Inconsistencies across sections.** Guarantee-class strings, the single-valued SMT badge field (cannot describe a function verified by two layers), fallback caps stated in two units, the contradiction between high-risk "bypass" and the hard-wall rule, and MAS indicators that were undefined. Replaced by one enumeration, a set-valued SMT field, one fallback rule, the wall rule as authoritative, and integer-weight MAS predicates (Sections 3.7, 4.1, 6.1, 10, 14.6).
 
-### Additions in Version 3.1 (Multi-Architecture Expansion and Executable Verification)
+# ## Additions in Version 3.1 (Multi-Architecture Expansion and Executable Verification)
 
 16. **SMT width bug in the new `lin21` definition** (a 20-bit literal where 5 bits were needed, making the concatenation 36 bits wide), caught only because the snippets were executed in Z3; fixed (Section 20.4.3, Appendix E.1).
 17. **Flag-polarity trap across architectures.** x86 subtraction sets carry on *borrow*; Arm and PowerPC set carry on *no borrow*; reusing one definition across ISAs is a silent miscompile. Defined per model and checked exhaustively at 8 bits (Section 20.3, Appendix E.3).

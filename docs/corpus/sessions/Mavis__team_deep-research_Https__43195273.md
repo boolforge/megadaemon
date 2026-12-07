@@ -9,7 +9,7 @@ modelo: None
 estado: 2
 ---
 
-# /team /deep-research  Https://
+# /team /deep-research Https://
 
 > Sesión `431952735691041` · agente **Mavis** · 2 mensajes
 

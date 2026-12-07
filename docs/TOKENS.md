@@ -4,7 +4,7 @@
 > Everything below is MEASURED or it says so. No secret is ever printed: only
 > names, sizes, permissions and the first 16 hex chars of a SHA-256.
 
-## 0. The audit (measured on the phone)
+# # 0. The audit (measured on the phone)
 
 The phone is a Samsung SM-G998B, Android 14, rooted. The state of the
 instance is `/data/adb/megadaemon/state` (375 entries). The secrets were
@@ -19,7 +19,7 @@ Termux python of the phone (only ids, lengths and fingerprints).
 > (the phone could not run the binary: the lane is read-only there and the
 > ARM64 build is the CI's).
 
-### 0.1 Where a token or a credential lives
+# ## 0.1 Where a token or a credential lives
 
 | # | Where | What it is | Size | Mode | sha256[0:16] | How it can be LOST | How it is recovered TODAY |
 |---|---|---|---|---|---|---|---|
@@ -36,7 +36,7 @@ Termux python of the phone (only ids, lengths and fingerprints).
 | 11 | the environment of the daemon (`/proc/<pid>/environ`) | 19 variables, **no credential in any of them** (only `MEGADAEMON_STATE_DIR`, `MEGADAEMON_LISTEN`, `MEGADAEMON_NODE`, ...) | — | — | — | — | — |
 | 12 | the logs (`daemon.log`, `audit.ndjson`, `agyshim.ndjson`) | **no secret pattern in them** (measured: 0 matches of `sk-…`, `ghp_…`, `AIza…`, `ya29.…`, `1//…`, `mdaemon_sk_…`) | — | — | — | — | — |
 
-### 0.2 The recovery that exists today — and the hole it leaves
+# ## 0.2 The recovery that exists today — and the hole it leaves
 
 The **only** automated recovery of the provider vault is the secrets
 document of Drive (`megadaemon-secretos.json`, installed by
@@ -62,7 +62,7 @@ document):
 keys**, and the Drive document cannot bring them back: the only recovery is
 to ask the owner for the key again. This is the hole the lane closes.
 
-### 0.3 The second copy of the secrets: the conversation logs
+# ## 0.3 The second copy of the secrets: the conversation logs
 
 The whole state directory was swept with the **high confidence** patterns
 (`mdaemon_sk_live_…`, `ghp_…`, `AIza…`, `ya29.…`, `1//…`) — every
@@ -117,7 +117,7 @@ travel in the conversations. The vault backup of this lane does **not**
 is a **redaction** of the credential patterns in `sync*/**.ndjson` (the repo
 already has `crates/redact`) and a mode 0600 on those files.
 
-### 0.4 The false positives (measured, so nobody panics)
+# ## 0.4 The false positives (measured, so nobody panics)
 
 - `mesh_board.json` and `tablon-sync-estado-pc.json` match `sk-[A-Za-z0-9_-]{16,}`:
   the walk of the JSON shows they are `tasks[].task_id` and `cartas[].idem_key`
@@ -125,7 +125,7 @@ already has `crates/redact`) and a mode 0600 on those files.
 - `autorreparacion.json`, `daemon.log`, `audit.ndjson`, `agyshim.ndjson` match the
   word `api_key` in a **key name**, not in a value.
 
-## 1. What was implemented
+# # 1. What was implemented
 
 Two new modules and four MCP tools. **No new dependency**: the KDF is the
 `argon2` crate (already a dependency, used by `backup_crypto.rs`) and the
@@ -163,7 +163,7 @@ Three levels of verification, from cheap to strong:
 | `verify_with_passphrase` | yes | the above + tampering + a wrong passphrase |
 | `open` | yes | the above + the hash of every file |
 
-### 1.2 The redundancy
+# ## 1.2 The redundancy
 
 Every backup is written to **two** local directories and (optionally) to
 Drive:
@@ -181,7 +181,7 @@ epoch (`tokens-<epoch>.mdtk`), the write is atomic (tmp + rename), the
 previous ones are rotated (`tokens.copias`, 5 by default) and the file that
 is replaced is kept as `<name>.pre-restauracion`.
 
-### 1.3 The four tools
+# ## 1.3 The four tools
 
 | tool | what it does | writes? |
 |---|---|---|
@@ -199,7 +199,7 @@ is replaced is kept as `<name>.pre-restauracion`.
   or given inline (`passphrase`, the least recommended way). It is never
   stored, never logged and never echoed by a report.
 
-### 1.4 The version
+# ## 1.4 The version
 
 * **v1** (`MDTK1`) is the current format.
 * **v0** (`MDTK0`) was the first iteration (a plain concatenation, without
@@ -207,7 +207,7 @@ is replaced is kept as `<name>.pre-restauracion`.
   **migratable**: `migrate` turns it into a v1 container (encrypted, with a
   manifest) without losing a byte.
 
-## 2. What was tested
+# # 2. What was tested
 
 See [`TESTS.md`](TESTS.md) for the full list. In short:
 
@@ -226,7 +226,7 @@ See [`TESTS.md`](TESTS.md) for the full list. In short:
 * **The measurement on the phone** was **read-only**: no backup was written
   on the live state and the daemon was **not** restarted.
 
-### 2.1 What was NOT tested (and why)
+# ## 2.1 What was NOT tested (and why)
 
 | what | why |
 |---|---|
@@ -234,7 +234,7 @@ See [`TESTS.md`](TESTS.md) for the full list. In short:
 | the recovery against the **live** state of the phone | the lane is **read-only** on the phone. The recovery was tested against a **copy** of a state directory with the same layout (`providers.json`, `.gh_token`, …) |
 | the compilation of the whole `rust-core` | it **OOMs** in this sandbox (the CI is the only compiler of the big crate). The module is compiled and tested in the isolated crate; the wiring is checked by the gates (`modulos`, `higiene`, `sintaxis`) |
 
-## 3. The recommendations (for the integrator)
+# # 3. The recommendations (for the integrator)
 
 1. **Redact the credentials of the conversation logs** (`sync*/\*.ndjson`,
    mode 0666) with `crates/redact`: they carry GitHub and Google tokens in

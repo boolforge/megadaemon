@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Escáner de APK + veredicto de software instalado
+# APK Scanner + Installed Software Verdict
 
 > Sesión `465619940401337` · agente **MegaDaemon-APK** · 100 mensajes
 
@@ -836,7 +836,7 @@ Let me write the memory entry and then the final report.
 
 Cerrado el bloque. Resumen del turno:
 
-## Hecho: Argon2id completo y verificado (F2 · KDF canónico)
+# # Done: Argon2id complete and verified (F2 · KDF canonical)
 
 **El relleno estaba roto en 3 sitios** (portado desde `phc-winner-argon2` `ref.c`/`core.c`): iteraba la pista entera en cada rebanada (4× de más), `ref_lane` mal calculado (`(pseudo_rand*lanes)>>32` en vez de `(pseudo_rand>>32)`), y `prev_offset` no rotaba dentro del carril.
 
@@ -849,14 +849,14 @@ Cerrado el bloque. Resumen del turno:
 
 **Cuidado con un falso positivo que me costó tiempo:** mi driver C mapeaba `"id"` → `Argon2_i` (`argv[1][0]=='i'`), dando 12 "discrepancias" falsas. Antes de culpar a la implementación hay que comprobar que el oráculo hace lo que uno cree.
 
-## Nuevo en este turno
+# # New this shift
 - **`zstd.rs`**: ZSTD sin crates — FFI por `dlopen` a `libzstd.so.1` (sin dependencia de build) con fallback al binario `zstd -d -c` de Termux. Fixture real congelado.
 - **`swift_sba1.rs`**: lector del contenedor `SBA1` — magic, cabecera **inspeccionada** (no congelada: no hay `.dat` real) y extracción del payload TAR+ZSTD con rutas saneadas.
 - **Supervisor de grabación** dentro de `call_recorder.rs` (no en fichero nuevo, como pidió el principal): *armar → grabar → marcar → cerrar*, con **guarda legal dura** — se niega a armar si la feature vale `RecordingAllowed` a secas (art. 197 CP + RGPD) o si el CSC no graba nativamente.
 
 **Tests:** argon2 11/11 · swift+zstd 14/14 · guard-fuentes 3/3 · supervisor 19/19 (11 del módulo + 8 nuevos). Docs actualizadas: `SWIFT_BACKUP_FORMAT.md`, `BACKUP_FORMATS_CATALOG.md`, `MASTER_PLAN_V16.md`. **8 commits pusheados a GitHub `main`** (`0b3b4e0` → `3138566`).
 
-## Lo que sigue bloqueado (no depende de mí)
+# # What's still blocked (it's not up to me)
 - **La llamada de prueba**: falta **el número** que tiene que marcar el usuario, y el canal está **000** (muerto todo el turno ⇒ 0 llamadas al móvil, cero mediciones nuevas).
 - **F1 (Drive)**: sin token OAuth en `/workspace/md-secrets/` ⇒ sigue como **PENDIENTE DE CREDENCIAL**, sin cifras inventadas.
 - **CSC**: queda sólo el renombrado físico de `csc_patch/cscfeature.xml` (1126 B, sin disclaimer) → `.NO-APLICAR.sin-disclaimer` + `LEEME.txt`; **no se borra** y el módulo en uso (1143 B, `d009908f…`) no se toca. Necesita canal.

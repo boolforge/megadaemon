@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Grabador llamadas y 
+# Call recorder and
 
 > Sesión `79abadea-4f74-4211-b805-9c9a5e976dd3` · agente **General** · 100 mensajes
 

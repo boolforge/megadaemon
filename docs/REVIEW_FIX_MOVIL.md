@@ -10,9 +10,9 @@ que sigue es el material para que el principal cierre la versión definitiva.
 
 ---
 
-## P0 · Bloqueantes (el script **no funciona** o **rompe el móvil**)
+# # P0 · Blockers (the script **does not work** or **breaks the phone**)
 
-### P0-1 · La URL de descarga no existe (medido: HTTP 404)
+# ## P0-1 · Download URL does not exist (measured: HTTP 404)
 `fix-movil.sh:36` → `REL=https://github.com/boolforge/megadaemon/releases/download/latest`
 
 Las releases de este repo se etiquetan **`v<sha>`** (p. ej. `vfd795e8…`), **no
@@ -41,7 +41,7 @@ REL="https://github.com/boolforge/megadaemon/releases/download/$tag"
 ```
 Y **verificar además** que la release elegida lleva el `.sha256` del asset.
 
-### P0-2 · No se comprueba que el binario sea un ELF aarch64
+# ## P0-2 · The binary is not checked to be an ELF aarch64
 `fix-movil.sh:86` → `head -c 4 megadaemon-core.new | od -c | head -1 >/dev/null`
 No comprueba nada (sólo que `od` no falle). La cabecera del script **promete**
 "ELF aarch64", pero nada lo verifica ⇒ combinado con P0-1, **la página HTML de
@@ -55,7 +55,7 @@ file megadaemon-core.new | grep -q "ELF 64-bit LSB.*ARM aarch64" \
 ```
 (`fix-entorno.sh:113` ya lo hace, pero como `warn` ⇒ **también fatal**.)
 
-### P0-3 · La verificación de sha256 **se salta en silencio**
+# ## P0-3 · Sha256 verification **skips silently**
 `fix-movil.sh:81-84` → la descarga del `.sha256` es `|| true` y la comparación
 es `[ -n "$EXPECT" ] && [ "$EXPECT" != "$GOT" ] && die …` ⇒ **si el `.sha256` no
 se descarga, `EXPECT` queda vacío y la comprobación se salta sin avisar** ⇒ se
@@ -73,7 +73,7 @@ EXPECT="$(cut -d' ' -f1 < megadaemon-core.sha256.new | tr -d '\r')"
 
 ---
 
-## P1 · El script puede **tirar el móvil** o dar un **falso verde**
+# # P1 · The script can **throw the phone** or give a **false green**
 
 ### P1-1 · `pgrep -f megadaemon-core` puede **encontrarse a sí mismo**
 `fix-movil.sh:53,97` y `fix-entorno.sh:73,133` ⇒ `pgrep -f` casa con cualquier
@@ -85,7 +85,7 @@ Regla del repo: `ps -A` sin `-o ARGS` no muestra la línea de comandos, y
 **Arreglo**: `pgrep -x megadaemon-core` (nombre exacto) **y** validar
 `/health` en vez del proceso.
 
-### P1-2 · La espera de reinicio (4 s) provoke un **rollback innecesario**
+# ## P1-2 · Waiting for restart (4 s) caused **unnecessary rollback**
 `fix-movil.sh:95-101` ⇒ tras `pkill` espera 4 s ⇒ el supervisor tiene un watchdog
 con ~45 s de espera ⇒ el daemon **suele tardar más** ⇒ el script cree que falló
 ⇒ **restaura un binario bueno** y deja el móvil con la versión anterior ⇒ y el
@@ -114,7 +114,7 @@ daemon que el supervisor lance **antes** de esa línea no recibe
 **Arreglo**: insertar el export **al principio** del supervisor (o mejor: no
 tocar el supervisor y resolver el estado_dir de otra forma, ver P1-5).
 
-### P1-5 · "Credencial en un solo sitio" pero el script **copia** la key ⇒ dos copias
+# ## P1-5 · "Credential in one place" but the script **copies** the key ⇒ two copies
 `fix-movil.sh:68` copia la key a `$ROOTSTATE` **y** la original sigue en
 `$STATE_REAL` ⇒ **dos fuentes de verdad** ⇒ es exactamente la avería que se
 quiere cerrar (la deriva de credenciales). La copia además **no es necesaria**:
@@ -135,7 +135,7 @@ el fichero tiene otro propietario, el `mv` falla ⇒ y **el `.new` se pierde**
 (el mismo que descarga y el mismo que ya usa el daemon) y reservar `su -mm` para
 `/data/user/0/...` y para el supervisor.
 
-### P1-7 · El rollback puede fallar en silencio
+# ## P1-7 · Rollback may fail silently
 `fix-movil.sh:90,99` → `cp -f $BIN.bak $BIN` ⇒ si **no había backup** (el
 `.bak` no existe) el `cp` falla y **no dice nada** ⇒ el móvil se queda **sin
 binario** justo cuando el script dice "restaurado el anterior".
@@ -146,15 +146,15 @@ instalar nada (o instalar el del release) ⇒ y en el rollback, verificar que el
 
 ---
 
-## P2 · Lo que promete la cabecera y no hace (o miente en el diagnóstico)
+# # P2 · What the header promises and does not do (or lies in the diagnosis)
 
-### P2-1 · No verifica el **MCP**, que es el canal real de la flota
+# ## P2-1 · Does not verify **MCP**, which is the actual fleet channel
 Sólo se comprueba `/health` (`fix-movil.sh:121`) ⇒ el 403 de `POST /mcp` puede
 persistir aunque `/health` dé 200 ⇒ **falso verde para el enjambre**.
 **Arreglo**: verificar `POST <url>/mcp` con `initialize` + `X-API-Key` y exigir
 `result.structuredContent` (o al menos HTTP 200 sin `forbidden`).
 
-### P2-2 · Promete "UN SOLO cloudflared" y **no mata ninguno**
+# ## P2-2 · Promises "ONE SINGLE cloudflared" and **doesn't kill any**
 `fix-movil.sh:104-110` sólo avisa ⇒ ⇒ la promise de la cabecera es falsa ⇒ y
 varios quick-tunnels **roban tráfico y rotan hostnames**.
 **Arreglo**: o se ejecuta (matar los sobrantes **después** de tener el bueno
@@ -162,7 +162,7 @@ anotado, nunca antes) o se corrige la cabecera. **Importante**: matar un
 cloudflared **cambia la URL pública** ⇒ la flota se queda ciega ⇒ ⇒ si se hace,
 avisar al tablón con la URL nueva **antes**.
 
-### P2-3 · El diagnóstico lee la key de un sitio y el daemon usa otro
+# ## P2-3 · The diagnostic reads the key from one site and the daemon uses another
 `fix-movil.sh:119` lee `$STATE_REAL/megadaemon_api.key` mientras el daemon
 mira `$ROOTSTATE` ⇒ si la copia falló, el `health` se prueba con una credencial
 que el daemon no está usando ⇒ el mensaje "la credencial no cuadra" **miente**.
@@ -171,7 +171,7 @@ daemon) y, si son dos, imprimir ambos sha16.
 
 ---
 
-## Lo que SÍ está bien (para no rehacerlo)
+# # What IS good (so as not to redo it)
 - El **orden `mv` → `chmod 755` → `test -x`** es correcto (el `mv` pierde el
   bit +x ⇒ por eso el chmod va detrás) ⇒ **no lo cambies**.
 - El **backup antes de instalar** y el **rollback** están en el sitio correcto.
@@ -181,7 +181,7 @@ daemon) y, si son dos, imprimir ambos sha16.
   binario) ⇒ ejecutar dos veces no rompe nada ⇒ bueno para "reparar y volver a
   reparar".
 
-## Resumen para el tablón (3 líneas)
+# # Summary for the board (3 lines)
 1. **QUÉ**: 3 P0 + 7 P1 + 3 P2 en `fix-movil.sh`/`fix-entorno.sh`; el P0-1
    (URL de release inexistente, **404 medido**) hace que el script **no llegue a
    instalar nada** ⇒ por eso el release más reciente además **no lleva** el

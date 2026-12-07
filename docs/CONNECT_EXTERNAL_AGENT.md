@@ -1,4 +1,4 @@
-# Prompt de conexión para un agente externo a tu instancia de MegaDaemon
+# Connection prompt for an agent external to your MegaDaemon instance
 
 > Para pegar en el agente que corre en la cuenta
 > `josefranciscocarrascobenitez@gmail.com` (sesión de MiniMax con login de Google).
@@ -8,7 +8,7 @@
 
 ---
 
-## 1. Lo que tienes que darle (completa esta tabla antes de pegarle el prompt)
+# # 1. What you have to give him (complete this table before pasting the prompt)
 
 | Dato | Dónde está | Valor para tu caso |
 |---|---|---|
@@ -28,7 +28,7 @@ X-Seere-Auth-Token: <cockpit_token>        # sólo si modifica estado
 
 ---
 
-## 2. El prompt para pegar (copia desde aquí)
+# #2. The paste prompt (copy from here)
 
 ```
 Tienes acceso a una instancia de MegaDaemon (Rust puro) que ya está funcionando y
@@ -131,7 +131,7 @@ d) Entrega: un informe por app con
 
 ---
 
-## 3. Cómo lo consume el agente (copiar/pegar)
+# #3. How the agent consumes it (copy/paste)
 
 Hay dos formas, y la segunda es la buena:
 
@@ -164,7 +164,7 @@ export MEGADAEMON_AUTH_TOKEN="…"     # sólo si va a escribir
 
 ---
 
-## 4. Lo que el agente externo NO puede hacer (límites reales)
+# #4. What the external agent CANNOT do (real limits)
 
 | No puede | Por qué | Alternativa |
 |---|---|---|
@@ -176,7 +176,7 @@ export MEGADAEMON_AUTH_TOKEN="…"     # sólo si va a escribir
 
 ---
 
-## 5. Orden de conexión recomendado
+# #5. Recommended connection order
 
 ```
 1. tools/list                       → confirmar el catálogo

@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# RE profunda Swift Backup + Lucky Patcher + otros
+# RE Deep Swift Backup + Lucky Patcher + others
 
 > Sesión `465619940401335` · agente **MegaDaemon-RE** · 100 mensajes
 
@@ -1982,7 +1982,7 @@ The test build is running (18 cargo/rustc processes — hmm, `-j 1` should seria
 
 Let me wait. Meanwhile, let me prepare the advanced scanner work: the plan for "much more advanced methods".
 
-### Advanced scanner design (v2 of the APK analyzer)
+# ## Advanced scanner design (v2 of the APK analyzer)
 
 The user's complaint: "extremely simplistic implementation, it's too naive and simplistic and extremely limited... a lot more advanced methods".
 

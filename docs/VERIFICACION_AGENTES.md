@@ -1,4 +1,4 @@
-# Verificación de los agentes de MegaDaemon (MEASURED 2026-11-27)
+# Verification of MegaDaemon Agents (MEASURED 2026-11-27)
 
 > Por qué este documento: el encargo pedía **verificar todos los agentes
 > existentes más allá de los ya testados**.  Verificar a un agente leyendo su
@@ -64,7 +64,7 @@ El roster tiene **22 agentes** (`General`, `Coder`, `Verifier` y 19
 **Resultado: 0 módulos ausentes.**  Todo agente con módulo asignado entregó
 fichero real, en `main`, con contenido sustantivo.
 
-## 2. El hallazgo: la mitad de la superficie NO está testeada
+# # 2. The finding: half of the surface is NOT tested
 
 | medida | valor |
 |---|---|
@@ -90,7 +90,7 @@ Los 36 módulos sin test y con más de 150 líneas (MEASURED, ordenados por tama
 > líneas).  Los cinco son casi `SOLO_STD`: sus tests se validan **offline**,
 > sin red y sin el crate entero.
 
-### Por qué la familia RE y NPU sale con 0
+# ## Why RE and NPU family exits with 0
 
 Los 9 módulos de RE (`binwalk_die`, `bindiff`, `deobfuscate`, `disasm`,
 `tile_vram`, `crypto_scan`, `entropy`, `cfg_lifter`) y dos de
@@ -104,7 +104,7 @@ MEASURED 2026-11-28: `kaitai_imhex` (9 tests), `cirx_rtl` (28),
 suite** ⇒ la razón de fondo (el crate no compilaba) quedó sin efecto para
 esos cinco, y los demás quedan en la cola.
 
-## 3. Qué significa y qué NO significa
+# #3. What it means and what it does NOT mean
 
 * **Significa**: el código está integrado y es real (líneas, funciones
   públicas, lógica), no un esqueleto.
@@ -114,7 +114,7 @@ esos cinco, y los demás quedan en la cola.
 * **NO se ha medido**: el comportamiento en runtime de esos 43 módulos en el
   móvil.  Eso exige el dispositivo.
 
-## 4. Orden de trabajo que sale de esta verificación
+# #4. Work order coming out of this check
 
 1. Que el CI **compile** (en curso): sin compilar, los tests no existen.
 2. `backup_apps.rs` (3.321) y `seere_v11.rs` (2.430): son los que más

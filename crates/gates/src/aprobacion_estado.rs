@@ -47,7 +47,7 @@ pub enum TipoAprobacion {
     Comando,
     // / Change a file.
     CambioFichero,
-    // / Use another tool.
+    // /Use another tool.
     Herramienta,
     // / Change the session permissions mode.
     CambioModo,
@@ -56,7 +56,7 @@ pub enum TipoAprobacion {
 }
 
 impl TipoAprobacion {
-    // / All types, in order.
+    // /All types, in order.
     pub const ALL: [TipoAprobacion; 5] = [
         TipoAprobacion::Comando,
         TipoAprobacion::CambioFichero,
@@ -261,7 +261,7 @@ pub struct Aprobacion {
     pub tarea: String,
     // / The agent who requested it.
     pub agente: String,
-    // / What is requested.
+    // /What is requested.
     pub tipo: TipoAprobacion,
     // / How are you doing.
     pub estado: EstadoAprobacion,

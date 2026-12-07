@@ -24,7 +24,7 @@ La v2 es un banco **aislado**:
 | **Red falsa** | cada URL del release (estable, manifiesto, API, `.sha256`) se puede hacer fallar por separado ⇒ se prueban las TRES capas de resolución y el backoff de descarga. |
 | **Aislamiento del fallo** | un escenario que no se puede hacer en este entorno (sin root, sin compilador) se **omite** con un motivo explícito; nunca se marca como "OK" para que el banco siga verde. |
 
-## Cómo se ejecuta
+# # How to execute
 
 ```sh
 bash tools/test-oneliner.sh                      # todo el banco
@@ -39,7 +39,7 @@ El contrato para escribir escenarios está en
 Los escenarios viven en `tools/test-oneliner-casos-*.sh`, uno por fichero, y
 son funciones `caso_<nombre>` que el runner descubre solo.
 
-## Los 4 bugs REALES que destapó (MEASURED 2026-11-27)
+# # The 4 REAL bugs that he uncovered (MEASURED 2026-11-27)
 
 Ninguno de estos se veía leyendo el código: salen al **ejecutar** el
 instalador en el laboratorio.
@@ -62,7 +62,7 @@ instalador en el laboratorio.
    60 s ⇒ la flota se queda ciega. Ahora, igual que con `cloudflared`, si ya
    hay uno vivo **no** se relanza.
 
-## Los 4 bugs del móvil que ya estaban (MEASURED 2026-11-27, SM-G998B)
+# # The 4 mobile bugs that were already there (MEASURED 2026-11-27, SM-G998B)
 
 Los del apartado anterior se sumaron a estos cuatro, que también están
 cubiertos por el banco (`caso_base_11_los_4_bugs_del_movil`):
@@ -80,7 +80,7 @@ cubiertos por el banco (`caso_base_11_los_4_bugs_del_movil`):
   normal sobre `/data/adb` (0700) ⇒ "el bundle no trae el binario" con el
   bundle correcto delante.
 
-## Nota de seguridad del propio banco
+# # Security note from the bank itself
 
 Los fakes del banco se escriben en `$TBR` (por escenario). **Nunca** deben
 escribirse por encima de un symlink a un binario del sistema: MEASURED

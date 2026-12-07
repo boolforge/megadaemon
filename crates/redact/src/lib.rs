@@ -17,22 +17,22 @@
 // ! that the shim already knows how to cover ⇒ the NDJSON of the mobile would end up on the bus.
 // ! That's why the implementation lives HERE and all three use it.
 //!
-//! REGLAS
+// ! RULES
 //! ------
-//! * Se redacta el **nombre** de la clave **y su valor**: si sólo se tapa el
-//!   nombre, el secreto sigue ahí.
-//! * Se redacta lo que parece una credencial, no lo que lo es con certeza:
-//!   el objetivo es no filtrar, no adivinar.
-//! * La salida es texto plano: no introduce JSON ni escapes nuevos, para que
+// ! * The **name** of the key **and its value** is written: if only the
+// !   name, the secret is still there.
+// ! * What appears to be a credential is written, not what is certainly one:
+// !   The goal is not to filter, not to guess.
+// ! * The output is plain text: it does not introduce JSON or new escapes, so that
 //!   siga siendo legible en un log y en un `tail`.
 //!
 //! MEASURED (2026-11-23, test rojo del payload `la_contrasena_y_la_cookie_no_salen`):
 //! el terminador del NOMBRE de la clave no incluía `=`, así que en texto
 //! plano (`password=hunter2 cookie=session-abc`) el nombre nunca terminaba
-//! y el valor **no se redactaba**.  Corregido aquí (y por tanto en los tres
-//! consumidores) junto con la unificación de los patrones.
+// ! and the value **was not written**.  Corrected here (and therefore in the three
+// ! consumers) along with the unification of employers.
 
-/// Patrones que delatan una credencial en texto plano.
+// / Patterns that reveal a credential in plain text.
 ///
 /// `bearer ` acaba en espacio a propósito: el caso `Authorization: Bearer
 /// sk-cp-...` se captura por el valor que sigue al token.
@@ -44,11 +44,11 @@ const PATRONES: &[&str] = &[
     "x-goog-api-key",
 ];
 
-/// Patrones EXTRA (los del payload de hooks).
+// / EXTRA patterns (those from the hooks payload).
 ///
-/// A diferencia de los de arriba, aquí sólo se redacta si el nombre va
+// / Unlike those above, here it is only written if the name is
 /// seguido de `=` o `:` (si no, una tabla SQLite llamada `tokens` saldría
-/// mutilada y el registro de tablas perdería valor).
+// / mutilated and the table record would lose value).
 const PATRONES_EXTRA: &[&str] = &[
     "password",
     "passwd",
@@ -64,12 +64,12 @@ const PATRONES_EXTRA: &[&str] = &[
     "session_id",
 ];
 
-/// Longitud máxima de un texto redactado.
+// / Maximum length of a written text.
 const MAX_TEXTO: usize = 400;
 
-/// Redacta lo que parece una credencial.
+// / Write what looks like a credential.
 ///
-/// Devuelve el texto con los valores credenciales sustituidos por
+// / Returns the text with the credential values ​​replaced by
 /// `<REDACTADO>`.  Si no encuentra nada, devuelve el texto tal cual (copia).
 pub fn redactar(texto: &str) -> String {
     let mut out = texto.to_string();
@@ -82,7 +82,7 @@ pub fn redactar(texto: &str) -> String {
     out
 }
 
-/// Redacta un patrón concreto.
+// / Write a specific pattern.
 ///
 /// `valor_siempre` = `true`  ⇒ el valor se redacta aunque no haya `=`/`:`.
 /// `valor_siempre` = `false` ⇒ sólo si el nombre va seguido de `=` o `:`.
@@ -91,19 +91,19 @@ fn redacta_patron(texto: &str, pat: &str, valor_siempre: bool) -> String {
     let mut desde = 0usize;
     while let Some(rel) = out[desde..].find(pat) {
         let i = desde + rel;
-        // El cursor avanza por delante de cada redacción: si no, el texto ya
+        // The cursor advances in front of each wording: otherwise, the text
         // redactado ("api_key=<REDACTADO>") volvería a casar con el patrón.
         //
         // MEASURED (2026-11-23): el terminador del nombre incluye `=`; sin él,
-        // "password=hunter2" no tenía fin de nombre y el valor se quedaba
-        // **en claro**.
+        // "password=hunter2" had no end of name and the value remained
+        // **in clear**.
         let fin_nombre = out[i..]
             .find(|c: char| c == '"' || c == ',' || c == '\n' || c == ':' || c == '=')
             .map(|k| i + k)
             .unwrap_or(out.len());
         let mut fin = fin_nombre;
-        // Detrás del nombre puede venir la comilla de cierre del nombre
-        // ("api_key":"valor") y después el separador y el valor.
+        // The closing quote of the name can come after the name
+        // ("api_key":"value") and then the separator and the value.
         let mut pos = fin_nombre;
         if out[pos..].starts_with('"') {
             pos += 1;
@@ -118,9 +118,9 @@ fn redacta_patron(texto: &str, pat: &str, valor_siempre: bool) -> String {
             None
         };
         if let Some(sep) = sep {
-            // ':' es JSON ("api_key":"valor"); '=' es texto plano
-            // ("password=hunter2").  El valor acaba en la coma/llave (JSON)
-            // o en el espacio (texto plano).
+            // ':' is JSON("api_key":"value"); '=' is plain text
+            // ("password=hunter2").  The value ends in the comma/brace (JSON)
+            // or in space (plain text).
             let inicio_valor = inicio_trim + 1;
             let tras2 = out[inicio_valor..].trim_start();
             let offset = out[inicio_valor..].len() - tras2.len();
@@ -144,7 +144,7 @@ fn redacta_patron(texto: &str, pat: &str, valor_siempre: bool) -> String {
                     .unwrap_or(out.len());
             }
         } else if pat.ends_with(' ') {
-            // 'bearer sk-cp-SECRETO': el valor es el token siguiente.
+            // 'bearer sk-cp-SECRET': The value is the next token.
             let inicio_real = pos + (out[pos..].len() - tras.len());
             fin = out[inicio_real..]
                 .find(|c: char| c.is_whitespace() || c == '"' || c == ',' || c == '}')
@@ -189,12 +189,12 @@ pub fn quita_credenciales_url(texto: &str) -> String {
     format!("{}{}{}", &texto[..ini], nuevo, &resto[p_arroba..])
 }
 
-/// Redacta una sentencia SQL y la recorta.
+// / Writes an SQL statement and cuts it.
 pub fn redacta_sql(sql: &str) -> String {
     recorta(redactar(&quita_credenciales_url(sql)))
 }
 
-/// Redacta un texto corto (ruta, host, servicio).
+// / Write a short text (path, host, service).
 pub fn redacta_corto(texto: &str) -> String {
     recorta(redactar(&quita_credenciales_url(texto)))
 }
@@ -240,13 +240,13 @@ mod tests {
 
     # [test]
     fn no_entra_en_bucle_con_texto_ya_redactado() {
-        // Si el cursor no avanzase, esto no terminaría nunca.
+        // If the cursor didn't move, this would never end.
         let t = redactar("api_key=<REDACTADO>");
         assert_eq!(t, "api_key=<REDACTADO>");
     }
 
-    // ── Los que vivían en el payload (MEASURED 2026-11-23: el de la contraseña
-    //    y la cookie era ROJO porque el terminador del nombre no incluía
+    // ── Those who lived in the payload (MEASURED 2026-11-23: the one with the password
+    // and the cookie was RED because the name terminator did not include
     //    `=`; con la corrección, los tres consumidores los pasan).
 
     # [test]
@@ -258,7 +258,7 @@ mod tests {
 
     # [test]
     fn una_tabla_que_se_llama_token_no_se_mutila() {
-        // El patrón extra "token" sólo se redacta si va seguido de '=' o ':'.
+        // The extra pattern "token" is only written if it is followed by '=' or ':'.
         let t = redactar("INSERT INTO tokens (a) VALUES (1)");
         assert!(t.contains("tokens"), "{t}");
         assert!(!t.contains("REDACTADO"), "{t}");

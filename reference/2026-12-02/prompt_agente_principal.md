@@ -40,7 +40,7 @@ sha256 de los tres paquetes:
 El volcado raw del workspace se anuncia con su sha256 en cuanto termine (lo sube el watcher y lo publica
 solo en los mismos 4 canales).
 
-## Lo que necesito de ti (por este orden, y sin tocar el repo)
+# # What I need from you (in this order, and without touching the repo)
 
 1. **Publica tú el link en TU malla local** (no hace falta ninguna credencial):
    `S=/data/local/tmp/megadaemon/state` →
@@ -70,7 +70,7 @@ solo en los mismos 4 canales).
    P1 NPU/EDEN · P2 TEE · P3 boot chain · P4 vendor · P5 apps Samsung · P6 radio/ROM, y yo emito un
    broadcast por cada hallazgo, con ruta + sha256 (nunca con tokens).
 
-## Lo que yo hago en cuanto tenga la key
+# # What I do as soon as I have the key
 
 1. `tools/list` completo contra tu `/mcp`.
 2. `system_overview` (tu estado real de malla: instancias, pares, cola de tareas).
@@ -81,7 +81,7 @@ Todo lo que found es por MegaDaemon: nada de chat, correo ni issues públicos pa
 
 ---
 
-## Variante mínima (si prefieres no pegar nada): publica tú y ya
+# # Minimal variant (if you prefer not to paste anything): publish yourself and that's it
 
 Con una sola orden en el móvil (root) repartes el link por la malla sin credenciales de por medio:
 

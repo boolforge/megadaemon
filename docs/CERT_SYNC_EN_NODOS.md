@@ -1,4 +1,4 @@
-# Sincronización de certificados entre nodos: despliegue, uso y revocación
+# Certificate synchronization between nodes: deployment, use and revocation
 
 > Documento operativo para el harness MegaDaemon (`rust-core`). Complementa
 > `docs/CERTIFICADOS_Y_SEDES_ELECTRONICAS.md` (qué sistemas existen y qué se
@@ -11,7 +11,7 @@
 
 ---
 
-## 0. La frontera, antes de nada
+# # 0. The border, first of all
 
 **Los certificados electrónicos son personales e intransferibles.** Un
 certificado de persona física identifica a **una** persona ante las
@@ -43,7 +43,7 @@ Y hay una frontera más, no negociable:
 
 ---
 
-## 1. Los nodos y qué credencial lleva cada uno
+# # 1. The nodes and what credential each one carries
 
 | Nodo | Credencial natural | ¿Clave exportable? | Por qué |
 |---|---|---|---|
@@ -57,9 +57,9 @@ VPS, idealmente, **nada** (usa Cl@ve Móvil contra el móvil del usuario).
 
 ---
 
-## 2. Flujo completo: inventario → cifrado → transferencia → despliegue → uso → revocación
+# #2. Complete flow: inventory → encryption → transfer → deployment → use → revocation
 
-### Fase 0 · Inventario (qué hay)
+# ## Phase 0 · Inventory (what's there)
 
 Cada nodo tiene una bóveda en `<state_dir>/cert_vault/`:
 
@@ -86,7 +86,7 @@ cómo está guardada la clave (`key`):
 API: `CertVault::new(state_dir)`, `list()`, `get(id)`, `build_manifest()`,
 `refresh_manifest()`, `expiry_warnings(now, warn_days)`.
 
-### Fase 1 · Alta y cifrado
+# ## Phase 1 · Registration and encryption
 
 ```rust
 let vault = CertVault::new(state_dir)?;
@@ -129,7 +129,7 @@ Garantías (fijadas por tests en `rust-core/tests/cert_vault_smoke.rs`):
   sale el estado `valid` / `expiring` / `expired`
   (test `el_estado_de_caducidad_se_calcula_desde_el_der`).
 
-### Fase 2 · Transferencia (manifiesto + paquete)
+# ## Phase 2 · Transfer (manifest + package)
 
 **Manifiesto** (`manifest.json`): una entrada por certificado con
 `der_sha256`, `der_len`, `not_before`/`not_after` y la referencia de la clave.
@@ -171,7 +171,7 @@ let mut f = std::fs::File::open("/tmp/paquete.mdcs")?;
 let report = vault_destino.read_sync_bundle(&mut f)?;
 ```
 
-### Fase 3 · Despliegue en el nodo que lo requiere
+# ## Phase 3 · Deployment to the node that requires it
 
 1. El nodo destino recibe el paquete **por un canal del usuario** (LAN, canal
    del harness, unidad USB, `scp`): el paquete no lleva material en claro, pero
@@ -196,7 +196,7 @@ let report = vault_destino.read_sync_bundle(&mut f)?;
    * que el certificado está **admitido** por la sede (lista oficial de
      certificados admitidos: ver `docs/CERTIFICADOS_Y_SEDES_ELECTRONICAS.md` §6.1).
 
-### Fase 4 · Uso
+# ## Phase 4 · Use
 
 ```rust
 // Sólo para claves exportables; el material vuelve EN MEMORIA.
@@ -216,7 +216,7 @@ Reglas de uso (no negociables):
   usuario confirma en su móvil (QR + biometría). Es la única vía cleanly
   reutilizable desde un nodo.
 
-### Fase 5 · Revocación
+# ## Phase 5 · Revocation
 
 Hay **tres** revocaciones distintas y no hay que confundirlas:
 
@@ -278,7 +278,7 @@ Lo que el log **no** cubre (y hay que cubrir por otra vía):
 
 ---
 
-## 5. Modelo de amenazas (qué protege la bóveda y qué no)
+# #5. Threat model (what the vault protects and what it doesn't)
 
 | Amenaza | ¿La cubre `cert_vault`? | Nota |
 |---|---|---|
@@ -293,7 +293,7 @@ Lo que el log **no** cubre (y hay que cubrir por otra vía):
 
 ---
 
-## 6. Datos de salud: la frontera legal dentro del nodo
+# #6. Health data: the legal boundary within the node
 
 * Los datos de salud son **categoría especial** (RGPD art. 9): su tratamiento
   está **prohibido** salvo base jurídica del art. 9.2 (consentimiento
@@ -320,7 +320,7 @@ Lo que el log **no** cubre (y hay que cubrir por otra vía):
 
 ---
 
-## 7. Por qué NO se automatiza (y qué se automatiza en su lugar)
+# #7. Why it is NOT automated (and what is automated instead)
 
 | NO se automatiza | Por qué | Qué se automatiza en su lugar |
 |---|---|---|
@@ -337,7 +337,7 @@ Justificación adicional en `docs/CERTIFICADOS_Y_SEDES_ELECTRONICAS.md` §2.4,
 
 ## 8. Runbook mínimo (operación)
 
-### Instalar un certificado en el nodo Linux de casa
+# ## Install a certificate on the home Linux node
 
 ```bash
 # 1. El usuario exporta desde el móvil (o desde el nodo que lo tenga):
@@ -362,7 +362,7 @@ write_sync_bundle(f, "pc-casa", SyncOptions { include_exportable_keys: false, co
 read_sync_bundle(f)   # idempotente; verifica SHA-256 por entrada
 ```
 
-### Despliegue del certificado en el navegador/sede
+# ## Deployment of the certificate in the browser/site
 
 El certificado **no** se instala "en el navegador" desde el harness: el
 navegador lo pide al almacén del sistema. En Linux, el harness deja el blob
@@ -375,7 +375,7 @@ usuario.
 
 ---
 
-## 9. Lo que queda sin verificar
+# # 9. What remains unverified
 
 1. `NO VERIFICADO`: la **integración real** de un certificado exportable con
    un cliente mTLS dentro del harness (hoy `cert_vault` abre el material;

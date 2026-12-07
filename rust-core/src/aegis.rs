@@ -1,17 +1,17 @@
-//! **AEGIS-256** (RFC 10032) en Rust puro, sin crates nuevos.
+// ! **AEGIS-256** (RFC 10032) in pure Rust, without new crates.
 //!
-//! Swift Backup cifra sus backups con **AEGIS-256** (constantes medidas en la
+// ! Swift Backup encrypts your backups with **AEGIS-256** (constant measurements in the
 //! app instalada: `AEGIS-256`, `Aegis256`, `SBA1-AEGIS256-key-check-v1`), así
 //! que sin esto no se puede leer un `.dat` de Swift Backup.
 //!
-//! Implementación **exacta** de la RFC 10032 (AEGIS-256):
+// ! **Exact** implementation of RFC 10032 (AEGIS-256):
 //! * Estado de 768 bits: seis bloques de 128 bits `{S0..S5}`.
 //! * `Update(M)`: `S'0 = AESRound(S5, S0^M)`, `S'i = AESRound(S(i-1), Si)`.
 //! * `Enc(xi)`: `z = S1 ^ S4 ^ S5 ^ (S2 & S3)`; `Update(xi)`; `ci = xi ^ z`.
 //! * `Finalize`: `t = S3 ^ (LE64(ad_len_bits) || LE64(msg_len_bits))`,
 //!   7 `Update(t)`, y tag de 128 bits = `S0^S1^S2^S3^S4^S5`.
 //!
-//! Validado con los vectores oficiales de la RFC (A.3): Update, TV1, TV2, TV3.
+// ! Validated with the official RFC vectors (A.3): Update, TV1, TV2, TV3.
 
 use crate::backup_vault::aes_round;
 
@@ -25,21 +25,21 @@ pub const C1: [u8; 16] = [
     0xdb, 0x3d, 0x18, 0x55, 0x6d, 0xc2, 0x2f, 0xf1, 0x20, 0x11, 0x31, 0x42, 0x73, 0xb5, 0x28, 0xdd,
 ];
 
-/// Longitud de la clave de AEGIS-256 (256 bits).
+// / AEGIS-256 key length (256 bits).
 pub const KEY_LEN: usize = 32;
-/// Longitud del nonce de AEGIS-256 (256 bits).
+// / AEGIS-256 nonce length (256 bits).
 pub const NONCE_LEN: usize = 32;
-/// Longitud de la etiqueta por defecto (128 bits).
+// / Default tag length (128 bits).
 pub const TAG_LEN: usize = 16;
 
-/// Estado AEGIS-256 (seis bloques de 128 bits).
+// / AEGIS-256 status (six 128-bit blocks).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Aegis256 {
     s: [[u8; 16]; 6],
 }
 
 impl Aegis256 {
-    /// Inicializa el estado con clave y nonce (RFC 10032, sec. 4.4).
+    // / Initializes state with key and nonce (RFC 10032, sec. 4.4).
     pub fn new(key: &[u8], nonce: &[u8]) -> Result<Aegis256, String> {
         if key.len() != KEY_LEN {
             return Err(format!(
@@ -78,13 +78,13 @@ impl Aegis256 {
         Ok(st)
     }
 
-    /// Construye un estado a partir de bloques dados (para validar el
+    // / Build a state from given blocks (to validate the
     /// `Update` con el vector de la RFC).
     pub fn with_state(state: [[u8; 16]; 6]) -> Aegis256 {
         Aegis256 { s: state }
     }
 
-    /// Estado actual (para pruebas).
+    // / Current status (for testing).
     pub fn state(&self) -> &[[u8; 16]; 6] {
         &self.s
     }
@@ -173,7 +173,7 @@ fn xor16(a: &[u8; 16], b: &[u8; 16]) -> [u8; 16] {
     o
 }
 
-/// Cifra y autentica (RFC 10032, sec. 4.1).
+// / Encrypt and authenticate (RFC 10032, sec. 4.1).
 ///
 /// Devuelve `(cifrado, etiqueta)`.
 pub fn encrypt(
@@ -184,13 +184,13 @@ pub fn encrypt(
     tag_len: usize,
 ) -> Result<(Vec<u8>, Vec<u8>), String> {
     let mut st = Aegis256::new(key, nonce)?;
-    // datos asociados (rellenados a 128 bits)
+    // associated data (padded to 128 bits)
     for block in zero_pad(ad).chunks(16) {
         let mut b = [0u8; 16];
         b.copy_from_slice(block);
         st.update(&b);
     }
-    // mensaje
+    // message
     let mut ct = Vec::with_capacity(msg.len());
     for block in zero_pad(msg).chunks(16) {
         let mut b = [0u8; 16];
@@ -203,9 +203,9 @@ pub fn encrypt(
     Ok((ct, tag))
 }
 
-/// Descifra y verifica la etiqueta (RFC 10032, sec. 4.2).
+// / Decrypts and verifies the tag (RFC 10032, sec. 4.2).
 ///
-/// La comparación de la etiqueta es **en tiempo constante**.
+// / The label comparison is **in constant time**.
 pub fn decrypt(
     key: &[u8],
     nonce: &[u8],
@@ -249,7 +249,7 @@ pub fn decrypt(
     Ok(msg)
 }
 
-/// Comparación en tiempo constante.
+// / Comparison in constant time.
 pub fn ct_eq(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
         return false;

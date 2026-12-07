@@ -1,5 +1,5 @@
 //! MegaDaemon v13.0 Zenith — ImHex / Kaitai Struct Declarative Parser + D810/Goomba MBA Deobfuscator
-//! Evaluates structured binary schemas at arbitrary offsets AND algebraically simplifies Mixed Boolean-Arithmetic (MBA) expressions.
+// ! Evaluates structured binary schemas at arbitrary offsets AND algebraically simplifies Mixed Boolean-Arithmetic (MBA) expressions.
 
 use serde::{Deserialize, Serialize};
 use std::fs::File;
@@ -43,8 +43,8 @@ pub struct MbaSimplifyReport {
 
 /// Bytes of the raw preview of one field (`forense.kaitai_hex_preview_bytes`).
 ///
-/// MEASURED (2026-12-04): the preview was a constant (16 bytes), so the
-/// operator could not choose how much of the field is shown.
+// / MEASURED (2026-12-04): the preview was a constant (16 bytes), so the
+// / operator could not choose how much of the field is shown.
 fn hex_preview_bytes() -> usize {
     crate::effective_config::u64_de("forense.kaitai_hex_preview_bytes", 16) as usize
 }
@@ -419,18 +419,18 @@ pub fn simplify_mba_expression(expr: &str) -> MbaSimplifyReport {
 
 // ---------------------------------------------------------------- tests
 //
-// MEASURED (2026-11-28): este módulo tenía 326 líneas y **CERO** tests (uno de
+// MEASURED (2026-11-28): this module had 326 lines and **ZERO** tests (one of
 // los 48 módulos sin cobertura que enumera `docs/VERIFICACION_AGENTES.md`).
 // Es `SOLO_STD` (sólo serde) ⇒ se testea **offline**.
 //
-// Los valores esperados salen del propio motor: el esquema DSL, el formato
+// The expected values ​​come from the engine itself: the DSL scheme, the format
 // `0xAB (171)` de la vista de campos y las identidades MBA canónicas.
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn la_plantilla_elf64_tiene_los_campos_esperados() {
         let t = builtin_template("elf64_header");
         assert!(!t.is_empty(), "la plantilla no puede estar vacia");
@@ -440,15 +440,15 @@ mod tests {
         assert!(t.iter().any(|f| f.name == "e_machine"));
     }
 
-    #[test]
+    # [test]
     fn una_plantilla_desconocida_cae_en_la_por_defecto() {
-        // El llamante muestra las plantillas disponibles: una desconocida
-        // NO puede devolver una lista vacia.
+        // The caller shows the available templates: an unknown one
+        // You CANNOT return an empty list.
         let t = builtin_template("no-existe-esta-plantilla");
         assert!(!t.is_empty());
     }
 
-    #[test]
+    # [test]
     fn mba_simplifica_la_identidad_de_la_suma() {
         let r = simplify_mba_expression("(x^y)+2*(x&y)");
         assert_eq!(r.simplified, "x+y");
@@ -457,7 +457,7 @@ mod tests {
         assert!(r.steps[0].starts_with("MBA-ADD-1"), "{}", r.steps[0]);
     }
 
-    #[test]
+    # [test]
     fn mba_ignora_los_espacios_pero_conserva_el_original() {
         let r = simplify_mba_expression("  (x ^ y) + 2 * (x & y)  ");
         assert_eq!(r.simplified, "x+y");
@@ -467,7 +467,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn mba_simplifica_las_identidades_de_opacos() {
         assert_eq!(simplify_mba_expression("x^x").simplified, "0");
         assert_eq!(simplify_mba_expression("x-x").simplified, "0");
@@ -476,7 +476,7 @@ mod tests {
         assert_eq!(simplify_mba_expression("~~x").simplified, "x");
     }
 
-    #[test]
+    # [test]
     fn una_expresion_sin_reglas_no_se_toca() {
         let r = simplify_mba_expression("x+1");
         assert_eq!(r.simplified, "x+1");
@@ -488,13 +488,13 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn el_motor_se_identifica() {
         let r = simplify_mba_expression("x^x");
         assert_eq!(r.engine, "megadaemon-mba-d810-rust-v13");
     }
 
-    #[test]
+    # [test]
     fn el_parseo_lee_los_campos_del_esquema() {
         let dir = std::env::temp_dir().join(format!("md-kaitai-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -526,7 +526,7 @@ mod tests {
         let _ = std::fs::remove_dir(&dir);
     }
 
-    #[test]
+    # [test]
     fn un_fichero_inexistente_es_un_error() {
         let e =
             parse_struct_at_offset("/no/existe/este/fichero", "elf64_header", 0, None).unwrap_err();

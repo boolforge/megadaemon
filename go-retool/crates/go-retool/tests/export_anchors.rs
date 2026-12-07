@@ -1,22 +1,22 @@
-//! Export de simbolos Y DE ANCLAJES: prueba de integracion contra el
-//! binario real de Antigravity.
+// ! Export of symbols AND ANCHORS: integration test against
+// ! real Antigravity binary.
 //!
-//! QUE COMPRUEBA
-//! 1. El export TSV nuevo (7 columnas: va, nombre, fichero:linea, va_fin,
-//!    paquete, tamano, entryoff) cubre las 161.682 funciones MEDIDAS del
-//!    binario real y se relee identico (ida y vuelta).
-//! 2. Todas las funciones tienen tamano (extent de la pclntab) y el tamano
+// ! WHAT DO YOU CHECK?
+// ! 1. The new TSV export (7 columns: va, name, file:line, va_end,
+// !    package, size, entryoff) covers the 161,682 functions MEASUREMENTS of the
+// !    real binary and is reread identical (round trip).
+// ! 2. All functions have size (extent of the pclntab) and the size
 //!    es coherente con `end_va - va`.
 //! 3. Los anclajes (`validation/antigravity-go1.28.anchors.tsv`) se leen, se
-//!    cruzan con los simbolos y TODOS caen sobre una funcion real del
-//!    binario: ni una direccion inventada.
+// !    they cross with the symbols and ALL fall on a real function of the
+// !    binary: not an invented address.
 //! 4. El JSON lleva la seccion `anchors` con el numero de anclajes.
 //! 5. Las familias de anclajes son las esperadas: `entry`, `mcp`, `provider`.
 //!
-//! CONTEXTO MEASURED (2026-11-22): binario real
+// ! MEASURED CONTEXT (2026-11-22): real binary
 //! `/workspace/agy-re/liblanguage_server.so` (181.358.800 B, Go 1.28 RC02,
 //! pclntab en `.lrodata` @ 0x1449ff0, base de texto 0x4d06cb8).
-//! Si el binario no esta, los tests que lo necesitan se omiten.
+// ! If the binary is not there, tests that need it are skipped.
 
 use go_retool::anchors;
 use go_retool::pclntab::ParseOptions;
@@ -25,16 +25,16 @@ use go_retool::symbols::{
 };
 use go_retool::parse_go118_plus;
 
-/// Offset de la pclntab del binario real (MEASURED).
+// / Offset of the actual binary pclntab (MEASURED).
 const PCLNTAB_OFFSET: u64 = 0x1449ff0;
 /// Base de texto real (MEASURED: `.text.hot`, seccion de tamano 0).
 const TEXT_BASE: u64 = 0x4d06cb8;
-/// Numero de funciones del binario real (MEASURED).
+// / Number of functions of the real binary (MEASURED).
 const NFUNC: u64 = 161_682;
-/// Numero de anclajes del binario real (MEASURED).
+// / Number of anchors of the real binary (MEASURED).
 const NANCHORS: u64 = 32;
 
-/// Anclajes de referencia quesfn van en el repo.
+// / Reference anchors that go in the repo.
 fn ruta_anchors_repo() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../validation/antigravity-go1.28.anchors.tsv")
@@ -63,7 +63,7 @@ fn exportar_binario_real() -> Option<SymbolExport> {
     Some(build_export(&analysis, ruta.to_string_lossy().as_ref()))
 }
 
-#[test]
+# [test]
 fn el_tsv_nuevo_tiene_siete_columnas_y_tamano() {
     let Some(exp) = exportar_binario_real() else {
         eprintln!("binario real no presente: test omitido");
@@ -75,7 +75,7 @@ fn el_tsv_nuevo_tiene_siete_columnas_y_tamano() {
     assert_eq!(primera.split('\t').count(), 7, "7 columnas: va, nombre, loc, fin, pkg, tamano, entryoff");
     assert_eq!(tsv.lines().count() as u64, NFUNC);
 
-    // Todas las funciones tienen tamano y es end_va - va.
+    // All functions have size and is end_va - va.
     for s in &exp.functions {
         let va = go_retool::symbols::parse_hex(&s.va).expect("va");
         let fin = go_retool::symbols::parse_hex(&s.end_va).expect("end_va");
@@ -84,7 +84,7 @@ fn el_tsv_nuevo_tiene_siete_columnas_y_tamano() {
     }
 }
 
-#[test]
+# [test]
 fn el_tsv_nuevo_se_relee_identico() {
     let Some(exp) = exportar_binario_real() else {
         eprintln!("binario real no presente: test omitido");
@@ -104,7 +104,7 @@ fn el_tsv_nuevo_se_relee_identico() {
     }
 }
 
-#[test]
+# [test]
 fn los_anclajes_caen_sobre_funciones_reales() {
     let Some(exp) = exportar_binario_real() else {
         eprintln!("binario real no presente: test omitido");
@@ -132,7 +132,7 @@ fn los_anclajes_caen_sobre_funciones_reales() {
     }
 }
 
-#[test]
+# [test]
 fn las_familias_de_anclajes_son_las_esperadas() {
     let texto = std::fs::read_to_string(ruta_anchors_repo()).expect("leer los anclajes del repo");
     let lista = anchors::parse_tsv(&texto).expect("parsear los anclajes").anchors;
@@ -140,12 +140,12 @@ fn las_familias_de_anclajes_son_las_esperadas() {
     familias.sort();
     familias.dedup();
     assert_eq!(familias, vec!["entry", "mcp", "provider"]);
-    // Los dos puntos de entrada estan.
+    // The two entry points are there.
     assert!(lista.iter().any(|a| a.name == "runtime.main"));
     assert!(lista.iter().any(|a| a.name == "main.main"));
 }
 
-#[test]
+# [test]
 fn el_json_lleva_la_seccion_de_anclajes() {
     let Some(exp) = exportar_binario_real() else {
         eprintln!("binario real no presente: test omitido");
@@ -161,7 +161,7 @@ fn el_json_lleva_la_seccion_de_anclajes() {
     let vuelta = parse_json(&json).expect("releer el JSON");
     assert_eq!(vuelta.anchors.len(), NANCHORS as usize);
     assert_eq!(vuelta.functions.len(), NFUNC as usize);
-    // El JSON antiguo (sin 'anchors') tambien debe releerse: campo opcional.
+    // The old JSON (without 'anchors') must also be reread: optional field.
     let mut sin_anchors: serde_json::Value = serde_json::from_str(&json).unwrap();
     sin_anchors.as_object_mut().unwrap().remove("anchors");
     assert!(parse_json(&sin_anchors.to_string()).is_ok());

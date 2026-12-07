@@ -7,7 +7,7 @@ daemon runs as root.  The phone was reached through the tunnel of the instance
 
 ---
 
-## 0. The snapshot that was merged before the gates ran (READ THIS)
+# # 0. The snapshot that was merged before the gates ran (READ THIS)
 
 The commit `218fe6fd` of `/workspace/md-root` ("feat(conversations): every synced
 account is distinguished and the owner selects by provider and account") is a
@@ -29,7 +29,7 @@ isolated crate caught afterwards.
 
 ---
 
-## 1. What the lane builds
+# #1. What the lane builds
 
 | Piece | Where | What |
 |---|---|---|
@@ -41,9 +41,9 @@ isolated crate caught afterwards.
 
 ---
 
-## 2. MEASURED on the phone
+# #2. MEASURED on the phone
 
-### 2.1 The accounts of the device (the provider of the contacts)
+# ## 2.1 The accounts of the device (the provider of the contacts)
 
 The provider is the Samsung one, `com.samsung.android.providers.contacts`, and the
 database is `/data/data/com.samsung.android.providers.contacts/databases/contacts2.db`
@@ -58,7 +58,7 @@ database is `/data/data/com.samsung.android.providers.contacts/databases/contact
 | `com.whatsapp` | 1 | the account of WhatsApp in the address book |
 | 22 other packages | 20 | the accounts of the apps that are installed: `ai.x.grok`, `app.revanced` (x2), `com.github.android`, `com.adobe.creativesdk…`, `com.microsoft.msa.ltw`, `com.microsoft.appmanager`, `com.meetup.auth`, `com.google.android.apps.tachyon`, `com.tripadvisor.android`, `com.a3.sgt.a3playeracount`, `com.osp.app.signin`, `com.samsung.android.mobileservice`, `com.simejikeyboard.sync.account`, … |
 
-### 2.2 Which services have MORE THAN ONE account on the phone
+# ## 2.2 Which services have MORE THAN ONE account on the phone
 
 | Service | Accounts | Measured where |
 |---|---|---|
@@ -115,7 +115,7 @@ mixed in one key space with nothing to tell them apart.
   The own number **cannot be read** and the cipher is not attacked (by
   design).
 
-### 2.6 The device
+# ## 2.6 The device
 
 * The Android ID is `b108936b7035dc56` (`settings get secure android_id`).
   It is a **device** identifier, not an account: it is NOT used as one.
@@ -125,7 +125,7 @@ mixed in one key space with nothing to tell them apart.
 
 ---
 
-## 3. What the code does with a service whose account cannot be read
+# # 3. What the code does with a service whose account cannot be read
 
 Nothing is invented.  The account is recorded with:
 
@@ -141,7 +141,7 @@ was not read: the owner sees the truth instead of a number that was made up.
 
 ---
 
-## 4. What works and what does not
+# # 4. What works and what does not
 
 | What | State |
 |---|---|
@@ -157,7 +157,7 @@ was not read: the owner sees the truth instead of a number that was made up.
 
 ---
 
-## 5. The writes on the phone (read-only otherwise)
+# # 5. The writes on the phone (read-only otherwise)
 
 The daemon of the phone was **NOT** restarted and nothing was installed.  The
 only thing written on the device was a **temporary copy of the databases that
@@ -192,7 +192,7 @@ rm -f /data/local/tmp/c2.db /data/local/tmp/c2.db-wal /data/local/tmp/c2.db-shm 
 
 ---
 
-## 6. How to reproduce the measurements
+# #6. How to reproduce the measurements
 
 ````sh
 # the tunnel of the instance (the file with the key is /workspace/scratch/movil/curl.cfg)

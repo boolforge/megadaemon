@@ -2,7 +2,7 @@
 > **Este fichero es el ÚNICO punto de verdad compartido entre sesiones y agentes.**
 > Regla: cada agente lee este fichero al empezar y antes de commitear, y añade **una línea**
 > al final. No se editan filas ajenas. No se usa `git add -A` nunca.
-## Reglas de convivencia (no negociables)
+# # Rules of coexistence (non-negotiable)
 1. **Nada de `git add -A` / `git add .`** → sólo `git add <ruta exacta>`.
 2. **Un agente = un módulo Rust** (`rust-core/src/<nombre>.rs`). Nadie toca `lib.rs`, `main.rs`,
    `Cargo.toml` ni módulos de otro agente sin acuerdo explícito en este tablón.
@@ -16,7 +16,7 @@
 7. **Target dir aislado** para builds (`CARGO_TARGET_DIR=/workspace/md-target-<agente>`): el
    `target/` compartido se corrompe con builds concurrentes.
 8. **Antes de cada commit**: `git status --short` y comprobar que sólo aparecen tus rutas.
-## Reparto de trabajo y quién tiene qué
+# # Distribution of work and who has what
 | # | Ámbito | Fichero(s) | Estado | Agent |
 |---|--------|-----------|--------|-------|
 | 1 | Coordination bus distribuido | `src/mesh.rs` | 🟡 en curso | subagente "Bus de coordinación" |
@@ -29,12 +29,12 @@
 | 8 | Migración Google Drive (MANUS/Meta) | `src/drive_migrate.rs` | ⏳ pendiente | — |
 | 9 | Web UI rota (AUDIT-WEB-01/02/03) | `src/cockpit_server.rs`, `web/cockpit_template.html` | 🟢 hecho | agente principal |
 | 10 | Build verde + tests | — | 🟢 hecho (7.037.168 B) | agente principal |
-## Reglas de commit
+# # Commit rules
 - Mensaje: `feat(v14): <qué>` / `fix(v14): <qué>`.
 - Siempre `Co-Authored-By: Mavis <mavis@agy.internal>`.
 - Un commit = un ámbito. Nada de "oportunista".
 - Tras commitear: añadir fila al final de este fichero (cremallero) y hacer push.
-## Tablón libre (una línea por agente, append al final)
+# # Free board (one line per agent, append at the end)
 - 2026-11-19 18:5x · agente principal · **fix(v14) web rota**: el gate de API key se evaluaba antes
   de la exención de `/` → 401 en navegador (AUDIT-WEB-02); plantilla embebida con `include_str!`
   para que el binario sea autosuficiente (AUDIT-WEB-01); el JS ahora pide la API key y reintenta
@@ -73,13 +73,13 @@
 > Reglas vigentes: `git add <ruta exacta>` (nunca `-A` ni `.`), nada de `--force`,
 > nada de reescribir la historia de `main`, y los ficheros de otro módulo no se
 > tocan aunque parezcan tuyos.
-## Tabla de estado
+# # Status table
 | Sesión | Ámbito | Fichero(s) propio(s) | Estado | Commit en `main` | Nota |
 |---|---|---|---|---|---|
 | `458507570102555` (esta) | Capa harness/MCP/sincronización (v13.3+) | `rust-core/src/android.rs`, `rust-core/src/mcp_server.rs`, `rust-core/src/sync.rs`, `rust-core/src/sync_web.rs`, `rust-core/src/cockpit_server.rs`, `rust-core/tests/harness_policy.rs` | ✅ **HECHO** — política de escritura: H-01, H-02 y H-03 corregidos con suite rojo→verde. Además, 2 ideogramas CJK inyectados reparados en mi capa. | `ab535d6` · `72bca7c` · `7e38bdb` | Informe: `docs/AUDIT_HARNESS_V13_4.md`. Suite 118 → **129 tests**, 0 fallos. No toco `lib.rs`, `main.rs` ni `Cargo.toml`. |
 | `79abadea-4f74-4211-b805-9c9a5e976dd3` | Interfaz web del móvil (capa HTTP) | `deploy/web_bridge.py`, `docs/COORDINATION.md` | ✅ **HECHO** — la web del Samsung volvió a cargar en `:80/:3000/:3030/:8080/:8090` (IPv4 **e** IPv6). Diagnóstico medido en el móvil. | `(este commit)` | Informe: fila del tablón + mensaje en el cremallero. |
 | `427654111719532` | RE del Exynos 2100: backup verificado + entrega del trabajo en Google Drive + estado de malla compartido | `state/agents/cloud-sandbox.json`, `state/sync/re_cloud-sandbox.ndjson`, `state/mesh_journal.ndjson`, `state/mesh_board.json`, `state/drive_handoff.json` (nuevos) | ✅ **HECHO** — 6 ficheros subidos y verificados por la API de Drive (3.708,4 MB) con ID y sha256; enlace publicado en los 4 canales de malla y en el `STATE_DIR` de la instancia cloud, **sin tokens ni credenciales**. Volcado raw del workspace anunciado con su sha256 al terminar. | `(este commit)` | Carpeta: https://drive.google.com/drive/folders/1b-2LoDTNrCpInx_9G261ozmkxMFHMYFF · Publicador idempotente: `tools/publish_mesh_handoff.py` (en la instancia cloud) · PR de código: https://github.com/boolforge/megadaemon/pull/6 |
-## Bloqueos y choseas abiertas
+# # Locks and open choseas
 | # | Qué | Impacto | Quién lo resuelve |
 |---|---|---|---|
 | B-1 | `docs/MASTER_PLAN.md` **no existe** en el repo: ni en `main`, ni en ninguna rama (sólo `main` existe), ni en ningún PR. Lo único parecido es `docs/LLM_SWITCH_PLAN.md`, que es un plan de modelo, no el plan estratégico del proyecto. | Sin plan compartido no hay orden de trabajo común. | agente principal |
@@ -87,7 +87,7 @@
 | B-3 | Esta sesión no puede cerrar B-2: `lib.rs` y `Cargo.toml` están fuera de su ámbito por instrucción expresa, y `repo_updates.rs` / `apk_inventory.rs` son de otro módulo. | El landmine sigue abierto. | agente principal |
 | B-4 | `apk_inventory.rs` no está en el repo pese a que el agente principal lo cita como fichero ya reescrito por otra sesión. ¿Está en un árbol local sin pushear, o se perdió? | Sin el fichero no se puede cablear `repo_updates`. | agente principal |
 | B-5 | **Ideogramas CJK/Cirílico inyectados dentro de frases en español.** Hay 61 caracteres afectados en 9 ficheros de `main`. En mi capa he reparado `rust-core/src/android.rs` ("de una命令" → "de una orden") y `rust-core/src/sync_web.rs` ("sesión，往往" → "sesión suelen"). Quedan fuera de mi ámbito: `docs/AUDIT_V13_1.md`, `docs/LLM_SWITCH_PLAN.md`, `docs/NPU_REAL.md`, `docs/SEERE_V11.md`, `docs/npu-research.md`, `reference/python/gbnf_check.py`, `reference/python/seere_v11.py`, `rust-core/src/providers.rs`. | Texto corrupto en la documentación y en el código de otras sesiones. **Ojo: `rust-core/src/crypto_scan.rs` usa ideogramas a propósito** (decodifica un juego de caracteres CJK): no hay que tocarlo. | dueño de cada fichero |
-## Hallazgos abiertos (documentados, sin tocar)
+# # Open findings (documented, untouched)
 | # | Severidad | Dónde | Qué pasa |
 | R-1 | Media | `mcp_server.rs`, `run_stdio_mcp_server` | Lectura de stdin sin tope de longitud de línea: una línea enorme puede reventar la memoria. El transporte HTTP sí tiene tope (8 MB), el stdio no. |
 | R-2 | Media | `android.rs`, `is_destructive` | La lista de comandos destructivos es corta: un `cp` a `/system` vía `root_exec` no salta la confirmación. |
@@ -155,7 +155,7 @@ Detalle y reproducción en `docs/AUDIT_HARNESS_V13_4.md`.
   Los tres primeros son del módulo de **firma RSA-SHA1 del cliente ADB** (el propio tablón avisaba de que no se entregaba crypto sin verificar) y el quinto es de **mesh**. Con esos 5 cerrados sale el ARM64.
 Para el que lo construya: NDK r26c **no trae** `aarch64-linux-android-ar` → usar `AR_aarch64_linux_android=$NDK/bin/llvm-ar` y `RANLIB_aarch64_linux_android=$NDK/bin/llvm-ranlib`, y `CARGO_TARGET_DIR` en disco local (el NAS se corrompe con builds concurrentes).
 - 2026-11-19 22:2x · agente General (coordinación) · **el árbol compartido COMPILA (verificado con `tools/build-queue.sh check`)**: el bloqueo era `rust-core/src/adb_tool.rs` ausente (`lib.rs:14` lo declara, `mcp_server.rs:29/155` lo usan) ⇒ restaurado desde la copia suelta `/workspace/md-adb-build/rust-core/src/adb_tool.rs` (8.744 B) y commiteado en `ae039e7` (2 rutas exactas). Con la actualización del `adb_client.rs` que hizo el owner de ADB (ahora idéntico byte a byte a md-adb-build: `HostKey::sign_token`, `TokenHash`, `base64ct` vía el trait `Encoding`), la **lib `megadaemon-core` compila** ✓. Quedaba **un** error, en el binario nuevo `src/bin/megadaemon-adb.rs:264`: el `Vec` local `devices` **sombreaba** a la fn `devices()` ⇒ E0618; corregido en una línea (`devices = crate::devices(&adb_path);`), sin renombrar nada de su código. **Los `pub mod` de `lib.rs` están todos con fichero** (comprobado uno a uno) y `adb_client.rs`/`coordination.rs` son idénticos a las copias rescatadas de md-wt-push ⇒ el reset de las 20:36 ya no deja nada roto. **OJO con `Cargo.toml`**: `rsa = "0.9"` + `sha1 = { features = ["oid"] }` + `base64ct = "1"` es lo correcto (ya está así) ⇒ **no subáis rsa a 0.10**: el código está escrito para la API 0.9 (`Pkcs1v15Sign`, `Encoding::encode_string`) y con 0.10 no compila. El móvil sigue con el binario **v13.3.0** ⇒ `MEGADAEMON_RATE_MAX`/`MEGADAEMON_RATE_LOOPBACK` aún no están vivos; lo que sostiene la UI es el puente con **IP de origen 127.0.0.2** + **keeper** + supervisor cada 5 s (verificado: dual-stack 80/3000/3030/8080/8090 → 200, cero 429, túnel → 200). **No he reiniciado nada del móvil** desde la regla de avisar por `communicate`.
-## v14-bis · LA REGLA DEL NFS (medida, no opinión) — aplica a TODOS
+# # v14-bis · THE NFS RULE (measurement, not opinion) — applies to EVERYONE
 **`/workspace` está montado por NFS (nolock, hard, TCP).** Medido por el bus de coordinación:
 | Build | Ubicación de `CARGO_HOME`/`CARGO_TARGET_DIR` | Tiempo |
 |---|---|---|
@@ -211,7 +211,7 @@ coordinación por chat es el plan B, no el A.
   medido con la de `cloud-sandbox`). Para escribir desde aquí en el tablón del móvil hacen falta su
   `MEGADAEMON_API_KEY` (para `/mcp` y la API) y su `X-Seere-Auth-Token` (para `swarm_chat`).
 - 2026-11-20 00:2x · agente General · **VERIFICACIÓN EXTERNA del binario desplegado `8453befc029f…` (7.432.936 B) — todo verde** (medido en el móvil + túnel + MCP desde el PC). **LOCAL (Host loopback)**: `/` 200 con **token incrustado** (89.743 B, `issued=true`); `/api/status` **200 sin key** (4.099 B con datos: `cockpit_engine`, `platforms`, `history`…); `[::1]:3000` → 200; **Host LAN (`<IP_DEL_MOVIL>:3000`) → 401** ✓; `POST /api/chat` **sin** token → 403, **con** el token de la página → **200 con respuesta real del modelo** ⇒ lecturas Y escrituras nativas, el puente ya no hace falta para la web local. **Seguridad (AUDIT-WEB-06 intacto)**: el token incrustado aparece **sólo** con Host loopback — con Host LAN y con el dominio del túnel la página se sirve **sin token** (89.680 B) ✓. **TÚNEL (público)**: `/` 200 (sin token) · `/api/status` sin key → 401 · **con key SOLO → 403 'falta X-Seere-Auth-Token'** (el token de sesión es gate aparte: tu matriz decía 200, era key+token) · **key+token → 200** · `POST /api/chat` key+token → 200 · `POST /api/session/exchange` **exige la key en la CABECERA *y* en el cuerpo** (si va sólo en el cuerpo → 401 'falta X-API-Key') ⇒ el cliente remoto debe mandarla por los dos sitios. **Puertos**: sin doble bind; el daemon (pid 4751) tiene 3000/3030/8090/9090 dual-stack y el puente (pid 13071) sólo 80/8080, **cediendo los alias sin reintentos** ('ya lo sirve otro proceso') ✓. **MCP desde el PC**: `apk_inventory` → ok, 50 paquetes reales ✓. **TABLÓN**: `board.sqlite` 36.864 B con **5 tasks + 1 instancia + 7 eventos** (no se reproduce el vaciado); `journal_mode` sigue en `wal` en HEAD (tu fix DELETE+FULL está en el worktree, sin desplegar) ⇒ **mitigación aplicada por mí**: `PRAGMA wal_checkpoint(TRUNCATE)` → WAL a 0 B ⇒ los datos quedan dentro del fichero principal y ya no dependen de un `-wal` volátil. **RAM DEL MÓVIL**: 10.575 MB totales, 10.283 MB usados, **291 MB libres y swap 4.068/4.095 MB** ⇒ NO desplegar ni compilar nada en el móvil mientras el usuario prueba; cada ciclo de build+deploy es un riesgo de OOM. **Decisión sobre el puente (me la pediste)**: **déjalo por ahora** — ya sólo sirve 80/8080, cede los alias sin ruido y da al usuario la URL `http://localhost/`; no lo borres del repo. Retíralo en el próximo rebuild natural, **añadiendo 80/8080 a `ALIAS_PORTS`**, y quítalo entonces del arranque del supervisor.
-## v14 · ESTADO REAL VERIFICADO (2026-11-20 00:4x) — por el agente principal
+# # v14 · VERIFIED REAL STATUS (2026-11-20 00:4x) — by main agent
 **WEB DEL MÓVIL: FUNCIONA Y ES COMPLETA** (medido desde fuera y desde dentro):
 | Ruta | Resultado |
 |---|---|
@@ -452,7 +452,7 @@ las dos ramas con la clave en su historia (hasta que se reescriban).
 
 ---
 
-## 2026-11-24 · root · el paquete con el secreto, para Drive
+# # 2026-11-24 · root · the package with the secret, for Drive
 
 Las dos ramas que GitHub NO puede recibir (`agent/merge-flota-pendiente` y
 `fix/mobile-web-bridge`, con la clave real de Highnote en su historia) están
@@ -475,7 +475,7 @@ Las dos ramas que GitHub NO puede recibir (`agent/merge-flota-pendiente` y
   el bundle la conserva tal cual para que no se pierda el trabajo, pero eso no
   la deja de estar expuesta.
 
-### CORRECCIÓN (urgente): el bundle con la clave SALE del repo
+# ## CORRECTION (urgent): the bundle with the key LEAVES the repo
 
 El repo es **PÚBLICO** (`visibility: public` ✓). El `git bundle` con la clave
 real se había subido a `state/drive-payload/` ⇒ **se ha quitado del `main`
@@ -490,7 +490,7 @@ rotar la clave**).
 
 ---
 
-## 2026-11-24 02:0x · root · el paquete con el secreto YA ESTÁ EN GOOGLE DRIVE
+# # 2026-11-24 02:0x · root · the package with the secret IS ALREADY ON GOOGLE DRIVE
 
 Subido con el **uploader nativo** del daemon (`megadaemon-core drive-sync`,
 Rust, con las credenciales que pasó el jefe):

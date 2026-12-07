@@ -1,4 +1,4 @@
-# The CI
+# The I.C.
 
 > The workflows and jobs, what each gate does, the known flakes, the sandbox
 > limits, and how a change is verified.
@@ -7,7 +7,7 @@
 
 ---
 
-## Index of this file
+# # Index of this file
 
 1. [The workflows](#1-the-workflows)
 2. [The jobs](#2-the-jobs)
@@ -23,7 +23,7 @@
 
 ---
 
-## 1. The workflows
+# #1. The workflows
 
 | File | Name | Trigger | Size |
 |---|---|---|---|
@@ -49,7 +49,7 @@ The job runs with `set -u` but **not** `set -e`, with a measured reason:
 the runner uses `bash -e` and a `head` over a missing file aborted the whole
 step on the first HTTP 000 (`canal.yml:36-40`).
 
-## 2. The jobs
+# #2. The jobs
 
 | Job | Name | What it does | Blocks? |
 |---|---|---|---|
@@ -70,9 +70,9 @@ Line numbers of the job declarations in `.github/workflows/build.yml`
 `build-linux` :495, `ui-chromium` :604, `openrouter` :708,
 `hooks-payload-test` :806, `build-hooks-payload-glibc` :834, `release` :920.
 
-## 3. The gates
+# #3.The gates
 
-### 3.1 The gates crate
+# ## 3.1 The gates crate
 
 All the gates are **Rust** (`crates/gates/), with **zero dependencies** on
 purpose: they compile in about 15 seconds and catch the mistakes the big
@@ -176,7 +176,7 @@ the log carried ANSI escapes, so the gate's `grep '^error'` and
 The clippy step is deliberately non-blocking (it is a `WARNING` in the
 verdict of `md-calidad`); the same is true of `cargo fmt`.
 
-### 3.4 The test suite
+# ## 3.4 The test suite
 
 `tools/ci-suite.sh` exists because the CI used to run
 `cargo test --all-targets` with `continue-on-error: true`, so **any** broken
@@ -236,7 +236,7 @@ cargo build --release --offline --manifest-path crates/calidad/Cargo.toml
 crates/calidad/target/release/md-calidad all
 ```
 
-## 4. The known reds
+# #4. The known reds
 
 `tools/ci-known-red.txt` lists the test binaries that are **intentionally**
 red. The format is one test binary per line; anything not on the list that
@@ -258,7 +258,7 @@ production bug where `FileSink::finish()` always returned `bytes: 0` and
 by `id`, so the same certificate in three sources counted as three; now it
 deduplicates by the SHA-256 of the DER).
 
-## 5. The known flakes
+# #5. The known flakes
 
 | Flake | What happens | Handling |
 |---|---|---|
@@ -296,7 +296,7 @@ conclusion, stated in the memory topic: the **root has to compile the real
 crate**; a sub-agent that only validated an isolated crate cannot claim
 "it compiles".
 
-## 7. How a change is verified
+# # 7. How a change is verified
 
 The order the repository itself teaches, from cheap to expensive:
 
@@ -324,7 +324,7 @@ The order the repository itself teaches, from cheap to expensive:
 6. **The CI verdict**: push and read the job summary. The gates publish
    their numbers in `GITHUB_STEP_SUMMARY` so nobody has to open the logs.
 
-### 7.1 Reading the CI verdict
+# ## 7.1 Reading the CI verdict
 
 | Signal | Meaning |
 |---|---|
@@ -334,7 +334,7 @@ The order the repository itself teaches, from cheap to expensive:
 | The `build-android` job is red | the ARM64 (the master instance) did not build |
 | The `release` job is red | no release was published: the instances will not update |
 
-## 8. What is missing
+# #8. What is missing
 
 | Gap | Detail |
 |---|---|
@@ -346,7 +346,7 @@ The order the repository itself teaches, from cheap to expensive:
 | **The `ui-chromium` job was once green without validating anything** | the fix is the negative-control pattern; the job's current assertions are **NOT VERIFIED** here. |
 | **No job compiles the isolated crates** | only `rust-core` and `crates/forense` are built by the CI. |
 
-## 9. The budget of the CI
+# # 9. The budget of the CI
 
 MEASURED (2026-12-04, the private-repository lane) with the GitHub API over
 the **38 last completed runs** of `megadaemon-build` (29 of them with all
@@ -382,7 +382,7 @@ The free plan of a personal account (measured in the GitHub docs):
 | Concurrent jobs | 20 (public) / **2 (private)** |
 | Artifact storage | 500 MB |
 
-### 9.1 What a private repository would cost today
+# ## 9.1 What a private repository would cost today
 
 | Magnitude | Measured | Against the free plan |
 |---|---|---|
@@ -391,7 +391,7 @@ The free plan of a personal account (measured in the GitHub docs):
 | Artifact storage | 9.17 GiB (600 files) | **18.3x** |
 | Wall clock of a run | 13.7 min | ~27 min (only 2 concurrent jobs) |
 
-### 9.2 The decision table
+# ## 9.2 The decision table
 
 | # | Scenario | min/run | runs/day | min/month | vs the free plan |
 |---|---|---|---|---|---|
@@ -404,7 +404,7 @@ The free plan of a personal account (measured in the GitHub docs):
 Without a self-hosted runner the free plan affords **1.2 complete runs a
 day** (37 a month).  With the heavy jobs moved it affords **4.8 runs a day**.
 
-### 9.3 The levers (all of them are repository variables)
+# ## 9.3 The levers (all of them are repository variables)
 
 | Variable | Effect | Where |
 |---|---|---|
@@ -412,7 +412,7 @@ day** (37 a month).  With the heavy jobs moved it affords **4.8 runs a day**.
 | `MEGADAEMON_BUILDER` | `["self-hosted","linux","x64"]`: the 3 heavy jobs run on the runner of the owner and cost **0** billed minutes | `.github/workflows/build.yml` (`runs-on`) |
 | `MEGADAEMON_ARTEFACTOS_DIAS` | the retention of the artifacts (they are only needed inside the run) | `.github/workflows/build.yml` (`retention-days`) |
 
-### 9.4 The gate that watches the budget
+# ## 9.4 The gate that watches the budget
 
 `.github/workflows/presupuesto.yml` measures the **real** cost every night
 (it asks the API for the last runs and for the storage) and **fails** when
@@ -430,7 +430,7 @@ answers 404 to anybody without a token.  That breaks **two** things:
    credential;
 2. the installer, which downloads the bundle from the same place.
 
-### 10.1 What the daemon does now
+# ## 10.1 What the daemon does now
 
 * the **vault** already carries the GitHub token (`<state_dir>/.gh_token`,
   0600, planted and verified against the API by `credenciales::github_token`);
@@ -447,13 +447,13 @@ The same rule is in the installer (`deploy/megadaemon-oneliner.sh` and
 that `curl` reads with `-K` and `wget` with `WGETRC`, so it is never in
 the argv of a process.
 
-### 10.2 The release job
+# ## 10.2 The release job
 
 `.github/workflows/build.yml` detects the visibility of the repository and,
 when it is **private**, publishes the release **through the API** (the same
 API the phone uses) instead of the action.
 
-## 11. The mirrors
+# # 11. The mirrors
 
 `.github/workflows/mirror.yml` pushes `main` and every tag to the mirrors
 the owner declares (GitLab, Codeberg, Gitea) and, every day, says which

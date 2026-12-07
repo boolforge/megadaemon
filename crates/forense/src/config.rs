@@ -52,11 +52,11 @@ pub const ESTADOS: [&str; 3] = [
 // / Forensic settings.
 #[derive(Debug, Clone)]
 pub struct Config {
-    // / Where the daemon lives (installation prefix).
+    // /Where the daemon lives (installation prefix).
     pub prefijo: String,
     /// Dónde están los scripts de Magisk (`service.d`).
     pub service_d: String,
-    // / Where is the state of the daemon.
+    // /Where is the state of the daemon.
     pub state_dir: String,
 }
 
@@ -111,7 +111,7 @@ pub fn resolver_prefijo(env: Option<&str>, existe: &dyn Fn(&str) -> bool) -> Str
     PREFIJOS[0].to_string()
 }
 
-// / Resolves the daemon state directory.
+// /Resolves the daemon state directory.
 ///
 /// * `MEGADAEMON_STATE_DIR` si está puesta (y no vacía) — **manda siempre**,
 // / exists or not (so the bank can point to a temporary directory that

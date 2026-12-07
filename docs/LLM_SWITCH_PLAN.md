@@ -1,4 +1,4 @@
-# SEERE — Cambiar de LLM: ventajas, coste real y plan de migración
+# SEERE — Changing LLM: advantages, real cost and migration plan
 
 **Documento de decisión + plan de migración.** Fecha de las mediciones: 2026-11-18.
 Todos los números están medidos con los modelos reales servidos por `llama-server` (b12202), no estimados.
@@ -6,7 +6,7 @@ Alcance: qué pasa si cambias el modelo que ejecuta SEERE, cuánto ganas, qué p
 
 ---
 
-## 0. Veredicto en una frase
+# #0. Verdict in one sentence
 
 > **No: cambiar de LLM no es el mejor movimiento ahora.** El orden correcto es
 > **1) quitar la huella del prompt** (3 líneas: el 0.5B pasa de 3/12 a **8/12** enrutado
@@ -64,9 +64,9 @@ guardadas (`reanalyze.py`), y las comparaciones de *modelo* se leen con ese marg
 
 ---
 
-## 2. Resultados
+# #2. Results
 
-### 2.1 Enrutado y corrección semántica (parser final, re-análisis offline)
+# ## 2.1 Routing and semantic correction (final parser, offline re-analysis)
 
 | Modelo | Variante | routed/12 | sens/12 | echo/19 | multi/19 |
 |---|---|---|---|---|---|
@@ -103,7 +103,7 @@ guardadas (`reanalyze.py`), y las comparaciones de *modelo* se leen con ese marg
 3. **1,5B no es mejor que 1B para esto.** Qwen2.5-1.5B gana en `sens` con prompt EN (10/12) pero pierde
    en ES/ES (8/12) y cuesta 38 % más RAM y ~40 % más latencia que Llama-3.2-1B.
 
-### 2.2 El hallazgo que reordena todo: la huella del host **rompe** el enrutado
+# ## 2.2 The finding that reorders everything: host fingerprinting **breaks** routing
 
 El harness v11 mandaba la huella del entorno al final del turno de usuario
 (`<ENV uid=0|gid=0|pid=…|cwd=…>`) para que el system prompt siguiera siendo estático.
@@ -130,7 +130,7 @@ a su propio prompt: *el modelo pregunta al shell, no adivina*.
 
 Efecto secundario: **−34 tokens por turno** en el prompt de usuario.
 
-### 2.3 Latencia real (petición única, sin concurrencia)
+# ## 2.3 Actual latency (single request, no concurrency)
 
 | Modelo | mediana | min | tokens generados (mediana) |
 |---|---|---|---|
@@ -172,7 +172,7 @@ texto plano en inglés/español, sin sintaxis exótica. **Mide con el tokenizado
    *"2026"* y *"4 GB"* sin ninguna observación: los dos casos los marca `grounded=false` con los
    arreglos de §5 Fase 1. Antes de los arreglos pasaban como `grounded=true`.
 
-### 2.6 Lo que NO mejora cambiando de modelo
+# ## 2.6 What does NOT improve by changing the model
 
 | Problema | ¿Se arregla con un modelo mayor? |
 |---|---|
@@ -184,7 +184,7 @@ texto plano en inglés/español, sin sintaxis exótica. **Mide con el tokenizado
 
 ---
 
-## 3. Los cuatro candidatos: ventajas y inconvenientes
+# # 3. The four candidates: advantages and disadvantages
 
 ### 3.1 Qwen2.5-0.5B-Instruct — *el incumbente*
 **Ventajas:** el más barato en RAM entre los que funcionan bien (398 MB); mejor `sens` con prompt ES
@@ -192,7 +192,7 @@ texto plano en inglés/español, sin sintaxis exótica. **Mide con el tokenizado
 **Inconvenientes:** **colapso por prompt EN (0/12)**; es el que más sufre la huella del host;
 `sens` cae a 0/12 en cuanto el input se contamina.
 
-### 3.2 SmolLM2-360M-Instruct — *el que decía la ficha técnica*
+# ## 3.2 SmolLM2-360M-Instruct — *the one the technical sheet said*
 **Ventajas:** el más pequeño (271 MB, **−32 %** de RAM); **12/12 de enrutado** en ES/ES; IFEval 41,0
 (frente a 31,6 de Qwen2.5-0.5B) ⇒ mejor cumplimiento del contrato; **no tiene el colapso por idioma**
 (8/12 con prompt EN); Apache-2.0; el más rápido en latencia (2,1 s).
@@ -202,7 +202,7 @@ elige mal; genera 64 tokens de mediana en ES/ES (verboso); la tarjeta de modelo 
 contexto 8 192 (la mitad que el 0.5B).
 **Veredicto:** el que menos me convence de los tres, contra la intuición que te lleva a mirar IFEval.
 
-### 3.3 Llama-3.2-1B-Instruct — *el equilibrio medido*
+# ## 3.3 Llama-3.2-1B-Instruct — *equilibrium measured*
 **Ventajas:** **12/12 de enrutado en las cuatro combinaciones de idioma** (el más estable);
 `sens` 9-10/12 en tres de cuatro; latencia en serie aceptable (3,5 s mínimo);
 el único que elige bien el comando para casi todo (`lscpu`, `free -m`, `df -h`, `ps -p 1`).
@@ -211,13 +211,13 @@ usuarios activos mensuales** (si el megadaemon es comercial y pasa de 700 M MAU,
 Meta); contexto 131 k (desperdiciado para SEERE).
 **Veredicto:** **el mejor candidato si el cambio se justifica.**
 
-### 3.4 Qwen2.5-1.5B-Instruct — *el que más calidad pero no el más estable*
+# ## 3.4 Qwen2.5-1.5B-Instruct — *the one with the highest quality but not the most stable*
 **Ventajas:** `sens` 10/12 con prompt EN; comandos muy buenos (`free -m | awk '{print $3/$2*100}'`,
 `df -h / | tail -n1 | awk '{print $4}'`, `ps -p 1 -o state,cmd`); español fuerte; Apache-2.0.
 **Inconvenientes:** 1117 MB (×2,8 del 0.5B); **el más lento** (11,5-20,6 s por acción en este sandbox);
 `routed` irregular (10/12 en ES/ES, 10/12 en ES/EN).
 
-### 3.5 Resumen comparativo
+# ## 3.5 Comparative summary
 
 | | Qwen2.5-0.5B | SmolLM2-360M | Llama-3.2-1B | Qwen2.5-1.5B |
 |---|---|---|---|---|
@@ -235,7 +235,7 @@ Meta); contexto 131 k (desperdiciado para SEERE).
 
 ---
 
-## 4. ¿Es cambiar de LLM el mejor camino? — la jerarquía de palancas
+# #4. Is changing LLM the best path? — the hierarchy of levers
 
 Ordenadas por **ganancia por unidad de coste**, con el delta medido:
 
@@ -259,9 +259,9 @@ te da una probabilidad.
 
 ---
 
-## 5. El plan, fase por fase
+# #5. The plan, phase by phase
 
-### Fase 0 — Congelar la línea base (30 min, sin tocar nada)
+# ## Phase 0 — Freeze the baseline (30 min, without touching anything)
 
 Objetivo: poder volver atrás en cualquier momento y poder comparar.
 
@@ -283,7 +283,7 @@ python3 bench_fidelity.py qwen2.5-0.5b        # ← el que mide la huella
 **Criterio de salida:** tienes `baseline_qwen05b.json` y `bench_fidelity.json` guardados, y el
 `llama-server` arranca con los flags exactos documentados en §7.
 
-### Fase 1 — Arreglos de harness, SIN cambiar de modelo (2-4 h) ← *empieza aquí*
+# ## Phase 1 — Harness fixes, WITHOUT changing models (2-4 h) ← *starts here*
 
 Todos ya implementados y verificados en v11.1 (`--selftest` verde, **34/34** en la regresión):
 
@@ -313,7 +313,7 @@ sólo si tus preguntas necesitan dos rondas de datos.
 - `python3 bench_fidelity.py <modelo>` → `routed` y `sens` **≥ los de la línea base**
 - El bucle completo con `--max-turns 2` da respuestas `grounded=true` en las 4 preguntas de prueba.
 
-### Fase 2 — Decidir si hace falta cambiar de modelo (1 h, sólo medición)
+# ## Phase 2 — Decide if it is necessary to change the model (1 hour, measurement only)
 
 ```bash
 # los 4 candidatos, misma máquina, mismos flags
@@ -336,7 +336,7 @@ python3 reanalyze.py candidatos.json     # re-parsea sin re-muestrear
 | `routed` < 8/12 pero `sens` alto | El problema no es el modelo: es el prompt/idioma o el bucle. **No cambies.** |
 | Latencia actual > 3 s en el dispositivo | **No subas de 1B**: comprueba si el cuello es la longitud de la salida (§2.3). |
 
-### Fase 3 — Migración (si decides cambiar) — pasos exactos
+# ## Phase 3 — Migration (if you decide to change) — exact steps
 
 ```bash
 # 1. Descarga el GGUF elegido (verifica el hash del repo, no de un mirror)
@@ -377,7 +377,7 @@ Lo que sí cambia es el **idioma óptimo**, y hay que medirlo: con Llama-3.2-1B 
 Con `--lang auto` el harness elige por la lengua de la consulta, no por la del modelo ⇒ **añade un
 `--lang` explícito por modelo** si el idioma de tu usuario y el del modelo difieren.
 
-### Fase 4 — Integración en el megadaemon (depende de tu arquitectura)
+# ## Phase 4 — Integration into megadaemon (depends on your architecture)
 
 - **Megadaemon en Python**: `import seere_v11` y llama a `Agent.run(...)` en proceso. Cero IPC.
 - **Megadaemon en Rust (u otro)**: habla HTTP con el `llama-server` (el harness ya lo hace) y **no**
@@ -397,7 +397,7 @@ Con `--lang auto` el harness elige por la lengua de la consulta, no por la del m
 - [ ] El daemon **no** copia el system prompt a ningún sitio que lo modifique: la estática es el prefijo KV.
 - [ ] Un watchdog: si el daemon llama a SEERE, que tenga timeout propio (`SEERE_DEADLINE`, por defecto 35 s).
 
-### Fase 5 — Rollback (10 min, ensáyalo ANTES de migrar)
+# ## Phase 5 — Rollback (10 min, rehearse BEFORE migrating)
 
 ```bash
 # Rollback del modelo: un symlink y un reinicio
@@ -412,7 +412,7 @@ producción y medida. Si la Fase 1 falla, el modelo sigue siendo el mismo y el r
 
 ---
 
-## 6. Protocolo de medición y criterios de aceptación
+# #6. Measurement protocol and acceptance criteria
 
 **Protocolo (obligatorio para cualquier comparación de modelos):**
 
@@ -442,7 +442,7 @@ producción y medida. Si la Fase 1 falla, el modelo sigue siendo el mismo y el r
 
 ---
 
-## 7. Riesgos
+# #7. Risks
 
 | Riesgo | Prob. | Impacto | Mitigación |
 |---|---|---|---|
@@ -457,7 +457,7 @@ producción y medida. Si la Fase 1 falla, el modelo sigue siendo el mismo y el r
 
 ---
 
-## 8. Anexo — ficheros y comandos
+# # 8. Annex — files and commands
 
 | Fichero | Qué hace |
 |---|---|

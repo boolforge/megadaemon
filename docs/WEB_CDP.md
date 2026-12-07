@@ -6,7 +6,7 @@ Nothing was pushed, nothing was committed, `/workspace/md-root` was only READ.
 
 ---
 
-## 0. The summary (one minute)
+# # 0. The summary (one minute)
 
 | | |
 |---|---|
@@ -18,7 +18,7 @@ Nothing was pushed, nothing was committed, `/workspace/md-root` was only READ.
 
 ---
 
-## 1. What this lane did
+# # 1. What this lane did
 
 The previous lane (`webauto`) built and tested the crate `crates/webcdp` and
 the module `rust-core/src/sync/web_cdp.rs` on the base `e0381f33`: an old
@@ -41,9 +41,9 @@ This lane:
 
 ---
 
-## 2. THE MEASUREMENTS (the important part)
+# # 2. THE MEASUREMENTS (the important part)
 
-### 2.1 The phone: the browser exists and the DevTools answers
+# ## 2.1 The phone: the browser exists and the DevTools answers
 
 MEASURED (2026-12-04, the phone, through the tunnel of the owner, **read
 only** except for the browser that was opened once):
@@ -83,7 +83,7 @@ the socket and speak the protocol.  **The daemon of the phone was NOT
 restarted, nothing was written, no account was opened, no cookie was read
 and no message was sent to any service.**
 
-### 2.2 The sandbox: the whole client against a REAL browser
+# ## 2.2 The sandbox: the whole client against a REAL browser
 
 MEASURED (2026-12-04, the sandbox): **Google Chrome for Testing 159.0.8154.6**
 is installed (`/usr/local/bin/chromium`). It was started and the crate
@@ -112,7 +112,7 @@ the events of the traffic, so the attachments of the page would be empty.
 The daemon module now turns the three domains on in EVERY session
 (`enable()`).
 
-### 2.3 What was NOT verified
+# ## 2.3 What was NOT verified
 
 | What | Why |
 |---|---|
@@ -127,7 +127,7 @@ The daemon module now turns the three domains on in EVERY session
 
 ---
 
-## 3. What the port changed (against the work of the previous lane)
+# # 3. What the port changed (against the work of the previous lane)
 
 | Area | What changed and why |
 |---|---|
@@ -150,7 +150,7 @@ The daemon module now turns the three domains on in EVERY session
 
 ---
 
-## 4. The files
+# #4.The files
 
 The full content of every file that is new or changed is in `files/` and the
 wiring lines are in `PATCH.md`.
@@ -169,7 +169,7 @@ wiring lines are in `PATCH.md`.
 
 ---
 
-## 5. The risks (the same ones of the previous lane, measured)
+# # 5. The risks (the same ones from the previous lane, measured)
 
 * **The anti-automation of every service**: the daemon drives the browser of
   the owner, with its session and its clearance. The risk of a ban is the
@@ -187,7 +187,7 @@ wiring lines are in `PATCH.md`.
 
 ---
 
-## 6. The commands to reproduce it
+# #6. The commands to play it
 
 ```
 # the crate (its own tests; the real browser is #[ignore])

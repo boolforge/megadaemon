@@ -10,7 +10,7 @@
 
 ---
 
-## 0. Cómo leer este documento
+# #0. How to read this document
 
 Este documento **traduce el manual de referencia a la arquitectura de MegaDaemon**. No es un
 resumen del manual (el manual ya existe) ni una lista de tareas: es la especificación de *qué
@@ -27,9 +27,9 @@ Convenciones:
 
 ---
 
-## 1. Estado real hoy
+# #1. Real status today
 
-### 1.1 Inventario, manifiesto y componentes de las APK
+# ## 1.1 APK inventory, manifest and components
 
 | Capacidad del manual | Dónde existe en MegaDaemon | Verificación |
 |---|---|---|
@@ -49,7 +49,7 @@ Convenciones:
 MegalDaemon puede hacer sin instalar nada en el dispositivo: enumerar componentes exportados,
 sus permisos y sus intent-filters. Falta la mitad *dinámica* (invocar esos componentes de verdad).
 
-### 1.2 DEX, descompilación y hallazgos de credenciales
+# ## 1.2 DEX, decompile and credential findings
 
 | Capacidad del manual | Dónde existe en MegaDaemon | Verificación |
 |---|---|---|
@@ -69,7 +69,7 @@ sus permisos y sus intent-filters. Falta la mitad *dinámica* (invocar esos comp
 **Veredicto: EXISTE** el núcleo del *triage estático* de MobSF para Android (manifiesto,
 componentes, permisos, flags del binario, secretos embebidos), escrito en Rust puro, sin Java.
 
-### 1.3 Endurecimiento del binario (PIE / RELRO / canary) y entropía
+# ## 1.3 Binary hardening (PIE / RELRO / canary) and entropy
 
 | Capacidad | Dónde existe | Verificación |
 |---|---|---|
@@ -85,7 +85,7 @@ extraído** (`binwalk_die::analyze_binary_full` toma una ruta). Para cerrar el c
 analiza: hoy `apk_inventory::analyze_apk` las **enumera** (`native_libs`, `abis`) pero no las
 analiza.
 
-### 1.4 Ocultación de root, RASP y detección de entorno
+# ## 1.4 Root Hiding, RASP and Environment Detection
 
 | Capacidad | Dónde existe | Verificación |
 |---|---|---|
@@ -100,7 +100,7 @@ qué delata el root ante una app concreta y proponer la remediación. **No** exi
 ofensiva (bypassear el RASP de una app de terceros para auditarla), que es la que describe el
 manual y que queda fuera de alcance (§4).
 
-### 1.5 Cliente ADB nativo y superficie de UI
+# ## 1.5 Native ADB Client and UI Surface
 
 | Capacidad | Dónde existe | Verificación |
 |---|---|---|
@@ -123,7 +123,7 @@ app. Lo que **no** existe es la capa de arriba: *resolver un selector* contra el
 accesibilidad, *esperar a que la UI se estabilice*, *reintentar una aserción que parpadea* y
 *componer todo eso en un flujo declarativo*. Ese hueco es exactamente lo que propone §5.
 
-### 1.6 Instrumentación dinámica (Frida) y DBI
+# ## 1.6 Dynamic Instrumentation (Frida) and DBI
 
 | Capacidad | Dónde existe | Verificación |
 |---|---|---|
@@ -140,7 +140,7 @@ accesibilidad, *esperar a que la UI se estabilice*, *reintentar una aserción qu
 OkHttp/`openConnection`). **Falta**: un *agente* con `rpc.exports` (la superficie que Brida
 consume) y un puente entre Burp y ese agente. Ver §7.
 
-### 1.7 Sincronización, NDJSON y bóveda de sesiones
+# ## 1.7 Synchronization, NDJSON and session vault
 
 | Capacidad | Dónde existe | Verificación |
 |---|---|---|
@@ -151,7 +151,7 @@ consume) y un puente entre Burp y ese agente. Ver §7.
 **Veredicto: EXISTE** la infraestructura de ingesta NDJSON + índice que un flujo de tráfico
 interceptado puede reutilizar tal cual (no hay que escribirla).
 
-### 1.8 Firma, backup y otros (contexto, fuera del manual)
+# ## 1.8 Signature, backup and others (context, outside the manual)
 
 No forman parte del manual pero condicionan el diseño (p. ej. el requisito de "firmar la APK bajo
 prueba" de Calabash):
@@ -164,7 +164,7 @@ prueba" de Calabash):
 * `rust-core/src/drive_client.rs` — subida por trozos a Drive (`:181`, `:204`).
 * `rust-core/src/channel.rs` — estado y publicación del canal (túnel Cloudflare + DuckDNS).
 
-### 1.9 Canal LAN (descubrimiento sin Internet)
+# ## 1.9 LAN Channel (discovery without Internet)
 
 | Capacidad | Dónde existe | Verificación |
 |---|---|---|
@@ -180,7 +180,7 @@ la **capa de protocolo** (emparejamiento, autenticación, mensajes con tipado, p
 exactamente lo que aporta la especificación de KDE Connect (§2, fila de KDE Connect). El plan de
 `REPO_TRIAGE.md` (Top 10 nº1) se apoya en este módulo ya existente, no en empezar de cero.
 
-### 1.10 Superficie MCP y registro de capacidades
+# ## 1.10 MCP surface and capacity register
 
 | Capacidad | Dónde existe | Verificación |
 |---|---|---|
@@ -194,7 +194,7 @@ exactamente lo que aporta la especificación de KDE Connect (§2, fila de KDE Co
 publique en un remoto o mate procesos se ejecuta sin `confirm: true`** (`mcp_ext.rs:9-10`). La tool
 `qa_run` que se propone en §5 hereda esa política.
 
-### 1.11 Resumen de estado
+# ## 1.11 Status Summary
 
 | Bloque del manual | Estado en MegaDaemon |
 |---|---|
@@ -215,7 +215,7 @@ publique en un remoto o mate procesos se ejecuta sin `confirm: true`** (`mcp_ext
 
 ---
 
-## 2. Matriz manual → MegaDaemon
+# #2. Manual array → MegaDaemon
 
 Esfuerzo: **S** = 1-2 días · **M** = ~1 semana · **L** = 2-4 semanas · **XL** = > 1 mes.
 
@@ -269,7 +269,7 @@ Esfuerzo: **S** = 1-2 días · **M** = ~1 semana · **L** = 2-4 semanas · **XL*
 
 ---
 
-## 3. Qué NO se implementa y por qué
+# #3. What is NOT implemented and why
 
 Esta sección es una **decisión de alcance del proyecto**, no un juicio sobre el manual. El manual
 describe un ecosistema de herramientas de penetration testing comercial y ofensiva. MegaDaemon
@@ -277,7 +277,7 @@ opera un dispositivo **propio** con el propósito de **administración y automat
 frontera se define por el destinatario de la acción y por el tipo de transformación que se hace
 sobre el software.
 
-### 3.1 La frontera, en dos frases
+# ## 3.1 The border, in two sentences
 
 * **Sí**: análisis, auditoría, escaneo y *laboratorio* sobre apps y sobre el propio dispositivo —
   inventarios, detección de fugas, auditoría de hardening, flujo de QA, intercepción de tráfico de
@@ -285,7 +285,7 @@ sobre el software.
 * **No**: alterar la lógica de negocio de terceros, no descifrar material protegido por DRM, no
   suplantar compras verificadas ni saltar controles de licencia.
 
-### 3.2 Lista explícita de "no" (con el motivo de ingeniería)
+# ## 3.2 Explicit list of "no" (with engineering reason)
 
 | No se implementa | Motivo |
 |---|---|
@@ -299,7 +299,7 @@ sobre el software.
 | Distribución de exploits públicos (el propio drozer publica "public Android exploits") | MegaDaemon produce **informes**, no exploits. El formato de salida es JSON/NDJSON con severidad y remediación. |
 | Emulador de Android propio para análisis de malware | El dispositivo del usuario **es** el entorno de análisis. Multiplicar emuladores no aporta al objetivo. |
 
-### 3.3 Qué se hace en su lugar
+# ## 3.3 What is done instead
 
 | Capacidad del manual | Equivalente en MegaDaemon (dentro de la frontera) |
 |---|---|
@@ -310,14 +310,14 @@ sobre el software.
 
 ---
 
-## 4. El motor de QA en Rust
+# #4. The QA Engine in Rust
 
-### 4.1 Fichero propuesto
+# ## 4.1 Proposed file
 
 `rust-core/src/qa_engine.rs` — un solo módulo, sin dependencias nuevas (todo con `serde` /
 `serde_json`, ya presentes en `Cargo.toml`).
 
-### 4.2 Por qué este diseño y no otro
+# ## 4.2 Why this design and not another
 
 1. **Caja negra, no caja blanca.** Espresso/Kaspresso/Detox/Patrol exigen instrumentación dentro
    de la app ⇒ exigen el código fuente ⇒ no aplican al modelo de MegaDaemon (agente externo
@@ -333,7 +333,7 @@ sobre el software.
    `sleep()`. La solución es *esperar por condición* sobre el árbol de accesibilidad, con
    timeout, no dormir.
 
-### 4.3 Contrato de tipos
+# ## 4.3 Type contract
 
 ```rust
 //! Motor de QA declarativo: flows, selectores, aserciones y planificador.
@@ -692,7 +692,7 @@ El motor se expone como **acción de tool**, no como paso del bucle:
 
 ---
 
-## 5. Harness de seguridad en Rust
+# #5. Security Harness in Rust
 
 Dos módulos nuevos, ambos **puros** (funciones que reciben datos y devuelven `serde_json::Value`),
 porque el proyecto ya tiene ese patrón (`apk_inventory::parse_dumpsys_packages`,
@@ -1002,7 +1002,7 @@ diseño las separa en dos fases: `ipc_audit::components_from_manifest` +
 sólo contra apps propias o dentro de un laboratorio). La función que **construye** el comando
 (`probe_*_command`) es pura y testeable; la que lo **ejecuta** recibe un `exec` inyectado.
 
-### 5.3 Integración de los dos módulos con lo existente
+# ## 5.3 Integration of the two modules with the existing
 
 | Consumidor | Punto de integración |
 |---|---|
@@ -1016,7 +1016,7 @@ sólo contra apps propias o dentro de un laboratorio). La función que **constru
 
 ## 6. Intercepción de tráfico
 
-### 6.1 Qué hay ya y qué falta
+# ## 6.1 What is already there and what is missing
 
 | Pieza | Estado | Dónde |
 |---|---|---|
@@ -1031,7 +1031,7 @@ sólo contra apps propias o dentro de un laboratorio). La función que **constru
 | **Relé entre el agente y una herramienta de proxy** | **AUSENTE** | — |
 | **Proxy / MITM propio** | **AUSENTE** | — |
 
-### 6.2 El problema que resuelve Brida y por qué el diseño proposed lo replica sin Pyro4
+# ## 6.2 The problem that Brida solves and why the proposed design replicates it without Pyro4
 
 Brida (MIT, `federicodotta/Brida`) es una **extensión de Burp Suite en Java** que:
 
@@ -1046,7 +1046,7 @@ Python es el extractor embebido de `sync.rs`, `assets/sync_extract.py`). Meter P
 proyecto contradice la restricción de diseño. La propuesta es **replicar el patrón de Brida con un
 transporte JSON-RPC trivial**, que es lo que Brida hace por debajo.
 
-### 6.3 Diseño del puente (propuesta, NO implementado)
+# ## 6.3 Bridge design (proposed, NOT implemented)
 
 Tres piezas nuevas:
 
@@ -1124,7 +1124,7 @@ respuesta descifrada) se puede anexar como un registro NDJSON en el almacén de 
 (`sync::ingest_conversations` sirve de patrón), de modo que el tráfico capturado queda
 **buscable** con `sync::search` sin escribir un almacén nuevo.
 
-### 6.4 Alternativa más simple (sin Burp)
+# ## 6.4 Simpler alternative (without Burp)
 
 Si el objetivo es **auditar** y no **fuzzear**, el proxy puede ser `mitmproxy` (MIT) corriendo en
 el PC del usuario con su API Python, y MegaDaemon habla con él por HTTP:
@@ -1136,7 +1136,7 @@ el PC del usuario con su API Python, y MegaDaemon habla con él por HTTP:
 Es menos potente que Brida (no hay Intruder) pero es **más barato** y cubre el caso
 "auditar el tráfico de mi cuenta".
 
-### 6.5 Qué NO hace este diseño
+# ## 6.5 What this design does NOT do
 
 * No descifra material protegido por la app: sólo llama a las funciones **de la propia app**, que
   es exactamente el truco de Brida (y funciona porque la app debe poder descifrar).
@@ -1146,7 +1146,7 @@ Es menos potente que Brida (no hay Intruder) pero es **más barato** y cubre el 
 
 ---
 
-## 7. Plan de fases
+# #7. Phase plan
 
 | Fase | Contenido | Esfuerzo | Depende de |
 |---|---|---|---|
@@ -1180,7 +1180,7 @@ runner de QA, ambos con informe JSON.
 
 ---
 
-## 9. Referencias internas del repositorio
+# #9. Internal repository references
 
 | Ruta | Relación con este documento |
 |---|---|

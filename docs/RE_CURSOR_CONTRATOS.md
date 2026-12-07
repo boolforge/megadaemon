@@ -1,4 +1,4 @@
-# RE DE PRODUCTO — CURSOR 3.32.4: CONTRATOS APROVECHABLES PARA MEGADAEMON
+# PRODUCT RE — CURSOR 3.32.4: USABLE CONTRACTS FOR MEGADAEMON
 
 > **Licencia y redistribución.** Cursor es **proprietary** (Anysphere Inc.); aquí sólo hay
 > **análisis de formato y rutas**, y **ningún material redistribuido**. Este documento cita
@@ -32,7 +32,7 @@ literales, con los bloques de código largos recortados.
 
 ---
 
-## 0. Resumen ejecutivo
+# #0. Executive Summary
 
 **9 contratos medidos.** Copiables tal cual por MegaDaemon: **hooks**, **custom modes**,
 **el daemon MCP stateless**, **allowlists de permisos**, **convenciones OTel GenAI**,
@@ -53,7 +53,7 @@ literales, con los bloques de código largos recortados.
 
 ---
 
-## 1. CONTRATO 1 — Manifiesto de extensiones y puntos de entrada
+# # 1. CONTRACT 1 — Manifesto of extensions and entry points
 
 **Ruta base:** `usr/share/cursor/resources/app/extensions/`
 
@@ -85,9 +85,9 @@ Detalle: `docs/medidas/cursor/01_manifiesto_extensiones.md`.
 
 ---
 
-## 2. CONTRATO 2 — Agent rules, skills y custom modes
+# # 2. CONTRACT 2 — Agent rules, skills and custom modes
 
-### 2.1 Dónde viven
+# ## 2.1 Where they live
 
 `out/vs/workbench/workbench.desktop.main.js:748` (módulo `cursorRules.js`) declara nueve raíces
 de descubrimiento. Cursor lee skills de **cuatro** ecosystems distintos además del propio:
@@ -110,7 +110,7 @@ inter-vendor) y `.cursor/skills`. También dos raíces de plugins (`.cursor/plug
 `workbench.desktop.main.js:832`: Cursor **crea** `~/.cursor/agents` y lo vigila con un watcher
 (el mensaje de log avisa de que el watch puede no engancharse hasta que exista).
 
-### 2.2 Tipos de regla
+# ## 2.2 Rule types
 
 `workbench.desktop.main.js:18381` define cinco tipos discriminados: `global`, `fileGlobbed`,
 `agentFetched`, `manuallyAttached` y `none`. El objeto regla tiene 15 campos comparados:
@@ -118,7 +118,7 @@ inter-vendor) y `.cursor/skills`. También dos raíces de plugins (`.cursor/plug
 `gitRemoteOrigin`, `parseError`, `warnings`, `environments`, `disabledEnvironments`, `plugin`,
 `marketplace`, `pluginId`, `marketplaceId`.
 
-### 2.3 Formato del fichero de regla
+# ## 2.3 Rule file format
 
 **Escritura** (`workbench.desktop.main.js:18387-18390`): frontmatter delimitado por `---` con las
 líneas `description: …`, `globs: …` y `alwaysApply: true|false`, seguido del cuerpo Markdown.
@@ -184,7 +184,7 @@ Enums medidos:
 Modos internos del producto (literales, misma línea): `AGENT`, `ASK`, `EDIT`, `DEBUG`.
 La UI separa built-in de custom por el campo `source` (`workbench.desktop.main.js:17651`).
 
-### 2.7 Reglas por defecto
+# ## 2.7 Default rules
 
 **No existen.** `find . -name "*.mdc"` → **0 resultados** en todo el paquete. Hecho medido;
 no volver a buscarlo.
@@ -193,9 +193,9 @@ Detalle: `docs/medidas/cursor/02_rules_skills_modes.md`.
 
 ---
 
-## 3. CONTRATO 3 — Hooks ⭐
+# #3. CONTRACT 3 — Hooks ⭐
 
-### 3.1 Dónde vive el fichero
+# ## 3.1 Where the file lives
 
 | Ámbito | Ruta | Evidencia |
 |---|---|---|
@@ -205,7 +205,7 @@ Detalle: `docs/medidas/cursor/02_rules_skills_modes.md`.
 | Scripts | `~/.cursor/hooks/beforePromptSubmit.sh` | `workbench.desktop.main.js:18714` |
 | Compat Claude Code | `~/.claude/settings.json`, `<ws>/.claude/settings.json`, `<ws>/.claude/settings.local.json` | `workbench.desktop.main.js:18705` |
 
-### 3.2 Formato
+# ## 3.2 Format
 
 `workbench.desktop.main.js:18714` — el propio producto genera el fichero con esta forma:
 
@@ -213,7 +213,7 @@ Detalle: `docs/medidas/cursor/02_rules_skills_modes.md`.
 { "version": 1, "hooks": { "beforeSubmitPrompt": [ { "command": "./hooks/beforePromptSubmit.sh" } ] } }
 ```
 
-### 3.3 Los 22 eventos
+# ## 3.3 The 22 events
 
 `workbench.desktop.main.js:634` (módulo `hook-step.ts`):
 `beforeShellExecution`, `beforeMCPExecution`, `afterShellExecution`, `afterMCPExecution`,
@@ -222,13 +222,13 @@ Detalle: `docs/medidas/cursor/02_rules_skills_modes.md`.
 `preCompact`, `subagentStart`, `subagentStop`, `preToolUse`, `postToolUse`,
 `postToolUseFailure`, `workspaceOpen`.
 
-### 3.4 Forma de una entrada
+# ## 3.4 Form of an entry
 
 `workbench.desktop.main.js:634` (`qmu`): `{type: "command"|"prompt", command, args?, prompt?,
 timeout?, loop_limit?, failClosed?}`. `args` debe ser un array de strings; el campo `shell`
 **no está soportado** (el producto avisa con un warning y usa el shell por defecto del sistema).
 
-### 3.5 El matcher es una REGEX
+# ## 3.5 The matcher is a REGEX
 
 `workbench.desktop.main.js:634` (`tgu`): matcher vacío, `"*"` o ausente ⇒ fires for all;
 una regex que no compila ⇒ **fires for all** (fail-open).
@@ -236,7 +236,7 @@ El sujeto del matcher depende del evento (`egu`): `command` para shell, `tool_na
 pre/post tool, `Read`, `Write`, `TabRead`, `TabWrite`, `UserPromptSubmit`, `Stop`,
 `AgentResponse`, `AgentThought` y `subagent_type`.
 
-### 3.6 Respuestas (JSON por stdout) y política de decisión
+# ## 3.6 Responses (JSON per stdout) and decision policy
 
 | Evento | Campos admitidos |
 |---|---|
@@ -254,7 +254,7 @@ dos lados dice `deny` gana `deny`; si no, `ask` gana sobre `allow`.
 → Es la pieza más valuable del contrato y encaja directo en `tool_policy.rs`, que ya tiene
 `PolicyDecision::{Allow, Prompt, Deny}` (`Prompt` ≈ `ask`).
 
-### 3.7 Compatibilidad con Claude Code
+# ## 3.7 Compatibility with Claude Code
 
 `workbench.desktop.main.js:634` (`claude-code-types.ts`): mapa de eventos de Claude a los de
 Cursor (`PreToolUse`→`preToolUse`, `UserPromptSubmit`→`beforeSubmitPrompt`, `Stop`→`stop`,
@@ -269,7 +269,7 @@ Detalle: `docs/medidas/cursor/03_hooks.md`.
 
 ---
 
-## 4. CONTRATO 4 — MCP
+# #4. CONTRACT 4 — MCP
 
 ### 4.1 Esquema de `mcp.json`
 
@@ -294,7 +294,7 @@ todos los dispositivos y en los cloud agents); `"placement": "client"` ⇒ local
 Citado en `workbench.desktop.main.js:20266`: el servidor «funcionará en cada ordenador en el
 que inicies sesión y en los cloud agents».
 
-### 4.3 Ámbitos y conflictos
+# ## 4.3 Areas and conflicts
 
 Ámbitos: `~/.cursor/mcp.json` (usuario), `<proyecto>/.cursor/mcp.json` (proyecto), la cuenta
 (servidor), el equipo (servidor) y los plugins. Al detectar diferencias se comparan **la URL,
@@ -304,7 +304,7 @@ todas las cabeceras, `auth.CLIENT_ID`, `auth.CLIENT_SECRET` y `auth.scopes`**
 Si las cabeceras incluyen `authorization` (case-insensitive) el servidor **no necesita login
 interactivo**: se queda con la cabecera y no hay nada que volver a autorizar.
 
-### 4.4 Proto de política y sobre de llamada
+# ## 4.4 Policy protocol and call envelope
 
 `extensions/cursor-mcp/dist/main.js:212`:
 - `McpServerTransport` = `UNSPECIFIED` · `STDIO` · `HTTP` (el fichero de config admite además
@@ -319,7 +319,7 @@ interactivo**: se queda con la cabecera y no hay nada que volver a autorizar.
 → **`symbolic_path_arguments`** es especialmente valioso: la ruta viaja simbólica y se resuelve
 donde corre la tool, así el daemon no necesita conocer el sistema de ficheros del usuario.
 
-### 4.5 Allowlists (JSON Schema literal, copiado)
+# ## 4.5 Allowlists (JSON Schema literal, copied)
 
 `extensions/cursor-always-local/schemas/permissions.schema.json` (1 839 B) define un objeto con
 `mcpAllowlist` (patrón `servidor:tool`, `servidor:*`, `*:tool`, `*:*`, con su regex de
@@ -336,9 +336,9 @@ Detalle: `docs/medidas/cursor/04_mcp.md`.
 
 ---
 
-## 5. CONTRATO 5 — Catálogo de tools del agente
+# # 5. CONTRACT 5 — Agent Tools Catalog
 
-### 5.1 Los 73 nombres
+# ## 5.1 The 73 names
 
 `out/vs/workbench/workbench.desktop.main.js:719`, función `I6u(e,t)`: mapea el nombre del
 caso proto al nombre de la tool en el cable. Catálogo completo (por familia):
@@ -368,13 +368,13 @@ caso proto al nombre de la tool en el cable. Catálogo completo (por familia):
 - **Otros**: `fetch`, `reflect`, `await`, `truncated`, `apply_agent_diff`, `ai_attribution`,
   `manage_access`, `search_conversations`, `start_grind_execution`, `start_grind_planning`
 
-### 5.2 Los esquemas de entrada: NOT MEASURED ⛔
+# ## 5.2 Input schemes: NOT MEASURED ⛔
 
 Los JSON Schema de las tools nativas **no están en el cliente**: los genera el backend
 (`api2.cursor.sh`) y llegan por RPC. Lo que sí está en el cliente es el `ToolSchema` MCP
 estándar (ver §9).
 
-### 5.3 Taxonomía de errores por tool (copiable)
+# ## 5.3 Taxonomy of errors by tool (copyable)
 
 `workbench.desktop.main.js:719`, para `delete_file`: `fileNotFound`, `notFile` (con
 `actualType`), `permissionDenied`, `fileBusy`, `rejected` (con `reason`), `error` y `success`.
@@ -386,7 +386,7 @@ Detalle: `docs/medidas/cursor/05_tools.md`.
 
 ---
 
-## 6. CONTRATO 6 — Contexto: qué entra al prompt
+# # 6. CONTRACT 6 — Context: what enters the prompt
 
 ### 6.1 El proto `agent.v1.RequestContext` (autoritativo)
 
@@ -419,7 +419,7 @@ queda excluido para ellos).
 
 ---
 
-## 7. CONTRATO 7 — Puente con el exterior
+# # 7. CONTRACT 7 — Bridge with the outside
 
 ### 7.1 Hosts
 
@@ -441,7 +441,7 @@ queda excluido para ellos).
 sign-in).
 **NOT MEASURED**: el cuerpo de `login_intent` y el refresco de tokens.
 
-### 7.3 Telemetría: convenciones OTel GenAI ⭐
+# ## 7.3 Telemetry: OTel GenAI conventions ⭐
 
 `out/vs/workbench/workbench.desktop.main.js:23` — nombres de span y atributos medidos:
 `ai.response.toolCalls`, `ai.prompt.messages`, `ai.prompt.tools`, `ai.model.id`,
@@ -457,7 +457,7 @@ Sentry (650 ocurrencias, `workbench.desktop.main.js:4`) reporta errores; Statsig
 ocurrencias) gestiona feature flags, con el flag de cliente `disable_statsig`
 (`workbench.desktop.main.js:494`). **No hay cliente de telemetría de producto propio medido.**
 
-### 7.4 Modelos
+# ## 7.4 Models
 
 **NOT MEASURED el catálogo**: los ids de modelo no son constantes del cliente. El model picker
 (`molten/dist/renderer/assets/glass-model-picker-DIQ_38mA.js:2`) consume la lista por RPC y
@@ -468,7 +468,7 @@ diálogos de confirmación por modelo (`confirmationDialogue` con `presentation`
 `usage-based-billing`), y modelo forzado por modo (`CustomSubagent.model` +
 `force_default_model`).
 
-### 7.5 Política de red MCP ⭐
+# ## 7.5 MCP Network Policy ⭐
 
 `out/vs/workbench/workbench.desktop.main.js:792` (módulo `mcp-url-utils.ts`): allowlist de
 **70 dominios** de servicios MCP de terceros, denylist, `mcpNetworkMode`,
@@ -481,7 +481,7 @@ Detalle: `docs/medidas/cursor/06_endpoints_contexto.md`.
 
 ---
 
-## 8. CONTRATO 8 — Licencia, precios, condiciones
+# # 8. CONTRACT 8 — License, prices, conditions
 
 ### 8.1 La EULA prohíbe explícitamente el RE
 
@@ -507,7 +507,7 @@ De `agent-host-daemon/dist/bin/daemon.cjs.LEGAL.txt` (11 025 B): `undici`/formda
 sin riesgo de backtracking. **Requisito para MegaDaemon: los matchers de hooks deben usar `re2`
 o un motor lineal, nunca backtracking con `regex`.**
 
-### 8.3 Precios: NOT MEASURED
+# ## 8.3 Prices: NOT MEASURED
 
 No hay literales de precio ni de plan en los bundles: el producto pregunta al servidor. Lo
 medido es que el billing es **por uso** y que existe una UI de *teams* que enlaza a
@@ -516,12 +516,12 @@ cuota NO son recuperables del paquete** (requieren consultar la web con `curl`).
 
 ---
 
-## 9. CONTRATO 9 — El «agent host daemon» ⭐
+# # 9. CONTRACT 9 — The “agent host daemon” ⭐
 
 Detalle completo: `docs/medidas/cursor/09_daemon_protocolo.md` y
 `docs/medidas/cursor/10_protocolo_mcp_stateless.md` (contrato de referencia del protocolo).
 
-### 9.1 Arranque, flags y backend
+# ## 9.1 Startup, flags and backend
 
 `agent-host-daemon/dist/bin/daemon.js` es un entrypoint Node ESM que importa seis módulos
 «at-start» (errores de stdio, fichero de entorno, endpoint de backend, guarda de build, sumidero
@@ -545,7 +545,7 @@ el arranque de un proceso: Node, libuv u OpenSSL) que alcanzan a los hijos pero 
 
 → **Patrón de seguridad copiable tal cual** para repartir secretos a los workers de MegaDaemon.
 
-### 9.3 El protocolo
+# ## 9.3 The protocol
 
 JSON-RPC 2.0 sobre MCP **stateless** (HTTP). Sobre JSON-RPC y los mensajes: §10 del contrato de
 referencia. En resumen: sobre de petición con `jsonrpc`, `id`, `method` y `params`;
@@ -555,7 +555,7 @@ notificaciones sin `id`; respuestas con `result` o con `error` {`code`, `message
 El handshake viaja en `params._meta` con tres claves: versión de protocolo, capacidades del
 cliente e información del cliente.
 
-### 9.4 Deadline-first y presupuestos de reintento ⭐
+# ## 9.4 Deadline-first and retry budgets ⭐
 
 `daemon.cjs:13924` — la envoltura de una llamada lleva `requestID`, `name`, `arguments`,
 `timeoutSeconds`, `startedAtEpochSeconds`, **`deadlineEpochSeconds`**, `mode` y `sessionId`.
@@ -567,7 +567,7 @@ cliente e información del cliente.
 responsable (server / transport / by_signature).
 → **copiable tal cual**.
 
-### 9.5 Lo que NO se pudo extraer ⛔
+# ## 9.5 What could NOT be extracted ⛔
 
 - **El CLI `cursor-agent` no está en el `.deb`.** `usr/share/cursor/bin/` sólo trae `cursor`,
   `cursor-tunnel` y `code-tunnel`; `usr/bin/` no existe. Se distribuye aparte ⇒ **su protocolo
@@ -649,7 +649,7 @@ Ficheros de destino ya existentes en el repo (tamaño actual medido):
 
 ---
 
-## 11. Lo que NO se pudo extraer (resumen explícito)
+# # 11. What could NOT be extracted (explicit summary)
 
 | # | Qué | Por qué |
 |---|---|---|
@@ -666,7 +666,7 @@ Ficheros de destino ya existentes en el repo (tamaño actual medido):
 
 ---
 
-## 12. Dónde está todo
+# #12. Where is everything
 
 | Qué | Ruta |
 |---|---|
@@ -677,7 +677,7 @@ Ficheros de destino ya existentes en el repo (tamaño actual medido):
 
 ---
 
-## 13. Recomendaciones al root
+# # 13. Recommendations to root
 
 1. **P0 — `hooks.json` + política deny>ask>allow**, con matcher sobre **`re2`** (nunca
    `regex` con backtracking). Encaja directo en `protocol.rs` + `tool_policy.rs`.

@@ -1,35 +1,35 @@
-//! MegaDaemon v13.4 — Judge of steps: separates what is CONFIRMED from what is
+// ! MegaDaemon v13.4 — Judge of steps: separates what is CONFIRMED from what is
 //! merely DECLARED.
 //!
-//! WHAT IT SOLVES
+// ! WHAT IT SOLVES
 //!
-//! When an agent (or a delegation) marks a step as "done", that "done" is
-//! not the same as "verified". This module introduces a three state
-//! **judgment** for every finished step:
+// ! When an agent (or a delegation) marks a step as "done", that "done" is
+// ! not the same as "verified". This module introduces a three state
+// ! **judgment** for every finished step:
 //!
 //!   * `Confirmed` — the step names a check and the check passes;
 //!   * `Declared` — the step has no check, its check is a reviewer, the
-//!     checks are disabled, or its command is **rejected** by the policy;
+// !     checks are disabled, or its command is **rejected** by the policy;
 //!   * `Mismatch` — the step is finished and its check fails.
 //!
-//! And it decides **what is done** with the check of a step that has just
-//! finished: run it with a time limit, run it without a limit, do not run it
-//! because it is rejected, or do not run it because the checks are disabled.
+// ! And it decides **what is done** with the check of a step that has just
+// ! finished: run it with a time limit, run it without a limit, do not run it
+// ! because it is rejected, or do not run it because the checks are disabled.
 //!
-//! WHY IT MATTERS IN MEGADAEMON
+// ! WHY IT MATTERS IN MEGADAEMON
 //!
 //! The delegation engine (`delegate.rs`) needs to tell "delegated and
-//! verified" apart from "delegated and claimed". Without that distinction, a
-//! plan that declares itself complete inflates the measured quality of an
+// ! verified" apart from "delegated and claimed". Without that distinction, a
+// ! plan that declares itself complete inflates the measured quality of an
 //! account (the EWMA of `delegate.rs` would rise with steps that were never
-//! verified) and the engine loses the ability to re-judge a step that was
+// ! verified) and the engine loses the ability to re-judge a step that was
 //! left in mismatch.
 //!
-//! HOW IT IS USED
+// ! HOW IT IS USED
 //!
-//! The module does not depend on any concrete plan type: it defines the
+// ! The module does not depend on any concrete plan type: it defines the
 //! trait `Step`, which can be fed from the delegation plan, the task plan
-//! or the skills. Everything is pure and testable without a network.
+// ! or the skills. Everything is pure and testable without a network.
 //!
 //! ORIGIN
 //!
@@ -37,46 +37,46 @@
 //! (`crates/agent-core/src/plan/judge.rs`, MIT) and adapted: instead of
 //! binding itself to the `Plan`/`Step`/`ItemId` types of that repo, the
 //! module defines its own `Step`/`Check`/`StepState`. The logic of
-//! selecting the steps to judge and the logic of rejecting commands are
-//! the ones of the upstream.
+// ! selecting the steps to judge and the logic of rejecting commands are
+// ! the ones of the upstream.
 
 use std::collections::HashMap;
 
-/// State of a step inside a plan.
+// / State of a step inside a plan.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum StepState {
-    /// The step is not finished yet.
+    // / The step is not finished yet.
     Pending,
-    /// The step is finished (not verified yet).
+    // / The step is finished (not verified yet).
     Done,
 }
 
-/// The check the plan demands before accepting a step.
+// / The check the plan demands before accepting a step.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Check {
-    /// A reviewer (human or agent) decides: there is no command to run.
+    // / A reviewer (human or agent) decides: there is no command to run.
     Reviewer,
-    /// It is enough that something exists (a path, a glob, ...).
+    // / It is enough that something exists (a path, a glob, ...).
     Exists(String),
-    /// A command that has to be run and whose result decides.
+    // / A command that has to be run and whose result you decide.
     Command(String),
 }
 
-/// The judgment about a finished step.
+// / The judgment about a finished step.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Judgment {
-    /// The step names a check and the check passed.
+    // / The step names a check and the check passed.
     Confirmed,
-    /// The step was not really verified: no check, a reviewer, the checks
-    /// disabled or the command rejected.
+    // / The step was not really verified: no check, a reviewer, the checks
+    // /disabled or the command rejected.
     Declared,
-    /// The step is finished and its check fails.
+    // / The step is finished and its check fails.
     Mismatch,
 }
 
 impl Judgment {
     /// The state as a short string (`confirmed`, `declared`, `mismatch`).
-    #[must_use]
+    # [must_use]
     pub const fn as_str(&self) -> &'static str {
         match self {
             Self::Confirmed => "confirmed",
@@ -86,40 +86,40 @@ impl Judgment {
     }
 }
 
-/// What is done with the check of a step that has just finished.
+// / What is done with the check of a step that you have just finished.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CheckExecution {
-    /// The step is judged without a command: it has no check, its check is a
+    // / The step is judged without a command: it has no check, its check is a
     /// reviewer, or it is an existence.
     Inline,
-    /// The command is a rejected gate: the step is left declared and no
+    // / The command is a rejected gate: the step is left declared and no
     /// command runs.
     Rejected,
     /// The checks are disabled (`seconds = 0`): the step is left declared
-    /// and no command runs.
+    // / and no command runs.
     Disabled,
-    /// The command runs in the worktree with the time limit.
+    // / The command runs in the worktree with the time limit.
     Run(String),
 }
 
-/// Minimal view of a step, so the module is not tied to a plan type.
+// / Minimal view of a step, so the module is not tied to a plan type.
 pub trait Step {
-    /// Stable identifier of the step inside its plan.
+    // / Stable identifier of the step inside its plan.
     fn id(&self) -> &str;
-    /// Current state of the step.
+    // / Current state of the step.
     fn state(&self) -> StepState;
-    /// Fingerprint of the content of the step: if it changes, the step is
-    /// judged again.
+    // / Fingerprint of the content of the step: if it changes, the step is
+    // / judged again.
     fn fingerprint(&self) -> String;
-    /// Check the plan demands for that step, if any.
+    // / Check the plan demands for that step, if any.
     fn check(&self) -> Option<&Check>;
 }
 
 /// Whether `command` is **rejected** by one of the gate prefixes.
 ///
-/// The comparison is by **whole words**, not by substring: the prefix
+// / The comparison is by **whole words**, not by substring: the prefix
 /// `git push` rejects `git push --force` but not `git pushx`.
-#[must_use]
+# [must_use]
 pub fn command_rejected(command: &str, rejected: &[String]) -> bool {
     rejected.iter().any(|prefix| {
         let mut words = command.split_whitespace();
@@ -130,16 +130,16 @@ pub fn command_rejected(command: &str, rejected: &[String]) -> bool {
 
 /// The steps of `current` that have to be judged.
 ///
-/// A step is judged if it is finished **and** also:
+// / A step is judged if it is finished **and** also:
 ///
-///   * it was not in the previous plan, or
-///   * it was but it was not finished, or
-///   * it has no previous judgment, or
+// /* it was not in the previous plan, or
+// /* it was but it was not finished, or
+// /* it has no previous judgment, or
 ///   * its previous judgment was `Mismatch` (it is judged again), or
-///   * its content changed with respect to the previous plan.
+// /* its content changed with respect to the previous plan.
 ///
-/// A step that is **not** finished is never judged.
-#[must_use]
+// / A step that is **not** finished is never judged.
+# [must_use]
 pub fn steps_to_judge<'a, P: Step>(
     current: &'a [P],
     previous: Option<&[P]>,
@@ -175,8 +175,8 @@ pub fn steps_to_judge<'a, P: Step>(
     to_judge
 }
 
-/// What is done with the check of a step that has just finished.
-#[must_use]
+// / What is done with the check of a step that you have just finished.
+# [must_use]
 pub fn check_execution(check: Option<&Check>, seconds: u64, rejected: &[String]) -> CheckExecution {
     match check {
         None | Some(Check::Reviewer | Check::Exists(_)) => CheckExecution::Inline,
@@ -193,8 +193,8 @@ pub fn check_execution(check: Option<&Check>, seconds: u64, rejected: &[String])
 }
 
 /// The steps of `current` that have to be judged at the end of a turn, in
-/// the order of the plan, with what is done with the check of each one.
-#[must_use]
+// / the order of the plan, with what is done with the check of each one.
+# [must_use]
 pub fn steps_to_run<P: Step>(
     current: &[P],
     previous: Option<&[P]>,
@@ -213,11 +213,11 @@ pub fn steps_to_run<P: Step>(
         .collect()
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    /// Test step.
+    // /Test step.
     #[derive(Clone, Debug)]
     struct TestStep {
         id: String,
@@ -257,14 +257,14 @@ mod tests {
         }
     }
 
-    #[test]
+    # [test]
     fn a_pending_step_is_not_judged() {
         let current = vec![TestStep::new("a", StepState::Pending, "text")];
         let to_judge = steps_to_judge(&current, None, |_| None);
         assert!(to_judge.is_empty());
     }
 
-    #[test]
+    # [test]
     fn a_new_step_is_judged() {
         let current = vec![TestStep::new("a", StepState::Done, "text")];
         let to_judge = steps_to_judge(&current, None, |_| None);
@@ -272,7 +272,7 @@ mod tests {
         assert_eq!(to_judge[0].id(), "a");
     }
 
-    #[test]
+    # [test]
     fn the_same_step_already_judged_is_not_judged_again() {
         let previous = vec![TestStep::new("a", StepState::Done, "text")];
         let current = vec![TestStep::new("a", StepState::Done, "text")];
@@ -280,7 +280,7 @@ mod tests {
         assert!(to_judge.is_empty());
     }
 
-    #[test]
+    # [test]
     fn a_step_whose_text_changed_is_judged() {
         let previous = vec![TestStep::new("a", StepState::Done, "old text")];
         let current = vec![TestStep::new("a", StepState::Done, "new text")];
@@ -288,7 +288,7 @@ mod tests {
         assert_eq!(to_judge.len(), 1);
     }
 
-    #[test]
+    # [test]
     fn a_mismatch_is_judged_again() {
         let previous = vec![TestStep::new("a", StepState::Done, "text")];
         let current = vec![TestStep::new("a", StepState::Done, "text")];
@@ -296,7 +296,7 @@ mod tests {
         assert_eq!(to_judge.len(), 1);
     }
 
-    #[test]
+    # [test]
     fn without_a_previous_judgement_the_step_is_judged() {
         let previous = vec![TestStep::new("a", StepState::Done, "text")];
         let current = vec![TestStep::new("a", StepState::Done, "text")];
@@ -304,7 +304,7 @@ mod tests {
         assert_eq!(to_judge.len(), 1);
     }
 
-    #[test]
+    # [test]
     fn a_step_that_did_not_finish_before_is_judged() {
         let previous = vec![TestStep::new("a", StepState::Pending, "text")];
         let current = vec![TestStep::new("a", StepState::Done, "text")];
@@ -312,7 +312,7 @@ mod tests {
         assert_eq!(to_judge.len(), 1);
     }
 
-    #[test]
+    # [test]
     fn the_rejected_prefix_is_by_whole_words() {
         let rejected = vec!["git push".to_string()];
         assert!(command_rejected("git push --force", &rejected));
@@ -321,12 +321,12 @@ mod tests {
         assert!(!command_rejected("git status", &rejected));
     }
 
-    #[test]
+    # [test]
     fn without_prefixes_there_are_no_rejections() {
         assert!(!command_rejected("git push", &[]));
     }
 
-    #[test]
+    # [test]
     fn a_check_without_a_command_is_judged_inline() {
         assert_eq!(check_execution(None, 60, &[]), CheckExecution::Inline);
         assert_eq!(
@@ -339,7 +339,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn a_rejected_command_does_not_run() {
         let rejected = vec!["rm -rf".to_string()];
         let execution =
@@ -347,19 +347,19 @@ mod tests {
         assert_eq!(execution, CheckExecution::Rejected);
     }
 
-    #[test]
+    # [test]
     fn with_a_zero_limit_the_command_does_not_run() {
         let execution = check_execution(Some(&Check::Command("cargo test".into())), 0, &[]);
         assert_eq!(execution, CheckExecution::Disabled);
     }
 
-    #[test]
+    # [test]
     fn a_normal_command_runs_with_its_text() {
         let execution = check_execution(Some(&Check::Command("cargo test".into())), 60, &[]);
         assert_eq!(execution, CheckExecution::Run("cargo test".into()));
     }
 
-    #[test]
+    # [test]
     fn the_steps_to_run_follow_the_order_of_the_plan() {
         let current = vec![
             TestStep::new("a", StepState::Done, "t1")
@@ -375,7 +375,7 @@ mod tests {
         assert_eq!(output[1].1, CheckExecution::Inline);
     }
 
-    #[test]
+    # [test]
     fn the_judgement_has_a_short_name() {
         assert_eq!(Judgment::Confirmed.as_str(), "confirmed");
         assert_eq!(Judgment::Declared.as_str(), "declared");

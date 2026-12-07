@@ -1,10 +1,10 @@
-# Resiliencia de MegaDaemon: cómo se vuelve a encontrar el móvil
+# MegaDaemon resilience: how to find your mobile again
 
 > Estado: **medido** en el dispositivo real (Galaxy S21 Ultra, Exynos 2100,
 > Android 14, Magisk Kitsune) y en el sandbox. Todo lo que aquí va lleva la
 > fecha o el SHA con el que se comprobó.
 
-## 0. El problema, medido
+# # 0. The problem, measured
 
 El 2026-11-21 el enjambre llevaba horas sin poder hablar con el móvil. La
 cadena de causas, todas verificadas:
@@ -21,7 +21,7 @@ Cada uno de estos cinco está corregido y verificado en `main` (ver §4).
 El punto que queda abierto **no es de código**: es que el A record del
 canónico lo tiene que publicar el PC de casa.
 
-## 1. Los cuatro canales, y cuál manda cuando
+# #1. The four channels, and which one rules when
 
 El objetivo de diseño es que **la pérdida de un canal no ciegue al
 enjambre**. Cada canal tiene un requisito distinto, y no se solapan:
@@ -38,7 +38,7 @@ oficial cae al respaldo, es un **fallo**, no un aviso ⇒ `tools/verify_canal.sh
 lo marca como `FAIL`. "CANAL OK" significa de verdad que el enjambre
 encuentra al móvil.
 
-### 1.1 El canal LAN (nuevo, y el que de verdad resuelve el problema)
+# ## 1.1 The LAN channel (new, and the one that really solves the problem)
 
 Hasta ahora, la única forma de alcanzar el móvil era por internet y por
 terceros. Con internet caído, o con DuckDNS mal configurado, el móvil
@@ -71,7 +71,7 @@ móvil encontrado por LAN: s21-ulta
 **Límite honesto**: la difusión UDP **no cruza routers**. Sirve en la misma
 subred (casa). Para salir a casa hace falta el canal 2/3.
 
-## 2. Los tres que se auto-reparan solos
+# #2. The self-repairing three
 
 | Componente | Qué hace | Quién lo relanza |
 |---|---|---|
@@ -83,7 +83,7 @@ subred (casa). Para salir a casa hace falta el canal 2/3.
 Los cuatro están en `/data/adb/service.d/` ⇒ **sobreviven a un reinicio del
 móvil** sin intervención manual.
 
-## 3. Recuperación en un comando
+# #3. Recovery in one command
 
 ```sh
 su -mm -c 'sh /data/local/tmp/megadaemon/phone-recover.sh'
@@ -111,7 +111,7 @@ Qué garantiza al terminar:
 Opciones: `--diagnostico` (sólo informe, no cambia nada), `--install <ruta>`,
 `--no-tunnel` (recuperación sin internet).
 
-## 4. Qué se corrigió (con SHA)
+# #4. What was fixed (with SHA)
 
 | Corrección | Commit | Qué arregla |
 |---|---|---|
@@ -126,7 +126,7 @@ Opciones: `--diagnostico` (sólo informe, no cambia nada), `--install <ruta>`,
 | Un solo escritor del DNS | `c7c0e2c` | `duckdns-updater` ya no toca el canónico (salvo `--allow-canonical`) |
 | Canal LAN (beacon) | este bloque | Descubrimiento del móvil **sin internet** |
 
-## 5. Lo que queda en manos del usuario (y por qué no es código)
+# #5. What is left in the user's hands (and why it is not code)
 
 Tres cosas no las puede hacer ningún agente, porque dependen del entorno
 físico del usuario:
@@ -148,7 +148,7 @@ Y una cuarta, opcional pero la más útil para desbloquear el AEAD:
    — aunque el layout, el KDF, el key-check y el HMAC del payload ya están
    medidos y verdes.
 
-## 6. Comprobación de estado (una sola pregunta)
+# #6. Status Check (Single Question)
 
 ```sh
 bash tools/verify_canal.sh

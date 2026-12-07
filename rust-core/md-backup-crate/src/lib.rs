@@ -1,6 +1,6 @@
 //! `md-backup-core`: el **mismo** motor de backup, compilado **sólido**.
 //!
-//! QUÉ ES ESTO
+// ! WHAT IS THIS
 //! -----------
 //! El crate `megadaemon-core` tiene 200+ módulos (DEX, capstone, tree-sitter,
 //! SQLite, kiosk…). El motor de backup (`backup_apps`) necesita de él un
@@ -8,35 +8,35 @@
 //! `drive_native`, `drive_client`, `google_auth`, `backup_plan`, `llm_gateway`
 //! y `providers`.
 //!
-//! MEASURED 2026-11-22: compilar el crate entero para ARM64 pedía **~2,2 GB**
-//! al rustc ⇒ el OOM killer lo mataba (6 SIGKILL) en este sandbox de 3 GB,
-//! donde además otros agentes compilan a la vez. Con este crate, el pico baja
+// ! MEASURED 2026-11-22: compiling the entire crate for ARM64 requested **~2.2 GB**
+// ! to rustc ⇒ the OOM killer killed it (6 SIGKILL) in this 3 GB sandbox,
+// ! where other agents also compile at the same time. With this crate, the peak goes down
 //! a ~400 MB y el binario `md-backup` **entra**.
 //!
 //! CÓMO
 //! ---
 //! * **Los ficheros fuente son los MISMOS** del crate principal (`#[path]`),
-//!   así que no hay dos implementaciones que puedan divergir.
+// !   so no two implementations can diverge.
 //! * El CLI es **el mismo fichero**: `src/main.rs` hace `include!` de
 //!   `rust-core/src/bin/md-backup.rs`.
-//! * Los tres módulos que se extrajeron del crate grande para poder aislar
+// ! * The three modules that were extracted from the large crate to be able to isolate
 //!   el motor (`backup_io`, `backup_glob`, `state_dir`) **viven en el crate
-//!   principal** y aquí se incluyen igual ⇒ una sola fuente de verdad.
+// !   main** and here they are included equally ⇒ a single source of truth.
 //!
-//! Lo que NO entra aquí (y por qué no pasa nada):
+// ! What DOES NOT fit here (and why nothing happens):
 //!
 //! * `cockpit_server`: el motor sólo usa `state_dir()` ⇒ aquí se provee un
 //!   *shim* que delega en `crate::state_dir` (la MISMA función).
-//! * El resto del daemon (adb, DEX, kiosk…): no hacen falta para respaldar.
+// ! * The rest of the daemon (adb, DEX, kiosk...): they are not necessary to backup.
 
 #![allow(clippy::too_many_arguments)]
 
-// --- El motor de backup -------------------------------------------------- //
+// --- The backup engine -------------------------------------------------- //
 #[path = "../../src/backup_io.rs"]
 pub mod backup_io;
 #[path = "../../src/backup_glob.rs"]
 pub mod backup_glob;
-#[path = "../../src/state_dir.rs"]
+# [path="../../src/state_dir.rs"]
 pub mod state_dir;
 #[path = "../../src/util_fs.rs"]
 pub mod util_fs;
@@ -50,34 +50,34 @@ pub mod backup_crypto;
 pub mod backup_formats;
 #[path = "../../src/backup_apps.rs"]
 pub mod backup_apps;
-#[path = "../../src/backup_plan.rs"]
+# [path="../../src/backup_plan.rs"]
 pub mod backup_plan;
 
-// --- Drive nativo -------------------------------------------------------- //
-#[path = "../../src/drive_client.rs"]
+// --- Native Drive -------------------------------------------------------- //
+# [path="../../src/drive_client.rs"]
 pub mod drive_client;
-#[path = "../../src/google_auth.rs"]
+# [path="../../src/google_auth.rs"]
 pub mod google_auth;
-#[path = "../../src/drive_native.rs"]
+# [path="../../src/drive_native.rs"]
 pub mod drive_native;
 
 
-// --- Arsenal del gateway (módulos reales, sin dependencias) --------------- //
+// --- Gateway array (real modules, no dependencies) --------------- //
 #[path = "../../src/accelerator_policy.rs"]
 pub mod accelerator_policy;
 #[path = "../../src/npu_nnapi.rs"]
 pub mod npu_nnapi;
-#[path = "../../src/npu_bridge.rs"]
+# [path="../../src/npu_bridge.rs"]
 pub mod npu_bridge;
-#[path = "../../src/binwalk_die.rs"]
+# [path="../../src/binwalk_die.rs"]
 pub mod binwalk_die;
 #[path = "../../src/cirx_rtl.rs"]
 pub mod cirx_rtl;
 #[path = "../../src/kaitai_imhex.rs"]
 pub mod kaitai_imhex;
 
-// --- El gateway LLM (para el plan validado) ------------------------------ //
-#[path = "../../src/power_policy.rs"]
+// --- The LLM gateway (for the validated plan) ------------------------------ //
+# [path="../../src/power_policy.rs"]
 pub mod power_policy;
 #[path = "../../src/provider_catalog.rs"]
 pub mod provider_catalog;
@@ -87,26 +87,26 @@ pub mod providers;
 pub mod llm_gateway;
 
 /// Shim de `seere_v11`: el motor de backup sólo lo usa como **fallback local**
-/// cuando todos los proveedores cloud fallan (y para el arsenal de root del
-/// modo híbrido), que es un camino opcional.
+// / when all cloud providers fail (and for the root arsenal of the
+// / hybrid mode), which is an optional path.
 ///
 /// MEASURED 2026-11-22: `seere_v11` arrastra `bindiff`, `cfg_lifter`,
 /// `freezer`, `rea_assistant` y `rom_locator` (92 KB + 5 módulos) ⇒ incluirlo
-/// aquí arrastraría medio crate al binario del backup. Este shim **lo dice
-/// claramente** en vez de fingir: el camino cloud (el que se usa) no lo
-/// necesita.
+// / here I would drag half a crate to the backup binary. This shim **says it
+// / clearly** instead of pretending: the cloud path (the one used) is not
+// / needs.
 pub mod seere_v11 {
-    /// Arsenal local: aquí no hay ejecución de root (el motor de backup no la
-    /// necesita); lo dice sin adornos.
+    // / Local Arsenal: there is no root execution here (the backup engine does not
+    // / needs); He says it without embellishment.
     pub struct Arsenal;
 
     impl Arsenal {
-        /// Crea el arsenal (sin ejecución: ver la nota del módulo).
+        // / Create the arsenal (without execution: see module note).
         pub fn new(_dry: bool, _allow_exec: bool, _allow_external: bool) -> Arsenal {
             Arsenal
         }
 
-        /// Ejecuta una orden como root: **no disponible** en este binario.
+        // / Execute a command as root: **not available** in this binary.
         pub fn exec_root(&self, cmd: &str) -> String {
             format!(
                 "ERR:el binario de backup no incluye el arsenal local (orden ignorada: {cmd})"
@@ -114,7 +114,7 @@ pub mod seere_v11 {
         }
     }
 
-    /// Fallback local: **no disponible** en este binario (ver la nota).
+    // / Local fallback: **not available** in this binary (see note).
     pub fn run_seere_v11(
         _prompt: &str,
         _max_turns: usize,
@@ -135,7 +135,7 @@ pub mod seere_v11 {
 
 /// Shim de `cockpit_server`: el motor sólo usa `state_dir()`.
 pub mod cockpit_server {
-    /// Directorio de estado (delega en el módulo canónico).
+    // / State directory (delegates to the canonical module).
     pub fn state_dir() -> String {
         crate::state_dir::state_dir()
     }

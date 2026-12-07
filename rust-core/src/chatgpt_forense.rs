@@ -1,42 +1,42 @@
-//! The forensic archiver of ChatGPT.
+// ! The forensic archiver of ChatGPT.
 //!
-//! WHY THIS MODULE EXISTS
+// ! WHY THIS MODULE EXISTS
 //! ----------------------
-//! The daemon already synchronizes the conversations of ChatGPT
+// ! The daemon already synchronizes the conversations of ChatGPT
 //! (`crate::sync_web`), but it NORMALIZES them: the `mapping` of the
 //! conversation is flattened into a list ordered by `create_time`, the nodes
-//! without a message are dropped, the non textual parts of the content are
-//! reduced to a descriptor, and the raw JSON of the answer is never written.
+// ! Without a message are dropped, the non-textual parts of the content are
+// ! reduced to a descriptor, and the raw JSON of the answer is never written.
 //!
-//! A normalizer is the right thing for a search engine and the wrong thing
-//! for an archive.  An archive keeps the original bytes, the tree of the
-//! messages with its alternative branches, the multimodal metadata and every
-//! attachment, and it can PROVE what it stores: a hash per file.
+// ! A normalizer is the right thing for a search engine and the wrong thing
+// ! for an archive.  An archive keeps the original bytes, the tree of the
+// ! messages with its alternative branches, the multimodal metadata and every
+// ! attachment, and it can PROVE what it stores: a hash per file.
 //!
-//! WHAT IT DOES
+// ! WHAT IT DOES
 //! ------------
 //! 1. `archivar`: it walks the real endpoints of the web of ChatGPT, writes
-//!    the RAW bytes of every answer to disk BEFORE parsing them, and derives
-//!    from them the tree, the readable formats and the attachments.
+// !    the RAW bytes of every answer to disk BEFORE parsing them, and derives
+// !    from them the tree, the readable formats and the attachments.
 //! 2. `verificar`: it recomputes the hashes and compares them with the
 //!    manifest.
 //! 3. `indexar`: it rebuilds the manifest (and the trees) from the raw files.
 //! 4. `informe` and `estado`: the summary of the archive.
 //!
-//! THE TRANSPORT
+// ! THE TRANSPORT
 //! -------------
 //! The `curl` of the device, like the rest of the web layer
 //! (`crate::sync_web`): Cloudflare answers 401/403 to the clients whose TLS
-//! fingerprint is not the one of a browser.  The BODY travels to a FILE
+// ! fingerprint is not the one of a browser.  The BODY travels to a FILE
 //! (`curl --output`), never through a `String` of Rust: the bytes that are
-//! archived are the bytes that arrived, not the bytes that survived a lossy
+// ! archived are the bytes that arrived, not the bytes that survived a loss
 //! conversion.
 //!
-//! THE SESSION
+// ! THE SESSION
 //! -----------
 //! The session harvested by the daemon (`crate::sync_web::harvest_sessions`):
-//! the cookies of the WebView of the app or of the browser.  There is NO
-//! invented OAuth here: a Google token is not a credential of ChatGPT, and
+// ! the cookies of the WebView of the app or of the browser.  There is NO
+// ! invented OAuth here: a Google token is not a credential of ChatGPT, and
 //! the endpoints of `/backend-api` are internal endpoints of the web, without
 //! a public contract.
 
@@ -50,23 +50,23 @@ use std::process::Command;
 use std::sync::Mutex;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-/// The service this archiver belongs to.
+// / The service this archiver belongs to.
 pub const SERVICIO: &str = "chatgpt";
 
-/// Where the answers come from.
+// / Where the answers come from.
 ///
-/// IMPORTANT: these are INTERNAL endpoints of the web of ChatGPT.  They are
-/// not a public API of OpenAI: they have no contract, no SLA, and the edge of
-/// Cloudflare may answer 403 even with a valid cookie.
+// / IMPORTANT: these are INTERNAL endpoints of the ChatGPT website.  They are
+// / not a public API of OpenAI: they have no contract, no SLA, and the edge of
+// / Cloudflare may answer 403 even with a valid cookie.
 pub const ORIGEN: &str = "chatgpt.com/backend-api (internal endpoint, no public contract)";
 
-/// The endpoint of the list of conversations.
+// / The endpoint of the list of conversations.
 const LISTADO: &str = "https://chatgpt.com/backend-api/conversations";
 
-/// The prefix of the endpoint of one conversation.
+// / The prefix of the endpoint of one conversation.
 const CONVERSACION: &str = "https://chatgpt.com/backend-api/conversation";
 
-/// The user agent of the web layer (the knob decides it).
+// / The user agent of the web layer (the knob decides it).
 fn agente() -> String {
     crate::effective_config::string_de(
         "conversations.user_agent",
@@ -78,24 +78,24 @@ fn agente() -> String {
 // The options of one run
 // -------------------------------------------------------------------------- //
 
-/// The options of one archive run.
+// / The options of one archive run.
 #[derive(Clone, Debug)]
 pub struct Opciones {
-    /// The root of the archive.
+    // / The root of the archive.
     pub out: PathBuf,
-    /// How many conversations (0 means all of them).
+    // / How many conversations (0 means all of them).
     pub limite: usize,
-    /// Whether the attachments are downloaded.
+    // / Whether the attachments are downloaded.
     pub adjuntos: bool,
-    /// How many conversations are downloaded at the same time.
+    // / How many conversations are downloaded at the same time.
     pub hilos: usize,
-    /// Whether the journal of the archive is honoured (the exact resume).
+    // / The journal of the archive is honored (the exact summary).
     pub reanudar: bool,
-    /// The timeout of one request, in milliseconds.
+    // / The timeout of one request, in milliseconds.
     pub timeout_ms: u64,
-    /// The cap of one attachment, in bytes (0 means NO cap at all).
+    // / The cap of one attachment, in bytes (0 means NO cap at all).
     pub max_attachment_bytes: u64,
-    /// The level of zstd of the stored files (22 is the maximum).
+    // / The level of zstd of the stored files (22 is the maximum).
     pub compresion_nivel: i32,
 }
 
@@ -118,7 +118,7 @@ impl Default for Opciones {
 // The directories of the archive
 // -------------------------------------------------------------------------- //
 
-/// The root of the archive of ChatGPT.
+// / The root of the archive of ChatGPT.
 pub fn raiz() -> PathBuf {
     PathBuf::from(crate::state_dir::state_dir())
         .join("forense")
@@ -162,14 +162,14 @@ fn ruta_diario(d: &Path) -> PathBuf {
 }
 
 // -------------------------------------------------------------------------- //
-// The transport
+// The transportation
 // -------------------------------------------------------------------------- //
 
-/// The transport of the archiver: a GET that leaves the BODY in a file.
+// / The transport of the archiver: a GET that leaves the BODY in a file.
 pub trait Transporte: Send + Sync {
     /// Downloads the URL into `dest` and returns the HTTP status.
     ///
-    /// The bytes of the body must be written VERBATIM: the archive is a
+    // / The bytes of the body must be written VERBATIM: the archive is a
     /// proof, and a body that went through a `String` of Rust is not a proof.
     fn descargar(&self, url: &str, cookie: &str, bearer: &str, dest: &Path) -> Result<u16, String>;
 }
@@ -177,7 +177,7 @@ pub trait Transporte: Send + Sync {
 /// The real transport: the `curl` of the device.
 #[derive(Clone, Debug)]
 pub struct TransporteCurl {
-    /// The timeout of one request, in milliseconds.
+    // / The timeout of one request, in milliseconds.
     pub timeout_ms: u64,
 }
 
@@ -280,7 +280,7 @@ fn binario_curl() -> Option<String> {
     None
 }
 
-/// Whether the daemon runs its commands as root (the phone).
+// / Whether the daemon runs its commands as root (the phone).
 fn hay_su() -> bool {
     ["system/bin/su", "system/xbin/su", "sbin/su"]
         .iter()
@@ -291,21 +291,21 @@ fn hay_su() -> bool {
 // The session
 // -------------------------------------------------------------------------- //
 
-/// The session that authenticates a service.
+// / The session that authenticates a service.
 #[derive(Clone, Debug, Default)]
 pub struct Sesion {
-    /// The cookie of the session.
+    // /The cookie of the session.
     pub cookie: String,
-    /// The bearer of the session, when the service uses one.
+    // / The bearer of the session, when the service uses one.
     pub bearer: String,
-    /// Where the session was harvested.
+    // / Where the session was harvested.
     pub source: String,
 }
 
-/// The harvested session of ChatGPT (the cookies of the WebView or the browser).
+// / The harvested session of ChatGPT (the cookies of the WebView or the browser).
 ///
-/// MEASURED (2026-12-06): the vault of the web layer already holds it; this
-/// function only reads it.  There is NO OAuth here: a Google token is not a
+// / MEASURED (2026-12-06): the vault of the web layer already holds it; this
+// / function only reads it.  There is NO OAuth here: a Google token is not a
 /// credential of ChatGPT.
 pub fn sesion_cosechada() -> Option<Sesion> {
     let boveda = crate::sync_web::load_vault();
@@ -321,13 +321,13 @@ pub fn sesion_cosechada() -> Option<Sesion> {
 // Small helpers
 // -------------------------------------------------------------------------- //
 
-/// The SHA-256 of the bytes, in hexadecimal.
+// / The SHA-256 of the bytes, in hexadecimal.
 pub fn sha256_hex(datos: &[u8]) -> String {
     let digest = Sha256::digest(datos);
     hex(&digest)
 }
 
-/// The SHA-256 of a file, in hexadecimal.
+// / The SHA-256 of a file, in hexadecimal.
 pub fn sha256_archivo(ruta: &Path) -> Option<String> {
     let bytes = fs::read(ruta).ok()?;
     Some(sha256_hex(&bytes))
@@ -355,7 +355,7 @@ fn bloquear<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     }
 }
 
-/// Writes a file atomically: a temporary file and a rename.
+// / Writes a file atomically: a temporary file and a rename.
 fn escribir_atomico(destino: &Path, datos: &[u8]) -> Result<(), String> {
     if let Some(padre) = destino.parent() {
         fs::create_dir_all(padre).map_err(|e| format!("{}: {}", padre.display(), e))?;
@@ -372,12 +372,12 @@ fn escribir_atomico(destino: &Path, datos: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-/// A file name that cannot escape the directory of the archive.
+// / A file name that cannot escape the directory of the archive.
 ///
-/// The name of an attachment comes from the server: it may hold a path, a
-/// null byte or a name of 4 KB.  The local name is built from safe
-/// characters only, and the hash of the content goes before it (two files
-/// with the same name never collide).
+// / The name of an attachment comes from the server: it may hold a path, a
+// / null byte or a name of 4 KB.  The local name is built from safe
+// / characters only, and the hash of the content goes before it (two files
+// / with the same name never collide).
 pub fn nombre_seguro(nombre: &str) -> String {
     let mut out = String::new();
     let mut puntos = 0usize;
@@ -386,10 +386,10 @@ pub fn nombre_seguro(nombre: &str) -> String {
             out.push(c);
             puntos = 0;
         } else if c == '.' {
-            // MEASURED (2026-12-06, CI): los puntos de followed se
+            // MEASURED (2026-12-06, CI): followed points are
             // quedaban DOS seguidos ('.._.._etc_passwd') => el nombre podia
-            // contener '..' y un ruta con '..' todavia podia subir.  Ahora
-            // solo se acepta UN punto seguido.
+            // contain '..' and a route with '..' could still go up.  Now
+            // Only ONE point in a row is accepted.
             puntos += 1;
             if puntos == 1 {
                 out.push('.');
@@ -408,13 +408,13 @@ pub fn nombre_seguro(nombre: &str) -> String {
     }
 }
 
-/// A suffix that makes the temporary file of a download UNIQUE.
+// / A suffix that makes the temporary file of a download UNIQUE.
 ///
-/// MEASURED (2026-12-06, CI): two conversations can carry the SAME
-/// attachment, and the pool of threads downloads them at the same time: with
-/// a temporary name that only depended on the URL, one thread renamed the
+// / MEASURED (2026-12-06, CI): two conversations can carry the SAME
+// / attachment, and the pool of threads downloads them at the same time: with
+// / a temporary name that only depended on the URL, one thread renamed the
 /// file and the other found it gone (empty hash => panic).  The suffix is the
-/// process id and a counter: no dependency and no clock.
+// / process id and a counter: no dependency and no clock.
 fn sufijo_unico() -> String {
     static CONTADOR: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let n = CONTADOR.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -425,15 +425,15 @@ fn sufijo_unico() -> String {
 // The tree of the messages
 // -------------------------------------------------------------------------- //
 
-/// Builds the tree of the messages of a conversation.
+// / Builds the tree of the messages of a conversation.
 ///
-/// This is the part that the normalizer of the web layer loses: the nodes
-/// without a message (the placeholders of the regenerations), the edges
+// / This is the part that the normalizer of the web layer loses: the nodes
+// / without a message (the placeholders of the regenerations), the edges
 /// `parent`/`children`, the alternative branches, the whole object of the
-/// non textual parts and the metadata of the message.
+// / non textual parts and the metadata of the message.
 ///
-/// The RAW answer is the truth; this tree is an index of it.  Every field of
-/// the message is copied as it is, never rebuilt.
+// / The RAW answer is the truth; this tree is an index of it.  Every field of
+// / the message is copied as it is, never rebuilt.
 pub fn construir_arbol(conversacion: &Value) -> Value {
     let mapping = conversacion
         .get("mapping")
@@ -573,13 +573,13 @@ pub fn construir_arbol(conversacion: &Value) -> Value {
     })
 }
 
-/// The attachments of one message, with the original object of the part.
+// / The attachments of one message, with the original object of the part.
 ///
-/// MEASURED (2026-12-06): the parts of the content are NOT only text: an
+// / MEASURED (2026-12-06): the parts of the content are NOT only text: an
 /// image is an object with its `content_type` and its `asset_pointer`, and
-/// the metadata of the content carries the name, the size and the type of
-/// every file.  The normalizer of the web layer kept the descriptor and
-/// dropped the object; here both are kept.
+// / the metadata of the content carries the name, the size and the type of
+// /every file.  The normalizer of the web layer kept the descriptor and
+// / dropped the object; here both are kept.
 fn adjuntos_de_mensaje(mensaje: &Value) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     let partes = mensaje
@@ -621,12 +621,12 @@ fn adjuntos_de_mensaje(mensaje: &Value) -> Vec<Value> {
     out
 }
 
-/// The main path of the messages: from the root to where the conversation is.
+// / The main path of the messages: from the root to where the conversation is.
 ///
 /// When the conversation says where it is (`current_node`), THAT is the truth
-/// and the path is walked backwards through the parents.  Otherwise the path
-/// follows the last child of every node.  Either way the path is DERIVED: the
-/// truth is the set of edges, and the alternatives are kept beside it.
+// / and the path is walked backwards through the parents.  Otherwise the path
+// / follows the last child of every node.  Either way the path is DERIVED: the
+// / truth is the set of edges, and the alternatives are kept beside it.
 fn camino_principal(mapping: &Map<String, Value>, actual: Option<&str>) -> Vec<String> {
     if let Some(a) = actual {
         if mapping.contains_key(a) {
@@ -687,7 +687,7 @@ fn camino_principal(mapping: &Map<String, Value>, actual: Option<&str>) -> Vec<S
 // The derived formats
 // -------------------------------------------------------------------------- //
 
-/// The readable Markdown of a tree.
+// / The readable Markdown of a tree.
 pub fn a_markdown(arbol: &Value) -> String {
     let mut out = String::new();
     let titulo = arbol.get("title").and_then(|t| t.as_str()).unwrap_or("");
@@ -773,7 +773,7 @@ fn encabezado(nodo: &Value) -> String {
     format!("### {} ({})\n\n", etiqueta, ts)
 }
 
-/// The readable HTML of a tree.
+// / The readable HTML of a tree.
 pub fn a_html(arbol: &Value) -> String {
     let mut out = String::new();
     out.push_str("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>");
@@ -820,11 +820,11 @@ fn escapar(texto: &str) -> String {
 // The archive
 // -------------------------------------------------------------------------- //
 
-/// Archives the conversations of ChatGPT with the given transport.
+// / Archives the conversations of ChatGPT with the given transport.
 ///
-/// The transport and the session are parameters: the tests drive the archive
+// / The transport and the session are parameters: the tests drive the archive
 /// with a fake transport (no network) and the daemon uses the `curl` of the
-/// device and the harvested session.
+// / device and the harvested session.
 pub fn archivar(opts: &Opciones, transporte: &dyn Transporte, sesion: Option<&Sesion>) -> Value {
     let inicio = Instant::now();
     let Some(sesion) = sesion else {
@@ -856,7 +856,7 @@ pub fn archivar(opts: &Opciones, transporte: &dyn Transporte, sesion: Option<&Se
     }
 
     // 1. The list of conversations (the raw pages are written before they
-    //    are parsed, and they are part of the archive).
+    // are parsed, and they are part of the archive).
     let (items, error) = listar(&dir, transporte, sesion);
     if let Some(e) = error {
         return json!({
@@ -868,7 +868,7 @@ pub fn archivar(opts: &Opciones, transporte: &dyn Transporte, sesion: Option<&Se
         });
     }
 
-    // 2. The journal of the archive: the exact resume.
+    // 2. The journal of the archive: the exact summary.
     let diario = if opts.reanudar {
         leer_diario(&dir)
     } else {
@@ -975,7 +975,7 @@ pub fn archivar(opts: &Opciones, transporte: &dyn Transporte, sesion: Option<&Se
     })
 }
 
-/// Archives the conversations with the transport of the device.
+// / Archives the conversations with the transport of the device.
 pub fn archivar_real(opts: &Opciones) -> Value {
     let transporte = TransporteCurl {
         timeout_ms: opts.timeout_ms,
@@ -984,7 +984,7 @@ pub fn archivar_real(opts: &Opciones) -> Value {
     archivar(opts, &transporte, sesion.as_ref())
 }
 
-/// The list of the conversations of the account.
+// / The list of the conversations of the account.
 fn listar(
     dir: &Path,
     transporte: &dyn Transporte,
@@ -1043,8 +1043,8 @@ fn listar(
     (items, None)
 }
 
-/// Archives ONE conversation: the raw bytes, the tree, the derived formats and
-/// the attachments.
+// / Archives ONE conversation: the raw bytes, the tree, the derived formats and
+// /the attachments.
 fn archivar_una(
     item: &Value,
     opts: &Opciones,
@@ -1073,7 +1073,7 @@ fn archivar_una(
             "errors": [{"error": "the conversation has no id"}],
         });
     }
-    // The exact resume: the conversation is already in the archive with the
+    // The exact summary: the conversation is already in the archive with the
     // same update_time AND the same bytes on disk.
     if opts.reanudar {
         if let Some(prev) = diario.get(&id) {
@@ -1236,12 +1236,12 @@ fn archivar_una(
     })
 }
 
-/// The URLs where an attachment may live.
+// / The URLs where an attachment may live.
 ///
-/// NO VERIFICADO: the exact URL of a file of the web was not measured against
-/// a live session (the archiver had no account).  The two candidates are tried
-/// in that order and the one that answered 200 is recorded in the manifest, so
-/// the archive says WHERE every byte came from.
+// / NOT VERIFIED: the exact URL of a file of the web was not measured against
+// / a live session (the archiver had no account).  The two candidates are tried
+// / in that order and the one that answered 200 is recorded in the manifest, so
+// / the archive says WHERE every byte came from.
 fn urls_de_adjunto(puntero: &str) -> Vec<String> {
     if puntero.starts_with("http://") || puntero.starts_with("https://") {
         return vec![puntero.to_string()];
@@ -1254,18 +1254,18 @@ fn urls_de_adjunto(puntero: &str) -> Vec<String> {
     ]
 }
 
-/// The cap of the decompressed bytes of one stored file.
+// / The cap of the decompressed bytes of one stored file.
 const TOPE_DESCOMPRESION: usize = 256 * 1024 * 1024;
 
-/// Stores the raw body of a conversation and returns its proof.
+// / Stores the raw body of a conversation and returns its proof.
 ///
-/// The bytes are stored COMPRESSED (zstd, the level of the knob) when that
-/// helps, and plain when it does not.  The hash of the ORIGINAL bytes is what
-/// goes to the manifest: the archive can always give back the exact bytes
-/// that the server sent, and the hash proves it.
+// / The bytes are stored COMPRESSED (zstd, the level of the knob) when that
+// / helps, and plain when it does not.  The hash of the ORIGINAL bytes is what
+// / goes to the manifest: the archive can always give back the exact bytes
+// / that the server sent, and the hash proves it.
 ///
-/// Returns (relative path, sha256 of the original bytes, original size,
-/// sha256 of the stored file, stored size, compression).
+// / Returns (relative path, sha256 of the original bytes, original size,
+// / sha256 of the stored file, stored size, compression).
 fn guardar_crud(
     dir: &Path,
     bytes: &[u8],
@@ -1304,7 +1304,7 @@ fn guardar_crud(
     }
 }
 
-/// Reads the ORIGINAL bytes of a stored raw file (decompressing it if it was
+// / Reads the ORIGINAL bytes of a stored raw file (decompressing it if it was
 /// stored compressed).
 fn leer_crud(dir: &Path, ruta_rel: &str) -> Result<Vec<u8>, String> {
     let bytes = fs::read(dir.join(ruta_rel)).map_err(|e| format!("{}: {}", ruta_rel, e))?;
@@ -1315,7 +1315,7 @@ fn leer_crud(dir: &Path, ruta_rel: &str) -> Result<Vec<u8>, String> {
     }
 }
 
-/// Downloads ONE attachment and records where it came from.
+// / Downloads ONE attachment and records where it came from.
 fn descargar_adjunto(
     adjunto: &Value,
     transporte: &dyn Transporte,
@@ -1336,11 +1336,11 @@ fn descargar_adjunto(
     );
     let mut intentos: Vec<Value> = Vec::new();
     for url in urls_de_adjunto(&puntero) {
-        // MEASURED (2026-12-06, CI): el temporal llevaba SOLO el hash de la
+        // MEASURED (2026-12-06, CI): the temporary carried ONLY the hash of the
         // URL => dos conversaciones con el MISMO adjunto (o dos hilos con la
-        // misma URL) compartian el temporal: uno lo renombraba y el otro
+        // same URL) shared the temporary one: one renamed it and the other
         // encontraba el fichero vanished => hash vacio y `&hash[..16]` fuera
-        // de rango (panic).  El temporal lleva ahora un sufijo UNICO.
+        // range (panic).  The temporary now has a UNICO suffix.
         let temporal = dir.join(format!(
             ".tmp-{}-{}",
             &sha256_hex(url.as_bytes())[..16],
@@ -1360,9 +1360,9 @@ fn descargar_adjunto(
                 }
                 let hash = sha256_archivo(&temporal).unwrap_or_default();
                 if hash.len() < 16 {
-                    // MEASURED (2026-12-06, CI): un fichero que no se puede leer
-                    // es un ERROR con su motivo, nunca un panic por un corte de
-                    // cadena.
+                    // MEASURED (2026-12-06, CI): a file that cannot be read
+                    // It is a MISTAKE with its reason, never a panic due to a power outage
+                    // chain.
                     let _ = fs::remove_file(&temporal);
                     intentos.push(json!({
                         "url": url,
@@ -1415,7 +1415,7 @@ fn descargar_adjunto(
 // The manifest and the journal
 // --------------------------------------------------------------------------
 
-/// Writes the manifest of the archive and its hash.
+// / Writes the manifest of the archive and its hash.
 fn escribir_manifiesto(dir: &Path, filas: &[Value]) -> Result<(String, u64), String> {
     let manifiesto = json!({
         "version": 1,
@@ -1440,7 +1440,7 @@ fn leer_manifiesto(dir: &Path) -> Option<Value> {
     serde_json::from_str::<Value>(&texto).ok()
 }
 
-/// The journal of the archive: one line per finished conversation.
+// / The journal of the archive: one line per finished conversation.
 fn leer_diario(dir: &Path) -> BTreeMap<String, Value> {
     let mut out: BTreeMap<String, Value> = BTreeMap::new();
     let Ok(texto) = fs::read_to_string(ruta_diario(dir)) else {
@@ -1474,10 +1474,10 @@ fn escribir_diario(dir: &Path, fila: &Value) -> Result<(), String> {
 // The verification, the reindex and the reports
 // --------------------------------------------------------------------------
 
-/// Recomputes the hashes of the archive and compares them with the manifest.
+// / Recomputes the hashes of the archive and compares them with the manifest.
 ///
-/// This is the PROOF of the archive: a file that was changed after it was
-/// archived does not match its hash, and the report names it.
+// / This is the PROOF of the archive: a file that was changed after it was
+// / archived does not match its hash, and the report names it.
 pub fn verificar(dir: &Path) -> Value {
     let Some(manifiesto) = leer_manifiesto(dir) else {
         return json!({
@@ -1600,10 +1600,10 @@ pub fn verificar(dir: &Path) -> Value {
     })
 }
 
-/// Rebuilds the manifest (and the trees) from the raw files of the archive.
+// / Rebuilds the manifest (and the trees) from the raw files of the archive.
 ///
-/// It is the tool of the RECOVERY: when the manifest is lost, the truth is in
-/// the raw files, and the index can be rebuilt from them.
+// / It is the tool of the RECOVERY: when the manifest is lost, the truth is in
+// / the raw files, and the index can be rebuilt from them.
 pub fn indexar(dir: &Path) -> Value {
     let dir_conv = dir_conversaciones(dir);
     let mut filas: Vec<Value> = Vec::new();
@@ -1726,7 +1726,7 @@ pub fn indexar(dir: &Path) -> Value {
     })
 }
 
-/// The summary of the archive, in the wanted format.
+// / The summary of the archive, in the wanted format.
 pub fn informe(dir: &Path, formato: &str) -> Value {
     let manifiesto = leer_manifiesto(dir);
     let filas = manifiesto
@@ -1780,7 +1780,7 @@ pub fn informe(dir: &Path, formato: &str) -> Value {
     out
 }
 
-/// The state of the archive: the journal and the counts.
+// / The state of the archive: the journal and the counts.
 pub fn estado(dir: &Path) -> Value {
     let diario = leer_diario(dir);
     let ok = diario
@@ -1808,14 +1808,14 @@ pub fn estado(dir: &Path) -> Value {
 // The tests of the module
 // --------------------------------------------------------------------------
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
 
-    /// A conversation with the shapes that the normalizer loses: a node
-    /// without a message, a node with two children (an alternative branch),
-    /// a non textual part with its metadata and a tool role.
+    // / A conversation with the shapes that the normalizer loses: a node
+    // / without a message, a node with two children (an alternative branch),
+    // / a non textual part with its metadata and a tool role.
     fn fixture() -> Value {
         json!({
             "title": "forensic test",
@@ -1912,7 +1912,7 @@ mod tests {
         })
     }
 
-    #[test]
+    # [test]
     fn el_arbol_conserva_los_nodos_sin_mensaje() {
         let arbol = construir_arbol(&fixture());
         let nulos = arbol["nodes"]
@@ -1925,7 +1925,7 @@ mod tests {
         assert_eq!(arbol["stats"]["null_message"], 1);
     }
 
-    #[test]
+    # [test]
     fn el_arbol_conserva_las_ramas_alternativas() {
         let arbol = construir_arbol(&fixture());
         assert_eq!(arbol["stats"]["branch_points"], 1, "n1 has two children");
@@ -1940,13 +1940,13 @@ mod tests {
         assert_eq!(alternativa["parent"], json!("n1"));
     }
 
-    #[test]
+    # [test]
     fn el_arbol_conserva_el_camino_principal_hasta_el_nodo_actual() {
         let arbol = construir_arbol(&fixture());
         assert_eq!(arbol["main_path"], json!(["n1", "n2", "n4"]));
     }
 
-    #[test]
+    # [test]
     fn el_arbol_conserva_el_objeto_de_la_parte_y_el_metadata() {
         let arbol = construir_arbol(&fixture());
         let nodo = arbol["nodes"]
@@ -1978,7 +1978,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn el_arbol_no_filtra_los_roles_del_sistema() {
         let arbol = construir_arbol(&fixture());
         let roles: Vec<&str> = arbol["nodes"]
@@ -1990,7 +1990,7 @@ mod tests {
         assert!(roles.contains(&"tool"), "the tool role must be kept");
     }
 
-    #[test]
+    # [test]
     fn el_markdown_derivable_muestra_el_camino_y_las_ramas() {
         let arbol = construir_arbol(&fixture());
         let md = a_markdown(&arbol);
@@ -2000,7 +2000,7 @@ mod tests {
         assert!(md.contains("photo.png"));
     }
 
-    #[test]
+    # [test]
     fn el_nombre_seguro_no_puede_salir_del_directorio() {
         let nombre = nombre_seguro("../../etc/passwd");
         assert!(!nombre.contains('/'));
@@ -2010,7 +2010,7 @@ mod tests {
         assert_eq!(nombre_seguro("..."), "file");
     }
 
-    #[test]
+    # [test]
     fn el_sha256_es_el_de_una_fuente_conocida() {
         // The SHA-256 of the empty string.
         assert_eq!(

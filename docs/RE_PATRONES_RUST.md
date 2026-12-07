@@ -1,4 +1,4 @@
-# RE — Tres patrones de la CLI Rust de Devin, concretados
+# RE — Three Devin Rust CLI patterns nailed down
 
 > MegaDaemon · subagente de RE de productos · 2026‑11‑27
 >
@@ -13,9 +13,9 @@
 
 ---
 
-# (a) El bucle como **manejador de efectos**
+# (a) The loop as **effects manager**
 
-## a.1 Lo que hay medido [M]
+# # a.1 What has been measured [M]
 
 Crate `affogato` (21 ficheros). El árbol, literal del binario:
 
@@ -59,7 +59,7 @@ affogato/src/cache_keepalive*.rs                ← (ver §b)
 `EffectMarker` en el esquema canónico [M] ⇒ Devin marca sus efectos con el tipo
 del estándar ⇒ el bucle es **compatible con ACP** por construcción.
 
-## a.2 La firma [P]
+# # a.2 The signature [P]
 
 ```rust
 // ─── estado ────────────────────────────────────────────────────────────
@@ -123,7 +123,7 @@ bucle sirva para:
 
 …y lo que hace que el test sea **determinista**: se prueba `reduce` sin red.
 
-## a.3 Traducción a nuestros ficheros
+# # a.3 Translation to our files
 
 | Nuestro fichero (tamaño medido) | Qué pasa | Tamaño est. |
 |---|---|---|
@@ -142,7 +142,7 @@ bucle sirva para:
 4. Convertir el bucle en `reduce()` + `run()`.
 5. **Sólo entonces** el `programmatic.rs` y el subagente salen gratis.
 
-## a.4 Tabla de equivalencia
+# # a.4 Equivalence table
 
 | Devin (affogato) | Nuestro | Nota |
 |---|---|---|
@@ -159,7 +159,7 @@ bucle sirva para:
 | `stall_watch.rs` | `automation_runtime.rs` | watchdog |
 | `cog` (14 campos) | `AgentState` | |
 
-## a.5 Coste
+# # a.5 Cost
 
 | Fase | Esfuerzo |
 |---|---|
@@ -174,7 +174,7 @@ bucle sirva para:
 
 # (b) `cache_keepalive` — la política que es dinero
 
-## b.1 Lo que hay medido [M]
+# # b.1 What has been measured [M]
 
 **Los 5 ficheros** (nombres exactos del binario):
 
@@ -230,7 +230,7 @@ un **canal efímero** para el estado de la sesión; `CompactionThresholds`
 (`spawn_tokens`, `hard_tokens`, `apply_t…`) ⇒ el umbral de compactación es **por
 modelo**.
 
-## b.2 La política, reconstruida [P sobre [M]]
+# # b.2 Politics, reconstructed [P on [M]]
 
 > Tras cada generación (`PostActionGeneration`), si el agente **va a quedarse
 > quieto**, se manda una **petición mínima** que reenvía el prefijo cacheable
@@ -315,7 +315,7 @@ pub enum KeepaliveEvent {
 }
 ```
 
-## b.4 Tabla de equivalencia y coste
+# # b.4 Equivalence and cost table
 
 | Devin | Nuestro | Coste |
 |---|---|---|
@@ -334,11 +334,11 @@ dinero ahorrado**. Es el patrón con mejor relación coste/beneficio de los diez
 
 ---
 
-# (c) La sesión como **bosque**, y el revert como **fork**
+# (c) The session as **forest**, and the revert as **fork**
 
-## c.1 Lo que hay medido [M]
+# # c.1 What is measured [M]
 
-### Tablas (SQLite, texto literal del binario)
+# ## Tables (SQLite, binary literal text)
 
 ```sql
 CREATE TABLE IF NOT EXISTS sessions (
@@ -414,17 +414,17 @@ CREATE INDEX IF NOT EXISTS idx_sessions_activity      ON sessions(last_activity_
 CREATE INDEX IF NOT EXISTS idx_sessions_hidden        ON sessions(hidden);
 ```
 
-### Módulos del revert [M]
+# ## Revert modules [M]
 
 `chisel-agent/src/revert/engine.rs`, `chisel-agent/src/revert/steps.rs`,
 `chisel-agent/src/revert/target.rs`.
 
-### La capacidad ACP [M]
+# ## ACP capacity [M]
 
 `cognition.ai/revert: true` — opt‑in mutuo para los métodos de extensión
 **`cognition.ai/revert/{listSteps,preview,execute,forkFromStep}`**.
 
-### Otros tipos [M]
+# ## Other types [M]
 
 `MessageNodeMetadata` (**4** campos), `Cog` (**14**), `DynamicChatMessage` (**5**),
 `PermissionMask` (**1**).
@@ -449,7 +449,7 @@ reanudar, se sabe exactamente desde dónde continuar.
 puede reconstruir **exactamente** lo que el usuario vio, incluso después de un
 cambio de modelo o de una compactación.
 
-## c.3 El algoritmo del revert [P sobre [M]]
+# # c.3 The revert algorithm [P over [M]]
 
 Los 4 métodos ACP miden las 4 operaciones:
 
@@ -497,7 +497,7 @@ pub fn fork_from_step(&self, session: &SessionId, step: &StepId) -> NodeId {
 **La invariante**: *revertir es añadir un nodo, nunca borrar*. Por eso el
 historial es completo y por eso se puede deshacer un revert.
 
-## c.4 Los estados que acompañan al bosque
+# # c.4 The states that accompany the forest
 
 | Estado | Dónde | Por qué |
 |---|---|---|
@@ -507,7 +507,7 @@ historial es completo y por eso se puede deshacer un revert.
 | **Render** | `rendered_commits` | el HTML que vio el usuario, versionado |
 | **Latencia** | `live_row_times` | tiempo de vida de cada operación viva ⇒ métricas por operación |
 
-## c.5 Tabla de equivalencia
+# # c.5 Equivalence table
 
 | Devin | Nuestro | Nota |
 |---|---|---|
@@ -521,7 +521,7 @@ historial es completo y por eso se puede deshacer un revert.
 | `cognition.ai/revert/*` | `protocol.rs` (extensión) | el puente ACP |
 | `session_store{sqlite,files}` + `store_io.rs` | `session_store.rs` | 2 backends + migración |
 
-## c.6 Coste
+# # c.6 Cost
 
 | Fase | Esfuerzo |
 |---|---|
@@ -541,7 +541,7 @@ imposible "deshacer y seguir por otro camino".
 
 ---
 
-## d. Resumen: coste total de los tres
+# # d. Summary: total cost of all three
 
 | Patrón | Bloque | Esfuerzo | Retorno |
 |---|---|---|---|

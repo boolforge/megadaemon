@@ -1,10 +1,10 @@
-# Despliegue en el dispositivo — Galaxy S21 Ultra (Exynos 2100)
+# Deployment to the device — Galaxy S21 Ultra (Exynos 2100)
 
 > Todo lo de este documento se ejecutó **en el dispositivo real** a través del
 > servidor MCP `android-root`. Las cifras son medidas, no estimadas.
 > Fecha: **2026-11-19**.
 
-## 1. Identificación del dispositivo
+# #1. Device Identification
 
 | Dato | Valor |
 |---|---|
@@ -22,14 +22,14 @@
 | Espacio al inicio | **3,3 GB libres de 225 GB (99 % usado)** |
 | RAM | 10,5 GB totales, **221 MB libres** al inicio (zram 4 GB al 84 %) |
 
-## 2. Megadaemon: de "instalado" a "demonio persistente"
+# #2. Megadaemon: from "installed" to "persistent daemon"
 
 **Hallazgo**: megadaemon **sí estaba** en el dispositivo, pero dentro del
 sandbox Termux de Antigravity (`/data/data/com.agy/files/megadaemon`, 1,04 GB
 con `rust-core/target` incluido), y sólo corría como `mcp-server` de la app.
 No había supervisor de arranque, ni health-check, ni exposure remota.
 
-### 2.1 Qué se hizo
+# ## 2.1 What was done
 
 | Paso | Detalle |
 |---|---|
@@ -42,7 +42,7 @@ No había supervisor de arranque, ni health-check, ni exposure remota.
 | API key | `src/api_key.rs`: `X-API-Key` o `Authorization: Bearer`; **comparación en tiempo constante**; rate limit 60 req/min por IP; auditoría con IP, timestamp, user-agent y path |
 | Exposición | Túnel Cloudflare (`cloudflared`, ejecutado **como root** porque sólo root resuelve DNS en el dispositivo) |
 
-### 2.2 Verificación desde Internet (no desde el móvil)
+# ## 2.2 Verification from the Internet (not from the mobile)
 
 ```
 GET https://TUNEL.trycloudflare.com/health
@@ -53,7 +53,7 @@ GET .../metrics  (con key) -> {"api_key_active":true,"mem_used_pct":69.1,
                                "loadavg":"20.81","requests_total":7,...}
 ```
 
-### 2.3 Un bug de seguridad encontrado gracias al despliegue real
+# ## 2.3 A security bug found thanks to the actual deployment
 
 La **exención de loopback** que liberaba el acceso local sin key era una
 **puerta abierta detrás de un proxy**: el túnel Cloudflare entra por
@@ -61,7 +61,7 @@ La **exención de loopback** que liberaba el acceso local sin key era una
 añadió `MEGADAEMON_REQUIRE_API_KEY=1`, que fuerza la key **también** para
 loopback. Sin ese flag, el control de acceso remoto era decorativo.
 
-### 2.4 La API key
+# ## 2.4 The API key
 
 La key **no vive en el repo** (la *push protection* de GitHub bloquea el push
 si aparece, correctamente). Vive **sólo en el dispositivo**:
@@ -87,9 +87,9 @@ su -c "sed -i 's|^MEGADAEMON_API_KEY=.*|MEGADAEMON_API_KEY=$KEY|' /data/local/tm
 su -c 'kill $(pgrep -f "megadaemon-core cockpit")'   # el supervisor lo relanza
 ```
 
-## 3. Deduplicación y espacio
+# #3. Deduplication and space
 
-### 3.1 Los tres entornos y su solape
+# ## 3.1 The three environments and their overlap
 
 | Entorno | Ruta | Tamaño |
 |---|---|---|
@@ -106,7 +106,7 @@ difieren (versiones distintas). El clon del repo `antigravity-android`
 existía **dos veces**: `scratch/aa` (589 MB) y `dumper-web/antigravity-android-repo`
 (760 MB) — 1,35 GB por un solo repo.
 
-### 3.2 Acciones aplicadas (solo regenerables y duplicados verificados)
+# ## 3.2 Actions applied (only regenerable and verified duplicates)
 
 | Qué | Antes | Ahora |
 |---|---|---|
@@ -124,7 +124,7 @@ plataforma, ROM sets, `key.dat`) siguen intactos, y el usuario ya tenía sus
 propias herramientas (`scratch/dedupe_delete.py`, `dups_report.txt`,
 `archives_report.txt`) para el resto.
 
-### 3.3 Google Drive: subida real
+# ## 3.3 Google Drive: actual upload
 
 Se instaló **rclone v1.76.0 (arm64)** y se autorizó contra la cuenta
 `jfcarrb@gmail.com` con el flujo OAuth real (navegador del móvil → callback
@@ -145,7 +145,7 @@ Subida en curso (log en `/sdcard/megadaemon-drive.log`):
 (**nunca `move` ni borrado**); la originals sólo pasan a
 `_IA_Cuarentena` tras `rclone check` successful.
 
-## 4. Estado de las demás fases
+# # 4. Status of the other phases
 
 | Fase | Estado en el dispositivo |
 |---|---|

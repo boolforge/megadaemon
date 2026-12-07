@@ -1,13 +1,13 @@
-//! Google Drive **nativo** (Rust puro): subir y bajar ficheros con la API de
+// ! Google Drive **native** (pure Rust): upload and download files with the API
 //! Drive v3 y su subida resumible, **sin `curl`, sin `dd`, sin shell**.
 //!
 //! Sustituye a `drive_client::drive_chunk_command` (que construía una tubería
 //! `dd | curl`): aquí la subida la hace el propio daemon, con `ureq`, y el
 //! token sale de [`crate::google_auth`] (OAuth2 en Rust, sin scripts).
 //!
-//! El fichero se sube en trozos de 256 KiB (la granularidad que exige
-//! Google) y **nunca se copia entero a otro sitio**: se lee del disco en
-//! bloques y se manda por el socket.
+// ! The file is uploaded in chunks of 256 KiB (the granularity required
+// ! Google) and **the entire thing is never copied to another site**: it is read from the disk in
+// ! blocks and is sent through the socket.
 
 use crate::drive_client::{
     chunk_plan, file_metadata, DriveTarget, DRIVE_CHUNK_GRANULARITY, DRIVE_UPLOAD_API,
@@ -19,20 +19,20 @@ use std::fs::File;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
-/// Resultado de una subida.
+// / Result of an increase.
 #[derive(Debug, Clone)]
 pub struct Uploaded {
-    /// Id del fichero en Drive.
+    // / File ID in Drive.
     pub file_id: String,
-    /// Nombre con el que quedó en Drive.
+    // / Name with which it was left in Drive.
     pub name: String,
     /// Bytes subidos.
     pub bytes: u64,
-    /// SHA-256 del contenido (verificado en local antes de subir).
+    // / SHA-256 of the content (verified locally before uploading).
     pub sha256: String,
 }
 
-/// SHA-256 de un fichero (streaming, sin cargarlo entero en memoria).
+// / SHA-256 of a file (streaming, without loading it entirely into memory).
 pub fn sha256_file(path: &Path) -> Result<String, String> {
     let mut f = File::open(path).map_err(|e| format!("abrir {}: {}", path.display(), e))?;
     let mut h = Sha256::new();
@@ -54,7 +54,7 @@ pub fn sha256_file(path: &Path) -> Result<String, String> {
     Ok(hex)
 }
 
-/// Agente HTTP compartido con pool TLS y tiempos acotados.
+// / Shared HTTP agent with TLS pool and limited times.
 pub(crate) fn agent() -> &'static ureq::Agent {
     static AGENT: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
     AGENT.get_or_init(|| {
@@ -73,16 +73,16 @@ pub(crate) fn agent() -> &'static ureq::Agent {
     })
 }
 
-/// Agente HTTP **específico de las sesiones de subida** de Drive.
+// / HTTP agent **specific to Drive upload sessions**.
 ///
 /// BUG REAL (medido el 2026-11-22 en el móvil): con el agente normal, `ureq`
-/// interpreta el **308 Resume Incomplete** (la respuesta normal de la subida
-/// por trozos de Drive) como si fuera una **redirección** ⇒ intenta seguirla
+// / interprets the **308 Resume Incomplete** (the normal upload response
+// / by pieces of Drive) as if it were a **redirect** ⇒ try to follow it
 /// ⇒ el 308 **no trae cabecera `Location`** ⇒ `ureq` aborta con
 /// `protocol: missing a location header` ⇒ **no se subía NI UN TROZO**.
 ///
 /// Con `max_redirects(0)` el 308 vuelve como una respuesta normal y el
-/// chunk-plan puede continuar. (Este bug rompía también la tool
+// /chunk-plan can continue. (This bug also broke the tool
 /// `drive_backup` del daemon, que usa el mismo `upload_file`.)
 pub(crate) fn upload_agent() -> &'static ureq::Agent {
     static AGENT: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
@@ -97,8 +97,8 @@ pub(crate) fn upload_agent() -> &'static ureq::Agent {
                 20,
             ))))
             .http_status_as_error(false)
-            // Sin seguir redirecciones: el 308 de "Resume Incomplete" es una
-            // respuesta legítima, no una redirección.
+            // Without following redirects: 308 of "Resume Incomplete" is a
+            // Legitimate response, not a redirect.
             .max_redirects(0)
             .build();
         ureq::Agent::new_with_config(cfg)
@@ -129,7 +129,7 @@ pub(crate) fn backoff_with_jitter(attempt: u32) {
 
 use std::time::Duration;
 
-/// Sube un fichero a Drive (subida resumible, en trozos de 16 MiB con retry por trozo).
+// / Upload a file to Drive (summarizable upload, in 16 MiB chunks with retry per chunk).
 pub fn upload_file(
     path: &Path,
     name: &str,
@@ -143,7 +143,7 @@ pub fn upload_file(
     let size = meta.len();
     let sha = sha256_file(path)?;
 
-    // 1) Sesión de subida resumible con reintentos en 401/429/5xx/timeouts.
+    // 1) Resumable upload session with retries at 401/429/5xx/timeouts.
     let url = format!(
         "{}?uploadType=resumable&supportsAllDrives=true",
         DRIVE_UPLOAD_API
@@ -197,8 +197,8 @@ pub fn upload_file(
         return Err(last_err);
     }
 
-    // 2) Trozos de 16 MiB (64 × 256 KiB, múltiplo exacto de la granularidad de Google Drive)
-    // con retry/backoff por trozo para no perder progreso en 503/429/timeouts.
+    // 2) 16 MiB chunks (64 × 256 KiB, exact multiple of Google Drive granularity)
+    // with retry/backoff per chunk to avoid losing progress in 503/429/timeouts.
     let upload_chunk =
         crate::effective_config::u64_de("drive.chunk_granularity", DRIVE_CHUNK_GRANULARITY).max(1)
             * crate::effective_config::u64_de("drive.upload_chunk_multiplier", 64).max(1);
@@ -290,8 +290,8 @@ pub fn upload_file(
     }
 
     if file_id.is_empty() {
-        // Google devuelve el id en el cuerpo del último trozo; si no vino,
-        // se pregunta por el fichero recién subido por su nombre.
+        // Google returns the id in the body of the last chunk; if he didn't come,
+        // It asks for the newly uploaded file by name.
         file_id = find_by_name(name, target, state_dir)?;
     }
     Ok(Uploaded {
@@ -302,7 +302,7 @@ pub fn upload_file(
     })
 }
 
-/// Busca el id de un fichero por nombre (respaldo si la API no lo devolvió).
+// / Searches for the id of a file by name (backup if the API did not return it).
 fn find_by_name(
     name: &str,
     target: &DriveTarget,
@@ -340,7 +340,7 @@ fn find_by_name(
         .ok_or_else(|| format!("no se encontró el fichero '{}' en Drive", name))
 }
 
-/// Empaqueta un **directorio** en un ZIP (para subirlo como una unidad).
+// / Packs a **directory** into a ZIP (to upload as a drive).
 pub fn zip_directory(dir: &Path, zip_path: &Path) -> Result<u64, String> {
     let out = File::create(zip_path).map_err(|e| format!("crear {}: {}", zip_path.display(), e))?;
     let mut zw = zip::ZipWriter::new(out);
@@ -377,8 +377,8 @@ pub fn zip_directory(dir: &Path, zip_path: &Path) -> Result<u64, String> {
     Ok(count)
 }
 
-/// Sube un **ruta** (fichero o directorio) a Drive. Un directorio se
-/// comprime en ZIP y se sube como una unidad.
+// / Upload a **path** (file or directory) to Drive. A directory is
+// /compressed into ZIP and uploaded as a unit.
 pub fn upload_path(
     path: &Path,
     name: &str,
@@ -387,8 +387,8 @@ pub fn upload_path(
 ) -> Result<Uploaded, String> {
     let target = DriveTarget::folder(folder_id);
     if path.is_dir() {
-        // MEASURED (2026-12-04): el nombre era segundos + PID: dos subidas
-        // en el MISMO segundo del mismo proceso compartian el zip.
+        // MEASURED (2026-12-04): name was seconds + PID: two uploads
+        // In the SAME second of the same process they shared the zip.
         let zip_path = std::env::temp_dir().join(format!(
             "md_drive_{}_{}.zip",
             google_auth::now_secs(),
@@ -407,8 +407,8 @@ pub fn upload_path(
 
 /// Ruta del temporal de una descarga (`<fichero>.part`).
 ///
-/// El destino final sólo aparece cuando la descarga ha terminado COMPLETA
-/// (y con el tamaño que declaró el servidor).
+// / The final destination only appears when the download is COMPLETE
+// / (and with the size declared by the server).
 fn ruta_parcial(dest: &Path) -> PathBuf {
     let mut p = dest.to_path_buf();
     let nombre = p
@@ -421,24 +421,24 @@ fn ruta_parcial(dest: &Path) -> PathBuf {
 
 /// Descarga un fichero de Drive (`alt=media`) a disco.
 ///
-/// MEASURED (2026-11-23, auditoría de calidad): antes escribía **directamente
+// / MEASURED (2026-11-23, quality audit): before I wrote **directly
 /// en el destino** con `File::create`, que TRUNCA el fichero que hubiera
-/// ahí ⇒ una descarga interrumpida (o que fallaba a mitad) destruía la
+// / there ⇒ an interrupted download (or one that failed halfway) destroyed the
 /// copia buena que ya estaba, y la función devolvía `Ok` con los bytes
-/// parciales: el llamante no podía distinguir un fichero completo de uno a
-/// medias (los segmentos de un contenedor de backup, la cola de tareas
+// / partial: the caller could not distinguish a complete file from one to another
+// /medias (the segments of a backup container, the task queue
 /// sincronizada...).
 ///
-/// Ahora la descarga es ATÓMICA:
+// / Now the download is ATOMIC:
 /// * se escribe en `<dest>.part` y sólo se renombra al terminar;
 /// * se compara con el `Content-Length` que declara el servidor: si no
-///   cuadra, la descarga está truncada ⇒ error y el destino no se toca;
-/// * el destino anterior se conserva íntegro si algo falla.
-///  Borra un fichero de Drive por su id.
+// /block, download is truncated ⇒ error and destination is not touched;
+// /* the previous destination is preserved intact if something fails.
+// / Delete a Drive file by its ID.
 ///
 /// El tablón del bus publica UNA foto por nodo (`estado-<nodo>.json`) y
-/// borra la anterior: sin esto la carpeta crecía sin límite (MEDIDO
-/// 2026-12-03: 543 ficheros y 1067 cartas, de las que 1066 eran latidos).
+// / delete the previous one: without this the folder grew without limit (MEASURED
+// / 2026-12-03: 543 files and 1067 letters, of which 1066 were heartbeats).
 pub fn delete_file(file_id: &str, state_dir: Option<&str>) -> Result<(), String> {
     if file_id.trim().is_empty() {
         return Err("file_id vacío".to_string());
@@ -483,7 +483,7 @@ pub fn download_file(file_id: &str, dest: &Path, state_dir: Option<&str>) -> Res
         }
         return Err(format!("descargar {} devolvió {}: {}", file_id, st, txt));
     }
-    // Tamaño declarado por el servidor (para detectar descargas truncadas).
+    // Size declared by the server (to detect truncated downloads).
     let content_length: Option<u64> = resp
         .headers()
         .iter()
@@ -523,7 +523,7 @@ pub fn download_file(file_id: &str, dest: &Path, state_dir: Option<&str>) -> Res
         .map_err(|e| format!("volcar {}: {}", parcial.display(), e))?;
     out.sync_all()
         .map_err(|e| format!("fsync {}: {}", parcial.display(), e))?;
-    // Descarga truncada: el destino NO se toca (conserva lo que hubiera).
+    // Truncated download: the destination is NOT touched (preserves what was there).
     if let Some(esperado) = content_length {
         if total != esperado {
             let _ = std::fs::remove_file(&parcial);
@@ -532,7 +532,7 @@ pub fn download_file(file_id: &str, dest: &Path, state_dir: Option<&str>) -> Res
             ));
         }
     }
-    // Publicación atómica: el destino pasa a ser el fichero COMPLETO.
+    // Atomic publication: the destination becomes the COMPLETE file.
     std::fs::rename(&parcial, dest).map_err(|e| {
         format!(
             "renombrar {} -> {}: {}",
@@ -544,7 +544,7 @@ pub fn download_file(file_id: &str, dest: &Path, state_dir: Option<&str>) -> Res
     Ok(total)
 }
 
-/// Ruta destino por defecto de una descarga.
+// / Default destination path of a download.
 pub fn default_download_path(file_id: &str) -> PathBuf {
     std::env::temp_dir().join(format!("md_drive_dl_{}", file_id))
 }
@@ -634,7 +634,7 @@ pub fn ensure_folder(
         .ok_or_else(|| "Drive no devolvió id al crear carpeta".to_string())
 }
 
-/// Uploads a single file with exponential backoff retry on 429/5xx/transient network errors.
+// / Uploads a single file with exponential backoff retry on 429/5xx/transient network errors.
 pub fn upload_file_retry(
     path: &Path,
     name: &str,
@@ -662,7 +662,7 @@ pub fn upload_file_retry(
 
 /// High-speed concurrent directory sync to Google Drive (pure Rust, `ignore` + `std::thread::scope`).
 /// Uploads largest files first with 16 MiB resumable chunks across `workers` threads and
-/// verifies remote size before optionally deleting verified local files.
+// /verifies remote size before optionally deleting verified local files.
 pub fn upload_dir_parallel(
     local_dir: &Path,
     remote_folder_name: &str,
@@ -873,7 +873,7 @@ pub fn upload_dir_parallel(
     }))
 }
 
-/// Informe del estado de Google Drive (sin secretos).
+// / Google Drive status report (no secrets).
 pub fn status(state_dir: Option<&str>) -> Value {
     let mut st = google_auth::status(state_dir);
     st["api"] = json!({
@@ -887,7 +887,7 @@ pub fn status(state_dir: Option<&str>) -> Value {
     st
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
@@ -898,7 +898,7 @@ mod tests {
         d
     }
 
-    #[test]
+    # [test]
     fn sha256_de_un_fichero_conocido() {
         let d = tmp("sha");
         let f = d.join("a.txt");
@@ -911,7 +911,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    #[test]
+    # [test]
     fn un_directorio_se_empaqueta_zip_con_su_contenido() {
         let d = tmp("zip");
         std::fs::create_dir_all(d.join("sub")).unwrap();
@@ -926,7 +926,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    #[test]
+    # [test]
     fn subir_un_directorio_que_no_existe_falla_con_mensaje_util() {
         let e = upload_path(Path::new("/no/existe/esto"), "x.zip", "", None).unwrap_err();
         assert!(!e.is_empty());

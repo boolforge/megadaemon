@@ -13,7 +13,7 @@ v3.3 elevates residual roadmap items into measurable **Implementation Obligation
 - Status clarified: document-local defects closed; remaining work scoped and acceptance-tested
 - Re-execution environment updated (rustc now present; pure-Python checks re-run)
 
-### Section 15 (major rewrite)
+# ## Section 15 (major rewrite)
 - Replaced weak “planning figures” table with **Implementation Obligations & Acceptance Criteria** matrix (O-1 … O-8)
 - Added Priority, Acceptance Criteria, Evidence Artifact columns
 - Added **Absolute Set Closure Lemma** (§15.2) with proof sketch
@@ -22,7 +22,7 @@ v3.3 elevates residual roadmap items into measurable **Implementation Obligation
 ### Section 18 & 19
 - Limitations and Conclusion now reference the obligation matrix and the lemma; absolute claims remain forbidden until O-3 is discharged
 
-### Section 20.1.1 (new)
+# ## Section 20.1.1 (new)
 - Normative ArchProfile Completeness Checklist (8 mandatory items)
 - Linked to extended linter rule C-PA
 

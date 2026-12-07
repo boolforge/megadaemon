@@ -1,6 +1,6 @@
-//! MegaDaemon v13.4 — Pure Rust Recursive Retro-Media & Archive Unpacker + Multi-Hasher.
+// ! MegaDaemon v13.4 — Pure Rust Recursive Retro-Media & Archive Unpacker + Multi-Hasher.
 //!
-//! Bounded, read-only recursive container unpacker for DAAD preservation media:
+// ! Bounded, read-only recursive container unpacker for DAAD preservation media:
 //! - ZIP archives (`zip` crate)
 //! - GZIP / ADZ streams (`flate2` crate)
 //! - ZX Spectrum `+3DOS` 128-byte wrapper peeling
@@ -10,10 +10,10 @@
 //! - Amstrad CPC `.dsk` (standard & extended DSK CP/M directory + extent extraction)
 //! - Amiga `.adf` (OFS/FFS root block hash table + file header/extension/data blocks)
 //! - Amiga `.dms` (stored & SIMPLE RLE validated track decoder -> recurses into ADF)
-//! - MSX / Atari ST / DOS FAT12/FAT16 (BPB root/subdir + cluster chain extraction)
+// ! - MSX / Atari ST / DOS FAT12/FAT16 (BPB root/subdir + cluster chain extraction)
 //!
-//! Safety guarantees: bounded recursion depth, per-member 16 MiB cap, 256 max total
-//! members, cycle detection on all disk/filesystem chains, and zero panics on malformed input.
+// ! Safety guarantees: bounded recursion depth, per-member 16 MiB cap, 256 max total
+// ! members, cycle detection on all disk/filesystem chains, and zero panics on malformed input.
 
 use flate2::read::GzDecoder;
 use serde::{Deserialize, Serialize};
@@ -23,18 +23,18 @@ use std::collections::{BTreeMap, HashSet};
 use std::io::{Cursor, Read};
 use std::path::Path;
 
-/// Maximum uncompressed size of any single extracted member (16 MiB).
+// / Maximum uncompressed size of any single extracted member (16 MiB).
 pub const MAX_MEMBER_SIZE: usize = 16 * 1024 * 1024;
-/// Maximum total extracted members returned by a single recursive unpack call.
+// / Maximum total extracted members returned by a single recursive unpack call.
 pub const MAX_TOTAL_MEMBERS: usize = 256;
-/// Default maximum recursion depth when unpacking nested containers.
+// / Default maximum recursion depth when unpacking nested containers.
 pub const DEFAULT_MAX_DEPTH: usize = 6;
 
 // ============================================================================
 // Multi-Hasher
 // ============================================================================
 
-/// Deterministic multi-hash digest suite for an artifact or extracted member.
+// / Deterministic multi-hash digest suite for an artifact or extracted member.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ArtifactHashes {
     pub sha256: String,
@@ -44,7 +44,7 @@ pub struct ArtifactHashes {
     pub size: usize,
 }
 
-/// Compute SHA-256, SHA-1, CRC-32 (IEEE 802.3), Adler-32 (RFC 1950), and byte size.
+// / Compute SHA-256, SHA-1, CRC-32 (IEEE 802.3), Adler-32 (RFC 1950), and byte size.
 pub fn compute_hashes(data: &[u8]) -> ArtifactHashes {
     let mut s256 = Sha256::new();
     s256.update(data);
@@ -104,7 +104,7 @@ pub struct ExtractedMember {
     pub container_format: String,
     pub depth: usize,
     pub hashes: ArtifactHashes,
-    #[serde(skip_serializing, default)]
+    # [serde(skip_serializing, default)]
     pub data: Vec<u8>,
 }
 
@@ -185,7 +185,7 @@ fn unpack_inner(
     }
 }
 
-/// Dispatch a single container layer to the appropriate pure-Rust extractor.
+// / Dispatch a single container layer to the appropriate pure-Rust extractor.
 pub fn extract_single_layer(
     data: &[u8],
     filename: &str,
@@ -354,7 +354,7 @@ pub fn extract_single_layer(
         }
     }
 
-    // 9. Amiga ADF (OFS / FFS)
+    // 9. Amiga ADF (OFS/FFS)
     if (data.starts_with(b"DOS") && data.len() >= 2048 && data.len().is_multiple_of(512))
         || ext == "adf"
     {
@@ -392,7 +392,7 @@ pub fn extract_single_layer(
 // 1. ZIP & 2. GZIP
 // ============================================================================
 
-/// Extract files from a ZIP archive with per-member size and total count bounds.
+// / Extract files from a ZIP archive with per-member size and total count bounds.
 pub fn extract_zip(data: &[u8]) -> Vec<(String, Vec<u8>)> {
     let cursor = Cursor::new(data);
     let Ok(mut archive) = zip::ZipArchive::new(cursor) else {
@@ -1012,7 +1012,7 @@ fn decode_cpm_name(raw: &[u8]) -> String {
 }
 
 // ============================================================================
-// 8. Amiga .ADF (OFS / FFS) & Basic .DMS
+// 8. Amiga .ADF (OFS/FFS) & Basic .DMS
 // ============================================================================
 
 fn adf_be32(block: &[u8], word_idx: usize) -> u32 {
@@ -1206,7 +1206,7 @@ fn adf_read_file(data: &[u8], number: u32, block: &[u8], is_ffs: bool) -> Option
     }
 }
 
-/// Bounded Amiga DMS decoder (CRC-16/ARC validated stored & SIMPLE RLE tracks).
+// / Bounded Amiga DMS decoder (CRC-16/ARC validated stored & SIMPLE RLE tracks).
 fn crc16_arc(data: &[u8]) -> u16 {
     let mut crc: u16 = 0;
     for &b in data {
@@ -1351,7 +1351,7 @@ pub fn is_msx_dos_fat12_boot_sector(data: &[u8]) -> bool {
         && data.len() >= total_sectors * 512
 }
 
-/// Extract files from an MSX / Atari ST / DOS FAT12 or FAT16 disk image.
+// / Extract files from an MSX / Atari ST / DOS FAT12 or FAT16 disk image.
 pub fn extract_fat12_or_16(data: &[u8]) -> Vec<(String, Vec<u8>)> {
     if data.len() < 512
         || (!(data[510] == 0x55 && data[511] == 0xAA) && !is_msx_dos_fat12_boot_sector(data))
@@ -1621,7 +1621,7 @@ fn strip_ext(filename: &str, suffix: &str) -> String {
 // Unit Tests
 // ============================================================================
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
     use flate2::write::GzEncoder;
@@ -1629,7 +1629,7 @@ mod tests {
     use std::io::Write;
     use zip::write::SimpleFileOptions;
 
-    #[test]
+    # [test]
     fn test_multi_hash_vectors() {
         // Known standard test vector: "hello"
         let h = compute_hashes(b"hello");
@@ -1643,7 +1643,7 @@ mod tests {
         assert_eq!(h.adler32, "062c0215");
     }
 
-    #[test]
+    # [test]
     fn test_plus3dos_peeling() {
         let payload = b"DAAD_PAYLOAD_TEST_BYTES";
         let total = 128 + payload.len();
@@ -1663,7 +1663,7 @@ mod tests {
         assert_eq!(members[0].data, payload);
     }
 
-    #[test]
+    # [test]
     fn test_p00_peeling() {
         let mut p00 = Vec::new();
         p00.extend_from_slice(b"C64File\0");
@@ -1680,7 +1680,7 @@ mod tests {
         assert_eq!(members[0].data, vec![0x01, 0x08, 0xAA, 0xBB, 0xCC]);
     }
 
-    #[test]
+    # [test]
     fn test_zx_tap_extraction() {
         // Build a standard ZX TAP: 19-byte header + data block
         let mut tap = Vec::new();
@@ -1711,7 +1711,7 @@ mod tests {
         assert_eq!(members[0].data, payload);
     }
 
-    #[test]
+    # [test]
     fn test_nested_zip_and_gzip_recursive_unpack() {
         // Create gzipped inner payload
         let inner_payload = b"Nested DAAD binary inside GZ inside ZIP!";

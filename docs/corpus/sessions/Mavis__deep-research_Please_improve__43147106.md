@@ -9,7 +9,7 @@ modelo: None
 estado: 2
 ---
 
-# /deep-research  Please improve
+# /deep-research Please improve
 
 > Sesión `431471069585653` · agente **Mavis** · 2 mensajes
 

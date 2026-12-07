@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Telefonía SMS OTP an
+# OTP SMS Telephony
 
 > Sesión `c5a5d49e-dfb1-4c2c-aeff-8a35c2e13ad4` · agente **General** · 100 mensajes
 

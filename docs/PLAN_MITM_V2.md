@@ -11,7 +11,7 @@
 
 ---
 
-## §0. Qué hay hoy (MEASURED)
+# #§0. What's on today (MEASURED)
 
 El trabajo de `md-mitm` **ya está integrado**. MEASURED:
 `git log origin/main..rama/mitm-proxy-2026-11-23` ⇒ **0 commits** ⇒ la rama
@@ -33,7 +33,7 @@ Lo que hay en `main` ahora, por capa:
 
 Acciones exposed (`mcp_ext.rs`): `activar` · `desactivar` · `capturar` · `estado`.
 
-## §1. Auditoría: recreado / no recreado / recreado CON DEFECTOS
+# #§1. Audit: recreated / not recreated / recreated WITH DEFECTS
 
 **Recreado y correcto** (MEASURED): el diseño del MITM (replicar sin tocar la
 original · DB servida con `mount --bind` · re-merge al desactivar · publicación
@@ -57,7 +57,7 @@ WAL en la servida · estado 0600).
 
 **Recreado con defectos medidos** (§2).
 
-## §2. Los 9 defectos MEASURED (fichero:línea)
+# #§2. The 9 MEASURED defects (file:line)
 
 | # | Ubicación | Defecto | Tipo |
 |---|---|---|---|
@@ -71,9 +71,9 @@ WAL en la servida · estado 0600).
 | D8 | `sqlite_mitm.rs:456` | `LIMIT 1_000_000` + `serde_json::Value` por fila ⇒ **todas** las filas en memoria y un viaje JSON→Value→Value por fila. | MEMORIA/EFICIENCIA |
 | D9 | `sqlite_mitm.rs:503-530` | Reescritura: por cada celda se recorren **todas** las reglas (O(filas×cols×reglas)) con un `clone` de `String` por celda. | EFICIENCIA |
 
-## §3. El plan, fase a fase
+# #§3. The plan, phase by phase
 
-### Fase 1 — LA BASE DE DATOS (la que pide el jefe primero)
+# ## Phase 1 — THE DATABASE (the one the boss asks for first)
 
 **F1.1 · Una conexión, un `busy_timeout`, pragmas reales.**
 `abrir_db_propia` pasa a `busy_timeout(2000)` + `journal_mode=WAL` +
@@ -103,19 +103,19 @@ tabla); **BLOB→BLOB**; reescritura con `HashMap` (O(1) por celda);
 `remergear_servida_en_original` comparte el código de conversión (una sola
 implementación ⇒ la servida y el re-merge no pueden divergir).
 
-### Fase 2 — Robustez del MITM en el móvil
+# ## Phase 2 — MITM robustness on mobile
 
 `shm.rs` (295) · `antigravity_bridge.rs` (1.234) · `agy_instrumentation.rs`
 (1.059): idempotencia de `activar`/`desactivar`, recuperación si el móvil se
 reinicia con el bind-mount puesto, y el **helper shell** (`deploy/magisk-mitm-sqlite/`)
 reducido al mínimo (los montajes necesitan root: irreducible).
 
-### Fase 3 — Forense y diagnóstico
+# ## Phase 3 — Forensic and diagnosis
 
 `crates/forense/` (4.492): el MITM pasa a ser **observable** (salud de la DB,
 tamaño del WAL, nº de huérfanos, divergencia servida↔original).
 
-## §4. Cómo se mide cada fase
+# #§4. How each phase is measured
 
 - **Correctitud**: tests nuevos en `sqlite_mitm.rs` (ya hay 8; el banco es
   `cargo test --lib sqlite_mitm`).
@@ -126,7 +126,7 @@ tamaño del WAL, nº de huérfanos, divergencia servida↔original).
 - **Fidelidad**: la DB servida tiene el **mismo** `PRAGMA table_info` que la
   original, tipo incluido (test que compara `typeof()` celda a celda).
 
-## §5. Lo que NO entra (y por qué)
+# #§5. What DOES NOT fit (and why)
 
 - **El montaje (`mount --bind`)**: necesita root ⇒ módulo Magisk
   (`deploy/magisk-mitm-sqlite/`) ⇒ irreducible, ya está en la lista del gate

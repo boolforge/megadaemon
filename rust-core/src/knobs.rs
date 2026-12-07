@@ -1,33 +1,33 @@
-//! The KNOBS declared once: the section, the typed accessor, the validation
-//! and the audit come from ONE declaration.
+// ! The KNOBS declared once: the section, the typed accessor, the validation
+// ! and the audit comes from ONE declaration.
 //!
-//! MEASURED (2026-12-04, the boss): "declare every knob once (type, value,
-//! range, description, who can write it) and derive the section, the typed
-//! accessor, the validation and the catalog from it".
+// ! MEASURED (2026-12-04, the boss): "declare every knob once (type, value,
+// ! range, description, who can write it) and derive the section, the typed
+// ! accessor, the validation and the catalog from it".
 //!
-//! Before this, a knob was written THREE times: the value in the section, the
+// ! Before this, a knob was written THREE times: the value in the section, the
 //! range in the table of `validar()` and the default in every read; the gate
-//! verified that the three agreed, but nothing derived them.  Now:
+// ! verified that the three agreed, but nothing derived from them.  Now:
 //!
 //! ```ignore
 //! seccion_knobs! {
 //!     seccion_proveedores, mod proveedores {
-//!         /// Timeout of ONE call to a provider, in seconds.
-//!         timeout_s: u64 = 45, rango 5..=600, motor;
-//!         /// Retries per provider (only 429/5xx/transport/timeout).
-//!         reintentos: u64 = 2, rango 0..=10, motor;
+// !         /// Timeout of ONE call to a provider, in seconds.
+// !         timeout_s: u64 = 45, range 5..=600, engine;
+// !         /// Retries per provider (only 429/5xx/transport/timeout).
+// !         retries: u64 = 2, range 0..=10, engine;
 //!     }
 //! }
 //! ```
 //!
-//! generates the function of the section (the factory values), the module of
+// ! generates the function of the section (the factory values), the module of
 //! typed accessors (`proveedores::timeout_s() -> u64`) and the table of
 //! metadata (`proveedores::KNOBS`) that the validation and the catalog read.
-//! The gates understand the declaration too.
+// ! The gates understand the declaration too.
 
 use serde_json::Value;
 
-/// The type of a knob.
+// / The type of a knob.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tipo {
     /// A whole number.
@@ -45,7 +45,7 @@ pub enum Tipo {
 }
 
 impl Tipo {
-    /// The name of the type (for the catalog).
+    // / The name of the type (for the catalog).
     pub fn nombre(self) -> &'static str {
         match self {
             Tipo::U64 => "u64",
@@ -58,19 +58,19 @@ impl Tipo {
     }
 }
 
-/// Who can write a knob.
+// / Who can write a knob.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Autor {
-    /// Only the owner of the instance.
+    // / Only the owner of the instance.
     Usuario,
-    /// The engine of self-tuning (with its guards).
+    // / The engine of self-tuning (with its guards).
     Motor,
     /// Both.
     Ambos,
 }
 
 impl Autor {
-    /// The name of the author (for the catalog).
+    // / The name of the author (for the catalog).
     pub fn nombre(self) -> &'static str {
         match self {
             Autor::Usuario => "usuario",
@@ -80,34 +80,34 @@ impl Autor {
     }
 }
 
-/// The metadata of ONE knob: the audit.
+// / The metadata of ONE knob: the audit.
 #[derive(Clone, Debug)]
 pub struct Knob {
     /// The section (`proveedores`).
     pub seccion: &'static str,
     /// The key (`timeout_s`).
     pub clave: &'static str,
-    /// The type.
+    // / The type.
     pub tipo: Tipo,
-    /// The factory value, as it is written in the declaration.
+    // / The factory value, as it is written in the declaration.
     pub por_defecto: &'static str,
-    /// The lowest value it can take (when it has a range).
+    // / The lowest value it can take (when it has a range).
     pub min: Option<f64>,
-    /// The highest value it can take (when it has a range).
+    // / The highest value it can take (when it has a range).
     pub max: Option<f64>,
-    /// What it is for (the lines of its documentation).
+    // / What it is for (the lines of its documentation).
     pub descripcion: &'static [&'static str],
-    /// Who can write it.
+    // / Who can write it.
     pub autor: Autor,
 }
 
 impl Knob {
-    /// The dotted path of the knob.
+    // / The dotted path of the knob.
     pub fn ruta(&self) -> String {
         format!("{}.{}", self.seccion, self.clave)
     }
 
-    /// Whether a value is inside the range of the knob.
+    // / Whether a value is inside the range of the knob.
     pub fn dentro_del_rango(&self, valor: f64) -> bool {
         match (self.min, self.max) {
             (Some(a), Some(b)) => valor >= a && valor <= b,
@@ -116,7 +116,7 @@ impl Knob {
     }
 }
 
-/// The type of a declared knob.
+// / The type of a declared knob.
 #[macro_export]
 macro_rules! knob_tipo {
     (u64) => {
@@ -139,7 +139,7 @@ macro_rules! knob_tipo {
     };
 }
 
-/// Who can write a declared knob (the owner by default).
+// / Who can write a declared knob (the owner by default).
 #[macro_export]
 macro_rules! knob_autor {
     () => {
@@ -156,7 +156,7 @@ macro_rules! knob_autor {
     };
 }
 
-/// The lowest value of a declared knob (none when it has no range).
+// / The lowest value of a declared knob (none when it has no range).
 #[macro_export]
 macro_rules! knob_minimo {
     () => {
@@ -167,7 +167,7 @@ macro_rules! knob_minimo {
     };
 }
 
-/// The highest value of a declared knob (none when it has no range).
+// / The highest value of a declared knob (none when it has no range).
 #[macro_export]
 macro_rules! knob_maximo {
     () => {
@@ -178,7 +178,7 @@ macro_rules! knob_maximo {
     };
 }
 
-/// The type an accessor returns.
+// / The type an accessor returns.
 #[macro_export]
 macro_rules! knob_retorno {
     (u64) => { u64 };
@@ -189,7 +189,7 @@ macro_rules! knob_retorno {
     (mapa) => { Option<std::collections::BTreeMap<String, String>> };
 }
 
-/// The read of a declared knob with the getter of its type.
+// / The read of a declared knob with the getter of its type.
 #[macro_export]
 macro_rules! knob_leer {
     (u64, $ruta:expr, $v:expr) => {
@@ -212,7 +212,7 @@ macro_rules! knob_leer {
     }};
 }
 
-/// Declares the knobs of ONE section (see the documentation of the module).
+// /Declares the knobs of ONE section (see the documentation of the module).
 #[macro_export]
 macro_rules! seccion_knobs {
     ($fn_seccion:ident, mod $modulo:ident {
@@ -224,9 +224,9 @@ macro_rules! seccion_knobs {
             serde_json::Value::Object(m)
         }
 
-        /// The typed accessors and the audit of the section.
+        // / The typed accessors and the audit of the section.
         pub mod $modulo {
-            /// The metadata of every knob of the section.
+            // / The metadata of every knob of the section.
             pub const KNOBS: &[$crate::knobs::Knob] = &[$(
                 $crate::knobs::Knob {
                     seccion: stringify!($modulo),
@@ -251,9 +251,9 @@ macro_rules! seccion_knobs {
 
 /// Every knob declared with `seccion_knobs!` (the registry).
 ///
-/// MEASURED (2026-12-04): a section that is declared and is not in this list
-/// would not be validated nor shown in the catalog; the gate checks that the
-/// list has every declared section.
+// / MEASURED (2026-12-04): a section that is declared and is not in this list
+// / would not be validated nor shown in the catalog; the gate checks that the
+// / list has every declared section.
 pub fn todas() -> Vec<&'static Knob> {
     let mut v: Vec<&'static Knob> = Vec::new();
     v.extend(crate::effective_config::red::KNOBS.iter());
@@ -290,7 +290,7 @@ pub fn todas() -> Vec<&'static Knob> {
     v
 }
 
-/// The catalog of the declared knobs (for the API and the UI).
+// / The catalog of the declared knobs (for the API and the UI).
 pub fn catalogo() -> Value {
     let lista: Vec<Value> = todas()
         .iter()
@@ -311,7 +311,7 @@ pub fn catalogo() -> Value {
     serde_json::json!({"ok": true, "knobs": lista, "total": lista.len()})
 }
 
-/// Whether a change of configuration respects the ranges of the declared
+// / Whether a change of configuration respects the ranges of the declared
 /// knobs (it is called by `effective_config::validar`).
 pub fn validar_cambios(cambios: &Value) -> Result<(), String> {
     fn get(cfg: &Value, ruta: &str) -> Option<Value> {
@@ -341,11 +341,11 @@ pub fn validar_cambios(cambios: &Value) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn the_registry_has_the_declared_sections() {
         let t = todas();
         assert!(t.iter().any(|k| k.ruta() == "proveedores.timeout_s"));
@@ -355,7 +355,7 @@ mod tests {
         assert!(t.len() >= 14, "the registry has {} knobs", t.len());
     }
 
-    #[test]
+    # [test]
     fn the_metadata_carries_the_type_the_range_and_the_author() {
         let t = todas();
         let timeout = t
@@ -373,7 +373,7 @@ mod tests {
         assert!(!timeout.dentro_del_rango(601.0));
     }
 
-    #[test]
+    # [test]
     fn the_typed_accessor_reads_the_same_value_as_the_section() {
         let directa = crate::effective_config::u64_de("proveedores.timeout_s", 45);
         assert_eq!(crate::effective_config::proveedores::timeout_s(), directa);
@@ -385,7 +385,7 @@ mod tests {
         assert!(crate::effective_config::tuning::auto_apply());
     }
 
-    #[test]
+    # [test]
     fn the_validation_rejects_a_value_out_of_the_declared_range() {
         assert!(validar_cambios(&serde_json::json!({"proveedores": {"timeout_s": 45}})).is_ok());
         assert!(validar_cambios(&serde_json::json!({"proveedores": {"timeout_s": 4}})).is_err());

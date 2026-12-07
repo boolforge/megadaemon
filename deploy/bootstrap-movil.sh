@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
 # =====================================================================
-# bootstrap-movil.sh — DEJA EL MÓVIL CON MEGADAEMON EN PIE, de una vez.
+# bootstrap-movil.sh — LEAVE THE PHONE WITH MEGADAEMON ON STANDING, once and for all.
 #
-# POR QUÉ (MEASURED 2026-11-23, en el móvil del usuario):
+# WHY (MEASURED 2026-11-23, on the user's mobile):
 #   * el binario vivía en `/data/local/tmp/megadaemon` y esa ruta es
-#     VOLÁTIL: al reiniciar el móvil desapareció el binario y el supervisor
-#     se quedó relanzando en bucle con "no existe megadaemon-core"
+# VOLATILE: when the phone restarted the binary and the supervisor disappeared
+# it kept relaunching in a loop with "megadaemon-core does not exist"
 #     (=> sin daemon, sin túnel, sin nada);
 #   * el fichero `tunnel.url` guardaba `https://api.trycloudflare.com`
-#     (la URL de la API que aparece en el log de cloudflared), no el túnel.
+# (the API URL that appears in the cloudflared log), not the tunnel.
 #
-# Este script hace TODO, en un comando, y NO necesita ADB ni PC:
+# This script does EVERYTHING, in one command, and does NOT need ADB or PC:
 #
 #     bash <(curl -sL https://raw.githubusercontent.com/boolforge/megadaemon/main/deploy/bootstrap-movil.sh)
 #
-# Pasos: ruta PERSISTENTE (/data/adb/megadaemon) · build del release con
-# SHA-256 verificado · supervisor + keeper de Magisk · entorno con
-# auto-update cada 30 min · arranque · y te imprime la URL del túnel.
+# Steps: PERSISTENT path (/data/adb/megadaemon) · build the release with
+# SHA-256 verified · Magisk supervisor + keeper · environment with
+# auto-update every 30 min · boot · and prints the tunnel URL.
 # =====================================================================
 set -u
 
@@ -32,7 +32,7 @@ log() { printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
 # --- 1) root (se re-lanza con `su -mm` si no lo somos) --------------------
 # MEASURED (2026-11-23, Termux en Android): `bash <(curl ...)` NO funciona:
 # Android no expone /proc/self/fd para el proceso de Termux =>
-# "No such file or directory".  Con este script hay DOS formas:
+# "No such file or directory."  With this script there are TWO ways:
 #   A) curl -sL <url> -o bootstrap-movil.sh && bash bootstrap-movil.sh   (mejor)
 #   B) curl -sL <url> | bash          (funciona: el script se guarda solo)
 if [ "$(id -u)" != "0" ]; then
@@ -40,8 +40,8 @@ if [ "$(id -u)" != "0" ]; then
         log "pidiendo root (su -mm) ..."
         exec su -mm -c "bash $0"
     fi
-    # Venimos por tuberia: no hay fichero que re-ejecutar con root.  Se
-    # guarda el script (lo que queda de stdin) y se re-ejecuta con root.
+    # We come by pipe: there is no file to re-execute with root.  HE
+    # save the script (what's left of stdin) and re-execute it with root.
     SELF=/data/local/tmp/bootstrap-movil.$$.sh
     cat > "$SELF"
     chmod 755 "$SELF" 2>/dev/null
@@ -50,12 +50,12 @@ if [ "$(id -u)" != "0" ]; then
 fi
 log "root ok"
 
-# --- 2) un directorio de trabajo y el prefijo PERSISTENTE ---------------
+# --- 2) a working directory and the PERSISTENT prefix ---------------
 WORK=$(mktemp -d 2>/dev/null || echo /data/local/tmp/mdb)
 mkdir -p "$WORK" "$PREFIX" "$PREFIX/state" "$SD"
 chmod 700 "$PREFIX" 2>/dev/null
 
-# --- 3) la build del release, con su SHA-256 -----------------------------
+# --- 3) the build of the release, with its SHA-256 -----------------------------
 log "descargando $ASSET ..."
 if ! curl -fL --retry 3 --max-time 900 -o "$WORK/$ASSET" "$RELEASES/$ASSET"; then
     log "ERROR: no se pudo descargar la build"
@@ -70,7 +70,7 @@ if [ -n "$ESPERADO" ] && [ "$ESPERADO" != "$REAL" ]; then
 fi
 log "build verificada: $REAL"
 
-# --- 4) instalacion ATOMICA (el anterior queda en .prev) ----------------
+# --- 4) ATOMIC installation (the previous one remains in .prev) ----------------
 if [ -f "$PREFIX/megadaemon-core" ]; then
     cp -f "$PREFIX/megadaemon-core" "$PREFIX/megadaemon-core.prev" 2>/dev/null
 fi
@@ -91,12 +91,12 @@ for f in 99-megadaemon.sh 97-megadaemon-keeper.sh; do
     fi
 done
 
-# --- 5b) la API KEY (sin ella el daemon arranca pero TODO queda en 403) ---
-# MEASURED (2026-11-23): al mover el estado a la ruta persistente, la key se
+# --- 5b) the API KEY (without it the daemon starts but EVERYTHING remains at 403) ---
+# MEASURED (2026-11-23): When moving the state to the persistent path, the key is
 # quedo en la carpeta vieja => el daemon arranco "sano" pero sin key
 # ("el daemon no tiene ninguna key configurada") => /mcp y las tools
-# inaccesibles.  Si no existe, se genera una (32 bytes, 0600) y se ANUNCIAS
-# (es la credencial de la flota).
+# inaccessible.  If it does not exist, one is generated (32 bytes, 0600) and ANNOUNCED
+# (it is the fleet credential).
 KEYF="$PREFIX/state/megadaemon_api.key"
 if [ ! -s "$KEYF" ]; then
     mkdir -p "$PREFIX/state"
@@ -107,14 +107,14 @@ if [ ! -s "$KEYF" ]; then
 fi
 KEY=$(cat "$KEYF" 2>/dev/null)
 
-# --- 6) entorno (secretos aparte; el auto-update cada 30 min) -----------
+# --- 6) environment (secrets aside; auto-update every 30 min) -----------
 ENVF="$PREFIX/megadaemon.env"
 touch "$ENVF"; chmod 600 "$ENVF"
 grep -q MD_AUTO_UPDATE_INTERVAL_MIN "$ENVF" || echo 'MD_AUTO_UPDATE_INTERVAL_MIN=30' >> "$ENVF"
 grep -q MEGADAEMON_STATE_DIR "$ENVF" || echo "MEGADAEMON_STATE_DIR=$PREFIX/state" >> "$ENVF"
 grep -q MEGADAEMON_LISTEN "$ENVF" || echo 'MEGADAEMON_LISTEN=127.0.0.1:9090' >> "$ENVF"
 
-# --- 7) arrancar (el supervisor se queda; el daemon, debajo) ------------
+# --- 7) boot (supervisor stays; daemon below) ------------
 log "arrancando el supervisor ..."
 pkill -9 -x megadaemon-core 2>/dev/null
 pkill -f '99-megadaemon.sh' 2>/dev/null
@@ -122,7 +122,7 @@ sleep 2
 setsid nohup "$SD/99-megadaemon.sh" >> "$LOG" 2>&1 < /dev/null &
 sleep 12
 
-# --- 8) verificar y ANUNCIAR -------------------------------------------
+# --- 8) verify and ANNOUNCE -------------------------------------------
 H=$(curl -s --max-time 10 http://127.0.0.1:9090/health 2>/dev/null)
 if [ -z "$H" ]; then
     log "AVISO: el daemon no responde todavia (puede tardar unos segundos)"

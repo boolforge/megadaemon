@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Testing profundo LLM
+# LLM deep testing
 
 > Sesión `30dcdadf-b581-4520-8107-bb44963be763` · agente **General** · 74 mensajes
 

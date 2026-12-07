@@ -11,7 +11,7 @@
 
 ---
 
-## 1. El flujo
+# #1. The flow
 
 ```
   liblanguage_server.so (181 MB, Go 1.28, SIN DWARF)
@@ -58,7 +58,7 @@ propio shard** (`todo/s0`, `todo/s1`, `todo/s2`), cada uno con su
 `_index.tsv`. `regenerar.py` **fusiona los tres**: los tres índices se ordenan
 externamente y se unen por `(fichero, línea, nombre)` contra el TSV.
 
-### 1.3 Agrupado por paquete → árbol navegable
+# ## 1.3 Grouped by package → navigable tree
 
 El **paquete** es el *directorio* del fichero Go original (criterio de
 `gobook.rs::mapa`); dentro del paquete se ordena por fichero y luego por
@@ -92,7 +92,7 @@ firma deducidas del pseudocódigo de Ghidra (los punteros se traducen a
 
 ---
 
-## 2. Cómo se ejecuta
+# #2. How to run it
 
 ```bash
 # el flujo completo (161.682 funciones)
@@ -128,13 +128,13 @@ tools/regenerar-go/regenerar.py --filtro-paquete third_party/jetski --out /tmp/x
 
 ---
 
-## 3. Cifras (medidas, no estimadas)
+# #3. Figures (measurements, not estimates)
 
 Las cifras del `RESUMEN.md` **se generan al ejecutar la herramienta**: salen
 de contar lo que realmente se ha escrito, nunca de una constante en el
 código.
 
-### 3.1 La ejecución completa (medida el 2026-11-23)
+# ## 3.1 Complete execution (measured on 2026-11-23)
 
 ```bash
 tools/regenerar-go/regenerar.py --out /workspace/agy-re/tools-out/regenerado
@@ -157,7 +157,7 @@ tools/regenerar-go/regenerar.py --out /workspace/agy-re/tools-out/regenerado
 | ficheros totales del árbol de salida | **12.124** |
 | cabeceras que NO coinciden con la ruta deducida | **9** (de 4.372) |
 
-### 3.2 Cobertura del pseudocódigo
+# ## 3.2 Pseudocode coverage
 
 | | funciones |
 |---|---:|
@@ -172,7 +172,7 @@ Las 101.702 funciones "sin pseudocódigo" son, en su mayoría, las **generadas
 y autogeneradas**, que no se decompilan a propósito: el 100 % de las
 funciones *no generadas* está covered salvo 1.916.
 
-### 3.3 Desglose por categoría del código de origen
+# ## 3.3 Breakdown by source code category
 
 | categoría | funciones | % | ficheros `.c` |
 |---|---:|---:|---:|
@@ -185,7 +185,7 @@ funciones *no generadas* está covered salvo 1.916.
 | resto | 1.346 | 0,83 % | 137 |
 | **total** | **161.682** | 100 % | **5.383** |
 
-### 3.4 Verificación independiente
+# ## 3.4 Independent verification
 
 Recorriendo el árbol generado **a mano** (contando `/* ==== */` y
 `/* SIN PSEUDOCODIGO */`) sale **exactamente lo mismo** que el `RESUMEN.md`:
@@ -230,7 +230,7 @@ Credenciales y subida: `tools/drive_push.py --file RUTA --folder
 15FRlRwDQdAicoZcfKFOTzeWqJQMjXIC0` (la credencial `authorized_user` vive en
 `/workspace/md-secrets/gdrive_credentials.json`; **no** se sube al repo).
 
-### 5.1 Ya publicado (2026-11-23)
+# ## 5.1 Already published (2026-11-23)
 
 | fichero | id en Drive |
 |---|---|
@@ -248,7 +248,7 @@ El `.tar.gz` contiene el árbol entero (16.337 entradas: los 5.383 `.c`, los
 
 ---
 
-## 6. Qué NO se puede recuperar (y por qué)
+# #6. What CANNOT be recovered (and why)
 
 * El **cuerpo original del código Go** no está en el binario: Go no guarda el
   código fuente, sólo nombres, ficheros y líneas. Lo que sí se puede es el
@@ -262,7 +262,7 @@ El `.tar.gz` contiene el árbol entero (16.337 entradas: los 5.383 `.c`, los
 
 ---
 
-## 7. Relación con el resto del repo
+# # 7. Relationship with the rest of the repo
 
 El motor RE **no se duplica**: esta herramienta es la capa *de salida* del
 pipeline que ya existe.
@@ -279,9 +279,9 @@ pipeline que ya existe.
 
 ---
 
-## 8. Notas para quien siga
+# # 8. Notes for those who follow
 
-### 8.1 Estado medido del corpus (2026-11-23)
+# ## 8.1 Measured state of the corpus (2026-11-23)
 
 * Los **3 workers de Ghidra están MUERTOS** (procesos zombie; su última
   escritura fue a las 04:36). El corpus **ya no crece** ⇒ las cifras de §3 son
@@ -294,7 +294,7 @@ pipeline que ya existe.
   cabecera se verifica igualmente, gratis, y el `RESUMEN.md` cuenta las 9
   discrepancias que hay ahora mismo.
 
-### 8.2 Reglas del sandbox (obligatorias)
+# ## 8.2 Sandbox rules (mandatory)
 
 * **No se compila aquí**: el sandbox tiene 3 GB y tres JVM de Ghidra
   corriendo; `rustc` de 2,8 GB ya ha matado a varios workers. **El root
@@ -305,7 +305,7 @@ pipeline que ya existe.
 * El repo es **público**: el artefacto se publica en la Drive **privada**
   (§5), nunca en el repo.
 
-### 8.3 Lo que NO está verificado
+# ## 8.3 What is NOT verified
 
 * El módulo Go **no se ha compilado**: en este sandbox no hay toolchain de Go
   (`go`, `gofmt` y `/usr/local/go` no existen) y compilar está prohibido. La

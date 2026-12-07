@@ -1,44 +1,44 @@
-//! Canal LAN: descubrimiento del móvil **sin internet**.
+// ! LAN channel: mobile discovery **without internet**.
 //!
-//! # Por qué existe
+// ! # Why it exists
 //!
 //! El canal "estable" (`mdtmfnc.duckdns.org`) depende de internet y de un
-//! tercero (DuckDNS) y de otro tercero (Cloudflare) para el quick tunnel.
+// ! third party (DuckDNS) and another third party (Cloudflare) for the quick tunnel.
 //! MEASURED (2026-11-21): el canónico daba `000` porque el A record apuntaba a
-//! la IP del sandbox en vez de a la del PC de casa, y el quick tunnel es
-//! efímero por diseño.
+// ! the IP of the sandbox instead of the home PC, and the quick tunnel is
+// ! ephemeral by design.
 //!
-//! Pero el móvil y el PC de casa están en la **misma red**, y el daemon ya
+// ! But the mobile and the home PC are on the **same network**, and the daemon is already
 //! escucha en `0.0.0.0` (puertos 3000/3030/8090/9090) ⇒ el PC puede llamar
-//! al móvil **directamente por IP**, sin internet y sin ningún tercero.
+// ! to the mobile **directly via IP**, without internet and without any third party.
 //!
-//! Lo que faltaba era (a) **descubrir** esa IP sin configurarla a mano (la IP
-//! por DHCP cambia) y (b) saber si el móvil está vivo.  Eso es exactamente lo
-//! que hace este módulo: un **beacon UDP** en difusión que el PC/sandbox
+// ! What was missing was (a) **discover** that IP without configuring it by hand (the IP
+// ! by DHCP changes) and (b) know if the mobile is alive.  That's exactly what
+// ! What this module does: a broadcast **UDP beacon** that the PC/sandbox
 //! escucha, y que también deja la información en `state/lan.json`.
 //!
-//! # Límites (honestos)
+// ! #Boundaries (honest)
 //!
-//! * El beacon UDP en difusión no cruza routers: sólo funciona en la misma
-//!   subred (o con un router que reenvíe difusión).  Para salir a internet
-//!   sigue haciendo falta el túnel.
-//! * Se anuncia **sólo** dirección y puerto.  Ni la API key, ni el token de
-//!   sesión, ni ningún secreto salen por aquí.
+// ! * The broadcast UDP beacon does not cross routers: it only works on the same one
+// !   subnet (or with a router that forwards broadcast).  To go online
+// !   The tunnel is still needed.
+// ! * **Only** address and port are announced.  Neither the API key nor the token
+// !   session, nor any secrets come out here.
 
 use serde_json::json;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-/// Puerto UDP del beacon (fuera de los puertos HTTP del cockpit).
+// / UDP port of the beacon (outside the cockpit HTTP ports).
 pub const BEACON_PORT: u16 = 9099;
 
-/// Segundos entre emisiones del beacon.
+// / Seconds between beacon emissions.
 pub const BEACON_INTERVAL_S: u64 = 15;
 
-/// Identificador del tipo de paquete: permite descartar ruido en la red.
+// / Packet type identifier: allows you to discard noise on the network.
 pub const BEACON_KIND: &str = "megadaemon-beacon/v1";
 
-/// Epoch actual en segundos.
+// / Current epoch in seconds.
 pub fn now_epoch() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -46,25 +46,25 @@ pub fn now_epoch() -> u64 {
         .unwrap_or(0)
 }
 
-/// Todas las IPv4 "arriba" y no-loopback del dispositivo.
+// / All IPv4 "up" and non-loopback device.
 ///
 /// Se usa `getifaddrs` (libc) para no depender de internet: el móvil puede
 /// tener `wlan0` (red de casa), `rmnet_data0` (datos móviles) y `ap0`
-/// (hotspot) al mismo tiempo, y cada uno es una ruta de entrada distinta.
+// / (hotspot) at the same time, and each is a different entry route.
 #[cfg(unix)]
 pub fn local_ipv4_all() -> Vec<String> {
-    // La enumeración de interfaces vive en la frontera común del crate
+    // Interface enumeration lives on the common crate border
     // (`crate::sys`): allí está el único `unsafe` y la regla es que ningún
-    // otro módulo hable con el sistema por su cuenta.
+    // another module talk to the system on its own.
     crate::sys::ipv4_locales().unwrap_or_default()
 }
 
 /// Igual que [`local_ipv4_all`] pero sin `getifaddrs` (respaldo).
 ///
-/// Truco UDP: abrir un socket y "conectar" a una IP pública **no envía nada**
-/// (UDP no tiene handshake), sólo hace que el kernel elija la ruta por
-/// defecto y devuelva la IP local.  Funciona sin internet siempre que haya
-/// una ruta por defecto.
+// / UDP trick: open a socket and "connect" to a public IP **does not send anything**
+// / (UDP has no handshake), it just makes the kernel choose the route by
+// /default and return the local IP.  It works without internet as long as there is
+// / a default route.
 pub fn local_ipv4_udp_trick() -> Option<String> {
     let s = UdpSocket::bind("0.0.0.0:0").ok()?;
     s.connect("8.8.8.8:80").ok()?;
@@ -75,8 +75,8 @@ pub fn local_ipv4_udp_trick() -> Option<String> {
     }
 }
 
-/// La IP "principal": la primera IPv4 no-loopback.  Si hay varias, se
-/// prefiere la que el kernel considera ruta por defecto (el truco UDP).
+// / The "main" IP: the first non-loopback IPv4.  If there are several,
+// / prefers what the kernel considers the default route (the UDP trick).
 pub fn primary_ipv4() -> Option<String> {
     let all = local_ipv4_all();
     if let Some(pref) = local_ipv4_udp_trick() {
@@ -90,13 +90,13 @@ pub fn primary_ipv4() -> Option<String> {
     all.first().cloned()
 }
 
-/// URL HTTP directa al móvil por LAN.
+// / Direct HTTP URL to the mobile via LAN.
 pub fn lan_url(ip: &str, port: u16) -> String {
     format!("http://{ip}:{port}")
 }
 
-/// Contenido del beacon (JSON).  **Sin secretos**: sólo identidad, IPs y
-/// puerto.  La API key y el token de sesión NUNCA salen por aquí.
+// / Beacon content (JSON).  **No secrets**: just identity, IPs and
+// / port.  The API key and the session token NEVER come out here.
 pub fn beacon_payload(instance_id: &str, http_port: u16) -> serde_json::Value {
     let ips = local_ipv4_all();
     let primary = primary_ipv4();
@@ -107,24 +107,24 @@ pub fn beacon_payload(instance_id: &str, http_port: u16) -> serde_json::Value {
         "ip": primary,
         // `port` es el puerto CANÓNICO (fijo entre arranques): el que el
         // descubrimiento debe usar.  `primary_port` es el efímero que
-        // eligió el SO, que cambia en cada reinicio: informativo, nunca
-        // para construir una URL.
+        // chose the OS, which changes on every reboot: informative, never
+        // to build a URL.
         "port": http_port,
         "url": primary.as_deref().map(|ip| lan_url(ip, http_port)),
         "ts": now_epoch(),
     })
 }
 
-/// Un beacon recibido.
+// / A beacon received.
 #[derive(Debug, Clone)]
 pub struct Beacon {
-    /// Identificador de la instancia que emite.
+    // / Identifier of the issuing instance.
     pub id: String,
-    /// IPs declaradas por el emisor.
+    // / IPs declared by the issuer.
     pub ips: Vec<String>,
-    /// Puerto HTTP del cockpit.
+    // / Cockpit HTTP port.
     pub port: u16,
-    /// URL directa (si el emisor la declaró).
+    // / Direct URL (if declared by the issuer).
     pub url: Option<String>,
     /// Epoch de emisión.
     pub ts: u64,
@@ -186,8 +186,8 @@ pub fn listen_beacons(timeout: Duration) -> Option<Beacon> {
     None
 }
 
-/// Envía el beacon una vez a la dirección de difusión y a las de cada
-/// interfaz.  Devuelve cuántos paquetes se han enviado.
+// / Sends the beacon once to the broadcast address and to those of each
+// /interface.  Returns how many packets have been sent.
 pub fn send_beacon_once(sock: &UdpSocket, payload: &str) -> usize {
     let mut n = 0;
     let targets = [
@@ -202,11 +202,11 @@ pub fn send_beacon_once(sock: &UdpSocket, payload: &str) -> usize {
     n
 }
 
-/// Arranca el emisor del beacon en segundo plano.
+// / Starts the beacon emitter in the background.
 ///
 /// * Escribe `state/lan.json` (para el PC y para el canal).
 /// * Emite por difusión cada [`BEACON_INTERVAL_S`] segundos.
-/// * No falla si no hay red: es best-effort y no debe tumbar el daemon.
+// /* Does not fail if there is no network: it is best-effort and should not bring down the daemon.
 pub fn spawn_beacon(instance_id: String, http_port: u16, state_dir: Option<String>) {
     let _ = std::thread::Builder::new()
         .name("md-beacon".into())
@@ -219,8 +219,8 @@ pub fn spawn_beacon(instance_id: String, http_port: u16, state_dir: Option<Strin
             loop {
                 let payload = beacon_payload(&instance_id, http_port).to_string();
                 let _ = send_beacon_once(&sock, &payload);
-                // Estado local: el PC puede leerlo si tiene acceso al disco
-                // (o lo publica el canal).
+                // Local state: the PC can read it if it has access to the disk
+                // (or the channel publishes it).
                 if let Some(dir) = state_dir.as_deref() {
                     let p = std::path::Path::new(dir).join("lan.json");
                     if let Some(parent) = p.parent() {
@@ -233,11 +233,11 @@ pub fn spawn_beacon(instance_id: String, http_port: u16, state_dir: Option<Strin
         });
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn el_beacon_no_lleva_ningun_secreto() {
         let p = beacon_payload("inst-1", 9090);
         let texto = p.to_string();
@@ -252,7 +252,7 @@ mod tests {
         }
     }
 
-    #[test]
+    # [test]
     fn el_beacon_es_reversible() {
         let p = beacon_payload("inst-2", 3030);
         let b = Beacon::from_json(&p).expect("debe parsear");
@@ -261,13 +261,13 @@ mod tests {
         assert!(b.ts > 0);
     }
 
-    #[test]
+    # [test]
     fn un_json_ajeno_no_es_un_beacon() {
         assert!(Beacon::from_json(&json!({"kind": "otro", "id": "x"})).is_none());
         assert!(Beacon::from_json(&json!({})).is_none());
     }
 
-    #[test]
+    # [test]
     fn el_loopback_no_se_anuncia() {
         for ip in local_ipv4_all() {
             assert_ne!(ip, "127.0.0.1", "no se anuncia el loopback");
@@ -275,12 +275,12 @@ mod tests {
         }
     }
 
-    #[test]
+    # [test]
     fn la_url_lan_tiene_forma_correcta() {
         assert_eq!(lan_url("192.168.1.124", 9090), "http://192.168.1.124:9090");
     }
 
-    #[test]
+    # [test]
     fn el_beacon_es_json_valido() {
         let p = beacon_payload("inst-3", 9090);
         let _: serde_json::Value = serde_json::from_str(&p.to_string()).expect("JSON válido");

@@ -9,7 +9,7 @@ written on the phone, see §6).
 
 ---
 
-## 1. What the lane builds
+# #1. What the lane builds
 
 | Piece | Where | What |
 |---|---|---|
@@ -26,9 +26,9 @@ WhatsApp wrote them.
 
 ---
 
-## 2. MEASURED on the phone (the real columns)
+# # 2. MEASURED on the phone (the real columns)
 
-### 2.1 The database of WhatsApp
+# ## 2.1 The database of WhatsApp
 
 * `/data/data/com.whatsapp/databases/msgstore.db` is **plain SQLite** (the head
   is `SQLite format 3`) on this phone: the encrypted copy is NOT used (the
@@ -45,7 +45,7 @@ WhatsApp wrote them.
   (The extractor already discovers it: `descubrir_esquema` tries `messages`
   and then `message`.)
 
-### 2.2 The tables of the media (THE COLUMNS THAT POINT AT THE FILE AND ITS MESSAGE)
+# ## 2.2 The tables of the media (THE COLUMNS THAT POINT AT THE FILE AND ITS MESSAGE)
 
 28 tables have a name that looks like media.  The ones that hold the media of
 the messages are:
@@ -126,7 +126,7 @@ Media/WhatsApp Video/Sent/VID-20240810-WA0009.mp4
 decrypts when the file has NO magic.  With this phone every file has a magic,
 so every file is copied as it is.
 
-### 2.4 The volume (it decides the budget of the copy)
+# ## 2.4 The volume (it decides the budget of the copy)
 
 | What | How much |
 |---|---|
@@ -144,7 +144,7 @@ import** (`attachments_vault::MAX_BYTES_POR_IMPORT` and
 their message** and the route serves them **from the device** (`"vault":
 false`): nothing is lost and nothing is invented.
 
-### 2.5 Telegram: the media was NEVER attached (the index was empty)
+# ## 2.5 Telegram: the media was NEVER attached (the index was empty)
 
 MEASURED (2026-12-04, the phone): the media of the official client and of
 Nagram X is **ONE LEVEL DEEPER** than the package:
@@ -165,7 +165,7 @@ the two services share one vault.
 
 ---
 
-## 3. The tools and the route
+# # 3. The tools and the route
 
 | Tool | What it answers |
 |---|---|
@@ -183,7 +183,7 @@ it).
 
 ---
 
-## 4. What works (verified)
+# # 4. What works (verified)
 
 1. **The decryptor with a known vector.**  `whatsapp_media::descubrir_layout_media`
    finds the layout of an encrypted media (the key window of the `key` file,
@@ -220,7 +220,7 @@ it).
 
 ---
 
-## 5. What could NOT be read, and why
+# # 5. What could NOT be read, and why
 
 | What | Why |
 |---|---|
@@ -230,7 +230,7 @@ it).
 | `cargo check` / `cargo test` of `rust-core` | **it dies with OOM in this sandbox** (the crate has 300+ modules).  The CI is the only compiler of the big crate: the verification of this lane is the isolated crate (§ TESTS.md) and the unit tests of the modules live in the repo, so the CI runs them too. |
 | The UI | the thread already paints the attachments of a message (the `local_url` of `get_conversation`): the WhatsApp attachments use the SAME shape, so they are painted without touching `web/cockpit_v2.html`.  No UI file was changed by this lane. |
 
-### 5.1 A BUG FOUND next door (not fixed by this lane)
+# ## 5.1 A BUG FOUND next door (not fixed by this lane)
 
 `whatsapp_extract::descifrar_fichero` (the decryptor of the encrypted DATABASE)
 reads `layout.cabecera + 4096` bytes and **discards** them, so the output
@@ -254,7 +254,7 @@ file-to-file decryption AND the wrong key.
 
 ---
 
-## 6. The phone: what was written
+# # 6. The phone: what was written
 
 **Nothing.**  Every command of this lane was a read (`ls`, `head`, `od`,
 `stat`, `df`, `du`, `find`, and the SQLite reads through the python of
@@ -270,7 +270,7 @@ asked the live route for a range.  Both are read-only.
 
 ---
 
-## 7. How to reproduce the measurements
+# # 7. How to reproduce the measurements
 
 The probe is `/workspace/scratch/a19/probe.py` (it builds the JSON of the
 tool and runs it).  From the sandbox:

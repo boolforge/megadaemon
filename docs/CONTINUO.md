@@ -5,7 +5,7 @@ algo, tenerlo a salvo y que aparezca algo que note que se borro etc"*.
 
 ---
 
-## 1. What it does
+# # 1. What it does
 
 | Piece | Where | What |
 |---|---|---|
@@ -21,7 +21,7 @@ in the media of the apps.
 
 ---
 
-## 2. MEASURED on the phone (2026-12-04)
+# # 2. MEASURED on the phone (2026-12-04)
 
 | What | How much |
 |---|---|
@@ -43,7 +43,7 @@ the interval of 30 minutes).
 
 ---
 
-## 3. The knobs
+# # 3. The knobs
 
 | Knob | Default | What |
 |---|---|---|
@@ -56,7 +56,7 @@ the interval of 30 minutes).
 
 ---
 
-## 4. The rules
+# # 4. The rules
 
 * the name of a file of the vault IS its SHA-256: the same content never has
   two files (the copy is idempotent);

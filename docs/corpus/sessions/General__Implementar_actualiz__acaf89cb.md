@@ -410,7 +410,7 @@ One more check — let me verify the final file line counts and make sure everyt
 
 Trabajo terminado. Worktree: `/workspace/md-tele` (detached, basado en `origin/main`@c757542). **No he hecho push.**
 
-## (a) SHA del commit
+# # (a) SHA of the commit
 
 ```
 84924d123d10a5af4919f73f1d266265b41473e0
@@ -428,7 +428,7 @@ pub mod antispam;
 
 Los tres son **autocontenidos** (no dependen entre sí: `antispam` normaliza y compara números por su cuenta). Sólo dependen de `serde`/`serde_json`, ya en `Cargo.toml`. **No hace falta nada más en `Cargo.toml`**: `unicode-normalization` no está (verificado) y **no** he añadido dependencias.
 
-## (c) Qué queda sin verificar
+# # (c) What remains unverified
 
 | Cosa | Estado |
 |---|---|
@@ -441,7 +441,7 @@ Los tres son **autocontenidos** (no dependen entre sí: `antispam` normaliza y c
 
 Todo lleva su comando exacto de medición en `docs/TELECOM_SMS_OTP_ANTISPAM.md` §2 (incluida la llamada de prueba a número propio: `su -mm -c 'am start -a android.intent.action.CALL -d tel:+34…'` + `dumpsys telecom` + `content://call_log`).
 
-## (d) Tests añadidos — 56, todos verdes
+# # (d) Tests added — 56, all green
 
 **`telecom` (20)**: ocupado N veces → N reintentos con esperas crecientes `[1000,2000,4000]` y parada · tope de intentos · contestado → sin reintento · no_answer → según política · error permanente (número inválido) → sin reintento · espera total respeta el tope (1000/1500/1500…) · reloj de simulación que no duerme · `unknown` → sin reintento · intent CALL con número normalizado · compositor **no** declara envío · número inválido · `isms` sin verificar · `isms` confirmado por `sent` (tx id real) · lectura y límite del buzón · parser con comas · registro de órdenes · `normalize_number` · `shell_quote`.
 

@@ -1,10 +1,10 @@
 #!/system/bin/sh
 # =====================================================================
-# post-fs-data.sh — fase TEMPRANA (antes de zygote).
+# post-fs-data.sh — EARLY phase (before zygote).
 #
-# Aquí NO se monta nada: en esta fase /data todavía puede no estar
-# descifrado y un fallo dejaria el movil sin base de datos de sesiones.
-# Solo se preparan rutas (idempotente y sin efectos).
+# Nothing is mounted here: in this phase /data may not yet be
+# decrypted and a failure would leave the mobile without a session database.
+# Only routes are prepared (idempotent and without effects).
 # =====================================================================
 MODDIR=/data/adb/modules/megadaemon_mitm_sqlite
 STATE_DIR="${MEGADAEMON_STATE_DIR:-/data/local/tmp/megadaemon/state}"

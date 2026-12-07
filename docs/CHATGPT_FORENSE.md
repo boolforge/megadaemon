@@ -1,4 +1,4 @@
-# CHATGPT FORENSE — el archivador forense de ChatGPT
+# CHATGPT FORENSIC — the ChatGPT forensic archiver
 
 > Fuente de verdad **operativa** del módulo `rust-core/src/chatgpt_forense.rs`
 > y del CLI `rust-core/src/bin/md-chatgpt-forense.rs`.
@@ -10,7 +10,7 @@
 
 ---
 
-## 1. QUÉ HACE
+# #1. WHAT IT DOES
 
 El archivador descarga las conversaciones de una cuenta de ChatGPT y las
 guarda **en crudo**, y a partir de los bytes crudos deriva un índice legible:
@@ -35,7 +35,7 @@ Lo que **NO** hace, y es importante:
   cosechada** del navegador (cookies de la WebView), que la capa web ya
   tiene en su bóveda.
 
-## 2. DE DÓNDE SALE CADA DATO
+# # 2. WHERE EACH DATA COMES FROM
 
 | Dato | Origen | Estado |
 |---|---|---|
@@ -54,7 +54,7 @@ El transporte es una **trait** (`Transporte: Send + Sync`):
 
 El `curl` del móvil se invoca con `su` si existe y directo si no.
 
-## 3. EL ESQUEMA REAL DE FICHEROS (medido del código)
+# #3. THE ACTUAL FILE SCHEMA (measured from the code)
 
 RAÍZ: `<state_dir>/forense/chatgpt/` (`state_dir()` de
 `rust-core/src/state_dir.rs`; en el móvil,
@@ -81,7 +81,7 @@ forense/chatgpt/
 dependencias nuevas.  El NDJSON es reescribible con un `append` y se puede
 leer línea a línea sin cargar el fichero entero en memoria.
 
-## 4. EL MANIFIESTO (campos reales)
+# # 4. THE MANIFESTO (real fields)
 
 ```json
 {
@@ -122,7 +122,7 @@ Claves que **importan**:
 - El manifiesto se escribe con **rename atómico** y su propio hash va en
   `manifest.sha256`.
 
-## 5. LOS COMANDOS
+# #5. THE COMMANDS
 
 ```
 md-chatgpt-forense archive [--out DIR] [--limit N] [--no-attachments]
@@ -142,7 +142,7 @@ md-chatgpt-forense status  [DIR] [--json]
 - `report`: el informe legible (Markdown, HTML o JSON).
 - `status`: el estado del archivo (qué hay, qué falta).
 
-## 6. LOS KNOBS (los nombres REALES)
+# #6. THE KNOBS (the REAL names)
 
 Sección `forense` de `rust-core/src/effective_config.rs`.  Los **ocho** de
 este módulo (el gate `knobs` los cuenta como leídos):
@@ -167,7 +167,7 @@ Además, `forense.chatgpt_max_attachment_bytes = 0` significa **sin tope**:
 > fijo (`TOPE_DESCOMPRESION` = 256 MiB) para que un fichero comprimido
 > ("bomba zstd") no se descomprima entero en memoria.
 
-## 7. INTEGRIDAD Y REANUDACIÓN
+# #7. INTEGRITY AND RESUMPTION
 
 1. **VERBATIM PRIMERO**: los bytes crudos se escriben a disco **antes** de
    analizarlos, y se calculan su SHA-256 y su tamaño.
@@ -178,7 +178,7 @@ Además, `forense.chatgpt_max_attachment_bytes = 0` significa **sin tope**:
 4. Todo adjunto descargado lleva su `sha256` en el manifiesto.
 5. Los hilos son de `std` con `thread::scope` (tope 16); **nada** de tokio.
 
-## 8. LO QUE **NO** ESTÁ VERIFICADO
+# # 8. WHAT IS **NOT** VERIFIED
 
 No lo presentes como bueno:
 
@@ -196,7 +196,7 @@ No lo presentes como bueno:
 - **Nada de esto se ha ejecutado contra una cuenta real**: el módulo se ha
   probado con el arnés determinista (falso), no con la red.
 
-## 9. LO QUE FALTA
+# # 9. WHAT IS MISSING
 
 - Probar un `archive` real en el móvil (el daemon corre como root y su
   `curl` pasa Cloudflare) y anotar el resultado: 200, 403 del borde, o

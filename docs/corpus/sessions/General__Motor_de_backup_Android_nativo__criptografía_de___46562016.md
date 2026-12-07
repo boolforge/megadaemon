@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Motor de backup Android nativo + criptografía de formatos
+# Native Android backup engine + format cryptography
 
 > Sesión `465620166066280` · agente **General** · 100 mensajes
 
@@ -625,7 +625,7 @@ Let me write it.
 
 **P0 cerrado: el binario del PC ya se publica.** En `328fa36` los 4 jobs que importan están en **success** (`build Linux aarch64` ✅, `build Linux x86_64` ✅, `build ARM64 Android` ✅, `release` ✅) y el release ya incluye `megadaemon-core-linux-x86_64` (12,4 MB).
 
-## 1. Qué hice
+# # 1. What did I do
 
 Reproduje el fallo exacto de CI con un crate aislado (mismo `E0308: expected u64, found i32`, misma columna 25) y saqué la verdad de la fuente de `libc-0.2.191`: `Ioctl = c_ulong` en glibc (`linux/gnu/mod.rs:18`), `c_int` en bionic (`android/mod.rs:16`) y `c_int` en musl (`linux/musl/mod.rs:56`).
 
@@ -640,11 +640,11 @@ libc::ioctl(fd, code as libc::Ioctl, arg)   // una línea, sin cfg, sin lista de
 
 Validado en local: `cargo check --target aarch64-unknown-linux-gnu / x86_64-unknown-linux-gnu / aarch64-linux-android` = **exit 0** en los tres; musl type-checkea; `cargo test --lib npu_` = **10/10** (incluye el test nuevo `el_request_conserva_los_32_bits_del_codigo`, que fija los 32 bits del request). `rustfmt`: 2 diffs = los mismos 2 del baseline, no añado deuda.
 
-## 2. Qué toca
+# # 2. What's on
 
 Sólo `rust-core/src/npu_vs4l.rs` (mi carril) — commit `bb9b820`, 59 inserciones / 13 borrados, ya en `origin/main` (verificado como ancestro del tip actual). Usé un worktree efímero, como los demás agentes (`git add` con ruta exacta, nunca `-A`), y lo borré al terminar.
 
-## 3. Qué bloquea / avises
+# #3. What blocks/warns
 
 - **`src/persistent_shell.rs:213` (`unused_mut`)**: confirmado, **no es mío** — no lo he tocado, es tuyo.
 - **Trampa en `/workspace/megadaemon`**: `rust-core/src/npu_vs4l.rs` está **sin trackear** (lo estaba antes de empezar; `origin/main` ya lo trackeaba desde `d9eeb0c`). Un `git pull` ahí **aborta** con *"untracked working tree files would be overwritten"* — y aborta aunque el contenido sea idéntico (lo reproduje en un repo de prueba). Remedio: `rm rust-core/src/npu_vs4l.rs` antes de tirar (el contenido es idéntico al de `origin/main`) o `git stash -u`. Lo he dejado sincronizado byte a byte con `origin/main`; no he tocado los 107 ficheros con cambios de otros carriles.

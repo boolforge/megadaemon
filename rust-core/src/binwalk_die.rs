@@ -1,6 +1,6 @@
-//! MegaDaemon v13.0 Zenith — Detect It Easy (DiE) + Binwalk + Unblob + Scalpel + Bulk Extractor + Comtype Scanner
-//! Multi-OS binary identification (Windows PE/PE32+, Linux/Android ELF/DEX/APK, macOS Mach-O/Fat,
-//! DOS MZ/COM, Retro ROMs, Archives) using zero-copy file mapping (via the crate frontier).
+// ! MegaDaemon v13.0 Zenith — Detect It Easy (DiE) + Binwalk + Unblob + Scalpel + Bulk Extractor + Comtype Scanner
+// ! Multi-OS binary identification (Windows PE/PE32+, Linux/Android ELF/DEX/APK, macOS Mach-O/Fat,
+// ! DOS MZ/COM, Retro ROMs, Archives) using zero-copy file mapping (via the crate frontier).
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -862,7 +862,7 @@ pub fn analyze_binary_full(file_path: &str) -> DieBinwalkReport {
     let owned_fallback: Vec<u8>;
     // MEASURED (2026-11-30): el `mmap` lo hace la FRONTERA
     // (`crate::sys::ficheros::Mapa`): el `unsafe` del `mmap` vive en la
-    // frontera, no en este módulo de LÓGICA (que antes lo llevaba dentro).
+    // border, not in this LOGIC module (which previously had it inside).
     let mmap_holder: Option<crate::sys::ficheros::Mapa> = crate::sys::ficheros::Mapa::mapear(&file);
     let data: &[u8] = if let Some(ref m) = mmap_holder {
         &m[..]
@@ -1032,16 +1032,16 @@ pub fn extract_archive_or_carve(
 
 // ---------------------------------------------------------------- tests
 //
-// MEASURED (2026-11-28): este módulo tenía 759 líneas y **CERO** tests (uno de
+// MEASURED (2026-11-28): this module had 759 lines and **ZERO** tests (one of
 // los 46 módulos sin cobertura que enumera `docs/VERIFICACION_AGENTES.md`).
-// Los valores esperados salen del propio detector: son los literales que el
-// módulo escribe en el informe.
+// The expected values ​​come from the detector itself: they are the literals that the
+// module writes to the report.
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    /// Escribe un fichero temporal y devuelve su ruta.
+    // / Writes a temporary file and returns its path.
     fn escribir(nombre: &str, bytes: &[u8]) -> String {
         let dir = std::env::temp_dir().join(format!("md-binwalk-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -1050,7 +1050,7 @@ mod tests {
         p.to_str().unwrap().to_string()
     }
 
-    /// Cabecera ELF de 64 bytes: clase, endianness, e_type y e_machine.
+    // / 64-byte ELF header: class, endianness, e_type and e_machine.
     fn elf(class: u8, endian: u8, etype: u16, emach: u16) -> Vec<u8> {
         let mut v = vec![0u8; 64];
         v[0] = 0x7f;
@@ -1069,7 +1069,7 @@ mod tests {
         v
     }
 
-    #[test]
+    # [test]
     fn un_fichero_inexistente_es_un_error_de_io() {
         let r = analyze_binary_full("/no/existe/este/fichero");
         assert!(
@@ -1080,7 +1080,7 @@ mod tests {
         assert_eq!(r.file_size, 0);
     }
 
-    #[test]
+    # [test]
     fn un_fichero_vacio_se_reporta_como_vacio() {
         let p = escribir("vacio.bin", b"");
         let r = analyze_binary_full(&p);
@@ -1088,7 +1088,7 @@ mod tests {
         assert_eq!(r.file_size, 0);
     }
 
-    #[test]
+    # [test]
     fn un_mz_corto_es_un_stub_dos() {
         let mut v = b"MZ".to_vec();
         v.extend_from_slice(&[0u8; 8]);
@@ -1099,7 +1099,7 @@ mod tests {
         assert_eq!(r.bitness, 16);
     }
 
-    #[test]
+    # [test]
     fn un_elf_de_64_bits() {
         // ET_DYN (3) + x86-64 (0x3E), little-endian.
         let p = escribir("lib.so", &elf(2, 1, 3, 0x3E));
@@ -1116,7 +1116,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn un_elf_de_32_bits_big_endian() {
         // ET_EXEC (2) + ARM32 (0x28), big-endian.
         let p = escribir("bravo.elf", &elf(1, 2, 2, 0x28));
@@ -1127,7 +1127,7 @@ mod tests {
         assert_eq!(r.bitness, 32);
     }
 
-    #[test]
+    # [test]
     fn un_dex_de_android() {
         let p = escribir("classes.dex", b"dex\n035\0resto");
         let r = analyze_binary_full(&p);
@@ -1136,7 +1136,7 @@ mod tests {
         assert_eq!(r.bitness, 32);
     }
 
-    #[test]
+    # [test]
     fn un_zip_plano_no_es_un_apk() {
         let mut v = b"PK\x03\x04".to_vec();
         v.extend_from_slice(&[0u8; 32]);
@@ -1146,7 +1146,7 @@ mod tests {
         assert_eq!(r.target_os, "Cross-Platform");
     }
 
-    #[test]
+    # [test]
     fn un_zip_con_manifest_es_un_apk() {
         let mut v = b"PK\x03\x04".to_vec();
         v.extend_from_slice(b"AndroidManifest.xml");
@@ -1157,7 +1157,7 @@ mod tests {
         assert_eq!(r.target_os, "Android");
     }
 
-    #[test]
+    # [test]
     fn un_7z() {
         let p = escribir("archivo.7z", b"7z\xBC\xAF\x27\x1C\x00\x04");
         let r = analyze_binary_full(&p);
@@ -1165,7 +1165,7 @@ mod tests {
         assert_eq!(r.architecture, "LZMA / LZMA2 Container");
     }
 
-    #[test]
+    # [test]
     fn un_ejecutable_de_playstation() {
         let p = escribir("juego.bin", b"PS-X EXE\0\0\0\0");
         let r = analyze_binary_full(&p);
@@ -1174,7 +1174,7 @@ mod tests {
         assert_eq!(r.bitness, 32);
     }
 
-    #[test]
+    # [test]
     fn un_com_de_msdos() {
         let p = escribir("juego.com", b"\xB4\x09\xBA\x0F\x00\x00");
         let r = analyze_binary_full(&p);
@@ -1182,7 +1182,7 @@ mod tests {
         assert_eq!(r.bitness, 16);
     }
 
-    #[test]
+    # [test]
     fn un_fichero_de_fuente_se_reconoce_por_la_extension() {
         let p = escribir("codigo.rs", b"fn main() {}\n");
         let r = analyze_binary_full(&p);
@@ -1194,7 +1194,7 @@ mod tests {
         assert_eq!(r.architecture, "UTF-8 Text / Code");
     }
 
-    #[test]
+    # [test]
     fn la_entropia_de_ceros_es_cero() {
         let p = escribir("ceros.bin", &vec![0u8; 4096]);
         let r = analyze_binary_full(&p);
@@ -1202,7 +1202,7 @@ mod tests {
         assert_eq!(r.file_size, 4096);
     }
 
-    #[test]
+    # [test]
     fn la_entropia_de_los_256_valores_es_ocho() {
         // Cada byte aparece el mismo numero de veces => 8 bits de entropia.
         let mut v = Vec::with_capacity(4096);
@@ -1220,7 +1220,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn el_informe_siempre_dice_de_que_motor_viene() {
         let p = escribir("x.bin", b"contenido");
         let r = analyze_binary_full(&p);

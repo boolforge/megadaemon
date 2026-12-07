@@ -20,11 +20,11 @@ pub struct AxmlReport {
     pub elements: Vec<AxmlElement>,
 }
 
-/// Maximum strings of the pool that are reserved in memory
+// / Maximum strings of the pool that are reserved in memory
 /// (`forense.axml_max_strings_capacity`).
 ///
-/// MEASURED (2026-12-04): the capacity was a constant (65536), so the
-/// operator could not tune how much RAM a hostile manifest may reserve.
+// / MEASURED (2026-12-04): the capacity was a constant (65536), so the
+// / operator could not tune how much RAM a hostile manifest may reserve.
 fn max_strings_capacity() -> usize {
     crate::effective_config::u64_de("forense.axml_max_strings_capacity", 65536) as usize
 }
@@ -161,11 +161,11 @@ pub fn parse_axml(data: &[u8]) -> Result<AxmlReport, String> {
     })
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn rejects_non_axml_header() {
         assert!(parse_axml(b"<manifest/>").is_err());
     }

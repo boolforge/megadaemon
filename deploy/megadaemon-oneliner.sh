@@ -1,65 +1,65 @@
 #!/usr/bin/env sh
 # =============================================================================
-# megadaemon-oneliner.sh — EL ONE-LINER DE INSTALACIÓN, EJECUCIÓN Y DIAGNÓSTICO
+# megadaemon-oneliner.sh — THE ONE-LINER FOR INSTALLATION, RUNNING AND DIAGNOSIS
 #
-#   DESCARGAR Y EJECUTAR TODO (una línea, en el móvil, sin PC):
+# DOWNLOAD AND RUN EVERYTHING (one line, on mobile, without PC):
 #
 #     sh -c 'curl -fsSL https://raw.githubusercontent.com/boolforge/megadaemon/main/deploy/megadaemon-oneliner.sh | sh'
 #
-#   O, más robusto (reintenta la descarga y deja el fichero en disco):
+# Or, more robust (retry the download and leave the file on disk):
 #
 #     sh -c 'curl -fsSL --retry 3 https://raw.githubusercontent.com/boolforge/megadaemon/main/deploy/megadaemon-oneliner.sh -o /data/local/tmp/mdo.sh && sh /data/local/tmp/mdo.sh'
 #
-#   O desde el PC (el móvil por adb):
+# Or from the PC (mobile via adb):
 #
 #     sh deploy/megadaemon-oneliner.sh --pc
 #
 # -----------------------------------------------------------------------------
-# QUÉ HACE (TODO automático, sin intervención humana)
+# WHAT IT DOES (ALL automatic, without human intervention)
 # -----------------------------------------------------------------------------
-#   1. AUTODETECTA el entorno: ¿móvil (Android/Termux/Magisk)? ¿PC? ¿root?
-#      ¿arquitectura? ¿hay red? NO pregunta nada: decide solo.
+# 1. AUTO-DETECT the environment: mobile (Android/Termux/Magisk)? PC? root?
+# architecture? Is there a network? DO NOT ask anything: decide alone.
 #   2. RESUELVE el release real (los tags son `v<sha>`, NO existe "latest"):
 #      URL estable -> manifiesto -> API. Tres capas de fallback.
 #   3. DESCARGA el bundle meta (`megadaemon-movil.tar.gz`) y su `.sha256`, y
-#      VERIFICA **POR VALOR** (compara el hash, no la ruta del fichero: el
+# CHECK **BY VALUE** (compares the hash, not the file path: the
 #      fallo medido del 2026-11-26 era que el `.sha256` llevaba la ruta del
-#      job ⇒ nunca cuadraba y NO se publicaba ninguna release).
-#   4. INSTALA de forma ATÓMICA: extrae a un directorio nuevo, deja el binario
+# job ⇒ it never fit and NO release was published).
+# 4. INSTALL ATOMICLY: extract to a new directory, leave the binary
 #      en `.new` y lo renombra (atómico), verifica que queda ejecutable y que
-#      el daemon ARRANCA; si algo falla, ROLLBACK al binario anterior.
-#   5. ARRANCA el stack completo: daemon + cloudflared + watchdog, con el
-#      entorno correcto (LOG_DIR, DAEMON_BIN, MEGADAEMON_STATE_DIR…), como
+# the daemon STARTS; if something fails, ROLLBACK to the previous binary.
+# 5. START the full stack: daemon + cloudflared + watchdog, with the
+# correct environment (LOG_DIR, DAEMON_BIN, MEGADAEMON_STATE_DIR…), such as
 #      Magisk `service.d` (PPID 1) => sobrevive a reinicios y a que Termux
-#      muera.
-#   6. ESPERA A QUE ESTÉ LISTO: health-check REAL en dos niveles
+# die.
+# 6. WAIT FOR IT TO BE READY: REAL health-check on two levels
 #      (`/health` en local + sonda del túnel público). Reintenta con backoff.
 #   7. PUBLICA el canal en los 4 sitios: repo (API de Contents, NO el `raw`
-#      que cachea en CDN), paste, **Google Drive** y el relé canónico.
-#   8. TELEMETRÍA: sube a Drive el estado del nodo, los datos de conexión y
-#      **un informe de la instalación** (qué se instaló, con qué sha256, cuánto
-#      tardó, qué falló).  El root lee Drive y sabe qué pasa SIN abrir ADB.
+# which caches on CDN), paste, **Google Drive** and the canonical relay.
+# 8. TELEMETRY: upload the node status, connection data and
+# **an installation report** (what was installed, with what sha256, how much
+# it took, what failed).  Root reads Drive and knows what's going on WITHOUT opening ADB.
 #   9. DIAGNÓSTICO de verdad: `--diagnostico` audita daemon, /health local,
-#      túnel, watchdog, keeper, cloudflared, canal, credenciales, espacio en
-#      disco, binario en servicio vs. en disco y freshness del proceso, y
-#      publica el informe en Drive.
-#  10. ES IDEMPOTENTE: si ya está instalado y el túnel responde, NO se toca
-#      nada (matar el daemon o relanzar cloudflared cambiaría el hostname y
-#      dejaría ciega a la flota).
+# tunnel, watchdog, keeper, cloudflared, channel, credentials, space
+# disk, binary in service vs. on disk and freshness of the process, and
+# Publish the report to Drive.
+# 10. IT IS IDEMPOTENT: if it is already installed and the tunnel responds, it is NOT touched
+# nothing (killing the daemon or relaunching cloudflared would change the hostname and
+# would blind the fleet).
 #
 # -----------------------------------------------------------------------------
-# SECRETOS
+# SECRETS
 # -----------------------------------------------------------------------------
-#   * El token de GitHub NO va en este fichero: se busca en las rutas
-#     habituales del móvil (0600) y, si no está, se explica cómo ponerlo.
-#   * El token de Drive NUNCA sale del fichero de credenciales 0600: el
+# * The GitHub token does NOT go in this file: it is searched in the routes
+# mobile phone (0600) and, if it is not there, it is explained how to put it.
+# * The Drive token NEVER leaves the 0600 credentials file: the
 #     daemon lo refresca solo (`google_auth`). Este script no lo imprime.
-#   * El repo es PÚBLICO: aquí no se sube nada con credenciales ni datos del
-#     dispositivo. Los artefactos sensibles van a la carpeta PRIVADA de Drive.
+# * The repo is PUBLIC: nothing is uploaded here with credentials or data from the
+# device. Sensitive artifacts go to the PRIVATE Drive folder.
 # =============================================================================
 set -u
 
-# --- identidad --------------------------------------------------------------
+# --- identity --------------------------------------------------------------
 SELF="$0"
 case "$SELF" in /*) ;; *) SELF="$PWD/$SELF" ;; esac
 REPO_SLUG="boolforge/megadaemon"
@@ -67,7 +67,7 @@ REPO_RAW="https://raw.githubusercontent.com/$REPO_SLUG/main"
 REPO_API="https://api.github.com/repos/$REPO_SLUG"
 RELEASES_LATEST="https://github.com/$REPO_SLUG/releases/latest"
 
-# --- destino (se detecta) --------------------------------------------------
+# --- destination (is detected) --------------------------------------------------
 PREFIX="/data/adb/megadaemon"          # persistente, lo usa Magisk
 STATE="$PREFIX/state"
 LOGDIR="$PREFIX/state"
@@ -77,17 +77,17 @@ DAEMON="$PREFIX/megadaemon-core"
 ENV_FILE="$PREFIX/megadaemon.env"
 PORT=9090
 
-# --- entorno del daemon (CRÍTICO) ------------------------------------------
-# ⚠️ Sin esto el daemon lee/escribe el estado en
+# --- daemon environment (CRITICAL) ------------------------------------------
+# ⚠️ Without this the daemon reads/writes the state in
 # `/data/user/0/com.agy/files/megadaemon/state` (el de la app Antigravity,
 # `rust-core/src/state_dir.rs:17`) y NO en el nuestro ⇒ el canal queda
-# vacío y la telemetría se sube a Drive sin la URL del túnel.  El supervisor
+# empty and the telemetry is uploaded to Drive without the tunnel URL.  The supervisor
 # (`deploy/99-megadaemon.sh:48`) lo exporta; aquí también.
 export MEGADAEMON_PREFIX="$PREFIX"
 export MEGADAEMON_STATE_DIR="$STATE"
 export MEGADAEMON_BIN="$DAEMON"
 
-# --- opciones ---------------------------------------------------------------
+# --- options ---------------------------------------------------------------
 MODO="instalar"          # instalar | diagnostico | solo-telemetria | pc
 FORCE=0
 SIN_TELEMETRIA=0
@@ -95,9 +95,9 @@ SIN_PUBLICAR=0
 REINTENTOS=5
 TIMEOUT_S=120
 # El paquete LOCAL (one-liner autocontenido): con `--bundle-dir` no se
-# resuelve ningun release ni se descarga nada (el paquete ya esta dentro).
+# No release is resolved nor is anything downloaded (the package is already inside).
 # ⚠️ Se inicializan aqui: con `set -u`, referenciarlos sin inicializar
-# MATABA el instalador (MEASURED 2026-11-30, banco).
+# THE installer KILLED (MEASURED 2026-11-30, bank).
 BUNDLE_DIR=""
 BUNDLE_LOCAL=""
 
@@ -132,13 +132,13 @@ case "$TIMEOUT_S" in ''|*[!0-9]*) TIMEOUT_S=120 ;; esac
 
 # --- log --------------------------------------------------------------------
 # `say` escribe SIEMPRE en el log de disco: es lo que el root lee desde Drive
-# cuando el móvil no responde.  Un log sólo en pantalla no sirve de nada.
+# when the cell phone does not respond.  A log only on the screen is of no use.
 #
-# MEASURED (2026-11-27) en Termux SIN root: el log estaba en
-# /data/adb/megadaemon/state/instalador.log, que sin root NO se puede
-# crear, y salia "Permission denied" en CADA línea del instalador (el
-# mensaje tapaba la instalación entera).  Ahora se busca un sitio
-# ESCRIBIBLE; si no hay ninguno, se sigue en silencio: la pantalla vale.
+# MEASURED (2026-11-27) in Termux WITHOUT root: the log was in
+# /data/adb/megadaemon/state/installer.log, which cannot be done without root
+# create, and it said "Permission denied" on EVERY line of the installer (the
+# message covered the entire installation).  Now looking for a place
+# WRITABLE; If there is none, it remains silent: the screen is fine.
 LOGFILE=""
 WORKDIR=""
 for _cand in "$STATE/instalador.log" \
@@ -164,10 +164,10 @@ warn() { printf '[%s] AVISO: %s\n' "$(date -u +%H:%M:%S)" "$*" >&2; }
 die()  { printf '[%s] ERROR: %s\n' "$(date -u +%H:%M:%S)" "$*" >&2; exit 1; }
 
 # ===========================================================================
-# MODO DOCTOR / RECONECTAR: el nucleo forense (mddoctor, en C) como ROOT.
-# No instala nada: diagnostica (y opcionalmente reconecta) el movil tal y
-# como esta.  Es lo que se usa cuando el daemon esta MUERTO, que es
-# exactamente cuando el bundle no se puede instalar.
+# DOCTOR / RECONNECT MODE: the forensic core (mddoctor, in C) as ROOT.
+# It does not install anything: it diagnoses (and optionally reconnects) the mobile as it is
+# how are you doing.  It is what is used when the daemon is DEAD, which is
+# exactly when the bundle cannot be installed.
 # ===========================================================================
 DOC="$PREFIX/mddoctor"
 
@@ -206,7 +206,7 @@ ES_TERMUX=0
 # MEASURED (2026-11-27): el detector miraba `/data/adb`, que Termux NO puede
 # leer sin root => decia "android: 0", se creia en un PC y NUNCA pedia
 # root => no instalaba nada.  Ahora se detecta por lo que SI se puede ver
-# sin root: /system (legible por todos), la propia ruta de Termux, getprop y
+# without root: /system (readable by everyone), Termux's own path, getprop and
 # uname -o.
 if [ -d "/system/bin" ] || [ -f "/system/build.prop" ] || [ -x /system/bin/getprop ] \
    || [ -d "/data/data/com.termux" ] || [ "$(uname -o 2>/dev/null)" = "Android" ]; then
@@ -232,18 +232,18 @@ case "$(uname -m)" in
 esac
 
 # El binario de downloader: curl > wget > el propio daemon (que trae HTTP
-# nativo en Rust). MEASURED: en el móvil el shell de Android NO tiene curl ni
+# native in Rust). MEASURED: on mobile the Android shell does NOT have curl or
 # wget (`toybox wget` -> "Unknown command", rc=127), pero Termux suele
-# traerlos. Por eso hay tres capas.
-# MEASURED (2026-11-28, movil): cuando el script corre COMO ROOT (via
+# bring them. That's why there are three layers.
+# MEASURED (2026-11-28, mobile): when the script runs AS ROOT (via
 # `su -mm -c`, que es como lo lanza el restaurador) el PATH es el de root
 # (/system/bin) y no hay curl ni wget, aunque Termux los tenga => el
-# instalador se quedaba SIN descargador y no podia actualizar el binario.
-# Se anade el bin de Termux al PATH antes de buscar.
-# MEASURED (2026-11-30, movil): el PATH del shell root puede no llevar
-# /system/bin, y entonces se usan las herramientas de TERMUX (que en
-# /data/adb fallan).  Se ponen AMBAS, con las de Android primero: el
-# restaurador SI mide el disco con /system/bin/df y le va bien.
+# The installer was left WITHOUT a downloader and could not update the binary.
+# The Termux bin is added to the PATH before searching.
+# MEASURED (2026-11-30, mobile): root shell PATH may not have
+# /system/bin, and then the TERMUX tools are used (which in
+# /data/adb fail).  They get BOTH, with the Android ones first: the
+# restorer SI measures the disk with /system/bin/df and does well.
 for _d in /system/bin /data/data/com.termux/files/usr/bin; do
   if [ -d "$_d" ]; then
     case ":$PATH:" in *":$_d:"*) ;; *) PATH="$_d:$PATH" ;; esac
@@ -264,31 +264,31 @@ if [ "$DESTINO" = "movil" ] && [ "$ES_TERMUX" = "1" ] && [ -z "$CURL" ]; then
   warn "o vuelve a ejecutar el one-liner desde un PC con adb (--pc)"
 fi
 
-# MEASURED (2026-11-28, movil): el shell de Android (mksh) intenta guardar el
-# historial al salir de un script leido de stdin y escribe en stderr
-# "fc: history functions not available".  Es ruido INOFENSIVO (ya no puede
+# MEASURED (2026-11-28, mobile): Android shell (mksh) tries to save the
+# history when exiting a script read from stdin and writes to stderr
+# "fc: history functions not available."  It is HARMLESS noise (it can no longer
 # contaminar nada: `r()` no fusiona stderr con stdout).
 # OJO: NO se usa `set +H` para callarlo: en `dash` (POSIX sh) una opcion
 # invalida de `set` es un error FATAL y mata el script en silencio (MEASURED:
-# el instalador se detenia justo despues de "entorno detectado").
+# the installer stopped right after "environment detected").
 HISTFILE=
 
-# --- root real (en Android, 'su -mm'; en Termux el 'sudo' es un wrapper) ---
+# --- real root (on Android, 'su -mm'; on Termux 'sudo' is a wrapper) ---
 AS_ROOT=""
 if [ "$SOBRA_ROOT" = "1" ]; then
   AS_ROOT=""
 elif [ "$ES_ANDROID" = "1" ] || command -v su >/dev/null 2>&1 \
      || command -v sudo >/dev/null 2>&1; then
-  # Si YA hay root, se USA: no se le pide al usuario que lo conceda otra vez.
-  # Se prueban en orden y se queda con el primero que DE VERDAD da uid 0:
-  #   sudo -n              (sin password: -n, para no colgarse esperando una
-  #                         contrasena que en un terminal no hay)
-  #   su -c                (Magisk moderno)
-  #   su -mm -c            (Magisk legacy, "mount master")
-  #   /system/bin/su ...   (Magisk lo monta ahi, y no siempre esta en el PATH
+  # If there is ALREADY root, it is USED: the user is not asked to grant it again.
+  # They are tested in order and you are left with the first one that ACTUALLY gives uid 0:
+  # sudo -n (without password: -n, to avoid hanging waiting for a
+  # password that does not exist in a terminal)
+  # su -c (modern Magisk)
+  # su -mm -c (Magisk legacy, "mount master")
+  # /system/bin/su ... (Magisk mounts it there, and it is not always in the PATH
   #                         de Termux)
   # Con `</dev/null` el `su` que pida contrasena falla en vez de COLGARSE.
-  # Magisk pide permiso en pantalla: es normal, hay que aceptarlo.
+  # Magisk asks for permission on the screen: it is normal, you have to accept it.
   for _c in "sudo -n" "su -c" "su -mm -c" "/system/bin/su -c" "/system/bin/su -mm -c"; do
     if $_c "id -u" </dev/null 2>/dev/null | grep -q '^0$'; then
       AS_ROOT="$_c"
@@ -302,20 +302,20 @@ elif [ "$ES_ANDROID" = "1" ] || command -v su >/dev/null 2>&1 \
   fi
 fi
 
-# --- MECANISMO DE EJECUCION: se PRUEBA en el dispositivo, no se supone ----
-# MEASURED (2026-11-30, movil): la orden DIRECTA funciona y la que pasa por
+# --- EXECUTION MECHANISM: TESTED on the device, not assumed ----
+# MEASURED (2026-11-30, mobile): the DIRECT order works and the one that goes through
 # `r` NO, y NO se sabe por que (el `sh -c` fallo el 2026-11-29 y el `eval`
-# fallo el 2026-11-30).  Suponer seria volver a adivinar, asi que se PRUEBAN
-# los mecanismos en el propio telefono y se usa el primero que funciona de
-# verdad.  Ademas se imprime el error LITERAL de cada intento fallido: el log
-# dice la verdad en vez de callarse.
+# ruling on 2026-11-30).  Guessing would be guessing again, so PROOF
+# the mechanisms on the phone itself and the first one that works correctly is used.
+# TRUE.  Additionally, the LITERAL error of each failed attempt is printed: the log
+# He tells the truth instead of staying silent.
 MECANISMO=""
 MECANISMO_ANTES=""
 MECANISMOS_ALT=""
 _EP=""
 
 # Una copia EXACTA de `r` (mismo cuerpo, misma redireccion en la llamada):
-# la sonda tiene que medir la MISMA forma que se usa de verdad.
+# the probe has to measure the SAME way it is actually used.
 _mini_r() {
   # $1 = mecanismo ; $2 = la orden (con su redireccion DENTRO)
   case "$1" in
@@ -329,22 +329,22 @@ _mini_r() {
 _probar_mecanismo() {
   # $1 = eval|sh|as_root -> escribe un fichero.
   #
-  # ⚠️ MEASURED (2026-11-30, móvil): la sonda probeba la FORMA EXACTA que usa
+  # ⚠️ MEASURED (2026-11-30, mobile): probe tests the EXACT SHAPE it uses
   # `r`: una FUNCION con la redireccion en la llamada y UNA orden con su
   # redireccion dentro (SIN `&& cat` detras).  La sonda de antes usaba la
   # forma con `&& cat` y decia "eval funciona" mientras que `r` NO
   # funcionaba => se elegia el mecanismo equivocado y el movil se quedaba
-  # sin datos en el informe (y con el tunnel sin leer).
-  # El EFECTO se comprueba DESDE FUERA (el fichero y su contenido), nunca
-  # desde dentro del propio mecanismo.
+  # no data in the report (and with the tunnel unread).
+  # The EFFECT is checked FROM OUTSIDE (the file and its contents), never
+  # from within the mechanism itself.
   rm -f "$_EP" 2>/dev/null
   _err=$( { _mini_r "$1" "printf ok > '$_EP'"; } 2>&1 )
   if [ -s "$_EP" ] && [ "$(cat "$_EP" 2>/dev/null)" = "ok" ]; then
     return 0
   fi
   # El error LITERAL se queda en `_err` (para el log: el jefe no adivina, el
-  # log lo dice).  Aqui no se imprime nada: esta funcion se usa como
-  # CONDICION y su salida ira al log, no a la pantalla.
+  # log says so).  Nothing is printed here: this function is used as
+  # CONDITION and its output will go to the log, not to the screen.
   [ -n "$_err" ] || _err="no se pudo escribir $_EP"
   return 1
 }
@@ -353,18 +353,18 @@ detectar_mecanismo() {
   _EP="$PREFIX/.mdprobe.$$"
   # ⚠️ MEASURED (2026-11-30, banco): con `: >>fichero` la redireccion FALLIDA
   # de un builtin ESPECIAL (`:`) es un error FATAL en POSIX => el shell MUERE
-  # (y el instalador se callaba sin decir nada).  Por eso el fichero se toca
-  # en un SUBSHELL: si no se puede, se dice y se sigue.
+  # (and the installer remained silent without saying anything).  That's why the file is touched
+  # in a SUBSHELL: if you can't, say it and continue.
   if ! ( : >>"$_EP" ) 2>/dev/null; then
     _EP="${WORKDIR:-/data/local/tmp}/.mdprobe.$$"
     ( : >>"$_EP" ) 2>/dev/null
   fi
   rm -f "$_EP" 2>/dev/null
-  # Candidatos: este shell (eval), un hijo (sh) y la escalada real (su).
+  # Candidates: this shell (eval), a child (sh) and the actual escalation (su).
   # ⚠️ Si NO somos root, la escalada es la que vale: `r` se usa sobre rutas
   # de ROOT (/data/adb es 0700), asi que un `eval` que "funciona" en el
-  # directorio del usuario NO sirve.  MEASURED (2026-11-30, banco): sin esto la
-  # telemetria se publicaba con el uid del usuario y no con el de root.
+  # user directory is NOT useful.  MEASURED (2026-11-30, bank): without this the
+  # telemetry was published with the user's uid and not the root's.
   if [ "$SOBRA_ROOT" = "1" ]; then
     _cands="eval sh"
   elif [ -n "$AS_ROOT" ]; then
@@ -377,7 +377,7 @@ detectar_mecanismo() {
     if _probar_mecanismo "$_m"; then
       MECANISMO="$_m"
       MECANISMO_ANTES="$_m"
-      # Los demas quedan como RESERVA: si este estalla a media instalacion,
+      # The rest remain as RESERVES: if this one explodes mid-installation,
       # `r` prueba el siguiente (cadena de estrategias).
       MECANISMOS_ALT=$(printf '%s' "$_cands" | tr ' ' '\n' | grep -v "^$_m$" | tr '\n' ' ')
       rm -f "$_EP" 2>/dev/null
@@ -386,8 +386,8 @@ detectar_mecanismo() {
     say "  mecanismo '$_m': NO funciona -> $(printf '%s' "$_err" | tr '\n' '|' | cut -c1-160)"
   done
   rm -f "$_EP" 2>/dev/null
-  # Ninguno funciona: se deja el de este shell (es el que ha funcionado
-  # siempre) y se avisa, para que el log diga lo que pasa.  Los demas quedan
+  # None of them work: the one from this shell is left (it's the one that worked
+  # always) and it is notified, so that the log says what is happening.  The rest remain
   # como RESERVA: `r` los probara si este falla (cadena de estrategias).
   MECANISMO="eval"
   MECANISMO_ANTES="eval"
@@ -396,30 +396,30 @@ detectar_mecanismo() {
   return 1
 }
 
-# Ejecuta un comando como root si hace falta.
+# Run a command as root if necessary.
 r() {
   # MEASURED (2026-11-30, movil): ni `eval` ni `sh -c` respondian ahi.  Este
   # interruptor existe para el BANCO: con MD_R_ROTO=1, `r` falla SIEMPRE
-  # (como en el movil) y se comprueba que el instalador instala igual por la
-  # via DIRECTA (que es lo que MEASURED funcionaba en el telefono).
+  # (like on mobile) and it is verified that the installer installs the same way
+  # via DIRECT (which is what MEASURED worked on the phone).
   if [ "${MD_R_ROTO:-0}" = "1" ]; then
     return 1
   fi
   # MEASURED (2026-11-28, movil): esto era `... 2>&1` y ROMPIA todas las
-  # medidas.  El shell de Android (mksh) escribe "fc: history functions not
-  # available" en stderr al salir de un script leido de stdin; fusionado con
+  # measures.  The Android shell (mksh) writes "fc: history functions not
+  # available" in stderr when exiting a script read from stdin; merged with
   # stdout, ese ruido quedaba como ULTIMA LINEA de la salida => todo
   # `tail -1` leia la linea equivocada => `df` devolvia "history" en vez de
   # los KB => "quedan 0 MB libres" con 26 GB libres de verdad (y el
-  # instalador se negaba a instalar).  Ahora stderr NO se fusiona: el error
-  # se sigue viendo en pantalla, pero no puede contaminar lo que se parsea.
-  # (Los comandos que necesitan su stderr lo silencian por dentro, con
+  # installer refused to install).  Now stderr is NOT merged: the error
+  # It is still seen on the screen, but it cannot contaminate what is parsed.
+  # (Commands that need your stderr silence it inside, with
   #  `2>/dev/null`.)
   # MEASURED (2026-11-29, movil): las ordenes que pasaban por `sh -c`
   # FALLABAN en el movil: `df` devolvia VACIO ("quedan 0 MB libres"), el
   # `cp` del respaldo no hacia nada y el `tar` no extraia el bundle
-  # ("no se pudo extraer el bundle").  En cambio las llamadas DIRECTAS de
-  # este mismo script (curl, sha256sum, mktemp, wc) SI funcionaban.
+  # ("the bundle could not be extracted").  On the other hand, DIRECT calls from
+  # this same script (curl, sha256sum, mktemp, wc) DID work.
   # => El eslabon roto era el hijo `sh -c`.  Ahora, si YA somos root, la
   # orden se ejecuta AQUI MISMO (con `eval`), sin hijo de por medio; si
   # no, se sigue usando `su`.
@@ -431,10 +431,10 @@ r() {
     *)       eval "$1" ;;
   esac
   _rc=$?
-  # MEASURED (2026-11-30, movil): un mecanismo puede ESTALLAR a media
+  # MEASURED (2026-11-30, mobile): a mechanism can EXPLODE in the middle
   # instalacion (el `eval` del movil).  Si da un error REAL (rc >= 2: el 1 es
   # el "falso" legitimo de un `test`), se prueba el siguiente mecanismo y se
-  # recuerda cual funciono (el movil lo dice en el log).
+  # Remember which one worked (the phone says so in the log).
   if [ "$_rc" -ge 2 ] 2>/dev/null; then
     for _m2 in $MECANISMOS_ALT; do
       case "$_m2" in
@@ -454,9 +454,9 @@ r() {
       fi
     done
   fi
-  # MEASURED (2026-11-30, movil): hubo fallos SIN NINGUN ERROR visible (ni una
+  # MEASURED (2026-11-30, mobile): there were errors WITHOUT ANY visible ERROR (not one
   # linea de `tar`), asi que no se podia saber que habia pasado.  Ahora cada
-  # fallo REAL (rc distinto de 0 y de 1; el 1 es el "false" normal de un
+  # REAL failure (rc different from 0 and 1; 1 is the normal "false" of a
   # `test`) se avisa, y con MD_TRACE=1 se ve TODAS las llamadas.
   if [ "${MD_TRACE:-0}" = "1" ]; then
     printf '[r rc=%s] %s\n' "$_rc" "$1" >&2
@@ -466,8 +466,8 @@ r() {
   return "$_rc"
 }
 
-# --- ORDEN DIRECTA, con argumentos de verdad (sin cadena y sin hijo) --------
-# MEASURED (2026-11-30, movil): lo que SI funciona en el telefono es la orden
+# --- DIRECT ORDER, with truth arguments (without string and without child) --------
+# MEASURED (2026-11-30, mobile): what DOES work on the phone is the order
 # DIRECTA.  `rr` la ejecuta con sus argumentos reales (sin `eval`, sin
 # `sh -c`, sin cadena que reinterpretar): si ya somos root, se ejecuta aqui
 # mismo; si no, se escala con `r`.
@@ -490,21 +490,21 @@ rr() {
 detectar_mecanismo
 say "  mecanismo de ejecucion: $MECANISMO"
 
-# --- preguntas y ejecuciones sobre rutas de ROOT ---------------------------
-# MEASURED (2026-11-27, móvil SM-G998B): /data/adb es 0700 (sólo root).  Con el
+# --- questions and executions about ROOT paths ---------------------------
+# MEASURED (2026-11-27, mobile SM-G998B): /data/adb is 0700 (root only).  With the
 # script corriendo como usuario normal, `[ -f "$PREFIX/..." ]` da FALSO
 # SIEMPRE y ejecutar "$DAEMON" da "Permission denied".  Eso producía cuatro
-# bugs reales, todos vistos en el móvil:
-#   * "el bundle no trae el binario" con el bundle CORRECTO delante
-#     (el bundle sí traía bin/megadaemon-core: 13.101.098 B, sha256 OK);
-#   * sin idempotencia: reinstalaba y cambiaba la URL del túnel en cada
-#     ejecución (el bug más caro de este script);
-#   * sin copia de seguridad: el rollback no tenía de qué volver;
-#   * un diagnóstico que siempre decía "NO INSTALADO".
-# Toda pregunta, lectura y ejecución sobre rutas de root se hace COMO ROOT.
+# real bugs, all seen on mobile:
+# * "the bundle does not include the binary" with the CORRECT bundle in front
+# (the bundle did come with bin/megadaemon-core: 13.101.098 B, sha256 OK);
+# * no idempotence: reinstalled and changed the tunnel URL each time
+# execution (the most expensive bug in this script);
+# * no backup: the rollback had nothing to come back from;
+# * a diagnosis that always said "NOT INSTALLED".
+# All asking, reading and executing on root paths is done AS ROOT.
 # MEASURED (2026-11-30, movil): la prueba dio "directo=si · via r=NO" => `r`
-# NO funciona en el movil (aunque el shell sea root), mientras que las
-# llamadas DIRECTAS si.  Asi que, si ya somos root, se pregunta DIRECTO (que
+# It does NOT work on mobile (even if the shell is root), while the
+# DIRECT calls yes.  So, if we are already root, it asks DIRECTLY (what
 # es lo que funciona) y `r` queda para lo que de verdad necesita `su`.
 existe() {
   if [ "$SOBRA_ROOT" = "1" ]; then [ -e "$1" ]; else rr test -e "$1"; fi
@@ -515,19 +515,19 @@ ejecutable() {
 # Ejecuta el daemon COMO ROOT (vive en $PREFIX, que es de root).
 daemon()     { r "'$DAEMON' $*" 2>&1; }
 
-# --- la URL del TUNEL: UN SOLO CRITERIO para todo el script ----------------
+# --- the TUNNEL URL: SINGLE CRITERIA for the entire script ----------------
 # MEASURED (2026-11-28, movil SM-G998B, build 4a51e82): el regex
 # `https://[a-z0-9-]+\.trycloudflare\.com` TAMBIEN casa
 # `https://api.trycloudflare.com` (la URL de la API que el propio cloudflared
 # escribe en su log) => `$PREFIX/tunnel.url` guardaba una URL que NO es el
 # tunel => la sonda de salud decia "el tunel NO responde" y el veredicto del
-# instalador acababa en "ko" AUNQUE el tunel estuviera VIVO (el watchdog veia
+# installer ended in "ko" EVEN THOUGH the tunnel was LIVE (the watchdog saw
 # HTTP 403 en el host real).  Ademas, el `quick` que se publica en el canal
 # salia con esa URL muerta => la flota veía una URL que no contestaba.
 # CRITERIO UNICO (el mismo que `deploy/99-megadaemon.sh:tunnel_url_from_log`):
 #   * solo hosts de quick tunnel: `https://<etiqueta>.trycloudflare.com`;
 #   * EXCLUIDOS `api.` y `developers.` (no son tuneles).
-# Se escribe UNA vez (aqui) y lo usan los dos sitios que lo necesitan.
+# It is written ONE time (here) and is used by the two sites that need it.
 url_tunel_del_log() {
   # MEASURED (2026-11-30, movil): DIRECTO si ya somos root (por `r` no salia
   # la URL => el informe decia que el tunel no estaba).
@@ -539,37 +539,37 @@ url_tunel_del_log() {
   fi
 }
 
-# --- inventario de procesos POR /proc (toybox no tiene pgrep -f fiable) ---
+# --- process inventory BY /proc (toybox does not have reliable pgrep -f) ---
 # MEASURED (2026-11-27, móvil SM-G998B): `pgrep -f` y `pkill -f` NO son de
 # fiar en toybox (el shell de Android) => la limpieza de duplicados NO
-# MATABA NADA y el móvil se quedaba con 6 supervisores, 6 daemons, 6
+# IT KILLED NOTHING and the mobile was left with 6 supervisors, 6 daemons, 6
 # cloudflared y 5 watchdogs (load 58 => el túnel no podía arrancar y cada
 # watchdog relanzaba cloudflared por su cuenta => hostname nuevo cada 60 s
-# y la flota ciega).
-# Aquí los PIDs se listan leyendo /proc COMO ROOT (el cmdline de un proceso
+# and the blind fleet).
+# Here the PIDs are listed by reading /proc AS ROOT (the cmdline of a process
 # de root sólo lo lee root) y luego se descarta el envoltorio `sh -c` (matar
-# un envoltorio NO mata al daemon: al revés, se mata al bueno y queda el
-# envoltorio).  Se admiten varias subcadenas ("cloudflared" + "tunnel").
-# MEASURED (2026-11-27, banco): si el cmdline NO se puede leer (proceso zombie
+# a wrapper does NOT kill the daemon: on the contrary, the good one is killed and the
+# packaging).  Multiple substrings are supported ("cloudflared" + "tunnel").
+# MEASURED (2026-11-27, bank): if the cmdline is NOT readable (zombie process
 # o PID ficticio del laboratorio), el PID se acepta tal cual => el banco
-# puede simular duplicados sin tocar procesos de verdad del host.
+# can simulate duplicates without touching real host processes.
 proc_pids() {
   _pat=$1; shift
   # ⚠️ MEASURED (2026-11-28, banco): el `sed` va en este ORDEN a proposito.
   # `grep -l` devuelve la RUTA ("/proc/1234/cmdline").  Con `s#^.*/##`
-  # (VORAZ) se comia "/proc/1234/" y el resultado era "cmdline", no el PID
+  # (VORAZOUS) ate "/proc/1234/" and the result was "cmdline", not the PID
   # => `kill -9 cmdline` no mataba NADA y la limpieza de duplicados del movil
-  # seguia siendo un no-op.  Primero se quita "/cmdline" y LUEGO el
-  # directorio (que es el PID).
+  # It was still a no-op.  First remove "/cmdline" and THEN the
+  # directory (which is the PID).
   _cand=$(grep_proc "$_pat" | sed 's#/cmdline$##; s#.*/##')
   [ -z "$_cand" ] && return 0
   for _p in $_cand; do
     # MEASURED (2026-11-28, banco): `r` fusiona stderr con stdout => el
-    # error del shell ("cannot open /proc/999/cmdline") llegaba como si
+    # shell error ("cannot open /proc/999/cmdline") came as if
     # fuera el cmdline => el PID se DESCARTABA y la limpieza no mataba
     # nada.  Con `cat 2>/dev/null < ...` el 2>/dev/null se aplica ANTES de
     # la redireccion => el error del shell tambien se calla y el cmdline
-    # ilegible sale VACIO (que es lo que distingue "no se puede leer").
+    # unreadable comes out EMPTY (which is what distinguishes "unreadable").
     if [ "$SOBRA_ROOT" = "1" ]; then
       _pc=$(cat "/proc/$_p/cmdline" 2>/dev/null | tr '\0' ' ')
     else
@@ -594,7 +594,7 @@ proc_vivo() { [ -n "$(proc_pids "$@")" ]; }
 # MEASURED (2026-11-28, banco): `kill` es un BUILTIN de sh/dash => el builtin
 # tapa al binario y el `kill` de mentira del banco (que es el que sabe qué
 # PIDs "existen") NUNCA se ejecutaba.  `env kill` sí llega al binario: en el
-# móvil el de toybox, en el banco el falso.  El builtin queda de reserva.
+# mobile the one from toybox, at the bank the fake one.  The built-in is in reserve.
 matar_pid() {
   # MEASURED (2026-11-30, movil): DIRECTO cuando ya somos root (por `r` no
   # mataba NADA ahi => el movil se quedaba con el pastel de procesos).
@@ -605,9 +605,9 @@ matar_pid() {
   r "env kill -9 $1 2>/dev/null || kill -9 $1 2>/dev/null" >/dev/null 2>&1
 }
 
-# Deja UNO de cada rol del stack (el más ANTIGUO: el orden de /proc es
-# numérico) y mata los sobrantes.
-# ⚠️ NUNCA se tocan procesos del usuario: sólo los del stack de MegaDaemon.
+# Leave ONE of each role on the stack (the OLDEST: the order of /proc is
+# numerical) and kills the leftovers.
+# ⚠️ User processes are NEVER touched: only those from the MegaDaemon stack.
 dejar_uno() {
   _pat=$1; _tag=$2; shift 2
   _pids=$(proc_pids "$_pat" "$@")
@@ -617,7 +617,7 @@ dejar_uno() {
     _n=$((_n + 1))
     if [ "$_n" -gt 1 ]; then
       # `env kill` (y no el builtin) para que en el banco llegue al `kill`
-      # de mentira; en el móvil cae en el kill de toybox.
+      # lying; on the mobile it falls into the toybox kill.
       matar_pid "$_p"
       say "  $_tag duplicado (PID $_p): eliminado (se deja el más antiguo)"
     fi
@@ -626,23 +626,23 @@ dejar_uno() {
   return 0
 }
 
-# Limpia el stack MULTIPLICADO antes de arrancar nada más.
-# MEASURED (2026-11-27, móvil): era la causa del "pastel de Android": 6
+# Clear the MULTIPLIED stack before booting anything else.
+# MEASURED (2026-11-27, mobile): was the cause of the "Android pie": 6
 # supervisores + 6 cloudflared + 5 watchdogs => load 58, el túnel no
-# arrancaba y la URL cambiando cada minuto.
+# It started and the URL changed every minute.
 #
-# MEASURED (2026-11-28, móvil SM-G998B, build 4a51e82): el ORDEN de la muerte
-# es lo que fallaba.  El instalador mataba así: supervisores no canónicos →
+# MEASURED (2026-11-28, mobile SM-G998B, build 4a51e82): ORDER of death
+# That's what was wrong.  The installer killed like this: non-canonical supervisors →
 # duplicados por rol (`dejar_uno` deja el más ANTIGUO) → copias de service.d
-# → TODOS los daemons → lanza uno.  Pero el keeper relanza al supervisor y
-# el supervisor relanza el daemon: matarlos en ese orden deja que se
-# RE-CONSTRUYAN.  Al final de la limpieza seguían vivos 4 supervisores,
+# → ALL daemons → launch one.  But the keeper relaunches the supervisor and
+# the supervisor relaunches the daemon: killing them in that order lets them
+# RE-BUILD.  At the end of the cleanup, 4 supervisors were still alive,
 # 4 watchdogs, 5 cloudflared y 6 daemons (load1=58).
 # Mata los `tr` COLGADOS que dejaron las versiones viejas del stack.
-# MEASURED (2026-11-30, movil): esas versiones leian el cmdline de LOS 849
+# MEASURED (2026-11-30, mobile): those versions read the cmdline of LOS 849
 # procesos con un `tr` POR CADA UNO => ~850 forks por barrido, y lo hacian
 # 4 scripts cada 60 s.  La cola de `tr` se acumulo (MEASURED: 2 procesos con
-# 3 h de CPU cada uno), el movil fue con load1=26 y el daemon NO arranco.
+# 3 hours of CPU each), the mobile was with load1=26 and the daemon did NOT start.
 # La FIRMA es el argv: "tr" y a continuacion "\0" (un `tr` de verdad lleva
 # "tr SET1 SET2" con sets normales; el nuestro lleva el escape "\0" suelto).
 matar_tr_colgados() {
@@ -674,41 +674,41 @@ matar_tr_colgados() {
   return 0
 }
 
-# El orden correcto es el INVERSO al de arranque:
-#     cloudflared → watchdog → keeper → supervisor → daemon
-# (se mata primero a quien puede resucitar a los demás) y el único
-# supervisor que se queda es el CANÓNICO
+# The correct order is the INVERSE of the boot order:
+# cloudflared → watchdog → keeper → supervisor → daemon
+# (the one who can resurrect the others is killed first) and the only one
+# supervisor who remains is the CANONICAL
 # (`/data/adb/service.d/99-megadaemon.sh`, comparando el argv ELEMENTO a
-# elemento).
+# element).
 limpiar_stack_duplicado() {
   say "--- limpiando duplicados del stack (si los hay) ---"
   # 0) Los `tr` COLGADOS de las versiones viejas del stack.
-  # MEASURED (2026-11-30, movil): las versiones viejas leian el cmdline de LOS
+  # MEASURED (2026-11-30, mobile): old versions read the LOS cmdline
   # 849 procesos con un `tr` POR CADA UNO; con 4 scripts del stack barriendo
   # cada 60 s la cola de `tr` se acumulo (MEASURED: 2 procesos `tr` con 3 h de
   # CPU cada uno) y el movil se ahogo (load1=26) => el daemon no arrancaba y
   # el verificador daba 5 FALLA.  La FIRMA es el argv: "tr" y luego "\0"
   # (un `tr` de verdad lleva "tr SET1 SET2" con sets normales).
   matar_tr_colgados
-  # 1) cloudflared: el que puede resucitar el túnel.
+  # 1) cloudflared: the one who can resurrect the tunnel.
   dejar_uno "cloudflared" "cloudflared" "tunnel"
-  # 2) watchdog: el que resucita al cloudflared.
+  # 2) watchdog: the one who resurrects the cloudflared.
   dejar_uno "tunnel-watchdog.sh" "watchdog"
-  # 3) keeper: el que resucita al supervisor (con cuatro keepers vivos,
-  #    cuando el supervisor cae, los cuatro se pelean por relanzarlo y
-  #    quedan cuatro supervisores).
+  # 3) keeper: the one who resurrects the supervisor (with four keepers alive,
+  # When the supervisor falls, the four fight to relaunch him and
+  # four supervisors left).
   dejar_uno "97-megadaemon-keeper.sh" "keeper"
-  # 4) supervisor: de todos los que quedan se queda SÓLO el canónico.
+  # 4) supervisor: of all those who remain, ONLY the canonical one remains.
   matar_supervisores_no_canonicos
-  # 5) daemon: el ÚLTIMO.  Se matan TODOS (el que se lance justo después es
-  #    el del binario nuevo) y, como ya sólo queda un supervisor, no hay
-  #    carrera por relanzarlo.
+  # 5) daemon: the LAST one.  EVERYONE is killed (whoever is launched right after is
+  # that of the new binary) and, since there is only one supervisor left, there is no
+  # race to relaunch it.
   matar_daemons
   return 0
 }
 
-# Mata TODOS los daemons (no sólo los duplicados) antes de relanzar el
-# nuestro: así el daemon nuevo es el único y el más reciente.
+# Kill ALL daemons (not just duplicates) before relaunching the
+# ours: so the new daemon is the only and most recent one.
 matar_daemons() {
   for _p in $(proc_pids "megadaemon-core" "cockpit"); do
     matar_pid "$_p"
@@ -716,12 +716,12 @@ matar_daemons() {
   return 0
 }
 
-# Planta el token de GitHub en el prefijo (0600) si se ha pasado uno.
-# MEASURED (2026-11-27): el canal al repo NO se publicaba porque el token no
+# Plants the GitHub token in the prefix (0600) if one has been passed.
+# MEASURED (2026-11-27): the channel to the repo was NOT published because the token was not
 # estaba en el móvil; el paso manual (printf > .gh_token) queda aquí
-# codificado, sin imprimir el token en ningún log.
-# ⚠️ El token de la LÍNEA DE COMANDOS manda sobre el del entorno (este bloque
-# se ejecuta DESPUÉS del parseo de opciones: si no, lo pisaría).
+# encoded, without printing the token in any log.
+# ⚠️ The COMMAND LINE token controls the environment token (this block
+# runs AFTER options parsing: otherwise I would step on it).
 GH_TOKEN="${MEGADAEMON_GH_TOKEN:-${GH_TOKEN:-}}"
 plantar_token() {
   [ -n "$GH_TOKEN" ] || return 0
@@ -746,12 +746,12 @@ plantar_token() {
   return 0
 }
 
-# El BUS DE ÓRDENES (Drive): el único canal de mando que funciona SIN
-# túnel.  MEASURED (2026-11-27): con el quick tunnel caído, el móvil siguió
+# The COMMAND BUS (Drive): the only command channel that works WITHOUT
+# tunnel.  MEASURED (2026-11-27): with the quick tunnel down, the cell phone continued
 # recibiendo órdenes por el tablón de Drive => hay que dejarlo SIEMPRE
 # encendido (`bus.ciclo_min`).
 asegurar_bus() {
-  # MEASURED (2026-11-30, movil): el bus se activa DIRECTO si ya somos root
+  # MEASURED (2026-11-30, mobile): the bus is activated DIRECTLY if we are already root
   # (por `r` no se tocaba el fichero => el canal al repo se quedaba mudo).
   if [ "$SOBRA_ROOT" = "1" ]; then
     [ -f "$ENV_FILE" ] || return 0
@@ -776,24 +776,24 @@ asegurar_bus() {
   return 0
 }
 
-# --- las copias .bak de service.d: la causa del supervisor duplicado ------
-# MEASURED (2026-11-28, movil): Magisk ejecuta TODO lo que sea EJECUTABLE en
+# --- .bak copies of service.d: the cause of duplicate supervisor ------
+# MEASURED (2026-11-28, mobile): Magisk runs EVERYTHING that is EXECUTABLE on
 # `/data/adb/service.d/`.  Una copia de seguridad del supervisor ahi
 # (`99-megadaemon.sh.bak-50k`) = un supervisor MAS en cada arranque, que
-# relanzaba el tunel legacy contra el 8765 (sin listener) y se peleaba con el
-# canonico (medido: 70 s / 133 s alternados).  Matar el proceso NO basta: el
+# relaunched the legacy tunnel against 8765 (without listener) and fought with it
+# canonical (measured: 70 s / 133 s alternating).  Killing the process is NOT enough:
 # FICHERO vuelve a cerrarlo en el siguiente arranque => hay que BORRARLO.
 #
 # La regla es la MISMA que `stack::limpiar_servicios_sobrantes` (Rust): solo
-# los ficheros cuyo nombre empieza por el de un canonico del stack y que NO
-# son el canonico.  Los ficheros de OTRAS apps no se tocan, y los directorios
-# tampoco.
+# files whose name begins with a canonical name of the stack and that is NOT
+# They are the canonical.  Files from OTHER apps are not touched, and directories
+# neither.
 SERVICE_D="/data/adb/service.d"
 STACK_CANONICOS="99-megadaemon.sh 97-megadaemon-keeper.sh 98-cloudflared.sh 91-adb-tcp.sh"
 
 limpiar_copias_service_d() {
   _n=0
-  # MEASURED (2026-11-30, movil): la lista y el borrado van DIRECTOS si ya somos
+  # MEASURED (2026-11-30, mobile): the list and deletion go LIVE if we are already
   # root (por `r` no se borraba la copia => el pastel de supervisores volvia).
   if [ "$SOBRA_ROOT" = "1" ]; then
     _files=$(ls -1 "$SERVICE_D" 2>/dev/null | tr -d '\r')
@@ -806,7 +806,7 @@ limpiar_copias_service_d() {
       [ "$_f" = "$_c" ] && _es_canonico=1
     done
     [ "$_es_canonico" = "1" ] && continue
-    # Solo los NUESTROS: el nombre empieza por el de un canonico.
+    # Only OURS: the name begins with that of a canon.
     _nuestro=0
     for _c in $STACK_CANONICOS; do
       case "$_f" in
@@ -830,27 +830,27 @@ limpiar_copias_service_d() {
   return 0
 }
 
-# --- el supervisor CANONICO se queda; las copias mueren --------------------
+# --- the CANONICAL supervisor stays; copies die --------------------
 # MEASURED (2026-11-28): dejar "el mas antiguo" (lo que hace `dejar_uno`) es
 # ERROR: la copia `.bak-50k` se creo al actualizar, asi que es MAS ANTIGUA
 # que el canonico => se quedaba el malo y se mataba el bueno.  El que se
-# queda es el que apunta a la RUTA CANONICA.
-# MEASURED (2026-11-28, movil): puede haber VARIOS canonicos (el keeper relanzo
+# What remains is the one that points to the CANONICAL ROUTE.
+# MEASURED (2026-11-28, mobile): there may be SEVERAL canonicals (the keeper relaunched
 # el supervisor mientras el viejo seguia vivo) => del grupo canonico se
-# queda SOLO el primero (el mas antiguo: /proc va en orden numerico) y los
-# demas mueren.  El requisito es UN supervisor.
+# ONLY the first remains (the oldest: /proc is in numerical order) and the
+# others die.  The requirement is ONE supervisor.
 matar_supervisores_no_canonicos() {
-  # ⚠️ El patron es "99-megadaemon.sh" (con .sh): el grep del banco indexa
-  # los PID por nombre de fichero ("99-megadaemon.sh.pids") y con
+  # ⚠️ The pattern is "99-megadaemon.sh" (with .sh): the bank's grep indexes
+  # the PIDs by file name ("99-megadaemon.sh.pids") and with
   # "99-megadaemon" no encontraba NINGUNO => la funcion era un no-op y la
-  # copia .bak se quedaba de supervisor.
+  # .bak copy remained supervisor.
   _pids=$(grep_proc "99-megadaemon.sh" | sed 's#/cmdline$##; s#.*/##')
   [ -z "$_pids" ] && return 0
   _n=0
   _nd=0
   _canonico_vivo=0
   for _p in $_pids; do
-    # El argv, elemento a elemento (los NUL son separadores).
+    # The argv, element by element (NULs are separators).
     # (mismo motivo que en `proc_pids`: el error del shell contaminaba el
     # argv => se creia haber leido el cmdline de un proceso que no existe)
     if [ "$SOBRA_ROOT" = "1" ]; then
@@ -858,20 +858,20 @@ matar_supervisores_no_canonicos() {
     else
       _argv=$(r "cat '/proc/$_p/cmdline' 2>/dev/null | tr '\0' '\n'")
     fi
-    # Si el cmdline NO se puede leer (zombie, PID ficticio del banco):
-    # NO se mata a nadie (matar a ciegas es peor que dejar un duplicado).
+    # If the cmdline is NOT readable (zombie, dummy bank PID):
+    # You DO NOT kill anyone (killing blindly is worse than leaving a duplicate).
     [ -z "$_argv" ] && continue
     _pc=$(printf '%s' "$_argv" | tr '\n' ' ')
     case "$_pc" in
       *"sh -c"*) continue ;;   # el envoltorio, no el supervisor
     esac
-    # ¿Es el supervisor CANONICO?  Se comparan los argumentos ELEMENTO a
-    # elemento: la copia tiene la ruta canonica como PREFIJO
+    # Is the supervisor CANONICAL?  The ELEMENT arguments are compared to
+    # element: copy has canonical path as PREFIX
     # (`.../99-megadaemon.sh.bak-50k`) => con un `case` sobre el texto
-    # unido la copia PASABA por canonica y se quedaba el malo.
+    # united, the copy PASSED as canonical and the bad guy remained.
     if printf '%s\n' "$_argv" | grep -qx "$SERVICE_D/99-megadaemon.sh"; then
-      # Es canonico: se queda el PRIMERO (el mas antiguo).  Los demas
-      # canonicos tambien mueren: solo puede quedar UN supervisor.
+      # It is canonical: the FIRST (the oldest) remains.  The others
+      # Canons also die: only ONE supervisor can remain.
       if [ "$_canonico_vivo" = "1" ]; then
         matar_pid "$_p"
         say "  supervisor canonico duplicado (PID $_p): eliminado (se queda uno)"
@@ -890,39 +890,39 @@ matar_supervisores_no_canonicos() {
   return 0
 }
 
-# --- VERIFICACION FINAL: lo que se puede MIRAR en el movil ----------------
-# MEASURED (2026-11-28): el instalador decia "terminado" sin comprobar nada de
-# lo que el jefe tiene que verificar a mano.  Aqui se comprueba y se ANOTA en
-# el informe JSON: pegar la salida del one-liner basta para saber el estado.
+# --- FINAL VERIFICATION: what you can WATCH on your mobile ----------------
+# MEASURED (2026-11-28): the installer said "finished" without checking anything
+# what the boss has to verify by hand.  Here it is checked and NOTED in
+# the JSON report: pasting the one-liner output is enough to know the status.
 #
-# Las comprobaciones (cada una con su por que):
-#  1) service.d tiene SOLO el supervisor canonico (Magisk ejecuta todo lo
+# The verifications (each one with its why):
+# 1) service.d has ONLY the canonical supervisor (Magisk runs everything
 #     ejecutable de ahi => una copia = un supervisor mas en cada arranque).
-#  2) hay UN supervisor vivo (no cuatro).
-#  3) el 8765 (0x2235, el tunel legacy) NO tiene listener.
-#  4) el 8080 (el que usa la app) y el 9090 (el del daemon) SI lo tienen.
-#  5) el tunel legacy esta APAGADO (su fichero de URL vacio).
-#  6) el tunel web ha publicado su URL (sin esto no hay nada que pegar).
-#  7) la base de la instancia (board.sqlite) existe: ahi vive el esquema
-#     medido (las sesiones ACP y el tablon).
-#  8) el diagnostico no reporta el stack desfasado.
+# 2) there is ONE living supervisor (not four).
+# 3) 8765 (0x2235, the legacy tunnel) DOES NOT have a listener.
+# 4) 8080 (the one used by the app) and 9090 (the one with the daemon) DO have it.
+# 5) the legacy tunnel is OFF (its URL file is empty).
+# 6) the web tunnel has published its URL (without this there is nothing to paste).
+# 7) the base of the instance (board.sqlite) exists: the schema lives there
+# measured (the ACP sessions and the plank).
+# 8) the diagnosis does not report the outdated stack.
 VERIFICACIONES_OK=0
 VERIFICACIONES_TOTAL=0
 verificar_movil() {
   say "--- verificacion final (lo que se puede mirar en el movil) ---"
-  # Tres contadores, no dos: una comprobacion SIN DATOS (el daemon no
+  # Three counters, not two: a check WITHOUT DATA (the daemon does not
   # informa de esa clave) NO es un fallo => no puede poner el veredicto en
-  # "ok_con_avisos".  MEASURED (2026-11-28, banco): el daemon de mentira
+  # "ok_with_warnings".  MEASURED (2026-11-28, bank): the lying daemon
   # devolvia `{"ok":true}` => todo salia "sin datos".
   VERIFICACIONES_OK=0
   VERIFICACIONES_FALLO=0
   VERIFICACIONES_SIN_DATOS=0
   VERIFICACIONES_TOTAL=0
-  # MEASURED (2026-11-30, movil): el JSON de diagnostico pesa ~61 KB y el
+  # MEASURED (2026-11-30, mobile): the diagnostic JSON weighs ~61 KB and the
   # ARG_MAX de este movil es ~64 KB => pasarlo por argv a `printf` daba
-  # "Argument list too long" (E2BIG) y las TRES comprobaciones de aqui salian
-  # vacias ("sin datos").  Ahora el diagnostico va a un FICHERO y se greppea el
-  # FICHERO: el blob viaja por la tuberia, nunca por el argv.
+  # "Argument list too long" (E2BIG) and the THREE checks here came out
+  # empty ("no data").  Now the diagnosis goes to a FILE and the
+  # FILE: the blob travels through the pipe, never through the argv.
   _dfile="$STATE/.diag-$$.json"
   if [ "$SOBRA_ROOT" = "1" ]; then
     "$DAEMON" diagnostico --json 2>/dev/null | head -1 > "$_dfile" 2>/dev/null || : > "$_dfile"
@@ -934,7 +934,7 @@ verificar_movil() {
   _desfasados=$(grep -o '"desfasados":[0-9]*' "$_dfile" 2>/dev/null | head -1 | cut -d: -f2)
   rm -f "$_dfile" 2>/dev/null
 
-  # 1) service.d limpio (POSIX: sin sustitucion de procesos).
+  # 1) clean service.d (POSIX: no process replacement).
   _sobras=0
   if [ "$SOBRA_ROOT" = "1" ]; then
     _files=$(ls -1 "$SERVICE_D" 2>/dev/null | tr -d '\r')
@@ -962,7 +962,7 @@ verificar_movil() {
   fi
   VERIFICACIONES_TOTAL=$((VERIFICACIONES_TOTAL + 1))
 
-  # 2) un supervisor vivo (el canonico).
+  # 2) a living supervisor (the canonical).
   if [ -z "${_sup:-}" ]; then
     say "  supervisores: sin datos (el daemon no lo informa)"
     informe_paso "verif_supervisores" null "sin datos"
@@ -978,7 +978,7 @@ verificar_movil() {
   fi
   VERIFICACIONES_TOTAL=$((VERIFICACIONES_TOTAL + 1))
 
-  # 3) el 8765 (el tunel legacy) NO debe tener listener.
+  # 3) the 8765 (the legacy tunnel) should NOT have a listener.
   if [ -z "${_pt:-}" ]; then
     say "  8765 (tunel legacy): sin datos (el daemon no informa de puertos)"
     informe_paso "verif_8765" null "sin datos"
@@ -994,7 +994,7 @@ verificar_movil() {
   fi
   VERIFICACIONES_TOTAL=$((VERIFICACIONES_TOTAL + 1))
 
-  # 4) los puertos que importan (la app en el 8080, el daemon en el 9090).
+  # 4) the ports that matter (the app on the 8080, the daemon on the 9090).
   if [ -z "${_pt:-}" ]; then
     say "  puertos: sin datos"
     informe_paso "verif_puertos" null "sin datos"
@@ -1015,11 +1015,11 @@ verificar_movil() {
   fi
   VERIFICACIONES_TOTAL=$((VERIFICACIONES_TOTAL + 1))
 
-  # 5) el tunel legacy (8765) esta APAGADO: su fichero de URL vacio.
-  #    MEASURED (2026-11-27, movil): el supervisor VIEJO relanzaba el tunel
+  # 5) the legacy tunnel (8765) is OFF: its URL file is empty.
+  # MEASURED (2026-11-27, mobile): supervisor VIEJO relaunched the tunnel
   #    `mcp-legacy` en bucle (12 reinicios/15 min medidos) => el pastel de
-  #    puertos y la URL cambiando cada minuto.  El invariante real no es el
-  #    log (puede conservar una mencion historica) sino que no haya URL.
+  # Ports and URL changing every minute.  The real invariant is not the
+  # log (can retain a historical mention) but there is no URL.
   _legacy_url=$(r "cat '$PREFIX/mcp_tunnel.url' 2>/dev/null" | head -1 | tr -d '\r\n')
   if [ -z "$_legacy_url" ]; then
     say "  tunel legacy (8765): apagado (sin URL)"
@@ -1032,8 +1032,8 @@ verificar_movil() {
   fi
   VERIFICACIONES_TOTAL=$((VERIFICACIONES_TOTAL + 1))
 
-  # 6) el tunel web (el bueno) ha publicado su URL: sin esto no hay nada
-  #    que pegar en el chat.
+  # 6) the web tunnel (the good one) has published its URL: without this there is nothing
+  # to paste in the chat.
   _web_url=$(r "cat '$PREFIX/tunnel.url' 2>/dev/null" | head -1 | tr -d '\r\n')
   if [ -n "$_web_url" ]; then
     say "  tunel web: URL viva"
@@ -1046,7 +1046,7 @@ verificar_movil() {
   fi
   VERIFICACIONES_TOTAL=$((VERIFICACIONES_TOTAL + 1))
 
-  # 7) la base de la instancia (ahi vive el esquema medido).
+  # 7) the base of the instance (that's where the measured schema lives).
   if r "test -f '$STATE/board.sqlite'" >/dev/null 2>&1; then
     say "  base de la instancia: $STATE/board.sqlite"
     informe_paso "verif_base" true "$STATE/board.sqlite"
@@ -1058,7 +1058,7 @@ verificar_movil() {
   fi
   VERIFICACIONES_TOTAL=$((VERIFICACIONES_TOTAL + 1))
 
-  # 8) el stack no esta desfasado (el binario en disco = el desplegado).
+  # 8) the stack is not outdated (the binary on disk = the deployed one).
   if [ -z "${_desfasados:-}" ]; then
     say "  stack: sin datos (el daemon no lo informa)"
     informe_paso "verif_stack" null "sin datos"
@@ -1084,14 +1084,14 @@ verificar_movil() {
   return 0
 }
 
-# Copia el stack del bundle a service.d y el watchdog al prefijo.
-# Se extrae a una funcion para que la AUTOREPARACION pueda reponerlo.
+# Copy the bundle stack to service.d and the watchdog to the prefix.
+# It is extracted to a function so that SELF-REPAIR can replace it.
 instalar_stack() {
   st="$1"
   for f in 99-megadaemon.sh 97-megadaemon-keeper.sh 98-cloudflared.sh 91-adb-tcp.sh; do
     for cand in "$st/deploy/$f" "$st/megadaemon-movil/$f" "$st/$f"; do
       if existe "$cand"; then
-        # MEASURED (2026-11-30, movil): la copia va DIRECTA si ya somos root
+        # MEASURED (2026-11-30, mobile): the copy goes DIRECT if we are already root
         # (por `r` no se copiaba => el movil se quedaba sin stack).
         if [ "$SOBRA_ROOT" = "1" ]; then
           mkdir -p /data/adb/service.d && cp -f "$cand" "/data/adb/service.d/$f" && chmod 755 "/data/adb/service.d/$f"
@@ -1102,7 +1102,7 @@ instalar_stack() {
       fi
     done
   done
-  # El watchdog, al prefijo (lo lanza 98-cloudflared.sh con su entorno).
+  # The watchdog, to the prefix (it is launched by 98-cloudflared.sh with its environment).
   for cand in "$st/deploy/tunnel-watchdog.sh" "$st/tunnel-watchdog.sh"; do
     if existe "$cand"; then
       if [ "$SOBRA_ROOT" = "1" ]; then
@@ -1116,11 +1116,11 @@ instalar_stack() {
 }
 
 # --- AUTOREPARACION -------------------------------------------------------
-# MEASURED (2026-11-27, movil): la instalacion terminaba con 8/8 y el movil
-# MUERTO (vivos: supervisor=0 watchdog=0 cloudflared=0, sin mddoctor, sin
-# URL del tunel) y solo avisaba.  Aqui se comprueba y se ARREGLA SOLO:
-# se repone lo que falte y, si el tunel no responde, se relanza el stack
-# con el nucleo forense (que sabe relanzar el tunel y el daemon).
+# MEASURED (2026-11-27, mobile): the installation ended with 8/8 and the mobile
+# DEAD (live: supervisor=0 watchdog=0 cloudflared=0, no mddoctor, no
+# tunnel URL) and it only warned.  Here it is checked and FIXED BY ITSELF:
+# What is missing is replaced and, if the tunnel does not respond, the stack is relaunched
+# with the forensic core (which knows how to relaunch the tunnel and the daemon).
 autorreparar() {
   say "--- autorreparacion (lo que falte, se repone) ---"
   faltan=0
@@ -1133,7 +1133,7 @@ autorreparar() {
     say "reponiendo el stack desde el bundle"
     instalar_stack "$STAGE"
   fi
-  # El tunel: si no responde, se relanza con el nucleo forense y se re-sonda.
+  # The tunnel: if it does not respond, it is relaunched with the forensic core and re-probed.
   if [ "$listo" != "1" ] && ejecutable "$DOC"; then
     say "el tunel no responde: relanzando el stack con el nucleo forense"
     r "'$DOC' reconectar --apply --espera 30" 2>&1 | tail -n 8 | sed 's/^/    /'
@@ -1156,7 +1156,7 @@ autorreparar() {
 }
 
 # ===========================================================================
-# 1) HTTP (tres capas: curl, wget, el daemon)
+# 1) HTTP (three layers: curl, wget, the daemon)
 # ===========================================================================
 # descargar <url> <destino> [timeout_s]
 descargar() {
@@ -1169,8 +1169,8 @@ descargar() {
       wget -q -T "$d_to" -O "$d_dest" "$d_url" 2>/dev/null && return 0
     fi
   fi
-  # Capa 3: el propio daemon (HTTP nativo en Rust). Ya está instalado ⇒
-  # no necesita nada externo.
+  # Layer 3: the daemon itself (native HTTP in Rust). It is already installed ⇒
+  # It doesn't need anything external.
   if ejecutable "$DAEMON"; then
     daemon probe "$d_url" >/dev/null 2>&1
     if command -v md-curl >/dev/null 2>&1; then
@@ -1194,7 +1194,7 @@ texto_url() {
   return 1
 }
 
-# Código HTTP de una URL (0 si no hay red). 200|401|403 = el daemon contesta.
+# HTTP code of a URL (0 if there is no network). 200|401|403 = the daemon answers.
 codigo_http() {
   c_url="$1"
   if [ "$CURL" = "curl" ]; then
@@ -1210,7 +1210,7 @@ codigo_http() {
     printf '%s' "$c_code"
     return 0
   fi
-  # Sin downloader: el daemon sabe hacerlo (HTTP nativo).
+  # Without downloader: the daemon knows how to do it (native HTTP).
   if ejecutable "$DAEMON"; then
     printf '%s' "$(daemon probe "$c_url" | tr -d ' \r\n')"
     return 0
@@ -1219,16 +1219,16 @@ codigo_http() {
 }
 
 # ===========================================================================
-# 2) RESOLUCIÓN DEL RELEASE (tres capas)
+# 2) RELEASE RESOLUTION (three layers)
 # ===========================================================================
 TAG=""
 ASSET_URL=""
 RESUELTO=0
 
 resolver_release() {
-  # Capa 1: la URL estable (no usa la API, que se agota por cuota de IP).
-  # ⚠️ NO se descarga el tarball entero para comprobar que existe (¡varios MB
-  # de datos móviles del Jazztel!): se pide sólo la cabecera con un HEAD.
+  # Layer 1: The stable URL (does not use the API, which is exhausted by IP quota).
+  # ⚠️ The entire tarball is NOT downloaded to verify that it exists (several MB
+  # Jazztel mobile data!): only the header with a HEAD is requested.
   ESTABLE="$RELEASES_LATEST/download/$BUNDLE_ASSET"
   if [ -n "$CURL" ]; then
     if [ "$CURL" = "curl" ]; then
@@ -1259,7 +1259,7 @@ resolver_release() {
       return 0
     fi
   fi
-  # Capa 3: la API de releases (más cara, se agota por cuota de IP).
+  # Layer 3: the releases API (more expensive, exhausted by IP quota).
   J=$(texto_url "$REPO_API/releases/latest" 2>/dev/null)
   if [ -n "$J" ]; then
     TAG=$(printf '%s' "$J" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
@@ -1287,18 +1287,18 @@ etiqueta_release() {
 }
 
 # ===========================================================================
-# 3) VERIFICACIÓN POR VALOR (el bug medido del 2026-11-26)
+# 3) VERIFICATION BY VALUE (the bug measured on 2026-11-26)
 # ===========================================================================
 # verificar_sha <fichero> <fichero.sha256>
 # El `.sha256` puede traer la RUTA del job que lo generó: se compara
-# SÓLO el hash (el primer token), nunca el nombre.
-#   0 = cuadra · 1 = no cuadra · 2 = no se pudo calcular
+# ONLY the hash (the first token), never the name.
+# 0 = fits · 1 = does not fit · 2 = could not be calculated
 verificar_sha() {
   f="$1"; s="$2"
   [ -f "$f" ] || return 2
   [ -f "$s" ] || return 2
   # El `.sha256` del CI lleva la RUTA del job (`dist/megadaemon-movil.tar.gz`)
-  # ⇒ se compara SÓLO el hash (el primer token), nunca el nombre.
+  # ⇒ ONLY the hash (the first token) is compared, never the name.
   esperado=$(tr -d '\r\n' < "$s" | awk '{print $1}')
   [ -n "$esperado" ] || return 2
   real=""
@@ -1306,12 +1306,12 @@ verificar_sha() {
     real=$(sha256sum "$f" | awk '{print $1}')
   else
     # Sin `sha256sum` (el shell de Android no lo trae): el daemon calcula el
-    # hash con su cliente nativo.
+    # hash with your native client.
     # ⚠️ MEASURED (2026-11-27) por el banco del instalador: `tr -d ' '` pegaba
     # el hash con el nombre del fichero ("<hash>  <ruta>" -> "<hash><ruta>")
     # y la comparación NUNCA cuadraba => en el móvil (sin `sha256sum`) el
-    # instalador moría siempre con "el sha256 NO cuadra".  Ahora se quita
-    # sólo el CR/LF y se coge el PRIMER campo.
+    # installer always died with "sha256 DOES NOT fit".  Now it is removed
+    # only the CR/LF and the FIRST field is taken.
     real=$(r "'$DAEMON' hash '$f' 2>/dev/null" | head -1 | tr -d '\r\n' | awk '{print $1}')
   fi
   [ -n "$real" ] || return 2
@@ -1319,11 +1319,11 @@ verificar_sha() {
   return 0
 }
 
-# sha16 de un fichero (para el informe: identificador, no secreto).
+# sha16 of a file (for the report: identifier, not secret).
 sha16_de() {
-  # MEASURED (2026-11-27, movil): sha256sum del usuario normal NO puede leer
+  # MEASURED (2026-11-27, mobile): sha256sum of normal user CANNOT read
   # un fichero de /data/adb (0700) => salia vacio.  Ahora, si falla, se
-  # pregunta al daemon COMO ROOT.
+  # ask the daemon HOW TO ROOT.
   if command -v sha256sum >/dev/null 2>&1; then
     h=$(sha256sum "$1" 2>/dev/null | cut -c1-16)
     [ -n "$h" ] && { printf '%s' "$h"; return 0; }
@@ -1332,13 +1332,13 @@ sha16_de() {
 }
 
 # ===========================================================================
-# 4) DIAGNÓSTICO REAL (patrones de tools/recuperar-en-movil.sh)
+# 4) REAL DIAGNOSIS (tools/recuperar-en-movil.sh patterns)
 # ===========================================================================
-# --- grep en /proc: DIRECTO si ya somos root --------------------------------
+# --- grep in /proc: DIRECT if we are already root --------------------------------
 # MEASURED (2026-11-30, movil): ni `eval` ni `sh -c` son de fiar ahi (la orden
 # que pasa por `r` no encuentra los procesos => el movil creia que el stack
-# estaba MUERTO cuando estaba sano).  Con la orden DIRECTA si, y el glob se
-# expande AQUI (no dentro de una cadena).
+# was DEAD when he was healthy).  With the DIRECT order yes, and the glob is
+# expands HERE (not within a string).
 grep_proc() {
   if [ "$SOBRA_ROOT" = "1" ]; then
     grep -lsa "$1" /proc/[0-9]*/cmdline 2>/dev/null
@@ -1347,9 +1347,9 @@ grep_proc() {
   fi
 }
 
-# Borra el directorio de stage (DIRECTO si ya somos root).
+# Delete the stage directory (DIRECT if we are already root).
 # MEASURED (2026-11-30, movil): por `r` no se borraba => el stage se quedaba
-# ocupando 40 MB en el movil en cada intento.
+# occupying 40 MB on the mobile in each attempt.
 limpiar_stage() {
   if [ "$SOBRA_ROOT" = "1" ]; then
     rm -rf "$STAGE" 2>/dev/null
@@ -1358,46 +1358,46 @@ limpiar_stage() {
   fi
 }
 
-# ¿Hay un proceso megadaemon-core?  Devuelve el PID.
+# Is there a megadaemon-core process?  Returns the PID.
 daemon_vivo() {
   # MEASURED (2026-11-27, movil): como usuario normal, `/proc/<pid>/cmdline` de
   # un proceso de ROOT no se puede leer => el daemon NUNCA aparecia como
-  # vivo.  Se busca en el ambito de ROOT.
+  # alive.  Searched in the ROOT area.
   #
   # ⚠️ MEASURED (2026-11-27) por el banco del instalador: `grep -l` devuelve la
   # RUTA del fichero que casa ("/proc/1234/cmdline").  Con `sed 's#.*/##'`
   # salia "cmdline" (no el PID) => el diagnostico decia
   #   "cannot open /proc/cmdline/cmdline"
-  # y la comprobacion de "el binario en servicio es el nuevo" NUNCA podia
-  # hacerse (miraba /proc/cmdline/stat).  Ahora se quita "/cmdline" y LUEGO
-  # el directorio, que es el PID.
+  # and the check for "the binary in service is the new one" could NEVER
+  # done (I looked at /proc/cmdline/stat).  Now remove "/cmdline" and THEN
+  # the directory, which is the PID.
   grep_proc megadaemon-core | head -1 \
     | tr -d ' \r\n' | sed 's#/cmdline$##; s#.*/##'
 }
 
-# Cuántos daemons hay (2 o más = fought: matan al otro).
+# How many daemons are there (2 or more = fought: they kill the other).
 daemons_vivos() {
   contar_procesos
   printf '%s' "$CONTAR_DAEMONS"
 }
 
-# Cuántos supervisores hay (el keeper relanza al suyo: no puede haber dos).
+# How many supervisors are there (the keeper repeats his own: there cannot be two).
 supervisores_vivos() {
   contar_procesos
   printf '%s' "$CONTAR_SUP"
 }
 
-# Cuántos watchdogs hay (1 = bien; 2+ = se pelean por el túnel).
+# How many watchdogs are there (1 = good; 2+ = fighting in the tunnel).
 watchdogs_vivos() {
   contar_procesos
   printf '%s' "$CONTAR_WD"
 }
 
-# Un SOLO barrido de /proc para los cuatro contadores.
+# A SINGLE sweep of /proc for all four counters.
 #
-# MEASURED: con cuatro barridos separados (uno por contador) el diagnóstico
-# tardaba ~16 s en el móvil (el móvil tiene cientos de procesos).  Con uno
-# solo, ~4 s.
+# MEASURED: with four separate scans (one per counter) the diagnosis
+# It took ~16 s on mobile (mobile has hundreds of processes).  with one
+# alone, ~4 s.
 CONTAR_DAEMONS=0
 CONTAR_SUP=0
 CONTAR_WD=0
@@ -1406,7 +1406,7 @@ contar_procesos() {
   # MEASURED (2026-11-27, movil SM-G998B): esto leia `/proc/*/cmdline` como
   # USUARIO NORMAL.  Los daemons corren como ROOT => su `cmdline` da
   # "Permission denied" => se contaban 0 => el diagnostico decia "NO
-  # CORRE" y "vivos: supervisor=0 watchdog=0 cloudflared=0" CON EL DAEMON
+  # RUN" and "alive: supervisor=0 watchdog=0 cloudflared=0" WITH THE DAEMON
   # SANO (el `/health` respondia 200 y el watchdog logueaba "tunel vivo").
   # Ahora se cuenta COMO ROOT (los helpers `daemon_vivo` y los contadores
   # ya usaban `r`; aqui faltaba el counting).
@@ -1421,20 +1421,20 @@ contar_procesos() {
   [ -n "$CONTAR_CF" ] || CONTAR_CF=0
 }
 
-# ¿El cockpit local responde?  (/health va sin credencial; 401/403 = vivo).
+# Does the local cockpit respond?  (/health goes without credential; 401/403 = alive).
 #
 # MEASURED (2026-11-25, móvil): el chequeo usaba `toybox wget`, que NO existe en
 # este móvil ("toybox: Unknown command wget") ⇒ `health()` SIEMPRE fallaba y el
-# script anunciaba "el cockpit no respondió" con el daemon SANO.  Ahora usa
+# script announced "the cockpit did not respond" with the SANO daemon.  Now use
 # `descargar()`, que prueba curl y wget de verdad.
 health_local() {
-  # El fichero de sonda va a un temporal: el state dir puede no existir (o no
-  # ser escribible) en un móvil donde el script corre sin root.
+  # The probe file goes to a temporary: the state dir may not exist (or not
+  # be writable) on a mobile where the script runs without root.
   descargar "http://127.0.0.1:$PORT/health" "${TMPDIR:-/tmp}/md-health.$$" 6 >/dev/null 2>&1
 }
 
-# ¿El túnel público responde?  Usa la sonda del daemon (distingue 401/403 =
-# "el daemon contesta" de 530 = "túnel muerto").
+# Does the public tunnel respond?  Use the daemon probe (distinguish 401/403 =
+# "daemon answers" from 530 = "dead tunnel").
 tunel_responde() {
   t_u="$1"
   case "$t_u" in https://*) ;; *) return 1 ;; esac
@@ -1453,8 +1453,8 @@ tunel_responde() {
 arranque_epoch() {
   a_pid="$1"
   a_st=$(cat "/proc/$a_pid/stat" 2>/dev/null) || return 1
-  # El nombre del proceso va entre paréntesis y puede tener espacios: se
-  # parte por el ÚLTIMO ") ".
+  # The process name is enclosed in parentheses and may have spaces:
+  # part by the LAST ") ".
   a_rest=${a_st##*) }
   set -- $a_rest
   a_start=${20}
@@ -1463,13 +1463,13 @@ arranque_epoch() {
   echo $(( a_btime + a_start / 100 ))
 }
 
-# ¿El daemon corre el binario que hay en disco?
+# Does the daemon run the binary that is on disk?
 #
 # MEASURED (2026-11-25, móvil): `readlink /proc/<pid>/exe` NO marca "(deleted)"
-# cuando el binario se SUSTITUYE sobrescribiendo el fichero en el sitio (mismo
-# inode): el proceso sigue ejecutando el código VIEJO en memoria mientras el
-# symlink apunta al binario nuevo.  El criterio fiable es la FECHA: si el
-# binario en disco es más nuevo que el arranque del proceso, corre el viejo.
+# when the binary is REPLACED overwriting the file in place (same
+# inode): the process continues executing the OLD code in memory while the
+# symlink points to the new binary.  The reliable criterion is the DATE: if the
+# binary on disk is newer than the process startup, run the old one.
 binario_al_dia() {
   b_pid="$1"
   b_exe=$(readlink "/proc/$b_pid/exe" 2>/dev/null)
@@ -1492,24 +1492,24 @@ binario_al_dia() {
 espacio_libre_mb() {
   # MEASURED (2026-11-27): `df` sobre /data/adb como usuario normal NO puede
   # leerla => decia siempre "0 MB libres" y hacia creer que el movil estaba
-  # sin disco.  Ahora se pregunta COMO ROOT.
+  # without disk.  Now you are wondering HOW TO ROOT.
   # MEASURED (2026-11-28, movil): ademas el ruido del shell (ver `r`) se
   # colaba como ultima linea => "0 MB" con 26 GB libres.
-  # MEASURED (2026-11-29, movil, 4a vuelta): el ruido seguia colandose.  El
-  # shell de Android (mksh) escribe "fc: history functions not available" al
-  # SALIR de cada subshell, y ese texto entra en la SALIDA de las
+  # MEASURED (2026-11-29, mobile, 4th round): the noise continued to creep in.  He
+  # Android shell (mksh) writes "fc: history functions not available" to
+  # EXIT each subshell, and that text goes into the EXIT of the
   # substituciones de comando => "la ultima linea" era el RUIDO => 0 MB con
   # 32 GB libres de verdad => "no hay sitio para instalar" => el movil se
-  # quedaba con el binario viejo.  Ahora se toma la PRIMERA linea de DATOS de
+  # I was left with the old binary.  Now the FIRST line of DATA is taken from
   # df (4+ campos y $4 numerico) y NUNCA la ultima; y si no se puede leer,
-  # se DICE lo que devolvio df (para no tener que adivinar).
+  # It is TOLD what df returned (so you don't have to guess).
   # MEASURED (2026-11-30, movil): `df` via `sh -c` (y tambien via `eval`)
-  # devolvia VACIO en el movil y no decia POR QUE.  Ahora:
+  # It returned EMPTY on the phone and didn't say WHY.  Now:
   #   * seCaptura el stderr tambien (asi se ve el error real de `df`);
   #   * se prueban varias formas (con la ruta, sin ella, y `df -k .`).
   # MEASURED (2026-11-30, movil): via `r` el df salia VACIO; DIRECTO (el
-  # patron exacto del restaurador, que en el movil mide 28.612 MB) funciona.
-  # Por eso se pregunta DIRECTO primero.
+  # exact pattern of the restorer, which on the mobile measures 28,612 MB) works.
+  # That's why you ask DIRECT first.
   _raw=$(df -k "$PREFIX" 2>&1)
   _out=$_raw
   e_kb=$(printf '%s\n' "$_out" | awk 'NF >= 6 && $5 ~ /%$/ && $6 ~ /^\// && $4 ~ /^[0-9]+$/ {print $4; exit}')
@@ -1519,16 +1519,16 @@ espacio_libre_mb() {
     [ -n "$e_kb" ] && _out=$_raw
   fi
   if [ -z "$e_kb" ]; then
-    # Sin la ruta (a veces el punto de montaje no es el que se pidio).
+    # Without the path (sometimes the mount point is not the one requested).
     _raw2=$(df -k 2>&1)
     e_kb=$(printf '%s\n' "$_raw2" | awk 'NF >= 6 && $5 ~ /%$/ && $4 ~ /^[0-9]+$/ {print $4; exit}')
     [ -n "$e_kb" ] && _out=$_raw2
   fi
   case "$e_kb" in
     ''|*[!0-9]*)
-      # MEASURED (2026-11-29, movil): aqui devolvia 0 MB y el instalador se
-      # negaba a instalar con 32 GB de verdad.  Ahora se distingue "NO SE PUDO
-      # MEDIR" (vacio) de "0 MB de verdad" (0): lo que no se puede medir NO
+      # MEASURED (2026-11-29, mobile): here it returned 0 MB and the installer
+      # It refused to install with a real 32 GB.  Now it is distinguished "IT WAS NOT COULD"
+      # MEASURE" (empty) from "0 MB true" (0): what cannot be measured NO
       # bloquea la instalacion (que sea el `tar` quien diga la verdad).
       warn "  (no se pudo MEDIR el espacio de $PREFIX)"
       warn "     df dio: $(printf '%s' "$_out" | tr '\n' '|' | cut -c1-200)"
@@ -1538,10 +1538,10 @@ espacio_libre_mb() {
   echo $(( e_kb / 1024 ))
 }
 
-# Libera espacio NUESTRO y REGENERABLE (nunca toca lo del usuario).
+# Free up OUR and REGENERABLE space (never touches the user's).
 # MEASURED (2026-11-28, movil): 0 MB libres => el bundle no extrae => nada se
-# instala.  Se podan los caches que el daemon regenera (los DEX decompilados y
-# los snapshots de conversaciones) y el respaldo del binario (.prev, que el
+# install.  The caches that the daemon regenerates are pruned (the decompiled DEX and
+# conversation snapshots) and the backup of the binary (.prev, which the
 # instalador recrea).
 _libera_espacio() {
   for d in "$PREFIX/dex" "$PREFIX/sync_snap"; do
@@ -1560,7 +1560,7 @@ _libera_espacio() {
   return 0
 }
 
-# ¿Hay token de GitHub (0600) en las rutas habituales?  NUNCA se imprime.
+# Is there GitHub token (0600) in the usual paths?  It is NEVER printed.
 token_github_ruta() {
   for t in "$PREFIX/.gh_token" "$PREFIX/github.token" \
            "$STATE/.gh_token" "$STATE/github.token" \
@@ -1579,7 +1579,7 @@ token_github_ruta() {
 #
 # RULES (not negotiable):
 #   * the token NEVER goes to the argv: it would be visible in `ps`;
-#   * the token NEVER goes to a log;
+# * the token NEVER goes to a log;
 #   * the token lives in a 0600 file that curl reads with `-K` and wget with
 #     `WGETRC` (the environment carries the PATH of the file, not the token).
 CURL_AUTH=""
@@ -1624,7 +1624,7 @@ curl_auth() {
 }
 
 # ===========================================================================
-# 5) INFORME + TELEMETRÍA (el root lo lee desde Drive, sin ADB)
+# 5) REPORT + TELEMETRY (root reads it from Drive, without ADB)
 # ===========================================================================
 INFORME=""
 INFORME_TMP=""
@@ -1633,14 +1633,14 @@ INFORME_PASOS_TMP=""
 informe_reset() {
   INFORME="$STATE/instalacion.json"
   # Los temporales van al WORKDIR (escribible SIN root): antes iban a $STATE
-  # y sin root fallaba con "Permission denied" (MEASURED 2026-11-27).
+  # and without root it failed with "Permission denied" (MEASURED 2026-11-27).
   INFORME_TMP="$WORKDIR/instalacion.json.entradas"
   INFORME_PASOS_TMP="$WORKDIR/instalacion.json.pasos"
   : > "$INFORME_TMP" 2>/dev/null
   : > "$INFORME_PASOS_TMP" 2>/dev/null
 }
 
-# Escapar un texto para JSON (comillas y barras invertidas).
+# Escape text for JSON (quotes and backslashes).
 json_esc() {
   printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\n' ' '
 }
@@ -1663,8 +1663,8 @@ informe_paso() {
 informe_cierra() {
   {
     printf '{\n'
-    # Los campos de nivel superior: si NO hay ninguno (instalación que ha
-    # muerto antes de cerrar el informe) NO se pone la coma, o el JSON sale
+    # The top level fields: if there are none (installation that has
+    # dead before closing the report) the comma is NOT put, or the JSON exits
     # INVÁLIDO ("{,").  MEASURED (2026-11-27) por el banco del instalador.
     if [ -s "$INFORME_TMP" ]; then
       sed '$ s/,$//' "$INFORME_TMP" 2>/dev/null
@@ -1677,7 +1677,7 @@ informe_cierra() {
     printf '\n  ]\n}\n'
   } > "$WORKDIR/instalacion.json.final" 2>/dev/null
   # El informe final vive en $STATE (lo lee el root desde Drive): se escribe
-  # COMO ROOT, que es lo que exige el prefijo.
+  # LIKE ROOT, which is what the prefix requires.
   if [ -s "$WORKDIR/instalacion.json.final" ]; then
     if [ "$SOBRA_ROOT" = "1" ]; then
       mkdir -p "$STATE" 2>/dev/null && cat "$WORKDIR/instalacion.json.final" > "$INFORME" 2>/dev/null
@@ -1690,7 +1690,7 @@ informe_cierra() {
   return 1
 }
 
-# Publica todo lo publicable: telemetría, conexión, informe y diagnóstico.
+# Publish everything publishable: telemetry, connection, report and diagnostics.
 publicar_telemetria() {
   if [ "$SIN_TELEMETRIA" = "1" ]; then
     say "  telemetría omitida por --sin-telemetria"
@@ -1702,16 +1702,16 @@ publicar_telemetria() {
   fi
   # MEASURED (2026-11-27, movil): `[ ! -x "$DAEMON" ]` como usuario NORMAL da
   # FALSO siempre (/data/adb es 0700 de root) => decia "no hay daemon" con el
-  # daemon VIVO y la telemetría NUNCA se publicaba.  Se pregunta COMO ROOT.
+  # LIVE daemon and the telemetry was NEVER published.  Wondering HOW TO ROOT.
   if ! ejecutable "$DAEMON"; then
     warn "  no hay daemon: no hay nada que publicar"
     return 1
   fi
   say "  publicando telemetría, conexión, informe y diagnóstico en Drive…"
-  # MEASURED (2026-11-28, movil SM-G998B): estas tres llamadas iban SIN root
+  # MEASURED (2026-11-28, SM-G998B mobile): these three calls were WITHOUT root
   # => `/data/adb` es 0700 de root => en el movil salia
-  #   "sh: 1167: /data/adb/megadaemon/megadaemon-core: Permission denied"
-  # y la telemetria NO se publicaba desde el script (la flota no recibia
+  # "sh: 1167: /data/adb/megadaemon/megadaemon-core: Permission denied"
+  # and the telemetry was NOT published from the script (the fleet did not receive
   # nada).  El daemon vive en el prefijo de root => se ejecuta COMO ROOT
   # (mismo patron que el resto del fichero: `r`).
   if [ "$SOBRA_ROOT" = "1" ]; then
@@ -1722,10 +1722,10 @@ publicar_telemetria() {
     r "'$DAEMON' telemetria conexion" 2>&1 | head -6 | sed 's/^/    /'
   fi
   if [ -s "$INFORME" ]; then
-    # El informe se sube como ARTEFACTO a la carpeta PRIVADA de Drive: el
-    # repo es público, aquí no van datos del dispositivo.
-    # MEASURED (2026-11-30, movil): el token de Drive estaba REVOCADO
-    # ("invalid_grant") y el mensaje decia "informe de instalacion subido a
+    # The report is uploaded as ARTIFACT to the PRIVATE Drive folder: the
+    # repo is public, device data does not go here.
+    # MEASURED (2026-11-30, mobile): Drive token was REVOKED
+    # ("invalid_grant") and the message said "installation report uploaded to
     # Drive" => MENTIA.  Ahora se mira el resultado de verdad (rc + "ok").
     if [ "$SOBRA_ROOT" = "1" ]; then
       _sal=$("$DAEMON" telemetria artefacto "$INFORME" 2>&1)
@@ -1748,7 +1748,7 @@ publicar_telemetria() {
 }
 
 # ===========================================================================
-# 6) ESTADO (diagnóstico completo)
+# 6) STATUS (full diagnosis)
 # ===========================================================================
 DIAG_JSON=""
 
@@ -1759,7 +1759,7 @@ diagnostico() {
     DIAG_DAEMON="vivo"
     # MEASURED (2026-11-27, movil): leer /proc/<pid>/cmdline como usuario NORMAL
     # falla ("cannot open ...") porque el proceso es de ROOT => el PID salia
-    # sin linea de comandos.  Se lee COMO ROOT.
+    # without command line.  It reads LIKE ROOT.
     say "  proceso: PID $DIAG_PID ($(r "cat '/proc/$DIAG_PID/cmdline' 2>/dev/null | tr '\0' ' ' | cut -c1-90"))"
     if binario_al_dia "$DIAG_PID"; then
       DIAG_AL_DIA=true
@@ -1846,11 +1846,11 @@ diagnostico() {
     DIAG_DRIVE=true
     # MEASURED (2026-11-27, movil): el `wc -c < fichero` se ejecutaba como
     # USUARIO NORMAL y el fichero de credenciales es de ROOT con 0600 =>
-    # "Permission denied" (y el tamaño salia vacio).  El tamano se pide en
+    # "Permission denied" (and the size came out empty).  The size is ordered in
     # el ambito de ROOT (`r`), que si puede leerlo.
     # MEASURED (2026-11-30, movil): esto pedia el tamano por `r` y en el movil
     # `r` NO funciona (medido: "via r=NO") => salia "? B" (vacio) aunque la
-    # credencial estuviese ahi.  Si ya somos root, se pregunta DIRECTO.
+    # credential was there.  If we are already root, it asks DIRECT.
     if [ "$SOBRA_ROOT" = "1" ]; then
       BYTES=$(wc -c < "$STATE/gdrive_credentials.json" 2>/dev/null | tr -d ' \r\n')
     else
@@ -1885,7 +1885,7 @@ diagnostico() {
     daemon telemetria conexion | head -18 | sed 's/^/  /'
   fi
 
-  # Datos para el informe JSON.
+  # Data for the JSON report.
   DIAG_JSON="\"daemon\": \"$DIAG_DAEMON\", \"daemons\": $DIAG_N_DAEMONS, \"health_local\": $DIAG_HEALTH, \"binario_al_dia\": $DIAG_AL_DIA, \"tunel_responde\": $DIAG_TUNEL, \"quick\": \"$(json_esc "$DIAG_QUICK")\", \"supervisores\": $DIAG_SUP, \"watchdogs\": $DIAG_WD, \"cloudflared\": $DIAG_CF, \"drive_creds\": $DIAG_DRIVE, \"gh_token\": $DIAG_GH, \"espacio_mb\": ${DIAG_ESPACIO:-0}, \"binario_bytes\": $DIAG_BIN_SZ, \"binario_sha16\": \"$DIAG_BIN_SHA\""
 }
 
@@ -1898,10 +1898,10 @@ instalar() {
   INFORME_RESULTADO="ko"
   INFORME_ERRORES=""
 
-  # --- root: sin esto NO se puede instalar nada --------------------------------
-  # MEASURED (2026-11-27): el instalador se quedaba mudo cuando no tenia root
-  # (fallaba al escribir en /data/adb y seguia como si nada).  Aqui se dice
-  # ANTES de tocar nada, que es lo unico que el usuario puede arreglar.
+  # --- root: without this you CANNOT install anything --------------------------------
+  # MEASURED (2026-11-27): the installer was silent when it did not have root
+  # (it failed when writing to /data/adb and continued as if nothing had happened).  Here it is said
+  # BEFORE touching anything, which is the only thing the user can fix.
   if [ "$SOBRA_ROOT" != "1" ] && [ -z "$AS_ROOT" ]; then
     if [ "$ES_ANDROID" = "1" ]; then
       die "necesito root para instalar en $PREFIX: concede root a Termux (Magisk) y reintenta"
@@ -1909,12 +1909,12 @@ instalar() {
     die "no hay root: en un PC, ejecuta esto con sudo"
   fi
 
-  # --- prueba de escritura en el prefijo (MEASURED 2026-11-30) ---------------
+  # --- prefix write test (MEASURED 2026-11-30) ---------------
   # En el movil el `df` sobre /data/adb salia VACIO y el `tar` no extraia:
-  # todo lo que TOCA /data/adb fallaba mientras que lo demas (curl,
-  # sha256sum, mktemp, wc) funcionaba.  Aqui se comprueba de forma DIRECTA si
+  # everything that TOUCHED /data/adb failed while everything else (curl,
+  # sha256sum, mktemp, wc) worked.  Here it is checked DIRECTLY if
   # este shell puede escribir en el prefijo (y si puede con `r`), para no
-  # tener que adivinar por que.
+  # having to guess why.
   _pw="$PREFIX/.prueba.$$"
   if echo ok > "$_pw" 2>/dev/null; then _pw_dir="si"; else _pw_dir="NO"; fi
   rm -f "$_pw" 2>/dev/null
@@ -1933,12 +1933,12 @@ instalar() {
   plantar_token
   preparar_auth
 
-  # --- el bundle: de la RED o de DENTRO (one-liner autocontenido) ------------
-  # MEASURED (2026-11-30): el one-liner autocontenido lleva el paquete DENTRO
-  # (payload comprimido, estilo el driver de NVIDIA): asi el movil instala
-  # con UNA sola descarga y sin depender de que el CDN de las releases esté
+  # --- the bundle: from the NETWORK or from INSIDE (self-contained one-liner) ------------
+  # MEASURED (2026-11-30): the self-contained one-liner carries the package INSIDE
+  # (compressed payload, NVIDIA driver style): this is how the mobile installs
+  # with ONE download and without depending on whether the CDN of the releases is
   # vivo.  Con `--bundle-dir` no se resuelve ningun release ni se descarga
-  # nada: todo es local.
+  # nothing: everything is local.
   if [ -n "$BUNDLE_DIR" ]; then
     TAG="local"
     say "=== 1/8 usando el paquete LOCAL (sin red) ==="
@@ -1955,16 +1955,16 @@ instalar() {
     informe_paso "resolver_release" true "${TAG:-(última)}"
   fi
 
-  # --- atajo de idempotencia (CON VERSION) ----------------------------------
-  # Si ya está instalado Y el túnel responde Y la versión instalada es la
-  # MISMA que la que se va a instalar, NO se toca nada: matar el daemon y
-  # relanzar cloudflared cambiaría el hostname y ciegaría a la flota en cada
-  # reejecución (el bug más caro de este script).
-  # MEASURED (2026-11-30, móvil): el atajo viejo (binario + túnel) IMPEDÍA la
+  # --- idempotence shortcut (WITH VERSION) ----------------------------------
+  # If it is already installed AND the tunnel responds AND the installed version is the
+  # SAME as the one that is going to be installed, NOTHING is touched: kill the daemon and
+  # relaunching cloudflared would change the hostname and blind the fleet at every
+  # re-execution (the most expensive bug in this script).
+  # MEASURED (2026-11-30, mobile): old shortcut (binary + tunnel) PREVENTED
   # actualización: el móvil tenía el binario VIEJO y el túnel vivo => el
-  # instalador decía "no toco nada" y se quedaba en la versión anterior.
+  # The installer said "I don't touch anything" and stayed on the previous version.
   # Ahora se compara la versión instalada ($PREFIX/.release) con la que se
-  # va a instalar: si no son la misma, se actualiza (sin tocar el túnel).
+  # going to install: if they are not the same, it is updated (without touching the tunnel).
   if [ "$FORCE" != "1" ] && ejecutable "$DAEMON"; then
     if [ "$SOBRA_ROOT" = "1" ]; then
       URL0=$(cat "$STATE/tunnel.url" 2>/dev/null | head -1 | tr -d '\r\n ')
@@ -1989,14 +1989,14 @@ instalar() {
     fi
   fi
 
-  # --- espacio: sin sitio el movil instala y luego no arranca NADA --------
-  # MEASURED (2026-11-27): el aviso de espacio era una lectura falsa (df como
-  # usuario normal sobre /data/adb).  Ahora se mide COMO ROOT y se avisa
-  # ANTES de descargar 13 MB.
+  # --- space: without space the mobile installs and then NOTHING starts --------
+  # MEASURED (2026-11-27): The space warning was a false reading (df as
+  # normal user over /data/adb).  Now it is measured AS ROOT and is notified
+  # BEFORE downloading 13 MB.
   ESPACIO=$(espacio_libre_mb)
   if [ -z "$ESPACIO" ]; then
-    # MEASURED (2026-11-29, movil): la medida era FALSA ("0 MB" con 32 GB de
-    # verdad) y esta comprobacion IMPEDIA instalar.  Si no se puede MEDIR, no
+    # MEASURED (2026-11-29, mobile): the measurement was FALSE ("0 MB" with 32 GB of
+    # true) and this check PREVENTED installing.  If you can't MEASURE, don't
     # se bloquea: que sea el `tar` (que dice la verdad) el que avise.
     warn "no se pudo MEDIR el espacio en $PREFIX: se intenta instalar igualmente"
     warn "  (si el disco estuviera lleno, lo dira la extraccion del bundle)"
@@ -2004,8 +2004,8 @@ instalar() {
   elif [ "$ESPACIO" -lt 50 ]; then
     # MEASURED (2026-11-28, movil): con 0 MB libres el `tar` del bundle NO
     # extrajo nada => la instalacion se quedo a medias y el movil se quedo con
-    # el binario viejo (sin avisar de por que).  Antes de descargar los 13 MB se poda lo
-    # NUESTRO que es regenerable y se vuelve a medir.
+    # the old binary (without warning why).  Before downloading the 13 MB, you prune it
+    # OUR that is regenerable and remeasurable.
     warn "quedan $ESPACIO MB libres en $PREFIX: el bundle son 13 MB (y ~40 al extraerlo)"
     _libera_espacio
     ESPACIO=$(espacio_libre_mb)
@@ -2036,15 +2036,15 @@ instalar() {
   # Limpieza al salir, pase lo que pase (incluido un `die`).
   trap 'rm -rf "$WORK" "$PREFIX/.stage.$$" 2>/dev/null' EXIT INT TERM
 
-  # Espacio: el bundle descomprimido + el binario nuevo + el .prev.
+  # Space: the decompressed bundle + the new binary + the .prev.
   LIBRES=$(espacio_libre_mb)
   if [ -n "$LIBRES" ] && [ "$LIBRES" -gt 0 ] && [ "$LIBRES" -lt 64 ]; then
     warn "quedan ${LIBRES} MB en $PREFIX: puede que la extracción falle"
   fi
 
   if [ -n "$BUNDLE_DIR" ]; then
-    # El paquete YA esta dentro (one-liner autocontenido): no se descarga
-    # nada y no se extrae nada (el stage es el propio paquete).
+    # The package is ALREADY inside (self-contained one-liner): it is not downloaded
+    # nothing and nothing is extracted (the stage is the package itself).
     say "=== 2/8 usando el paquete local (sin descarga) ==="
     STAGE="$BUNDLE_DIR"
     [ -d "$STAGE" ] || die "el paquete local no existe: $STAGE"
@@ -2059,8 +2059,8 @@ instalar() {
   i=1; ok=0
   while [ "$i" -le "$REINTENTOS" ]; do
     if descargar "$ASSET_URL" "$TAR" 900 && [ -s "$TAR" ]; then ok=1; break; fi
-    # Backoff cuadrático con tope (no lineal: si la red está caída, insistir
-    # cada 3 s no ayuda y gasta datos).
+    # Quadratic backoff with stop (non-linear: if the network is down, insist
+    # every 3 seconds doesn't help and wastes data).
     d=$((i * i)); [ "$d" -gt 30 ] && d=30
     warn "  descarga fallida (intento $i/$REINTENTOS); reintento en ${d}s"
     sleep "$d"
@@ -2075,7 +2075,7 @@ instalar() {
   say "bundle: ${TAR_BYTES} B"
 
   # El `.sha256`: si existe, la verificación es OBLIGATORIA.  Si el hash
-  # NO cuadra, el bundle está manipulado ⇒ se aborta (no se instala).
+  # It does NOT fit, the bundle is manipulated ⇒ it is aborted (not installed).
   # ⚠️ MEASURED (2026-11-27) por el banco del instalador: un `.sha256` VACÍO
   # no es lo mismo que "no disponible".  Antes, el `&& [ -s "$SHA" ]` lo
   # treataba como ausente (=> "sigo sin verificar nada"), con lo que un
@@ -2093,13 +2093,13 @@ instalar() {
       say "sha256: VERIFICADO por valor"
       informe_paso "sha256" true "verificado por valor"
     elif [ "$rc" = "2" ]; then
-      # ⚠️ MEASURED (2026-11-27) por el banco del instalador: en una
+      # ⚠️ MEASURED (2026-11-27) by the installer's bank: in one
       # instalación EN LIMPIO no hay `sha256sum` (el shell de Android no lo
       # trae) y el daemon aún NO está instalado => el hash no se puede
-      # calcular aquí.  Antes el instalador MORÍA ("no se pudo calcular el
-      # sha256") y NO INSTALABA NADA: el móvil se quedaba sin daemon.
-      # Ahora la verificación se difiere: se hace con el daemon recién
-      # extraído, ANTES de instalarlo (ver más abajo, tras extraer).
+      # calculate here.  Before the installer DIED ("could not calculate the
+      # sha256") and IT DIDN'T INSTALL ANYTHING: the phone was left without a daemon.
+      # Now the verification is deferred: it is done with the daemon just
+      # removed, BEFORE installing (see below, after removing).
       say "sha256: no se puede calcular AÚN (ni sha256sum ni el daemon instalado)"
       say "  lo verifico con el daemon del propio bundle antes de instalarlo"
       SHA_PENDIENTE=1
@@ -2116,11 +2116,11 @@ instalar() {
   fi
   fi
 
-  # El publicador del canal (lo necesita para publicar en el REPO, que es el
+  # The channel publisher (you need it to publish to the REPO, which is the
   # punto canónico de descubrimiento: el `raw` de GitHub cachea en CDN).
   PUBLISH_BIN="$PREFIX/channel-publish"
   if [ ! -x "$PUBLISH_BIN" ]; then
-    # Con el paquete LOCAL, el publicador viene DENTRO (si no, no hay red).
+    # With the LOCAL package, the publisher comes INSIDE (if not, there is no network).
     if [ -n "$BUNDLE_DIR" ] && [ -f "$BUNDLE_DIR/bin/channel-publish" ]; then
       cp -f "$BUNDLE_DIR/bin/channel-publish" "$PUBLISH_BIN" 2>/dev/null && chmod 755 "$PUBLISH_BIN" 2>/dev/null \
         && say "channel-publish instalado (del paquete local)" \
@@ -2139,8 +2139,8 @@ instalar() {
   if existe "$DAEMON"; then
     BACKUP="$PREFIX/megadaemon-core.prev"
     # MEASURED (2026-11-30, movil): este `cp` (via `sh -c`) no hacia nada y no
-    # decia error.  Ahora se prueban las dos formas y, si ninguna funciona,
-    # se DICE (no es fatal: el respaldo es una comodidad, no un requisito).
+    # It said error.  Now both ways are tried and, if neither works,
+    # it is SAID (not fatal: the backrest is a convenience, not a requirement).
     if cp -f "$DAEMON" "$BACKUP" 2>/dev/null; then
       say "respaldo del binario actual: $BACKUP"
     elif r "cp -f '$DAEMON' '$BACKUP'" >/dev/null 2>&1; then
@@ -2150,13 +2150,13 @@ instalar() {
     fi
   fi
 
-  # Con el paquete LOCAL (one-liner autocontenido) el stage ES el paquete:
-  # no se descarga ni se extrae nada.
+  # With the LOCAL package (self-contained one-liner) the stage IS the package:
+  # nothing is downloaded or extracted.
   if [ -z "$BUNDLE_DIR" ]; then
   STAGE="$PREFIX/.stage.$$"
   # MEASURED (2026-11-30, movil): `tar -xzf` fallaba SIN NINGUN ERROR (ni una
-  # linea de tar), asi que no se podia saber por que.  Ahora se prueban
-  # varias formas y se DICE el error REAL de cada una.
+  # tar line), so you couldn't figure out why.  Now they are tested
+  # several ways and the REAL error of each one is TOLD.
   _err=""
   _ok=0
   for _est in "directo" "via r" "android" "busybox" "gzip|tar"; do
@@ -2177,8 +2177,8 @@ instalar() {
     _err="$_err
     $_est: $(printf '%s' "$_o" | tr '\n' '|' | cut -c1-200)"
   done
-  # Si el bundle no se extrae, NO se toca nada y se aborta: el peor resultado
-  # posible es "móvil sin daemon + dice que lo instaló".
+  # If the bundle is not extracted, nothing is touched and it is aborted: the worst result
+  # possible is "mobile without daemon + says you installed it".
   if [ "$_ok" != "1" ]; then
     limpiar_stage
     informe_paso "extraer" false "tar"
@@ -2191,10 +2191,10 @@ instalar() {
     say "  paquete local: ya viene extraido (no se extrae nada)"
   fi
 
-  # Verificación DIFERIDA: si el hash no se pudo calcular antes (no hay
+  # DEFERRED Verification: If the hash could not be calculated before (there is no
   # `sha256sum` y el daemon aún no estaba instalado), se calcula AHORA con
-  # el daemon recién extraído, y se compara con el hash esperado.  Si no
-  # cuadra, NO se instala nada.
+  # the newly extracted daemon, and compares it with the expected hash.  But
+  # stable, nothing is installed.
   if [ "${SHA_PENDIENTE:-0}" = "1" ] && [ -n "${SHA_ESPERADO:-}" ]; then
     NUEVO_HASH=""
     for cand in "$STAGE/bin/megadaemon-core" "$STAGE/megadaemon-core" "$STAGE/megadaemon-movil/megadaemon-core"; do
@@ -2220,15 +2220,15 @@ instalar() {
     fi
   fi
 
-  # Instalar el binario (del stage o del propio bundle).
+  # Install the binary (from the stage or from the bundle itself).
   NUEVO=""
   for cand in "$STAGE/bin/megadaemon-core" "$STAGE/megadaemon-core" "$STAGE/megadaemon-movil/megadaemon-core"; do
     # MEASURED (2026-11-30, movil): la busqueda va DIRECTA (no por `r`): en el
     # movil `r` no funcionaba y el bundle SI traia el binario (13.643.622 B,
     # sha256 OK) => el instalador decia "el bundle no trae el binario" y no
-    # instalaba NADA.  El binario tiene que estar Y ser ejecutable: si el
-    # bundle lo trae sin permiso de ejecucion, el bundle esta roto y se
-    # aborta (no se "arregla" a escondidas).
+    # installed NOTHING.  The binary has to be AND be executable: if the
+    # bundle brings it without execution permission, the bundle is broken and
+    # aborts (it is not "fixed" secretly).
     if [ -f "$cand" ] && [ -x "$cand" ]; then NUEVO="$cand"; break; fi
   done
   if [ -z "$NUEVO" ]; then
@@ -2238,29 +2238,29 @@ instalar() {
       NUEVO=$(r "find '$STAGE' -name 'megadaemon-core' -type f 2>/dev/null" | head -1 | tr -d '\r\n')
     fi
   fi
-  # La comprobacion va COMO ROOT: /data/adb es 0700 y el usuario normal no
-  # puede ni mirar dentro.  MEASURED (2026-11-27, movil): el bundle SI traia
-  # bin/megadaemon-core (13.101.098 B, sha256 verificado) y el instalador
+  # The check goes AS ROOT: /data/adb is 0700 and the normal user does not
+  # can't even look inside.  MEASURED (2026-11-27, mobile): the bundle DID come with
+  # bin/megadaemon-core (13.101.098 B, sha256 verified) and the installer
   # decia que no => no instalaba nada.
-  # MEASURED (2026-11-30, movil): el bundle SI trae bin/megadaemon-core (MEASURED
-  # en el release: 13.643.622 B, sha256 OK) pero la comprobacion de
+  # MEASURED (2026-11-30, mobile): the bundle DOES include bin/megadaemon-core (MEASURED
+  # in the release: 13,643,622 B, sha256 OK) but the check
   # "ejecutable" (via `r`) daba FALSO y el instalador decia "el bundle no
-  # trae el binario".  Ahora se comprueba DIRECTO.
+  # brings the binary". Now it is checked DIRECT.
   if [ -z "$NUEVO" ] || [ ! -f "$NUEVO" ] || [ ! -x "$NUEVO" ]; then
     limpiar_stage
     informe_paso "instalar_binario" false "no viene en el bundle"
     informe_cierra
     die "el bundle no trae el binario (esperado: bin/megadaemon-core)"
   fi
-  # .new + mv (atómico en el MISMO sistema de ficheros) + ejecutable.
-  # Nunca se copia ENCIMA del binario en ejecución: si el móvil se duerme a
-  # mitad, el binario queda truncado y el móvil se queda sin daemon.
+  # .new + mv (atomic in the SAME filesystem) + executable.
+  # It is never copied ON TOP of the running binary: if the mobile goes to sleep at
+  # halfway, the binary is truncated and the mobile is left without a daemon.
   # DIRECTO si ya somos root (MEASURED: via `r` no funciona en el movil).
   if ! { mkdir -p "$PREFIX" && cp -f "$NUEVO" "$DAEMON.new" && chmod 755 "$DAEMON.new" && mv -f "$DAEMON.new" "$DAEMON"; }; then
     r "mkdir -p '$PREFIX' && cp -f '$NUEVO' '$DAEMON.new' && chmod 755 '$DAEMON.new' && mv -f '$DAEMON.new' '$DAEMON'" >/dev/null
   fi
   # La comprobacion va DIRECTA: por `r` daba FALSO en el movil => el
-  # instalador deshacia lo que acababa de hacer (ROLLBACK) y se iba.
+  # The installer undid what he had just done (ROLLBACK) and left.
   if [ "$SOBRA_ROOT" = "1" ]; then
     [ -x "$DAEMON" ]
     _dx=$?
@@ -2285,29 +2285,29 @@ instalar() {
   fi
   say "binario instalado: ${_bsz:-?} B (sha16 $(sha16_de "$DAEMON"))"
   informe_paso "instalar_binario" true "sha16 $(sha16_de "$DAEMON")"
-  # La VERSIÓN instalada se deja escrita en el prefijo: el atajo de
-  # idempotencia la compara con la del release para saber si hay que
-  # actualizar (MEASURED 2026-11-30: sin esto el móvil se quedaba en la
-  # versión anterior para siempre, porque el túnel respondía).
+  # The installed VERSION is left written in the prefix: the shortcut
+  # idempotency compares it with that of the release to know if it is necessary
+  # update (MEASURED 2026-11-30: without this the mobile stayed in the
+  # previous version forever, because the tunnel was responsive).
   if [ "$SOBRA_ROOT" = "1" ]; then
     printf '%s\n' "${TAG:-(última)}" > "$PREFIX/.release" 2>/dev/null || true
   else
     r "printf '%s\n' '${TAG:-(última)}' > '$PREFIX/.release'" >/dev/null 2>&1 || true
   fi
 
-  # Instalar el stack (Magisk service.d) desde el bundle.
+  # Install the stack (Magisk service.d) from the bundle.
   # ⚠️ `tunnel-watchdog.sh` NO va a service.d: Magisk lo ejecutaría en cada
-  # arranque SIN entorno (LOG_DIR, DAEMON_BIN, MEGADAEMON_STATE_DIR) ⇒
-  # entraría en un ciclo de relanzamiento de cloudflared (cambia el hostname
-  # cada 60 s y ciega a la flota).  Su sitio es el PREFIJO
+  # boot WITHOUT environment (LOG_DIR, DAEMON_BIN, MEGADAEMON_STATE_DIR) ⇒
+  # would enter a cloudflared relaunch cycle (change hostname
+  # every 60 s and blinds the fleet).  Your site is the PREFIX
   # (`rust-core/src/stack.rs`: `Destino::Prefijo("tunnel-watchdog.sh")`).
   instalar_stack "$STAGE"
   say "stack instalado"
 
-  # El NUCLEO FORENSE (mddoctor, en C): se instala como root desde el bundle
-  # y se comprueba que arranca.  MEASURED 2026-11-27: el bundle se llevaba el
-  # binario compilado en el HOST (x86-64) y el movil descargaba algo que no
-  # puede ejecutar; ahora el CI mete el ARM64 y se verifica la arquitectura.
+  # The FORENSIC CORE (mddoctor, in C): installed as root from the bundle
+  # and it is verified that it starts.  MEASURED 2026-11-27: the bundle took the
+  # binary compiled on the HOST (x86-64) and the mobile downloaded something that did not
+  # can execute; Now the IC inserts the ARM64 and the architecture is verified.
   for cand in "$STAGE/bin/mddoctor" "$STAGE/megadaemon-movil/bin/mddoctor" "$STAGE/mddoctor"; do
     if existe "$cand"; then
       if [ "$SOBRA_ROOT" = "1" ]; then
@@ -2329,7 +2329,7 @@ instalar() {
   fi
   if [ "$_dxd" = "0" ]; then
     say "nucleo forense instalado: ${_dsz:-?} B"
-    # Se EJECUTA como root ahora mismo: el instalador demuestra que el
+    # RUNNING as root right now - the installer shows that the
     # enlace "online -> root" funciona, no lo promete.
     say "--- comprobacion del nucleo forense (root) ---"
     if [ "$SOBRA_ROOT" = "1" ]; then
@@ -2347,38 +2347,38 @@ instalar() {
   else
     r "mkdir -p '$STATE' '$LOGDIR'" >/dev/null
   fi
-  # ANTES de arrancar: si el stack está MULTIPLICADO (pastel de Android) se
-  # deja uno de cada.  MEASURED (2026-11-27, móvil): 6 supervisores + 6
+  # BEFORE booting: if the stack is MULTIPLIED (Android pie)
+  # leave one of each.  MEASURED (2026-11-27, mobile): 6 supervisors + 6
   # cloudflared + 5 watchdogs => load 58 y el túnel sin poder arrancar.
   # MEASURED (2026-11-28): PRIMERO se BORRAN las COPIAS de `service.d` (p.ej.
   # el `.bak-50k`): son la causa real del pastel (Magisk ejecuta todo lo
-  # ejecutable de ahi) y matarlas no basta: el fichero las vuelve a cerrar
-  # en el arranque.
+  # executable from there) and killing them is not enough: the file closes them again
+  # at startup.
   limpiar_copias_service_d
-  # Y DESPUES la muerte del stack, en el orden INVERSO al de arranque
-  # (cloudflared → watchdog → keeper → supervisor → daemon): matarlos en
-  # otro orden los resucitan (el keeper al supervisor, el supervisor al
-  # daemon).  MEASURED (2026-11-28, movil): con el orden viejo, al final de
-  # la limpieza seguian vivos 4 supervisores, 4 watchdogs, 5 cloudflared y
+  # AND THEN the death of the stack, in the REVERSE order of the starting order
+  # (cloudflared → watchdog → keeper → supervisor → daemon): kill them on
+  # another order resurrect them (the keeper to the supervisor, the supervisor to the
+  # daemon).  MEASURED (2026-11-28, mobile): with the old order, at the end of
+  # the cleaning were still alive 4 supervisors, 4 watchdogs, 5 cloudflared and
   # 6 daemons (load1=58).
   limpiar_stack_duplicado
-  # El token de GitHub (canal al repo), plantado sin imprimirlo.
+  # The GitHub token (channel to repo), planted without printing it.
   plantar_token
   # MEASURED (2026-12-04, the private-repository lane): the auth is
   # prepared again: the token that has just been planted is the one of the
   # vault now.
   preparar_auth
-  # El bus de órdenes por Drive: el único mando que funciona sin túnel.
+  # The Drive command bus: the only control that works without a tunnel.
   asegurar_bus
-  # El daemon, CON SU ENTORNO (sin esto escribe el estado en el sitio
+  # The daemon, WITH ITS ENVIRONMENT (without this it writes the state to the site
   # equivocado) y CON `< /dev/null` (si hereda el stdin, la sesión adb se
-  # queda colgada).
+  # remains hanging).
   # MEASURED (2026-11-27): `pkill -f` no es de fiar en toybox => los daemons
-  # viejos se quedaban vivos y el móvil acababa con 6.  Ahora se matan
+  # old people were left alive and cell phones killed 6. Now they kill themselves
   # leyendo /proc (mismo criterio que `proc_pids`); los mata
   # `limpiar_stack_duplicado` (el último del orden inverso al de arranque).
   sleep 1
-  # MEASURED (2026-11-30, movil): el arranque va DIRECTO si ya somos root (por
+  # MEASURED (2026-11-30, mobile): the boot goes DIRECT if we are already root (for
   # `r` no arrancaba NADA ahi).  `env` pone las variables de entorno sin
   # cadena, y `setsid nohup … &` deja el proceso desligado de la sesion.
   if [ "$SOBRA_ROOT" = "1" ]; then
@@ -2388,9 +2388,9 @@ instalar() {
     r "MEGADAEMON_PREFIX='$PREFIX' MEGADAEMON_STATE_DIR='$STATE' MEGADAEMON_BIN='$DAEMON' setsid nohup '$DAEMON' cockpit $PORT >> '$LOGDIR/daemon.log' 2>&1 < /dev/null &" >/dev/null
   fi
 
-  # El túnel: si ya hay un cloudflared (el supervisor puede estar vivo), se
-  # RESPETA.  Relanzarlo a ciegas genera un hostname nuevo ⇒ la flota se
-  # queda ciega, que es justo lo que este script debe evitar.
+  # The tunnel: if there is already a cloudflared (the supervisor may be alive), it is
+  # RESPECT.  Relaunching blindly generates a new hostname ⇒ the fleet is
+  # goes blind, which is exactly what this script is meant to prevent.
   CF_BIN="$PREFIX/cloudflared"
   [ -x "$CF_BIN" ] || CF_BIN="/data/data/com.termux/files/usr/bin/cloudflared"
   if [ "$SOBRA_ROOT" = "1" ]; then
@@ -2411,12 +2411,12 @@ instalar() {
     say "hay un cloudflared vivo: no lo relanzo (el hostname se conserva)"
   fi
 
-  # El watchdog, con SU entorno (tunnel-watchdog.sh:25,39,40,43,52,53).
-  # ⚠️ MEASURED (2026-11-27) por el banco del instalador: relanzar el watchdog
-  # a ciegas deja DOS watchdogs vivos (este + el que arranca 98-cloudflared.sh
-  # en el boot) y se pelean por el túnel: cada uno relanza cloudflared y el
+  # The watchdog, with ITS environment (tunnel-watchdog.sh:25,39,40,43,52,53).
+  # ⚠️ MEASURED (2026-11-27) by the installer's bank: relaunch the watchdog
+  # blindly leaves TWO watchdogs alive (this one + the one that starts 98-cloudflared.sh
+  # in the boot) and they fight through the tunnel: each one relaunches cloudflared and the
   # hostname cambia cada 60 s => la flota se queda ciega.  Igual que con
-  # cloudflared, si ya hay uno vivo, NO se relanza.
+  # cloudflared, if there is already one alive, it is NOT relaunched.
   contar_procesos
   if [ "${CONTAR_WD:-0}" -gt 0 ]; then
     say "hay $CONTAR_WD watchdogs vivos: no relanzo (se pelean por el túnel)"
@@ -2433,10 +2433,10 @@ instalar() {
   fi
   say "servicios lanzados"
 
-  # El daemon tiene que ARRANCAR: si no, se restaura el anterior.
+  # The daemon has to START: if not, the previous one is restored.
   # MEASURED (2026-11-30, movil): `pgrep` no existe en toybox => la espera
-  # acababa siempre en "no arrancó" (con el daemon sano).  Ahora se cuenta por
-  # /proc (el mismo criterio que el resto del script).
+  # it always ended in "did not start" (with the daemon healthy).  Now it is counted by
+  # /proc (the same criteria as the rest of the script).
   i=0
   while [ "$i" -lt 25 ]; do
     [ "$(daemons_vivos)" -gt 0 ] && break
@@ -2457,8 +2457,8 @@ instalar() {
     informe_cierra
     die "el daemon no arrancó con el binario nuevo: binario anterior restaurado"
   fi
-  # Un daemon y sólo uno: si el supervisor había dejado otro, se limpian los
-  # sobrantes (se matan entre ellos y el watchdog hace lo mismo).
+  # One daemon and only one: if the supervisor had left another, the
+  # leftovers (they kill each other and the watchdog does the same).
   # ⚠️ Sin `xargs -r`: toybox NO lo tiene ("Unknown option") ⇒ bucle a mano.
   N_DAEMONS=$(daemons_vivos)
   if [ "$N_DAEMONS" -gt 1 ]; then
@@ -2467,13 +2467,13 @@ instalar() {
     # MEASURED (2026-11-27, movil): `pgrep -f` NO EXISTE en toybox (el shell de
     # Android) => la limpieza de daemons duplicados NO MATABA NADA y el movil
     # se quedaba con 6 daemons, 6 cloudflared y 5 watchdogs (load 58 => el
-    # tunel no podia arrancar).  Ahora los PIDs se listan leyendo /proc
+    # tunnel could not start).  PIDs are now listed by reading /proc
     # COMO ROOT, y se deja UN solo daemon de verdad (los envoltorios `sh -c`
-    # no cuentan: si cuentan, se mata el daemon bueno y se queda el envoltorio).
+    # they do not count: if they do count, the good daemon is killed and the wrapper remains).
     for p in $(grep_proc "megadaemon-core cockpit" | sed 's#/cmdline$##; s#.*/##'); do
       # Si la linea de comandos es un envoltorio `sh -c ...`, NO es el daemon:
-      # matarlo no mata al daemon (y al revés: matar al hijo del daemon SI
-      # lo rompe).  MEASURED (2026-11-27, movil).
+      # killing it does not kill the daemon (and vice versa: killing the daemon's child DOES
+      # breaks it).  MEASURED (2026-11-27, mobile).
       if [ "$SOBRA_ROOT" = "1" ]; then
         CMDLINE=$(cat "/proc/$p/cmdline" 2>/dev/null | tr '\0' ' ')
       else
@@ -2494,7 +2494,7 @@ instalar() {
   # daemon: `channel.rs`).  Sin esto, `telemetria listo` NUNCA es true.
   URL=""
   i=1
-  # Presupuesto de tiempo REAL (--timeout): 2/3 para que aparezca la URL.
+  # REAL time budget (--timeout): 2/3 for the URL to appear.
   AHORA=$(date +%s 2>/dev/null || echo 0)
   DEADLINE_URL=$(( AHORA + TIMEOUT_S * 2 / 3 ))
   while [ "$i" -le 24 ]; do
@@ -2514,10 +2514,10 @@ instalar() {
 
   listo=0
   i=1
-  # El resto del presupuesto (1/3) para la sonda del túnel.
+  # The rest of the budget (1/3) for the tunnel probe.
   DEADLINE_SONDA=$(( AHORA + TIMEOUT_S ))
   while [ "$i" -le 12 ]; do
-    # El health-check REAL en dos niveles: 401/403 = el daemon contesta =
+    # The REAL health-check at two levels: 401/403 = the daemon answers =
     # túnel VIVO; 0/502/503/504/530 = muerto (`channel.rs::es_canal_muerto`).
     if [ -n "$URL" ] && r "'$DAEMON' telemetria sonda '$URL'" >/dev/null 2>&1; then
       listo=1
@@ -2541,15 +2541,15 @@ instalar() {
   if ejecutable "$DAEMON"; then
     r "'$DAEMON' channel publish" 2>/dev/null | head -12 | sed 's/^/  /'
   fi
-  # El REPO (Contents API: NO cachea en CDN) es el punto canónico de
-  # descubrimiento: sin esto, cuando cambia el hostname del quick tunnel la
+  # The REPO (Contents API: DOES NOT cache on CDN) is the canonical point of
+  # discovery: without this, when the quick tunnel hostname changes the
   # flota se queda ciega.  Lo publica `channel-publish --repo-publish`.
   if ejecutable "$PREFIX/channel-publish"; then
     publico=0
-    # MEASURED (2026-11-27, movil): el bucle buscaba el token en 4 rutas y
+    # MEASURED (2026-11-27, mobile): the loop searched for the token in 4 routes and
     # `token_github_ruta` en 5 => con el token en $HOME/.mavis/github.token el
-    # diagnostico decia "hay token" pero el canal NO iba al repo.  Ahora se
-    # usa la MISMA funcion que el diagnostico.
+    # The diagnosis said "there is a token" but the channel did NOT go to the repo.  Now I know
+    # It uses the SAME function as the diagnosis.
     T_TOKEN=$(token_github_ruta)
     if [ -n "$T_TOKEN" ]; then
       r "'$PREFIX/channel-publish' --repo-publish --state-dir '$STATE' --token-file '$T_TOKEN'" >/dev/null 2>&1 && publico=1
@@ -2569,18 +2569,18 @@ instalar() {
   publicar_telemetria
 
   say "=== 8/8 comprobación final ==="
-  # Si el movil no ha quedado alcanzable, se ARREGLA antes de rendirse.
-  # ⚠️ MEASURED (2026-11-27) por el banco del instalador: la llamada estaba
-  # escrita "autoreparar" (una sola r) y la función se llama
+  # If the cell phone is not reachable, it is FIXED before giving up.
+  # ⚠️ MEASURED (2026-11-27) by the installer's bank: the call was
+  # written "autorepair" (a single r) and the function is called
   # "autorreparar" (dos r) => en el móvil salía
-  #   "sh: 1226: autoreparar: not found"
-  # y el móvil quedaba MUERTO sin que nadie lo arreglara.  El atajo de
-  # idempotencia (que sí funciona) lo camufla: el 2º arranque dice "no toco
-  # nada" y no repara nada.
+  # "sh:1226: autorepair: not found"
+  # and the cell phone was DEAD without anyone fixing it.  The shortcut of
+  # idempotence (which does work) camouflages it: the 2nd boot says "I don't touch
+  # nothing" and does not repair anything.
   [ "$listo" = "1" ] || autorreparar
-  # MEASURED (2026-11-28): antes de la verificacion se reconcilia el stack:
+  # MEASURED (2026-11-28): before verification the stack is reconciled:
   # `stack --reconciliar` borra las copias de service.d y reinicia el
-  # supervisor si el canonico ha cambiado (idempotente).
+  # supervisor if the canonical has changed (idempotent).
   if ejecutable "$DAEMON"; then
     r "'$DAEMON' stack --reconciliar --json 2>/dev/null" | head -6 | sed 's/^/  /'
   fi
@@ -2599,8 +2599,8 @@ instalar() {
     say "instalación terminada: el móvil es alcanzable en $URL"
     say "y su telemetría se lee desde Drive sin depender del túnel."
     INFORME_RESULTADO="ok"
-    # MEASURED (2026-11-28): el tunnel puede estar vivo y el movil ESTAR MAL
-    # (4 supervisores, el 8765 con listener...).  El veredicto lo dice.
+    # MEASURED (2026-11-28): the tunnel may be alive and the mobile BE BAD
+    # (4 supervisors, 8765 with listener...).  The verdict says so.
     if [ "${VERIFICACIONES_TOTAL:-0}" -gt 0 ] 2>/dev/null && [ "${VERIFICACIONES_OK:-0}" != "${VERIFICACIONES_TOTAL:-0}" ]; then
       warn "ATENCION: el tunel responde pero $(( ${VERIFICACIONES_TOTAL:-0} - ${VERIFICACIONES_OK:-0} )) verificacion(es) fallan (mira 'pasos' del informe)"
       INFORME_RESULTADO="ok_con_avisos"
@@ -2623,7 +2623,7 @@ instalar() {
 }
 
 # ===========================================================================
-# MODO PC (el móvil por adb)
+# PC MODE (mobile via adb)
 # ===========================================================================
 instalar_pc() {
   say "=== modo PC: instalo en el móvil por adb ==="
@@ -2636,7 +2636,7 @@ instalar_pc() {
   fi
   adb devices | sed 's/^/  /'
   adb $SERIE shell "id" 2>/dev/null | sed 's/^/  /' || die "adb no contesta"
-  # Se sube el script al móvil y se ejecuta allí (allí tiene root y red).
+  # The script is uploaded to the mobile and executed there (it has root and network there).
   LOCAL="/data/local/tmp/megadaemon-oneliner.sh"
   adb $SERIE push "$SELF" "$LOCAL" >/dev/null 2>&1 || die "no se pudo subir el script"
   adb $SERIE shell "chmod 755 $LOCAL" >/dev/null 2>&1

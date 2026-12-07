@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# RE agresivo unificad
+# unified aggressive RE
 
 > Sesión `a183be48-d56f-4848-9906-b95270449ca3` · agente **General** · 100 mensajes
 

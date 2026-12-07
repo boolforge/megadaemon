@@ -1,11 +1,11 @@
-//! CIRX Stage-1 Micro-RTL, Stage-2 SSA, and SMT-LIB export: reference implementation, revision 2.
+// ! CIRX Stage-1 Micro-RTL, Stage-2 SSA, and SMT-LIB export: reference implementation, revision 2.
 //!
-//! Scope: an AArch64-subset, single-threaded, concrete interpreter plus a multi-block SSA
-//! construction (Cooper-Harvey-Kennedy dominators, Cytron dominance frontiers, versioned
-//! registers, four independent flag bits, and a versioned memory variable) and a generator of
-//! SMT-LIB 2 overlap queries. It does NOT implement vector, floating-point, atomic, system-register,
-//! or pointer-authentication semantics, and it is not the architecture-parametric model of
-//! Section 20.2 of the specification.
+// ! Scope: an AArch64-subset, single-threaded, concrete interpreter plus a multi-block SSA
+// ! construction (Cooper-Harvey-Kennedy dominators, Cytron dominance frontiers, versioned
+// ! registers, four independent flag bits, and a versioned memory variable) and a generator of
+// ! SMT-LIB 2 overlap queries. It does NOT implement vector, floating-point, atomic, system-register,
+// ! or pointer-authentication semantics, and it is not the architecture-parametric model of
+// ! Section 20.2 of the specification.
 //!
 //! Build and test:  rustc --edition 2021 -O cirx_micro_rtl_v2.rs && ./cirx_micro_rtl_v2
 
@@ -58,7 +58,7 @@ const ALL_FLAGS: [FlagBit; 4] = [FlagBit::N, FlagBit::Z, FlagBit::C, FlagBit::V]
 pub enum CondCode { Eq, Ne, Cs, Cc, Mi, Pl, Vs, Vc, Hi, Ls, Ge, Lt, Gt, Le, Always }
 
 impl CondCode {
-    /// Flag bits read by the condition (used for SSA use sets).
+    // / Flag bits read by the condition (used for SSA use sets).
     fn reads(self) -> &'static [FlagBit] {
         use FlagBit::*;
         match self {
@@ -121,7 +121,7 @@ impl Nzcv {
         (r, Nzcv { n, z, c, v })
     }
 
-    /// ANDS and similar: C = V = 0 (AArch64; AArch32 differs, see Section 20.3.1).
+    // / ANDS and similar: C = V = 0 (AArch64; AArch32 differs, see Section 20.3.1).
     pub fn from_logical(w: Width, r: u64) -> Nzcv {
         Nzcv { n: r & w.sign_bit() != 0, z: r & w.mask() == 0, c: false, v: false }
     }
@@ -144,7 +144,7 @@ pub enum Operand { Reg(Reg), Imm(u64) }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MicroInstr {
-    /// A W32 destination write zero-extends to 64 bits.
+    // / A W32 destination write zero-extends to 64 bits.
     Mov { w: Width, dst: Reg, src: Operand },
     BinOp { op: BinOpKind, w: Width, dst: Reg, a: Operand, b: Operand, set_flags: bool },
     Load { dst: Reg, base: Reg, offset: i64, size: MemSize, signed: bool },
@@ -186,7 +186,7 @@ impl MemorySpace {
         Region::Unknown
     }
 
-    /// May-overlap of byte ranges [a, a+sa) and [b, b+sb) modulo 2^64:
+    // / May-overlap of byte ranges [a, a+sa) and [b, b+sb) modulo 2^64:
     /// (b - a) <u sa  or  (a - b) <u sb   (Section 3.3.2). Different known regions never alias.
     pub fn may_alias(&self, a: u64, sa: u64, b: u64, sb: u64) -> bool {
         let (ra, rb) = (self.region_of(a), self.region_of(b));
@@ -200,7 +200,7 @@ impl MemorySpace {
         }
     }
 
-    /// Little-endian load. Reading a byte that was never written is an error, not zero.
+    // / Little-endian load. Reading a byte that was never written is an error, not zero.
     pub fn load(&self, addr: u64, size: MemSize, signed: bool) -> Result<u64, MemError> {
         let n = size.bytes();
         let mut v: u64 = 0;
@@ -343,8 +343,8 @@ impl Cfg {
         post
     }
 
-    /// Immediate dominators by the Cooper-Harvey-Kennedy iterative algorithm.
-    /// Unreachable blocks have no entry. idom(0) = 0.
+    // / Immediate dominators by the Cooper-Harvey-Kennedy iterative algorithm.
+    // / Unreachable blocks have no entry. idom(0) = 0.
     pub fn idoms(&self) -> HashMap<usize, usize> {
         let rpo = self.rpo();
         let order: HashMap<usize, usize> = rpo.iter().enumerate().map(|(i, b)| (*b, i)).collect();
@@ -374,7 +374,7 @@ impl Cfg {
         idom
     }
 
-    /// Dominance frontiers (Cytron et al. 1991, using the join-node formulation).
+    // / Dominance frontiers (Cytron et al. 1991, using the join-node formulation).
     pub fn dominance_frontiers(&self) -> BTreeMap<usize, BTreeSet<usize>> {
         let idom = self.idoms();
         let mut df: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
@@ -396,7 +396,7 @@ impl Cfg {
     }
 }
 
-/// Definitions and uses of one instruction, as variables.
+// / Definitions and uses of one instruction, as variables.
 fn defs_uses(i: &MicroInstr) -> (Vec<Var>, Vec<Var>) {
     let mut d = Vec::new();
     let mut u = Vec::new();
@@ -437,8 +437,8 @@ pub struct SsaBlock { pub phis: Vec<Phi>, pub instrs: Vec<SsaInstr> }
 #[derive(Clone, Debug)]
 pub struct SsaFunction { pub blocks: Vec<SsaBlock> }
 
-/// Build SSA with minimal phi placement for every variable class (registers, flags, memory).
-/// Every variable is live-in at entry with version 0.
+// / Build SSA with minimal phi placement for every variable class (registers, flags, memory).
+// /Every variable is live-in at entry with version 0.
 pub fn build_ssa(cfg: &Cfg) -> SsaFunction {
     let n = cfg.blocks.len();
     let idom = cfg.idoms();
@@ -515,8 +515,8 @@ pub fn build_ssa(cfg: &Cfg) -> SsaFunction {
     out
 }
 
-/// Structural SSA checker: single definition per name; every use is defined and its definition
-/// dominates the use; phi incoming count equals predecessor count (reachable predecessors only).
+// / Structural SSA checker: single definition per name; every use is defined and its definition
+// /dominates the use; phi incoming count equals predecessor count (reachable predecessors only).
 pub fn check_ssa(cfg: &Cfg, ssa: &SsaFunction) -> Result<(), String> {
     let idom = cfg.idoms();
     let dominates = |a: usize, mut b: usize| -> bool {
@@ -560,7 +560,7 @@ pub fn check_ssa(cfg: &Cfg, ssa: &SsaFunction) -> Result<(), String> {
 
 // ---------------------------------------------------------------- SMT-LIB export
 
-/// SMT-LIB 2 script asserting that two symbolic accesses (a, sa) and (b, sb) overlap
+// / SMT-LIB 2 script asserting that two symbolic accesses (a, sa) and (b, sb) overlap
 /// (circular byte ranges modulo 2^64). `sat` means a may-alias witness exists.
 pub fn smt_overlap_query(sa: u64, sb: u64) -> String {
     format!(
@@ -584,7 +584,7 @@ fn edge_values(w: Width) -> Vec<u64> {
 fn t_cond_semantics() {
     let mut rng = Rng(0x9E3779B97F4A7C15);
     for w in [Width::W32, Width::W64] {
-        // equal operands and boundary values are enumerated exhaustively; random sampling alone
+        // equal operands and boundary values ​​are enumerated exhaustively; random sampling alone
         // almost never produces a == b and let a mutation of the carry flag survive
         let mut pairs: Vec<(u64, u64)> = Vec::new();
         for x in edge_values(w) { for y in edge_values(w) { pairs.push((x, y)); } }

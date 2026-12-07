@@ -9,7 +9,7 @@ modelo: None
 estado: 0
 ---
 
-# Reescritura crítica de carta
+# Critical rewriting of letter
 
 > Sesión `458507570102555` · agente **Mavis** · 100 mensajes
 
@@ -2904,7 +2904,7 @@ Let me do the final verification of file states for delivery.
 
 Aceptado y aplicado. Aquí está la respuesta que pediste.
 
-## (a) Ficheros que toco AHORA
+# # (a) Files I touch NOW
 
 Mi ámbito lo saqué de la evidencia, no de suposición: el commit `90663b3` (v13.3, harness MCP nativo) es mío, y ese commit tocó `android.rs`, `mcp_server.rs`, `sync.rs`, `sync_web.rs` y `cockpit_server.rs`. Ese es mi perímetro.
 
@@ -2918,7 +2918,7 @@ Mi ámbito lo saqué de la evidencia, no de suposición: el commit `90663b3` (v1
 
 **No he tocado** `apk_inventory.rs`, `repo_updates.rs`, `lib.rs`, `main.rs` ni `Cargo.toml`. Cero `git add -A`, cero `git add .`, siempre rutas exactas.
 
-## (b) Lo que he commiteado
+# # (b) What I have committed
 
 4 commits en `main`, fast-forward limpio `31b5568..e766efc`, **sin `--force`**, token solo por `GIT_ASKPASS` (la URL del remoto no lo lleva). Verificado contra la API de GitHub, no contra mi caché local.
 
@@ -2927,7 +2927,7 @@ Mi ámbito lo saqué de la evidencia, no de suposición: el commit `90663b3` (v1
 
 Suite: **118 → 129 tests, 0 fallos**. Línea base verificada con `git stash`, no de memoria. La suite nueva habla con `android::dispatch` y el catálogo MCP, nunca con funciones internas, por eso **compilaba y fallaba en rojo antes del arreglo**: `FAILED. 7 passed; 3 failed` → `ok. 10 passed`. Build release limpio y `SELFTEST_V11_RUST_OK`.
 
-## (c) Qué me bloquea
+# # (c) What is blocking me
 
 1. **`docs/MASTER_PLAN.md` no existe.** No está en `main`, ni en ninguna rama (solo existe `main`), ni en ningún PR. Lo único parecido es `docs/LLM_SWITCH_PLAN.md`, que es un plan de modelo, no el plan estratégico. **No hay plan compartido que leer**, así que he creado el tablón y heworked con los bloqueos documentados.
 2. **Landmine en `repo_updates.rs`.** No está declarado en `lib.rs`, así que **nunca se ha compilado**, y llama a `crate::apk_inventory::inventory(...)` cuando **`apk_inventory.rs` no existe en el repo**. En cuanto alguien añada `pub mod repo_updates;`, el build revienta. La secuencia segura es `apk_inventory` primero. No lo puedo cerrar yo: `lib.rs` y `Cargo.toml` están fuera de mi ámbito.

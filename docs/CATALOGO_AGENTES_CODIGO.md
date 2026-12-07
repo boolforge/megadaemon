@@ -1,4 +1,4 @@
-# Catalogo medido de agentes de codigo (2026-11-27)
+# Measured catalog of code agents (2026-11-27)
 
 > Todo lo que hay aqui esta **medido**, no estimado: cada fila sale de una
 > consulta a la API de GitHub del 2026-11-27 (GraphQL para el bloque
@@ -20,7 +20,7 @@ python3 tools/veredicto-agentes-escapados.py  # revision manual del top 100
 
 El token sale del credential store local y nunca se escribe en disco.
 
-## 1. Cifras
+# #1. Figures
 
 | bloque | repos | fichero de medidas |
 |---|---:|---|
@@ -51,7 +51,7 @@ Veredicto de la revision manual del top 100 de los escapados:
 **35 agentes de codigo nuevos y verificados** en el top 100,
 mas los 21 del registro ACP que el barrido no cubria.
 
-## 2. Bloque medido (65)
+# #2. Measured Block (65)
 
 Ordenados por estrellas. **ACP** marca los que aparecen en el registro
 oficial (todos v1 salvo el que se indica).
@@ -124,7 +124,7 @@ oficial (todos v1 salvo el que se indica).
 | `aws/amazon-q-developer-cli` | 1.987 | Rust | `Apache-2.0` | 2026-08-24 | NO CLASIFICADO |  |
 | `SalesforceAIResearch/AgentLite` | 651 | Jupyter Notebook | `Apache-2.0` | 2026-06-02 | FRAMEWORK |  |
 
-### 2.1 No son agentes de codigo
+# ## 2.1 They are not code agents
 
 Estan en el barrido pero la descripcion los delata. **No cuentan** como
 agentes y no deben inflar la cifra:
@@ -140,7 +140,7 @@ agentes y no deben inflar la cifra:
 - `punkpeye/awesome-mcp-servers` — A collection of MCP servers.
 - `x1xhlol/system-prompts-and-models-of-ai-tools` — FULL Augment Code, Claude Code, Cluely, CodeBuddy, Comet, Cursor, Devin AI, Junie, Kiro, Leap.new, Lovable, Manus, NotionAI, Orchids.app, Perplexity, Poke, Qoder, Replit, Same.dev, Trae, Traycer AI, VSCode Agent, Warp.de
 
-## 3. Los 22 del registro ACP que el barrido no cubria
+# # 3. The 22 of the ACP registry that the sweep did not cover
 
 El registro oficial de ACP prueba 42 agentes; 32 publican repo. De esos 32,
 **22 no estaban en nuestro
@@ -173,7 +173,7 @@ barrido de 84 candidatos**. {len(acp_esc)} se han medido con la API:
 Otros 1 no se
 pudieron medir por REST (`cortex-code` publica docs, no repo).
 
-## 4. Los escapados del barrido (138)
+# # 4. The escapees from the sweep (138)
 
 Salen de 12 busquedas REST por topico y descripcion. La columna **veredicto**
 es la revision manual del top 100; el resto se marca NO REVISADO (no se
@@ -320,7 +320,7 @@ inventa un veredicto).
 | `ruslanlap/loopguard` | 3 | Python | `MIT` | NO REVISADO | Stop AI agent loops before they burn your tokens. Watchdog for Claude Code / age |
 | `POSTTTT/agent-cli-session` | 2 | TypeScript | `MIT` | NO REVISADO | A local web app for browsing, searching, and managing the session logs your codi |
 
-## 5. Los que devolvieron 404
+# #5. Those who returned 404
 
 404 con token válido = el repo ya no existe con ese nombre. Se busco el
 renombrado real por nombre y propietario:
@@ -350,7 +350,7 @@ renombrado real por nombre y propietario:
 Los **no encontrados** no se han movido: o se borraron, o el nombre nunca
 existio tal cual. **NOT MEASURED** que clase de producto era.
 
-## 6. El registro ACP: la foto del ecosistema
+# # 6. The ACP registry: the photo of the ecosystem
 
 Matriz del **2026-11-26**: 42 agentes
 probados, `initialize` con exito en **41**.
@@ -408,7 +408,7 @@ probados, `initialize` con exito en **41**.
 | `sigit` | siGit Code | 1 | success | getsigit/sigit |
 | `stakpak` | Stakpak | 1 | success | stakpak/agent |
 
-## 7. Lectura para MegaDaemon
+# #7. Reading for MegaDaemon
 
 1. **ACP v1 es el estandar de facto**: de los 42 agentes del registro, 41
    inicializan y **los 41 son v1**. Implementar v1 primero es el minimo para
@@ -430,7 +430,7 @@ probados, `initialize` con exito en **41**.
    Grok Build, DimCode, Bob): para esos la unica via es el binario y su
    protocolo, que es justo lo que hacen los contratos de Cursor y Devin.
 
-## 8. Datos crudos
+# #8. Raw data
 
 - `docs/medidas/agentes_faltantes.json`
 - `docs/medidas/agentes_faltantes_rest.json`

@@ -1,28 +1,28 @@
-//! La AUTO-MEJORA del agente: aprende de lo que ha hecho y lo CONSERVA.
+// ! The SELF-IMPROVEMENT of the agent: he learns from what he has done and KEEPS it.
 //!
-//! MEDIDO (2026-12-03, el jefe): "hace tareas agénticas de codigo y
-//! auto-mejora".
+// ! MEASURED (2026-12-03, the boss): "does agentic code tasks and
+// ! self-improvement."
 //!
-//! El agente deja rastro de TODO lo que hace (el journal del planificador
-//! y el estado de la cola), pero nadie lo LEIA: se escribia y se olvidaba.
-//! Este modulo convierte ese rastro en APRENDIZAJE:
+// ! The agent leaves a trace of EVERYTHING he does (the planner's journal
+// ! and the status of the queue), but no one READ it: it was written and forgotten.
+// ! This module converts that trace into LEARNING:
 //!
-//!   1. LEE: el journal (que se ejecuto, con que resultado) y la cola
-//!      (que fallo y por que).
+// !   1. READ: the journal (what was executed, with what result) and the queue
+// !      (what failed and why).
 //!   2. APRENDE: agrupa por `kind`, mide cuantos exitieron y cuantos
-//!      fallaron, y busca el error que se REPITE.
-//!   3. CONSERVA: escribe la nota de aprendizaje en disco (markdown 0600 +
-//!      indice NDJSON + puntero al ultimo) con una propuesta concreta por
-//!      cada problema detectado.
+// !      failed, and look for the REPEATING error.
+// !   3. KEEP: write the learning note to disk (markdown 0600 +
+// !      NDJSON index + pointer to the last one) with a specific proposal for
+// !      each problem detected.
 //!
-//! La nota es un hecho medido, no una opinion: si no hay fallos, la nota
-//! lo dice ("no failed tasks"), y si no hay nada que aprender, no inventa
-//! nada.
+// ! The grade is a measured fact, not an opinion: if there are no errors, the grade
+// ! says it ("no failed tasks"), and if there is nothing to learn, it does not invent
+// ! nothing.
 
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
-/// Ahora (epoch).
+// / Now (epoch).
 fn ahora() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -30,7 +30,7 @@ fn ahora() -> i64 {
         .unwrap_or(0)
 }
 
-/// Fecha legible (UTC).
+// / Readable date (UTC).
 fn fecha(epoch: i64) -> String {
     if epoch <= 0 {
         return "unknown".to_string();
@@ -38,32 +38,32 @@ fn fecha(epoch: i64) -> String {
     crate::agent_digest::fecha(epoch)
 }
 
-/// Lo que el agente aprende de su propio rastro.
+// / What the agent learns from his own trail.
 #[derive(Clone, Debug, Default)]
 pub struct Aprendizaje {
-    /// Numero de ejecuciones vistas.
+    // / Number of executions seen.
     pub ejecuciones: usize,
-    /// Numero de ejecuciones con exito.
+    // / Number of successful executions.
     pub exitos: usize,
-    /// Numero de ejecuciones con fallo.
+    // / Number of executions with failure.
     pub fallos: usize,
-    /// Por kind: (ejecuciones, fallos).
+    // / By kind: (executions, failures).
     pub por_kind: BTreeMap<String, (usize, usize)>,
-    /// El error que mas se repite (si hay).
+    // / The most repeated error (if there is one).
     pub error_mayor: Option<(String, usize)>,
-    /// Los kinds que fallan mas veces.
+    // / The kinds that fail the most times.
     pub kinds_con_fallo: Vec<(String, usize)>,
 }
 
-/// The directory (relative to the state directory) of the learning notes.
+// / The directory (relative to the state directory) of the learning notes.
 ///
-/// MEASURED (2026-12-04): the place of the notes was a constant; now the
+// / MEASURED (2026-12-04): the place of the notes was a constant; now the
 /// knob `auto_mejora.directorio` decides.
 fn directorio() -> String {
     crate::effective_config::string_de("auto_mejora.directorio", "agent/learning")
 }
 
-/// Analiza el journal y la cola: que se ejecuto, que fallo y por que.
+// / Analyze the journal and queue: what was executed, what failed and why.
 pub fn analizar() -> Aprendizaje {
     let mut a = Aprendizaje::default();
     // MEASURED (2026-12-04): the number of entries of the journal that
@@ -88,7 +88,7 @@ pub fn analizar() -> Aprendizaje {
             }
         }
     }
-    // La cola tiene el MOTIVO del fallo (el journal solo tiene el resumen).
+    // The queue has the REASON for the failure (the journal only has the summary).
     let cola = crate::task_scheduler::list_json();
     let tareas = cola["tasks"].as_array().cloned().unwrap_or_default();
     let mut errores: BTreeMap<String, usize> = BTreeMap::new();
@@ -114,9 +114,9 @@ pub fn analizar() -> Aprendizaje {
     a
 }
 
-/// La propuesta de mejora para un kind que falla.
+// / The improvement proposal for a kind that fails.
 ///
-/// No es adivinar: el patron del error decide la propuesta.
+// / It is not guessing: the error pattern decides the proposal.
 fn propuesta(kind: &str, error: &str) -> String {
     let e = error.to_lowercase();
     if e.contains("timeout") || e.contains("timed out") {
@@ -152,7 +152,7 @@ fn propuesta(kind: &str, error: &str) -> String {
     }
 }
 
-/// El markdown de la nota de aprendizaje (lo que se CONSERVA).
+// / The markdown of the learning grade (what is KEPT).
 fn markdown(a: &Aprendizaje) -> String {
     let mut out = String::new();
     out.push_str("# Learning note\n\n");
@@ -196,16 +196,16 @@ fn markdown(a: &Aprendizaje) -> String {
 
 /// Whether the auto-improvement is enabled (`auto_mejora.activo`).
 ///
-/// MEASURED (2026-12-04): the auto-improvement ALWAYS ran (the background
+// / MEASURED (2026-12-04): the self-improvement ALWAYS ran (the background
 /// cycle of main.rs and the `self.improve` task), so the knob was
-/// decoration: the UI showed it and switching it off did NOTHING.  Now the
-/// engine reads it: with the knob off the agent does not read its own
-/// trace and does not write a learning note.
+// / decoration: the UI showed it and switching it off did NOTHING.  Now the
+// / engine reads it: with the knob off the agent does not read its own
+// /trace and does not write a learning note.
 pub fn activo() -> bool {
     crate::effective_config::bool_de("auto_mejora.activo", true)
 }
 
-/// Analiza, aprende y CONSERVA la nota.
+// / Analyze, learn and KEEP the note.
 pub fn aprender() -> Value {
     // MEASURED (2026-12-04): the knob is read HERE (and not only in the
     // caller): with it off the agent does NOT read its own trace and does
@@ -271,7 +271,7 @@ pub fn aprender() -> Value {
         }
     }
     // MEASURED (2026-12-04, the boss): "apply the improvement adjustments
-    // yourself instead of me doing it by hand".  The note is not the end: the
+    // yourself instead of me doing it by hand". The note is not the end: the
     // adjustments that a knob can really fix are applied (bounded and
     // reversible) and the result travels with the note.
     let tuning = crate::agent_ajustes::ciclo();
@@ -297,7 +297,7 @@ pub fn aprender() -> Value {
     })
 }
 
-/// La ultima nota de aprendizaje.
+// / The last learning note.
 pub fn ultima_nota() -> Value {
     let ruta = format!(
         "{}/{}/latest.json",
@@ -312,7 +312,7 @@ pub fn ultima_nota() -> Value {
     }
 }
 
-/// El indice de las notas de aprendizaje.
+// / The index of learning notes.
 pub fn indice() -> Value {
     let ruta = format!(
         "{}/{}/index.ndjson",
@@ -332,11 +332,11 @@ pub fn indice() -> Value {
     }
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn la_propuesta_sale_del_error() {
         assert!(propuesta("x", "HTTP 429 quota").contains("quota"));
         assert!(propuesta("x", "request timeout").contains("timeout"));
@@ -344,7 +344,7 @@ mod tests {
         assert!(!propuesta("x", "").is_empty());
     }
 
-    #[test]
+    # [test]
     fn sin_historial_no_hay_inventado() {
         let a = Aprendizaje::default();
         let md = markdown(&a);

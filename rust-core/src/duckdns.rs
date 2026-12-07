@@ -1,27 +1,27 @@
-//! Canal estable del enjambre: actualizador de **DuckDNS** (nativo, sin
-//! dependencias nuevas) y lectura del **estado del túnel**.
+// ! Swarm Stable Channel: **DuckDNS** updater (native, no
+// ! new dependencies) and reading the **tunnel status**.
 //!
-//! Por qué DuckDNS y no el *quick tunnel* de Cloudflare: un *quick tunnel*
-//! **rota el hostname en cada reinicio** y además no resuelve, así que cada
-//! reinicio del móvil deja a todos los agentes sin canal (530/403). Un
+// ! Why DuckDNS and not Cloudflare's *quick tunnel*: a *quick tunnel*
+// ! **rotates the hostname on each reboot** and also does not resolve, so each
+// ! mobile reset leaves all agents without channel (530/403). A
 //! dominio propio (p. ej. `mdtmfnc.duckdns.org`) es **estable** y permite
-//! además obtener un certificado Let's Encrypt por **DNS-01**.
+// ! also obtain a Let's Encrypt certificate for **DNS-01**.
 //!
-//! Reglas de seguridad (no negociables):
+// ! Safety rules (non-negotiable):
 //!
-//! * El **token de DuckDNS NUNCA** está en el repo, ni en el entorno del
-//!   proceso, ni en el journal: se lee de un **fichero 0600**.
-//! * El token **nunca** se escribe en la salida ni en el estado: el estado
-//!   sólo guarda el **último resultado** y la marca de tiempo.
-//! * El módulo es **tolerante**: si el token no está, si la red falla o el
+// ! * The **DuckDNS token is NEVER** in the repo, nor in the environment of the
+// !   process, nor in the journal: it is read from a **file 0600**.
+// ! * The token is **never** written to the output or state: the state
+// !   it only saves the **last result** and the timestamp.
+// ! * The module is **tolerant**: if the token is missing, if the network fails or the
 //!   fichero de estado está corrupto, devuelve `ok:false` con el motivo y
-//!   **no rompe nada**.
+// !   **doesn't break anything**.
 //!
-//! Uso típico en el móvil (instancia maestra):
+// ! Typical usage on mobile (master instance):
 //!
 //! ```text
-//! duckdns-updater --once                 # una actualización y salir
-//! duckdns-updater --interval 300         # bucle cada 5 min
+// ! duckdns-updater --once # an update and exit
+// ! duckdns-updater --interval 300 # loop every 5 min
 //! ```
 
 use serde_json::{json, Value};
@@ -29,26 +29,26 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-/// Endpoint de DuckDNS. Es estable por diseño (a diferencia del quick tunnel).
+// /DuckDNS Endpoint. It is stable by design (unlike the quick tunnel).
 pub const DUCKDNS_UPDATE_URL: &str = "https://www.duckdns.org/update";
 
-/// Fichero LEGADO del token (0600). NUNCA en el repo.
+// / LEGACY file of the token (0600). NEVER in the repo.
 ///
 /// MEASURED (2026-11-23): `/data/local/tmp` es VOLÁTIL en Android ⇒ el token
-/// de DuckDNS se perdía en cada reinicio.  Ahora el fichero por defecto
-/// está en el state dir canónico (persistente en el móvil) y el legado sólo
-/// se usa como alternativa de lectura.
+// / from DuckDNS was lost on every reboot.  Now the default file
+// / is in the canonical state dir (persistent on mobile) and legacy only
+// / is used as a reading alternative.
 pub const DEFAULT_TOKEN_FILE: &str = "/data/local/tmp/megadaemon/duckdns.token";
 
-/// Fichero LEGADO del estado local.
+// / LEGACY file of the local state.
 pub const DEFAULT_STATE_FILE: &str = "/data/local/tmp/megadaemon/duckdns.state.json";
 
-/// Fichero del token en el state dir canónico.
+// / Token file in the canonical state dir.
 pub fn token_file() -> PathBuf {
     PathBuf::from(crate::state_dir::state_dir()).join("duckdns.token")
 }
 
-/// Fichero de estado en el state dir canónico.
+// / State file in the canonical state dir.
 pub fn state_file() -> PathBuf {
     PathBuf::from(crate::state_dir::state_dir()).join("duckdns.state.json")
 }
@@ -56,13 +56,13 @@ pub fn state_file() -> PathBuf {
 /// Dominio por defecto si `instance.json` no lo trae.
 pub const DEFAULT_DOMAIN: &str = "mdtmfnc.duckdns.org";
 
-/// The interval of the DuckDNS updater loop (in seconds).
+// / The interval of the DuckDNS updater loop (in seconds).
 ///
 /// MEASURED (2026-12-04): the knob `tunel.duckdns_intervalo_s` was
-/// documented and NOBODY read it: the cadence was the constant of the
-/// binary (300 s).  Now the configuration decides and the factory default
-/// is the value the code REALLY used (300 s), so wiring the knob does not
-/// change the cadence of anybody.
+// / documented and NOBODY read it: the cadence was the constant of the
+// /binary (300s).  Now the configuration decides and the factory default
+// / is the value the code REALLY used (300 s), so wiring the knob does not
+// / change the cadence of anybody.
 pub fn intervalo_actualizacion(defecto: u64) -> u64 {
     crate::effective_config::u64_de("tunel.duckdns_intervalo_s", defecto)
 }
@@ -70,7 +70,7 @@ pub fn intervalo_actualizacion(defecto: u64) -> u64 {
 /// Segundos sin timeout: DuckDNS es un Form submit, responde en <2 s.
 const HTTP_TIMEOUT: u64 = 8;
 
-/// Ruta del fichero de token según el entorno.
+// / Path of the token file according to the environment.
 fn token_path(explicit: Option<&str>) -> PathBuf {
     match explicit {
         Some(p) if !p.is_empty() => PathBuf::from(p),
@@ -78,7 +78,7 @@ fn token_path(explicit: Option<&str>) -> PathBuf {
     }
 }
 
-/// Candidatas para LEER el token: la canónica y la legada.
+// / Candidates to READ the token: the canonical and the legacy.
 fn token_candidates(explicit: Option<&str>) -> Vec<PathBuf> {
     let mut v = vec![token_path(explicit)];
     // MEASURED (2026-12-04): the legacy file of the token was a constant;
@@ -93,7 +93,7 @@ fn token_candidates(explicit: Option<&str>) -> Vec<PathBuf> {
     v
 }
 
-/// Ruta del fichero de estado.
+// / State file path.
 fn state_path(explicit: Option<&str>) -> PathBuf {
     match explicit {
         Some(p) if !p.is_empty() => PathBuf::from(p),
@@ -102,7 +102,7 @@ fn state_path(explicit: Option<&str>) -> PathBuf {
 }
 
 /// Lee el token de un fichero 0600. **Devuelve `None` si no existe, si está
-/// vacío o si los permisos no son restrictivos** (600 o 400).
+// / empty or if the permissions are not restrictive** (600 or 400).
 pub fn read_token(path: &Path) -> Option<String> {
     let meta = fs::metadata(path).ok()?;
     #[cfg(unix)]
@@ -110,10 +110,10 @@ pub fn read_token(path: &Path) -> Option<String> {
         use std::os::unix::fs::PermissionsExt;
         let mode = meta.permissions().mode() & 0o777;
         // 0600 o 0400: nada más wide. 0640/0644 => no lo leemos (el token
-        // sería legible por otros usuarios del dispositivo).
+        // would be readable by other users of the device).
         //
         // MEASURED (2026-12-04): the ceiling of the bits of the group and
-        // of the others was the constant 0; now the configuration decides
+        // of the others was the constant 0; now the configuration you decide
         // how wide a credential file may be.
         let maximo = (crate::effective_config::u64_de("seguridad.permisos_grupo_otros_max", 0)
             & 0o077) as u32;
@@ -139,22 +139,22 @@ pub fn domain_from_instance(instance_json: &str) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
-/// ¿Este dominio es el **CANÓNICO**?
+// / Is this domain the **CANONICAL**?
 ///
 /// MEASURED (2026-11-21): el canónico `mdtmfnc.duckdns.org` apuntaba a
 /// `47.253.152.120` = la IP pública del **sandbox** (NAT del datacenter), no
 /// la del PC de casa => el relay, que vive en el PC, era inalcanzable.  La
 /// causa: `duckdns.org/update` se había llamado desde el sandbox, y ese
-/// endpoint pone el A record a la IP de **quien llama**.
+// /endpoint sets the A record to the IP of the **caller**.
 ///
 ///
 /// Y un **`OK` de la API no prueba que el dominio exista**: DuckDNS sólo
 /// crea los subdominios **registrados en la cuenta** => hay que **verificar
 /// el DNS** despues (DoH: `Status 0` + Answer = existe; `Status 3` = no
-/// existe, y el mensaje de "OK" sale igual).
-/// De ahí la regla: **un SOLO escritor** del A record canónico = el relay
+// / exists, and the "OK" message comes out the same).
+// / Hence the rule: **ONE SINGLE writer** of the A canonical record = the relay
 /// del PC (`deploy/relay-pc.sh`, que se ejecuta en casa).  El móvil (o el
-/// sandbox) no lo tocan salvo que se pida explícitamente.
+// /sandbox) do not touch it unless explicitly requested.
 pub fn es_canonico(domain: &str) -> bool {
     // MEASURED (2026-12-04): the canonical domain was a constant; now the
     // configuration decides which domain is the canonical one.
@@ -162,7 +162,7 @@ pub fn es_canonico(domain: &str) -> bool {
     domain.trim().eq_ignore_ascii_case(canonico.trim())
 }
 
-/// ¿Se puede actualizar el A record de este dominio?
+// / Can the A record of this domain be updated?
 ///
 /// Todo salvo el canónico.  El canónico requiere `permitir_canonico`
 /// explícito (`--allow-canonical` o `MEGADAEMON_ALLOW_CANONICAL_DNS=1`).
@@ -170,8 +170,8 @@ pub fn puede_actualizar(domain: &str, permitir_canonico: bool) -> bool {
     !es_canonico(domain) || permitir_canonico
 }
 
-/// Construye la URL de actualización. Es una función **pura** (testeable sin
-/// red): el token va en la query porque así lo define la API de DuckDNS.
+// / Build the update URL. It is a **pure** function (testable without
+// / network): the token goes in the query because that is how the DuckDNS API defines it.
 pub fn update_url(domain: &str, token: &str, ip: &str) -> String {
     // MEASURED (2026-12-04): the endpoint of the updater was a constant;
     // now the configuration decides which endpoint is called.
@@ -214,14 +214,14 @@ pub fn public_ip() -> Option<String> {
     }
 }
 
-/// Una actualización de DuckDNS. Devuelve un JSON con el resultado; nunca
-/// panica ni deja el proceso colgado.
+// / An update to DuckDNS. Returns a JSON with the result; never
+// / panics or leaves the process hanging.
 ///
-/// **Si la IP no ha cambiado NO se llama a la API**: DuckDNS tolera las
-/// actualizaciones repetidas, pero son ruido. Así el estado refleja el
-/// último update *real*.
+// /**If the IP has not changed, the API is NOT called**: DuckDNS tolerates
+// /repeated updates, but they are noise. Thus the state reflects the
+// / last *actual* update.
 pub fn update_once(domain: &str, token: &str, ip: &str, state_file: Option<&str>) -> Value {
-    // ¿La IP ya es la misma que la del último update correcto?
+    // Is the IP already the same as the last correct update?
     if let Some(prev) = read_state(state_file) {
         let misma_ip = prev.get("ip").and_then(|v| v.as_str()) == Some(ip);
         let ok_previo = prev.get("ok").and_then(|v| v.as_bool()) == Some(true);
@@ -256,14 +256,14 @@ pub fn update_once(domain: &str, token: &str, ip: &str, state_file: Option<&str>
             let st = r.status().as_u16();
             let body = r.into_body().read_to_string().unwrap_or_default();
             let body = body.trim().to_string();
-            // DuckDNS responde "OK" (o "ip updated") cuando acepta el update.
+            // DuckDNS responds "OK" (or "ip updated") when it accepts the update.
             let good = st == 200 && (body.eq_ignore_ascii_case("ok") || body.contains("OK"));
             (good, body, st)
         }
         Err(e) => (false, format!("{e}"), 0),
     };
 
-    // El estado **jamás** contiene el token.
+    // The state **never** contains the token.
     let estado = json!({
         "ok": ok,
         "domain": domain,
@@ -281,7 +281,7 @@ pub fn update_once(domain: &str, token: &str, ip: &str, state_file: Option<&str>
     estado
 }
 
-/// Guarda el estado (best effort) en el fichero indicado.
+// / Saves the state (best effort) in the indicated file.
 pub fn write_state(state_file: Option<&str>, state: &Value) -> std::io::Result<()> {
     let path = state_path(state_file);
     if let Some(dir) = path.parent() {
@@ -290,7 +290,7 @@ pub fn write_state(state_file: Option<&str>, state: &Value) -> std::io::Result<(
     let mut texto = serde_json::to_string_pretty(state).unwrap_or_default();
     texto.push('\n');
     fs::write(&path, texto)?;
-    // 0600: el fichero no lleva secretos, pero no hace falta que lo lea nadie más.
+    // 0600: the file does not contain secrets, but no one else needs to read it.
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -308,11 +308,11 @@ pub fn read_state(state_file: Option<&str>) -> Option<Value> {
 
 /// Escribe la **URL viva del canal estable** en `<state_dir>/channel.url`
 /// (y en `duckdns.url` como alias), para que **ningún agente hardcodee una
-/// URL**: la leen del fichero.
+// / URL**: read from the file.
 ///
 /// ⚠️ **No** se escribe en `tunnel.url`: ese fichero es del *quick tunnel* de
 /// Cloudflare y lo lee `deploy/tunnel-watchdog.sh`; mezclar los dos canales
-/// haría que el watchdog sondeara la URL equivocada.
+// / would cause the watchdog to poll the wrong URL.
 pub fn write_channel_url(state_dir: Option<&str>, url: &str) -> std::io::Result<()> {
     let dir = match state_dir {
         Some(d) if !d.is_empty() => PathBuf::from(d),
@@ -345,13 +345,13 @@ pub fn status(state_file: Option<&str>, token_file: Option<&str>) -> Value {
     })
 }
 
-/// Instante actual en ISO-8601 (UTC), sin dependencias externas.
+// / Current instant in ISO-8601 (UTC), without external dependencies.
 pub fn now_iso() -> String {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    // Formato YYYY-MM-DDTHH:MM:SSZ (cálculo manual, sin chrono).
+    // Format YYYY-MM-DDTHH:MM:SSZ (manual calculation, without chrono).
     let days = secs / 86_400;
     let rem = secs % 86_400;
     let (h, m, s) = (rem / 3600, (rem % 3600) / 60, rem % 60);
@@ -359,7 +359,7 @@ pub fn now_iso() -> String {
     format!("{y:04}-{mo:02}-{d:02}T{h:02}:{m:02}:{s:02}Z")
 }
 
-/// Convierte días desde epoch en fecha civil (algoritmo de Howard Hinnant).
+// / Converts days from epoch to calendar date (Howard Hinnant algorithm).
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
@@ -373,11 +373,11 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn token_ausente_o_permisos_amplios_no_se_leen() {
         let dir = std::env::temp_dir().join("md_duckdns_test");
         let _ = fs::create_dir_all(&dir);
@@ -396,7 +396,7 @@ mod tests {
         let _ = fs::remove_file(&p);
     }
 
-    #[test]
+    # [test]
     fn el_dominio_sale_de_instance_json() {
         let js = r#"{"duckdns_domain":"mdtmfnc.duckdns.org","role":"primary"}"#;
         assert_eq!(
@@ -407,8 +407,8 @@ mod tests {
         assert!(domain_from_instance("{}").is_none());
     }
 
-    /// El canónico lo escribe el relay del PC: un solo escritor.
-    #[test]
+    // / The canonical one is written by the PC relay: a single writer.
+    # [test]
     fn el_canonico_necesita_permiso_explicito() {
         assert!(es_canonico("mdtmfnc.duckdns.org"));
         assert!(es_canonico("  MDTMFNC.DUCKDNS.ORG  "));
@@ -417,11 +417,11 @@ mod tests {
         assert!(!puede_actualizar("mdtmfnc.duckdns.org", false));
         // con permiso explícito => sí
         assert!(puede_actualizar("mdtmfnc.duckdns.org", true));
-        // un dominio NO canónico se puede siempre
+        // a non-canonical domain can always be
         assert!(puede_actualizar("otro.duckdns.org", false));
     }
 
-    #[test]
+    # [test]
     fn la_url_de_update_lleva_dominio_token_e_ip() {
         let u = update_url("mdtmfnc.duckdns.org", "TOK", "1.2.3.4");
         assert!(u.starts_with(DUCKDNS_UPDATE_URL));
@@ -430,7 +430,7 @@ mod tests {
         assert!(u.contains("ip=1.2.3.4"));
     }
 
-    #[test]
+    # [test]
     fn el_estado_nunca_contiene_el_token() {
         let dir = std::env::temp_dir().join("md_duckdns_state");
         let _ = fs::create_dir_all(&dir);
@@ -444,7 +444,7 @@ mod tests {
         let _ = fs::remove_file(&f);
     }
 
-    #[test]
+    # [test]
     fn la_fecha_utc_es_coherente() {
         let s = now_iso();
         assert_eq!(s.len(), 20, "{s}");

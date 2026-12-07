@@ -9,7 +9,7 @@ modelo: None
 estado: 2
 ---
 
-# [ROL] Actúa como un Ingeniero
+# [ROLE] Act as an Engineer
 
 > Sesión `427655101182082` · agente **Mavis** · 2 mensajes
 

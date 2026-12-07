@@ -1,17 +1,17 @@
-//! Lectores de **formatos de backup externos**.
+// ! Readers of **external backup formats**.
 //!
-//! Objetivo del bloque F2: que MegaDaemon pueda **leer** backups hechos por
-//! otras herramientas (interop), no copiar su código. Licencias de cada
+// ! Objective of block F2: that MegaDaemon can **read** backups made by
+// ! other tools (interop), do not copy their code. Licenses for each
 //! proyecto en `docs/BACKUP_FORMATS_CATALOG.md`:
 //!
-//! | Formato | Proyecto | Licencia | Qué hacemos aquí |
+// ! | Format | Project | License | What we do here |
 //! |---|---|---|---|
 //! | `tar` (ustar/GNU/pax) | Neo Backup (AGPL-3), OAndBackupX (GPL), tarb | AGPL/GPL ⇒ **sólo formato** | Lector + extracción segura |
 //! | `zip` (stored/deflate) | Titanium/Swift Backup (contenedores), ADB legacy | Propietario ⇒ **sólo interop** | Lector + extracción segura |
 //! | `metadata.json` | Swift Backup (propietario) | Propietario ⇒ **sólo interop** | Catálogo de ficheros por app |
 //!
 //! **Seguridad**: la extracción rechaza rutas absolutas, `..` y enlaces
-//! simbólicos (un backup ajeno no puede escribir fuera del destino).
+// ! symbolic (a foreign backup cannot write outside the destination).
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -20,20 +20,20 @@ use std::path::{Path, PathBuf};
 // TAR (ustar / GNU longname / pax)
 // ---------------------------------------------------------------------------
 
-/// Una entrada de un archivo tar.
+// / An entry from a tar file.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TarEntry {
-    /// Ruta dentro del archivo.
+    // / Path within the file.
     pub name: String,
-    /// Tamaño en bytes (0 para directorios).
+    // / Size in bytes (0 for directories).
     pub size: u64,
     /// Byte de tipo (`'0'` fichero, `'5'` directorio, `'2'` symlink…).
     pub typeflag: u8,
-    /// Permisos.
+    // / Permissions.
     pub mode: u32,
-    /// Fecha de modificación (epoch).
+    // / Modification date (epoch).
     pub mtime: u64,
-    /// Offset del contenido dentro del tar.
+    // / Offset of the content inside the tar.
     pub data_offset: usize,
 }
 
@@ -66,7 +66,7 @@ fn cstr(buf: &[u8]) -> String {
     String::from_utf8_lossy(&buf[..end]).trim_end().to_string()
 }
 
-/// Lee las entradas de un tar (soporta nombres largos GNU y cabeceras pax).
+// / Read entries from a tar (supports GNU long names and pax headers).
 pub fn read_tar(bytes: &[u8]) -> Result<Vec<TarEntry>, String> {
     let mut out = Vec::new();
     let mut off = 0usize;
@@ -89,7 +89,7 @@ pub fn read_tar(bytes: &[u8]) -> Result<Vec<TarEntry>, String> {
 
         match typeflag {
             b'L' => {
-                // GNU long name: el contenido es el nombre largo
+                // GNU long name: the content is the long name
                 long_name = Some(cstr(
                     &bytes[data_off..(data_off + data_len).min(bytes.len())],
                 ));
@@ -140,7 +140,7 @@ fn pax_path(content: &[u8]) -> Option<String> {
     None
 }
 
-/// Extrae un tar a un directorio, **de forma segura**.
+// / Extract a tar to a directory, **safely**.
 ///
 /// Devuelve la lista de rutas escritas. Rechaza rutas absolutas, `..` y
 /// enlaces simbólicos.
@@ -175,10 +175,10 @@ pub fn tar_extract(bytes: &[u8], dest: &Path) -> Result<Vec<String>, String> {
 // ZIP (stored + deflate)
 // ---------------------------------------------------------------------------
 
-/// Una entrada de un archivo zip.
+// / An entry from a zip file.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ZipEntry {
-    /// Ruta dentro del zip.
+    // / Path inside the zip.
     pub name: String,
     /// Tamaño descomprimido.
     pub size: u64,
@@ -188,7 +188,7 @@ pub struct ZipEntry {
     pub method: u16,
     /// CRC-32 announced.
     pub crc32: u32,
-    /// Offset de la cabecera local.
+    // / Local header offset.
     pub local_offset: u64,
 }
 
@@ -206,9 +206,9 @@ fn u32le(b: &[u8]) -> u32 {
     u32::from_le_bytes([b[0], b[1], b[2], b[3]])
 }
 
-/// Lee el directorio central de un zip.
+// / Read the core directory of a zip.
 pub fn read_zip(bytes: &[u8]) -> Result<Vec<ZipEntry>, String> {
-    // localizar el End Of Central Directory (EOCD)
+    // locate the End Of Central Directory (EOCD)
     let mut eocd = None;
     let start = bytes.len().saturating_sub(66_000);
     let mut i = bytes.len().saturating_sub(22);
@@ -253,7 +253,7 @@ pub fn read_zip(bytes: &[u8]) -> Result<Vec<ZipEntry>, String> {
     Ok(out)
 }
 
-/// Extrae el contenido de una entrada zip (stored o deflate).
+// / Extracts the contents of a zip entry (stored or deflate).
 pub fn zip_read_data(bytes: &[u8], e: &ZipEntry) -> Result<Vec<u8>, String> {
     let lo = e.local_offset as usize;
     if lo + 30 > bytes.len() || &bytes[lo..lo + 4] != b"PK\x03\x04" {
@@ -281,7 +281,7 @@ pub fn zip_read_data(bytes: &[u8], e: &ZipEntry) -> Result<Vec<u8>, String> {
     }
 }
 
-/// Extrae un zip a un directorio, **de forma segura**.
+// / Extract a zip to a directory, **safely**.
 pub fn zip_extract(bytes: &[u8], dest: &Path) -> Result<Vec<String>, String> {
     let mut written = Vec::new();
     for e in read_zip(bytes)? {
@@ -307,25 +307,25 @@ pub fn zip_extract(bytes: &[u8], dest: &Path) -> Result<Vec<String>, String> {
 }
 
 // ---------------------------------------------------------------------------
-// Swift Backup: metadata.json (catálogo por app)
+// Swift Backup: metadata.json (catalog per app)
 // ---------------------------------------------------------------------------
 
-/// Partes de un backup de app (Swift Backup).
+// / Parts of an app backup (Swift Backup).
 pub const SWIFT_PARTS: [&str; 5] = ["APP", "DATA", "EXTDATA", "EXPANSION", "MEDIA"];
 
 /// `metadata.json` de Swift Backup (lectura de interop).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SwiftMetadata {
-    /// Paquete de la app (si está presente).
+    // / App package (if present).
     #[serde(default)]
     pub package: Option<String>,
-    /// Lista de ficheros de la app.
+    // / List of app files.
     #[serde(default)]
     pub files: Vec<String>,
-    /// Partes presentes en el backup.
+    // / Parts present in the backup.
     #[serde(default)]
     pub parts: Vec<String>,
-    /// Marca de tiempo (epoch, si está presente).
+    // / Timestamp (epoch, if present).
     #[serde(default)]
     pub timestamp: Option<i64>,
 }
@@ -338,7 +338,7 @@ pub fn read_swift_metadata(path: &str) -> Result<SwiftMetadata, String> {
     Ok(meta)
 }
 
-/// ¿Es esta parte una de las cinco de Swift Backup?
+// / Is this part one of the five parts of Swift Backup?
 pub fn is_swift_part(part: &str) -> bool {
     SWIFT_PARTS.iter().any(|p| p.eq_ignore_ascii_case(part))
 }
@@ -347,20 +347,20 @@ pub fn is_swift_part(part: &str) -> bool {
 // zstd + TAR en streaming
 // ---------------------------------------------------------------------------
 
-/// Comprime con zstd (nivel 1..=22).
+// / Compress with zstd (level 1..=22).
 ///
 /// El crate `zstd` enlaza el **C de zstd embebido** (no la libzstd del
-/// sistema): Android no trae ninguna ⇒ el binario ARM64 es autónomo.
+// / system): Android does not come with any ⇒ the ARM64 binary is autonomous.
 pub fn zstd_compress(data: &[u8], level: i32) -> Result<Vec<u8>, String> {
     zstd::bulk::compress(data, level).map_err(|e| format!("zstd: {e}"))
 }
 
-/// Descomprime con zstd (con la longitud de salida conocida).
+// / Decompress with zstd (with known output length).
 pub fn zstd_decompress(data: &[u8], capacity: usize) -> Result<Vec<u8>, String> {
     zstd::bulk::decompress(data, capacity).map_err(|e| format!("zstd: {e}"))
 }
 
-/// Lee las entradas de un **TAR comprimido con zstd**.
+// / Reads entries from a ZSTD-compressed **TAR.
 ///
 /// Es el interior de los contenedores de Swift Backup: `tar` + zstd
 /// (`SbaSwiftTarNative::extractTarZstdFromFdRaw`).
@@ -370,46 +370,46 @@ pub fn read_tar_zstd(bytes: &[u8]) -> Result<Vec<TarEntry>, String> {
     read_tar(&plain)
 }
 
-/// Extrae un **TAR comprimido con zstd** a un directorio, de forma segura.
+// / Extract a zstd-compressed **TAR to a directory, safely.
 pub fn tar_extract_zstd(bytes: &[u8], dest: &Path) -> Result<Vec<String>, String> {
     let plain =
         zstd::bulk::decompress(bytes, bytes.len() * 8 + 4096).map_err(|e| format!("zstd: {e}"))?;
     tar_extract(&plain, dest)
 }
 
-/// Una entrada de un tar leída **en streaming**.
+// / A tar entry read **in streaming**.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TarStreamEntry {
-    /// Ruta dentro del tar.
+    // / Path within the tar.
     pub name: String,
-    /// Tamaño del contenido.
+    // / Content size.
     pub size: u64,
     /// mtime (epoch).
     pub mtime: u64,
-    /// Permisos.
+    // / Permissions.
     pub mode: u32,
-    /// Byte de tipo.
+    // /Byte type.
     pub typeflag: u8,
 }
 
-/// Lector de tar **en streaming**.
+// / Tar reader **streaming**.
 ///
-/// Necesario para backups de gigas: el tar completo no cabe en la RAM del
-/// móvil, así que se vaentry a entry, y el contenido se copia directamente al
-/// destino.
+// / Necessary for gigabyte backups: the entire tar does not fit in the RAM of the
+// /mobile, so entry is entered, and the content is copied directly to
+// / destination.
 pub struct TarStream<R: std::io::Read> {
     reader: R,
     buf: Vec<u8>,
     remaining: u64,
-    /// Relleno hasta el siguiente bloque de 512 bytes de la entrada actual.
+    // / Padding to the next 512-byte block of the current entry.
     ///
-    /// MEASURED 2026-11-22 (bug REAL que rompia el CI): el formato tar/USTAR
-    /// rellena el contenido de cada entrada hasta un multiplo de 512 bytes.
+    // / MEASURED 2026-11-22 (REAL bug that broke the CI): the tar/USTAR format
+    // / pads the content of each entry up to a multiple of 512 bytes.
     /// Este lector consumia EXACTAMENTE `size` bytes y no saltaba ese
-    /// relleno, de modo que la cabecera siguiente se leia desplazada
+    // / padding, so that the next header read offset
     /// (dentro del relleno) => nombres truncados y entradas perdidas.
-    /// Consecuencia medida: en un tar de 3 entradas se leian 5 (una vacia,
-    /// "nsitive.key" en vez de "KEYS/sensitive.key"), y por eso los
+    // / Measured consequence: in a tar of 3 entries, 5 were read (one empty,
+    // / "nsitive.key" instead of "KEYS/sensitive.key"), and that is why the
     /// `verify`/`restore` del motor de backup fallaban.
     pending_pad: u64,
     done: bool,
@@ -417,7 +417,7 @@ pub struct TarStream<R: std::io::Read> {
 }
 
 impl<R: std::io::Read> TarStream<R> {
-    /// Crea el lector.
+    // / Create the reader.
     pub fn new(reader: R) -> TarStream<R> {
         TarStream {
             reader,
@@ -429,14 +429,14 @@ impl<R: std::io::Read> TarStream<R> {
         }
     }
 
-    /// Lee la **siguiente** entrada (descarta el contenido de la anterior).
+    // / Read the **next** entry (discard the content of the previous one).
     ///
     /// Devuelve `Ok(None)` al final del tar.
     pub fn next_entry(&mut self) -> Result<Option<TarStreamEntry>, String> {
         if self.done {
             return Ok(None);
         }
-        // Descarta lo que quede de la entrada anterior.
+        // Discard whatever is left from the previous entry.
         if self.remaining > 0 {
             let mut sink = std::io::sink();
             let mut left = self.remaining;
@@ -457,8 +457,8 @@ impl<R: std::io::Read> TarStream<R> {
             }
             self.remaining = 0;
         }
-        // MEASURED 2026-11-22: faltaba saltar el RELLENO de la entrada
-        // anterior (los datos se rellenan a 512 bytes).
+        // MEASURED 2026-11-22: the FILLING of the entry was missing
+        // above (data is padded to 512 bytes).
         if self.pending_pad > 0 {
             let mut sink = std::io::sink();
             let mut left = self.pending_pad;
@@ -490,7 +490,7 @@ impl<R: std::io::Read> TarStream<R> {
                 return Ok(None);
             }
             if n < 512 {
-                // rellena con ceros: cabecera parcial
+                // zero-padded: partial header
                 for b in self.buf[n..].iter_mut() {
                     *b = 0;
                 }
@@ -511,7 +511,7 @@ impl<R: std::io::Read> TarStream<R> {
                 format!("{prefix}/{base}")
             };
             self.remaining = size;
-            // Relleno hasta el siguiente bloque de 512 (formato USTAR).
+            // Padding to the next block of 512 (USTAR format).
             self.pending_pad = (512 - (size % 512)) % 512;
             let entry = TarStreamEntry {
                 name,
@@ -525,9 +525,9 @@ impl<R: std::io::Read> TarStream<R> {
         }
     }
 
-    /// Copia el contenido de la entrada actual a un escritor.
+    // /Copies the content of the current entry to a writer.
     ///
-    /// Devuelve los bytes copiados. Si se pide menos de lo que queda, la
+    // / Returns the copied bytes. If less is requested than what is left, the
     /// entrada queda a medias (el siguiente `next_entry` descarta el resto).
     pub fn copy_data(&mut self, out: &mut impl std::io::Write) -> Result<u64, String> {
         let mut chunk = vec![0u8; 64 * 1024];
@@ -546,9 +546,9 @@ impl<R: std::io::Read> TarStream<R> {
             self.remaining -= n as u64;
             total += n as u64;
         }
-        // MEASURED 2026-11-22: al terminar el contenido hay que saltar el
-        // relleno hasta el siguiente bloque de 512 bytes; si no, la
-        // cabecera siguiente se lee desplazada.
+        // MEASURED 2026-11-22: when finishing the content you have to skip the
+        // padding to next 512-byte block; if not, the
+        // Next header reads shifted.
         if self.pending_pad > 0 {
             let mut sink = std::io::sink();
             let mut left = self.pending_pad;
@@ -574,10 +574,10 @@ impl<R: std::io::Read> TarStream<R> {
 }
 
 // ---------------------------------------------------------------------------
-// Seguridad de rutas
+// Route security
 // ---------------------------------------------------------------------------
 
-/// Convierte una ruta de un backup en una ruta **segura** relativa.
+// / Converts a backup path into a relative **safe** path.
 ///
 /// Rechaza: rutas absolutas (`/x`), `..`, y rutas de Windows (`C:\`).
 pub fn safe_relative_path(name: &str) -> Result<PathBuf, String> {
@@ -603,24 +603,24 @@ pub fn safe_relative_path(name: &str) -> Result<PathBuf, String> {
 }
 
 // ---------------------------------------------------------------------------
-// Swift Backup: recorrido del arbol de un backup
+// Swift Backup: tour of the backup tree
 // ---------------------------------------------------------------------------
 
-/// Un fichero dentro de un backup de Swift Backup.
+// / A file within a Swift Backup backup.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SwiftBackupItem {
-    /// Ruta relativa dentro del backup.
+    // / Relative path within the backup.
     pub path: String,
     /// Parte a la que pertenece (`APP`, `DATA`, `EXTDATA`, `EXPANSION`,
     /// `MEDIA`), si se deduce de la ruta.
     pub part: Option<String>,
-    /// Extensión del fichero (sin punto, en minúsculas).
+    // / File extension (without period, in lower case).
     pub extension: String,
     /// Tamaño en bytes.
     pub size: u64,
 }
 
-/// Extensión ⇒ parte probable de Swift Backup (medido en la app instalada).
+// / Extension ⇒ probable part of Swift Backup (measured in the installed app).
 pub fn swift_extension_part(ext: &str) -> Option<&'static str> {
     match ext {
         "app" | "apk" | "splits" => Some("APP"),
@@ -632,10 +632,10 @@ pub fn swift_extension_part(ext: &str) -> Option<&'static str> {
     }
 }
 
-/// Recorre un directorio de backup de Swift Backup y lista sus ficheros.
+// / Browses a Swift Backup backup directory and lists its files.
 ///
 /// **Sólo-lectura**: no abre ni modifica ningún fichero de datos (los `.dat`
-/// van cifrados con AEGIS-256 y comprimidos con zstd).
+// / are encrypted with AEGIS-256 and compressed with zstd).
 pub fn scan_swift_backup(root: &str) -> Result<Vec<SwiftBackupItem>, String> {
     let mut out = Vec::new();
     walk_swift(root, root, &mut out, 0)?;
@@ -673,7 +673,7 @@ fn walk_swift(
             .extension()
             .map(|e| e.to_string_lossy().to_lowercase())
             .unwrap_or_default();
-        // la parte deducida del directorio contenedor (si es una de las 5)
+        // the inferred part of the containing directory (if it is one of the 5)
         let part = path
             .parent()
             .and_then(|d| d.file_name())

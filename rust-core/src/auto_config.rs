@@ -1,98 +1,98 @@
-//! The AUTO-IMPROVEMENT THAT CREATES CONFIGURATION: the system learns from
-//! FOUR sources and writes the configuration that suits it.
+// ! The AUTO-IMPROVEMENT THAT CREATES CONFIGURATION: the system learns from
+// ! FOUR sources and writes the configuration that suits it.
 //!
-//! MEASURED (2026-12-03, the boss): "I want ... the system to improve and
-//! adapt by itself and create configurations according to use, experience,
-//! errors and research".
+// ! MEASURED (2026-12-03, the boss): "I want... the system to improve and
+// ! adapt by itself and create configurations according to use, experience,
+// ! errors and research".
 //!
-//! MEASURED (2026-12-03): the delegation engine (delegate.rs) already learned
-//! from the history of the accounts (usage), but (a) three sources were
-//! missing and (b) what it learned did NOT become configuration: it only
-//! moved priorities and budgets inside its own state file.
+// ! MEASURED (2026-12-03): the delegation engine (delegate.rs) already learned
+// ! from the history of the accounts (usage), but (a) three sources were
+// ! missing and (b) what it learned did NOT become configuration: it only
+// ! moved priorities and budgets inside its own state file.
 //!
-//! MEASURED (2026-12-03): of the 61 knobs that the configuration engine
-//! documents (config_efectiva.rs) only 5 were read by the code.  A knob that
-//! nobody reads is decoration: that is why this module writes ONLY in knobs
-//! that are really used, and it says which one.
+// ! MEASURED (2026-12-03): of the 61 knobs that the configuration engine
+// ! documents (config_efectiva.rs) only 5 were read by the code.  A knob that
+// ! nobody reads is decoration: that is why this module writes ONLY in knobs
+// ! that are really used, and it says which one.
 //!
-//! THE FOUR SOURCES (each one measured, not supposed):
-//!   * usage      - the journal of the planner (executions, failures) and the
-//!     real spend of the day.
-//!   * experience - what the USER corrected by hand (the manual changes of
-//!     the journal, the keys they edited).  The experience of
-//!     the boss RULES: if a key was edited by hand, the engine
-//!     proposes it but does not apply it.
-//!   * error      - the error that repeats the most and the live alerts.
-//!   * research   - the live catalog of models (what there is, what is
-//!     free, at what price).
+// ! THE FOUR SOURCES (each one measured, not supposed):
+// !   * usage - the journal of the planner (executions, failures) and the
+// !     real spend of the day.
+// !   * experience - what the USER corrected by hand (the manual changes of
+// !     the journal, the keys they edited).  The experience of
+// !     the boss RULES: if a key was edited by hand, the engine
+// !     you propose it but does not apply it.
+// !   * error - the error that repeats the most and the live alerts.
+// !   * research - the live catalog of models (what there is, what is
+// !     free, at what price).
 //!
-//! Every proposal comes from a MEASURED fact, carries its reason and the
-//! source it comes from, and is bounded to a safe range.  What is applied is
-//! written down in the auto-improvement journal (the one the boss sees in
-//! the UI).
+// ! Every proposal comes from a MEASURED fact, carries its reason and the
+// ! source it comes from, and is bounded to a safe range.  What is applied is
+// ! written down in the self-improvement journal (the one the boss sees in
+// ! the UI).
 
 use serde::Serialize;
 use serde_json::{json, Value};
 
-/// The source of a proposal: how the system is used.
+// / The source of a proposal: how the system is used.
 pub const USO: &str = "usage";
-/// The source of a proposal: what the user corrected by hand.
+// / The source of a proposal: what the user corrected by hand.
 pub const EXPERIENCIA: &str = "experience";
-/// The source of a proposal: the errors that repeat.
+// / The source of a proposal: the errors that repeat.
 pub const ERRORES: &str = "error";
-/// The source of a proposal: what the research (the live catalog) says.
+// / The source of a proposal: what the research (the live catalog) says.
 pub const INVESTIGACION: &str = "research";
 
-/// The evidence of the four sources.
+// / The evidence of the four sources.
 #[derive(Clone, Debug, Default)]
 pub struct Evidencia {
-    /// Use: executions, failures and the real spend of the day.
+    // / Use: executions, failures and the real spend of the day.
     pub uso: Value,
-    /// Experience: the manual corrections of the user.
+    // / Experience: the manual corrections of the user.
     pub experiencia: Value,
-    /// Errors: the error that repeats and the live alerts.
+    // / Errors: the error that repeats and the live alerts.
     pub errores: Value,
-    /// Research: the live catalog of models and the price in use.
+    // / Research: the live catalog of models and the price in use.
     pub investigacion: Value,
 }
 
-/// A change of configuration that the engine proposes.
+// / A change of configuration that the engine proposes.
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Propuesta {
     /// The dotted key of the knob (for example `proveedores.timeout_s`).
     pub key: String,
-    /// The new value.
+    // / The new value.
     pub value: Value,
-    /// Why (the measured fact that leads to it).
+    // / Why (the measured fact that leads to it).
     pub reason: String,
     /// Where it comes from (`usage`, `experience`, `error`, `research`).
     pub source: String,
-    /// The PROOF of the fact: the file and the line that hold it, plus the
-    /// SHA-256 of that file.
+    // / The PROOF of the fact: the file and the line that hold it, plus the
+    // /SHA-256 of that file.
     ///
-    /// MEASURED (2026-12-04, the RE campaign): 45 of the 286 dossiers bring
-    /// the same idea: what the system asserts has to carry the proof of
-    /// where it comes from.  A proposal without evidence is an opinion.
+    // / MEASURED (2026-12-04, the RE campaign): 45 of the 286 dossiers bring
+    // / the same idea: what the system asserts has to carry the proof of
+    // / where it comes from.  A proposal without evidence is an opinion.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub evidence: Option<EvidenciaFichero>,
 }
 
-/// The PROOF of a fact: the file and the line that hold it, plus the
-/// SHA-256 of that file.
+// / The PROOF of a fact: the file and the line that hold it, plus the
+// /SHA-256 of that file.
 #[derive(Clone, Debug, Serialize)]
 pub struct EvidenciaFichero {
-    /// The file of the repository (relative to its root).
+    // /The file of the repository (relative to its root).
     pub file: String,
-    /// The line that holds the fact (0 when the symbol was not found).
+    // / The line that holds the fact (0 when the symbol was not found).
     pub line: u64,
-    /// The SHA-256 of the file: the proof cannot be faked.
+    // / The SHA-256 of the file: the proof cannot be faked.
     pub sha256: String,
 }
 
 /// The root of the repository (the directory that holds `rust-core/`).
 ///
-/// The daemon does not always run from the root (the tests run from the
-/// crate), so the root is LOOKED FOR instead of assumed.
+// / The daemon does not always run from the root (the tests run from the
+// / crate), so the root is LOOKED FOR instead of assumed.
 fn raiz_del_repo() -> Option<std::path::PathBuf> {
     let mut dir = std::env::current_dir().ok()?;
     for _ in 0..5 {
@@ -104,11 +104,11 @@ fn raiz_del_repo() -> Option<std::path::PathBuf> {
     None
 }
 
-/// The proof of a fact: the file and the line that hold it.
+// / The proof of a fact: the file and the line that holds it.
 ///
-/// The repository is not everywhere (the phone has the binary, not the
-/// sources): without it there is NO proof, and the proposal simply does not
-/// carry one.  The engine still works: it just says less.
+// / The repository is not everywhere (the phone has the binary, not the
+// / sources): without it there is NO proof, and the proposal simply does not
+// /carry one.  The engine still works: it just says less.
 pub fn evidencia_de(fichero: &str, simbolo: &str) -> Option<EvidenciaFichero> {
     let raiz = raiz_del_repo()?;
     let texto = std::fs::read_to_string(raiz.join(fichero)).ok()?;
@@ -124,7 +124,7 @@ pub fn evidencia_de(fichero: &str, simbolo: &str) -> Option<EvidenciaFichero> {
     })
 }
 
-/// The proof of each source: the file and the line where the fact lives.
+// / The proof of each source: the file and the line where the fact lives.
 fn evidencia_de_fuente(source: &str) -> Option<EvidenciaFichero> {
     match source {
         USO => evidencia_de("rust-core/src/agent_mejora.rs", "pub fn analizar"),
@@ -135,10 +135,10 @@ fn evidencia_de_fuente(source: &str) -> Option<EvidenciaFichero> {
     }
 }
 
-/// The keys that the user edited by hand (the experience of the boss).
+// / The keys that the user edited by hand (the experience of the boss).
 ///
-/// MEASURED (2026-12-03): a knob that the user edited is a DECISION: the
-/// engine proposes it but does not apply it.
+// / MEASURED (2026-12-03): a knob that the user edited is a DECISION: the
+// / engine proposes it but does not apply it.
 pub fn claves_editadas() -> Vec<String> {
     let todas: Vec<String> = crate::effective_config::informe()
         .get("editado")
@@ -181,7 +181,7 @@ pub fn claves_editadas() -> Vec<String> {
         .collect()
 }
 
-/// The model that is being used right now (the one with the most spend).
+// / The model that is being used right now (the one with the most spend).
 fn modelo_en_uso() -> String {
     crate::providers::spend_report()
         .get("por_proveedor")
@@ -193,7 +193,7 @@ fn modelo_en_uso() -> String {
         .to_string()
 }
 
-/// The evidence of the four sources (each one measured).
+// / The evidence of the four sources (each one measured).
 pub fn evidencia() -> Evidencia {
     let a = crate::agent_mejora::analizar();
     let gasto = crate::providers::spend_report();
@@ -303,10 +303,10 @@ pub fn evidencia() -> Evidencia {
     }
 }
 
-/// The changes of configuration that the evidence proposes.
+// / The changes of configuration that the evidence proposes.
 ///
-/// Every proposal comes from a measured fact, is bounded, and never touches a
-/// key that the user edited by hand.
+// / Every proposal comes from a measured fact, is bounded, and never touches a
+// / key that the user edited by hand.
 pub fn propuestas(ev: &Evidencia, editado: &[String]) -> Vec<Propuesta> {
     // MEASURED (2026-12-03): without evidence there is NO proposal: the engine
     // does not invent changes.
@@ -477,7 +477,7 @@ pub fn propuestas(ev: &Evidencia, editado: &[String]) -> Vec<Propuesta> {
         }
     }
 
-    // The PROOF of every proposal: the file and the line that hold the fact
+    // The PROOF of every proposal: the file and the line that holds the fact
     // it comes from, and the SHA-256 of that file.  It is filled here, in ONE
     // place, so that no proposal can forget it.
     for p in out.iter_mut() {
@@ -487,7 +487,7 @@ pub fn propuestas(ev: &Evidencia, editado: &[String]) -> Vec<Propuesta> {
     out
 }
 
-/// Builds the nested JSON of a dotted key.
+// / Builds the nested JSON of a dotted key.
 fn anida(clave: &str, valor: Value) -> Value {
     let mut raiz = json!({});
     let partes: Vec<&str> = clave.split('.').collect();
@@ -507,7 +507,7 @@ fn anida(clave: &str, valor: Value) -> Value {
     raiz
 }
 
-/// Applies the proposals and writes them down in the journal.
+// / Applies the proposals and writes them down in the journal.
 pub fn aplicar() -> Value {
     if !crate::effective_config::bool_de("auto_mejora.crear_config", true) {
         return json!({
@@ -558,13 +558,13 @@ pub fn aplicar() -> Value {
     })
 }
 
-/// The thread that lets the system RECONFIGURE itself.
+// / The thread that lets the system RECONFIGURE itself.
 ///
-/// MEASURED (2026-12-05): the engine that writes the configuration existed
-/// but NOTHING called it in a cycle: the configuration was only written when
-/// a person opened the panel of the settings.  Now the system reconfigures
+// / MEASURED (2026-12-05): the engine that writes the configuration existed
+// / but NOTHING called it in a cycle: the configuration was only written when
+// / a person opened the settings panel.  Now the system reconfigures
 /// itself every `auto_mejora.intervalo_min` minutes, from its own evidence
-/// (usage, experience, errors and research).
+// / (usage, experience, errors and research).
 pub fn ciclo(min: u64) -> Result<std::thread::JoinHandle<()>, String> {
     std::thread::Builder::new()
         .name("mejora".to_string())
@@ -585,7 +585,7 @@ pub fn ciclo(min: u64) -> Result<std::thread::JoinHandle<()>, String> {
         .map_err(|e| format!("the thread of the auto-improvement could not be started: {e}"))
 }
 
-/// What the system learned and what it proposes (the UI reads this).
+// / What the system learned and what it proposes (the UI reads this).
 pub fn informe() -> Value {
     let ev = evidencia();
     let props = propuestas(&ev, &claves_editadas());
@@ -623,7 +623,7 @@ pub fn informe() -> Value {
     })
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
@@ -653,16 +653,16 @@ mod tests {
         }
     }
 
-    #[test]
+    # [test]
     fn sin_datos_no_se_inventa_nada() {
         let ev = Evidencia::default();
         let p = propuestas(&ev, &[]);
         assert!(p.is_empty(), "without evidence there is no proposal");
     }
 
-    /// MEASURED (2026-12-04, the RE campaign): the proof has to point at a
-    /// file that is REALLY there, with the hash of THAT file.
-    #[test]
+    // / MEASURED (2026-12-04, the RE campaign): the proof has to point at a
+    // / file that is REALLY there, with the hash of THAT file.
+    # [test]
     fn la_prueba_apunta_a_un_fichero_real_con_su_hash() {
         // Without the repository there is no proof (the phone has the binary,
         // not the sources): the engine still works, it just says less.
@@ -681,8 +681,8 @@ mod tests {
         );
     }
 
-    /// Every proposal carries the proof of ITS source.
-    #[test]
+    // / Every proposal carries the proof of ITS source.
+    # [test]
     fn cada_propuesta_lleva_la_prueba_de_su_fuente() {
         if raiz_del_repo().is_none() {
             return;
@@ -699,7 +699,7 @@ mod tests {
         }
     }
 
-    #[test]
+    # [test]
     fn los_timeouts_suben_el_timeout() {
         let mut ev = evidencia_pruebas();
         ev.errores = json!({ "top_error": { "error": "HTTP 408 request timeout", "times": 4 } });
@@ -712,7 +712,7 @@ mod tests {
         assert!(t.value.as_u64().unwrap_or(0) > 45);
     }
 
-    #[test]
+    # [test]
     fn la_experiencia_del_usuario_manda() {
         let mut ev = evidencia_pruebas();
         ev.errores = json!({ "top_error": { "error": "request timeout", "times": 4 } });
@@ -723,7 +723,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn el_gasto_excedido_baja_el_presupuesto() {
         let mut ev = evidencia_pruebas();
         ev.uso = json!({
@@ -740,7 +740,7 @@ mod tests {
         assert!(b.value.as_f64().unwrap_or(99.0) < 5.0);
     }
 
-    #[test]
+    # [test]
     fn la_investigacion_precios_el_presupuesto() {
         let mut ev = evidencia_pruebas();
         ev.uso = json!({
@@ -761,7 +761,7 @@ mod tests {
         assert!(b.value.as_f64().unwrap_or(0.0) > 5.0);
     }
 
-    #[test]
+    # [test]
     fn la_experiencia_acerca_el_ciclo() {
         let mut ev = evidencia_pruebas();
         ev.experiencia = json!({ "manual_changes": 3, "edited_keys": 0 });
@@ -773,7 +773,7 @@ mod tests {
         assert_eq!(c.source, EXPERIENCIA);
     }
 
-    #[test]
+    # [test]
     fn anida_construye_el_json_anidado() {
         let v = anida("proveedores.timeout_s", json!(90));
         assert_eq!(v["proveedores"]["timeout_s"], json!(90));

@@ -1,4 +1,4 @@
-# Prompt para un agente externo: nodo RE prioritario del enjambre (Samsung / Exynos 2100)
+# Prompt for an external agent: swarm priority RE node (Samsung/Exynos 2100)
 
 > **Uso**: copia el bloque de abajo (sección «PROMPT») y pégaselo tal cual al
 > agente externo. Está escrito para que el agente se conecte **solo** por MCP,
@@ -11,7 +11,7 @@
 
 ---
 
-## PROMPT (copiar desde aquí)
+# # PROMPT (copy from here)
 
 ```text
 # ENCARGO: nodo RE prioritario del enjambre MegaDaemon — Samsung S21 Ultra (Exynos 2100)
@@ -160,7 +160,7 @@ Empieza YA: tools/list y system_overview, y muéstramelos antes de tocar nada.
 
 ---
 
-## Notas para quien lo envía (no forman parte del prompt)
+# # Notes for the sender (they are not part of the prompt)
 
 1. **Credenciales**: complétalas en los dos marcadores `<PEGAR_…>`. Están en
    `/workspace/md-secrets/instance.env` (`MEGADAEMON_API_KEY`,
@@ -181,7 +181,7 @@ Empieza YA: tools/list y system_overview, y muéstramelos antes de tocar nada.
 5. **Verificar que el prompt funcionó**: tras su primer mensaje debe haber aparecido
    `/data/local/tmp/megadaemon/state/agents/<nombre>.json` y al menos una línea en
    `sync/re_<nombre>.ndjson` y en `mesh_journal.ndjson`.
-## 1.b. Canje de credenciales (si el MCP da 403)
+# #1.b. Credential exchange (if the MCP gives 403)
     POST <URL>/api/session/exchange
     Content-Type: application/json
     {"api_key":"<tu API key>"}          # la key va EN EL CUERPO, no sólo en la cabecera

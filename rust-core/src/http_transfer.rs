@@ -1,28 +1,28 @@
-//! HTTP/transferencias nativo: el "curl" de MegaDaemon.
+// ! Native HTTP/transfers: MegaDaemon's "curl".
 //!
 //! POR QUÉ EXISTE (medido el 2026-11-22): el móvil **NO tiene `curl` ni
 //! `wget`** (`toybox wget` → "Unknown command", rc=127).  El daemon se
-//! quedaba sin forma de descargar un asset grande sin depender de Termux
-//! (que no puede estar en el camino crítico).  Este módulo da esa
-//! capacidad **en Rust puro**, sin binarios externos.
+// ! I was left with no way to download a large asset without depending on Termux
+// ! (which cannot be on the critical path).  This module gives that
+// ! capability **in pure Rust**, without external binaries.
 //!
 //! CRATE ELEGIDO: `ureq 3.5.2` con `rustls`.
 //! * `reqwest` exigiría Tokio (runtime async, ~1 MB y un hilo extra) ⇒
-//!  _enorme_ para un daemon que ya es multi-hilo.
+// !  _huge_ for a daemon that is already multi-threaded.
 //! * `curl`/`isahc` son bindings de libcurl: obligan a compilar o
-//!   empaquetar libcurl **para Android** ⇒ no vale en un binario estático.
+// !   package libcurl **for Android** ⇒ not valid in a static binary.
 //! * `hyper` es de nivel bajo: habría que reescribir TLS/redirects.
 //! * `ureq` es blocking, con TLS puro (rustls+ring, ya en el crate),
-//!   sin dependencias del sistema ⇒ **compila y funciona igual en el
-//!   móvil y en el PC**, y el binario no arrastra nada externo.
+// !   without system dependencies ⇒ **compiles and works the same in the
+// !   mobile and on the PC**, and the binary does not drag anything external.
 //!
-//! CAPACIDADES (equivalente a las partes útiles de curl):
+// ! ABILITIES (equivalent to the useful parts of curl):
 //! * descarga con **resume** (`Range`), reintentos con backoff y timeout;
-//! * verificación por **tamaño y SHA-256**;
-//! * descargas **en paralelo** (N workers) para listas de URLs;
+// ! * check for **size and SHA-256**;
+// ! * **parallel** downloads (N workers) for lists of URLs;
 //! * subida por POST/PUT con `Content-Length` real;
 //! * `HEAD`/`probe` para saber el tamaño y el tipo antes de descargar;
-//! * barra de progreso por bytes (para el agente: porcentaje y ETA).
+// ! * progress bar by bytes (for agent: percentage and ETA).
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -31,24 +31,24 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-/// Opciones de una transferencia.
+// / Transfer options.
 #[derive(Debug, Clone)]
 pub struct Opciones {
     /// Destino (fichero).  `None` = sólo a memoria.
     pub destino: Option<PathBuf>,
-    /// Cabeceras extra (nombre, valor).
+    // / Extra headers (name, value).
     pub cabeceras: Vec<(String, String)>,
-    /// Timeout global en segundos.
+    // / Global timeout in seconds.
     pub timeout_s: u64,
-    /// Timeout de conexión en segundos.
+    // / Connection timeout in seconds.
     pub timeout_conexion_s: u64,
-    /// Reintentos si falla (o si sale un 5xx/429).
+    // / Retries if it fails (or if a 5xx/429 is output).
     pub reintentos: u32,
-    /// Intentar **resume** (Range) si el destino ya existe.
+    // / Try to **resume** (Range) if the destination already exists.
     pub resume: bool,
-    /// SHA-256 esperado del resultado (si se conoce).
+    // /SHA-256 expected result (if known).
     pub sha256_esperado: Option<String>,
-    /// Segundos a esperar entre reintentos (crece con el intento).
+    // / Seconds to wait between retries (grows with the attempt).
     pub backoff_s: u64,
     /// User-Agent.
     pub user_agent: String,
@@ -70,7 +70,7 @@ impl Default for Opciones {
     }
 }
 
-/// Resultado de una transferencia.
+// / Result of a transfer.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Resultado {
     pub ok: bool,
@@ -81,11 +81,11 @@ pub struct Resultado {
     pub segundos: f64,
     pub resumed: bool,
     pub sha256: Option<String>,
-    /// BLAKE3 (mas rapido que SHA-256; para descargas grandes).
+    // /BLAKE3 (faster than SHA-256; for large downloads).
     #[serde(default)]
     pub blake3: Option<String>,
     pub error: Option<String>,
-    /// Cabeceras de respuesta relevantes (content-length, etag...).
+    // / Relevant response headers (content-length, etag...).
     pub cabeceras: Vec<(String, String)>,
 }
 
@@ -118,12 +118,12 @@ fn agente(opts: &Opciones) -> ureq::Agent {
         .timeout_global(Some(Duration::from_secs(opts.timeout_s)))
         .timeout_connect(Some(Duration::from_secs(opts.timeout_conexion_s)))
         .user_agent(opts.user_agent.clone());
-    // Sin limitador de conexiones: el paralelismo lo controlamos nosotros.
+    // Without connection limiter: we control parallelism.
     b = b.no_delay(true);
     b.build().new_agent()
 }
 
-/// Cabeza de la respuesta (sin cuerpo).
+// / Response head (without body).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Cabeza {
     pub status: u16,
@@ -176,10 +176,10 @@ pub fn head(url: &str, opts: &Opciones) -> Result<Cabeza, String> {
 
 /// Hashea los primeros `n` bytes de `path`.
 ///
-/// Se usa en las descargas **reanudadas**: el prefijo que ya estaba en el
+// / Used in **resume** downloads: the prefix that was already in the
 /// `.part` forma parte del fichero final, así que el sha-256 tiene que
-/// cubrirlo (si no, el sha es sólo el de la cola y nunca puede coincidir
-/// con el del fichero completo).
+// /cover it (otherwise the sha is only the one in the tail and can never match
+// / with that of the complete file).
 fn hashear_prefijo(
     path: &Path,
     n: u64,
@@ -205,33 +205,33 @@ fn hashear_prefijo(
 /// Descarga una URL a fichero (o a memoria si `destino` es `None`).
 ///
 /// Con `resume = true` y un `.part` ya existente, pide `Range: bytes=N-` ⇒
-/// **no se pierde lo ya descargado** si la conexión se corta.
+// / **what has already been downloaded is not lost** if the connection is cut.
 ///
-/// El destino final **sólo aparece** cuando la descarga ha terminado Y (si
-/// se pidió) el sha-256 cuadra: un fichero incompleto o corrupto nunca se
-/// publica.
+// / The final destination **only appears** when the download has finished AND (if
+// / requested) sha-256 is correct: an incomplete or corrupt file is never
+// / publishes.
 pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
     let t0 = Instant::now();
     let mut bytes_prev = 0u64;
     let mut resumed = false;
 
     // 0) ¿Dónde se escribe de verdad?  En `<destino>.part`, SIEMPRE: el
-    //    destino final sólo aparece cuando el contenido está completo y
-    //    verificado.
+    // final destination only appears when the content is complete and
+    // verified.
     //
-    //    MEASURED (2026-11-23, auditoría de calidad): antes el "resume" medía
+    // MEASURED (2026-11-23, quality audit): before the "resume" measured
     //    el tamaño del DESTINO FINAL (`d`), pero la descarga se escribía en
     //    el `.part` ⇒ dos bugs:
     //      a) una descarga cortada dejaba el `.part` a medias y el destino
     //         final no existía => `d.exists()` era falso => NO se pedía
     //         Range => el `.part` se truncaba y se repetía toda la descarga
-    //         desde cero (el "reanudar" documentado no existía);
-    //      b) si el destino final SÍ existía (una descarga anterior completa)
+    // from scratch (the documented "resume" did not exist);
+    // b) if the final destination DID exist (a previous complete download)
     //         y el `.part` no, se pedía `Range: bytes=<len(destino)>` y la
     //         cola se guardaba en un `.part` VACÍO => luego se renombraba
     //         encima del destino bueno => fichero corrupto.
     //    Ahora el tamaño se mide sobre el `.part` (lo único reanudable) y el
-    //    destino final no se toca hasta que el contenido está verificado.
+    // Final destination is not touched until the content is verified.
     let parte: Option<PathBuf> = opts.destino.as_ref().map(|d| {
         let mut p = d.clone();
         let nombre = p
@@ -242,7 +242,7 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
         p
     });
 
-    // 1) ¿Cuánto hay ya?
+    // 1) How much is there already?
     let mut rango: Option<String> = None;
     if let Some(p) = &parte {
         if opts.resume {
@@ -261,8 +261,8 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
         req = req.header("Range", r);
     }
     // `Accept-Encoding: identity` por defecto: `ureq` NO descomprime gzip
-    // solo (a diferencia de reqwest) y no queremos un ZIP con el nombre
-    // del binario.  Si el caller pone su propia cabecera, manda la suya.
+    // only (unlike reqwest) and we don't want a ZIP with the name
+    // of the binary.  If the caller sets his own header, he sends his own.
     if !opts
         .cabeceras
         .iter()
@@ -291,7 +291,7 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
         .find(|(k, _)| k == "content-length")
         .and_then(|(_, v)| v.trim().parse::<u64>().ok());
 
-    // 206 = el servidor ha aceptado el Range ⇒ seguimos escribiendo al final.
+    // 206 = the server has accepted the Range ⇒ we continue writing at the end.
     if status == 206 {
         resumed = true;
     } else if status >= 400 {
@@ -309,12 +309,12 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
             cabeceras,
         });
     } else if status == 200 && bytes_prev > 0 {
-        // El servidor IGNORÓ el Range ⇒ hay que empezar de cero.
+        // The server IGNORED the Range ⇒ you have to start from scratch.
         bytes_prev = 0;
     }
 
     // Content-Encoding: br => hay que descomprimir (GitHub y otros
-    // servidores lo usan para las releases grandes).
+    // servers use it for large releases).
     let encoding_br = cabeceras
         .iter()
         .any(|(k, v)| k == "content-encoding" && v.to_ascii_lowercase().contains("br"));
@@ -324,9 +324,9 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
     let mut total = bytes_prev;
 
     // Descarga ATOMICA: se escribe en `<destino>.part` y solo se renombra
-    // al terminar bien (y con el sha-256 cuadrando).  Si se corta, el
+    // finishing well (and with the sha-256 squaring).  If it is cut, the
     // destino NUNCA queda corrupto: el `.part` sirve para reanudar (Range)
-    // en la siguiente invocacion.
+    // in the next invocation.
 
     match &opts.destino {
         Some(d) => {
@@ -334,14 +334,14 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
                 let _ = std::fs::create_dir_all(p);
             }
             // Se escribe en el `.part` (o en el destino si no se pudo
-            // preparar) y al final se renombra de forma atomica.
+            // prepare) and at the end it is renamed atomicly.
             let destino_parcial = parte.clone().unwrap_or_else(|| d.clone());
-            // Si el servidor aceptó el Range, el prefijo que ya está en el
+            // If the server accepted the Range, the prefix already in the
             // `.part` FORMA PARTE del fichero: se hashea para que el sha-256
-            // sea el del FICHERO COMPLETO.  (MEASURED 2026-11-23: antes el sha
+            // be that of the COMPLETE FILE.  (MEASURED 2026-11-23: before the shah
             // sólo cubría la cola descargada => con `sha256_esperado` una
-            // descarga reanudada NUNCA podía dar bien, aunque el fichero
-            // estuviera bien.)
+            // resumed download could NEVER be successful, even though the file
+            // would be fine.)
             if resumed && bytes_prev > 0 {
                 hashear_prefijo(&destino_parcial, bytes_prev, &mut sha, &mut hasher3)
                     .map_err(|e| format!("leer el prefijo {}: {e}", destino_parcial.display()))?;
@@ -354,15 +354,15 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
                 .open(&destino_parcial)
                 .map_err(|e| format!("abrir {}: {e}", destino_parcial.display()))?;
             let mut buf = vec![0u8; 64 * 1024];
-            // El MISMO descompresor que en la rama de memoria: si el servidor
+            // The SAME decompressor as in the memory branch: if the server
             // contesta con `Content-Encoding: br`, el fichero guardado tiene
-            // que ser el CONTENIDO, no los bytes comprimidos.
+            // It has to be the CONTENT, not the compressed bytes.
             //
-            // MEASURED (2026-11-23, auditoría de calidad): la rama de fichero
+            // MEASURED (2026-11-23, quality audit): the file branch
             // NO descomprimía (la de memoria sí) => el mismo URL guardado en
-            // disco y pedido en memoria daba dos contenidos distintos, y el
-            // sha-256 se calculaba sobre los bytes comprimidos (o sea, del
-            // fichero que no es el que el usuario cree).
+            // disk and memory request gave two different contents, and the
+            // sha-256 was calculated on the compressed bytes (that is, of the
+            // file that is not the one the user creates).
             let cuerpo = resp.into_body().into_reader();
             let mut r: Box<dyn Read> = if encoding_br {
                 Box::new(brotli::Decompressor::new(cuerpo, 8192))
@@ -382,14 +382,14 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
             }
             f.flush()
                 .map_err(|e| format!("volcar {}: {e}", destino_parcial.display()))?;
-            // fsync: el contenido tiene que estar EN DISCO antes de que el
-            // nombre final lo apunte (si no, un corte de luz puede dejar el
-            // destino publicado y vacío).
+            // fsync: the content has to be ON DISK before the
+            // final name write it down (if not, a power outage can leave the
+            // published and empty destination).
             f.sync_all()
                 .map_err(|e| format!("fsync {}: {e}", destino_parcial.display()))?;
-            // OJO: aquí NO se renombra.  El renombrado (publicación) se hace
-            // DESPUÉS de comprobar el sha-256 (ver más abajo): publicar antes
-            // de verificar es lo que dejaba ficheros corruptos publicados.
+            // NOTE: here it is NOT renamed.  The renaming (publication) is done
+            // AFTER checking sha-256 (see below): publish before
+            // to verify is what left corrupt files published.
         }
         None => {
             let mut buf = vec![0u8; 64 * 1024];
@@ -419,17 +419,17 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
             error = Some(format!("SHA-256 NO coincide: esperaba {esp}, obtuve {hex}"));
         }
     }
-    // PUBLICACIÓN atómica y SÓLO si el contenido es el esperado.
+    // Atomic PUBLICATION and ONLY if the content is as expected.
     //
-    // MEASURED (2026-11-23, auditoría de calidad): antes el renombrado
+    // MEASURED (2026-11-23, quality audit): formerly the renowned
     // `.part` -> destino se hacia ANTES de comparar el sha-256 ⇒ un fichero
-    // que NO cuadra quedaba **publicado** en el destino: el resultado decía
-    // ok=false, pero el fichero roto ya estaba ahí (el agente que sólo mira
-    // si el fichero existe se comía el corrupto, y una re-descarga "reanudaba"
-    // encima del corrupto).  Ahora: si el sha no cuadra, el destino NO se
+    // that does NOT fit was **published** in the destination: the result said
+    // ok=false, but the broken file was already there (the agent that only looks
+    // if the file exists, the corrupted one was eaten, and a re-download "resume"
+    // above the corrupt).  Now: if the sha doesn't fit, the destiny is NOT
     // toca (conserva lo que hubiera) y el `.part` se borra (se sabe que
-    // está mal: dejarlo haría que el siguiente "reanudar" siguiera con un
-    // prefijo corrupto).
+    // is wrong: leaving it would cause the next "resume" to follow with a
+    // corrupt prefix).
     if let (Some(d), Some(p)) = (&opts.destino, &parte) {
         if p != d {
             if error.is_none() {
@@ -455,10 +455,10 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
     })
 }
 
-/// Descarga con **reintentos** y backoff exponencial.
+// / Download with **retries** and exponential backoff.
 ///
 /// Reintenta en error de red y en 429/5xx (respeta `Retry-After` si el
-/// proveedor lo manda).  4xx (salvo 429) NO se reintenta: no tiene sentido.
+// / supplier sends it).  4xx (except 429) NOT retried: meaningless.
 pub fn descargar_con_reintentos(url: &str, opts: &Opciones) -> Result<Resultado, String> {
     let mut ultimo: Option<Resultado> = None;
     let mut err: Option<String> = None;
@@ -541,7 +541,7 @@ pub fn subir(
 /// Descarga **en paralelo** varias URLs (equivale a `curl --parallel`).
 ///
 /// `destino_dir` + el nombre de fichero de la URL.  Devuelve un informe
-/// con el resultado de cada una y la **velocidad global** medida.
+// / with the result of each one and the **global speed** measured.
 pub fn descargar_paralelo(
     urls: &[String],
     destino_dir: &Path,
@@ -610,13 +610,13 @@ pub fn descargar_paralelo(
     })
 }
 
-/// **POST** de texto ⇒ lo usa el proxy del shim para reenviar al upstream
-/// las peticiones del language server (que son POST).
+// / **POST** of text ⇒ used by the shim proxy to forward to the upstream
+// / the language server requests (which are POST).
 ///
 /// MEASURED (2026-11-23): el shim reenviaba TODO con `get_texto` ⇒ un proxy
 /// que manda un POST con un GET no funciona; y el `ureq` por defecto
-/// convierte 4xx/5xx en error, así que un 429 del proveedor se perdía
-/// como "fallo de transporte" (el status era imprescindible).
+// / converts 4xx/5xx to error, so a 429 from the supplier was lost
+// / as "transport failure" (the status was essential).
 pub fn post_texto(url: &str, cuerpo: &str, opts: &Opciones) -> Result<(u16, String), String> {
     let ag = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(opts.timeout_s)))
@@ -640,7 +640,7 @@ pub fn post_texto(url: &str, cuerpo: &str, opts: &Opciones) -> Result<(u16, Stri
     Ok((status, t))
 }
 
-/// GET de texto (con reintentos) ⇒ útil para JSON de estado.
+// /GET text (with retries) ⇒ useful for JSON status.
 pub fn get_texto(url: &str, opts: &Opciones) -> Result<(u16, String), String> {
     let ag = agente(opts);
     let mut req = ag.get(url);
@@ -656,11 +656,11 @@ pub fn get_texto(url: &str, opts: &Opciones) -> Result<(u16, String), String> {
     Ok((status, t))
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn opciones_por_defecto_son_seguras() {
         let o = Opciones::default();
         assert!(o.resume);
@@ -668,7 +668,7 @@ mod tests {
         assert!(o.user_agent.contains("MegaDaemon"));
     }
 
-    #[test]
+    # [test]
     fn sha256_de_contenido_conocido() {
         let mut s = Sha256::new();
         s.update(b"abc");
@@ -678,7 +678,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn el_nombre_del_fichero_sale_de_la_url() {
         assert_eq!(
             "megadaemon-core-android-arm64".to_string(),

@@ -1,4 +1,4 @@
-# Corpus de conversaciones — todos los agentes
+# Conversation corpus — all agents
 
 - Sesiones indexadas: **91** de 97 registradas
 - Mensajes volcados: **7358**
@@ -19,7 +19,7 @@
 | `PAGINATE_PLAN.tsv` | llamadas `session_messages` pendientes con su cursor |
 | `FACTS.md` | notas destiladas por tema con referencia a sesión/mensaje |
 
-## Sesiones
+# # Sessions
 
 | # | agente | fecha | msj | título | fichero |
 |---|---|---|---|---|---|

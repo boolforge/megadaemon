@@ -23,7 +23,7 @@ pub enum Veredicto {
     Ok,
     // / Something that is not broken but should be looked at.
     Aviso,
-    // / Something broken.
+    // /Something broken.
     Critico,
 }
 
@@ -73,7 +73,7 @@ pub struct Hallazgo {
 /// Recorta a `n` bytes sin partir un carácter UTF-8.
 ///
 /// El `snprintf` del C cortaba por BYTES (puede partir un UTF-8 a la
-// / half); here it is cut by characters, which is correct and only
+// /half); here it is cut by characters, which is correct and only
 // / changes the pathological case.
 pub fn corta(s: &str, n: usize) -> String {
     if s.len() <= n {
@@ -165,7 +165,7 @@ impl Informe {
 
     /// El JSON (el `imprimir_json` del C).
     ///
-    // /MEASURED/DECIDED: C printed the values ​​**without escaping**, so
+    // /MEASURED/DECIDED: C printed the values ​​​​**without escaping**, so
     /// un `cmdline` con comillas rompía el JSON.  Aquí se escapan de
     // / true: for any normal value the result is byte identical to
     // /byte, and for those that were broken it is now valid JSON.

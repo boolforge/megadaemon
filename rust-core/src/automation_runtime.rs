@@ -1,12 +1,12 @@
-//! MegaDaemon v16 — CAPA DE DISPOSITIVO DE LA AUTOMATIZACIÓN.
+// ! MegaDaemon v16 — AUTOMATION DEVICE LAYER.
 //!
 //! Los cinco módulos de automatización (`automation`, `cron`,
 //! `energy_automation`, `comms_automation`, `automation_bridge`) son **puros**:
-//! no hablan con el móvil. Este fichero es el que las conecta con el
-//! dispositivo real: mide, ejecuta y persiste.
+// ! They don't talk on their cell phones. This file is the one that connects them with the
+// ! real device: measure, execute and persist.
 //!
 //! Todos los comandos se lanzan por `su -mm -c` (root real), que es como el
-//! daemon ya ejecuta todo lo demás en el S21 Ultra.
+// ! daemon already runs everything else on the S21 Ultra.
 
 use crate::android;
 use crate::automation::{Action, Effector, Event, EventKind, Outcome, Rule};
@@ -16,7 +16,7 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-/// Epoch actual en segundos.
+// / Current epoch in seconds.
 pub fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -25,7 +25,7 @@ pub fn now() -> i64 {
 }
 
 // ========================================================================= //
-// Rutas de estado
+// State routes
 // ========================================================================= //
 
 fn state_dir() -> String {
@@ -61,10 +61,10 @@ pub fn bridge_dir() -> String {
 }
 
 // ========================================================================= //
-// Efector: ejecuta las acciones de una regla contra el móvil
+// Effector: executes the actions of a rule against the mobile
 // ========================================================================= //
 
-/// Ejecutor real de acciones.
+// / Actual executor of actions.
 pub struct DeviceEffector {
     /// Si es `true` no toca el dispositivo: sólo describe lo que haría.
     pub dry_run: bool,
@@ -158,7 +158,7 @@ impl Effector for DeviceEffector {
                 if self.dry_run {
                     return Ok(format!("[simulado] escribir {}", path));
                 }
-                // base64 evita cualquier problema de comillas con el contenido.
+                // base64 avoids any quoting problems with the content.
                 use base64ct::Encoding;
                 let b64 = base64ct::Base64::encode_string(content.as_bytes());
                 let op = if *append { ">>" } else { ">" };
@@ -256,7 +256,7 @@ pub fn http_request(
 }
 
 // ========================================================================= //
-// Sondeos del dispositivo
+// Device probes
 // ========================================================================= //
 
 fn sh(cmd: &str, timeout_ms: u64) -> String {
@@ -293,7 +293,7 @@ pub fn probe_energy_text() -> String {
     out.push_str(&format!("charging={}\n", if charging { 1 } else { 0 }));
     out.push_str(&format!("usb={}\n", if usb { 1 } else { 0 }));
 
-    // Temperaturas: las zonas térmicas de sysfs.
+    // Temperatures: the thermal zones of sysfs.
     let zones = sh(
         "for z in /sys/class/thermal/thermal_zone*; do [ -d \"$z\" ] || continue; \
          printf '%s %s\\n' \"$(cat $z/type 2>/dev/null)\" \"$(cat $z/temp 2>/dev/null)\"; done",
@@ -321,7 +321,7 @@ pub fn probe_energy_text() -> String {
     out.push_str(&format!("battery_temp_c={}\n", battery_temp.unwrap_or(0.0)));
     out.push_str(&format!("cpu_temp_c={}\n", max_cpu));
 
-    // Ahorro del sistema y gobernador.
+    // System and governor savings.
     let low_power = sh("settings get global low_power", 10_000);
     out.push_str(&format!(
         "power_save={}\n",
@@ -341,7 +341,7 @@ pub fn probe_energy_text() -> String {
         .and_then(|v| v.trim().parse::<u8>().ok());
     out.push_str(&format!("charge_limit={}\n", limit.unwrap_or(0)));
     // `cmd battery` NO tiene `set limit` en este build (medido), pero el
-    // parámetro de Samsung sí: se considera soportado si aparece el umbral.
+    // Samsung parameter yes: considered supported if the threshold appears.
     out.push_str(&format!(
         "charge_limit_supported={}\n",
         if limit.is_some() { 1 } else { 0 }
@@ -387,7 +387,7 @@ pub fn probe_energy_text() -> String {
     out
 }
 
-/// Estado de energía ya parseado.
+// / Power state already parsed.
 pub fn energy_snapshot() -> Snapshot {
     crate::energy_automation::parse_snapshot(&probe_energy_text())
 }
@@ -415,8 +415,8 @@ pub fn probe_installed_automation_apps() -> BTreeMap<String, String> {
     out
 }
 
-/// ¿Está configurada (con tareas/scripts)? Se mide por la Existence real de
-/// su base de datos o de su directorio de arranque.
+// / Is it configured (with tasks/scripts)? It is measured by the real existence of
+// / your database or your boot directory.
 pub fn automation_app_configured(package: &str) -> Option<bool> {
     match package {
         "vadimerenkov.autasker" => {
@@ -430,10 +430,10 @@ pub fn automation_app_configured(package: &str) -> Option<bool> {
 }
 
 // ========================================================================= //
-// Eventos del sistema
+// System events
 // ========================================================================= //
 
-/// Sondea el dispositivo y devuelve los eventos que han ocurrido desde la
+// / Polls the device and returns events that have occurred since the
 /// última llamada (los persistentes en `<state>/automation_seen.json`).
 pub fn poll_events() -> Vec<Event> {
     let mut evs: Vec<Event> = Vec::new();
@@ -450,7 +450,7 @@ pub fn poll_events() -> Vec<Event> {
         evs.push(Event::new(EventKind::BatteryChanged, ts).with_value(l));
     }
 
-    // Temperatura: la zona más caliente.
+    // Temperature: the hottest area.
     let snap = energy_snapshot();
     if let Some(t) = snap.max_zone_temp() {
         evs.push(
@@ -460,7 +460,7 @@ pub fn poll_events() -> Vec<Event> {
         );
     }
 
-    // Red (LTE/WiFi).
+    // Network (LTE/WiFi).
     let net = sh(
         "dumpsys connectivity 2>/dev/null | grep -m1 -o 'MOBILE\\[[A-Z0-9]*\\]\\|WIFI' | head -1",
         15_000,
@@ -488,7 +488,7 @@ pub fn poll_events() -> Vec<Event> {
         );
     }
 
-    // App en primer plano.
+    // App in the foreground.
     let fg = sh(
         "dumpsys activity activities 2>/dev/null | grep -m1 -o 'topResumedActivity=ActivityRecord{[^}]*}' | head -1",
         15_000,
@@ -508,7 +508,7 @@ pub fn poll_events() -> Vec<Event> {
         }
     }
 
-    // SMS nuevos (última hora; el filtro fino lo hace el motor).
+    // New SMS (breaking news; the fine filter is done by the engine).
     let sms = sh(
         "content query --uri content://sms/inbox --projection address,date,body --where \"date > $(( $(date +%s) - 3600 ))\" 2>/dev/null | head -20",
         20_000,
@@ -530,11 +530,11 @@ pub fn poll_events() -> Vec<Event> {
         }
     }
 
-    // Llamada en curso (la detección la hace el módulo de grabación).
+    // Call in progress (detection is done by the recording module).
     let audio = sh("dumpsys audio 2>/dev/null | head -400", 20_000);
     if let Some(call) = crate::call_recorder::detect_active_call(&audio) {
         // `ActiveCall` no lleva el numero (Android no lo expone sin
-        // permisos de registro): se usa cliente/paquete como referencia.
+        // registration permissions): client/package is used as a reference.
         let peer = call
             .package
             .clone()
@@ -559,10 +559,10 @@ fn extract_between(s: &str, start: &str, end: &str) -> Option<String> {
 }
 
 // ========================================================================= //
-// Motor: aplicar una regla a un evento
+// Engine: apply a rule to an event
 // ========================================================================= //
 
-/// Aplica todas las reglas que casan con el evento y devuelve el resultado.
+// / Applies all the rules that match the event and returns the result.
 pub fn dispatch_event(ev: &Event, eff: &mut dyn Effector) -> Vec<Outcome> {
     let rules: Vec<Rule> = crate::automation::load_rules(&rules_path());
     let cooldowns = crate::automation::load_cooldowns(&cooldown_path());
@@ -593,13 +593,13 @@ pub fn dispatch_event(ev: &Event, eff: &mut dyn Effector) -> Vec<Outcome> {
 }
 
 // ========================================================================= //
-// Energía: aplicar una decisión
+// Energy: apply a decision
 // ========================================================================= //
 
-/// Aplica una acción de energía al dispositivo.
+// / Applies a power action to the device.
 ///
-/// Devuelve lo que REALMENTE se ha aplicado: si el comando no existe en este
-/// build, lo dice (no se inventa un éxito).
+// /Returns what has ACTUALLY been applied: if the command does not exist in this
+// /build, it says so (it doesn't make up a hit).
 pub fn apply_energy_action(a: &EnergyAction) -> Result<String, String> {
     match a {
         EnergyAction::Noop => Ok("nada que hacer".to_string()),
@@ -616,7 +616,7 @@ pub fn apply_energy_action(a: &EnergyAction) -> Result<String, String> {
             );
             // MEASURED (2026-12-04): the timeout, the size of the
             // output and the detail of the error were constants; now the
-            // knobs decide.
+            // knobs decides.
             let timeout_ms =
                 crate::effective_config::u64_de("cola.automation_shell_timeout_ms", 15000).max(1);
             let max_bytes =
@@ -655,7 +655,7 @@ pub fn apply_energy_action(a: &EnergyAction) -> Result<String, String> {
         }
         EnergyAction::StopCharging => {
             // `cmd battery unplug` congela el estado "desconectado": el móvil
-            // deja de cargar aunque el cable siga puesto. Es el mecanismo que
+            // It stops charging even though the cable is still in place. It is the mechanism that
             // existe en ESTE build (medido: `cmd battery` lista unplug).
             let cmd = "dumpsys battery unplug";
             // MEASURED (2026-12-04): the timeout and the size of the
@@ -672,9 +672,9 @@ pub fn apply_energy_action(a: &EnergyAction) -> Result<String, String> {
             }
         }
         EnergyAction::SetChargeLimit(pct) => {
-            // Samsung: el límite se fija en Ajustes → "Protección de la batería".
+            // Samsung: The limit is set in Settings → "Battery protection".
             // En este build `cmd battery` NO tiene `set limit` (medido), así que
-            // se deja constancia de lo que se ha intentado y de lo que hay.
+            // A record is made of what has been tried and what exists.
             let actual = energy_snapshot().charge_limit_pct;
             Ok(format!(
                 "límite de carga pedido: {}% (dispositivo: {:?}); en este build \
@@ -687,10 +687,10 @@ pub fn apply_energy_action(a: &EnergyAction) -> Result<String, String> {
 }
 
 // ========================================================================= //
-// Comunicaciones: ejecutar una decisión
+// Communications: execute a decision
 // ========================================================================= //
 
-/// Ejecuta una decisión de comunicación de verdad.
+// / Execute a real communication decision.
 ///
 /// `dry_run` sale del consentimiento del usuario.
 pub fn execute_comms(d: &CommsDecision, consent: &Consent) -> Result<String, String> {
@@ -709,11 +709,11 @@ pub fn execute_comms(d: &CommsDecision, consent: &Consent) -> Result<String, Str
     }
 }
 
-/// Envía un SMS.
+// / Send an SMS.
 ///
-/// Se prueban las vías que existen de verdad en Android 13 con root; se
-/// devuelve la que funcionó. Si ninguna, se dice cuál se intentó y por qué
-/// falló (no se finge un envío).
+// / The ways that really exist in Android 13 with root are tested; HE
+// / returns the one that worked. If none, say which one was tried and why.
+// /failed (a send is not faked).
 pub fn send_sms(to: &str, body: &str) -> Result<String, String> {
     // 1) `service call isms`: vía clásica con root (sin GUI).
     let num = android::sh_quote(to);
@@ -733,7 +733,7 @@ pub fn send_sms(to: &str, body: &str) -> Result<String, String> {
         return Ok(format!("SMS enviado a {} (service call isms)", to));
     }
     // 2) `am start` con SENDTO: abre el compositor (Android lo exige si la app
-    //    no es la de SMS por defecto).
+    // it is not the default SMS).
     let cmd2 = format!(
         "am start -a android.intent.action.SENDTO -d smsto:{} --es smstext {}",
         android::sh_quote(to),
@@ -767,24 +767,24 @@ pub fn send_sms(to: &str, body: &str) -> Result<String, String> {
 }
 
 // ========================================================================= //
-// Perfiles de energía
+// Energy profiles
 // ========================================================================= //
 
-/// Carga los perfiles de energía (los de usuario; si no hay, los de serie).
+// / Loads the energy profiles (user ones; if there are none, the standard ones).
 pub fn load_profiles() -> Vec<Profile> {
     crate::energy_automation::load_profiles(&energy_profiles_path())
 }
 
-/// Guarda los perfiles de energía.
+// / Save energy profiles.
 pub fn save_profiles(p: &[Profile]) -> Result<(), String> {
     crate::energy_automation::save_profiles(&energy_profiles_path(), p)
 }
 
 // ========================================================================= //
-// API de alto nivel (la usan el CLI, la herramienta MCP y el agente)
+// High-level API (used by the CLI, MCP tool, and agent)
 // ========================================================================= //
 
-/// Perfil de energía activo (persistido).
+// / Active energy profile (persisted).
 pub fn active_profile_path() -> String {
     format!("{}/energy_active.json", state_dir())
 }
@@ -809,7 +809,7 @@ pub fn save_active_profile(name: &str) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
-/// Lista las reglas de automatización.
+// /List the automation rules.
 pub fn automation_list() -> Value {
     let rules = crate::automation::load_rules(&rules_path());
     json!({
@@ -819,7 +819,7 @@ pub fn automation_list() -> Value {
     })
 }
 
-/// Añade o actualiza una regla (JSON de regla).
+// / Add or update a rule (rule JSON).
 pub fn automation_add(rule_json: &Value) -> Result<Value, String> {
     let mut rule = crate::automation::rule_from_json(rule_json)?;
     let mut rules = crate::automation::load_rules(&rules_path());
@@ -838,7 +838,7 @@ pub fn automation_add(rule_json: &Value) -> Result<Value, String> {
     }))
 }
 
-/// Activa o desactiva una regla.
+// / Activate or deactivate a rule.
 pub fn automation_toggle(rule_id: &str, enabled: bool) -> Result<Value, String> {
     let mut rules = crate::automation::load_rules(&rules_path());
     let mut found = false;
@@ -855,7 +855,7 @@ pub fn automation_toggle(rule_id: &str, enabled: bool) -> Result<Value, String> 
     Ok(json!({"ok": true, "id": rule_id, "enabled": enabled}))
 }
 
-/// Borra una regla.
+// / Delete a rule.
 pub fn automation_remove(rule_id: &str) -> Result<Value, String> {
     let mut rules = crate::automation::load_rules(&rules_path());
     let before = rules.len();
@@ -867,7 +867,7 @@ pub fn automation_remove(rule_id: &str) -> Result<Value, String> {
     Ok(json!({"ok": true, "id": rule_id, "rules": rules.len()}))
 }
 
-/// Construye un evento desde parámetros sueltos.
+// / Build an event from loose parameters.
 pub fn build_event(kind: &str, key: &str, value: Option<f64>, text: &str) -> Result<Event, String> {
     let k = crate::automation::EventKind::from_str(kind)
         .ok_or_else(|| format!("evento desconocido: {}", kind))?;
@@ -885,7 +885,7 @@ pub fn build_event(kind: &str, key: &str, value: Option<f64>, text: &str) -> Res
     Ok(ev)
 }
 
-/// Sondea el dispositivo y despacha los eventos a las reglas.
+// / Polls the device and dispatches events to the rules.
 pub fn automation_poll(dry_run: bool) -> Value {
     let evs = poll_events();
     let mut eff = DeviceEffector::new(dry_run);
@@ -903,7 +903,7 @@ pub fn automation_poll(dry_run: bool) -> Value {
     })
 }
 
-/// Dispara un evento manual contra las reglas.
+// / Triggers a manual event against the rules.
 pub fn automation_fire(
     kind: &str,
     key: &str,
@@ -921,7 +921,7 @@ pub fn automation_fire(
     }))
 }
 
-/// Últimas entradas del journal de automatización.
+// / Latest automation journal entries.
 pub fn automation_journal(limit: usize) -> Value {
     json!({
         "ok": true,
@@ -931,7 +931,7 @@ pub fn automation_journal(limit: usize) -> Value {
 
 // ------------------------------ cron ------------------------------------- //
 
-/// Lista las tareas cron.
+// /List cron tasks.
 pub fn cron_list() -> Value {
     let st = crate::cron::load(&cron_state_path());
     json!({
@@ -942,7 +942,7 @@ pub fn cron_list() -> Value {
     })
 }
 
-/// Añade o actualiza una tarea cron (JSON de tarea).
+// / Add or update a cron task (task JSON).
 pub fn cron_add(job_json: &Value) -> Result<Value, String> {
     let mut job = crate::cron::job_from_json(job_json)?;
     let mut st = crate::cron::load(&cron_state_path());
@@ -973,7 +973,7 @@ pub fn cron_add(job_json: &Value) -> Result<Value, String> {
     Ok(json!({"ok": true, "id": id, "jobs": st.jobs.len()}))
 }
 
-/// Borra una tarea cron.
+// / Delete a cron task.
 pub fn cron_remove(job_id: &str) -> Result<Value, String> {
     let mut st = crate::cron::load(&cron_state_path());
     let before = st.jobs.len();
@@ -986,7 +986,7 @@ pub fn cron_remove(job_id: &str) -> Result<Value, String> {
     Ok(json!({"ok": true, "id": job_id, "jobs": st.jobs.len()}))
 }
 
-/// Plan de ejecuciones pendientes (sin ejecutar).
+// / Pending execution plan (not executed).
 pub fn cron_plan() -> Value {
     let st = crate::cron::load(&cron_state_path());
     let plan = crate::cron::plan(&st, now());
@@ -998,7 +998,7 @@ pub fn cron_plan() -> Value {
     })
 }
 
-/// Ejecuta el plan pendiente (y devuelve qué se ha ejecutado).
+// /Executes the pending plan (and returns what has been executed).
 pub fn cron_tick(dry_run: bool) -> Value {
     let mut st = crate::cron::load(&cron_state_path());
     let ts = now();
@@ -1041,7 +1041,7 @@ pub fn cron_tick(dry_run: bool) -> Value {
     json!({"ok": true, "executed": done, "dry_run": dry_run})
 }
 
-/// Relanza las tareas que quedaron interrumpidas.
+// / Relaunch the tasks that were interrupted.
 pub fn cron_resume() -> Value {
     let mut st = crate::cron::load(&cron_state_path());
     let ts = now();
@@ -1057,7 +1057,7 @@ pub fn cron_resume() -> Value {
 
 // ------------------------------ energía ---------------------------------- //
 
-/// Estado de energía + decisión que se tomaría.
+// / Energy state + decision that would be made.
 pub fn energy_status() -> Value {
     let snap = energy_snapshot();
     let profiles = load_profiles();
@@ -1068,7 +1068,7 @@ pub fn energy_status() -> Value {
     let decision = crate::energy_automation::decide(&snap, &profiles, &perfil);
     json!({
         "ok": true,
-        // Se reutiliza el serializador del modulo (una sola definicion).
+        // The module serializer is reused (a single definition).
         "snapshot": crate::energy_automation::snapshot_to_json(&snap),
         "active_profile": active,
         "configured_profile": crate::energy_automation::perfil_configurado(),
@@ -1085,12 +1085,12 @@ pub fn energy_status() -> Value {
     })
 }
 
-/// Aplica la política de energía de verdad.
+// / Apply real energy policy.
 pub fn energy_apply(profile: &str) -> Value {
     let snap = energy_snapshot();
     let profiles = load_profiles();
     // The profile asked for wins; the configured one (`energia.perfil`) is the
-    // fallback when the caller does not ask for any.
+    // fallback when the caller does not ask for anything.
     let perfil = crate::energy_automation::perfil_efectivo(profile);
     let decision = crate::energy_automation::decide(&snap, &profiles, &perfil);
     let mut results = Vec::new();
@@ -1110,7 +1110,7 @@ pub fn energy_apply(profile: &str) -> Value {
     })
 }
 
-/// Fija el perfil de energía activo.
+// / Sets the active energy profile.
 pub fn energy_set_profile(name: &str) -> Result<Value, String> {
     let profiles = load_profiles();
     if !profiles.iter().any(|p| p.name == name) {
@@ -1120,7 +1120,7 @@ pub fn energy_set_profile(name: &str) -> Result<Value, String> {
     Ok(json!({"ok": true, "active_profile": name}))
 }
 
-/// Perfiles de energía (de usuario; si no hay, los de serie).
+// / Energy profiles (user; if none, standard ones).
 pub fn energy_profiles() -> Value {
     let profiles = load_profiles();
     json!({
@@ -1130,9 +1130,9 @@ pub fn energy_profiles() -> Value {
     })
 }
 
-// ------------------------------ comunicaciones ---------------------------- //
+// --------------------------- communications ---------------------------- //
 
-/// Estado del consentimiento + bitácora.
+// / Consent status + log.
 pub fn comms_status() -> Value {
     let c = crate::comms_automation::load_consent(&consent_path());
     json!({
@@ -1144,14 +1144,14 @@ pub fn comms_status() -> Value {
     })
 }
 
-/// Guarda el consentimiento (lo edita el usuario).
+// / Save the consent (edited by the user).
 pub fn comms_set_consent(c: &Value) -> Result<Value, String> {
     let consent = crate::comms_automation::consent_from_json(c);
     crate::comms_automation::save_consent(&consent_path(), &consent)?;
     Ok(json!({"ok": true, "consent": crate::comms_automation::consent_to_json(&consent)}))
 }
 
-/// Decide qué se haría con un evento (sin ejecutar).
+// / Decide what would be done with an event (without executing).
 pub fn comms_decide(kind: &str, peer: &str, body: &str) -> Result<Value, String> {
     let k = crate::comms_automation::CommsEventKind::from_str(kind)
         .ok_or_else(|| format!("evento desconocido: {}", kind))?;
@@ -1166,7 +1166,7 @@ pub fn comms_decide(kind: &str, peer: &str, body: &str) -> Result<Value, String>
     }))
 }
 
-/// Ejecuta las decisiones de un evento de verdad (y lo registra).
+// / Executes the decisions of a true event (and records it).
 pub fn comms_handle(kind: &str, peer: &str, body: &str) -> Result<Value, String> {
     let k = crate::comms_automation::CommsEventKind::from_str(kind)
         .ok_or_else(|| format!("evento desconocido: {}", kind))?;
@@ -1188,7 +1188,7 @@ pub fn comms_handle(kind: &str, peer: &str, body: &str) -> Result<Value, String>
     Ok(json!({"ok": true, "results": results}))
 }
 
-/// Bitácora de comunicaciones.
+// / Communications log.
 pub fn comms_journal(limit: usize) -> Value {
     json!({
         "ok": true,
@@ -1196,7 +1196,7 @@ pub fn comms_journal(limit: usize) -> Value {
     })
 }
 
-// ------------------------------ puente ------------------------------------ //
+// ------------------------------ bridge ------------------------------------ //
 
 /// Apps de automatización instaladas.
 pub fn bridge_detect() -> Value {
@@ -1220,13 +1220,13 @@ pub fn bridge_detect() -> Value {
     })
 }
 
-/// Informe del puente (por qué es marginal con lo instalado hoy).
+// / Bridge report (why it is marginal with what is installed today).
 pub fn bridge_report() -> Value {
     let installed = probe_installed_automation_apps();
     crate::automation_bridge::report(&installed)
 }
 
-/// Dispara una acción de un automatizador instalado.
+// / Triggers an action from an installed automator.
 pub fn bridge_fire(
     package: &str,
     action_name: &str,
@@ -1254,7 +1254,7 @@ pub fn bridge_fire(
     }))
 }
 
-/// Bandeja de entrada de eventos venidos de otras apps.
+// / Inbox of events from other apps.
 pub fn bridge_inbox() -> Value {
     let evs = crate::automation_bridge::inbox_read(&bridge_dir());
     json!({"ok": true, "count": evs.len(), "events": evs})

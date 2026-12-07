@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# RE agresivo sin comp
+# Aggressive RE without comp
 
 > Sesión `c43310af-af89-45ae-b5b7-035f54cc288d` · agente **General** · 100 mensajes
 

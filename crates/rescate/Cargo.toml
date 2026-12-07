@@ -28,17 +28,17 @@ path = "src/main.rs"
 # this crate with the same registry cache): no new dependency is added to the
 # repository.
 # * serde / serde_json: the JSON of the release and the journal lines.
-#   * sha2: the SHA-256 of the downloaded binary.
-#   * ureq: the HTTPS client (rustls, no OpenSSL on the phone).
+# * sha2: the SHA-256 of the downloaded binary.
+# * ureq: the HTTPS client (rustls, not OpenSSL on the phone).
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.10"
-# EXACTO a proposito: el .gitignore del repo ignora los *.lock (".gitignore:8"),
-# asi que este crate se construye SIN lock en un clon nuevo.  Con "3.5.2" cargo
-# resolveria la 3.6 (la mas nueva de la serie), que usa el proveedor
-# aws-lc-rs en vez de ring: compila un monton de C (lento y pesado) y el binario
-# no es el que se ha medido.  Fijado a 3.5.2 (la version del daemon,
-# rust-core/Cargo.toml) el proveedor es ring.
+# EXACTLY on purpose: the .gitignore of the repo ignores the *.lock (".gitignore:8"),
+# so this crate is built WITHOUT lock in a new clone.  With "3.5.2" charge
+# would resolve 3.6 (the newest in the series), which the provider uses
+# aws-lc-rs instead of ring: compiles a lot of C (slow and heavy) and the binary
+# It is not the one that has been measured.  Fixed to 3.5.2 (the daemon version,
+# rust-core/Cargo.toml) provider is ring.
 ureq = { version = "=3.5.2", features = ["rustls", "json"] }
 
 [profile.release]

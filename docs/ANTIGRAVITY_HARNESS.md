@@ -1,4 +1,4 @@
-# Arnés de captura local del Language Server de Antigravity
+# Antigravity Language Server Local Capture Harness
 
 Ejecuta el **Language Server auténtico** (ARM64, `liblanguage_server.so` v2.4.1)
 dentro de este sandbox, apuntando **todo** su tráfico a un servidor local que
@@ -15,7 +15,7 @@ credenciales reales. Ver "Aislamiento" más abajo.
 | `tools/agy_harness/launch_ls.sh` | lanza el LS real bajo `qemu-aarch64-static` + PTY, con el aislamiento de red y la siembra del token |
 | `recon/captures/` | capturas y logs de cada ejecución |
 
-## Uso
+# # Use
 
 ```bash
 cd /workspace/antigravity
@@ -25,7 +25,7 @@ bash tools/agy_harness/launch_ls.sh --port 8085 --timeout 90
 TOKEN_FILE=/ruta/token.json bash tools/agy_harness/launch_ls.sh --port 8085
 ```
 
-## Tres requisitos MEASURED (sin ellos el LS muere con rc=1 y sin mensaje)
+# # Three MEASURED requirements (without them the LS dies with rc=1 and no message)
 
 1. **PTY.** El LS hace `ioctl(1, TCGETS)` al arrancar; si stdout no es una
    terminal devuelve `ENOTTY` y sale con código 1. Sin PTY el `--help` no
@@ -41,7 +41,7 @@ Además, `qemu-aarch64-static` **no imprime ningún error** (ni siquiera con
 `-strace` ni para un fichero inexistente): el fallo hay que diagnosticarlo con
 `strace` sobre el proceso qemu del host.
 
-## Aislamiento de red (garantía de "no detectable por servidores")
+# # Network isolation ("undetectable by servers" guarantee)
 
 - Todos los endpoints se apuntan a `127.0.0.1:<puerto>`:
   `-api_server_url`, `-cloud_code_endpoint`, `-analytics_server_url`,
@@ -53,7 +53,7 @@ Además, `qemu-aarch64-static` **no imprime ningún error** (ni siquiera con
   paquetes salen a Internet.
 - No se usa ninguna credencial de Google.
 
-## Lo que el LS hace realmente (medido en ejecución)
+# # What the LS actually does (measured in execution)
 
 Arranca y se inicializa:
 
@@ -81,7 +81,7 @@ Otros mensajes: `[RemoteControl] RemoteControlEnabled value: false`,
 `[RemoteControl] No signed-in account, staying disconnected`,
 `[Summaries] reconcile checked 0 conversations …`.
 
-### Ficheros de estado que escribe (rutas MEDIDAS con strace)
+# ## Write state files (MEASUREMENT routes with strace)
 
 ```
 $HOME/.gemini/jetski-standalone-oauth-token      <- token OAuth (JSON)
@@ -94,7 +94,7 @@ $HOME/.gemini/antigravity-ide/installation_id
 $HOME/.gemini/antigravity/agyhub_summaries.pb      (gyhub_summaries_proto.pb, Intentados)
 ```
 
-### Esquema real de la base SQLite (medido)
+# ## Actual SQLite base schema (measured)
 
 `conversation_summaries` (PRIMARY KEY `conversation_id`), 21 columnas:
 
@@ -112,7 +112,7 @@ group_id text
 confirman en el esquema la existencia de **combates entre agentes** (el
 agente perdedor queda marcado) y de agrupación de conversaciones.
 
-## BLOQUEO MEASURED: la puerta de autenticación
+# # MEASURED LOCK: the authentication gate
 
 Con el token local falso el LS registra:
 
@@ -137,7 +137,7 @@ contra las claves públicas de Google, o refresco contra `accounts.google.com`
 `127.0.0.1:1` un refresco real no puede completarse, de modo que el arnés
 necesita el token ya renovado.
 
-## Recomendación para el resto de la instrumentación
+# # Recommendation for the rest of the instrumentation
 
 | objetivo | cómo |
 |---|---|

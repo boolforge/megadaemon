@@ -191,7 +191,7 @@ pub struct Hit {
 // /hands the credentials over.  The politics of the shapes has to be ONE (the
 // / same prefixes, the same minimum length of the tail and the same frontier
 // / rule) or the report and the gate would disagree about what a credential
-// / es.  This function is that single source: the gate counts with it and the
+// / is.  This function is that single source: the gate counts with it and the
 // /report prints with it.
 pub fn escanear_con_valores(texto: &str) -> Vec<Hit> {
     let mut out: Vec<Hit> = Vec::new();

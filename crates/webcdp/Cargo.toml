@@ -10,7 +10,7 @@ license = "MIT"
 # MEASURED (2026-12-04): the daemon could READ the cloud of four services
 # (sync_web.rs) but it could not OPEN a page: there was no browser, no DOM,
 # no way to log in and no way to configure anything.  The owner asked for
-# "some kind of Puppeteer for the web stuff".
+# "some kind of Puppeteer for the web stuff."
 #
 # The part that speaks a protocol does NOT need the device, so it lives in a
 # crate of its own: it compiles in seconds and it is tested with a FAKE

@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Software instalado y
+# Installed software and
 
 > Sesión `cf791e13-0c95-4b97-abc7-25d5d1e78267` · agente **General** · 26 mensajes
 

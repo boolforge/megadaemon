@@ -25,7 +25,7 @@ Cero dependencias fuera de `std` (+ `serde`/`serde_json` sólo para los tipos
 públicos, que así se serializan directo en las APIs JSON del daemon). Cero
 red, cero ficheros, cero estado global. Sin `unwrap()` fuera de los tests.
 
-## Por qué se puede afirmar todo esto
+# # Why can all this be stated?
 
 Cada regla procede de una **verificación por desensamblado** sobre el binario
 real, no de documentación ni de suposiciones. El informe completo, con las
@@ -44,7 +44,7 @@ citas `fichero:línea` y los VA reales, está en `docs/LS_AUTH_ANALYSIS.md`
 | `"v1internal"` es una **global**, no un literal | header de cadena en 0x799ff50 (longitud 10 en 0x799ff58, reloc `R_AARCH64_RELATIVE` → 0x42a68b1) |
 | El **host no está cableado** | `cloudcode-pa.googleapis.com` (0x440be2c) tiene **0** referencias por código: entra como parámetro |
 
-### Lo que NO está verificado
+# ## What is NOT verified
 
 * El texto exacto que el usuario vería en `project_required` y
   `license_required`: **no está en el binario**, porque sus ramas **no
@@ -54,7 +54,7 @@ citas `fichero:línea` y los VA reales, está en `docs/LS_AUTH_ANALYSIS.md`
 * El punto de entrada de la **app cliente** que consume el `AuthResult`: está
   fuera de este `.so` (en el LS el `AuthResult` se *construye* localmente).
 
-### Cerrado en la v5 (antes NO verificado)
+# ## Closed in v5 (previously NOT verified)
 
 * Que el "slot 5" de la interfaz `AuthProvider` sea `GetEndpointURL` → **es el
   slot 2** (offset `0x28` con cabecera de *itab* de 24 B), verificado en los
@@ -78,7 +78,7 @@ citas `fichero:línea` y los VA reales, está en `docs/LS_AUTH_ANALYSIS.md`
   `/workspace/out/ANTIGRAVITY_BINARIES.md` §7 y
   `/workspace/out/LS_AUTH_ANALYSIS.md` §18.
 
-## Cómo se usa
+# # How to use
 
 ```rust
 use megadaemon_core::ls_auth::{self, UserTierResponse};
@@ -112,7 +112,7 @@ let out = outcome_from_backend_error(&err);
 assert!(!out.transient);            // 404 es TERMINAL: cierra sesión
 ```
 
-## Cómo se verifica
+# # How to verify
 
 ```bash
 # Contrato: comprueba que el código (Rust y Go) sigue cuadrando con la
@@ -131,7 +131,7 @@ cd rust-core && cargo test --lib ls_auth
 * `rustfmt --check` limpio sobre `src/ls_auth.rs` y `src/ls_auth/*.rs`.
 * `clippy` **no está instalado** en este toolchain ⇒ NO VERIFICADO.
 
-## El contrato verificado
+# # The verified contract
 
 `reference/ls_auth_contract.json` es la fuente de verdad **legible por
 máquina**: cada valor (offsets del `AuthResult`, itabs de `failure_details`,
@@ -146,7 +146,7 @@ Es también el **contrato de compatibilidad** con una futura versión del
 `AuthResult`, itabs, escritores, rutas, regla terminal), este módulo sigue
 siendo válido sin cambios.
 
-## El bug que este módulo evita
+# # The bug that this module avoids
 
 La versión v2 del informe afirmaba que el LS **no** escribía
 `has_valid_auth` ("le llega del servidor"). Era **falso**, y el error era de
@@ -156,7 +156,7 @@ un `*AuthResult`" y "byte 8 de una `string` de 16 bytes". Reconstruirlo cuesta
 un binario, 161 682 funciones y 645 546 instrucciones `ADRP`; equivocarse
 cuesta un prompt de login que no aparece.
 
-## Hacia dónde va (siguiente tarea)
+# # Where are you going (next task)
 
 1. Cliente HTTP real contra `cloudcode-pa.googleapis.com` con la misma
    política (`== 200` y nada más) y la misma clasificación terminal/transitoria.

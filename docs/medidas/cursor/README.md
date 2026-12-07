@@ -1,4 +1,4 @@
-# Datos medidos — RE de contratos de Cursor 3.32.4
+# Measured Data — Cursor Contract RE 3.32.4
 
 Estos ficheros son la **parte medida** del RE del paquete oficial
 `cursor_3.32.4_amd64.deb` (linux-x64, 230 561 828 B).

@@ -10,7 +10,7 @@ fichero: **22/22 ficheros tocados parsean**), `git log/diff/show` y lectura
 directa del código.
 **Los 4 bugs de `backup_apps.rs` que ya arreglaste NO se han tocado.**
 
-## 0. Base de la rama (desviación consciente del enunciado)
+# #0. Base of the branch (conscious deviation from the statement)
 
 El enunciado pedía `rama/audit-calidad-2026-11-23` **desde `main`**. La rama
 se ha creado desde el **HEAD real del trunk** (`rama/fix-ci-2026-11-23` @
@@ -30,7 +30,7 @@ integre.
 
 ---
 
-## 1. Tabla de hallazgos
+# #1. Findings Table
 
 Severidad: **P0** = pérdida de datos / deja el sistema muerto ·
 **P1** = corruption/fallo silencioso con impacto real ·
@@ -41,7 +41,7 @@ podido demostrar leyendo el código) · **PENDIENTE**.
 Las líneas citadas son las del **base `0ba46cb`** (donde estaba el defecto);
 la columna "ahora" es la línea del arreglo en esta rama.
 
-### A) Datos y persistencia (riesgo de pérdida de datos)
+# ## A) Data and persistence (risk of data loss)
 
 | # | fichero:línea | clase | sev | estado | commit | ahora |
 |---|---|---|---|---|---|---|
@@ -68,7 +68,7 @@ la columna "ahora" es la línea del arreglo en esta rama.
 | A-21 | `drive_client.rs:324` (`download_to_file`) | la descarga en streaming escribía EN EL DESTINO | **P1** | ARREGLADO | `c38d77f` | `drive_client.rs:328` |
 | A-22 | `antigravity_endpoint.rs:261,346` (parcheo de binarios) | parchea el binario en el sitio (sí hace respaldo) | P2 | **NO VERIFICADO** (ver §3) | — | — |
 
-### B) Planificación, cola y cuotas
+# ## B) Planning, queuing and quotas
 
 | # | fichero:línea | clase | sev | estado | commit | ahora |
 |---|---|---|---|---|---|---|
@@ -81,7 +81,7 @@ la columna "ahora" es la línea del arreglo en esta rama.
 | B-7 | `webui.rs:3672` + `coordination.rs:399,421` | una tarea en **'running'** con lease caducada NUNCA se liberaba ⇒ trabajo perdido | **P1** | ARREGLADO | `b753fcf` | `webui.rs:3668` |
 | B-8 | `quota_guard.rs:387` (`registrar_uso` sin `persistir()`) | el uso real observado se perdía en cada reinicio | P2 | ARREGLADO | `22052a0` | `quota_guard.rs:387` |
 
-### C) Auto-actualización y supervisión
+# ## C) Self-updating and monitoring
 
 | # | fichero:línea | clase | sev | estado | commit | ahora |
 |---|---|---|---|---|---|---|
@@ -89,7 +89,7 @@ la columna "ahora" es la línea del arreglo en esta rama.
 | C-2 | `self_update.rs:432` (`Err(_) => None`) | se instala **sin verificar** si falta el `.sha256` | **P0** | ARREGLADO | `9f0e1d6` | `self_update.rs:452` |
 | C-3 | `self_update.rs:258` (jitter del mtime del binario) | sincronización de toda la flota + doc que miente | P3 | ARREGLADO | `e0e009f` | `self_update.rs:267` |
 
-### D) Seguridad de secretos
+# ## D) Security of secrets
 
 | # | fichero:línea | clase | sev | estado | commit | ahora |
 |---|---|---|---|---|---|---|
@@ -100,7 +100,7 @@ la columna "ahora" es la línea del arreglo en esta rama.
 | D-5 | `providers.rs:861` (copia del vault corrupto) | copia de las API keys legible + error callado | **P1** | ARREGLADO | `987bfbc` | `providers.rs:866` |
 | D-6 | `antispam.rs:355` (`SpamLists::save`) | las listas se creaban 0644 (chmod con el error callado) | P2 | ARREGLADO | `894b7bb` | `antispam.rs:348` |
 
-### E) Calidad y consistencia transversal
+# ## E) Quality and transversal consistency
 
 | # | fichero:línea | clase | sev | estado | commit | ahora |
 |---|---|---|---|---|---|---|
@@ -121,7 +121,7 @@ descartados con motivo (E-2, E-7)**. La rama tiene **39 commits en total**
 
 ---
 
-## 2. Los 32 commits de código (uno por bug)
+# #2. The 32 code commits (one per bug)
 
 ```
 9839c76 fix(util_fs): escritura atómica CANÓNICA (antes: fs::write trunca el destino)
@@ -163,7 +163,7 @@ Cada mensaje explica **qué se midió**, no qué se quiso hacer (PROTOCOLO_FLOCK
 
 ---
 
-## 3. Los NO VERIFICADOS (NO se han arreglado) y CÓMO VERIFICARLOS
+# #3. UNVERIFIED Ones (NOT Fixed) and HOW TO VERIFY THEM
 
 Cada uno lleva el **comando exacto** para confirmarlo o descartarlo (el root
 es el único que puede compilar: aquí un `cargo` mata al sandbox por OOM).
@@ -262,7 +262,7 @@ se marca como incompleta.
 
 ---
 
-## 4. Qué se ha revisado y qué no
+# #4. What has been reviewed and what has not
 
 **Revisado a fondo (leído entero):** `http_transfer.rs`, `drive_native.rs`
 (download/upload), `drive_client.rs`, `backup_crypto.rs` (KDF/AAD/nonce/
@@ -298,7 +298,7 @@ antigravity_*, re_*, …). Queda para la siguiente ronda.
 
 ---
 
-## 5. Lo que tiene que hacer el root
+# #5. What root has to do
 
 1. **Compilar y testear** (aquí no se pudo):
    `cd rust-core && cargo test --release --all-targets`.
@@ -324,7 +324,7 @@ antigravity_*, re_*, …). Queda para la siguiente ronda.
    `providers.rs`, `antispam.rs`, `agyshim.rs`, `webui.rs`, `coordination.rs`
    y `quota_guard.rs`.
 
-## 6. Patrón que queda para el resto de la flota
+# #6. Skipper left for the rest of the fleet
 
 1. **Escribir en `<destino>.tmp` y renombrar** (`util_fs::write_atomic`): un
    `fs::write` sobre un fichero de estado **trunca** el destino; si el
@@ -345,7 +345,7 @@ antigravity_*, re_*, …). Queda para la siguiente ronda.
 
 ---
 
-## 7. Entrega (para el root)
+# #7. Delivery (for root)
 
 * **Rama:** `rama/audit-calidad-2026-11-23` · **base:** `0ba46cb`
   (`rama/fix-ci-2026-11-23`, el HEAD real del trunk) · **sin push**.

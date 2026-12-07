@@ -1,9 +1,9 @@
-# RE — DeepSeek-Reasonix (el "DeepSeek Code" que sí existe)
+# RE — DeepSeek-Reasonix (the "DeepSeek Code" that does exist)
 
 **Fecha de la medición:** 2026-11-27 · **Todo lo que hay aquí está medido**, con su
 ruta y su hash. Lo que no se pudo medir va marcado **NOT MEASURED**.
 
-## 0. PRIMERO, EL HALLAZGO MEASURED: "DEEPSEEK CODE" NO EXISTE COMO AGENTE
+# #0. FIRST, THE MEASURED FINDING: "DEEPSEEK CODE" DOES NOT EXIST AS AN AGENT
 
 DeepSeek **no ha publicado un agente de código**. Lo oficial de DeepSeek es:
 
@@ -39,7 +39,7 @@ pide el encargo. Los otros dos quedan **NOT MEASURED** (menorBrain).
 contrato en vez de adivinarlo). Clonado en `/tmp/dsr` (**fuera** del repo: no se
 versiona código de terceros).
 
-## 2. Estructura (medida)
+# #2. Structure (measurement)
 
 ```
 cmd/    reasonix · e2ebench · extension-protocol-gen · reasonix-plugin-example
@@ -94,7 +94,7 @@ El nuestro tiene `tool_policy.rs` (decisión) + `sandbox_linux.rs` (aislamiento)
 ahora `crates/redact` (redacción). Los que **nos faltan**: `redirectguard`,
 `egress`, `evidence` y `shellsafe` como subsistemas separados.
 
-## 5. El modelo de permisos (medido)
+# #5. The Permissions Model (Measured)
 
  allow (72) · **ask (72)** · deny (23) · auto (31) · sandbox (1)
 
@@ -122,7 +122,7 @@ el diseño de MegaDaemon es el estándar de facto.
 *ablation* = poder medir cuánto aporta cada pieza del agente (justo lo que
 hemos hecho a mano con la cobertura del módulo Go).
 
-## 7. Variables de entorno (medidas)
+# #7. Environment variables (measurements)
 
 | variable | apariciones | para qué |
 |---|---:|---|
@@ -138,7 +138,7 @@ hemos hecho a mano con la cobertura del módulo Go).
 | `REASONIX_LANG` | 26 | idioma |
 | `REASONIX_THEME` / `REASONIX_THEME_STYLE` | 10 / 9 | tema de la TUI |
 
-## 8. Other piezas medidas
+# #8. Other pieces measurements
 
 * `internal/runtime/agent/tool_receipts.go` ⇒ **recibos de las llamadas a tool**
   (auditoría por llamada). Es el mismo concepto que el `receipt` de la
@@ -150,7 +150,7 @@ hemos hecho a mano con la cobertura del módulo Go).
   cancelación.
 * La TUI es con **Ink** (React para terminal) ⇒ mismo approach que la nuestra.
 
-## 9. Lo que NO se midió
+# #9. What was NOT measured
 
 * **El binario compilado**: no se compiló en esta sesión (la JVM del import de
   Codex ocupaba la RAM y el root prohibió `cargo`; aquí el build es de Go y
@@ -159,7 +159,7 @@ hemos hecho a mano con la cobertura del módulo Go).
 * El **comportamiento en ejecución** de los 8 subsistemas de seguridad.
 * `lessweb/deepcode-cli` y `QingJ01/DeepSeekCode`: **NOT MEASURED**.
 
-## 10. Cómo reproducir
+# #10. How to Play
 
 ```bash
 git clone --depth 1 https://github.com/esengine/DeepSeek-Reasonix.git /tmp/dsr

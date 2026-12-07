@@ -1,4 +1,4 @@
-# NORMA DE TRABAJO — workspace único de Antigravity
+# WORK STANDARD — Antigravity's unique workspace
 
 > Norma **general** para cualquier agente, tarea o sesión que toque Antigravity,
 > Gemini, Go o el Language Server. Existe para que el trabajo de distintos agentes
@@ -8,7 +8,7 @@
 
 ---
 
-## 0. Por qué existe esta norma
+# #0. Why does this rule exist?
 
 Los espacios de trabajo de este entorno son **compartidos** (NFS) y los ejecutan
 varios agentes a la vez. Los tres fallos que ya han costado tiempo:
@@ -23,7 +23,7 @@ commitear**, y **backup verificable con SHA-256**.
 
 ---
 
-## 1. Dónde vive cada cosa
+# #1. Where everything lives
 
 | Tipo de cosa | Ubicación canónica | Notas |
 |---|---|---|
@@ -44,7 +44,7 @@ commitear**, y **backup verificable con SHA-256**.
 
 ---
 
-## 2. Reglas de escritura
+# #2. Writing rules
 
 1. **Nada de copias**: un artefacto vive en **un** sitio. Los enlaces simbólicos
    (`/workspace/out` → `antigravity/docs`) sirven de compatibilidad, no de duplicado.
@@ -60,7 +60,7 @@ commitear**, y **backup verificable con SHA-256**.
 
 ---
 
-## 3. Reglas de commit (repos compartidos)
+# #3. Commit rules (shared repos)
 
 ```bash
 # NUNCA:  git add -A    /    git add .
@@ -78,7 +78,7 @@ git push origin <rama-del-agente>
 
 ---
 
-## 4. Protocolo de backup (norma general)
+# # 4. Backup protocol (general rule)
 
 **Cuándo**: al cerrar una fase, y siempre **antes** de una restructuración que mueva
 ficheros.
@@ -104,7 +104,7 @@ Credencial: `/workspace/md-secrets/gdrive_credentials.json` (0600).
 
 ---
 
-## 5. Coordinación y saturación del entorno
+# # 5. Coordination and saturation of the environment
 
 El entorno tiene **2 CPUs y 3 GB de RAM** (límite del cgroup) sobre NFS. Reglas:
 
@@ -126,7 +126,7 @@ El entorno tiene **2 CPUs y 3 GB de RAM** (límite del cgroup) sobre NFS. Reglas
 
 ---
 
-## 6. Ciclo de trabajo recomendado
+# #6. Recommended Duty Cycle
 
 ```
 1. LEER      docs/BACKLOG.md  -> elegir el punto abierto más rentable
@@ -142,7 +142,7 @@ El entorno tiene **2 CPUs y 3 GB de RAM** (límite del cgroup) sobre NFS. Reglas
 
 ---
 
-## 7. Reglas de la emulación y la instrumentación
+# #7. Rules of emulation and instrumentation
 
 * **El shim de ocultación va en la frontera** (proceso de `qemu`), no dentro del
   guest, cuando el objetivo es un binario **Go**: Go usa syscalls crudos y lee
@@ -157,7 +157,7 @@ El entorno tiene **2 CPUs y 3 GB de RAM** (límite del cgroup) sobre NFS. Reglas
 
 ---
 
-## 8. Qué está prohibido
+# #8. What is prohibited
 
 * Mover o borrar ficheros de otro agente.
 * `git add -A` / `git add .` en repos compartidos.

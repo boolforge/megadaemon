@@ -1,35 +1,35 @@
-//! The installation of the new binary and the rollback.
+// ! The installation of the new binary and the rollback.
 //!
-//! THE ORDER (it is the whole safety of the rescue)
+// ! THE ORDER (it is the whole safety of the rescue)
 //! ------------------------------------------------
-//!   1. The SHA-256 of the file that is going to be installed is checked
-//!      against the published one.  If it does not match, NOTHING happens.
+// !   1. The SHA-256 of the file that is going to be installed is checked
+// !      against the published one.  If it does not match, NOTHING happens.
 //!   2. The binary that is in service is copied to `megadaemon-core.prev`
-//!      (it is NEVER deleted: it is the way back).
+// !      (it is NEVER deleted: it is the way back).
 //!   3. The new binary is written to `megadaemon-core.new`, it gets the
 //!      permissions 755 and it is renamed over `megadaemon-core`.  The
-//!      rename is atomic: the file in service is either the old one or the
-//!      new one, never a half written one.
-//!   4. The SHA-256 of the installed file is checked again.
+// !      rename is atomic: the file in service is either the old one or the
+// !      new one, never a half written one.
+// !   4. The SHA-256 of the installed file is checked again.
 
 use std::path::Path;
 
 use crate::checksum;
 
-/// The result of an installation.
+// / The result of an installation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstallReport {
-    /// Whether the binary was installed.
+    // /Whether the binary was installed.
     pub installed: bool,
-    /// The SHA-256 of the file that is in service now.
+    // / The SHA-256 of the file that is in service now.
     pub sha256: String,
     /// The SHA-256 that was preserved in the `.prev`.
     pub previous_sha256: Option<String>,
-    /// The detail, for the human.
+    // / The detail, for the human.
     pub detail: String,
 }
 
-/// The SHA-256 of the binary in service (None when it does not exist).
+// / The SHA-256 of the binary in service (None when it does not exist).
 pub fn binary_sha256(install_dir: &Path) -> Option<String> {
     let path = install_dir.join(crate::config::BINARY_NAME);
     checksum::sha256_file(&path).ok()
@@ -193,11 +193,11 @@ pub fn rollback_to_prev(install_dir: &Path) -> Result<InstallReport, String> {
     })
 }
 
-/// Gives the permissions 755 to a file.
+// / Gives the permissions 755 to a file.
 ///
-/// The file that comes from the network has NO permissions: without this it
-/// cannot even be started (and the test of the downloaded binary would fail
-/// with a "Permission denied" that has nothing to do with the build).
+// / The file that comes from the network has NO permissions: without this it
+// / cannot even be started (and the test of the downloaded binary would fail
+// / with a "Permission denied" that has nothing to do with the build).
 pub fn make_executable(path: &Path) -> Result<(), String> {
     #[cfg(unix)]
     {
@@ -209,7 +209,7 @@ pub fn make_executable(path: &Path) -> Result<(), String> {
         std::fs::set_permissions(path, permissions)
             .map_err(|e| format!("could not set the permissions of {}: {e}", path.display()))?;
     }
-    #[cfg(not(unix))]
+    # [cfg(not(unix))]
     {
         let _ = path;
     }

@@ -43,7 +43,7 @@ use std::sync::Mutex;
 // / client can ask their own question.
 pub const HOLD_POR_DEFECTO_SEGS: u64 = 1740;
 
-// / Hook timeout on the client.
+// /Hook timeout on the client.
 pub const TIMEOUT_HOOK_SEGS: u64 = 1800;
 
 // / That a person decides about the plan.
@@ -83,7 +83,7 @@ pub fn comportamiento(decision: &Decision) -> Comportamiento {
 // / "No decision" is an **empty** response: it is what the client
 // / interprets it as "no opinion" and raises its own question.
 // / An empty body is never returned due to a format error: if the reason
-// / has quotes are escaped.
+// /has quotes are escaped.
 # [must_use]
 pub fn cuerpo_respuesta(decision: &Decision) -> String {
     let decision_json = match decision {
@@ -137,7 +137,7 @@ pub fn hold_efectivo(segundos_configurados: u64) -> u64 {
 /// Decide si un `Origin` viene del propio daemon.
 ///
 /// `None` (el cliente no manda `Origin`) se acepta: el hook del cliente no
-// / sends it, but a browser always sends it in a cross POST. A
+// / sends it, but a browser always sends it in a cross POST. TO
 /// `Origin` que no sea local se rechaza, para que un formulario de otro
 // / site cannot approve a plan.
 # [must_use]
@@ -222,7 +222,7 @@ pub struct Revision {
 ///
 // / Each review is decided **only once**: the first to decide wins and
 /// el resto recibe `false`. Eso evita el caso peligroso de dos personas (o
-// / two threads) that approve and deny at the same time.
+// /two threads) that approve and deny at the same time.
 #[derive(Debug, Default)]
 pub struct PuertaDePlanes {
     pendientes: Mutex<BTreeMap<String, Revision>>,
@@ -230,7 +230,7 @@ pub struct PuertaDePlanes {
 }
 
 impl PuertaDePlanes {
-    // / Empty record.
+    // /Empty record.
     # [must_use]
     pub fn new() -> Self {
         Self {
@@ -247,7 +247,7 @@ impl PuertaDePlanes {
     // / The counter is **per record**, the same as in the upstream: the
     // / uniqueness of the identifier goes hand in hand with the record that issues it
     // / (in the daemon there is only one plan door, so there is no
-    // / collision). Whoever saves an identifier must also save
+    // /collision). Whoever saves an identifier must also save
     // / What record did it come from?
     pub fn aparcar(&self, mut revision: Revision, ahora_ms: u64) -> String {
         let n = self.contador.fetch_add(1, Ordering::Relaxed);
@@ -274,7 +274,7 @@ impl PuertaDePlanes {
         self.pendientes.lock().ok()?.get(id).map(|r| r.plan.clone())
     }
 
-    // / Decides a review on hold.
+    // / You decide to review on hold.
     ///
     /// Devuelve `false` si no hay ninguna revision con ese identificador
     // / (already decided, expired or canceled).
@@ -307,7 +307,7 @@ impl PuertaDePlanes {
 mod tests {
     use super::*;
 
-    // / Unique temporary directory for this test.
+    // /Unique temporary directory for this test.
     ///
     // / The name has PID and nanos: two tests of the same module that are
     // / run at the same time (or twice in a row on the same node, with the

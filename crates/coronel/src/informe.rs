@@ -10,7 +10,7 @@
 // ! The policy of the credential forms is the one of the gate of the
 //! secrets (`crates/gates/src/secretos.rs`): the same for the gate and
 // ! for the report, because if they differed one of them would let through
-// ! what the others forbids.
+// ! what the others forbid.
 
 use crate::plan::Opciones;
 use megadaemon_herramientas::para;

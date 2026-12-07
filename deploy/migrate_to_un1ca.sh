@@ -2,23 +2,23 @@
 # =====================================================================
 # migrate_to_un1ca.sh — migración automatizada y REVERSIBLE a UN1CA
 #
-# Garlic:  1 backup completo  2 inventario  3 verificación  4 (flash manual)
-#          5 post-flash (Magisk, módulos, Swift Backup)  6 verificación
+# Garlic: 1 full backup 2 inventory 3 verification 4 (manual flash)
+# 5 post-flash (Magisk, modules, Swift Backup) 6 verification
 #
 #GARANTÍAS
-#   * IDEMPOTENTE: se puede relanzar sin romper nada (todo se comprueba antes
-#     de actuar).
-#   * NUNCA borra: los datos del sistema actual se quedan intactos; el
-#     "wipe" sólo ocurre si el operador lo pide explícitamente con --wipe.
-#   * TRAZABLE: cada paso se registra en /sdcard/migracion_log.txt.
-#   * ABORTABLE: Ctrl-C en cualquier momento deja el sistema como estaba
-#     (salvo el flash, que es el punto de no retorno y va fuera del script).
+# * IDEMPOTENT: can be relaunched without breaking anything (everything is checked before
+# to act).
+# * NEVER erases: current system data is left intact; he
+# "wipe" only occurs if the operator explicitly requests it with --wipe.
+# * TRACEABLE: each step is recorded in /sdcard/migracion_log.txt.
+# * ABORTABLE: Ctrl-C at any time leaves the system as it was
+# (except the flash, which is the point of no return and goes outside the script).
 #
-# Uso:
-#   sh migrate_to_un1ca.sh --backup        # sólo backup (seguro, por defecto)
-#   sh migrate_to_un1ca.sh --restore       # post-flash: restaura módulos y apps
+# Use:
+# sh migrate_to_un1ca.sh --backup # backup only (safe, default)
+# sh migrate_to_un1ca.sh --restore # post-flash: restore modules and apps
 #   sh migrate_to_un1ca.sh --verify        # sólo verificación
-#   sh migrate_to_un1ca.sh --wipe          # AVISO: borra /data (confirmación)
+# sh migrate_to_un1ca.sh --wipe # WARNING: wipe /data (commit)
 #
 # v13.2.5 — https://github.com/boolforge/megadaemon
 # =====================================================================
@@ -55,7 +55,7 @@ mkdir -p "$BK" 2>/dev/null || true
 : > "$LOG" 2>/dev/null || true
 
 # ---------------------------------------------------------------------
-# Inventario (idempotente, siempre)
+# Inventory (idempotent, always)
 # ---------------------------------------------------------------------
 inventory() {
     log "== INVENTARIO =="
@@ -89,7 +89,7 @@ inventory() {
         d="$BK/inventory/csc"; mkdir -p "$d"
         cp -f "$p" "$d/$(echo "$p" | tr '/' '_')" 2>/dev/null
     done
-    # APNs / ajustes
+    # APNs / settings
     settings list global > "$BK/inventory/settings_global.txt" 2>/dev/null
     settings list secure > "$BK/inventory/settings_secure.txt" 2>/dev/null
     settings list system  > "$BK/inventory/settings_system.txt" 2>/dev/null
@@ -109,7 +109,7 @@ backup() {
         dd if="$src" of="$BK/partitions/$part.img" bs=4M 2>>"$LOG" && \
             sha256sum "$BK/partitions/$part.img" >> "$BK/partitions/manifest.sha256"
     done
-    # efs/persist: NO se copian por defecto (contienen IMEI; se documenta la ruta)
+    # efs/persist: NOT copied by default (contains IMEI; path is documented)
     log "  NOTE: efs/persist NO se copian (contienen IMEI); su copia exige --efs"
     if [ "${1:-}" = "--efs" ]; then
         for part in efs persist; do
@@ -117,16 +117,16 @@ backup() {
             [ -b "$src" ] && dd if="$src" of="$BK/partitions/$part.img" bs=4M 2>>"$LOG"
         done
     fi
-    # módulos Magisk completos
+    # complete Magisk modules
     cp -a /data/adb/modules "$BK/modules/" 2>/dev/null
     # configuración de Magisk
     cp -a /data/adb/magisk "$BK/config/magisk" 2>/dev/null
-    # CSC original (ya collected en inventory)
-    # manifiesto final
+    # Original CSC (already collected in inventory)
+    # final manifesto
     (cd "$BK" && find . -type f -printf '%s %p\n' 2>/dev/null | sort) > "$BK/manifest.txt"
     sha256sum "$BK/manifest.txt" > "$BK/manifest.txt.sha256"
     log "  backup completo en $BK ($(du -sh "$BK" 2>/dev/null | cut -f1))"
-    # subir a Drive si hay rclone configurado
+    # upload to Drive if rclone is configured
     if command -v rclone >/dev/null 2>&1; then
         log "  subiendo a $DRIVE/$STAMP ..."
         rclone copy "$BK" "$DRIVE/$STAMP" --stats 30s --stats-one-line >>"$LOG" 2>&1 && \
@@ -140,7 +140,7 @@ backup() {
 }
 
 # ---------------------------------------------------------------------
-# Restauración (tras el flash)
+# Restoration (after flash)
 # ---------------------------------------------------------------------
 restore() {
     log "== RESTAURACIÓN POST-FLASH =="

@@ -1,7 +1,7 @@
-//! Durable SQLite Job Queue with Leases, Idempotency & Crash Recovery (PoC 4).
+// ! Durable SQLite Job Queue with Leases, Idempotency & Crash Recovery (PoC 4).
 //!
-//! Replaces ad-hoc JSON task files for long-running background work (indexing,
-//! drive-sync, reverse engineering) with atomic SQLite leases and retries.
+// ! Replaces ad-hoc JSON task files for long-running background work (indexing,
+// ! drive-sync, reverse engineering) with atomic SQLite leases and retries.
 
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
+# [serde(rename_all = "snake_case")]
 pub enum JobStatus {
     Pending,
     Running,
@@ -103,7 +103,7 @@ impl JobQueue {
         Connection::open(&self.db_path).map_err(|e| format!("open job db: {}", e))
     }
 
-    /// Enqueues a job idempotently: if an existing non-canceled job has the same
+    // / Enqueues a job idempotently: if an existing non-canceled job has the same
     /// `idempotency_key`, returns that existing job without duplicating side effects.
     pub fn enqueue(
         &self,
@@ -279,12 +279,12 @@ impl JobQueue {
     }
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
 
-    #[test]
+    # [test]
     fn durable_queue_idempotency_retry_and_lease_recovery() {
         let dir = std::env::temp_dir().join(format!("mg_jobs_{}", std::process::id()));
         let db = dir.join("jobs.db");

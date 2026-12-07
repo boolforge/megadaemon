@@ -8,7 +8,7 @@
 
 ---
 
-## Index of this file
+# # Index of this file
 
 1. [The one-liner](#1-the-one-liner)
 2. [The install layout](#2-the-install-layout)
@@ -24,7 +24,7 @@
 
 ---
 
-## 1. The one-liner
+# #1.The one-liner
 
 `deploy/megadaemon-oneliner.sh` (115,146 bytes) is the whole installation.
 Its header (`:1-52`) documents ten automatic steps:
@@ -52,7 +52,7 @@ sh -c 'curl -fsSL --retry 3 https://raw.githubusercontent.com/boolforge/megadaem
 sh deploy/megadaemon-oneliner.sh --pc
 ```
 
-## 2. The install layout
+# #2.The install layout
 
 From the header of the one-liner (`:71-90`):
 
@@ -80,7 +80,7 @@ URL.
 header (`deploy/99-megadaemon.sh:23-26`) records that this caused the
 supervisor to relaunch a binary that no longer existed.
 
-## 3. The tunnel
+# #3.The tunnel
 
 `deploy/98-cloudflared.sh` is installed as `/data/adb/service.d/98-cloudflared.sh`
 and is **independent of the daemon**. Its header (`:1-20`) gives the reason:
@@ -103,7 +103,7 @@ appeared to have no tunnel URL and the watchdog restarted the tunnel every
 60 s for no reason; and the tunnel must not depend on Termux, because Termux
 is an app the user can close.
 
-### 3.1 How to read a tunnel failure
+# ## 3.1 How to read a tunnel failure
 
 From the memory topic `mitm-proxy-2026-11-23`:
 
@@ -119,7 +119,7 @@ URL works again as soon as the daemon comes up — and **restarting the phone
 is the wrong fix**, because restarting kills cloudflared and rotates the
 hostname, forcing the channel to be republished.
 
-## 4. The relay
+# #4.The relay
 
 `deploy/relay-pc.sh` is the canonical channel on the user's PC. Its header
 (`:1-40`) explains the topology:
@@ -151,7 +151,7 @@ when the phone is not on the same LAN).
 The phone emits a UDP beacon on the broadcast port 9099 with its IP, which
 the relay uses to discover the phone (`deploy/relay-pc.sh:53-56`).
 
-## 5. The stack scripts
+# #5.The stack scripts
 
 | Script | Role | Measured lesson it encodes |
 |---|---|---|
@@ -223,7 +223,7 @@ fleet believes the phone is down; the script reads
 `state/channel.json` from the repo and probes the candidate URLs in order
 (`tools/md_mcp.sh:33-63`).
 
-## 9. The tools available on the device
+# # 9. The tools available on the device
 
 From the header of `tools/md_mcp.sh:1-20`, measured on 2026-11-21:
 
@@ -253,7 +253,7 @@ The daemon's own catalog is much larger — see
 and the **sha256 of the artifact on the phone** is compared with the
 reassembled one (memory topic `megadaemon-fleet-collab`).
 
-## 10. The measured timings
+# # 10. The measured timings
 
 All of these come from the memory topics and the dated code comments; none
 was re-measured in this session.
@@ -277,7 +277,7 @@ foreground, must be moved to a background process on the device and the
 result brought back in one block
 (`tar` → `base64` → `cat` with a large `max_chars`).
 
-## 11. What is missing
+# # 11. What is missing
 
 | Gap | Detail |
 |---|---|

@@ -1,70 +1,70 @@
-//! El agente LEE, PROCESA y CONSERVA lo que el jefe dice y lo que llega.
+// ! The agent READS, PROCESSES and KEEPS what the boss says and what arrives.
 //!
-//! MEDIDO (2026-12-03, el jefe): "el agente lee y conserva las
-//! conversaciones y los envios de mensajes, los procesa ya".  El daemon ya
+// ! MEASURED (2026-12-03, the boss): "the agent reads and keeps the
+// ! conversations and message sending, it processes them now." The daemon already
 //! SABIA leerlos (`sync_chats` guarda el almacen; `messaging::ingest_all`
-//! mete la mensajeria en el MISMO almacen), pero no habia nadie que los
-//! PROCESSARA ni que los CONSERVARA: las conversaciones se acumulaban en
-//! disco y nadie las miraba.
+// ! puts the courier in the SAME warehouse), but there was no one to
+// ! PROCESS or KEEP them: the conversations accumulated in
+// ! disk and nobody was looking at them.
 //!
-//! Este modulo hace las tres cosas:
+// ! This module does all three things:
 //!
-//!   1. LEE: el almacen de conversaciones (que incluye la mensajeria
-//!      ingestada como conversaciones).
-//!   2. PROCESA: calcula el estado (quien esta esperando respuesta, que
-//!      conversacion se ha movido, cuantos mensajes hay) y, si el jefe
-//!      eligio un modelo, le pide un RESUMEN de verdad.
-//!   3. CONSERVA: escribe el digest en disco (markdown + indice NDJSON +
-//!      puntero al ultimo) para que no se pierda y se pueda releer.
+// !   1. READ: the conversation store (which includes messaging
+// !      ingested as conversations).
+// !   2. PROCESS: calculates the status (who is waiting for a response, what
+// !      conversation has moved, how many messages there are) and, if the boss
+// !      I chose a model, it asks for a true SUMMARY.
+// !   3. PRESERVE: write the digest to disk (markdown + NDJSON index +
+// !      pointer to the last one) so that it is not lost and can be reread.
 //!
-//! El texto que sale del movil pasa SIEMPRE por el redactor de secretos
+// ! The text that comes out of the cell phone ALWAYS goes through the secrets editor
 //! (`voice_runtime::redact`): un digest se escribe en un fichero y puede
-//! acabar en Drive; una key no puede.
+// ! end in Drive; a key cannot.
 //!
-//! HONESTIDAD: si el modelo falla, el digest se genera igualmente (el
-//! determinista) y dice EN EL RESULTADO que el modelo no se pudo usar y
-//! por que.  Un digest nunca es "resumen del modelo" cuando no lo fue.
+// ! HONESTY: if the model fails, the digest is generated anyway (the
+// ! deterministic) and says IN THE RESULT that the model could not be used and
+// ! because.  A digest is never a "model summary" when it was not.
 
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
-/// Una conversacion ya procesada (lo que el digest cuenta de ella).
+// / A conversation already processed (what the digest tells about it).
 #[derive(Clone, Debug)]
 pub struct Resumen {
-    /// Servicio (whatsapp, telegram, chatgpt, ...).
+    // / Service (whatsapp, telegram, chatgpt, ...).
     pub service: String,
-    /// Titulo legible (o el id si no lo hay).
+    // / Legible title (or the id if there is none).
     pub titulo: String,
-    /// Identificador de la conversacion (dentro del servicio).
+    // / Conversation identifier (within the service).
     pub conversation_id: String,
-    /// Mensajes VERIFICADOS (los no verificados no cuentan).
+    // / VERIFIED messages (unverified ones do not count).
     pub mensajes: usize,
-    /// Interlocutores vistos (sin duplicados, ordenados).
+    // / Interlocutors seen (no duplicates, ordered).
     pub participantes: Vec<String>,
-    /// Ultima actividad conocida (epoch).
+    // / Last known activity (epoch).
     pub updated_at: i64,
-    /// El ultimo mensaje lo escribio el otro: hay algo que responder.
+    // / The last message was written by the other: there is something to answer.
     pub esperando: bool,
-    /// Ultimo mensaje (texto, ya redactado y recortado).
+    // / Last message (text, already written and cut).
     pub ultimo: String,
 }
 
-/// Estado agregado del almacen.
+// / Aggregated warehouse status.
 #[derive(Clone, Debug, Default)]
 pub struct Estado {
-    /// Conversaciones por servicio.
+    // / Conversations by service.
     pub por_servicio: BTreeMap<String, usize>,
-    /// Conversaciones leidas.
+    // / Read conversations.
     pub conversaciones: usize,
-    /// Mensajes verificados, en total.
+    // /Verified messages, in total.
     pub mensajes: usize,
-    /// Conversaciones donde el ultimo mensaje es del otro (nos esperan).
+    // / Conversations where the last message is from the other (they are waiting for us).
     pub esperando: usize,
-    /// Conversaciones con al menos un mensaje.
+    // / Conversations with at least one message.
     pub con_mensajes: usize,
 }
 
-/// Ahora (epoch).  Envuelto para poder probar sin reloj real.
+// / Now (epoch).  Wrapped so you can test without real watch.
 fn ahora() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -82,17 +82,17 @@ fn recortar(s: &str, max: usize) -> String {
     format!("{}...", cut.trim_end())
 }
 
-/// Fecha legible (UTC) para el digest.
+// / Readable date (UTC) for the digest.
 pub fn fecha(epoch: i64) -> String {
     if epoch <= 0 {
         return "unknown".to_string();
     }
-    // Sin chrono: se calcula el calendario a mano (UTC).
+    // Without chrono: the calendar is calculated by hand (UTC).
     let dias = epoch / 86_400;
     let seg = epoch % 86_400;
     let (h, m) = (seg / 3600, (seg % 3600) / 60);
-    // 1970-01-01 + dias (ciclo de 400 anos con los anos bisiestos del
-    // calendario gregoriano).
+    // 1970-01-01 + days (400 year cycle with leap years)
+    // Gregorian calendar).
     let mut anio = 1970i64;
     let mut d = dias;
     loop {
@@ -155,7 +155,7 @@ pub fn procesar(
             estado.con_mensajes += 1;
         }
         let ultimo = verificados.last().copied();
-        // "user" = el jefe; cualquier otra cosa = el otro.
+        // "user" = the boss; anything else = the other.
         let esperando = ultimo.map(|m| m.author != "user").unwrap_or(false);
         if esperando {
             estado.esperando += 1;
@@ -190,7 +190,7 @@ pub fn procesar(
                 .unwrap_or_default(),
         });
     }
-    // Mas reciente primero; a igualdad, mas mensajes.
+    // Most recent first; equal, more messages.
     resumenes.sort_by(|a, b| {
         b.updated_at
             .cmp(&a.updated_at)
@@ -199,7 +199,7 @@ pub fn procesar(
     (estado, resumenes)
 }
 
-/// El markdown del digest (lo que se CONSERVA en disco).
+// / The markdown of the digest (what is KEPT on disk).
 fn markdown(kind: &str, estado: &Estado, resumenes: &[Resumen], modelo: &str) -> String {
     let mut out = String::new();
     out.push_str(&format!("# Digest: {}\n\n", kind));
@@ -244,7 +244,7 @@ fn markdown(kind: &str, estado: &Estado, resumenes: &[Resumen], modelo: &str) ->
     out
 }
 
-/// Escribe el digest en disco (CONSERVAR) y devuelve donde ha quedado.
+// / Writes the digest to disk (KEEP) and returns where it left off.
 pub fn guardar(kind: &str, md: &str, resumen: &Value) -> Value {
     let dir = crate::cockpit_server::state_dir() + "/agent/digests";
     let ts = ahora();
@@ -255,8 +255,8 @@ pub fn guardar(kind: &str, md: &str, resumen: &Value) -> Value {
     if let Err(e) = std::fs::create_dir_all(&dir) {
         error = Some(format!("could not create the digest directory: {}", e));
     } else {
-        // El digest no lleva secretos (el texto va redactado), pero el
-        // fichero se escribe 0600 igual: es material del jefe.
+        // The digest does not carry secrets (the text is redacted), but the
+        // file is written 0600 the same: it is the boss's material.
         match std::fs::File::create(&ruta) {
             Ok(mut f) => {
                 use std::io::Write;
@@ -271,7 +271,7 @@ pub fn guardar(kind: &str, md: &str, resumen: &Value) -> Value {
             use std::os::unix::fs::PermissionsExt;
             let _ = std::fs::set_permissions(&ruta, std::fs::Permissions::from_mode(0o600));
         }
-        // Indice: una linea por digest (append).  Solo si se escribio bien.
+        // Index: one line per digest (append).  Only if it was written well.
         let linea = json!({
             "ts": ts,
             "kind": kind,
@@ -289,7 +289,7 @@ pub fn guardar(kind: &str, md: &str, resumen: &Value) -> Value {
                 use std::io::Write;
                 let _ = writeln!(f, "{}", linea);
             }
-            // Puntero al ultimo (lo lee la UI).
+            // Pointer to the last one (read by the UI).
             let _ = std::fs::write(&ultimo, linea.to_string());
         }
     }
@@ -304,10 +304,10 @@ pub fn guardar(kind: &str, md: &str, resumen: &Value) -> Value {
     })
 }
 
-/// Pide al modelo un resumen de lo que hay pendiente.
+// / Ask the model for a summary of what is pending.
 ///
-/// Si el modelo no esta, no se puede usar o falla, se devuelve el motivo y
-/// el digest sigue siendo valido (el determinista).
+// / If the model is not there, cannot be used or fails, the reason is returned and
+// / the digest is still valid (the deterministic one).
 fn resumen_del_modelo(modelo: &str, pendientes: &[Resumen]) -> Result<String, String> {
     if modelo.is_empty() {
         return Err("no model was chosen".to_string());
@@ -357,8 +357,8 @@ fn resumen_del_modelo(modelo: &str, pendientes: &[Resumen]) -> Result<String, St
     Ok(res.reply.trim().to_string())
 }
 
-/// Construye el digest de las conversaciones (y de la mensajeria, que vive
-/// en el mismo almacen).
+// / Build the digest of the conversations (and the messaging, which lives
+// / in the same warehouse).
 ///
 /// `modelo`: el proveedor elegido (o "" para el digest determinista).
 /// `max_conversaciones`: cuantas conversaciones se detallan.
@@ -373,7 +373,7 @@ pub fn digest(modelo: &str, max_conversaciones: usize) -> Value {
     let max = max_conversaciones.clamp(1, techo);
     let detalle: Vec<Resumen> = resumenes.iter().take(max).cloned().collect();
 
-    // El resumen del modelo es un EXTRA: si no se puede, el digest sigue.
+    // The summary of the model is an EXTRA: if it is not possible, the digest continues.
     let (resumen_texto, error_modelo) = match resumen_del_modelo(modelo, &pendientes) {
         Ok(t) => (Some(t), None),
         Err(e) => (None, Some(e)),
@@ -421,7 +421,7 @@ pub fn digest(modelo: &str, max_conversaciones: usize) -> Value {
     })
 }
 
-/// El digest guardado (el ultimo), para releerlo sin recalcularlo.
+// / The saved digest (the last one), to reread it without recalculating it.
 pub fn ultimo_digest() -> Value {
     let ruta = format!(
         "{}/agent/digests/latest.json",
@@ -434,7 +434,7 @@ pub fn ultimo_digest() -> Value {
     }
 }
 
-/// El indice de todos los digests (para ver la historia).
+// / The index of all digests (to see the history).
 pub fn indice() -> Value {
     let ruta = format!(
         "{}/agent/digests/index.ndjson",
@@ -453,7 +453,7 @@ pub fn indice() -> Value {
     }
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
@@ -485,7 +485,7 @@ mod tests {
         }
     }
 
-    #[test]
+    # [test]
     fn procesa_el_almacen_y_cuenta_quien_espera() {
         let mut almacen = BTreeMap::new();
         let c1 = conversacion("telegram", "a", "peer", "hola", 100);
@@ -497,14 +497,14 @@ mod tests {
         let (estado, resumenes) = procesar(&almacen);
         assert_eq!(estado.conversaciones, 3);
         assert_eq!(estado.mensajes, 3);
-        // El ultimo mensaje de a y de c lo escribio el OTRO: esperan.
+        // The last message from a and c was written by the OTHER: wait.
         assert_eq!(estado.esperando, 2);
         assert_eq!(estado.por_servicio.get("telegram"), Some(&1));
-        // Mas reciente primero.
+        // Most recent first.
         assert_eq!(resumenes[0].conversation_id, "c");
     }
 
-    #[test]
+    # [test]
     fn un_mensaje_no_verificado_no_cuenta() {
         let mut c = conversacion("telegram", "a", "peer", "hola", 100);
         c.messages[0].verified = false;
@@ -516,13 +516,13 @@ mod tests {
         assert_eq!(resumenes[0].mensajes, 0);
     }
 
-    #[test]
+    # [test]
     fn recorta_los_textos_largos() {
         assert_eq!(recortar("hola", 10), "hola");
         assert_eq!(recortar("abcdefghij", 4), "abcd...");
     }
 
-    #[test]
+    # [test]
     fn el_digest_no_tiene_secretos() {
         let mut c = conversacion(
             "telegram",

@@ -1,4 +1,4 @@
-# RE Exynos 2100 — artefactos reales del S21 Ultra (P2 TEE · P3 boot chain · P4 NPU)
+# RE Exynos 2100 — real S21 Ultra artifacts (P2 TEE · P3 boot chain · P4 NPU)
 
 **Todo lo de esta página está medido sobre el dispositivo vivo**, no sobre una copia ni
 sobre un volcado de ROM: `root_exec` con lectura directa de los ficheros y de los
@@ -9,7 +9,7 @@ dispositivos de bloque, sha256 por streaming (1 MiB de trozo) para no cargar la 
 - **Método**: sólo lectura. Ni builds, ni polling agresivo, ni escrituras grandes
 - **Credenciales**: ninguna en esta página (sólo rutas y hashes)
 
-## P2 — TEE / keystore / keymaster (14 binarios, sha256 real)
+# #P2—TEE/keystore/keymaster (14 binaries, real sha256)
 
 | Ruta | sha256 | Bytes |
 |---|---|---|
@@ -42,7 +42,7 @@ dispositivos de bloque, sha256 por streaming (1 MiB de trozo) para no cargar la 
 - `libteecl.so` es el cliente de la TEE (55 KB) — el punto de entrada para hablar con el
   mundo seguro desde userspace.
 
-## P3 — boot chain (sha256 de los dispositivos de bloque, leídos enteros)
+# #P3 — boot chain (sha256 of block devices, read integers)
 
 | Partición | sha256 | Bytes |
 |---|---|---|
@@ -81,7 +81,7 @@ Magisk parchea la imagen de arranque y firma con la clave original, de modo que 
 verificación sigue en `green`. Esto **descarta** el escenario "bootloader abierto con
 AVB verde" que daba por hecho el análisis previo.
 
-## P4 — NPU EDEN (estado real del nodo)
+# #P4 — NPU EDEN (actual node status)
 
 | Ruta | Estado |
 |---|---|
@@ -106,7 +106,7 @@ vivo **no coinciden** en nomenclatura ⇒ cualquier tabla de ioctls sacada del v
 validarse contra `libeden_ud_npu.so` **del dispositivo** (sha `7c0041ab…`), que es el
 objeto que realmente carga el driver `vertex10`.
 
-## Estado de la fase
+# # Phase status
 
 - P1 NPU/EDEN: 11 hallazgos · P2 TEE: 9 → **+15 con hash real** · P3 boot chain: 4 → **+6 con hash real** · P4 vendor: en curso
 - Broadcast a los 4 canales: `mesh_journal.ndjson`, `sync/re_cloud-sandbox.ndjson`, `mesh_board.json` (bajo flock) y este documento

@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Decompilador DEX en 
+# DEX decompiler in
 
 > Sesión `659db26c-5bda-47ea-9783-8e04f988faeb` · agente **General** · 100 mensajes
 

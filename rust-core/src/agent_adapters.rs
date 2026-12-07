@@ -1,16 +1,16 @@
-//! F3 — adaptadores concretos del bucle agéntico.
+// ! F3 — concrete adapters of the agentic loop.
 //!
 //! Conectan el núcleo (`agent_loop.rs`) con lo que ya existe en el proyecto
-//! **sin tocar los módulos de otros agentes**:
+// ! **without touching other agents' modules**:
 //!
 //! * `ProvidersBackend`: habla con `providers::execute_chat` (W6) como
-//!   backend de chat.  Si la llamada **cae y se usa el fallback local**, se
-//!   reporta como **fallo del proveedor** para que el circuit breaker aprenda
-//!   (y no se repita el mismo proveedor).
+// !   chat backend.  If the call **drops and local fallback is used**,
+// !   reports as **supplier failure** so that the circuit breaker learns
+// !   (and do not repeat the same supplier).
 //! * `ServiceBusRouter`: enruta la petición al nodo/servicio correcto
 //!   usando el `service_bus` (W6): `ServiceBus::select(TaskType)`.
 //!
-//! El núcleo no depende de estos adaptadores: son implementaciones de los
+// ! The kernel does not depend on these adapters: they are implementations of the
 //! traits `ChatBackend` y `Router` ⇒ se pueden sustituir en tests.
 
 use crate::agent_loop::{ChatBackend, ChatOutcome, ProviderRef, Router};
@@ -19,9 +19,9 @@ use crate::service_bus::{ServiceBus, TaskType};
 
 /// Backend de chat sobre `providers::execute_chat`.
 pub struct ProvidersBackend {
-    /// Tope de tokens de la respuesta.
+    // / Cap of response tokens.
     pub max_tokens: u32,
-    /// Prompt de sistema (opcional).  **Nunca** debe contener credenciales.
+    // /System prompt (optional).  It should **never** contain credentials.
     pub system: Option<String>,
 }
 
@@ -48,8 +48,8 @@ impl ChatBackend for ProvidersBackend {
         );
         // `execute_chat` no devuelve error: cuando el proveedor cae usa el
         // fallback local y lo marca con `fallback_used`.  Para el bucle eso
-        // ES un fallo del proveedor (asi el breaker lo penaliza y la cadena
-        // pasa al siguiente en vez de quedarse creyendo que todo va bien).
+        // IT IS a failure of the supplier (thus the breaker penalizes it and the chain
+        // move on to the next instead of staying believing that everything is fine).
         if r.fallback_used {
             return Err(format!(
                 "el proveedor {} cayo y se uso el fallback local",
@@ -96,8 +96,8 @@ pub fn task_type_of(name: &str) -> TaskType {
 }
 
 impl Router for ServiceBusRouter {
-    /// Enruta al servicio que el bus elige para ese tipo de tarea.  Si el bus
-    /// no tiene ninguno, se devuelve la **cadena** de fallback (para que el
+    // / Routes to the service that the bus chooses for that type of task.  If the bus
+    // / has none, the fallback **string** is returned (so that the
     /// bucle pueda probar el siguiente) ⇒ si no hay nada, `None`.
     fn route(&self, _provider: &str, task_type: &str) -> Option<String> {
         let sel = self.bus.select(task_type_of(task_type));
@@ -105,8 +105,8 @@ impl Router for ServiceBusRouter {
     }
 }
 
-/// Router de reserva: aplica el criterio fijo "reclamar una tarea del
-/// tablero" usando un cierre que el llamante conecta con el tablero real.
+// / Backup router: applies the fixed criteria "claim a task from the
+// /board" using a closure that the caller connects to the actual board.
 pub struct FixedTaskRouter<F>
 where
     F: Fn() -> Option<String>,
@@ -127,12 +127,12 @@ where
     }
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
     use crate::agent_loop::Action;
 
-    #[test]
+    # [test]
     fn el_tipo_de_tarea_se_traduce() {
         assert!(matches!(task_type_of("build"), TaskType::Build));
         assert!(matches!(task_type_of("RE"), TaskType::Analysis));
@@ -142,21 +142,21 @@ mod tests {
         ));
     }
 
-    #[test]
+    # [test]
     fn el_router_de_reserva_aplica_el_criterio_fijo() {
         let r = FixedTaskRouter {
             next_free_task: || Some("t-42".to_string()),
         };
         assert_eq!(r.fixed_fallback_task().as_deref(), Some("t-42"));
         assert!(r.route("p1", "vision").is_some());
-        // Sin tarea libre, el criterio fijo es callar (nunca inventar).
+        // Without a free task, the fixed criterion is to remain silent (never invent).
         let r2 = FixedTaskRouter {
             next_free_task: || None,
         };
         assert!(r2.fixed_fallback_task().is_none());
     }
 
-    #[test]
+    # [test]
     fn el_comando_del_shell_se_saca_de_los_args() {
         let a = Action::Tool {
             name: "shell".to_string(),

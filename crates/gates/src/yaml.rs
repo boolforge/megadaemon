@@ -57,7 +57,7 @@ const CLAVES_ESCALAR: [&str; 23] = [
     "components",
 ];
 
-// / A key of a mapping: the key and what you come after the colon.
+// / A key of a mapping: the key and what you eat after the colon.
 struct Clave<'a> {
     clave: &'a str,
     resto: &'a str,

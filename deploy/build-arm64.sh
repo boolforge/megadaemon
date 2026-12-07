@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Build del binario ARM64 (aarch64-linux-android) para el movil Samsung.
+# Build of the ARM64 binary (aarch64-linux-android) for the Samsung mobile.
 #
 #   NDK=/opt/ndk/android-ndk-r27c API=24 ./deploy/build-arm64.sh
 #
-# Notas:
+# Grades:
 #  - El target de rust `aarch64-linux-android` ya viene instalado; lo unico
-#    que faltaba era el NDK (clang + sysroot).
+# What was missing was the NDK (clang + sysroot).
 #  - El `CARGO_TARGET_DIR` va a disco LOCAL (no NFS): en NFS los builds
-#    fallan con "failed to copy bitcode" / "cannot open .rcgu.o".
-#  - Los overrides de perfil evitan que el rustc muera por OOM: con
+# they fail with "failed to copy bitcode" / "cannot open .rcgu.o".
+# - Profile overrides prevent rustc from dying from OOM: with
 #    `lto = true` + `codegen-units = 1` el rustc acaba en SIGKILL.
 set -euo pipefail
 

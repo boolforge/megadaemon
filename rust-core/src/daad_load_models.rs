@@ -1,10 +1,10 @@
 //! Pure-Rust DAAD Harvester Load-Model Verifiers & Z80 Image Observers.
 //!
-//! Fail-closed static structural verification for 10 retro-computing targets:
+// ! Fail-closed static structural verification for 10 retro-computing targets:
 //! 1. Amiga Hunk (`0x000003F3` HUNK_HEADER + HUNK_CODE + HUNK_RELOC32 + HUNK_END)
 //! 2. Atari ST TOS PRG (`0x601A` header + delta relocation stream)
 //! 3. Commodore 64 PRG (`$0801` BASIC `SYS 2063` launcher + `$4C` JMP entry)
-//! 4. Commodore 64 Entry-State Admission (hash-bound capture gate & contract verifier)
+// ! 4. Commodore 64 Entry-State Admission (hash-bound capture gate & contract verifier)
 //! 5. Amstrad CPC AMSDOS (128-byte binary type-2 header + 16-bit checksum)
 //! 6. MS-DOS MZ (`MZ`/`ZM` header + relocation bounds + relative `CS:IP` / `SS:SP`)
 //! 7. Commodore Plus/4 PRG (`$4001` BASIC `SYS 2063` wrapper without C64 assumptions)
@@ -213,7 +213,7 @@ pub const PCW_Z80_FUTURE_CAPTURE_FIELDS: &[&str] = &[
 // Core Serializable Output Structs
 // ============================================================================
 
-/// Structured fail-closed admission record returned by every load-model verifier.
+// / Structured fail-closed admission record returned by every load-model verifier.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LoadModelAdmission {
     pub platform: String,
@@ -228,8 +228,8 @@ pub struct LoadModelAdmission {
     pub error: Option<String>,
 }
 
-/// Structured observation record for raw Z80 images (MSX / PCW) where load address
-/// and banking remain unresolved.
+// / Structured observation record for raw Z80 images (MSX / PCW) where load address
+// / and banking remain unresolved.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ImageObservation {
     pub platform: String,
@@ -808,7 +808,7 @@ pub fn verify_c64_prg(data: &[u8]) -> LoadModelAdmission {
 // 4. Commodore 64 Entry-State Admission
 // ============================================================================
 
-/// Validates a JSON C64 entry-state admission contract fail-closed.
+// / Validates a JSON C64 entry-state admission contract fail-closed.
 pub fn validate_c64_entry_state_contract(contract: &Value) -> Result<(), String> {
     if contract.get("schema_version").and_then(Value::as_u64) != Some(1) {
         return Err("schema_version must be 1".to_string());
@@ -877,7 +877,7 @@ pub fn validate_c64_entry_state_contract(contract: &Value) -> Result<(), String>
     Ok(())
 }
 
-/// Verifies either a JSON C64 entry-state contract or a raw C64 PRG under the
+// / Verifies either a JSON C64 entry-state contract or a raw C64 PRG under the
 /// entry-state admission gate (always retaining `official_entry_state_not_observed`).
 pub fn verify_c64_entry_state(data: &[u8]) -> LoadModelAdmission {
     let trimmed_start = data.iter().copied().find(|b| !b.is_ascii_whitespace());
@@ -949,7 +949,7 @@ pub fn verify_c64_entry_state(data: &[u8]) -> LoadModelAdmission {
 // 5. Amstrad CPC AMSDOS Load Model
 // ============================================================================
 
-/// Validates the 128-byte AMSDOS binary type-2 header, 16-bit checksum, sizes, and entry range.
+// / Validates the 128-byte AMSDOS binary type-2 header, 16-bit checksum, sizes, and entry range.
 pub fn parse_amsdos_binary_header(data: &[u8]) -> Result<CpcAmsdosFields, String> {
     if data.len() < CPC_AMSDOS_HEADER_SIZE {
         return Err("truncated AMSDOS header".to_string());
@@ -1343,7 +1343,7 @@ pub fn verify_pcw_z80(data: &[u8]) -> LoadModelAdmission {
 // Unified Dispatcher
 // ============================================================================
 
-/// Dispatches load-model verification or Z80 image observation for all 10 targets.
+// / Dispatches load-model verification or Z80 image observation for all 10 targets.
 pub fn verify_load_model(platform: &str, data: &[u8]) -> LoadModelAdmission {
     let norm = platform.trim().to_ascii_lowercase().replace('-', "_");
     match norm.as_str() {
@@ -1394,7 +1394,7 @@ pub const SUPPORTED_PLATFORMS: &[&str] = &[
 // Unit Tests
 // ============================================================================
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
@@ -1485,7 +1485,7 @@ mod tests {
         buf[22..24].copy_from_slice(&0x0000u16.to_le_bytes()); // initial_cs
         buf[24..26].copy_from_slice(&28u16.to_le_bytes()); // relocation_offset
         buf[26..28].copy_from_slice(&0u16.to_le_bytes()); // overlay_number
-                                                          // 1 relocation entry at offset 28: seg=0, off=0x0010 (within 448 B load module)
+                                                          // 1 relocation entry at offset 28: sec=0, off=0x0010 (within 448 B load module)
         buf[28..30].copy_from_slice(&0x0010u16.to_le_bytes());
         buf[30..32].copy_from_slice(&0x0000u16.to_le_bytes());
         buf[64] = 0x90; // NOP at entry
@@ -1520,7 +1520,7 @@ mod tests {
         buf
     }
 
-    #[test]
+    # [test]
     fn test_amiga_hunk_valid_and_rejected() {
         let valid = build_valid_amiga_hunk();
         let adm = verify_amiga_hunk(&valid);
@@ -1538,7 +1538,7 @@ mod tests {
         assert!(!verify_amiga_hunk(&trailing).verified);
     }
 
-    #[test]
+    # [test]
     fn test_atari_st_prg_valid_and_rejected() {
         let valid = build_valid_atari_st_prg();
         let adm = verify_atari_st_prg(&valid);
@@ -1555,7 +1555,7 @@ mod tests {
         assert!(!verify_atari_st_prg(&bad_abs).verified);
     }
 
-    #[test]
+    # [test]
     fn test_c64_prg_and_entry_state_valid_and_rejected() {
         let valid = build_valid_c64_prg();
         let adm = verify_c64_prg(&valid);
@@ -1602,7 +1602,7 @@ mod tests {
         assert!(!verify_c64_entry_state(bad_contract.to_string().as_bytes()).verified);
     }
 
-    #[test]
+    # [test]
     fn test_cpc_amsdos_valid_and_rejected() {
         let valid = build_valid_cpc_amsdos();
         let adm = verify_cpc_amsdos(&valid);
@@ -1619,7 +1619,7 @@ mod tests {
         assert!(!verify_cpc_amsdos(&bad_type).verified);
     }
 
-    #[test]
+    # [test]
     fn test_dos_mz_valid_and_rejected() {
         let valid = build_valid_dos_mz();
         let adm = verify_dos_mz(&valid);
@@ -1638,7 +1638,7 @@ mod tests {
         assert!(!verify_dos_mz(&bad_reloc).verified);
     }
 
-    #[test]
+    # [test]
     fn test_plus4_prg_valid_and_rejected() {
         let valid = build_valid_plus4_prg();
         let adm = verify_plus4_prg(&valid);
@@ -1652,7 +1652,7 @@ mod tests {
         assert!(!verify_plus4_prg(&bad_addr).verified);
     }
 
-    #[test]
+    # [test]
     fn test_zx_plus3dos_valid_and_rejected() {
         let valid = build_valid_zx_plus3dos();
         let adm = verify_zx_plus3dos(&valid);
@@ -1669,7 +1669,7 @@ mod tests {
         assert!(!verify_zx_plus3dos(&bad_magic).verified);
     }
 
-    #[test]
+    # [test]
     fn test_msx_and_pcw_z80_observations() {
         let msx_ok = vec![0xC3, 0x34, 0x12, 0x00, 0x00];
         let obs = observe_msx_z80_image(&msx_ok);
@@ -1686,7 +1686,7 @@ mod tests {
         assert!(!observe_pcw_z80_image(&vec![0u8; 32]).verified);
     }
 
-    #[test]
+    # [test]
     fn test_unified_dispatcher_all_targets() {
         assert!(verify_load_model("amiga_hunk", &build_valid_amiga_hunk()).verified);
         assert!(verify_load_model("atari_st_prg", &build_valid_atari_st_prg()).verified);

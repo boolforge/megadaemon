@@ -1,4 +1,4 @@
-//! Address domains are deliberately non-interchangeable.
+// ! Address domains are deliberately non-interchangeable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct FileOffset(pub u64);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -18,7 +18,7 @@ impl FileOffset {
 impl VirtualAddress {
     pub fn checked_add(self, n: u64) -> Option<Self> { self.0.checked_add(n).map(Self) }
 }
-/// A mapping is explicit because file-offset/RVA/VA translation depends on the
+// / A mapping is explicit because file-offset/RVA/VA translation depends on the
 /// container (ELF PT_LOAD, PE sections, Mach-O segments, Wasm linear offsets).
 #[derive(Debug, Clone, Copy)]
 pub struct LinearMapping { pub file: FileOffset, pub va: VirtualAddress, pub size: u64 }

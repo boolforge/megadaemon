@@ -1,9 +1,9 @@
-# ANTIGRAVITY: lo que hay dentro (medido en el móvil, 2026-11-21/22)
+# ANTIGRAVITY: what's inside (measured on mobile, 2026-11-21/22)
 
 Todo lo de aquí está **medido sobre el S21 Ultra con root** (vía `root_exec`
 del MCP del móvil), no deducido.
 
-## 1. Qué es y cómo corre
+# # 1. What it is and how it runs
 
 | Dato | Valor medido |
 |---|---|
@@ -14,7 +14,7 @@ del MCP del móvil), no deducido.
 | Ojo | `/mcp` y `/tools` devuelven 200 pero son el **catch-all de la SPA**: NO son un MCP |
 | Directorio de app | `/data/user/0/com.agy/files/` (contiene `runtime/`, `web/`, `.gemini/`, `scummvm/`) |
 
-## 2. El backlog (recuperado)
+# #2. The backlog (recovered)
 
 `/data/user/0/com.agy/files/.gemini/antigravity-app/`
 
@@ -29,7 +29,7 @@ del MCP del móvil), no deducido.
 | `annotations/`, `crashes/`, `bin/`, `builtin/` | anotaciones, volcados de crash, binarios y recursos |
 | `mcp/` | los plugins MCP que usa la IDE (abajo) |
 
-## 3. El puente ya existe (y es bidireccional)
+# #3. The bridge already exists (and is bidirectional)
 
 `mcp/` contiene los plugins que Antigravity carga:
 
@@ -44,14 +44,14 @@ del MCP del móvil), no deducido.
 formato de definición es el mismo que usa nuestro MCP (`name`,
 `description`, `parameters`).
 
-## 4. El hallazgo que explica el "catálogo corto"
+# # 4. The finding that explains the "short catalog"
 
 El daemon del móvil corre un binario **viejo** (8.859.456 B) frente a la
 release actual (11.928.296 B) ⇒ su MCP anuncia **26 tools**, mientras que el
 plugin de Antigravity define **52**. Al actualizar el binario (lo hace el
 instalador) el móvil expone el catálogo completo.
 
-## 5. Qué falta por medir
+# # 5. What remains to be measured
 
 - La **API real** del servidor de la IDE (más allá de la SPA): la están
   descubriendo `md-antigravity` (en curso) y el agente de RE.

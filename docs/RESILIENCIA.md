@@ -11,7 +11,7 @@ the recovery did not happen by itself.
 
 This document says what MegaDaemon does now so that it does not happen again.
 
-## 1. The five tactics
+# # 1. The five tactics
 
 | # | Tactic | Where | What it does |
 |---|---|---|---|
@@ -36,7 +36,7 @@ This document says what MegaDaemon does now so that it does not happen again.
 | `presion_tunel_forzar_ciclos` | u64 | `2` | Cycles with the tunnel dead after which the guardian replaces the watchdog with one that does not refuse because of the load. |
 | `trabajo_pesado_max_min` | u64 | `45` | Minutes after which the lock of the heavy jobs is stale (the job died without releasing it). |
 
-## 3. The tools
+# #3.The tools
 
 | Tool | What it answers |
 |---|---|
@@ -44,7 +44,7 @@ This document says what MegaDaemon does now so that it does not happen again.
 | `trabajo_pesado` | `accion: tomar \| soltar \| estado` and `nombre`: the lock of the heavy jobs. |
 | `root_exec` | Now with `forzar`: under pressure the commands that start heavy work are refused with the numbers unless `forzar=true`. |
 
-## 4. What to do when the phone does not answer
+# # 4. What to do when the phone does not answer
 
 1. **Do not start anything heavy**: the pressure may be the cause.  Read
    `presion_estado` if the phone answers at all.
@@ -58,7 +58,7 @@ This document says what MegaDaemon does now so that it does not happen again.
    the load falls and the watchdog can work.  If the phone is stuck, a reboot
    is the last resort.
 
-## 5. What is NOT solved
+# # 5. What is NOT solved
 
 * **The URL is not stable**: a quick tunnel changes it on every restart.  The
   definitive fix is a **named** Cloudflare tunnel (a stable hostname), which

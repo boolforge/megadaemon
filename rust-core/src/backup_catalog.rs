@@ -1,19 +1,19 @@
-//! **Catálogo** de backups: qué hay, de qué formato y cuánto pesa.
+// ! **Catalogue** of backups: what is there, what format and how much it weighs.
 //!
-//! Este módulo hace tres cosas, y ninguna de ellas es inventar:
+// ! This module does three things, and none of them are invented:
 //!
-//! 1. **Clasifica** por nombre y MIME qué clase de backup es cada fichero
+// ! 1. **Classify** by name and MIME what type of backup each file is
 //!    (`.dat` de Swift, `.tar` de Titanium/Machiav3lli, `.extra`, `.splits`,
 //!    `.msg`/`.cls` de 7-Zip, `.wal` de PNG…).
-//! 2. **Lista** el contenido de una carpeta de Drive **sin descargarlo**
-//!    (la API de Drive devuelve nombre, tamaño y MIME; el contenido no baja).
-//! 3. **Resume** el inventario por clase: ficheros y bytes, para escribir el
-//!    informe con cifras medidas.
+// ! 2. **List** the contents of a Drive folder **without downloading it**
+// !    (Drive API returns name, size, and MIME; content is not downloaded.)
+// ! 3. **Summarizes** the inventory by class: files and bytes, to write the
+// !    report with measured figures.
 //!
-//! Reglas del repo que se respetan aquí:
+// ! Repo rules respected here:
 //! * **no se inventa**: lo que no se puede leer sale con `available: false`
-//!   y el motivo exacto;
-//! * **los secretos no se imprimen**: la credencial de Drive sale de
+// !   and the exact reason;
+// ! * **secrets do not print**: Drive credential leaves
 //!   [`crate::google_auth`] y nunca se escribe en la salida;
 //! * **no se descarga nada**: listar es `files.list`, no `files.get?alt=media`.
 
@@ -22,7 +22,7 @@ use std::collections::BTreeMap;
 
 use crate::backup_crypto::sha256_hex;
 
-/// Clase de backup: qué **formato** es el fichero.
+// / Backup class: what **format** the file is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum ClaseBackup {
     /// Datos de app de Swift Backup (`.dat`): ZIP, TAR, 7-Zip o SBA1.
@@ -43,7 +43,7 @@ pub enum ClaseBackup {
     SwiftWalls,
     /// Redes Wi-Fi (`.wfi`).
     SwiftWifi,
-    /// Backup Titanium/Machiav3lli: **un tar por paquete**.
+    // / Backup Titanium/Machiav3lli: **one tar per package**.
     TitaniumTar,
     /// Contenedor Swift Backup `SBA1` (cifrado).
     Sba1,
@@ -53,14 +53,14 @@ pub enum ClaseBackup {
     SevenZip,
     /// TAR genérico.
     Tar,
-    /// APK suelto.
+    // / Loose APK.
     Apk,
-    /// Sin clase reconocible.
+    // / No recognizable class.
     Desconocido,
 }
 
 impl ClaseBackup {
-    /// Nombre estable (para el JSON del informe).
+    // / Stable name (for the report JSON).
     pub fn as_str(self) -> &'static str {
         match self {
             ClaseBackup::SwiftData => "swift_dat",
@@ -82,7 +82,7 @@ impl ClaseBackup {
         }
     }
 
-    /// ¿Es un formato de backup de app (los que se pueden restaurar)?
+    // / Is it an app backup format (those that can be restored)?
     pub fn es_restaurable(self) -> bool {
         matches!(
             self,
@@ -98,9 +98,9 @@ impl ClaseBackup {
     }
 }
 
-/// Clasifica un fichero de backup por su nombre (y el MIME si se conoce).
+// / Classifies a backup file by name (and MIME if known).
 ///
-/// Los nombres de Swift Backup llevan el sufijo de dispositivo
+// / Swift Backup names carry the device suffix
 /// (` (SM-G998B)`) y a veces el identificador de backup
 /// (` (id-20261120-043914-ES)`): la clasificación ignora ambos.
 pub fn clasificar(nombre: &str, mime: Option<&str>) -> ClaseBackup {
@@ -127,7 +127,7 @@ pub fn clasificar(nombre: &str, mime: Option<&str>) -> ClaseBackup {
         "zip" => ClaseBackup::Zip,
         "7z" => ClaseBackup::SevenZip,
         _ => {
-            // Sin extensión: el MIME decide.
+            // No extension: the MIME decides.
             match mime.unwrap_or("") {
                 "application/vnd.android.package-archive" => ClaseBackup::Apk,
                 "application/zip" | "application/x-zip" => ClaseBackup::Zip,
@@ -140,25 +140,25 @@ pub fn clasificar(nombre: &str, mime: Option<&str>) -> ClaseBackup {
     }
 }
 
-/// Una entrada del inventario.
+// / An inventory entry.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EntradaInventario {
-    /// Nombre (tal cual lo devuelve Drive).
+    // / Name (as returned by Drive).
     pub nombre: String,
     /// Tamaño en bytes.
     pub bytes: u64,
-    /// Clase de formato.
+    // /Format class.
     pub clase: ClaseBackup,
-    /// MIME de Drive (si lo dio).
+    // /Drive MIME (if you gave it).
     pub mime: Option<String>,
-    /// Id de Drive (si lo dio).
+    // / Drive ID (if you gave it).
     pub id: Option<String>,
 }
 
-/// Resumen por clase.
+// / Summary by class.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ResumenClase {
-    /// Clase.
+    // / Class.
     pub clase: String,
     /// Número de ficheros.
     pub ficheros: u64,
@@ -166,18 +166,18 @@ pub struct ResumenClase {
     pub bytes: u64,
 }
 
-/// Resumen global de un inventario.
+// / Global summary of an inventory.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ResumenInventario {
-    /// Número total de ficheros.
+    // / Total number of files.
     pub ficheros: u64,
     /// Bytes totales.
     pub bytes: u64,
-    /// Desglose por clase.
+    // / Breakdown by class.
     pub por_clase: Vec<ResumenClase>,
 }
 
-/// Resume un inventario por clase.
+// / Summarizes an inventory by class.
 pub fn resumir(entradas: &[EntradaInventario]) -> ResumenInventario {
     let mut mapa: BTreeMap<String, (u64, u64)> = BTreeMap::new();
     let mut ficheros = 0u64;
@@ -204,7 +204,7 @@ pub fn resumir(entradas: &[EntradaInventario]) -> ResumenInventario {
     }
 }
 
-/// Formatea bytes en unidades legibles (GiB/MiB exactos con 2 decimales).
+// / Formats bytes in readable units (exact GiB/MiB with 2 decimal places).
 pub fn bytes_legibles(b: u64) -> String {
     const UNIDADES: [&str; 5] = ["B", "KiB", "MiB", "GiB", "TiB"];
     let mut v = b as f64;
@@ -220,10 +220,10 @@ pub fn bytes_legibles(b: u64) -> String {
     }
 }
 
-/// Inventario de una carpeta de Drive, **sin descargar**.
+// / Inventory of a Drive folder, **not downloaded**.
 ///
 /// Devuelve `Err` con el motivo exacto si no se puede listar (sin credencial,
-/// sin red, carpeta inexistente…).
+// / no network, non-existent folder...).
 pub fn listar_drive(
     carpeta_id: &str,
     state_dir: Option<&str>,
@@ -232,10 +232,10 @@ pub fn listar_drive(
     listar_drive_recursivo(carpeta_id, state_dir, max_paginas, false)
 }
 
-/// Inventario de una carpeta de Drive, **sin descargar**.
+// / Inventory of a Drive folder, **not downloaded**.
 ///
 /// Con `recursivo` se bajan también las subcarpetas (cada carpeta tiene su
-/// propio presupuesto de páginas, para que una subcarpeta enorme no se coma
+// /own pages budget, so that a huge subfolder does not eat up
 /// el de la raíz).
 pub fn listar_drive_recursivo(
     carpeta_id: &str,
@@ -313,7 +313,7 @@ pub fn listar_drive_recursivo(
     Ok(out)
 }
 
-/// Percentiles simples del tamaño de los ficheros de un inventario.
+// / Simple percentiles of the size of inventory files.
 pub fn percentiles(entradas: &[EntradaInventario]) -> (u64, u64, u64) {
     if entradas.is_empty() {
         return (0, 0, 0);
@@ -327,15 +327,15 @@ pub fn percentiles(entradas: &[EntradaInventario]) -> (u64, u64, u64) {
     (p(0.5), p(0.95), v.iter().sum::<u64>() / v.len() as u64)
 }
 
-/// Huella (sha-256) de un conjunto de nombres: sirve para comparar dos
-/// inventarios **sin volcar** los nombres por encima.
+// / Fingerprint (sha-256) of a set of names: used to compare two
+// /inventories **without dumping** the names above.
 pub fn huella(entradas: &[EntradaInventario]) -> String {
     let mut nombres: Vec<&str> = entradas.iter().map(|e| e.nombre.as_str()).collect();
     nombres.sort_unstable();
     sha256_hex(nombres.join("\n").as_bytes())
 }
 
-/// Codifica una cadena para meterla en una query de Drive.
+// / Encodes a string to put it in a Drive query.
 fn urlencode(s: &str) -> String {
     let mut out = String::new();
     for b in s.bytes() {
@@ -349,11 +349,11 @@ fn urlencode(s: &str) -> String {
     out
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn clasifica_las_extensiones_de_swift() {
         assert_eq!(
             clasificar("com.foo.bar.dat (SM-G998B) (id-2026)", None),
@@ -397,7 +397,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn clasifica_titanium_por_extension() {
         assert_eq!(
             clasificar("com.foo.bar.tar", None),
@@ -409,7 +409,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn resume_por_clase() {
         let e = vec![
             EntradaInventario {
@@ -440,7 +440,7 @@ mod tests {
         assert_eq!(r.por_clase.len(), 2);
     }
 
-    #[test]
+    # [test]
     fn bytes_legibles_redondea() {
         assert_eq!(bytes_legibles(512), "512 B");
         assert_eq!(bytes_legibles(1024), "1.00 KiB");

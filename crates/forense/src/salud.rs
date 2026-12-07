@@ -440,7 +440,7 @@ pub fn salud_tails(cfg: &Config) -> String {
 
 // / THE SELF-TEST: the diagnosis itself tests itself.
 ///
-// / Check that the probes used by this binary respond.
+// / Check that the probes used by this binary response.
 // / The self-test probes (public: the bank uses them to know how many
 // / SHOULD fail on a platform that doesn't have that probe).
 pub const SONDAS: [(&str, &str); 10] = [

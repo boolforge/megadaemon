@@ -644,7 +644,7 @@ Also I need to check `SegmentInfo` has `bytes`, `plain_len` etc. — yes.
 
 Now, beyond fixing, I have to make significant enhancements. Let me decide the final architecture, because the task's requirements are precise:
 
-### Requisitos y diseño final
+# ## Requirements and final design
 
 **1. CLI `md-backup`**: inventory|create|list|verify|restore|upload. Existing md-backup.rs (616 lines) — need to review.
 
@@ -816,7 +816,7 @@ Let me check the CapabilityClass enum and the policy's effect.
 
 Now let me write the code. I'll do the edits with a Python script for precision (multiple edits).
 
-### Edit plan for backup_apps.rs
+# ## Edit plan for backup_apps.rs
 
 1. **Fix `pkg` move** (inventory).
 2. **Fix `entries` double borrow**: remove `manifest_entries` from SegmentWriter (unused) — but the constructor signature is used in create(). Let me just remove the field and the parameter.

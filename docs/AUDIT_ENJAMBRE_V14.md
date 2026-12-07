@@ -1,4 +1,4 @@
-# Auditoría del enjambre v14 — por qué "no avanza" y qué se hace ahora
+# Swarm audit v14 — why it is "not moving" and what to do now
 
 > Salida de la reunión virtual del 2026-11-19 (puesto: agente de delegación /
 > P1.3). Todo lo de aquí está **medido** en esta sesión; lo que no se ha
@@ -6,7 +6,7 @@
 > reunión empiece con un plan que se pueda ejecutar, no con una lista de
 > intenciones.
 
-## 0. Resumen ejecutivo (5 líneas)
+# #0. Executive summary (5 lines)
 
 1. **El enjambre no tiene un problema de trabajo: tiene un problema de
    E/S.** `/workspace` está montado por **NFS v3 contra una NAS** y **no se ha
@@ -23,7 +23,7 @@
 5. P1.3 (delegación) queda **cerrado y commiteado** (`e512461`) con tests y
    con los precios re-verificados contra las fuentes oficiales.
 
-## 1. La causa raíz: el build ocurre sobre un NAS
+# #1. The root cause: the build occurs on a NAS
 
 ### 1.1 Lo medido
 
@@ -39,7 +39,7 @@
 | RAM | **3 GB totales** → el rustc del lib completo (55 módulos, ~33.000 líneas) muere por **SIGKILL (OOM)** con el perfil por defecto |
 | Build con recipe local (`CARGO_HOME` + target fuera del NAS) | crate + tests de cero a verde en **33 s** |
 
-### 1.1-bis El segundo límite: la RAM
+# ## 1.1-bis The second limit: RAM
 
 `cargo build --lib` (debug, `codegen-units=1`) sobre el lib completo muere con
 `signal: 9, SIGKILL: kill`: **3 GB de RAM no bastan** para el rustc de
@@ -59,7 +59,7 @@ Con `debug=2` (el default) el lib completo no entra. Para los arnés
 `#[path]` por módulo no hay problema: son crates pequeños.
 
 
-### 1.2 Por qué esto rompe el enjambre
+# ## 1.2 Why this breaks the swarm
 
 - **Los `.rlib` no llegan a escribirse.** Cargo escribe el artefacto final
   con muchas operaciones aleatorias sobre el mismo fichero; sobre NFS eso
@@ -76,7 +76,7 @@ Con `debug=2` (el default) el lib completo no entra. Para los arnés
 - **Git también paga el peaje**: `index.lock` saltar (me pasó dos veces
   mientras commiteaba), pushes lentos, `git status` sobre el NAS tarda.
 
-### 1.3 La regla propuesta (sustituye a la regla 5 del plan)
+# ## 1.3 The proposed rule (replaces rule 5 of the plan)
 
 > **Regla 5-bis — "El build ocurre en disco local".**
 > `CARGO_TARGET_DIR` **nunca** dentro de `/workspace` (es NAS).
@@ -99,7 +99,7 @@ El objetivo medible: **el primer build tarda minutos, el segundo segundos**
 target compartido en local + `flock` es exactamente lo que ya hace
 `tools/build-queue.sh`; sólo hay que cambiar `MD_BUILD_TARGET` al disco local.
 
-## 2. Lo que está en peligro ahora mismo
+# #2. What is in danger right now
 
 | # | Riesgo | Medida | Acción |
 |---|---|---|---|
@@ -109,7 +109,7 @@ target compartido en local + `flock` es exactamente lo que ya hace
 | R-4 | `lib.rs` cablea 9 módulos que dormían sin compilar | `git show 93e0503` vs `lib.rs` | Correcto ya, **pero cada módulo nuevo debe entrar con su arnés de test** |
 | R-5 | Un módulo nuevo rompió el build de todos (E0425 en `delegate.rs:561`) | logs de build | El arnés por `#[path]` (tests/*.rs) evita que esto vuelva: **el módulo se prueba antes de entrar en `lib.rs`** |
 
-## 3. Reglas de operación (propuesta para el plan, versión 2)
+# # 3. Rules of operation (proposal for the plan, version 2)
 
 | # | Regla | Por qué |
 |---|---|---|
@@ -122,9 +122,9 @@ target compartido en local + `flock` es exactamente lo que ya hace
 | 7 | Doble auth + `confirm: true` en acciones irreversibles | seguridad |
 | 8 | Evidencia o nada: test, medición o `pendiente` | nada de "creo que funciona" |
 
-## 4. Ondas revisadas (propuesta para el plan)
+# # 4. Revised waves (proposal for the plan)
 
-### Ola A — "que el enjambre pueda trabajar" (hoy, horas)
+# ## Wave A — "may the swarm work" (today, hours)
 1. Adoptar el build en disco local + cola (§1.3). **Sin esto, todo lo demás
    es teatro.**
 2. Commitear los 23 ficheros untracked (cada agente los suyos).
@@ -133,7 +133,7 @@ target compartido en local + `flock` es exactamente lo que ya hace
 4. Crear el tablero en la instancia(primary) y publicar la primera ola ahí.
 5. Reconciliar `main` con `origin/main`.
 
-### Ola B — "lo que el usuario pidió" (días 1-5)
+# ## Wave B — "what the user asked for" (days 1-5)
 Firma sin Java (P1.1) · DEX (P1.2) · **delegación (P1.3, cerrad hoy)** ·
 ocultación root + intel (P1.4) · **migración a Drive con verificación por
 hash (P1.5, sin empezar)** · batería/Magisk (P1.6) · backups + grabador
@@ -142,15 +142,15 @@ inventario ya está)**.
 Salida: cada P1 con test verde + evidencia en el dispositivo + línea en el
 tablón.
 
-### Ola C — "que nada se pierda" (semana 2)
+# ## Wave C — "let nothing be lost" (week 2)
 Backups completos · motor de navegador (wry) · migración de tareas de las
 cuentas de IA · adjuntos binarios de las apps.
 
-### Ola D — "el móvil como herramienta" (semana 3-4)
+# ## Wave D — "the mobile phone as a tool" (week 3-4)
 Conector de banco (con consentimiento explícito) · firma en trámites reales ·
 actualizaciones de Play Store (limitado: sin API pública).
 
-### Bloqueos honestos (P3) — no se tocan
+# ## Honest blocks (P3) — do not touch
 Play Integrity no se falsea · cookies de Chrome viven en el TEE del
 AndroidKeyStore · almacén de WhatsApp cifrado con la clave del keystore ·
 Play Store sin API de instalación · historial de Gemini en el servidor, no en
@@ -158,7 +158,7 @@ local · **FNMT-RCM necesita Java 17**: el atajo es la app oficial de la FNMT
 en Android, que emite el `.p12` leyendo el DNIe por NFC; a partir del
 `.p12`, todo es Rust puro.
 
-## 5. Lo que este módulo aporta al plan
+# #5. What this module brings to the plan
 
 - **P1.3 cerrado** (`e512461`): enrutado siempre a la cuenta gratuita con las
   de pago reservadas, cuenta quemada sin tareas, **precios con fecha y
@@ -170,7 +170,7 @@ en Android, que emite el `.p12` leyendo el DNIe por NFC; a partir del
   `lib.rs` sin arnés de test rompe el build de 15 agentes a la vez (pasó hoy
   con `E0425`). El arnés `#[path]` es el seguro: 5 líneas por módulo.
 
-## 6. Pendiente (honesto)
+# #6. Pending (honest)
 
 | # | Qué falta | Quién |
 |---|---|---|

@@ -5,7 +5,7 @@ pub enum Error {
     Truncated { at: u64, need: u64, len: u64 },
     Overflow(&'static str),
     Invalid(&'static str),
-    /// Invalid con mensaje dinamico (formateado en el momento).
+    // / Invalid with dynamic message (formatted at the time).
     InvalidMsg(String),
     UnsupportedMagic(u32),
     InvalidUtf8,

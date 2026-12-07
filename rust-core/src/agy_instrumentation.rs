@@ -1,42 +1,42 @@
-//! MegaDaemon — **Antigravity instrumentation, automatic and total**.
+// ! MegaDaemon — **Antigravity instrumentation, automatic and total**.
 //!
-//! THE PROBLEM (measured on 2026-11-23, complaint from the user)
+// ! THE PROBLEM (measured on 2026-11-23, complaint from the user)
 //! -------------------------------------------------------------
-//! "When I start Antigravity I notice nothing": the pieces EXIST but nobody
-//! applies them automatically:
+// ! "When I start Antigravity I notice nothing": the pieces EXIST but nobody
+// ! applies them automatically:
 //!
-//! | piece | module | what it does |
+// ! | piece | module | what it does |
 //! |---|---|---|
 //! | local endpoint in the `.so` | `antigravity_endpoint` | patches the provider URL so the traffic goes through MegaDaemon |
 //! | **fake** `.so` (the daemon owns the original) | `antigravity_fake_so` | the original stays in the daemon's dir, out of the app's reach |
 //! | MegaDaemon as a model | `antigravity_model` | registers it over RPC (`JetboxWriteState`) and makes it the default |
 //! | MITM of the conversation DB | `sqlite_mitm` | bind-mount: the app writes into the copy, the original stays intact |
-//! | MCP bridge | here | puts the session token into Antigravity's config (in **Rust**: the supervisor used to do it with Python) |
+// ! | MCP bridge | here | puts the session token into Antigravity's config (in **Rust**: the supervisor used to do it with Python) |
 //!
-//! WHAT THIS MODULE DOES
+// ! WHAT THIS MODULE DOES
 //! ---------------------
-//! A single place that decides **what gets applied**, applies it **in Rust**
-//! (no extra processes: the supervisor used to launch a Python on every
-//! token change ⇒ one more process on a phone that is already tight), and
-//! **reports** it precisely (what was applied, what has just been applied,
-//! what failed and why).
+// ! A single place that decides **what gets applied**, applies it **in Rust**
+// ! (no extra processes: the supervisor used to launch a Python on every
+// ! token change ⇒ one more process on a phone that is already tight), and
+// ! **reports** it precisely (what was applied, what has just been applied,
+// ! what failed and why).
 //!
-//! IT IS IDEMPOTENT AND CHEAP
+// ! IT IS IDEMPOTENT AND CHEAP
 //! --------------------------
-//! Each step checks FIRST whether it is already applied (hash/flag/file) ⇒
-//! if there is nothing to do, nothing is touched.  This matters: the phone
-//! runs with ~4 GB of RAM and the Antigravity app may be in the foreground.
+// ! Each step checks FIRST whether it is already applied (hash/flag/file) ⇒
+// ! If there is nothing to do, nothing is touched.  This matters: the phone
+// ! runs with ~4 GB of RAM and the Antigravity app may be in the foreground.
 //!
-//! THE POLICY LIVES IN THE CONFIG
+// ! THE POLICY LIVES IN THE CONFIG
 //! ------------------------------
 //! `instrumentacion_agy` in `<state>/config.json` decides which parts
 //! are applied (see [`crate::effective_config`]).  That way the user decides,
-//! from the Web UI, what DEGREE of instrumentation they want.
+// ! from the Web UI, what DEGREE of instrumentation they want.
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-/// Local port where the MegaDaemon gateway lives.
+// / Local port where the MegaDaemon gateway lives.
 pub const PUERTO_GATEWAY: u16 = 9090;
 
 /// Instrumentation configuration (read from `config.json`).
@@ -44,7 +44,7 @@ fn cfg() -> Value {
     crate::effective_config::valor("instrumentacion_agy").unwrap_or_else(|| json!({}))
 }
 
-/// Is a section enabled? (by default, yes: the goal is that it starts on its own).
+// / Is a section enabled? (by default, yes: the goal is that it starts on its own).
 fn on(clave: &str, defecto: bool) -> bool {
     crate::effective_config::bool_de(&format!("instrumentacion_agy.{clave}"), defecto)
 }
@@ -55,16 +55,16 @@ fn modo_so() -> String {
     crate::effective_config::string_de("instrumentacion_agy.modo_so", "falso")
 }
 
-/// Restarts the Antigravity app so it loads the freshly patched binary.
+// / Restarts the Antigravity app so it loads the freshly patched binary.
 ///
-/// MEASURED (2026-11-23): the language server is loaded INTO MEMORY when the
+// / MEASURED (2026-11-23): the language server is loaded INTO MEMORY when the
 /// app starts ⇒ even if the daemon re-patches the `.so`, the running LS
-/// still has the old URL (and its requests to the gateway still get 403).
-/// Without this restart, the instrumentation "is applied" but is never used.
+// / still has the old URL (and its requests to the gateway still get 403).
+// / Without this restart, the instrumentation "is applied" but is never used.
 ///
-/// It is done with a **cooldown** (5 min) so that a patch failure does not
-/// become a restart loop (the loop of 1644 restarts the phone suffered in
-/// July), and only if the app is running.
+// / It is done with a **cooldown** (5 min) so that a patch failure does not
+// / become a restart loop (the loop of 1644 restarts the phone suffered in
+// / July), and only if the app is running.
 pub fn reiniciar_app_para_el_binario_nuevo() -> Option<Value> {
     if !crate::effective_config::bool_de("instrumentacion_agy.reiniciar_app", true) {
         return None;
@@ -96,17 +96,17 @@ pub fn reiniciar_app_para_el_binario_nuevo() -> Option<Value> {
 
 /// Relaunches the **language server** so it loads the freshly patched `.so`.
 ///
-/// MEASURED (2026-11-24, phone): the Antigravity app **re-extracts its
+// / MEASURED (2026-11-24, phone): the Antigravity app **re-extracts its
 /// runtime on every start** (`files/runtime/`), so restarting the app eats
 /// the `.so` patch (measured: the sha went back to the original).  But the
 /// LS **relaunches itself when it dies**: measured — killing `libloader.so`,
-/// the app launches it again in ~1 s and the new LS loads the ALREADY
+// / the app launches it again in ~1 s and the new LS loads the ALREADY
 /// PATCHED `.so` (its requests went from 403 to 200 against the gateway).
 ///
-/// That is why, after re-patching, the LS is killed (NOT the app): the UI
-/// stays up and the MegaDaemon model takes effect without touching the user.
+// / That is why, after re-patching, the LS is killed (NOT the app): the UI
+// / stays up and the MegaDaemon model takes effect without touching the user.
 ///
-/// With a **cooldown** of 2 min so that a loop does not kill the LS every 60 s.
+// / With a **cooldown** of 2 min so that a loop does not kill the LS every 60 s.
 pub fn relanzar_ls_para_el_binario_nuevo() -> Option<Value> {
     if !crate::effective_config::bool_de("instrumentacion_agy.relanzar_ls", true) {
         return None;
@@ -152,9 +152,9 @@ pub fn bias_del_ls() -> u64 {
 
 /// PID of the language server process (the one that has the `.so` in memory).
 ///
-/// MEASURED (2026-11-24): the cmdline is
+// / MEASURED (2026-11-24): the cmdline is
 /// `runtime/bin/libloader.so --library-path runtime/lib --preload
-///  runtime/lib/liblse_compat.so runtime/bin/liblanguage_server.so
+// /runtime/lib/liblse_compat.so runtime/bin/liblanguage_server.so
 ///  --standalone --override_ide_name antigravity --subclient_type hub -`
 pub fn pid_del_language_server() -> Option<u32> {
     let dir = std::fs::read_dir("/proc").ok()?;
@@ -178,14 +178,14 @@ pub fn pid_del_language_server() -> Option<u32> {
 ///
 /// It reads `starttime` from `/proc/<pid>/stat` (field 22) and converts it
 /// to epoch with `btime` from `/proc/stat` and the clock frequency (100 Hz
-/// on Android).  It serves to know whether a process is OLDER than a file:
-/// if the LS binary was patched after the LS started, the LS has the OLD
+// / on Android).  It serves to know whether a process is OLDER than a file:
+// / if the LS binary was patched after the LS started, the LS has the OLD
 /// version in memory.
 ///
-/// MEASURED (2026-11-25, phone): this was the bug that blocked the
+// / MEASURED (2026-11-25, phone): this was the bug that blocked the
 /// Antigravity login.  The `.so` was patched on disk, but the LS had been
-/// running for hours with the old binary ⇒ its requests did NOT go through
-/// the shim ⇒ the NDJSON did not have a single line since 12:53 and the
+// / running for hours with the old binary ⇒ its requests did NOT go through
+// / the shim ⇒ the NDJSON did not have a single line since 12:53 and the
 /// login did not advance.  After `kill -9` of the LS, the shim started
 /// recording `GET /v1internal/` → 200 (measured).
 pub fn arranque_de_proceso(pid: &str) -> Option<u64> {
@@ -209,18 +209,18 @@ pub fn arranque_de_proceso(pid: &str) -> Option<u64> {
     Some(btime + starttime / HZ)
 }
 
-/// Relaunches the language server if it has the OLD binary in memory.
+// / Relaunches the language server if it has the OLD binary in memory.
 ///
-/// MEASURED (2026-11-25, phone): the daemon only relaunched the LS when the
+// / MEASURED (2026-11-25, phone): the daemon only relaunched the LS when the
 /// `.so` was patched AT THAT MOMENT.  Since the patch was already applied
-/// (and the app re-extracts its runtime on every start), the LS kept the
-/// old URL in memory forever ⇒ the shim did not see a single request
-/// ⇒ **the Antigravity login never advanced**.
+// / (and the app re-extracts its runtime on every start), the LS kept the
+// / old URL in memory forever ⇒ the shim did not see a single request
+// / ⇒ **the Antigravity login never advanced**.
 ///
-/// Here the criterion is deterministic and does not depend on "having just
-/// patched": if the LS process started BEFORE the mtime of the patched
+// / Here the criterion is deterministic and does not depend on "having just
+// / patched": if the LS process started BEFORE the mtime of the patched
 /// `.so`, the LS has the old binary ⇒ it is relaunched (the app launches
-/// it again).
+// / it again).
 pub fn relanzar_ls_si_tiene_el_binario_viejo() -> Option<Value> {
     if !crate::effective_config::bool_de("instrumentacion_agy.relanzar_ls", true) {
         return None;
@@ -266,7 +266,7 @@ pub fn relanzar_ls_si_tiene_el_binario_viejo() -> Option<Value> {
     }))
 }
 
-/// Path of the instrumentation state file.
+// /Path of the instrumentation state file.
 pub fn ruta_estado() -> PathBuf {
     PathBuf::from(format!(
         "{}/instrumentacion_agy.json",
@@ -289,10 +289,10 @@ fn guardar_estado(v: &Value) {
     let _ = crate::util_fs::write_atomic(&ruta, v.to_string().as_bytes(), 0o600);
 }
 
-/// **Real state** of each instrumentation piece.
+// / **Real state** of each instrumentation piece.
 ///
-/// It is computed by asking the modules (not a cache): what you see is
-/// what is there, not what the daemon believes it left behind.
+// / It is computed by asking the modules (not a cache): what you see is
+// / what is there, not what the daemon believes it left behind.
 pub fn estado() -> Value {
     let endpoint = crate::antigravity_endpoint::estado();
     let falso = crate::antigravity_fake_so::estado();
@@ -321,11 +321,11 @@ pub fn estado() -> Value {
         "agy_vivo": agy_vivo,
         "modo_so": modo_so(),
         "endpoint_local": {
-            // MEASURED (2026-11-23): "aplicado" was read from the endpoint
+            // MEASURED (2026-11-23): "applied" was read from the endpoint
             // state, but `antigravity_endpoint::estado()` does NOT return
-            // that field (it returns "endpoint.parcheado") ⇒ the UI painted
+            // that field (it returns "endpoint.patched") ⇒ the UI painted
             // "not applied" even though the binary was patched (measured:
-            // parcheado=true and sha256_coincide_manifesto=true).
+            // patched=true and sha256_match_manifesto=true).
             // Now both are read: the explicit field and the nested one.
             "aplicado": endpoint
                 .get("aplicado")
@@ -341,9 +341,9 @@ pub fn estado() -> Value {
             "estado": endpoint,
         },
         "so_falso": {
-            // MEASURED (2026-11-23): "activo" was read here, but
+            // MEASURED (2026-11-23): "active" was read here, but
             // `antigravity_fake_so::estado()` returns the
-            // "falso_instalado" field ⇒ the UI painted ".so not applied" ALWAYS,
+            // "false_installed" field ⇒ the UI painted ".so not applied" ALWAYS,
             // even though the app's binary was the fake one (measured sha256:
             // a25b406f… in both).  Both names are read.
             "activo": falso
@@ -377,7 +377,7 @@ pub fn estado() -> Value {
     })
 }
 
-/// State of the MCP bridge inside Antigravity's configuration.
+// / State of the MCP bridge inside Antigravity's configuration.
 fn puente_mcp_estado() -> Value {
     let ruta = crate::antigravity_model::AGY_MCP_CONFIG;
     let existe = Path::new(ruta).exists();
@@ -422,18 +422,18 @@ fn puente_mcp_estado() -> Value {
     })
 }
 
-/// Is the Antigravity process alive?
+// / Is the Antigravity process alive?
 fn proceso_vivo(paquete: &str) -> bool {
     // MEASURED (2026-11-23): this used `ps -A -o args`, and toybox's `ps`
     // (Android) does NOT have the `args` column ⇒ it came back without it ⇒
     // the check always returned false ⇒ the model registration stayed
-    // "aplazado" forever ("Antigravity no esta en marcha" with the app
+    // "postponed" forever ("Antigravity is not running" with the app
     // in the foreground).
     //
     // Now, in order of reliability:
     //   1) `pidof` (toybox ships it);
     //   2) `/proc/<pid>/cmdline` (root can read it; and the process name of
-    //      an Android app is the package);
+    // an Android app is the package);
     //   3) `ps` as the last resort (any column).
     if let Ok(o) = std::process::Command::new("pidof").arg(paquete).output() {
         if o.status.success() && !String::from_utf8_lossy(&o.stdout).trim().is_empty() {
@@ -463,12 +463,12 @@ fn proceso_vivo(paquete: &str) -> bool {
     }
 }
 
-/// **Synchronizes the MCP bridge** inside Antigravity's configuration.
+// / **Synchronizes the MCP bridge** inside Antigravity's configuration.
 ///
-/// In **Rust** (the supervisor used to do it with a Python on every token
-/// change: one more process on a phone that is already tight, and it was slow too).
+// / In **Rust** (the supervisor used to do it with a Python on every token
+// /change: one more process on a phone that is already tight, and it was slow too).
 ///
-/// * It does not block the app: it writes the file and keeps its permissions.
+// /* It does not block the app: it writes the file and keeps its permissions.
 pub fn sincronizar_puente_mcp() -> Result<Value, String> {
     let ruta = crate::antigravity_model::AGY_MCP_CONFIG;
     let token = crate::cockpit_server::auth_token();
@@ -547,11 +547,11 @@ pub fn sincronizar_puente_mcp() -> Result<Value, String> {
 ///
 /// MEASURED (2026-11-23): `registrado` was read, but the real key of the state
 /// is `modelo_registrado.ok` ⇒ the model was ALWAYS considered pending and
-/// the automatic cycle retried it every minute (and failed, because the app
-/// was not running).
+// / the automatic cycle retried it every minute (and failed, because the app
+// / was not running).
 ///
 /// Returns `(registrado, puente_caido)`: if the bridge is down, it can
-/// neither be checked nor registered ⇒ that is not a failure, it is a DELAY.
+// / neither be checked nor registered ⇒ that is not a failure, it is a DELAY.
 fn estado_modelo() -> (bool, bool) {
     let m = crate::antigravity_model::integracion_estado();
     let registrado = m
@@ -568,9 +568,9 @@ fn estado_modelo() -> (bool, bool) {
     (registrado, caido)
 }
 
-/// **CHEAP review**: which pieces are NOT in place.
+// / **CHEAP review**: which pieces are NOT in place.
 ///
-/// It only looks at metadata and small files: it never hashes the 181 MB
+// / It only looks at metadata and small files: it never hashes the 181 MB
 /// `.so`.  That is what the automatic cycle (every minute) does at no cost.
 pub fn revision_cheap() -> Vec<String> {
     let mut faltan: Vec<String> = Vec::new();
@@ -610,10 +610,10 @@ pub fn revision_cheap() -> Vec<String> {
 /// **Automatic cycle**: checks every `intervalo_s` and re-instruments
 /// whatever is missing.
 ///
-/// This is why the instrumentation is "automatic and total": if
+// / This is why the instrumentation is "automatic and total": if
 /// Antigravity restores its `.so` (when reinstalled, when updated, or when
-/// it detects the tampering), the daemon puts its own back without anyone
-/// touching anything.  It is idempotent and cheap: normally it does nothing.
+// / it detects the tampering), the daemon puts its own back without anyone
+// / touching anything.  It is idempotent and cheap: normally it does nothing.
 pub fn bucle_automatico(puerto: u16) {
     let intervalo =
         crate::effective_config::u64_de("instrumentacion_agy.intervalo_s", 60).clamp(15, 3600);
@@ -691,7 +691,7 @@ pub fn bucle_automatico(puerto: u16) {
             let estado = p.get("estado").and_then(|v| v.as_str()).unwrap_or("?");
             let pieza = p.get("pieza").and_then(|v| v.as_str()).unwrap_or("?");
             // The failure detail goes to the log: otherwise the phone says
-            // "fallo" and there is no way to know why (measured on 2026-11-23).
+            // "failure" and there is no way to know why (measured on 2026-11-23).
             let detalle = match p.get("detalle") {
                 Some(Value::String(s)) => s.clone(),
                 Some(v) => v.to_string(),
@@ -720,7 +720,7 @@ pub fn bucle_automatico(puerto: u16) {
     }
 }
 
-/// **Applies** the instrumentation according to the configuration.
+// / **Applies** the instrumentation according to the configuration.
 ///
 /// Returns a report per piece: `aplicado` (it was already applied),
 /// `aplicado_ahora` (just done), `omitido` (the config turns it off) or
@@ -864,7 +864,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
                 // STRING (the `mount -o bind ...` command) and the boolean in
                 // `ya_montado`.  The code asked for `montaje.montaje` => it
                 // never found anything => the piece always came out as
-                // "aplicado_ahora", and the UI lost the idempotency data.
+                // "applied_now", and the UI lost the idempotency data.
                 let ya = v
                     .get("montaje")
                     .and_then(|m| m.get("ya_montado"))
@@ -962,37 +962,37 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
 // GRANULARITY, MODES AND CONFIGURATION (2026-12-01)
 // ===========================================================================
 //
-// THE BOSS'S COMPLAINT: *"la gui web de Antigravity es inestable, las funciones no
-// se desactivan ni activan bien. mala granularidad, modos predeterminados,
-// eficacia al activar y desactivar, mayor configurabilidad y datos por
-// defecto"*.
+// THE BOSS'S COMPLAINT: *"Antigravity web gui is unstable, functions are not
+// They deactivate or activate well. bad granularity, default modes,
+// efficiency when activating and deactivating, greater configurability and data per
+// flaw"*.
 //
-// THE MEASURED PROBLEM: the UI had two buttons ("Aplicar" and "Restaurar")
+// THE MEASURED PROBLEM: the UI had two buttons ("Apply" and "Restore")
 // that acted on EVERYTHING.  With that:
-//   * you could not turn OFF ONE piece without touching the others,
+// * you could not turn OFF ONE piece without touching the others,
 //   * "Restaurar" undid the `.so` and the MITM but NOT the policy (the
-//     config), so the next automatic cycle applied it again
-//     ⇒ "desactivar" did not deactivate,
-//   * what was displayed was the state of the last application, not the current one.
+// config), so the next automatic cycle applied it again
+// ⇒ "deactivate" did not deactivate,
+// * what was displayed was the state of the last application, not the current one.
 //
 // HERE EVERY PIECE CARRIES TWO PIECES OF DATA THAT USED TO GO TOGETHER:
-//   * the POLICY: what the config says (do we want this piece?),
-//   * the REAL STATE: is it applied right now on the phone?
+// * the POLICY: what the config says (do we want this piece?),
+// * the REAL STATE: is it applied right now on the phone?
 // And [`conmutar`] toggles ONE piece and persists the policy, so that the
 // automatic cycle respects it (that is what was missing).
 
-/// One piece of the instrumentation (a switch in the UI).
+// / One piece of the instrumentation (a switch in the UI).
 struct Pieza {
     id: &'static str,
     titulo: &'static str,
     que: &'static str,
-    /// The config key that governs it.
+    // / The config key that governs it.
     clave: &'static str,
-    /// The default value (only for the bool ones).
+    // / The default value (only for the bool ones).
     defecto: bool,
     /// Whether this piece's policy is the `.so` MODE (string) and not a bool.
     es_modo: bool,
-    /// Can it be UNDONE?
+    // / Can it be UNDONE?
     restaurable: bool,
 }
 
@@ -1062,7 +1062,7 @@ const PIEZAS: &[Pieza] = &[
     },
 ];
 
-/// The REAL state of a piece (not the policy): what is on the phone now.
+// / The REAL state of a piece (not the policy): what is on the phone now.
 fn estado_de_pieza(id: &str, est: &Value) -> (&'static str, Value) {
     match id {
         "so" => {
@@ -1168,7 +1168,7 @@ fn estado_de_pieza(id: &str, est: &Value) -> (&'static str, Value) {
     }
 }
 
-/// The list of pieces with their policy and their real state (the UI table).
+// / The list of pieces with their policy and their real state (the UI table).
 pub fn piezas() -> Value {
     let est = estado();
     json!({
@@ -1181,7 +1181,7 @@ pub fn piezas() -> Value {
     })
 }
 
-/// Only the list of pieces (to attach it to the state without repeating it).
+// / Only the list of pieces (to attach it to the state without repeating it).
 pub fn piezas_lista(est: &Value) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     for p in PIEZAS {
@@ -1191,7 +1191,7 @@ pub fn piezas_lista(est: &Value) -> Vec<Value> {
     out
 }
 
-/// The POLICY of a piece: what the CONFIG says (not what is applied).
+// / The POLICY of a piece: what the CONFIG says (not what is applied).
 pub fn politica_de(p: &Pieza) -> bool {
     if p.es_modo {
         modo_so() != "ninguno"
@@ -1200,13 +1200,13 @@ pub fn politica_de(p: &Pieza) -> bool {
     }
 }
 
-/// The CANONICAL shape of a piece.
+// / The CANONICAL shape of a piece.
 ///
 /// MEASURED (2026-12-01): the same key `piezas` had THREE different shapes
 /// depending on the action (the GET returned `politica`, `aplicar` returned
 /// `modo` and `plan` returned `activo`).  A client that read `politica`
-/// broke with the "aplicar" action, and the UI had to know three vocabularies
-/// of states.  Now every piece has the same fields and the same states.
+// / broke with the "apply" action, and the UI had to know three vocabularies
+// / of states.  Now every piece has the same fields and the same states.
 pub fn pieza_canonica(p: &Pieza, estado: &str, detalle: Value) -> Value {
     json!({
         "pieza": p.id,
@@ -1221,12 +1221,12 @@ pub fn pieza_canonica(p: &Pieza, estado: &str, detalle: Value) -> Value {
     })
 }
 
-/// Normalizes the pieces of an action to the canonical shape and vocabulary.
+// / Normalizes the pieces of an action to the canonical shape and vocabulary.
 ///
 /// MEASURED (2026-12-01): `aplicar()` reported states the UI did not know
 /// (`aplicado_ahora`, `aplazado`) and pushed SIDE EFFECTS ("ls" relaunched,
-/// "app" restarted) among the pieces, so a client could not tell a piece
-/// from a side effect.  Now: the states are the five the UI knows, and the
+// / "app" restarted) among the pieces, so a client could not tell a piece
+// / from a side effect.  Now: the states are the five the UI knows, and the
 /// side effects go to their own key (`efectos`).
 fn normaliza_piezas(brutas: Vec<Value>) -> (Vec<Value>, Vec<Value>) {
     let mut estados: Vec<(String, String, Value)> = Vec::new();
@@ -1242,7 +1242,7 @@ fn normaliza_piezas(brutas: Vec<Value>) -> (Vec<Value>, Vec<Value>) {
             "aplicado" | "aplicado_ahora" => "aplicado",
             "omitido" => "omitido",
             "fallo" => "fallo",
-            // "aplazado" = the app is not running: it will be done by the
+            // "postponed" = the app is not running: it will be done by the
             // cycle ⇒ the same state the UI shows for those pieces.
             "aplazado" => "se_aplica_en_el_ciclo",
             "sin_aplicar" => "sin_aplicar",
@@ -1276,7 +1276,7 @@ fn normaliza_piezas(brutas: Vec<Value>) -> (Vec<Value>, Vec<Value>) {
     (out, efectos)
 }
 
-/// The MODES: the "defaults" the boss asks for (packs of values).
+// / The MODES: the "defaults" the boss asks for (packs of values).
 pub fn modos() -> Value {
     json!([
         {
@@ -1312,7 +1312,7 @@ pub fn modos() -> Value {
     ])
 }
 
-/// The knobs (what can be fine-tuned) with their default values.
+// / The knobs (what can be fine-tuned) with their default values.
 pub fn knobs() -> Value {
     let ocultar =
         crate::effective_config::vector_de("instrumentacion_agy.ocultar").unwrap_or_default();
@@ -1332,7 +1332,7 @@ pub fn knobs() -> Value {
     })
 }
 
-/// Saves the knobs (validating against the schema).
+// / Saves the knobs (validating against the schema).
 pub fn guardar_knobs(cambios: &Value) -> Value {
     let Some(obj) = cambios.as_object() else {
         return json!({"ok": false, "error": "config_invalida", "motivo": "an object was expected"});
@@ -1400,7 +1400,7 @@ pub fn guardar_knobs(cambios: &Value) -> Value {
     }
 }
 
-/// Applies (or restores) ONE piece, and persists the policy.
+// / Applies (or restores) ONE piece, and persists the policy.
 pub fn conmutar(pieza: &str, activar: bool, puerto: u16, confirmar: bool) -> Value {
     let Some(p) = PIEZAS.iter().find(|p| p.id == pieza) else {
         return json!({"ok": false, "error": "pieza_desconocida",
@@ -1421,7 +1421,7 @@ pub fn conmutar(pieza: &str, activar: bool, puerto: u16, confirmar: bool) -> Val
     let est = estado();
     guardar_estado(&est);
     // MEASURED (2026-12-01): the UI is told at once (SSE), so the switch does
-    // not look "pending" until the next poll.
+    // don't look "pending" until the next poll.
     crate::eventos::publicar("estado", &crate::webui::instrumentacion_view());
     json!({
         "ok": r.get("ok").and_then(|v| v.as_bool()).unwrap_or(false),
@@ -1432,7 +1432,7 @@ pub fn conmutar(pieza: &str, activar: bool, puerto: u16, confirmar: bool) -> Val
     })
 }
 
-/// The effect of ONE piece (without touching the others).
+// / The effect of ONE piece (without touching the others).
 fn aplicar_pieza(id: &str, activar: bool, puerto: u16, confirmar: bool) -> Value {
     let ok = |v: Result<Value, String>, que: &str| -> Value {
         match v {
@@ -1524,7 +1524,7 @@ fn aplicar_pieza(id: &str, activar: bool, puerto: u16, confirmar: bool) -> Value
     }
 }
 
-/// Applies a MODE (a pack of default values) and runs what changes.
+// / Applies a MODE (a pack of default values) and runs what changes.
 pub fn aplicar_modo(nombre: &str, puerto: u16, confirmar: bool) -> Value {
     let modos = modos();
     let modo = modos
@@ -1539,7 +1539,7 @@ pub fn aplicar_modo(nombre: &str, puerto: u16, confirmar: bool) -> Value {
                      "motivo": format!("the mode «{nombre}» does not exist")});
     };
     let valores = modo.get("valores").cloned().unwrap_or(json!({}));
-    // The mode's policy (all at once).
+    // The mode's politics (all at once).
     let cambios = json!({"instrumentacion_agy": valores});
     if let Err(e) = crate::effective_config::escribir(&cambios) {
         return json!({"ok": false, "error": "no_se_pudo_guardar_la_config", "motivo": e});
@@ -1548,7 +1548,7 @@ pub fn aplicar_modo(nombre: &str, puerto: u16, confirmar: bool) -> Value {
     // alone).
     // MEASURED (2026-12-01): the report used a FOURTH shape for `piezas`
     // ({pieza, accion}); now every piece carries the canonical fields and the
-    // action it had ("aplicada" / "restaurada" / "sin_cambios").
+    // action it had ("applied" / "restored" / "no_changes").
     let mut ejecutadas: Vec<Value> = Vec::new();
     for p in PIEZAS {
         let quiere = politica_de(p);
@@ -1580,10 +1580,10 @@ pub fn aplicar_modo(nombre: &str, puerto: u16, confirmar: bool) -> Value {
     })
 }
 
-/// **Plan**: what would be done, without doing it (for the UI: "what is going to happen").
+// / **Plan**: what would be done, without doing it (for the UI: "what is going to happen").
 pub fn plan() -> Value {
     // MEASURED (2026-12-01): the plan used to list only 4 pieces (there are 7)
-    // and with a THIRD shape ("activo").  Now it is the canonical shape of
+    // and with a THIRD shape ("active").  Now it is the canonical shape of
     // every piece, so the UI can read the plan and the state the same way.
     let est = estado();
     let piezas = piezas_lista(&est);
@@ -1595,7 +1595,7 @@ pub fn plan() -> Value {
     })
 }
 
-/// Definition of the instrumentation's MCP tools.
+// / Definition of the instrumentation's MCP tools.
 pub fn tool_definitions() -> Value {
     json!([{
         "name": "instrumentacion_agy",
@@ -1622,7 +1622,7 @@ pub fn tool_definitions() -> Value {
     }])
 }
 
-/// Dispatch of the MCP tool.
+// / Dispatch of the MCP tool.
 pub fn dispatch(args: &Value) -> Value {
     let accion = args
         .get("accion")
@@ -1657,11 +1657,11 @@ pub fn dispatch(args: &Value) -> Value {
     }
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn the_start_of_a_process_is_computed_in_epoch() {
         // The current process exists on Linux: its start must be a plausible
         // epoch (same order of magnitude as now).
@@ -1674,12 +1674,12 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn the_start_of_a_missing_pid_is_none() {
         assert!(arranque_de_proceso("999999999").is_none());
     }
 
-    #[test]
+    # [test]
     fn the_state_does_not_break_without_antigravity() {
         // On the PC there is no Antigravity: the state must still be valid
         // JSON (that is what the UI paints).
@@ -1689,7 +1689,7 @@ mod tests {
         assert!(e.get("config").is_some());
     }
 
-    #[test]
+    # [test]
     fn the_plan_lists_the_four_pieces() {
         let p = plan();
         let piezas = p.get("piezas").and_then(|v| v.as_array()).unwrap();
@@ -1716,7 +1716,7 @@ mod tests {
     /// shapes depending on the action (`politica` in the GET, `modo` in
     /// `aplicar`, `activo` in `plan`, `accion` in the mode).  A client that
     /// read `politica` broke with the others.  Now it is ONE single shape.
-    #[test]
+    # [test]
     fn the_pieces_always_have_the_same_shape() {
         let est = estado();
         let lista = piezas_lista(&est);
@@ -1752,8 +1752,8 @@ mod tests {
         }
     }
 
-    /// The state vocabulary is the one the UI knows (five).
-    #[test]
+    // / The state vocabulary is the one the UI knows (five).
+    # [test]
     fn the_states_of_the_pieces_are_from_the_known_vocabulary() {
         let vocabulary = [
             "aplicado",
@@ -1772,15 +1772,15 @@ mod tests {
         }
     }
 
-    #[test]
+    # [test]
     fn an_unknown_action_does_not_panic() {
         let v = dispatch(&json!({"accion": "inventada"}));
         assert_eq!(v.get("ok").and_then(|x| x.as_bool()), Some(false));
     }
 
-    /// MEASURED (2026-12-01): the MODES are the "defaults" the boss asks for
-    /// (poor granularity ⇒ a pack of values per piece).
-    #[test]
+    // / MEASURED (2026-12-01): the MODES are the "defaults" the boss asks for
+    // / (poor granularity ⇒ a pack of values ​​per piece).
+    # [test]
     fn the_modes_carry_the_default_values() {
         let arr = modos().as_array().expect("modos").clone();
         assert_eq!(arr.len(), 3, "minimal, balanced and complete");
@@ -1804,9 +1804,9 @@ mod tests {
         assert_eq!(v.get("mitm_db").and_then(|x| x.as_bool()), Some(false));
     }
 
-    /// Every piece carries the TWO things that used to go together: the
-    /// policy (the UI switch) and the real state (what is on the phone).
-    #[test]
+    // / Every piece carries the TWO things that used to go together: the
+    // / policy (the UI switch) and the real state (what is on the phone).
+    # [test]
     fn each_piece_has_policy_and_state() {
         let arr = piezas()
             .get("piezas")

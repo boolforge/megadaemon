@@ -1,36 +1,36 @@
-//! **Build "meta"**: un artefacto único con TODO dentro.
+// ! **Build "meta"**: A single artifact with EVERYTHING inside.
 //!
-//! POR QUÉ
+// ! BECAUSE
 //! --------
-//! El usuario pidió (2026-11-25) que "el propio MegaDaemon actualice TODO y
-//! sea autocontenido": que no haya que ir a por el binario, el supervisor,
-//! el keeper, los scripts de Antigravity y la Web UI por separado.
+// ! The user requested (2026-11-25) that "MegaDaemon itself update EVERYTHING and
+// ! be self-contained": that you don't have to go for the binary, the supervisor,
+// ! the keeper, the Antigravity scripts and the Web UI separately.
 //!
-//! Hay dos capas, y son complementarias:
+// ! There are two layers, and they are complementary:
 //!
 //! 1. **Autocontenido** (módulo [`crate::stack`]): el binario lleva DENTRO
-//!    el stack y lo reconcilia solo.  No necesita red: si el supervisor se
+// !    the stack and reconciles it itself.  No network needed: if the supervisor
 //!    desincroniza, el daemon lo repara.
 //! 2. **Bundle meta** (este módulo): un `.tar.gz` con el binario, los
 //!    scripts, la Web UI y un `manifest.json` con el SHA-256 de cada
-//!    fichero.  El daemon lo descarga, lo **verifica fichero a fichero** y
-//!    lo instala.  Sirve para instalar desde cero y para actualizar TODO de
-//!    una vez.
+// !    file.  The daemon downloads it, **verifies it file by file** and
+// !    install it.  It is used to install from scratch and to update EVERYTHING from
+// !    once.
 //!
-//! El bundle NO sustituye al stack autocontenido: es la vía de entrada
-//! (instalación / actualización completa), el stack es la vía de
-//! autorreparación (offline, sin red).
+// ! The bundle does NOT replace the self-contained stack: it is the entry way
+// ! (full installation / update), the stack is the way to
+// ! self-repair (offline, no network).
 //!
-//! Autor: sesión root de MegaDaemon (2026-11-25).
+// ! Author: MegaDaemon root session (2026-11-25).
 
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-/// Nombre del asset en la release.
+// / Name of the asset in the release.
 pub const BUNDLE_ASSET: &str = "megadaemon-movil.tar.gz";
 
-/// URL del bundle en la última release.
+// / URL of the bundle in the latest release.
 pub fn url_bundle() -> String {
     format!(
         "{}/download/{}",
@@ -39,25 +39,25 @@ pub fn url_bundle() -> String {
     )
 }
 
-/// URL del SHA-256 del bundle (si la release lo publica).
+// / URL of the SHA-256 of the bundle (if the release publishes it).
 pub fn url_sha() -> String {
     format!("{}.sha256", url_bundle())
 }
 
-/// Un miembro del bundle: de dónde viene, dónde va y su hash.
+// / A member of the bundle: where it comes from, where it goes and its hash.
 #[derive(Debug, Clone)]
 pub struct Miembro {
-    /// Ruta dentro del bundle.
+    // / Path within the bundle.
     pub origen: String,
     /// Destino: `prefijo/…`, `servicio/…` o una ruta absoluta.
     pub destino: String,
-    /// Permisos.
+    // / Permissions.
     pub modo: u32,
-    /// SHA-256 del contenido.
+    // / SHA-256 of the content.
     pub sha256: String,
 }
 
-/// Resuelve el destino de un miembro.
+// / Resolves the fate of a member.
 ///
 /// * `prefijo/web/cockpit_v2.html` → `<prefijo>/web/cockpit_v2.html`
 /// * `servicio/99-megadaemon.sh`   → `<padre del prefijo>/service.d/99-megadaemon.sh`
@@ -79,14 +79,14 @@ pub fn resolver_destino(destino: &str, prefijo: &str) -> PathBuf {
 /// El manifiesto del bundle (`manifest.json`).
 #[derive(Debug, Clone, Default)]
 pub struct Manifiesto {
-    /// Build del binario.
+    // /Build of the binary.
     pub build: String,
-    /// Miembros declarados.
+    // / Declared members.
     pub miembros: Vec<Miembro>,
 }
 
 impl Manifiesto {
-    /// Lee el manifiesto desde el JSON del bundle.
+    // / Read the manifest from the bundle's JSON.
     pub fn desde_json(v: &Value) -> Result<Manifiesto, String> {
         let build = v
             .get("build")
@@ -142,7 +142,7 @@ pub fn extraer_tar_gz(datos: &[u8]) -> Result<BTreeMap<String, Vec<u8>>, String>
             .map_err(|e| format!("ruta ilegible: {e}"))?
             .to_string_lossy()
             .to_string();
-        // No se admiten rutas con ".." (path traversal).
+        // Paths with ".." (path traversal) are not supported.
         if ruta.contains("..") || ruta.starts_with('/') {
             continue;
         }
@@ -157,21 +157,21 @@ pub fn extraer_tar_gz(datos: &[u8]) -> Result<BTreeMap<String, Vec<u8>>, String>
     Ok(salida)
 }
 
-/// Veredicto de la instalación del bundle.
+// / Bundle installation verdict.
 #[derive(Debug, Clone, Default)]
 pub struct Informe {
     /// Ficheros instalados (o reescritos).
     pub instalados: Vec<String>,
-    /// Ficheros que ya estaban al día.
+    // / Files that were already up to date.
     pub correctos: Vec<String>,
-    /// (ruta, motivo).
+    // / (route, reason).
     pub fallidos: Vec<(String, String)>,
-    /// Build del bundle.
+    // / Build of the bundle.
     pub build: String,
 }
 
 impl Informe {
-    /// ¿Todo bien?
+    // / All good?
     pub fn ok(&self) -> bool {
         self.fallidos.is_empty()
     }
@@ -188,11 +188,11 @@ impl Informe {
     }
 }
 
-/// **Descarga, verifica e instala el bundle meta.**
+// / **Download, verify and install the meta bundle.**
 ///
 /// La verificación es **fichero a fichero** contra el `manifest.json` del
-/// propio bundle: si un solo SHA no coincide, no se instala NADA (para que
-/// no quede el móvil a medias).
+// /own bundle: if a single SHA does not match, NOTHING is installed (so
+// / do not leave the mobile phone halfway).
 pub fn instalar() -> Result<Informe, String> {
     let cfg = crate::stack::Config::del_entorno();
     let url = url_bundle();
@@ -201,7 +201,7 @@ pub fn instalar() -> Result<Informe, String> {
     instalar_desde_datos(&datos, &cfg)
 }
 
-/// Instala el bundle a partir de sus bytes (testeable sin red).
+// / Installs the bundle from its bytes (testable without network).
 pub fn instalar_desde_datos(datos: &[u8], cfg: &crate::stack::Config) -> Result<Informe, String> {
     let ficheros = extraer_tar_gz(datos)?;
     let man_bytes = ficheros
@@ -211,7 +211,7 @@ pub fn instalar_desde_datos(datos: &[u8], cfg: &crate::stack::Config) -> Result<
         .map_err(|e| format!("el manifest.json no es valido: {e}"))?;
     let man = Manifiesto::desde_json(&man_json)?;
 
-    // 1) Verificar TODOS los hashes ANTES de tocar nada.
+    // 1) Check ALL hashes BEFORE touching anything.
     for m in &man.miembros {
         let datos = ficheros.get(&m.origen).ok_or_else(|| {
             format!(
@@ -228,7 +228,7 @@ pub fn instalar_desde_datos(datos: &[u8], cfg: &crate::stack::Config) -> Result<
         }
     }
 
-    // 2) Instalar.
+    // 2) Install.
     let mut inf = Informe {
         build: man.build.clone(),
         ..Informe::default()
@@ -251,13 +251,13 @@ pub fn instalar_desde_datos(datos: &[u8], cfg: &crate::stack::Config) -> Result<
     Ok(inf)
 }
 
-/// Descarga el bundle y devuelve su SHA-256 (sin instalarlo).
+// / Download the bundle and return its SHA-256 (without installing it).
 pub fn sha256_bundle() -> Result<String, String> {
     let datos = crate::self_update::descargar_bytes(&url_bundle())?;
     Ok(crate::self_update::sha256_hex(&datos))
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
     use std::io::Write;
@@ -294,7 +294,7 @@ mod tests {
         enc.finish().unwrap()
     }
 
-    #[test]
+    # [test]
     fn el_destino_se_resuelve() {
         assert_eq!(
             resolver_destino("prefijo/web/x.html", "/data/adb/megadaemon"),
@@ -310,7 +310,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn extrae_el_bundle() {
         let datos = bundle_de_prueba();
         let ficheros = extraer_tar_gz(&datos).expect("extraccion");
@@ -318,7 +318,7 @@ mod tests {
         assert!(ficheros.contains_key("deploy/99-megadaemon.sh"));
     }
 
-    #[test]
+    # [test]
     fn instala_y_verifica() {
         let base = std::env::temp_dir().join(format!(
             "megadaemon-bundle-test-{}-{:?}",
@@ -342,7 +342,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    #[test]
+    # [test]
     fn un_hash_roto_impide_instalar_nada() {
         let base = std::env::temp_dir().join(format!(
             "megadaemon-bundle-roto-{}-{:?}",
@@ -354,7 +354,7 @@ mod tests {
             prefijo: base.to_string_lossy().to_string(),
             android: true,
         };
-        // Bundle con el hash del manifiesto corrupto.
+        // Bundle with the corrupted manifest hash.
         let datos = bundle_de_prueba();
         let mut ficheros = extraer_tar_gz(&datos).unwrap();
         let mut man: Value = serde_json::from_slice(&ficheros["manifest.json"]).unwrap();
@@ -380,7 +380,7 @@ mod tests {
 
         let e = instalar_desde_datos(&gz, &cfg).expect_err("debe fallar");
         assert!(e.contains("no coincide"), "{e}");
-        // No debe haber instalado nada.
+        // You must not have installed anything.
         assert!(!base.join("supervisor.sh").exists());
         let _ = std::fs::remove_dir_all(&base);
     }

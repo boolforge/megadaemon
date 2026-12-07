@@ -63,7 +63,7 @@ md-rescate --rollback
 md-rescate --json
 \`\`\`
 
-## The credentials
+# # The credentials
 
 The releases of \`boolforge/megadaemon\` are PUBLIC, so the rescue works
 without any credential.  When the phone has a GitHub token, it is used to
@@ -75,7 +75,7 @@ repository):
 
 The token NEVER travels in the URL and is never written to the journal.
 
-## The build and the tests
+# # The build and the tests
 
 \`\`\`sh
 cd /workspace/scratch/wt-main
@@ -85,7 +85,7 @@ CARGO_TARGET_DIR=/workspace/scratch/rescate-target cargo test --manifest-path cr
 The tests are pure: no network, no daemon, no phone.  The HTTP client is
 behind a trait (\`probe::Probe\`), so the tests inject a fake one.
 
-## The limits
+# # The limits
 
 * The test of the binary needs an ARM64 machine (the released binary is
   \`megadaemon-core-android-arm64\`).  On another architecture the binary

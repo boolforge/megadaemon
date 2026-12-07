@@ -1,38 +1,38 @@
-//! Diccionarios del usuario: sincronización entre nodos y corrección de erratas.
+// ! User dictionaries: synchronization between nodes and correction of typos.
 //!
-//! # Qué resuelve
+// ! # What solves
 //!
-//! El teclado del móvil guarda las palabras que el usuario teclea (el
+// ! The mobile keyboard saves the words that the user types (the
 //! "diccionario personal" de AOSP: `content://user_dictionary/words`).  En
-//! varios dispositivos (móvil, tablet, PC) son diccionarios **distintos**:
-//! lo que se aprendes en el móvil no aparece en el otro lado.
+// ! Various devices (mobile, tablet, PC) are **different** dictionaries:
+// ! What you learn on the mobile does not appear on the other side.
 //!
-//! Además, el usuario escribe erratas ("habia" por "había", "qeu" por
-//! "que", "segun" por "según").  Con un diccionario propio se pueden
-//! **detectar y corregir** casi automáticamente, porque las erratas
-//! tipográficas están a distancia de Levenshtein 1-2 de la palabra correcta.
+// ! In addition, the user writes typos ("hadia" for "hadía", "qeu" for
+// ! "that", "according to" for "according to").  With your own dictionary you can
+// ! **detect and correct** almost automatically, because typos
+// ! fonts are 1-2 Levenshtein distance from the correct word.
 //!
-//! # Alcance
+// ! # Scope
 //!
-//! Sólo el diccionario **del propio usuario** y la corrección de **su**
-//! texto.  Nada de diccionarios de terceros ni de escritura por otros.
+// ! Only the **user's own** dictionary and **your** correction
+// ! text.  No third-party dictionaries or writing by others.
 //!
 //! # Medido / no medido
 //!
 //! * El esquema del content provider (`word`, `shortcut`, `timestamp`) es el
-//!   estándar de AOSP; el parser es **tolerante** (no falla si el móvil
-//!   devuelve columnas distintas) y el comando exacto para medirlo en el
+// !   AOSP standard; the parser is **tolerant** (it does not fail if the mobile
+// !   returns different columns) and the exact command to measure it in the
 //!   móvil está en `docs/DICCIONARIOS.md`.
-//! * La aplicación del corrector sobre texto real depende de cómo el
-//!   teclado entregue el texto: aquí se ofrece como **API** y como CLI, no
-//!   como gancho al teclado (eso requiere un IME propio o accesibilidad).
+// ! *The application of the concealer on real text depends on how the
+// !   keyboard deliver the text: here it is offered as **API** and as CLI, not
+// !   as a hook to the keyboard (that requires its own IME or accessibility).
 
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Una entrada del diccionario personal.
+// / A personal dictionary entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entrada {
-    /// La palabra aprendida.
+    // / The learned word.
     pub palabra: String,
     /// Atajos associated (el usuario puede tener "qeu" -> "que").
     pub atajos: Vec<String>,
@@ -43,7 +43,7 @@ pub struct Entrada {
 }
 
 impl Entrada {
-    /// Entrada nueva con la marca de tiempo actual.
+    // / New entry with current timestamp.
     pub fn nueva(palabra: &str, ts: u64, origen: &str) -> Entrada {
         Entrada {
             palabra: palabra.trim().to_string(),
@@ -54,7 +54,7 @@ impl Entrada {
     }
 }
 
-/// Epoch actual en segundos.
+// / Current epoch in seconds.
 pub fn now_epoch() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -62,12 +62,12 @@ pub fn now_epoch() -> u64 {
         .unwrap_or(0)
 }
 
-// ── Parseo del content provider ──────────────────────────────────────────
+// ── Content provider parsing ───────────────────── ─────────────────────
 
 /// Extrae los campos `clave=valor` de una fila de `content query`.
 ///
-/// Robusto frente a cuerpos con comas y saltos de línea: sólo corta en las
-/// claves conocidas, nunca en una coma del texto.
+// / Robust against bodies with commas and line breaks: only cuts in the
+// / known keys, never in a comma of the text.
 fn extract_fields(row: &str, keys: &[&str]) -> BTreeMap<String, String> {
     let mut posiciones: Vec<(usize, &str)> = Vec::new();
     for key in keys {
@@ -104,14 +104,14 @@ fn extract_fields(row: &str, keys: &[&str]) -> BTreeMap<String, String> {
 /// Parsea la salida de `content query --uri content://user_dictionary/words`.
 ///
 /// Acepta también un volcado JSON (`[{"word":..,"shortcut":..}]`), que es
-/// lo que exportan otras herramientas.  Es **tolerante**: una fila que no
-/// se entiende se salta, no rompe el resto.
+// /what other tools export.  It is **tolerant**: a row that does not
+// / it is understood that it is skipped, it does not break the rest.
 pub fn parse_user_dictionary(stdout: &str) -> Vec<Entrada> {
     let texto = stdout.trim();
     if texto.is_empty() {
         return Vec::new();
     }
-    // Formato JSON primero.
+    // JSON format first.
     if texto.starts_with('[') {
         if let Ok(v) = serde_json::from_str::<serde_json::Value>(texto) {
             if let Some(arr) = v.as_array() {
@@ -182,11 +182,11 @@ pub fn parse_user_dictionary(stdout: &str) -> Vec<Entrada> {
 
 // ── Sincronización ───────────────────────────────────────────────────────
 
-/// Fusiona dos conjuntos de entradas de forma **idempotente**.
+// / Merges two sets of inputs **idempotently**.
 ///
 /// Clave: la palabra (normalizada).  Gana la entrada con el `ts` mayor; si
-/// empatan, gana la entrante (para que la sincronización propague).  Los
-/// atajos se unen (conjunto ordenado, sin duplicados).
+// / tie, the entrant wins (so that synchronization propagates).  The
+// /shortcuts join (ordered set, no duplicates).
 pub fn merge(existentes: &[Entrada], entrantes: &[Entrada]) -> Vec<Entrada> {
     let mut mapa: BTreeMap<String, Entrada> = BTreeMap::new();
     for e in existentes.iter().chain(entrantes.iter()) {
@@ -215,7 +215,7 @@ pub fn merge(existentes: &[Entrada], entrantes: &[Entrada]) -> Vec<Entrada> {
     mapa.into_values().collect()
 }
 
-/// Formato de serialización de una entrada (NDJSON, una por línea).
+// / Serialization format for an entry (NDJSON, one per line).
 fn entry_to_json(e: &Entrada) -> serde_json::Value {
     serde_json::json!({
         "palabra": e.palabra,
@@ -225,7 +225,7 @@ fn entry_to_json(e: &Entrada) -> serde_json::Value {
     })
 }
 
-/// Serializa las entradas a NDJSON (append-only, una entrada por línea).
+// / Serializes inputs to NDJSON (append-only, one input per line).
 pub fn to_ndjson(entradas: &[Entrada]) -> String {
     let mut s = String::new();
     for e in entradas {
@@ -235,7 +235,7 @@ pub fn to_ndjson(entradas: &[Entrada]) -> String {
     s
 }
 
-/// Lee NDJSON de entradas (tolerante: las líneas corruptas se saltan).
+// / Reads NDJSON from inputs (tolerant: corrupted lines are skipped).
 pub fn from_ndjson(ndjson: &str) -> Vec<Entrada> {
     let mut out = Vec::new();
     for linea in ndjson.lines() {
@@ -270,18 +270,18 @@ pub fn from_ndjson(ndjson: &str) -> Vec<Entrada> {
     out
 }
 
-/// Manifiesto del paquete de diccionarios.
+// /Dictionary package manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Manifiesto {
-    /// Número de entradas.
+    // / Number of entries.
     pub entradas: usize,
-    /// SHA-256 del NDJSON (sobre los bytes exactos, con el salto final).
+    // / SHA-256 from NDJSON (about the exact bytes, with the final break).
     pub sha256: String,
-    /// Tamaño del NDJSON en bytes.
+    // / Size of the NDJSON in bytes.
     pub bytes: usize,
 }
 
-/// Calcula el manifiesto del NDJSON.
+// / Calculates the NDJSON manifest.
 pub fn manifiesto(ndjson: &str) -> Manifiesto {
     Manifiesto {
         entradas: ndjson.lines().filter(|l| !l.trim().is_empty()).count(),
@@ -290,7 +290,7 @@ pub fn manifiesto(ndjson: &str) -> Manifiesto {
     }
 }
 
-/// Verifica que el NDJSON corresponde al manifiesto.
+// / Verify that the NDJSON corresponds to the manifest.
 pub fn verificar(ndjson: &str, m: &Manifiesto) -> Result<(), String> {
     let real = manifiesto(ndjson);
     if real.sha256 != m.sha256 {
@@ -318,11 +318,11 @@ pub fn sha256_hex(data: &[u8]) -> String {
 
 // ── Normalización y confusables ──────────────────────────────────────────
 
-/// Normaliza una palabra para compararla: minúsculas, sin acentos, sin
-/// signos de puntuación y sin espacios sobrantes.
+// / Normalizes a word to compare it: lowercase, without accents, without
+// / punctuation marks and without extra spaces.
 ///
-/// Se usa para la clave de comparación, NO para escribir: el usuario quiere
-/// que "HABÍA" y "habia" sean la MISMA palabra.
+// / Used for comparison key, NOT for writing - user wants
+// / that "HABÍA" and "hadia" are the SAME word.
 pub fn normalizar(palabra: &str) -> String {
     let base: String = palabra
         .trim()
@@ -346,9 +346,9 @@ pub fn normalizar(palabra: &str) -> String {
     sin_acentos
 }
 
-/// Normaliza **confusables** (caracteres que se parecen): 0↔o, 1↔l/i,
-/// 5↔s, rn↔m, vv↔w.  Sirve para sugerir correcciones cuando el error es
-/// de "tecla equivocada" y no de "letra cambiada".
+// / Normalizes **confusing** (characters that look alike): 0↔o, 1↔l/i,
+// / 5↔s, rn↔m, vv↔w.  It is used to suggest corrections when the error is
+// / of "wrong key" and not of "changed letter".
 pub fn confusables(palabra: &str) -> String {
     let n = normalizar(palabra);
     let mut s = String::with_capacity(n.len());
@@ -379,7 +379,7 @@ pub fn confusables(palabra: &str) -> String {
     s
 }
 
-/// Distancia de Levenshtein con recorrido en anchura (2 filas).
+// / Levenshtein distance with width run (2 rows).
 pub fn levenshtein(a: &str, b: &str) -> usize {
     let av: Vec<char> = a.chars().collect();
     let bv: Vec<char> = b.chars().collect();
@@ -402,8 +402,8 @@ pub fn levenshtein(a: &str, b: &str) -> usize {
     prev[bv.len()]
 }
 
-/// Distancia de Damerau-Levenshtein (transposiciones).  Sirve para el caso
-/// típico "qeu" en vez de "que".
+// / Damerau-Levenshtein distance (transpositions).  serves the case
+// / typical "qeu" instead of "que".
 pub fn damerau(a: &str, b: &str) -> usize {
     let av: Vec<char> = a.chars().collect();
     let bv: Vec<char> = b.chars().collect();
@@ -439,20 +439,20 @@ pub fn damerau(a: &str, b: &str) -> usize {
 
 // ── Corrección de erratas ────────────────────────────────────────────────
 
-/// Una corrección propuesta.
+// / A proposed correction.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sugerencia {
-    /// La palabra tal como está escrita.
+    // / The word as it is written.
     pub original: String,
-    /// La palabra corregida.
+    // / The corrected word.
     pub corregida: String,
-    /// Confianza 0..1.
+    // / Confidence 0..1.
     pub confianza: f32,
-    /// Por qué se propone (para que sea auditable, no una caja negra).
+    // / Why it is proposed (so that it is auditable, not a black box).
     pub motivo: String,
 }
 
-/// ¿Son las dos palabras un intercambio de DOS CARACTERES ADYACENTES?
+// / Are the two words an exchange of TWO ADJACENT CHARACTERS?
 ///
 /// "qeu" vs "que" => sí.  "casa" vs "caso" => no (es una sustitución).
 pub fn es_transposicion(a: &str, b: &str) -> bool {
@@ -464,7 +464,7 @@ pub fn es_transposicion(a: &str, b: &str) -> bool {
     if av == bv {
         return false;
     }
-    // Primer índice donde difieren: el intercambio debe estar ahí.
+    // First index where they differ: the exchange must be there.
     let mut k = 0usize;
     while k < av.len() && av[k] == bv[k] {
         k += 1;
@@ -478,7 +478,7 @@ pub fn es_transposicion(a: &str, b: &str) -> bool {
     av[k] == bv[k + 1] && av[k + 1] == bv[k] && av[k + 2..] == bv[k + 2..]
 }
 
-/// Confianza de una corrección según la distancia y el tipo de error.
+// / Confidence of a correction depending on the distance and type of error.
 fn confianza_para(original: &str, candidata: &str) -> Option<(f32, String)> {
     let o = normalizar(original);
     let c = normalizar(candidata);
@@ -488,11 +488,11 @@ fn confianza_para(original: &str, candidata: &str) -> Option<(f32, String)> {
     let lo = o.chars().count();
     let lc = c.chars().count();
 
-    // 1) Transposición REAL: dos caracteres adyacentes intercambiados
+    // 1) REAL transposition: two adjacent characters swapped
     //    ("qeu" -> "que").  Muy alta confianza.
-    //    OJO: Damerau NO sirve aquí porque incluye la sustitución, y
-    //    "casa"/"caso" saldría como transposición (¡y son dos palabras
-    //    reales!).  Hay que comprobar el intercambio adyacente explícito.
+    // NOTE: Damerau is NOT useful here because it includes substitution, and
+    // "house"/"case" would come out as a transposition (and they are two words
+    // real!).  You have to check the explicit adjacent exchange.
     if lo >= 3 && lc >= 3 && lo == lc && es_transposicion(&o, &c) {
         return Some((0.92, "transposicion".to_string()));
     }
@@ -510,10 +510,10 @@ fn confianza_para(original: &str, candidata: &str) -> Option<(f32, String)> {
     {
         return Some((0.75, "caracteres_repetidos".to_string()));
     }
-    // 4) Distancia 1 (una letra de más, de menos o cambiada).
+    // 4) Distance 1 (one letter more, less or changed).
     //    La confianza BAJA con la longitud: "casa"->"caso" son dos palabras
     //    reales y autocorregirlo sería un error; "administracion"->
-    //    "administración" no tiene competitors.
+    // "administration" has no competitors.
     let d = levenshtein(&o, &c);
     if d == 1 {
         let conf = match lo {
@@ -524,18 +524,18 @@ fn confianza_para(original: &str, candidata: &str) -> Option<(f32, String)> {
         };
         return Some((conf, "un_caracter".to_string()));
     }
-    // 5) Distancia 2 sólo con palabras largas (si no, hay falsos positivos).
+    // 5) Distance 2 only with long words (otherwise there are false positives).
     if d == 2 && lo >= 6 && lc >= 6 {
         return Some((0.78, "dos_caracteres".to_string()));
     }
     None
 }
 
-/// Propone correcciones para las palabras de un texto.
+// / Proposes corrections for the words of a text.
 ///
 /// `diccionario` es la lista de palabras que el usuario ha aprendido
-/// (normalizadas internamente).  Devuelve las sugerencias **ordenadas por
-/// confianza descendente** y sin duplicados.
+// / (internally normalized).  Returns suggestions **sorted by
+// / descending trust** and no duplicates.
 pub fn sugerir(texto: &str, diccionario: &[String]) -> Vec<Sugerencia> {
     if diccionario.is_empty() {
         return Vec::new();
@@ -589,7 +589,7 @@ pub fn sugerir(texto: &str, diccionario: &[String]) -> Vec<Sugerencia> {
     out
 }
 
-/// Divide el texto en palabras conservando la puntuación como separadores.
+// / Splits the text into words while preserving punctuation as separators.
 pub fn tokenizar(texto: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut actual = String::new();
@@ -608,8 +608,8 @@ pub fn tokenizar(texto: &str) -> Vec<String> {
 
 /// Aplica las sugerencias por encima de `umbral`.
 ///
-/// Devuelve el texto corregido y las sugerencias **aplicadas** (para poder
-/// deshacer o revisar).
+// / Returns the corrected text and **applied** suggestions (so we can
+// /undo or review).
 pub fn aplicar(texto: &str, sugerencias: &[Sugerencia], umbral: f32) -> (String, Vec<Sugerencia>) {
     let aplicadas: Vec<Sugerencia> = sugerencias
         .iter()
@@ -626,10 +626,10 @@ pub fn aplicar(texto: &str, sugerencias: &[Sugerencia], umbral: f32) -> (String,
     (fuera, aplicadas)
 }
 
-/// Sustituye una palabra **completa** (por límites de palabra), sin regex.
+// / Replaces a **whole** word (for word boundaries), without regex.
 ///
-/// "qeu" NO debe cambiar dentro de "alqueusar": los límites son
-/// alfanuméricos, igual que en el tokenizador.
+// / "qeu" should NOT change within "alqueusar": the limits are
+// / alphanumeric, same as in the tokenizer.
 pub fn reemplazar_palabra(texto: &str, original: &str, corregida: &str) -> String {
     if original.is_empty() {
         return texto.to_string();
@@ -656,11 +656,11 @@ pub fn reemplazar_palabra(texto: &str, original: &str, corregida: &str) -> Strin
     out
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn parsea_el_volcado_del_content_provider() {
         let salida = "Row: 0 word=habla, shortcut=habia, timestamp=1712345678\nRow: 1 word=megadaemon, shortcut=, timestamp=1712345680\n";
         let e = parse_user_dictionary(salida);
@@ -672,7 +672,7 @@ mod tests {
         assert!(e[1].atajos.is_empty());
     }
 
-    #[test]
+    # [test]
     fn parsea_el_volcado_json() {
         let salida = r#"[{"word":"habla","shortcut":"habia","timestamp":1712345678}]"#;
         let e = parse_user_dictionary(salida);
@@ -681,7 +681,7 @@ mod tests {
         assert_eq!(e[0].atajos, vec!["habia".to_string()]);
     }
 
-    #[test]
+    # [test]
     fn parseo_tolerante_ante_ruido() {
         let salida = "garbage\nRow: 0 word=ok, shortcut=, timestamp=1\n";
         let e = parse_user_dictionary(salida);
@@ -689,7 +689,7 @@ mod tests {
         assert_eq!(e[0].palabra, "ok");
     }
 
-    #[test]
+    # [test]
     fn el_merge_es_idempotente() {
         let a = vec![Entrada::nueva("habla", 10, "teclado")];
         let b = vec![Entrada::nueva("habla", 10, "sincronizado:pc")];
@@ -700,7 +700,7 @@ mod tests {
         assert_eq!(m1, m2);
     }
 
-    #[test]
+    # [test]
     fn el_merge_gana_el_ts_mayor() {
         let a = vec![Entrada::nueva("habla", 10, "viejo")];
         let b = vec![Entrada::nueva("habla", 20, "nuevo")];
@@ -709,7 +709,7 @@ mod tests {
         assert_eq!(m[0].ts, 20);
     }
 
-    #[test]
+    # [test]
     fn ndjson_y_manifiesto_cuadran() {
         let e = vec![
             Entrada::nueva("habla", 1, "teclado"),
@@ -720,12 +720,12 @@ mod tests {
         assert_eq!(m.entradas, 2);
         assert_eq!(m.sha256.len(), 64);
         assert!(verificar(&nd, &m).is_ok());
-        // y detecta la manipulacion
+        // and detects manipulation
         let manipulado = nd.replace("habla", "habIz");
         assert!(verificar(&manipulado, &m).is_err());
     }
 
-    #[test]
+    # [test]
     fn el_round_trip_ndjson_conserva_los_datos() {
         let mut e = Entrada::nueva("habla", 7, "teclado");
         e.atajos.push("habia".to_string());
@@ -738,21 +738,21 @@ mod tests {
         assert_eq!(leida[0].origen, e.origen);
     }
 
-    #[test]
+    # [test]
     fn normalizacion_quita_acentos_y_mayusculas() {
         assert_eq!(normalizar("HABÍA"), "habia");
         assert_eq!(normalizar("  Móvil  "), "movil");
         assert_eq!(normalizar("ñandú"), "nandu");
     }
 
-    #[test]
+    # [test]
     fn los_confusables_se_reconocen() {
         assert_eq!(confusables("rn"), "m");
         assert_eq!(confusables("0"), "o");
         assert_eq!(confusables("l1"), "ll");
     }
 
-    #[test]
+    # [test]
     fn la_transposicion_es_un_intercambio_real() {
         assert!(es_transposicion("qeu", "que"));
         assert!(es_transposicion("hte", "the"));
@@ -761,13 +761,13 @@ mod tests {
             "una sustitución no es transposición"
         );
         assert!(!es_transposicion("abc", "abc"));
-        // "ab"/"ba" SÍ es un intercambio, pero con 2 letras el modelo de
-        // confianza no propone nada (exige 3+): "ab" y "ba" son palabras.
+        // "ab"/"ba" YES is an exchange, but with 2 letters the model
+        // trust does not propose anything (requires 3+): "ab" and "ba" are words.
         assert!(es_transposicion("ab", "ba"));
         assert!(sugerir("ba", &["ab".to_string()]).is_empty());
     }
 
-    #[test]
+    # [test]
     fn detecta_una_transposicion() {
         let s = sugerir("qeu", &["que".to_string()]);
         assert_eq!(s.len(), 1);
@@ -776,31 +776,31 @@ mod tests {
         assert_eq!(s[0].motivo, "transposicion");
     }
 
-    #[test]
+    # [test]
     fn detecta_una_letra_de_mas() {
         let s = sugerir("holaa", &["hola".to_string()]);
         assert_eq!(s.len(), 1);
         assert_eq!(s[0].corregida, "hola");
     }
 
-    #[test]
+    # [test]
     fn no_propone_si_la_palabra_ya_esta() {
         let s = sugerir("hola", &["hola".to_string()]);
         assert!(s.is_empty());
     }
 
-    #[test]
+    # [test]
     fn no_propone_para_palabras_muy_cortas() {
         let s = sugerir("ab", &["abc".to_string()]);
         assert!(s.is_empty());
     }
 
-    #[test]
+    # [test]
     fn la_confianza_depende_de_la_longitud() {
         let s = sugerir("casa", &["caso".to_string()]);
         assert_eq!(s.len(), 1);
         // "casa"/"caso": distancia 1 pero palabra de 4 letras => confianza
-        // media: se SUGIERE pero NO se autocorrige (umbral 0,9).
+        // medium: SUGGESTED but NOT self-correcting (threshold 0.9).
         assert!(s[0].confianza < 0.8, "no debería ser alta: {:?}", s[0]);
         assert!(
             s[0].confianza > 0.4,
@@ -809,20 +809,20 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn detecta_confusables() {
         let s = sugerir("rnate", &["mate".to_string()]);
         assert_eq!(s.len(), 1);
         assert_eq!(s[0].corregida, "mate");
     }
 
-    #[test]
+    # [test]
     fn el_tokenizador_respeta_la_puntuacion() {
         let t = tokenizar("Hola, mundo! qeu?");
         assert_eq!(t, vec!["Hola", "mundo", "qeu"]);
     }
 
-    #[test]
+    # [test]
     fn la_aplicacion_sustituye_palabras_completas() {
         let s = sugerir("qeu", &["que".to_string()]);
         let (txt, ap) = aplicar("qeu y qeu", &s, 0.9);
@@ -830,7 +830,7 @@ mod tests {
         assert_eq!(ap.len(), 1);
     }
 
-    #[test]
+    # [test]
     fn no_aplica_por_debajo_del_umbral() {
         let s = vec![Sugerencia {
             original: "qeu".into(),
@@ -843,7 +843,7 @@ mod tests {
         assert!(ap.is_empty());
     }
 
-    #[test]
+    # [test]
     fn la_distancia_levenshtein_es_correcta() {
         assert_eq!(levenshtein("", "abc"), 3);
         assert_eq!(levenshtein("abc", ""), 3);

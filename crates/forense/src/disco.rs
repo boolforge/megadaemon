@@ -29,9 +29,9 @@ pub struct Grande {
 // / The scan result.
 #[derive(Debug, Clone, Default)]
 pub struct Escaneo {
-    // / How many files were viewed.
+    // /How many files were viewed.
     pub ficheros: usize,
-    // / The total in bytes.
+    // /The total in bytes.
     pub total: u64,
     // / How many are more than 30 days old.
     pub viejos: usize,

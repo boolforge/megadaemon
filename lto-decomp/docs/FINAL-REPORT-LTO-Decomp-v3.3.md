@@ -1,5 +1,5 @@
-# FINAL REPORT  
-## Adversarial Zero-Trust Review & Recursive Optimization of the LTO-Decomp Architecture Specification
+# FINAL REPORT
+# # Adversarial Zero-Trust Review & Recursive Optimization of the LTO-Decomp Architecture Specification
 
 **Primary Artifact:** LTO-Decomp-Architecture-Specification-v3.3.md  
 **Package:** lto-decomp-package-v3.3-final.zip  
@@ -54,7 +54,7 @@ Absent: z3, cross-assemblers, nasm, wasmtime, wat2wasm
 Pure-Python checks re-executed and captured in `verify/checks_output.md`.  
 Extended linter (`lint_spec.py` with rules C-GC, C-ER, C-PA, C-VS, C-LM) reports **issues: 0**.
 
-### 2.3 Executable Verification Results (final package)
+# ## 2.3 Executable Verification Results (final package)
 
 | Check | Cases | Mismatches | Result |
 |-------|-------|------------|--------|
@@ -67,9 +67,9 @@ Extended linter (`lint_spec.py` with rules C-GC, C-ER, C-PA, C-VS, C-LM) reports
 
 ---
 
-## 3. Bipartite Classification — Consolidated Hyper-Critique Matrix
+# #3. Bipartite Classification — Consolidated Hyper-Critique Matrix
 
-### 3.1 Blue-Team Merits (systemic strengths)
+# ## 3.1 Blue-Team Merits (systemic strengths)
 
 1. **Three-tier MAS routing** is the strongest published architecture for LTO decompilation under Rice’s theorem + concrete resource walls.  
 2. **Architecture-parametric core** (`ArchProfile`, `RegId`, `FlagSet`, generalized lowering) is an intentional, highly optimized capability vector; multi-ISA expansion is a merit, not over-parameterization.  
@@ -84,7 +84,7 @@ Extended linter (`lint_spec.py` with rules C-GC, C-ER, C-PA, C-VS, C-LM) reports
 11. **v3.3 Implementation Obligations matrix** converts soft roadmap language into contracts with acceptance criteria and evidence artifacts.  
 12. **Absolute Set Closure Lemma** (§15.2) provides a meta-level preservation argument for the absolute guarantee set.
 
-### 3.2 Red-Team Residual Risks (honest, non-document defects)
+# ## 3.2 Red-Team Residual Risks (honest, non-document defects)
 
 | ID | Risk | Status |
 |----|------|--------|
@@ -102,7 +102,7 @@ These are engineering and evaluation obligations, **not** further textual defect
 
 ## 4. Findings Closure Ledger (abridged)
 
-### Original findings (F-01 … F-16) — all closed in v3.2 / v3.2.1
+# ## Original findings (F-01 … F-16) — all closed in v3.2 / v3.2.1
 
 - Undefined verdict-with-source grammar → closed by badge rewrite  
 - Missing guarantee field & absolute-set rule → exact-membership test  
@@ -111,12 +111,12 @@ These are engineering and evaluation obligations, **not** further textual defect
 - Missing ArchProfile fields / constructors / register tables → populated  
 - Unreachable guarantee class, cascade-table hole, abandonment-enum gaps, disjoint vocabularies, linter blind spots, non-monotonic ordering → all repaired  
 
-### New defects discovered on v3.2 (N1 … N27)
+# ## New defects discovered on v3.2 (N1 … N27)
 
 - 24 closed by delta-repair in v3.2.1  
 - 3 acknowledged non-defects or cosmetic (N17, N19, N20, N24)  
 
-### v3.3 observations (not defects)
+# ## v3.3 observations (not defects)
 
 - Soft roadmap language elevated to O-matrix  
 - Absolute-set membership given explicit preservation lemma  
@@ -124,7 +124,7 @@ These are engineering and evaluation obligations, **not** further textual defect
 
 ---
 
-## 5. Key Mathematical & Formal Elements (final state)
+# #5. Key Mathematical & Formal Elements (final state)
 
 ### 5.1 Static Risk Score
 
@@ -135,7 +135,7 @@ R = \min\bigl(100,\bigl\lfloor S/50\bigr\rfloor\bigr)
 
 Typical function (\( M=10, P=0.05, A=3, L=1, I=0 \)): \( S=240 \), \( R=4 \).
 
-### 5.2 Absolute Set Closure Lemma (§15.2)
+# ## 5.2 Absolute Set Closure Lemma (§15.2)
 
 Let \(\mathcal{A}=\{\texttt{formal\_control\_flow}\}\).  
 If \( G\notin\mathcal{A} \), any badge claiming \( G \) as absolute is rejected by the grammar.  
@@ -156,7 +156,7 @@ Circular overlap predicate exhaustively verified equivalent to the SMT formulati
 
 ---
 
-## 6. Implementation Obligations Matrix (v3.3 §15 — normative)
+# #6. Implementation Obligations Matrix (v3.3 §15 — normative)
 
 | ID | Obligation | Priority | Key Acceptance Criteria |
 |----|------------|----------|-------------------------|
@@ -194,7 +194,7 @@ All files reside under `/home/workdir/artifacts/` and inside the final package.
 
 ---
 
-## 8. Terminal Verdict
+# #8. Terminal Verdict
 
 The recursive adversarial process has reached a fixed point:
 

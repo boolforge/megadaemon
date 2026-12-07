@@ -1,11 +1,11 @@
-# CONTRATO 5 — CATÁLOGO DE HERRAMIENTAS DEL AGENTE
+# CONTRACT 5 — AGENT'S TOOL CATALOG
 
 Fuente: `out/vs/workbench/workbench.desktop.main.js:719`, función `I6u(e,t)`.
 El bundle está minificado pero **los literales de string sobreviven**, así que el catálogo es exacto.
 
 ---
 
-## 5.1 El mapa completo (73 tools + 1 dinámico)
+# #5.1 The complete map (73 tools + 1 dynamic)
 
 Cita literal (línea 719):
 
@@ -92,7 +92,7 @@ Cita literal (línea 719):
 | `startGrindExecutionToolCall` | `start_grind_execution` | interno/"grind" |
 | `startGrindPlanningToolCall` | `start_grind_planning` | interno/"grind" |
 
-### Tool dinámica de MCP (literal)
+# ## Dynamic MCP Tool (literal)
 
 `workbench.desktop.main.js:719`:
 ```js
@@ -105,7 +105,7 @@ MegaDaemon debería normalizar a `mcp__<server>__<tool>` (con doble underscore) 
 
 ---
 
-## 5.2 Esquemas de entrada de las tools: DÓNDE ESTÁN
+# # 5.2 Tool input schemes: WHERE THEY ARE
 
 **NOT MEASURED como JSON Schema en el cliente.** El catálogo de tools con sus esquemas se
 resuelve en el **backend** (`api2.cursor.sh`). Lo que sí está en el cliente es:
@@ -136,7 +136,7 @@ CallToolResultSchema=ResultSchema.extend({
 
 ---
 
-## 5.3 Taxonomía de resultados (errores) por tool
+# #5.3 Taxonomy of results (errors) by tool
 
 `workbench.desktop.main.js:719`, función que traduce el resultado proto a texto de error.
 
@@ -167,7 +167,7 @@ case"success": return null;
 
 ---
 
-## 5.4 Las tools propias de Cursor que SÍ son locales
+# # 5.4 Cursor's own tools that ARE local
 
 | Extensión | Tamaño | Qué es |
 |---|---|---|
@@ -180,7 +180,7 @@ case"success": return null;
 
 ---
 
-## 5.5 Valoración para MegaDaemon
+# #5.5 Rating for MegaDaemon
 
 | Aspecto | Valoración | Motivo |
 |---|---|---|

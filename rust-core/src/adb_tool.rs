@@ -1,11 +1,11 @@
-//! MegaDaemon v13.4.1 — Tool ADB nativa.
+// ! MegaDaemon v13.4.1 — Native ADB Tool.
 //!
 //! Expone el cliente ADB en Rust puro (`crate::adb_client`) como herramienta
 //! MCP `adb`, de modo que toda la flota pueda hablar con el dispositivo sin
 //! el binario `adb` y **a través del túnel**: la ruta de servicio no depende
-//! de ninguna IP de la LAN y, por tanto, no la afecta un bloqueo por IP.
+// ! of any IP on the LAN and, therefore, is not affected by an IP block.
 //!
-//! Acciones:
+// ! Actions:
 //!   * `status`  — ¿hay `adbd`? ¿banner? ¿clave de host cargada?
 //!   * `shell`   — ejecuta una orden en el dispositivo (`shell:<cmd>`).
 //!   * `devices` — dispositivos vistos por el servidor ADB local (5037).
@@ -14,28 +14,28 @@
 //!   * `pull`    — baja un fichero del dispositivo (protocolo SYNC).
 //!
 //! La clave de host **nunca** sale del disco: sólo se firma el token `AUTH`
-//! en memoria y el estado que se publica no contiene material criptográfico.
+// ! in memory and the state that is published does not contain cryptographic material.
 
 use serde_json::{json, Value};
 use std::time::Duration;
 
 use crate::adb_client::{self, AdbError, Adbd};
 
-/// Tope por defecto de salida de un comando (256 KiB).
+// / Default limit of command output (256 KiB).
 const DEFAULT_MAX_BYTES: usize = 256 * 1024;
-/// Timeout por defecto de conexión (10 s).
+// / Default connection timeout (10 s).
 const DEFAULT_TIMEOUT_SECS: u64 = 10;
 
 // ---------------------------------------------------------------------------
 // THE KNOBS OF THE ADB TOOL
 // ---------------------------------------------------------------------------
 
-/// The default ceiling of the output of a command (bytes).
+// / The default ceiling of the output of a command (bytes).
 fn default_max_bytes() -> usize {
     crate::effective_config::u64_de("sistema.adb_tool_max_bytes", DEFAULT_MAX_BYTES as u64) as usize
 }
 
-/// The default timeout of the connection (seconds).
+// / The default timeout of the connection (seconds).
 fn default_timeout_s() -> u64 {
     crate::effective_config::u64_de("sistema.adb_tool_timeout_s", DEFAULT_TIMEOUT_SECS)
 }
@@ -45,7 +45,7 @@ fn default_puerto() -> u16 {
     crate::effective_config::u64_de("sistema.adb_tool_puerto", 5555).min(65535) as u16
 }
 
-/// Catálogo de la herramienta.
+// / Tool catalog.
 pub fn tool_definitions() -> Value {
     json!([
         {
@@ -240,14 +240,14 @@ fn pull(
         std::fs::write(dst, &data).map_err(|e| format!("no se pudo escribir {dst}: {e}"))?;
         Ok(json!({ "ok": true, "src": src, "dst": dst, "bytes": data.len() }))
     } else {
-        // Sin destino: se devuelve el contenido en base64 (coteado).
+        // No target: content is returned in base64 (collated).
         use base64ct::Encoding;
         let b64 = base64ct::Base64::encode_string(&data);
         Ok(json!({ "ok": true, "src": src, "bytes": data.len(), "base64": b64 }))
     }
 }
 
-/// Traduce un error del cliente ADB a texto plano.
+// / Translates an ADB client error into plain text.
 pub fn describe_error(e: &AdbError) -> String {
     e.to_string()
 }

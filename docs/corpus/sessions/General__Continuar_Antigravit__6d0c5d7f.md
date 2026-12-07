@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Continuar Antigravit
+# Continue Antigravit
 
 > Sesión `6d0c5d7f-715f-4029-9076-5cee7ab8f059` · agente **General** · 100 mensajes
 

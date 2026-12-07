@@ -1,4 +1,4 @@
-# Licencias y atribucion de los puertos de la tanda 6
+# Licenses and attribution of batch 6 ports
 
 Los ficheros de codigo trasplantados a MegaDaemon proceden de repos de
 terceros. Este documento es el aviso de atribucion del daemon para esos
@@ -27,7 +27,7 @@ Criterio de la licencia (medido, no supuesto):
 | fichero upstream | `crates/openchef-quota/src/health.rs` (Health / health_of) |
 | sha256 del fichero upstream | `e24780f90f66e176e002e54c6ff1ea8ec7099d906955c52a76240f90aec41144` |
 
-### Aviso de atribucion (Apache-2.0, apartado 4)
+# ## Attribution notice (Apache-2.0, section 4)
 
 ```
 Licensed under the Apache License, Version 2.0 (the "License");
@@ -46,7 +46,7 @@ the License.
 El aviso de copyright del upstream va en el LICENSE de su repo; el
 estado modificado se declara aqui (Apache-2.0, apartado 4.b).
 
-### Modificaciones
+# ## Modifications
 
 * el modelo de informe de cuotas se escribe en espanol y con epoch en
   segundos (el daemon no depende del crate `time`);
@@ -67,7 +67,7 @@ estado modificado se declara aqui (Apache-2.0, apartado 4.b).
 | fichero upstream | `crates/openchef-core/src/debate.rs` (Debate / DebateDepth / MAX_CRITICS / MAX_ROUNDS) |
 | sha256 del fichero upstream | `8e289d1bcd87504d1187ff644f0cc1cfe4e6dd32ba51507190fbe6daf0826924` |
 
-### Aviso de atribucion (Apache-2.0, apartado 4)
+# ## Attribution notice (Apache-2.0, section 4)
 
 ```
 Licensed under the Apache License, Version 2.0 (the "License");
@@ -86,7 +86,7 @@ the License.
 El aviso de copyright del upstream va en el LICENSE de su repo; el
 estado modificado se declara aqui (Apache-2.0, apartado 4.b).
 
-### Modificaciones
+# ## Modifications
 
 * `Importance` del upstream pasa a `Importancia` propia (el daemon no
   tiene ese tipo);
@@ -106,7 +106,7 @@ estado modificado se declara aqui (Apache-2.0, apartado 4.b).
 | fichero upstream | `src/providers/balances.rs` (SessionLocks / run_balance_refresh / balance_timer) |
 | sha256 del fichero upstream | `99118ff6a1bffe39763e1d14d95769123983100127c38a99558c1045efd6d274` |
 
-### Aviso de atribucion (MIT)
+# ## Attribution notice (MIT)
 
 ```
 MIT License
@@ -132,7 +132,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Modificaciones
+# ## Modifications
 
 * el candado asincrono (`tokio::sync::Mutex`) pasa a uno sincrono con la API de
   cierre (`con_candado`): el candado no sale nunca del daemon cogido;
@@ -152,7 +152,7 @@ SOFTWARE.
 | fichero upstream | `grok-bot-unofficial-agent/src/approvals.rs` (Approval / Approvals / text) |
 | sha256 del fichero upstream | `145f60621d22f294b7ab9dae5f0c90c454056e315153bc9bcb2bee09dba174da` |
 
-### Aviso de atribucion (MIT)
+# ## Attribution notice (MIT)
 
 ```
 MIT License
@@ -178,7 +178,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Modificaciones
+# ## Modifications
 
 * el upstream es asincrono (tokio + `Notify`) y este crate es SIN DEPENDENCIAS:
   aqui se decide QUE ACCION toca y la hace el llamante; las cuatro reglas
@@ -201,7 +201,7 @@ SOFTWARE.
 | fichero upstream | `rust/execution/src/model.rs` (valid_id / valid_model / check_time / MAX_AMOUNT) |
 | sha256 del fichero upstream | `05ea7cbc45a8706514a5ce816b19895110520e23b8b60ef2e17cecc94eab567c` |
 
-### Aviso de atribucion (MIT)
+# ## Attribution notice (MIT)
 
 ```
 MIT License
@@ -227,7 +227,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Modificaciones
+# ## Modifications
 
 * SQLite (rusqlite) fuera: aqui solo se comprueba la clave ya leida;
   el almacen es del llamante;
@@ -248,7 +248,7 @@ SOFTWARE.
 | fichero upstream | `crates/openchef-core/src/approval.rs` (ApprovalKind / ApprovalStatus / Approval / Decision / APPROVAL_TIMEOUT) |
 | sha256 del fichero upstream | `0d98c703f4e948acf8ae275a23a1f0bdb5f3de94e6c93d7b61a79529122c98d9` |
 
-### Aviso de atribucion (Apache-2.0, apartado 4)
+# ## Attribution notice (Apache-2.0, section 4)
 
 ```
 Licensed under the Apache License, Version 2.0 (the "License");
@@ -267,7 +267,7 @@ the License.
 El aviso de copyright del upstream va en el LICENSE de su repo; el
 estado modificado se declara aqui (Apache-2.0, apartado 4.b).
 
-### Modificaciones
+# ## Modifications
 
 * time::OffsetDateTime -> epoch en segundos (el daemon no depende de time);
 * el macro string_enum! del upstream y su conversor a texto se reimplementan
@@ -287,7 +287,7 @@ estado modificado se declara aqui (Apache-2.0, apartado 4.b).
 | fichero upstream | `src/bridge/failover.rs` (is_quota_refusal / retry_hint / FallbackPlan) |
 | sha256 del fichero upstream | `7f7929730a638943b055efbf261468e2bb7b5efeee3be32e8a189bb40cd3ff47` |
 
-### Aviso de atribucion (MIT)
+# ## Attribution notice (MIT)
 
 ```
 MIT License
@@ -313,7 +313,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Modificaciones
+# ## Modifications
 
 * http::StatusCode -> el estado numerico (u16) y HeaderMap -> un
   BTreeMap de cabeceras: este modulo no depende de ninguna libreria HTTP;
@@ -333,7 +333,7 @@ SOFTWARE.
 | fichero upstream | `apps/desktop/src-tauri/src/runner_capability_grant.rs` (GrantRequest / AuthorizationSnapshot / observe / read_user_token) |
 | sha256 del fichero upstream | `47cfa7ac2b39334bdc1581edb18006f2e5b796adbf03af241a280526146c7dc8` |
 
-### Aviso de atribucion (Apache-2.0, apartado 4)
+# ## Attribution notice (Apache-2.0, section 4)
 
 ```
 Licensed under the Apache License, Version 2.0 (the "License");
@@ -352,7 +352,7 @@ the License.
 El aviso de copyright del upstream va en el LICENSE de su repo; el
 estado modificado se declara aqui (Apache-2.0, apartado 4.b).
 
-### Modificaciones
+# ## Modifications
 
 * sin cliente HTTP: aqui se validan la URL, el token, el cuerpo y el
   tamano de la respuesta; el transporte es del llamante;
@@ -372,7 +372,7 @@ estado modificado se declara aqui (Apache-2.0, apartado 4.b).
 | fichero upstream | `core/crates/ployz-agent-tools/src/docs/split.rs` (Section / split / front / slug / plain / resolve_links) |
 | sha256 del fichero upstream | `869a34010e71a76aba95beb0c3355c27fa0a618e8f73168f20c7c4ab2120e965` |
 
-### Aviso de atribucion (Apache-2.0, apartado 4)
+# ## Attribution notice (Apache-2.0, section 4)
 
 ```
 Licensed under the Apache License, Version 2.0 (the "License");
@@ -391,7 +391,7 @@ the License.
 El aviso de copyright del upstream va en el LICENSE de su repo; el
 estado modificado se declara aqui (Apache-2.0, apartado 4.b).
 
-### Modificaciones
+# ## Modifications
 
 * sin regex: el troceado y la reescritura de enlaces son scanners
   explicitos (este modulo no puede depender de nada);
@@ -411,7 +411,7 @@ estado modificado se declara aqui (Apache-2.0, apartado 4.b).
 | fichero upstream | `src/proxy/audit.rs` (`Audit` / `terminal_outcome` / `observe_usage` / `accumulate_usage`) |
 | sha256 del fichero upstream | `12a4bca1b34068f43338996d08b8cb5983ab5df9178b26a791ec5b64ef16a6bb` |
 
-### Aviso de atribucion (MIT)
+# ## Attribution notice (MIT)
 
 ```
 MIT License
@@ -438,7 +438,7 @@ SOFTWARE.
 
 ```
 
-### Modificaciones
+# ## Modifications
 
 * sin axum, sin sqlite y sin chrono: aqui solo el veredicto, el uso y el reloj;
 * `serde_json::Value` se queda (el daemon ya lo tiene) para leer el cuerpo de la respuesta;
@@ -457,7 +457,7 @@ SOFTWARE.
 | fichero upstream | `src/state.rs` (`QuotaWindow` / `remaining_percent` / `Pace` / `STALE_AFTER_SECS`) |
 | sha256 del fichero upstream | `6c042a68f6fc5c8a202b9bf8d95300d8ba0618285d9d55a030b9dcd7d984359f` |
 
-### Aviso de atribucion (MIT)
+# ## Attribution notice (MIT)
 
 ```
 MIT License
@@ -484,7 +484,7 @@ SOFTWARE.
 
 ```
 
-### Modificaciones
+# ## Modifications
 
 * `chrono::DateTime<Utc>` -> epoch en segundos (`i64`): el daemon no depende del crate `chrono`;
 * la app de bandeja del upstream se queda fuera: aqui no hay UI, hay el dato y su regla;
@@ -502,7 +502,7 @@ SOFTWARE.
 | fichero upstream | `src/adapter/adapter_kind.rs` (`AdapterKind` / `adapter_kind_str_maps` / `from_model` / `from_model_namespace`) |
 | sha256 del fichero upstream | `4dc7237346b0d57edf457c7c71d2114e49d66645bd270e822929af1449e89a0d` |
 
-### Aviso de atribucion (MIT, la de entre las dos que ofrece el upstream)
+# ## Attribution notice (MIT, the one between the two offered by the upstream)
 
 ```
 MIT License
@@ -531,7 +531,7 @@ SOFTWARE.
 
 El upstream es de licencia dual (MIT OR Apache-2.0: `LICENSE-MIT` y `LICENSE-APACHE` en la raiz). Aqui se aplica la MIT, que es la que menos exige; si mas adelante el codigo se distribuye bajo Apache-2.0, el aviso de Apache-2.0 esta en `LICENSE-APACHE` del upstream y la declaracion de modificacion es la de este documento (apartado 4.b).
 
-### Modificaciones
+# ## Modifications
 
 * sin `derive_more` ni macro de enum: el mapa de textos y claves es una tabla `const` escrita a mano;
 * `ModelName::split_as_namespace_and_name` -> un `split_once` propio;
@@ -550,7 +550,7 @@ El upstream es de licencia dual (MIT OR Apache-2.0: `LICENSE-MIT` y `LICENSE-APA
 | fichero upstream | `src/providers/claude.rs` (`UsageData / RateLimits / parse_helper_output`) |
 | sha256 del fichero upstream | `26995e9c61f8cae0a041e934a23316a418e5c645deffaf03cbcc9ca3b70cd6d4` |
 
-### Aviso de atribucion (MIT)
+# ## Attribution notice (MIT)
 
 ```
 MIT License
@@ -576,7 +576,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Modificaciones
+# ## Modifications
 
 * `chrono` fuera: la marca ISO-8601 se convierte a epoch con aritmetica propia (el daemon no depende del crate `chrono`);
 * `serde::Deserialize` fuera: la lectura es tolerante con `serde_json::Value` (el daemon ya lo tiene), asi que un campo nuevo del proveedor no rompe la lectura;
@@ -584,7 +584,7 @@ SOFTWARE.
 * el identificador de la ventana es de Claude (el del upstream), pero el destino es `rust-core/src/quota_guard.rs`;
 * los mensajes de error son TEXTO VISIBLE (acaban siendo el motivo de un rechazo) y van en INGLES; el codigo y los comentarios en espanol.
 
-## Repos SIN permiso de copiar (se reimplementa, no se copia)
+# # Repos WITHOUT copy permission (redeploys, not copies)
 
 Los repos sin LICENSE en la raiz no tienen cesion de derechos: su codigo NO se
 trasplanta. En sus dosieres la linea de puerto lleva el sufijo

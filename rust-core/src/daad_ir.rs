@@ -1,6 +1,6 @@
 //! MegaDaemon v13.4 — Pure Rust DAAD DDB Intermediate Representation & Interpreter Fingerprinter.
 //!
-//! Decodes all structured sections of a verified DAAD database (DDB):
+// ! Decodes all structured sections of a verified DAAD database (DDB):
 //! - Compressed text token table (`0x80`-terminated tokens)
 //! - Messages & system messages (XOR `0xFF` decoding + token expansion)
 //! - Vocabulary (7-byte records: 5 XOR-`0xFF` chars + word ID + word type)
@@ -8,8 +8,8 @@
 //! - Objects (descriptions, initial locations, weight/container/wearable flags, noun/adjective bindings)
 //! - Process tables (Verb/Noun entries + disassembled CondAct streams via [`CondActDisassembler`])
 //!
-//! Also provides official & community DAAD interpreter binary fingerprinting via
-//! SHA-256 profile matching, qualified runtime filenames, and structural binary markers.
+// ! Also provides official & community DAAD interpreter binary fingerprinting via
+// ! SHA-256 profile matching, qualified runtime filenames, and structural binary markers.
 
 use crate::daad::{
     CondActDisassembler, DAADBytecodeParser, DDBAnalysis, DDBHeader, DisassembledCondAct,
@@ -64,7 +64,7 @@ impl VocabWordType {
     }
 }
 
-/// One decoded 7-byte DAAD vocabulary record.
+// / One decoded 7-byte DAAD vocabulary record.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VocabEntry {
     pub offset: usize,
@@ -87,7 +87,7 @@ pub struct TextToken {
     pub raw_bytes: Vec<u8>,
 }
 
-/// One indexed DAAD text entry (message, system message, location, or object description).
+// / One indexed DAAD text entry (message, system message, location, or object description).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IndexedText {
     pub id: u8,
@@ -96,7 +96,7 @@ pub struct IndexedText {
     pub raw_decoded: Vec<u8>,
 }
 
-/// One directional exit from a location.
+// / One directional exit from a location.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LocationConnection {
     pub verb_id: u8,
@@ -131,7 +131,7 @@ pub struct ObjectEntry {
     pub adjective_word: Option<String>,
 }
 
-/// One Verb/Noun rule entry inside a DAAD process table.
+// / One Verb/Noun rule entry inside a DAAD process table.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ProcessEntry {
     pub offset: usize,
@@ -151,7 +151,7 @@ pub struct ProcessTable {
     pub entries: Vec<ProcessEntry>,
 }
 
-/// Full intermediate representation of a parsed DAAD DDB database.
+// / Full intermediate representation of a parsed DAAD DDB database.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct DDBDocument {
     pub header: DDBHeader,
@@ -889,7 +889,7 @@ pub const INTERPRETER_PROFILES: &[InterpreterProfile] = &[
         interpreter_version: Some("official-st-sdi2"),
         language: Some("es"),
     },
-    // Amiga
+    // Friend
     InterpreterProfile {
         profile_id: "daad-amiga-edi1-official",
         platform: "amiga",
@@ -922,7 +922,7 @@ pub const INTERPRETER_PROFILES: &[InterpreterProfile] = &[
         interpreter_version: Some("official-amiga-sdi2"),
         language: Some("es"),
     },
-    // DOS (English)
+    // TWO (English)
     InterpreterProfile {
         profile_id: "daad-dos-inte1-official",
         platform: "dos",
@@ -1011,7 +1011,7 @@ pub const INTERPRETER_PROFILES: &[InterpreterProfile] = &[
         interpreter_version: Some("official-dos-intem3"),
         language: Some("en"),
     },
-    // DOS (Spanish)
+    // TWO (Spanish)
     InterpreterProfile {
         profile_id: "daad-dos-ints1-official",
         platform: "dos",
@@ -1132,7 +1132,7 @@ pub struct InterpreterMatch {
     pub language: Option<String>,
 }
 
-/// Complete forensic fingerprint report for an arbitrary binary blob.
+// / Complete forensic fingerprint report for an arbitrary binary blob.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct FingerprintReport {
     pub filename: String,
@@ -1145,7 +1145,7 @@ pub struct FingerprintReport {
     pub structural_markers: Vec<String>,
 }
 
-/// Fingerprint a binary blob for DAAD DDB structure and official/community interpreter identity.
+// / Fingerprint a binary blob for DAAD DDB structure and official/community interpreter identity.
 pub fn fingerprint_binary(data: &[u8], filename: &str) -> FingerprintReport {
     let mut hasher = Sha256::new();
     hasher.update(data);
@@ -1347,7 +1347,7 @@ fn hex_lower(bytes: &[u8]) -> String {
 // Unit Tests
 // ============================================================================
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
@@ -1369,7 +1369,7 @@ mod tests {
         out
     }
 
-    #[test]
+    # [test]
     fn test_vocabulary_decoding() {
         let mut buf = Vec::new();
         buf.extend_from_slice(&encode_daad_word("NORTE", 1, 0)); // Verb
@@ -1390,9 +1390,9 @@ mod tests {
         assert_eq!(vocab[2].word_type, VocabWordType::Adjective);
     }
 
-    #[test]
+    # [test]
     fn test_token_and_xor_message_expansion() {
-        // Token table: 1-byte marker (0x00), token 0 = " the ", token 1 = "key"
+        // Token table: 1-byte marker (0x00), token 0 = "the", token 1 = "key"
         let mut tok_buf = vec![0x00];
         tok_buf.extend_from_slice(b" the");
         tok_buf.push(b' ' | 0x80);
@@ -1412,7 +1412,7 @@ mod tests {
         assert_eq!(decoded, "Take the key.");
     }
 
-    #[test]
+    # [test]
     fn test_synthetic_ddb_ir_extraction() {
         // Build a complete synthetic DRC v2 ZX Spectrum DDB with all sections populated
         let base: u16 = 0x8400;
@@ -1587,7 +1587,7 @@ mod tests {
         assert_eq!(doc.processes[0].entries[0].condacts[1].name, "DONE");
     }
 
-    #[test]
+    # [test]
     fn test_interpreter_fingerprinting() {
         let fake_bin = b"MZ\x90\x00some PCDAAD v2 runtime bytes";
         let report = fingerprint_binary(fake_bin, "custom_runner.exe");

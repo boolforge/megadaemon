@@ -1,4 +1,4 @@
-# Arquitectura agéntica de MegaDaemon — investigación y hoja de ruta (2026-11-24)
+# MegaDaemon Agentic Architecture — Research and Roadmap (2026-11-24)
 
 > Encargo: usar referencias públicas (sobre todo `openai/codex`) para
 > **mejorar las capacidades agénticas de MegaDaemon**, no para citarlas.
@@ -22,7 +22,7 @@
 
 ---
 
-## 1. Qué se ha medido (fuente)
+# #1. What has been measured (source)
 
 | referencia | cómo se ha medido | qué sale |
 |---|---|---|
@@ -39,7 +39,7 @@ y de su grupo, y se marcan como tales.
 
 ---
 
-## 2. La arquitectura de Codex, en 7 grupos
+# #2. The Codex architecture, in 7 groups
 
 Del árbol real de `codex-rs` (132 crates) sale una estructura reconocible:
 
@@ -75,7 +75,7 @@ modo script sin reimplementar el agente.
 
 ---
 
-## 3. Qué tiene MegaDaemon hoy (medido en el repo)
+# #3. What MegaDaemon has today (measured in the repo)
 
 | capacidad | dónde está | equivalente en Codex |
 |---|---|---|
@@ -100,7 +100,7 @@ conectado a un GUI») es aquí más fácil de lo que sería al revés.
 
 ---
 
-## 4. Los seis huecos (con evidencia)
+# #4. The six gaps (with evidence)
 
 | # | hueco | evidencia en el repo | referencia Codex |
 |---|---|---|---|
@@ -113,16 +113,16 @@ conectado a un GUI») es aquí más fácil de lo que sería al revés.
 
 ---
 
-## 5. Hoja de ruta con puertas de aceptación
+# #5. Roadmap with acceptance gates
 
-### P0 · Protocolo tipado del app-server (empezado en §6)
+# ## P0 · Typed app-server protocol (started in §6)
 Un `protocol.rs` con versión, sobre y tipos; el GUI y el cliente de
 Antigravity hablan ese contrato, no JSON suelto.
 **Puerta**: el cliente negotiate la versión en `initialize` y recibe una
 respuesta de error si no coincide; el protocolo tiene tests de ida y vuelta
 **sin red**; el `cockpit` expone `POST /app` con el mismo contrato.
 
-### P1 · Plugins y skills (el motor de «capacidades agénticas»)
+# ## P1 · Plugins and skills (the “agent capabilities” engine)
 Un manifiesto por plugin (el patrón de `.codex-plugin/plugin.json`): `skills/`
 (carpetas con instrucciones y scripts), `.mcp.json` (servidores MCP que se
 arrancan), `commands/`, `hooks.json`, `assets/`. Un `marketplace.json` para
@@ -137,7 +137,7 @@ herramientas llamó, qué costó, qué cambió.
 **Puerta**: una sesión se puede reabrir y seguir; la traza se puede leer
 desde la UI y desde el MCP.
 
-### P3 · Identificador y tiempos por herramienta
+# ## P3 · Identifier and times per tool
 Un `tool_call_id` que viaje por el bus y el MCP, con tiempos por llamada.
 **Puerta**: el mismo `tool_call_id` aparece en la traza, en el log del
 daemon y en la respuesta al cliente.
@@ -150,7 +150,7 @@ por el mismo camino que cualquier otro error de herramienta.
 
 ---
 
-## 6. Lo que YA está implementado en este commit
+# #6. What is ALREADY implemented in this commit
 
 `rust-core/src/protocol.rs` (nuevo) + `pub mod protocol;` en `lib.rs`:
 
@@ -171,7 +171,7 @@ a hablar con un esquema versionado en vez de adivinar JSON.
 
 ---
 
-## 7. Riesgos
+# #7. Risks
 
 1. **H1 y el `cockpit`**: `cockpit_server.rs` es un fichero grande y tocado
    por varios dueños ⇒ el siguiente corte (exponer `POST /app`) debe ser un
@@ -201,14 +201,14 @@ a hablar con un esquema versionado en vez de adivinar JSON.
 
 ---
 
-## 8bis. Benchmark externo: 59 proyectos más
+# #8bis. External benchmark: 59 more projects
 
 `docs/BENCHMARK_AGENTICO_59_PROYECTOS.md` (2026-11-27): 59 proyectos medidos
 (GraphQL, 1 consulta), el árbol de 31, 6 fuentes primarias leídas, y **qué
 copiar de cada uno** mapeado a los ficheros reales de MegaDaemon, con el plan
 de refactor P0..P5. Las medidas crudas están en `docs/medidas/`.
 
-## 9. Claude Code (medido) — la segunda referencia
+# # 9. Claude Code (measured) — the second reference
 
 Del árbol real de `src/` en el código recuperado de `@anthropic-ai/claude-code@2.1.88`:
 
@@ -232,7 +232,7 @@ diseño: `AgentTool`, `AskUserQuestionTool`, `BashTool`, `PowerShellTool`,
 `ExitPlanModeTool`, `EnterWorktreeTool`, `ExitWorktreeTool`,
 `ScheduleCronTool`, `SleepTool`, `BriefTool`, `SyntheticOutputTool`.
 
-### Lo que aporta y Codex no tenía
+# ## What it provides and Codex did not have
 
 | # | capacidad de Claude Code | para qué | estado en MegaDaemon |
 |---|---|---|---|
@@ -243,7 +243,7 @@ diseño: `AgentTool`, `AskUserQuestionTool`, `BashTool`, `PowerShellTool`,
 | H11 | `McpAuthTool`, `ListMcpResourcesTool`, `ReadMcpResourceTool` | cliente MCP **con autenticación y recursos** (Codex: `rmcp-client`) | ❌ el daemon es servidor MCP, no cliente |
 | H12 | `memdir/` | un directorio de memoria por proyecto, legible y editable por el agente | ⚠️ hay tablón y conversaciones, no una memoria por proyecto |
 
-### Lo que las DOS referencias coinciden (esto es la señal fuerte)
+# ## What the TWO references match (this is the strong signal)
 
 Codex (132 crates) y Claude Code (fuente recuperada) **coinciden** en siete
 puntos. Cuando dos implementaciones independientes hacen lo mismo, es el
@@ -272,7 +272,7 @@ Claude Code (H7 plan mode, H9 búsqueda de herramientas, H10 preguntar a la
 persona) encajan justo en el sitio donde el agente de MegaDaemon más falta:
 trabaja sobre un móvil compartido, con root, sin la persona al lado.
 
-### ¿Cuál es la fuente recuperada MÁS NUEVA?
+# ## What is the NEWEST recovered font?
 
 Medido el 2026-11-24: la versión más nueva publicada de
 `@anthropic-ai/claude-code` es la **2.1.331**, pero su paquete en npm son
@@ -289,7 +289,7 @@ cara: no hay `src/` con nombres de fichero ni de función). Para estudiar la
 arquitectura, 2.1.88 es suficiente: en ella ya están los 44 módulos de
 herramientas, `skills/`, `plugins/`, `permissions.ts` y el plan mode.
 
-### Prioridad revisada
+# ## Revised priority
 
 | orden | pieza | por qué |
 |---|---|---|

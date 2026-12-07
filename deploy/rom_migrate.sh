@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# W4 · Migración de ROM: guion de despliegue *supervisado* y anti-brick.
+# W4 · ROM migration: *supervised* deployment script and anti-brick.
 #
-# Reglas de este guion (no negociables):
-#   1. POR DEFECTO es un DRY-RUN: no escribe nada en el móvil.
+# Rules of this script (non-negotiable):
+# 1. BY DEFAULT it is a DRY-RUN: it does not write anything on the mobile.
 #   2. Para escribir hace falta `--confirm` **y** un terminal humano.
 #   3. "Erase Download" (borrado de datos) exige **además** `--wipe-confirm`
-#      y una copia del mundo seguro verificada por SHA-256. Sin eso: aborta.
-#   4. NUNCA escribe directamente sobre un bloque de particiones: el flash lo
+# and a secure world copy verified by SHA-256. Without that: abort.
+# 4. NEVER write directly to a block of partitions: the flash will
 #      hace `heimdall` (Linux) u Odin (Windows, manual y supervisado).
-#   5. Antes de tocar nada se copia el "mundo seguro" (7 particiones) con su
-#      SHA-256 y se comprueba contra el hash calculado en el propio móvil.
+# 5. Before touching anything, the "safe world" (7 partitions) is copied with its
+# SHA-256 and is checked against the hash calculated on the mobile itself.
 #
-# Uso rápido:
-#   deploy/rom_migrate.sh --rom-dir /rom --rom-manifest /rom/rom.json --dry-run
+# Quick use:
+# deploy/rom_migrate.sh --rom-dir /rom --rom-manifest /rom/rom.json --dry-run
 #
 set -euo pipefail
 
@@ -36,8 +36,8 @@ UNLOCK_SERVICE=0
 PRINT_TEXT=0
 DRY_RUN=1
 
-# Particiones reales del mundo seguro en este firmware (las del volcado —
-# init_boot, vbmeta_vendor, sec — NO existen en este dispositivo).
+# Real safe world partitions in this firmware (the ones from the dump —
+# init_boot, vbmeta_vendor, sec — DO NOT exist on this device).
 EFS_SAFE_WORLD=(sec_efs keystorage keyrefuge uh uhcfg spu prism)
 
 log()  { printf '[rom_migrate] %s\n' "$*"; }
@@ -93,7 +93,7 @@ done
 
 command -v adb >/dev/null 2>&1 || die "adb no está en el PATH"
 
-# --- 1. Localizar el móvil -------------------------------------------------
+# --- 1. Locate the mobile -------------------------------------------------
 if [[ -z "$SERIAL" ]]; then
   mapfile -t devs < <(adb devices | awk 'NR>1 && $2=="device" {print $1}')
   [[ ${#devs[@]} -eq 1 ]] || die "hay ${#devs[@]} dispositivos; usa --serial"
@@ -104,7 +104,7 @@ adb -s "$SERIAL" get-state >/dev/null 2>&1 || die "el dispositivo $SERIAL no res
 sh() { adb -s "$SERIAL" shell "$@" 2>/dev/null | tr -d '\r'; }
 suh() { adb -s "$SERIAL" shell su -c "$1" 2>/dev/null | tr -d '\r'; }
 
-# --- 2. Hechos medidos -----------------------------------------------------
+# --- 2. Measured facts -----------------------------------------------------
 getprop() { sh getprop "$1" | tr -d '\r\n'; }
 
 MODEL="$(getprop ro.product.model)"; MODEL="${MODEL:-SM-G998B}"
@@ -125,13 +125,13 @@ REQUIRED_MB="${REQUIRED_MB:-8192}"
 ROOT_OK=0
 suh 'id' | grep -q 'uid=0' && ROOT_OK=1
 
-# EFS presentes en el móvil.
+# EFS present on the mobile.
 EFS_PRESENT=()
 for p in "${EFS_SAFE_WORLD[@]}"; do
   if suh "ls /dev/block/by-name/$p" | grep -q "$p"; then EFS_PRESENT+=("$p"); fi
 done
 
-# Lo que el guion NO puede medir: se pone conservador y se avisa.
+# What the script CANNOT measure: it gets conservative and warns itself.
 FMM_LOCK=0
 if [[ "$FLASH_LOCKED" == "1" && "$VBOOT" == "green" ]]; then FMM_LOCK=1; fi
 if [[ "$UNLOCK_SERVICE" == "1" ]]; then FLASH_LOCKED=0; FMM_LOCK=0; fi
@@ -187,7 +187,7 @@ log "hechos medidos → $FACTS_OUT"
 warn "el guion NO puede medir FRP, OMI ni la stockness de boot.img: decláralos"
 warn "  con --frp-unlocked / --omi-unlocked / --unlock-service y --stock-bootimg en el manifiesto."
 
-# --- 3. Hashes de los artefactos de la ROM --------------------------------
+# --- 3. ROM artifact hashes --------------------------------
 : > "$HASHES_OUT.raw"
 if [[ -n "$ROM_DIR" && -n "$ROM_MANIFEST" && -f "$ROM_MANIFEST" ]]; then
   log "calculando SHA-256 de los artefactos de $ROM_DIR"
@@ -214,7 +214,7 @@ PY
   log "hashes calculados → $HASHES_OUT"
 fi
 
-# --- 4. Plan canónico (el del módulo Rust) ---------------------------------
+# --- 4. Canonical plan (that of the Rust module) ---------------------------------
 PLAN_CMD=(cargo run --release --example rom_plan --manifest-path "$REPO_ROOT/rust-core/Cargo.toml" --)
 if [[ ! -f "$ROM_MANIFEST" ]]; then
   die "falta --rom-manifest (JSON de la ROM)"
@@ -237,7 +237,7 @@ elif [[ "$PLAN_RC" != "0" ]]; then
 fi
 log "plan → $PLAN_OUT"
 
-# --- 5. Copia del mundo seguro (anti-brick) --------------------------------
+# --- 5. Safe world copy (anti-brick) --------------------------------
 EFS_VERIFIED=0
 if [[ "$ROOT_OK" != "1" ]]; then
   warn "sin root no se puede leer /dev/block/by-name: no hay copia de EFS."
@@ -267,7 +267,7 @@ else
   warn "  el paso 'Erase Download' quedará BLOQUEADO y el plan aborta."
 fi
 
-# --- 6. Ejecutar (sólo con --confirm) --------------------------------------
+# --- 6. Run (only with --confirm) --------------------------------------
 if [[ "$DRY_RUN" == "1" ]]; then
   log "DRY-RUN: no se ha escrito nada en el móvil."
   log "para ejecutar de verdad: --confirm --stage <etapa> (y --wipe-confirm para el borrado)"

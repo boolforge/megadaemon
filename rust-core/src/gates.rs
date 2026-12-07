@@ -1,18 +1,18 @@
-//! The gates INSIDE MegaDaemon: the same code, integrated.
+// ! The gates INSIDE MegaDaemon: the same code, integrated.
 //!
 //! MEASURED (2026-12-03): the gates lived ONLY in the binary `md-gates`, so
-//! the daemon could not check itself, and every consumer (the CI, a
-//! developer, the daemon) needed its own copy of the logic.  Now
+// ! the daemon could not check itself, and every consumer (the CI, a
+// ! developer, the daemon) needed its own copy of the logic.  now
 //! `crates/gates` is a LIBRARY and the binary is a thin wrapper: the same
-//! code, two builds.  This module is the door from the daemon to that
-//! library: the self-test of the gates runs IN-PROCESS, on the phone too.
+// ! code, two builds.  This module is the door from the daemon to that
+// ! library: the self-test of the gates runs IN-PROCESS, on the phone too.
 //!
-//! MEASURED (2026-12-03): a gate that always passes is a broken gate: the
-//! self-test is the proof that each gate still sees its own problem.
+// ! MEASURED (2026-12-03): a gate that always passes is a broken gate: the
+// ! self-test is the proof that each gate still sees its own problem.
 
 use serde_json::{json, Value};
 
-/// Where the repository could be (the daemon usually does not carry it).
+// / Where the repository could be (the daemon usually does not carry it).
 fn raiz_repo() -> Option<std::path::PathBuf> {
     if let Ok(dir) = std::env::var("MEGADAEMON_REPO") {
         let p = std::path::PathBuf::from(dir);
@@ -33,13 +33,13 @@ fn raiz_repo() -> Option<std::path::PathBuf> {
     None
 }
 
-/// The constants of the code that could become knobs: the generator of
-/// candidates of the knobs gate, run INSIDE the daemon.
+// / The constants of the code that could become knobs: the generator of
+// / candidates of the knobs gate, run INSIDE the daemon.
 ///
-/// MEASURED (2026-12-04, the boss): "integrate the generator of candidates
-/// in the knobs gate, all in Rust and also integrated in MegaDaemon".  It
+// / MEASURED (2026-12-04, the boss): "integrate the generator of candidates
+// / in the knobs gate, all in Rust and also integrated in MegaDaemon". It
 /// needs the source tree: with `MEGADAEMON_REPO` (or running from a
-/// checkout) it scans it; on the phone, without the sources, it says so.
+// /checkout) it scans it; on the phone, without the sources, it says so.
 pub fn candidatos_knobs() -> Value {
     let Some(raiz) = raiz_repo() else {
         return json!({
@@ -75,10 +75,10 @@ pub fn candidatos_knobs() -> Value {
     })
 }
 
-/// The self-test of the gates, run inside the daemon.
+// / The self-test of the gates, run inside the daemon.
 ///
-/// The gates that need the repository (the type bank) cannot run where there
-/// is no repository: they are reported as skipped, NOT as passed.
+// / The gates that need the repository (the type bank) cannot run where there
+// / is no repository: they are reported as skipped, NOT as passed.
 pub fn self_test() -> Value {
     let repo = raiz_repo();
     let todos = megadaemon_gates::autotest::todos(

@@ -2,14 +2,14 @@
 
 Este paquete consolida el documento técnico anterior, corrige los defectos editoriales señalados y añade la especificación de `moduledata` multiproducto, `pcvalue`, GC maps/ABIInternal y `//go:embed`.
 
-## Contenido
+# # Content
 
 - `go_reverse_engineering_definitive_2026-11-22.md`: documento maestro, 19.9k palabras aprox., con referencias URL en texto plano y registro de correcciones.
 - `go-retool/`: workspace Rust con parser conservador `pclntab`, tipos de offsets/direcciones, `pcvalue`, arrays variables de `_func`, walker de cadena de módulos, stackmap decoder, embed record decoder, CLI, esquema JSON, importador Ghidra, fixtures y matriz de implementación.
 - `go-retool/artifacts/`: binarios fixture Go 1.23.2 Linux/amd64, Linux/arm64, Windows/amd64 y Darwin/arm64, además del plugin y host Linux/amd64.
 - `go-retool/validation/`: salida del fixture, metadata de build, SHA-256 y comprobación estructural independiente.
 
-## Estado de verificación (importante)
+# # Verification status (important)
 
 - **Go fixture:** compilado y ejecutado con Go 1.23.2 linux/amd64.
 - **Plugin fixture:** compilado como `.so`, cargado por un host Go y ejecutado correctamente.

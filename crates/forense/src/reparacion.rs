@@ -308,7 +308,7 @@ pub fn reparar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
 ///
 // / It is the most valuable action when the daemon is dead: it relaunches what
 /// falte (tunel, daemon), espera a que `/health` vuelva y DICE la URL
-// / new.
+// /new.
 pub fn reconectar(cfg: &Config, aplicar: bool, espera: i32, out: &mut String) -> i32 {
     let procs = salud::procesos_megadaemon();
     let hay_daemon = procs.contains("megadaemon-core");

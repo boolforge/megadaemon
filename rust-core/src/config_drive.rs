@@ -1,44 +1,44 @@
 //! `config-drive` — the configuration of the daemon can ARRIVE through
-//! Google Drive.
+// ! Google Drive.
 //!
-//! WHY
+// ! WHY
 //! ---
-//! MEASURED (2026-12-05, the phone of the boss): the tunnel was down for
-//! hours and the daemon answered 502.  The only way into the phone was the
-//! tunnel, so nothing could be fixed from the outside: the fleet was blind.
-//! Drive is the one channel that does NOT go through the tunnel: the phone
-//! already has its credential and it talks to Drive every day (the backup
-//! goes there).
+// ! MEASURED (2026-12-05, the phone of the boss): the tunnel was down for
+// ! hours and the daemon answered 502. The only way into the phone was the
+// ! tunnel, so nothing could be fixed from the outside: the fleet was blind.
+// ! Drive is the one channel that does NOT go through the tunnel: the phone
+// ! you already have your credentials and it talks to Drive every day (the backup
+// ! goes there).
 //!
-//! So a small file in Drive carries the configuration of the daemon.  The
-//! daemon polls it, checks every knob against the REGISTRY of the real
-//! knobs (a knob that does not exist is refused), checks the range, writes
-//! it and leaves the trace in the journal of the changes.
+// ! So a small file in Drive carries the configuration of the daemon.  The
+// ! daemon polls it, checks every knob against the REGISTRY of the real
+// ! knobs (a knob that does not exist is refused), checks the range, writes
+// ! it and leaves the trace in the journal of the changes.
 //!
-//! THE RULES (they are the point)
+// ! THE RULES (they are the point)
 //! -------------------------------
-//!   * Only knobs that REALLY EXIST and are READ can be set: the registry
+// !   * Only knobs that REALLY EXIST and are READ can be set: the registry
 //!     (`crate::knobs::todas`) is the source of truth.
-//!   * The range of the knob is respected (the minimum and the maximum of
+// !   * The range of the knob is respected (the minimum and the maximum of
 //!     its declaration).
-//!   * The configuration is validated before it is written
+// !   * The configuration is validated before it is written
 //!     (`effective_config::validar`).
-//!   * Every change is written down in the journal, with the source
+// !   * Every change is written down in the journal, with the source
 //!     (`drive`), so the boss sees who changed what.
-//!   * The same content is NOT applied twice (the sha256 of the last
+// !   * The same content is NOT applied twice (the sha256 of the last
 //!     applied file is remembered).
 //!   * With the knob `auto_mejora.drive_config` off, nothing is read at
-//!     all: no network, no file.
+// !     all: no network, no file.
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::path::PathBuf;
 use std::time::Duration;
 
-/// The name of the file in Drive.
+// /The name of the file in Drive.
 pub const FICHERO: &str = "megadaemon-config.json";
 
-/// The HTTP client (the same timeouts as the rest of the daemon).
+// / The HTTP client (the same timeouts as the rest of the daemon).
 fn agente() -> ureq::Agent {
     let cfg = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(crate::effective_config::u64_de(
@@ -54,7 +54,7 @@ fn agente() -> ureq::Agent {
     ureq::Agent::new_with_config(cfg)
 }
 
-/// The percent encoding of a query (ASCII, the safe set of the RFC).
+// / The percent encoding of a query (ASCII, the safe set of the RFC).
 fn porcentual(s: &str) -> String {
     let mut out = String::new();
     for b in s.as_bytes() {
@@ -68,7 +68,7 @@ fn porcentual(s: &str) -> String {
     out
 }
 
-/// The state directory (the knob wins, the environment is the usual).
+// / The state directory (the knob wins, the environment is the usual).
 fn dir_estado(state_dir: Option<&str>) -> Option<PathBuf> {
     if let Some(s) = state_dir {
         if !s.trim().is_empty() {
@@ -81,19 +81,19 @@ fn dir_estado(state_dir: Option<&str>) -> Option<PathBuf> {
         .filter(|p| !p.as_os_str().is_empty())
 }
 
-/// The file that remembers the last applied content.
+// / The file that remembers the last applied content.
 fn ruta_marca(state_dir: Option<&str>) -> Option<PathBuf> {
     dir_estado(state_dir).map(|p| p.join("drive-config.sha256"))
 }
 
-/// The SHA-256 of a text (the fingerprint of what was applied).
+// / The SHA-256 of a text (the fingerprint of what was applied).
 fn sha256_texto(texto: &str) -> String {
     let mut h = Sha256::new();
     h.update(texto.as_bytes());
     format!("{:x}", h.finalize())
 }
 
-/// The registry of the real knobs: the dotted path of every one of them.
+// / The registry of the real knobs: the dotted path of each one of them.
 fn rutas_reales() -> Vec<String> {
     crate::knobs::todas()
         .iter()
@@ -101,7 +101,7 @@ fn rutas_reales() -> Vec<String> {
         .collect()
 }
 
-/// The bounds of a knob (its declaration).
+// / The bounds of a knob (its declaration).
 fn limites_de(ruta: &str) -> Option<(Option<f64>, Option<f64>)> {
     crate::knobs::todas()
         .iter()
@@ -121,7 +121,7 @@ fn anida(ruta: &str, valor: Value) -> Value {
     v
 }
 
-/// The files of Drive with that name (the newest first).
+// / The files of Drive with that name (the newest first).
 fn listar(state_dir: Option<&str>) -> Result<Vec<Value>, String> {
     let (ak, av) = crate::google_auth::auth_header(state_dir)?;
     let q = format!("name = '{FICHERO}' and trashed = false");
@@ -149,7 +149,7 @@ fn listar(state_dir: Option<&str>) -> Result<Vec<Value>, String> {
     Ok(files)
 }
 
-/// Downloads the content of a file of Drive.
+// / Downloads the content of a file from Drive.
 fn descargar(file_id: &str, state_dir: Option<&str>) -> Result<String, String> {
     let (ak, av) = crate::google_auth::auth_header(state_dir)?;
     let url = format!(
@@ -169,10 +169,10 @@ fn descargar(file_id: &str, state_dir: Option<&str>) -> Result<String, String> {
     Ok(resp.into_body().read_to_string().unwrap_or_default())
 }
 
-/// Applies the configuration that arrives through Drive.
+// /Applies the configuration that arrives through Drive.
 ///
 /// The file is a JSON with a `knobs` object: the dotted path of the knob
-/// and its value.  Everything else is ignored.
+// / and its value.  Everything else is ignored.
 pub fn aplicar_desde_drive(state_dir: Option<&str>) -> Value {
     if !crate::effective_config::bool_de("auto_mejora.drive_config", true) {
         return json!({
@@ -316,7 +316,7 @@ pub fn aplicar_desde_drive(state_dir: Option<&str>) -> Value {
     })
 }
 
-/// The state of the channel (the UI reads it).
+// / The state of the channel (the UI reads it).
 pub fn estado(state_dir: Option<&str>) -> Value {
     json!({
         "ok": true,
@@ -329,7 +329,7 @@ pub fn estado(state_dir: Option<&str>) -> Value {
     })
 }
 
-/// The thread that polls the configuration of Drive.
+// / The thread that polls the configuration of Drive.
 pub fn bucle(min: u64) -> Result<std::thread::JoinHandle<()>, String> {
     std::thread::Builder::new()
         .name("config-drive".to_string())
@@ -351,7 +351,7 @@ pub fn bucle(min: u64) -> Result<std::thread::JoinHandle<()>, String> {
         .map_err(|e| format!("the thread of the configuration of Drive could not be started: {e}"))
 }
 
-/// The tool of the module.
+// /The tool of the module.
 pub fn tool_dispatch(args: &Value) -> Value {
     let accion = args
         .get("accion")
@@ -366,11 +366,11 @@ pub fn tool_dispatch(args: &Value) -> Value {
     }
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod pruebas {
     use super::*;
 
-    #[test]
+    # [test]
     fn el_porcentual_no_rompe_nada() {
         assert_eq!(porcentual("a b"), "a%20b");
         assert_eq!(porcentual("a=b"), "a%3Db");
@@ -380,7 +380,7 @@ mod pruebas {
         );
     }
 
-    #[test]
+    # [test]
     fn el_anidado_es_el_camino_punteado() {
         let v = anida("a.b", json!(3));
         assert_eq!(
@@ -389,21 +389,21 @@ mod pruebas {
         );
     }
 
-    #[test]
+    # [test]
     fn un_knob_que_no_existe_no_se_aplica() {
         let reales = rutas_reales();
         assert!(reales.contains(&"auto_update.intervalo_min".to_string()));
         assert!(!reales.contains(&"no.existe".to_string()));
     }
 
-    #[test]
+    # [test]
     fn los_limites_vienen_de_la_declaracion() {
         let (min, max) = limites_de("auto_update.intervalo_min").unwrap();
         assert!(min.is_some());
         assert!(max.is_some());
     }
 
-    #[test]
+    # [test]
     fn la_sha_marca_el_contenido() {
         assert_eq!(sha256_texto("a"), sha256_texto("a"));
         assert_ne!(sha256_texto("a"), sha256_texto("b"));

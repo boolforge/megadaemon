@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Asimilar Antigravity
+# Assimilate Antigravity
 
 > Sesión `aac50031-5418-452f-8ae2-3a83dc0f646e` · agente **General** · 100 mensajes
 
@@ -2091,7 +2091,7 @@ Let me do: message the chief + check CI + set reminder.
 
 ## [79] assistant · 1795381202256
 
-## Informe del review (recordatorio de las 20:40)
+# # Review report (20:40 reminder)
 
 **Lo bueno primero: mis 3 fixes originales ya están en `main`** (verificado contra el raw de GitHub): el `sha256sum` del job de release (líneas 307-308), el off-by-one de `root_occlusion` (`Some(5)`) y el doc. Y el jefe **sí integró mi rama**: `666c6a9 merge(root-occlusion-magisk) ... (conflicto resuelto combinando ambas versiones)`.
 

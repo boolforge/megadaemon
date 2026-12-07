@@ -1,11 +1,11 @@
-# PLAN DE RESPALDO DEL S21 ULTRA — POR FASES (TODO MEASURED)
+# S21 ULTRA BACKUP PLAN — BY PHASES (ALL MEASURED)
 
 > Todos los pesos y tiempos de este plan salen de la medición del móvil del 2026-11-22
 > (ver `docs/PHONE_INVENTORY.md`). Las duraciones son **proyecciones calculadas con la tasa
 > de subida MEDIDA de 304.742 B/s** (no un hecho: el transporte real puede cambiar).
 > Lo que no se midió está marcado **NO VERIFICADO**.
 
-## 0. El encuadre, en cifras
+# # 0. The framing, in figures
 
 | Magnitud | Valor medido |
 |---|---|
@@ -23,7 +23,7 @@ de móvil a Drive con `rclone copy` (streaming), que es exactamente lo que ya ha
 
 ---
 
-## 1. Las 6 fases, con su peso medido
+# # 1. The 6 phases, with their weight measured
 
 | Fase | Qué entra | Peso (KB) | Peso (GiB) | Horas @304.742 B/s | Días |
 |---|---|---|---|---|---|
@@ -35,7 +35,7 @@ de móvil a Drive con `rclone copy` (streaming), que es exactamente lo que ya ha
 | **F6** | Root. perfiles secundarios y misceláneo | 3.199.358 | 3.05 | 3.0 | 0.1 |
 | **Total** | | **205.600.475** | **196.08** | **191.9** | **8.0** |
 
-### Desglose de cada fase (medido)
+# ## Breakdown of each phase (measured)
 
 **F1 — Irreemplazable (25.656.310 KB = 24.47 GiB, 23.9 h)**
 
@@ -97,7 +97,7 @@ y `YTDLnis` ya está subida y verificada («0 differences found», 34 ficheros).
 | `/data/local` (`tmp`: mis ficheros de medición y logs) | 496.074 | 0,47 |
 | `/data/misc` + `/data/log` | 254.600 | 0,24 |
 
-### Lo que NO entra en ninguna fase
+# ## What DOES NOT enter any phase
 
 | Zona | KB | GiB | Motivo |
 |---|---|---|---|
@@ -110,9 +110,9 @@ y `YTDLnis` ya está subida y verificada («0 differences found», 34 ficheros).
 
 ---
 
-## 2. El plan, fase por fase
+# #2. The plan, phase by phase
 
-### FASE 0 — Manifiesto y Credentials (0 bytes, 0 h)
+# ## PHASE 0 — Manifest and Credentials (0 bytes, 0 h)
 
 Antes de mover un byte:
 
@@ -129,7 +129,7 @@ Antes de mover un byte:
 4. Guardar el mapa de UIDs (`pm list packages -U` → **1.590 uids distintos**): sin él no se puede
    restaurar `/data/user/0` con el propietario correcto (`chown -R <uid>:<gid>`).
 
-### FASE 1 — Lo irreemplazable (F1: 25.656.310 KB = 24,47 GiB, ~23,9 h medidos-proyectados)
+# ## PHASE 1 — The irreplaceable (F1: 25,656,310 KB = 24.47 GiB, ~23.9 h measured-projected)
 
 DCIM + WhatsApp + Pictures/Movies/Music/Documents/Books. Es lo único que **no se puede volver a
 hacer**: fotos, vídeos de pantalla, y los adjuntos que WhatsApp ya borró del chat.
@@ -149,7 +149,7 @@ rclone check /data/media/0/DCIM gdrive:Backup_Android/media/DCIM --one-way
 **segunda verificación independiente** (p. ej. `rclone check` desde otro cliente, o comparar
 `sha256sum` de una muestra contra el hash guardado en Drive).
 
-### FASE 2 — Los APK (F2: 80.078.194 KB = 76,37 GiB, ~74,8 h)
+# ## PHASE 2 — The APKs (F2: 80,078,194 KB = 76.37 GiB, ~74.8 h)
 
 De las 1.262 apps de usuario, una parte no está en Google Play (F-Droid, NeoStore, APKs
 parcheados con Lucky Patcher / MarinaPatcher / ReVanced) ⇒ **sin los APK no hay app**.
@@ -167,7 +167,7 @@ instalar con `pm install-multiple -r <base.apk> <split_*.apk…>`; con `pm insta
 falla. Un APK con firma distinta de la del sistema ⇒ `INSTALL_FAILED_UPDATE_INCOMPATIBLE`
 ⇒ hay que desinstalar antes (y con eso se pierde el dato de F3: **orden: F3 antes de desinstalar**).
 
-### FASE 3 — Los datos de las apps (F3: 48.243.910 KB = 46,01 GiB, ~45,0 h)
+# ## PHASE 3 — App data (F3: 48,243,910 KB = 46.01 GiB, ~45.0 h)
 
 ```
 rclone copy /data/user/0 gdrive:Backup_Android/user0 --exclude '**/cache/**' --exclude '**/code_cache/**' \
@@ -185,7 +185,7 @@ Eso quita **2.734.501 KB (2,61 GiB)** de cachés regenerables (medido).
    gobierna; sin `restorecon` la app no abre sus bases de datos).
 4. `am force-stop <pkg>` y abrir la app.
 
-### FASE 4 — Descargas (F4: 36.184.304 KB = 34,51 GiB, ~33,8 h)
+# ## PHASE 4 — Downloads (F4: 36,184,304 KB = 34.51 GiB, ~33.8 h)
 
 **Ya está en marcha** (proceso vivo). Lo único que hay que decidir es si el `rm -rf` del loop
 se mantiene. Si Drive es el destino único, el `rm -rf` es correcto (es lo que ha freeingado
@@ -203,7 +203,7 @@ Prioridad dentro de la fase, por valor de:
 (0,42 GiB, MarinaPatcher) > `com.deniscerri.ytdl` (0,35 GiB) > `org.woheller69.whisper`
 (0,34 GiB, modelos) > `zed.rainxch.githubstore` (7,42 GiB, reconstruible re-clonando).
 
-### FASE 6 — Root y perfiles (F6: 3.199.358 KB = 3,05 GiB, ~3,0 h)
+# ## PHASE 6 — Root and profiles (F6: 3,199,358 KB = 3.05 GiB, ~3.0 h)
 
 `/data/adb` (módulos Magisk + LSPosed), `/data/user_de/0` (perfil secundario) y misceláneo.
 Va al final porque es lo más fácil de re-crear, pero **los 1.331.199 KB de módulos Magisk
@@ -211,7 +211,7 @@ incluyen customizaciones que no están en ningún repositorio** ⇒ hay que copi
 
 ---
 
-## 3. Presupuesto de espacio y tiempo (todo medido)
+# #3. Space and time budget (all measured)
 
 | | Medido |
 |---|---|
@@ -230,7 +230,7 @@ incluyen customizaciones que no están en ningún repositorio** ⇒ hay que copi
 
 ---
 
-## 3-bis. Cómo encaja con el motor de backup que la flota YA está construyendo
+# #3-bis. How it fits with the backup engine the fleet is ALREADY building
 
 Este plan **no inventa una herramienta nueva**: `rust-core/src/bin/md-backup.rs` (y
 `md-backup-perfil.rs`) ya existen en el repo y ya exponen exactamente las operaciones que
@@ -263,7 +263,7 @@ privada ni a la otra.
 
 ---
 
-## 4. Por qué esto es «mucho mejor que Swift Backup y Lucky Patcher» (con números medidos)
+# #4. Why this is “much better than Swift Backup and Lucky Patcher” (with measured numbers)
 
 | | Swift Backup (medido en el móvil) | Lucky Patcher | Este plan |
 |---|---|---|---|
@@ -279,7 +279,7 @@ escriba en local tiene ese techo. Éste no.
 
 ---
 
-## 5. Riesgos medidos
+# #5. Measured risks
 
 | # | Riesgo | Evidencia medida | Mitigación |
 |---|---|---|---|
@@ -294,7 +294,7 @@ escriba en local tiene ese techo. Éste no.
 
 ---
 
-## 6. Lo que NO está verificado en este plan
+# #6. What is NOT verified in this plan
 
 * **La tasa de subida aislada.** La única medición es el promedio de una invocación `rclone`
   real en curso (304.742 B/s, incluye listado y `check`). Las horas de las fases son

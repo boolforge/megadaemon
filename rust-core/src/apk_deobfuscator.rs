@@ -1,13 +1,13 @@
-//! Motor genérico de **deofuscación y auditoría de APKs**.
+// ! Generic APK deobfuscation and auditing engine.
 //!
 //! Pipeline completo: `ZIP → AndroidManifest.xml (AXML) → classes*.dex →
-//! tabla de clases/métodos/campos → strings → grafo de llamadas (xrefs) →
+// ! class/method/field table → strings → call graph (xrefs) →
 //! informe JSON`.
 //!
-//! ## Por qué hay un lector de DEX propio
+// ! ## Why there is a DEX reader of its own
 //!
 //! El lector compartido (`dex_decompile.rs`) tiene **dos defectos medidos**
-//! que lo hacen inservible sobre APK reales:
+// ! which make it unusable on real APKs:
 //!
 //! 1. `read_u16` lee **big-endian**, cuando el formato DEX es little-endian
 //!    ⇒ los índices de `field_ids`/`method_ids`, los `type_list`, los
@@ -16,24 +16,24 @@
 //!    `VALUE_ENUM` (0x0d) y `VALUE_ANNOTATION` (0x0f) ⇒ falla al parsear el
 //!    `classes.dex` de apps normales.
 //!
-//! Este módulo trae un lector **tolerante** (lo desconocido se salta, no
-//! aborta) y **correcto** (little-endian, como manda la spec), para que el
-//! escáner funcione sobre APK reales sin depender del estado del módulo
-//! compartido.
+// ! This module comes with a **tolerant** reader (the unknown is skipped, not
+// ! aborts) and **correct** (little-endian, as required by the spec), so that the
+// ! scanner works on real APKs without depending on the module state
+// ! shared.
 //!
-//! ## Alcance legal
+// ! ## Legal scope
 //!
-//! Esto es un **motor de análisis y auditoría**.  Analiza, documenta y
-//! señala riesgos; **no** parchea, **no** descifraDRM, **no** bypasea
-//! verificaciones de compra ni reimplementa la lógica de un protector.
-//! Lo que sí hace es describir *qué* hace cada componente (clase → método →
-//! efecto), que es exactamente lo que necesita un auditor.
+// ! This is an **analysis and auditing engine**.  Analyze, document and
+// ! points out risks; **does not** patch, **does not** decryptDRM, **does not** bypass
+// ! purchase verifications or reimplement the logic of a protector.
+// ! What it does do is describe *what* each component does (class → method →
+// ! effect), which is exactly what an auditor needs.
 //!
-//! ## Uso
+// ! ## Use
 //!
 //! ```no_run
 //! let informe = megadaemon_core::apk_deobfuscator::scan("/ruta/app.apk");
-//! assert!(informe["ok"] == true);
+// ! assert!(report["ok"] == true);
 //! ```
 
 use serde_json::{json, Value};
@@ -45,7 +45,7 @@ use std::io::{Cursor, Read};
 use crate::format_oracle;
 
 // ========================================================================= //
-// Límites (protegen contra APK patológicos y contra la RAM del móvil)
+// Limits (protect against pathological APKs and against mobile RAM)
 // ========================================================================= //
 
 // ========================================================================= //
@@ -301,7 +301,7 @@ fn conf_classifier_max() -> u8 {
 // Utilidades
 // ========================================================================= //
 
-/// SHA-256 en hexadecimal minúsculo.
+// /SHA-256 in lowercase hexadecimal.
 pub fn sha256_hex(data: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(data);
@@ -328,7 +328,7 @@ fn rd_u32(b: &[u8], o: usize) -> Option<u32> {
 /// Lee un `uleb128` (unsigned little-endian base-128).
 fn read_uleb128(b: &[u8], o: &mut usize) -> Option<u32> {
     // Se acumula en u64: un uleb de 5 bytes desplazaría 7 bits x 4 = 28 y el
-    // quinto byte necesita 35 bits (desbordaría un u32).
+    // Fifth byte needs 35 bits (it would overflow a u32).
     let mut result: u64 = 0;
     let mut shift = 0u32;
     loop {
@@ -345,10 +345,10 @@ fn read_uleb128(b: &[u8], o: &mut usize) -> Option<u32> {
     }
 }
 
-/// Decodifica una cadena MUTF-8 (la variante que usa DEX).
+// / Decodes a MUTF-8 string (the variant that DEX uses).
 ///
 /// A diferencia de UTF-8, MUTF-8 codifica el NUL como `C0 80` y **no**
-/// permite caracteres por encima de U+FFFF (usa pares surrogados).
+// / allows characters above U+FFFF (uses surrogate pairs).
 fn decode_mutf8(bytes: &[u8]) -> String {
     let mut units: Vec<u16> = Vec::with_capacity(bytes.len());
     let mut i = 0usize;
@@ -375,12 +375,12 @@ fn decode_mutf8(bytes: &[u8]) -> String {
                 i += 1;
             }
         } else {
-            // Byte suelto: se conserva como latin-1 para no perder info.
+            // Loose byte: kept as latin-1 to avoid losing information.
             units.push(b as u16);
             i += 1;
         }
     }
-    // Reensambla pares surrogados inválidos como U+FFFD.
+    // Reassembles invalid surrogate pairs as U+FFFD.
     let mut out = String::with_capacity(units.len());
     let mut i = 0usize;
     while i < units.len() {
@@ -409,7 +409,7 @@ fn decode_mutf8(bytes: &[u8]) -> String {
 }
 
 // ========================================================================= //
-// Lector de DEX
+// DEX reader
 // ========================================================================= //
 
 /// Un prototipo de método (`proto_id`).
@@ -417,46 +417,46 @@ fn decode_mutf8(bytes: &[u8]) -> String {
 pub struct DexProto {
     /// Descriptor corto (`V`, `Ljava/lang/String;`…).
     pub shorty: String,
-    /// Tipo de retorno.
+    // /Return type.
     pub return_type: String,
-    /// Tipos de los parámetros, en orden.
+    // / Parameter types, in order.
     pub parameters: Vec<String>,
 }
 
 /// Una definición de campo (`field_id`).
 #[derive(Debug, Clone, Default)]
 pub struct DexFieldDef {
-    /// Clase propietaria (descriptor).
+    // / Owning class (descriptor).
     pub class_name: String,
-    /// Tipo del campo (descriptor).
+    // / Field type (descriptor).
     pub field_type: String,
-    /// Nombre del campo.
+    // /Field name.
     pub name: String,
 }
 
 /// Una definición de método (`method_id`).
 #[derive(Debug, Clone, Default)]
 pub struct DexMethodDef {
-    /// Clase propietaria (descriptor).
+    // / Owning class (descriptor).
     pub class_name: String,
-    /// Nombre del método.
+    // /Method name.
     pub name: String,
     /// Prototipo (`(Ljava/lang/String;)V`).
     pub proto: String,
     /// Parámetros (descriptores).
     pub parameters: Vec<String>,
-    /// Tipo de retorno.
+    // /Return type.
     pub return_type: String,
 }
 
 /// Un bloque `try`/`catch`.
 #[derive(Debug, Clone, Default)]
 pub struct DexTry {
-    /// Dirección inicial (unidades de instrucción).
+    // / Initial address (instruction units).
     pub start_addr: u32,
-    /// Número de unidades cubiertas.
+    // / Number of units covered.
     pub insn_count: u16,
-    /// manejadores de excepción (offset en la lista de handlers).
+    // / exception handlers (offset in the handlers list).
     pub handler_off: u16,
 }
 
@@ -465,17 +465,17 @@ pub struct DexTry {
 pub struct DexMethodBody {
     /// Índice en `method_ids`.
     pub method_idx: u32,
-    /// Flags de acceso.
+    // / Access flags.
     pub access_flags: u32,
-    /// Registros totales del frame.
+    // / Total frame records.
     pub registers_size: u16,
-    /// Registros de entrada.
+    // / Check-in records.
     pub ins_size: u16,
-    /// Registros de salida.
+    // / Check-out records.
     pub outs_size: u16,
-    /// Código en unidades de 16 bits (**little-endian**, como en el fichero).
+    // / Code in 16-bit units (**little-endian**, as in the file).
     pub insns: Vec<u16>,
-    /// Bloques try/catch.
+    // / try/catch blocks.
     pub tries: Vec<DexTry>,
     /// ¿El método es `static`?
     pub is_static: bool,
@@ -484,40 +484,40 @@ pub struct DexMethodBody {
 /// Una clase (`class_def_item`).
 #[derive(Debug, Clone, Default)]
 pub struct DexClassDef {
-    /// Descriptor de la clase.
+    // / Class descriptor.
     pub class_name: String,
     /// Descriptor de la superclase.
     pub superclass: String,
     /// Interfaces implementadas.
     pub interfaces: Vec<String>,
-    /// Flags de acceso.
+    // / Access flags.
     pub access_flags: u32,
-    /// Fichero fuente (si se conservó).
+    // / Source file (if preserved).
     pub source_file: String,
     /// Campos estáticos: (índice en `field_ids`, flags).
     pub static_fields: Vec<(u32, u32)>,
     /// Campos de instancia: (índice en `field_ids`, flags).
     pub instance_fields: Vec<(u32, u32)>,
-    /// Métodos con cuerpo.
+    // / Methods with body.
     pub methods: Vec<DexMethodBody>,
 }
 
-/// Un DEX completo ya parseado.
+// / A complete DEX already parsed.
 #[derive(Debug, Clone, Default)]
 pub struct DexFile {
     /// Versión del formato (`035`…`041`).
     pub version: String,
-    /// Tabla de strings.
+    // / String table.
     pub strings: Vec<String>,
-    /// Tabla de tipos (descriptores).
+    // / Table of types (descriptors).
     pub types: Vec<String>,
-    /// Tabla de prototipos.
+    // / Prototype table.
     pub protos: Vec<DexProto>,
-    /// Tabla de campos.
+    // / Table of fields.
     pub fields: Vec<DexFieldDef>,
-    /// Tabla de métodos.
+    // / Table of methods.
     pub methods: Vec<DexMethodDef>,
-    /// Tabla de clases.
+    // / Class table.
     pub classes: Vec<DexClassDef>,
     /// Flags de acceso por índice de método (`method_idx` → flags).
     ///
@@ -525,13 +525,13 @@ pub struct DexFile {
     /// si el primer registro de la invocación es `this` o el primer
     /// parámetro).
     pub method_flags: HashMap<u32, u32>,
-    /// SHA-256 del fichero.
+    // / SHA-256 of the file.
     pub sha256: String,
-    /// Errores no fatales encontrados al parsear.
+    // / Non-fatal errors found when parsing.
     pub warnings: Vec<String>,
 }
 
-/// Convierte un descriptor DEX a forma Java legible.
+// / Converts a DEX descriptor to readable Java form.
 pub fn descriptor_to_java(desc: &str) -> String {
     if desc.is_empty() {
         return String::new();
@@ -557,7 +557,7 @@ pub fn descriptor_to_java(desc: &str) -> String {
 }
 
 impl DexFile {
-    /// Parsea un DEX desde sus bytes.  **Tolerante**: lo que no entiende se
+    // / Parse a DEX from its bytes.  **Tolerant**: what you don't understand is
     /// salta y se anota en `warnings`; sólo aborta si el fichero no es un DEX.
     pub fn parse(bytes: &[u8]) -> Result<DexFile, String> {
         if bytes.len() < 112 {
@@ -585,9 +585,9 @@ impl DexFile {
             return Err(format!("header_size inválido: {}", header_size));
         }
 
-        // Cabecera DEX (spec): los ids empiezan en 0x38 y van de 4 en 4.
+        // DEX header (spec): ids start at 0x38 and go 4 by 4.
         //   0x38 string_ids  0x40 type_ids  0x48 proto_ids
-        //   0x50 field_ids   0x58 method_ids 0x60 class_defs
+        // 0x50 field_ids 0x58 method_ids 0x60 class_defs
         let string_ids_size = rd_u32(bytes, 0x38).unwrap_or(0) as usize;
         let string_ids_off = rd_u32(bytes, 0x3c).unwrap_or(0) as usize;
         let type_ids_size = rd_u32(bytes, 0x40).unwrap_or(0) as usize;
@@ -615,15 +615,15 @@ impl DexFile {
                 continue;
             }
             let mut o = off;
-            // El tamaño (uleb128) no hace falta para decodificar, pero sí
-            // para validar: si no se puede leer, el string_data_item está
-            // corrupto y se salta.
+            // The size (uleb128) is not necessary to decode, but it is
+            // to validate: if it cannot be read, the string_data_item is
+            // corrupted and skipped.
             if read_uleb128(bytes, &mut o).is_none() || o >= bytes.len() {
                 continue;
             }
             let start = o;
             let mut end = start;
-            // La cadena termina en NUL: se acota el búsqueda para que un
+            // The string ends in NUL: the search is narrowed so that a
             // `string_data_item` corrupto no se coma el resto del fichero.
             let limit = (start + string_data_bytes()).min(bytes.len());
             while end < limit && bytes[end] != 0 {
@@ -633,7 +633,7 @@ impl DexFile {
         }
 
         // -------------------------------------------------------------- //
-        // 2. Tipos
+        // 2. Types
         // -------------------------------------------------------------- //
         for i in 0..type_ids_size {
             let Some(idx) = rd_u32(bytes, type_ids_off + i * 4) else {
@@ -686,7 +686,7 @@ impl DexFile {
         }
 
         // -------------------------------------------------------------- //
-        // 4. Campos
+        // 4. Fields
         // -------------------------------------------------------------- //
         for i in 0..field_ids_size {
             let base = field_ids_off + i * 8;
@@ -720,7 +720,7 @@ impl DexFile {
         }
 
         // -------------------------------------------------------------- //
-        // 6. Clases
+        // 6. Classes
         // -------------------------------------------------------------- //
         for i in 0..class_defs_size.min(max_classes()) {
             let base = class_defs_off + i * 32;
@@ -799,9 +799,9 @@ fn read_class_data(
     // OJO (spec DEX): cada lista (`static_fields`, `instance_fields`,
     // `direct_methods`, `virtual_methods`) tiene su **propio** indice
     // relativo: el `*_idx_diff` es la diferencia respecto al elemento
-    // ANTERIOR **de esa misma lista**, y el primero va directo.
-    // Continuar el indice de los metodos directos en los virtuales
-    // (error clasico) atribuye cada metodo a la clase equivocada.
+    // PREVIOUS **from that same list**, and the first one goes directly.
+    // Continue the index of direct methods in virtual ones
+    // (classic error) attributes each method to the wrong class.
     let mut idx = 0u32;
     for _ in 0..sf {
         let Some(d) = read_uleb128(bytes, &mut o) else {
@@ -872,7 +872,7 @@ fn read_code_item(bytes: &[u8], off: usize) -> Option<(u16, u16, u16, Vec<u16>, 
     let tries_size = rd_u16(bytes, off + 6)?;
     let insns_size = rd_u32(bytes, off + 12)? as usize;
     let insns_start = off + 16;
-    // Tope duro + comprobacion de que las unidades caben en el fichero.
+    // Hard stop + checking that the units fit in the file.
     if insns_size > max_insns() || insns_start + insns_size * 2 > bytes.len() + 2 {
         return None;
     }
@@ -903,15 +903,15 @@ fn read_code_item(bytes: &[u8], off: usize) -> Option<(u16, u16, u16, Vec<u16>, 
 }
 
 // ========================================================================= //
-// Desensamblador (Dalvik, little-endian, spec-compliant)
+// Disassembler (Dalvik, little-endian, spec-compliant)
 // ========================================================================= //
 
-/// Una instrucción Dalvik decodificada **con sus referencias resueltas**.
+// / A decoded Dalvik instruction **with its references resolved**.
 #[derive(Debug, Clone, Default)]
 pub struct Insn {
-    /// Offset en unidades de 16 bits dentro del método.
+    // /Offset in 16-bit units within the method.
     pub offset: u32,
-    /// Byte del opcode.
+    // /opcode byte.
     pub opcode: u8,
     /// Mnemónico.
     pub mnemonic: &'static str,
@@ -931,18 +931,18 @@ pub struct Insn {
     pub dst: Option<u8>,
     /// Registro origen (para `move*`).
     pub src: Option<u8>,
-    /// Constante entera si la instrucción la define.
+    // / Integer constant if the instruction defines it.
     pub int_const: Option<i64>,
-    /// Constante de texto si la instrucción la define.
+    // / Text constant if the statement defines it.
     pub str_const: Option<String>,
 }
 
-/// ¿Es una instrucción de invocación?
+// / Is it an invocation instruction?
 pub fn is_invoke(opcode: u8) -> bool {
     matches!(opcode, 0x6e..=0x72 | 0x74..=0x78 | 0xfa..=0xfd)
 }
 
-/// Mnemónico y formato de un opcode (tabla de la spec Dalvik).
+// / Mnemonic and format of an opcode (Dalvik spec table).
 pub fn opcode_info(opcode: u8) -> (&'static str, &'static str) {
     match opcode {
         0x00 => ("nop", "10x"),
@@ -1176,10 +1176,10 @@ pub fn opcode_info(opcode: u8) -> (&'static str, &'static str) {
     }
 }
 
-/// Anchura en unidades de 16 bits de un opcode.
+// / Width in 16-bit units of an opcode.
 ///
 /// OJO: `goto` (10t) ocupa **dos** unidades (opcode + offset).  Con 1 el
-/// desensamblado se desalinea tras cada salto.
+// / disassembly becomes misaligned after each jump.
 pub fn instruction_width(opcode: u8) -> usize {
     match opcode_info(opcode).1 {
         "10x" | "12x" | "11n" | "11x" => 1,
@@ -1196,14 +1196,14 @@ pub fn instruction_width(opcode: u8) -> usize {
 /// Decodifica una instrucción en la posición `i` de `insns`.
 ///
 /// `dex` se usa para resolver el texto de `const-string`.  Devuelve `None`
-/// si la instrucción no cabe (DEX truncado).
+// / if the instruction does not fit (truncated DEX).
 pub fn decode_insn(dex: &DexFile, insns: &[u16], i: usize) -> Option<Insn> {
     let u0 = *insns.get(i)?;
     let opcode = (u0 & 0xff) as u8;
     let (mnemonic, format) = opcode_info(opcode);
     let width = instruction_width(opcode).max(1);
     if i + width > insns.len() {
-        // Si la instrucción se sale, se devuelve lo que haya (tolerante).
+        // If the instruction exits, whatever is there is returned (tolerant).
         return Some(Insn {
             offset: i as u32,
             opcode,
@@ -1225,7 +1225,7 @@ pub fn decode_insn(dex: &DexFile, insns: &[u16], i: usize) -> Option<Insn> {
     };
 
     match opcode {
-        // --- constantes ---------------------------------------------- //
+        // --- constants ---------------------------------------------- //
         0x12 => {
             // const/4 vA, #+B
             ins.dst = Some(((u0 >> 8) & 0x0f) as u8);
@@ -1309,12 +1309,12 @@ pub fn decode_insn(dex: &DexFile, insns: &[u16], i: usize) -> Option<Insn> {
                     ins.regs = vec![c, d, e, f];
                     ins.regs.truncate(argc);
                 } else {
-                    // Rango: el primer registro es el inicio.
+                    // Range: The first record is the start.
                     ins.regs = vec![argc as u8];
                 }
             }
         }
-        // --- campos -------------------------------------------------- //
+        // --- fields -------------------------------------------------- //
         0x52..=0x5f => {
             // iget/iput: field@CCCC
             ins.field_idx = Some(u2 as u32);
@@ -1325,7 +1325,7 @@ pub fn decode_insn(dex: &DexFile, insns: &[u16], i: usize) -> Option<Insn> {
             ins.field_idx = Some(u1 as u32);
             ins.dst = Some(((u0 >> 8) & 0x0f) as u8);
         }
-        // --- movimientos --------------------------------------------- //
+        // --- movements --------------------------------------------- //
         0x01 | 0x04 | 0x07 => {
             // move vA, vB
             ins.dst = Some(((u0 >> 8) & 0x0f) as u8);
@@ -1350,13 +1350,13 @@ pub fn decode_insn(dex: &DexFile, insns: &[u16], i: usize) -> Option<Insn> {
     Some(ins)
 }
 
-/// ¿Es un *payload* (pseudo-instrucción de datos) y cuántas unidades ocupa?
+// / Is it a *payload* (pseudo-data instruction) and how many units does it occupy?
 ///
 /// Los payloads (`packed-switch-payload`, `sparse-switch-payload`,
 /// `fill-array-data-payload`) se identifican por el **byte alto** del primer
-/// code unit (0x01/0x02/0x03) con opcode 0x00.  Si no se saltan con su
-/// tamaño real, el desensamblado se **desalinea** y todo lo que viene
-/// después se atribuye a la instrucción equivocada.
+// /code unit (0x01/0x02/0x03) with opcode 0x00.  If you don't jump with your
+// / actual size, disassembly is **misaligned** and everything that comes
+// / is then attributed to the wrong instruction.
 fn payload_width(insns: &[u16], i: usize) -> Option<usize> {
     let u0 = *insns.get(i)?;
     if (u0 & 0xff) != 0 {
@@ -1368,7 +1368,7 @@ fn payload_width(insns: &[u16], i: usize) -> Option<usize> {
         0x0100 => 4 + 2 * size, // packed-switch-payload
         0x0200 => 2 + 4 * size, // sparse-switch-payload
         0x0300 => {
-            // fill-array-data-payload: element_width en unit+2, size en unit+3
+            // fill-array-data-payload: element_width in unit+2, size in unit+3
             let width = *insns.get(i + 2)? as usize;
             let count = (*insns.get(i + 3)? as usize) | ((*insns.get(i + 4)? as usize) << 16);
             4 + count.saturating_mul(width).div_ceil(2)
@@ -1379,9 +1379,9 @@ fn payload_width(insns: &[u16], i: usize) -> Option<usize> {
 
 /// Recorre las instrucciones de un `code_item` **sin allocating** un vector.
 ///
-/// Es la via que usa el pipeline: en un APK grande son decenas de miles de
+// / It is the path that the pipeline uses: in a large APK there are tens of thousands of
 /// metodos y un `Vec<Insn>` por metodo (con su `Vec` de registros) es la
-/// diferencia entre 8 s y 20 s de analisis.
+// / difference between 8 s and 20 s of analysis.
 pub fn walk_insns(dex: &DexFile, insns: &[u16], mut f: impl FnMut(&Insn)) {
     let mut i = 0usize;
     while i < insns.len() {
@@ -1434,46 +1434,46 @@ pub fn disassemble(dex: &DexFile, insns: &[u16]) -> Vec<Insn> {
 }
 
 // ========================================================================= //
-// Ingesta del APK
+// APK ingestion
 // ========================================================================= //
 
-/// Una entrada del ZIP del APK.
+// / An APK ZIP entry.
 #[derive(Debug, Clone, Default)]
 pub struct ApkEntry {
-    /// Ruta dentro del APK.
+    // / Path within the APK.
     pub name: String,
     /// Tamaño descomprimido.
     pub size: u64,
     /// Tamaño comprimido.
     pub compressed_size: u64,
-    /// ¿Es un directorio?
+    // / Is it a directory?
     pub is_dir: bool,
 }
 
-/// El APK abierto y sus piezas.
+// / The open APK and its parts.
 #[derive(Debug, Clone, Default)]
 pub struct ApkBundle {
-    /// Ruta del APK.
+    // / APK path.
     pub path: String,
-    /// SHA-256 del fichero completo.
+    // / SHA-256 of the entire file.
     pub sha256: String,
-    /// Tamaño del fichero.
+    // / File size.
     pub file_size: u64,
-    /// Entradas del ZIP.
+    // / ZIP entries.
     pub entries: Vec<ApkEntry>,
     /// Contenido de `AndroidManifest.xml`.
     pub manifest_bytes: Vec<u8>,
-    /// DEX del APK: (nombre, bytes).
+    // / APK DEX: (name, bytes).
     pub dex_files: Vec<(String, Vec<u8>)>,
-    /// Bibliotecas nativas: (ruta, bytes).
+    // /Native libraries: (path, bytes).
     pub native_libs: Vec<(String, Vec<u8>)>,
-    /// Assets: (ruta, bytes) — se limita el tamaño de cada uno.
+    // / Assets: (path, bytes) — the size of each is limited.
     pub assets: Vec<(String, Vec<u8>)>,
     /// Rutas de `META-INF/`.
     pub meta_inf: Vec<String>,
 }
 
-/// Abre un APK y extrae sus piezas principales.
+// / Open an APK and extract its main pieces.
 pub fn open_bundle(path: &str) -> Result<ApkBundle, String> {
     let meta = std::fs::metadata(path).map_err(|e| format!("no se pudo leer {}: {}", path, e))?;
     let mut file = File::open(path).map_err(|e| format!("no se pudo abrir {}: {}", path, e))?;
@@ -1551,49 +1551,49 @@ pub fn open_bundle(path: &str) -> Result<ApkBundle, String> {
 }
 
 // ========================================================================= //
-// Perfilado de clases y métodos
+// Profiling classes and methods
 // ========================================================================= //
 
-/// Una llamada saliente detectada.
+// / An outgoing call detected.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CallEdge {
-    /// Clase que llama.
+    // / Calling class.
     pub caller_class: String,
-    /// Método que llama.
+    // /Method calling.
     pub caller_method: String,
-    /// Clase llamada.
+    // /Class called.
     pub callee_class: String,
-    /// Método llamado.
+    // /Method called.
     pub callee_method: String,
 }
 
-/// Perfil de un método concreto.
+// / Profile of a specific method.
 #[derive(Debug, Clone, Default)]
 pub struct MethodProfile {
-    /// Clase propietaria.
+    // / Owner class.
     pub class_name: String,
-    /// Nombre del método.
+    // /Method name.
     pub method_name: String,
-    /// Prototipo.
+    // / Prototype.
     pub proto: String,
     /// APIs chamadas: `"Lclase;->metodo"`.
     pub apis: BTreeSet<String>,
-    /// Literales de texto usados en el método.
+    // / Text literals used in the method.
     pub const_strings: Vec<String>,
-    /// ¿Usa alguna operación XOR? (pista fuerte de descifrado).
+    // / Do you use any XOR operations? (strong decryption clue).
     pub uses_xor: bool,
     /// ¿Construye un `String`? (pista de descifrado).
     pub creates_string: bool,
     /// Modos de `Cipher.init` observados (1 = cifrar, 2 = descifrar).
     pub cipher_modes: BTreeSet<i64>,
-    /// Constantes enteras que se pasan a un método (índice → valor).
+    // / Integer constants that are passed to a method (index → ​​value).
     pub int_args: BTreeMap<u8, i64>,
 }
 
-/// Perfil de una clase.
+// / Profile of a class.
 #[derive(Debug, Clone, Default)]
 pub struct ClassProfile {
-    /// Descriptor de la clase.
+    // / Class descriptor.
     pub class_name: String,
     /// Nombre simple (`a.b.C` → `C`).
     pub simple_name: String,
@@ -1601,34 +1601,34 @@ pub struct ClassProfile {
     pub superclass: String,
     /// Interfaces.
     pub interfaces: Vec<String>,
-    /// Fichero fuente.
+    // / Source file.
     pub source_file: String,
     /// Número de métodos.
     pub method_count: usize,
-    /// Número de campos.
+    // / Number of fields.
     pub field_count: usize,
-    /// Tipos de los campos estáticos.
+    // / Types of static fields.
     pub static_field_types: Vec<String>,
-    /// APIs usadas por la clase (con contador).
+    // / APIs used by the class (with counter).
     pub apis: BTreeMap<String, usize>,
-    /// Perfiles de los métodos.
+    // / Method profiles.
     pub methods: Vec<MethodProfile>,
-    /// Literales de texto de la clase.
+    // / Class text literals.
     pub string_literals: Vec<String>,
     /// ¿Es un descifrador de strings? (array estático + XOR + `String`).
     pub is_string_decryptor: bool,
-    /// ¿Carga código dinámicamente?
+    // /Does it load code dynamically?
     pub loads_dynamic_code: bool,
 }
 
-/// Nombres cortos que **no** son ofuscación (los genera el tooling o el
-/// idioma) pero que encajan en el patrón "1-3 caracteres alfanuméricos".
+// / Short names that are **not** obfuscated (generated by tooling or
+// /language) but that fit the "1-3 alphanumeric characters" pattern.
 const NOT_OBFUSCATED_SHORT: [&str; 24] = [
     "R", "OK", "ID", "T", "K", "V", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "L", "M",
     "N", "O", "P", "Q", "S", "U",
 ];
 
-/// ¿El nombre parece ofuscado (1-3 caracteres alfanuméricos con letras)?
+// / Does the name appear obfuscated (1-3 alphanumeric characters with letters)?
 ///
 /// Cubre los tres patrones habituales de los ofuscadores: `a`, `ab`, `a05`,
 /// `y87`, `z4`…  (R8 produce `a`, `b`, `c`; ProGuard produce `a`, `b`, `c`;
@@ -1646,7 +1646,7 @@ pub fn looks_obfuscated(name: &str) -> bool {
     !NOT_OBFUSCATED_SHORT.contains(&name)
 }
 
-/// ¿El **descriptor de clase** parece ofuscado?
+// / Does the **class descriptor** appear obfuscated?
 ///
 /// `La/b;`, `Laa;`, `La/b/c;` → sí.  `Lcom/google/gms/ads/AdView;` → no.
 pub fn class_looks_obfuscated(descriptor: &str) -> bool {
@@ -1658,8 +1658,8 @@ pub fn class_looks_obfuscated(descriptor: &str) -> bool {
     if parts.is_empty() {
         return false;
     }
-    // Todas las partes menos la última (el nombre de la clase) deben ser
-    // cortas **y** no ser paquetes conocidos.
+    // All parts except the last one (the class name) must be
+    // short **and** not be known packets.
     let pkg_ok = parts[..parts.len().saturating_sub(1)]
         .iter()
         .all(|p| p.len() <= short_name_len() && p.chars().all(|c| c.is_ascii_alphanumeric()));
@@ -1674,7 +1674,7 @@ pub fn class_looks_obfuscated(descriptor: &str) -> bool {
     pkg_ok && inner_ok && looks_obfuscated(simple_base)
 }
 
-/// Construye el perfil completo de una clase a partir del DEX.
+// / Build the complete profile of a class from the DEX.
 fn profile_class(dex: &DexFile, class: &DexClassDef) -> ClassProfile {
     let mut prof = ClassProfile {
         class_name: class.class_name.clone(),
@@ -1719,7 +1719,7 @@ fn profile_class(dex: &DexFile, class: &DexClassDef) -> ClassProfile {
             ..Default::default()
         };
 
-        // Seguimiento de constantes (registro → valor).
+        // Constant tracking (register → value).
         let mut int_consts: HashMap<u8, i64> = HashMap::new();
         let mut str_consts: HashMap<u8, String> = HashMap::new();
 
@@ -1738,7 +1738,7 @@ fn profile_class(dex: &DexFile, class: &DexClassDef) -> ClassProfile {
                         }
                     }
                 }
-                // move/move-wide/move-object: propaga la constante.
+                // move/move-wide/move-object: propagates the constant.
                 0x01 | 0x04 | 0x07 | 0x02 | 0x05 | 0x08 => {
                     let a = ins.src.unwrap_or(0xff);
                     let d = ins.dst.unwrap_or(0);
@@ -1765,9 +1765,9 @@ fn profile_class(dex: &DexFile, class: &DexClassDef) -> ClassProfile {
                     mp.apis.insert(key.clone());
                     *prof.apis.entry(key).or_insert(0) += 1;
                     if !prof.string_literals.is_empty() {
-                        // (relleno abajo)
+                        // (fill below)
                     }
-                    // Modo de Cipher.init: el parámetro 0 es el modo.
+                    // Cipher.init Mode: Parameter 0 is the mode.
                     let callee_static = dex
                         .method_flags
                         .get(&midx)
@@ -1780,7 +1780,7 @@ fn profile_class(dex: &DexFile, class: &DexClassDef) -> ClassProfile {
                             }
                         }
                     }
-                    // Constante de texto pasada como argumento.
+                    // Text constant passed as an argument.
                     if let Some(reg) = param_register_static(m, callee_static, &ins.regs, 0) {
                         if let Some(s) = str_consts.get(&reg) {
                             if !mp.const_strings.contains(s) && mp.const_strings.len() < 64 {
@@ -1824,7 +1824,7 @@ fn profile_class(dex: &DexFile, class: &DexClassDef) -> ClassProfile {
 }
 
 impl Insn {
-    /// (helper interno) El registro origen de una instrucción de movimiento.
+    // / (internal helper) The source register of a move instruction.
     fn _unused(&self) {}
 }
 
@@ -1832,7 +1832,7 @@ impl Insn {
 ///
 /// En Dalvik, para un método de instancia `regs[0]` es `this` y los
 /// parámetros empiezan en `regs[1]`; para uno estático `regs[0]` es ya el
-/// primer parámetro.
+// /first parameter.
 fn param_register_static(m: &DexMethodDef, is_static: bool, regs: &[u8], idx: usize) -> Option<u8> {
     let _ = m;
     let base = if is_static { 0 } else { 1 };
@@ -1840,25 +1840,25 @@ fn param_register_static(m: &DexMethodDef, is_static: bool, regs: &[u8], idx: us
 }
 
 // ========================================================================= //
-// Reglas de renombrado heurístico
+// Heuristic renaming rules
 // ========================================================================= //
 
-/// Una regla que asigna un **rol** a una clase por su patrón de uso.
+// / A rule that assigns a **role** to a class based on its usage pattern.
 pub struct RoleRule {
-    /// Descriptor (o prefijo) de la clase llamada.
+    // / Descriptor (or prefix) of the called class.
     pub class: &'static str,
-    /// Nombre del método llamado (vacío = cualquiera).
+    // / Name of the called method (void = any).
     pub method: &'static str,
-    /// Rol sugerido para la clase llamadora.
+    // / Suggested role for the calling class.
     pub role: &'static str,
-    /// Confianza base (0-100).
+    // / Base trust (0-100).
     pub confidence: u8,
 }
 
-/// Tabla de reglas de rol (por **patrón de uso**, no por nombre).
+// / Role rules table (by **usage pattern**, not by name).
 ///
-/// El nombre de la clase ofuscada no dice nada; lo que dice es **a qué APIs
-/// llama**.  Ésa es la evidencia que se usa aquí.
+// / The obfuscated class name says nothing; what it says is **to which APIs
+// / calls**.  That is the evidence used here.
 pub const ROLE_RULES: &[RoleRule] = &[
     RoleRule {
         class: "Ljavax/crypto/Cipher;",
@@ -2294,19 +2294,19 @@ pub const ROLE_RULES: &[RoleRule] = &[
     },
 ];
 
-/// Una regla que sugiere un **nombre de método** por su contexto.
+// / A rule that suggests a **method name** by its context.
 pub struct MethodRule {
-    /// Clase del método *llamado* (la evidencia).
+    // / Class of the method *called* (the evidence).
     pub callee_class: &'static str,
-    /// Método llamado.
+    // /Method called.
     pub callee_method: &'static str,
-    /// Nombre sugerido para el método *llamador*.
+    // / Suggested name for the *caller* method.
     pub suggested: &'static str,
-    /// Confianza base.
+    // / Base trust.
     pub confidence: u8,
 }
 
-/// Tabla de reglas de renombrado de **métodos**.
+// / Table of **methods** renaming rules.
 pub const METHOD_RULES: &[MethodRule] = &[
     MethodRule {
         callee_class: "Ljavax/crypto/Cipher;",
@@ -2444,11 +2444,11 @@ pub const METHOD_RULES: &[MethodRule] = &[
 
 // MEASURED (2026-12-04): the minimum confidence to APPLY a rename was a
 // constant (60), so the operator could not move the line between "keep
-// the original name" and "rename it".  Now the knob
+// the original name" and "rename it". Now the knob
 // `forense.deobf_rename_confidence` decides and the factory default is
 // the value the code REALLY used.
 
-/// Calcula el rol y la confianza de una clase a partir de sus APIs.
+// / Calculates the role and trust of a class from its APIs.
 ///
 /// Devuelve `None` si no hay ninguna regla que case (⇒ sin propuesta).
 pub fn classify_class(profile: &ClassProfile) -> Option<(String, u8, Vec<String>)> {
@@ -2502,7 +2502,7 @@ pub fn classify_class(profile: &ClassProfile) -> Option<(String, u8, Vec<String>
     Some((rule.role.to_string(), confidence, evidence))
 }
 
-/// Calcula el nombre sugerido para un **método**, con su confianza.
+// / Calculates the suggested name for a **method**, with your confidence.
 pub fn classify_method(
     profile: &ClassProfile,
     method: &MethodProfile,
@@ -2565,30 +2565,30 @@ pub fn classify_method(
 }
 
 // ========================================================================= //
-// Firmas de ofuscadores / empaquetadores / frameworks de parcheo
+// Signatures of obfuscators/packagers/patching frameworks
 // ========================================================================= //
 
-/// Una firma de herramienta de ofuscación, empaquetado o parcheo.
+// / An obfuscation, bundling, or patching tool signature.
 pub struct ObfSignature {
-    /// Nombre de la herramienta.
+    // / Tool name.
     pub name: &'static str,
-    /// Fabricante.
+    // / Manufacturer.
     pub vendor: &'static str,
     /// `obfuscator`, `packer`, `protector` o `patch-framework`.
     pub category: &'static str,
-    /// Rutas del APK que delatan la herramienta.
+    // / APK paths that give away the tool.
     pub paths: &'static [&'static str],
     /// Cadenas en el DEX o en las `.so`.
     pub strings: &'static [&'static str],
-    /// Prefijos de clase.
+    // / Class prefixes.
     pub classes: &'static [&'static str],
     /// Nombres de `.so`.
     pub natives: &'static [&'static str],
-    /// Qué se sabe de ella.
+    // / What is known about her.
     pub note: &'static str,
 }
 
-/// Tabla de firmas conocidas.
+// / Table of known signatures.
 pub const OBF_SIGNATURES: &[ObfSignature] = &[
     ObfSignature {
         name: "DexGuard",
@@ -2752,24 +2752,24 @@ pub const OBF_SIGNATURES: &[ObfSignature] = &[
     },
 ];
 
-/// El resultado de buscar una firma.
+// / The result of searching for a signature.
 #[derive(Debug, Clone)]
 pub struct SignatureHit {
-    /// Nombre de la herramienta.
+    // / Tool name.
     pub name: String,
-    /// Fabricante.
+    // / Manufacturer.
     pub vendor: String,
     /// Categoría.
     pub category: String,
-    /// Evidencia concreta (ruta, cadena o clase encontrada).
+    // / Concrete evidence (path, string or class found).
     pub evidence: Vec<String>,
-    /// Confianza 0-100.
+    // / Confidence 0-100.
     pub confidence: u8,
-    /// Nota informative.
+    // / Informative note.
     pub note: String,
 }
 
-/// Busca las firmas conocidas en un APK.
+// / Search for known signatures in an APK.
 pub fn detect_signatures(
     entry_names: &[String],
     dex_strings: &HashSet<String>,
@@ -2837,10 +2837,10 @@ pub fn detect_signatures(
     hits
 }
 
-/// Detecta ofuscación ProGuard/R8 **por estructura** (no hay marcador fijo).
+// / Detects ProGuard/R8 obfuscation **by structure** (no fixed marker).
 ///
-/// Un APK ofuscado con R8/ProGuard se caracteriza por: muchísimas clases con
-/// nombre de 1-2 caracteres, métodos de 1-2 caracteres y pérdida del
+// / An APK obfuscated with R8/ProGuard is characterized by: many classes with
+// / 1-2 character name, 1-2 character methods and loss of the
 /// `SourceFile`.
 pub fn detect_proguard_like(classes: &[DexClassDef]) -> Option<SignatureHit> {
     let total = classes.len();
@@ -2852,10 +2852,10 @@ pub fn detect_proguard_like(classes: &[DexClassDef]) -> Option<SignatureHit> {
     detect_proguard_like_stats(total, short, with_source)
 }
 
-/// Variante que recibe ya las estadísticas (no necesita las clases enteras).
+// / Variant that already receives the statistics (does not need the entire classes).
 ///
-/// Se usa en el pipeline, que procesa DEX a DEX para no retener todas las
-/// clases en memoria.
+// / Used in the pipeline, which processes DEX by DEX so as not to retain all the
+// / classes in memory.
 pub fn detect_proguard_like_stats(
     total: usize,
     short: usize,
@@ -2864,7 +2864,7 @@ pub fn detect_proguard_like_stats(
     detect_proguard_like_stats_full(total, short, with_source, 0)
 }
 
-/// Variante que ademas recibe el numero de clases con **map-id de R8**.
+// / Variant that also receives the number of classes with **map-id of R8**.
 ///
 /// R8 (y ProGuard con `-adaptclassstrings`) escribe el identificador del
 /// mapa de ofuscacion en el atributo `SourceFile`:
@@ -2926,9 +2926,9 @@ pub fn detect_proguard_like_stats_full(
 // Análisis de bibliotecas nativas
 // ========================================================================= //
 
-/// Funciones que permiten **ejecutar procesos**: se busca en la tabla de
-/// imports del ELF (preciso) y **no** en cadenas sueltas (falsos positivos
-/// con "java.lang.System", "System.currentTimeMillis"…).
+// / Functions that allow **execute processes**: search in the table of
+// /imports from ELF (precise) and **not** on single strings (false positives
+// / with "java.lang.System", "System.currentTimeMillis"…).
 pub const DANGEROUS_IMPORTS: &[&str] = &[
     "system",
     "execve",
@@ -2940,8 +2940,8 @@ pub const DANGEROUS_IMPORTS: &[&str] = &[
     "posix_spawn",
 ];
 
-/// Cadenas **exactas** que delatan ejecucion de comandos o rootkits.
-/// Se comparan como subcadena pero son lo bastante especificas.
+// / **exact** strings that reveal execution of commands or rootkits.
+// / They are compared as a substring but are specific enough.
 pub const DANGEROUS_STRINGS: &[&str] = &[
     "/system/bin/sh",
     "/system/bin/su",
@@ -2953,7 +2953,7 @@ pub const DANGEROUS_STRINGS: &[&str] = &[
     "com.saurik.substrate",
 ];
 
-/// Funciones de libc que un framework de hooking intercepta con frecuencia.
+// / Libc functions that are frequently intercepted by a hooking framework.
 pub const HOOK_SURFACE: &[&str] = &[
     "open",
     "openat",
@@ -3003,38 +3003,38 @@ pub const FRAMEWORK_MARKERS: &[&str] = &[
     "shadowhook",
 ];
 
-/// Lo que se sabe de una biblioteca nativa embebida.
+// / What is known about an embedded native library.
 #[derive(Debug, Clone, Default)]
 pub struct NativeLibInfo {
-    /// Ruta dentro del APK.
+    // / Path within the APK.
     pub path: String,
     /// ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`…).
     pub abi: String,
-    /// Nombre del fichero.
+    // / File name.
     pub name: String,
     /// Tamaño.
     pub size: u64,
-    /// SHA-256.
+    // / SHA-256.
     pub sha256: String,
     /// ¿ELF válido?
     pub is_elf: bool,
     /// ¿Está *stripped* (sin `.symtab`)?
     pub stripped: bool,
-    /// Arquitectura.
+    // / Architecture.
     pub machine: String,
     /// Tipo (`ET_DYN`…).
     pub elf_type: String,
     /// Símbolos exportados.
     pub exports: Vec<String>,
-    /// Símbolos importados (de libc y del resto).
+    // / Imported symbols (from libc and the rest).
     pub imports: Vec<String>,
-    /// Bibliotecas compartidas necesarias.
+    // / Required shared libraries.
     pub needed: Vec<String>,
     /// ¿Tiene `JNI_OnLoad`?
     pub jni_onload: bool,
-    /// Funciones de libc con superficie de hook.
+    // / Libc functions with hook surface.
     pub hook_surface: Vec<String>,
-    /// Marcadores de framework de instrumentación.
+    // / Instrumentation framework bookmarks.
     pub framework_hits: Vec<String>,
     /// Cadenascave suspicious: `system`, `execve`, `su`, `magisk`…
     pub suspicious: Vec<String>,
@@ -3073,7 +3073,7 @@ pub fn analyze_native(path: &str, bytes: &[u8]) -> NativeLibInfo {
             info.jni_onload = elf.exported.iter().any(|s| s == "JNI_OnLoad");
         }
         Err(_) => {
-            // No es ELF (puede ser un script o un blob ofuscado).
+            // It is not ELF (may be a script or an obfuscated blob).
             info.machine = "no-elf".to_string();
         }
     }
@@ -3107,7 +3107,7 @@ pub fn analyze_native(path: &str, bytes: &[u8]) -> NativeLibInfo {
         }
     }
 
-    // Imports peligrosos (preciso): viene de la tabla de simbolos del ELF.
+    // Dangerous imports (precise): comes from the ELF symbol table.
     for imp in &info.imports {
         let bare = imp.trim_start_matches('_');
         if DANGEROUS_IMPORTS.contains(&bare) && !info.suspicious.contains(&bare.to_string()) {
@@ -3127,28 +3127,28 @@ fn truncate(s: &str, max: usize) -> String {
 }
 
 // ========================================================================= //
-// Hallazgos de seguridad
+// Safety findings
 // ========================================================================= //
 
-/// Un hallazgo de auditoría.
+// / An audit finding.
 #[derive(Debug, Clone)]
 pub struct Finding {
-    /// Identificador estable.
+    // / Stable identifier.
     pub id: String,
     /// `critical`, `high`, `medium`, `low` o `info`.
     pub severity: String,
-    /// Título corto.
+    // / Short title.
     pub title: String,
-    /// Detalle.
+    // / Detail.
     pub detail: String,
-    /// Evidencia (clase → método → efecto).
+    // / Evidence (class → method → ​​effect).
     pub evidence: String,
-    /// CWE asociado, si aplica.
+    // / Associated CWE, if applicable.
     pub cwe: Option<String>,
 }
 
 impl Finding {
-    /// Peso en el cálculo de riesgo.
+    // / Weight in risk calculation.
     fn weight(&self) -> u32 {
         match self.severity.as_str() {
             "critical" => 25,
@@ -3172,7 +3172,7 @@ impl Finding {
     }
 }
 
-/// Calcula el riesgo global 0-100 a partir de los hallazgos.
+// / Calculates the overall risk 0-100 from the findings.
 pub fn compute_risk(findings: &[Finding]) -> u32 {
     let total: u32 = findings.iter().map(|f| f.weight()).sum();
     total.min(risk_max())
@@ -3182,7 +3182,7 @@ pub fn compute_risk(findings: &[Finding]) -> u32 {
 // Extracción de endpoints
 // ========================================================================= //
 
-/// Extrae URLs de un texto.
+// / Extract URLs from text.
 pub fn extract_endpoints(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     let bytes = text.as_bytes();
@@ -3220,10 +3220,10 @@ pub fn extract_endpoints(text: &str) -> Vec<String> {
 }
 
 // ========================================================================= //
-// Puntos de descifrado y strings cifrados
+// Decryption points and encrypted strings
 // ========================================================================= //
 
-/// Entropía de Shannon de un texto (bits por carácter).
+// / Shannon entropy of a text (bits per character).
 pub fn shannon_entropy(text: &str) -> f64 {
     if text.is_empty() {
         return 0.0;
@@ -3243,46 +3243,46 @@ pub fn shannon_entropy(text: &str) -> f64 {
     ent
 }
 
-/// ¿El texto tiene pinta de estar cifrado o codificado?
+// / Does the text look like it is encrypted or encrypted?
 pub fn looks_encrypted(text: &str) -> bool {
     let b = text.as_bytes();
     if b.len() < min_encrypted_bytes() {
         return false;
     }
-    // Todo hexadecimal de longitud par.
+    // All hexadecimal of even length.
     if b.len().is_multiple_of(2) && b.iter().all(|c| c.is_ascii_hexdigit()) {
         return true;
     }
-    // Base64 con longitud múltiplo de 4.
+    // Base64 with length multiple of 4.
     if b.len().is_multiple_of(4)
         && b.iter()
             .all(|c| c.is_ascii_alphanumeric() || *c == b'+' || *c == b'/' || *c == b'=')
     {
         return true;
     }
-    // Entropía alta con poca alfabetización.
+    // High entropy with low literacy.
     let alpha = b.iter().filter(|c| c.is_ascii_alphanumeric()).count() as f64 / b.len() as f64;
     shannon_entropy(text) > 4.2 && alpha > 0.8
 }
 
-/// Un punto donde se descifra o se carga algo.
+// / A point where something is decrypted or loaded.
 #[derive(Debug, Clone)]
 pub struct DecryptPoint {
-    /// Clase donde ocurre.
+    // / Class where it occurs.
     pub class_name: String,
-    /// Método donde ocurre.
+    // / Method where it occurs.
     pub method_name: String,
     /// Tipo de punto (`string-decryptor`, `dynamic-loader`).
     pub kind: String,
-    /// La constante sospechosa.
+    // / The suspicious constant.
     pub constant: String,
-    /// Confianza 0-100.
+    // / Confidence 0-100.
     pub confidence: u8,
-    /// Fragmento desensamblado (evidencia).
+    // / Disassembled fragment (evidence).
     pub fragment: String,
 }
 
-/// Renderiza un fragmento de desensamblado alrededor de un offset.
+// / Renders a disassembly fragment around an offset.
 pub fn render_fragment(
     dex: &DexFile,
     insns: &[u16],
@@ -3325,13 +3325,13 @@ pub fn render_fragment(
     out
 }
 
-/// Busca puntos de descifrado y carga dinámica en un DEX.
+// / Look for decryption and dynamic loading points on a DEX.
 pub fn find_decrypt_points(_dex: &DexFile, profiles: &[ClassProfile]) -> Vec<DecryptPoint> {
     let mut out = Vec::new();
 
     for prof in profiles {
         for mp in &prof.methods {
-            // (a) Descifrador de strings de la clase.
+            // (a) String decoder of the class.
             if prof.is_string_decryptor {
                 for s in &mp.const_strings {
                     if looks_encrypted(s) {
@@ -3353,7 +3353,7 @@ pub fn find_decrypt_points(_dex: &DexFile, profiles: &[ClassProfile]) -> Vec<Dec
                 }
             }
 
-            // (b) Carga dinamica de codigo con constante.
+            // (b) Dynamic code loading with constant.
             for api in &mp.apis {
                 let is_loader = api.starts_with("Ldalvik/system/DexClassLoader;")
                     || api.starts_with("Ldalvik/system/PathClassLoader;")
@@ -3383,7 +3383,7 @@ pub fn find_decrypt_points(_dex: &DexFile, profiles: &[ClassProfile]) -> Vec<Dec
         }
     }
 
-    // De-duplicar por (clase, metodo, tipo, constante).
+    // De-duplicate by (class, method, type, constant).
     let mut seen = HashSet::new();
     out.retain(|d| {
         seen.insert(format!(
@@ -3396,23 +3396,23 @@ pub fn find_decrypt_points(_dex: &DexFile, profiles: &[ClassProfile]) -> Vec<Dec
 }
 
 // ========================================================================= //
-// Grafo de llamadas (xrefs)
+// Call graph (xrefs)
 // ========================================================================= //
 
-/// El grafo de llamadas del APK.
+// / The APK call graph.
 #[derive(Debug, Clone, Default)]
 pub struct CallGraph {
-    /// Numero total de invocaciones.
+    // / Total number of invocations.
     pub total_calls: usize,
     /// Clases que mas llaman (descripcion -> numero).
     pub top_callers: Vec<(String, usize)>,
     /// Clases mas llamado (descripcion -> numero).
     pub top_callees: Vec<(String, usize)>,
-    /// Aristas: (clase llamadora, clase llamada).
+    // / Edges: (caller class, called class).
     pub edges: Vec<(String, String)>,
 }
 
-/// Construye el grafo de llamadas desde los perfiles.
+// / Build the call graph from the profiles.
 pub fn build_call_graph(profiles: &[ClassProfile]) -> CallGraph {
     let mut graph = CallGraph::default();
     let mut out_deg: BTreeMap<String, usize> = BTreeMap::new();
@@ -3448,10 +3448,10 @@ pub fn build_call_graph(profiles: &[ClassProfile]) -> CallGraph {
 }
 
 // ========================================================================= //
-// Pipeline principal
+// Main pipeline
 // ========================================================================= //
 
-/// Analiza un APK completo y devuelve el informe.
+// / Analyzes a complete APK and returns the report.
 ///
 /// Nunca hace panic: cualquier fallo se devuelve como `{ok:false, error}`.
 pub fn scan(apk_path: &str) -> Value {
@@ -3478,7 +3478,7 @@ pub fn scan(apk_path: &str) -> Value {
     let mut warnings: Vec<String> = Vec::new();
 
     // ------------------------------------------------------------------ //
-    // 1. Manifiesto
+    // 1. Manifesto
     // ------------------------------------------------------------------ //
     let manifest = format_oracle::parse_axml(&bundle.manifest_bytes);
     for e in &manifest.errors {
@@ -3488,7 +3488,7 @@ pub fn scan(apk_path: &str) -> Value {
     let min_sdk = manifest.min_sdk;
     let target_sdk = manifest.target_sdk;
 
-    // Huella canonica del APK (estable ante reordenamientos).
+    // APK canonical fingerprint (stable against rearrangements).
     let mut fp_input = String::new();
     fp_input.push_str(&format!(
         "pkg={}\nvc={}\nvsdk={}\ntsdk={}\n",
@@ -3507,10 +3507,10 @@ pub fn scan(apk_path: &str) -> Value {
     let fingerprint = sha256_hex(fp_input.as_bytes());
 
     // ------------------------------------------------------------------ //
-    // 2. DEX
+    // 2.DEX
     // ------------------------------------------------------------------ //
-    // Los perfiles NO se acumulan: se procesan DEX a DEX y se descartan.
-    // (en un APK de 15 MB con 2 DEX, retenerlos todos revienta la RAM).
+    // Profiles are NOT rolled up: they are processed DEX to DEX and discarded.
+    // (on a 15MB APK with 2 DEXs, holding them all blows up RAM).
     let mut all_class_names: Vec<String> = Vec::new();
     let mut all_strings: HashSet<String> = HashSet::new();
     let mut dex_report: Vec<Value> = Vec::new();
@@ -3521,12 +3521,12 @@ pub fn scan(apk_path: &str) -> Value {
     let mut total_classes = 0usize;
     let mut total_methods = 0usize;
     let mut total_strings = 0usize;
-    // Estadisticas para la deteccion estructural de ProGuard/R8.
+    // Statistics for ProGuard/R8 structural detection.
     let mut pg_total = 0usize;
     let mut pg_short = 0usize;
     let mut pg_with_source = 0usize;
     let mut pg_r8_ids = 0usize;
-    // Grafo de llamadas acumulado entre DEX.
+    // Cumulative call graph between DEX.
     let mut graph_total_calls = 0usize;
     let mut out_deg: BTreeMap<String, usize> = BTreeMap::new();
     let mut in_deg: BTreeMap<String, usize> = BTreeMap::new();
@@ -3569,8 +3569,8 @@ pub fn scan(apk_path: &str) -> Value {
             }
         }
 
-        // Renombrado heuristico + hallazgos por clase + grafo: se hacen aqui
-        // y los perfiles se sueltan al terminar el DEX.
+        // Heuristic renaming + findings by class + graph: done here
+        // and the profiles are released upon completion of the DEX.
         for prof in &profiles {
             if let Some((role, confidence, evidence)) = classify_class(prof) {
                 let keep_original = confidence < rename_confidence_threshold();
@@ -3625,7 +3625,7 @@ pub fn scan(apk_path: &str) -> Value {
                 }
             }
 
-            // Hallazgos por clase.
+            // Findings by class.
             let bridge = prof.methods.iter().find(|m| {
                 m.apis
                     .iter()
@@ -3686,7 +3686,7 @@ pub fn scan(apk_path: &str) -> Value {
                 }
             }
 
-            // Grafo de llamadas (acumulado entre DEX).
+            // Call graph (accumulated between DEX).
             for mp in &prof.methods {
                 for api in &mp.apis {
                     let Some((cls, _)) = api.split_once("->") else {
@@ -3715,7 +3715,7 @@ pub fn scan(apk_path: &str) -> Value {
     }
 
     // ------------------------------------------------------------------ //
-    // 3. Firmas (ofuscador / empaquetador / framework de parcheo)
+    // 3. Signatures (obfuscator/packager/patch framework)
     // ------------------------------------------------------------------ //
     let entry_names: Vec<String> = bundle.entries.iter().map(|e| e.name.clone()).collect();
     let native_names: Vec<String> = bundle.native_libs.iter().map(|(n, _)| n.clone()).collect();
@@ -3735,7 +3735,7 @@ pub fn scan(apk_path: &str) -> Value {
         &native_names,
         &native_strings,
     );
-    // ProGuard/R8 se detecta por estructura, no por marcador fijo.
+    // ProGuard/R8 is detected by structure, not fixed marker.
     if let Some(hit) =
         detect_proguard_like_stats_full(pg_total, pg_short, pg_with_source, pg_r8_ids)
     {
@@ -3758,7 +3758,7 @@ pub fn scan(apk_path: &str) -> Value {
     let patch_framework = pick("patch-framework");
 
     // ------------------------------------------------------------------ //
-    // 4. Componentes exportados
+    // 4. Exported components
     // ------------------------------------------------------------------ //
     let mut exported: Vec<Value> = Vec::new();
     for c in &manifest.components {
@@ -3832,7 +3832,7 @@ pub fn scan(apk_path: &str) -> Value {
     }
 
     // ------------------------------------------------------------------ //
-    // 7. Hallazgos
+    // 7. Findings
     // ------------------------------------------------------------------ //
     if manifest.application.debuggable == Some(true) {
         findings.push(Finding {
@@ -3909,8 +3909,8 @@ pub fn scan(apk_path: &str) -> Value {
         });
     }
 
-    // Nativas sospechosas: se agrupa por nombre de biblioteca (no por ABI),
-    // para no contar 4 veces la misma .so (arm64, armv7, x86, x86_64).
+    // Suspicious natives: grouped by library name (not ABI),
+    // so as not to count the same .so 4 times (arm64, armv7, x86, x86_64).
     let mut natives_reported: HashSet<String> = HashSet::new();
     for n in &native_infos {
         if natives_reported.contains(&n.name) {
@@ -3946,7 +3946,7 @@ pub fn scan(apk_path: &str) -> Value {
         }
     }
 
-    // Framework de parcheo detectado.
+    // Patching framework detected.
     if let Some(pf) = &patch_framework {
         findings.push(Finding {
             id: "PATCH_FRAMEWORK_PRESENT".to_string(),
@@ -3958,7 +3958,7 @@ pub fn scan(apk_path: &str) -> Value {
         });
     }
 
-    // Limitar el ruido: maximo 4 hallazgos por tipo (el resto se cuenta).
+    // Limit noise: maximum 4 findings per type (the rest are counted).
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     let mut kept_findings: Vec<Finding> = Vec::new();
     for f in findings.iter() {
@@ -3987,7 +3987,7 @@ pub fn scan(apk_path: &str) -> Value {
     };
 
     // ------------------------------------------------------------------ //
-    // 8. Informe
+    // 8. Report
     // ------------------------------------------------------------------ //
     json!({
         "ok": true,
@@ -4082,7 +4082,7 @@ pub fn scan(apk_path: &str) -> Value {
     })
 }
 
-/// Analiza un APK y devuelve solo el resumen (para listados rapidos).
+// / Parses an APK and returns only the summary (for quick listings).
 pub fn scan_summary(apk_path: &str) -> Value {
     let full = scan(apk_path);
     if full["ok"] != true {
@@ -4104,13 +4104,13 @@ pub fn scan_summary(apk_path: &str) -> Value {
 // Tests
 // ========================================================================= //
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
     use std::io::Write;
 
     // ------------------------------------------------------------------ //
-    // Constructor de un DEX minimo pero VALIDO
+    // Builder of a minimal but VALID DEX
     // ------------------------------------------------------------------ //
 
     fn uleb(mut v: u32) -> Vec<u8> {
@@ -4141,7 +4141,7 @@ mod tests {
         let class_defs_off = method_ids_off + 8;
         let string_data_off = class_defs_off + 32;
 
-        // 4 strings: clase, "V", "bar", "Foo.java"
+        // 4 strings: class, "V", "bar", "Foo.java"
         let mut string_data = Vec::new();
         let mut offsets = Vec::new();
         for s in ["Lcom/demo/Foo;", "V", "bar", "Foo.java"] {
@@ -4159,15 +4159,15 @@ mod tests {
         class_data.extend(uleb(1));
         class_data.extend(uleb(0));
         // encoded_method: method_idx_diff=0, access_flags=1 (public), code_off
-        // El code_item empieza tras los 4 uleb de tamaño, el method_idx_diff
-        // (1 B), el access_flags (1 B) y el code_off.  El code_off se
-        // escribe SIEMPRE en 5 bytes (uleb128 con relleno) para que su
-        // longitud sea conocida de antemano y el offset sea calculable.
+        // The code_item starts after 4 uleb in size, the method_idx_diff
+        // (1 B), the access_flags (1 B) and the code_off.  The code_off is
+        // ALWAYS writes in 5 bytes (uleb128 with padding) so that your
+        // length is known in advance and the offset is calculable.
         let code_off = class_data_off + class_data.len() + 7;
         class_data.extend(uleb(0));
         class_data.extend(uleb(1));
-        // code_off en 5 bytes fijos (uleb128 con relleno: 7 bits por byte).
-        // OJO: en uleb128 el PRIMER byte lleva los bits BAJOS.
+        // code_off at fixed 5 bytes (uleb128 with padding: 7 bits per byte).
+        // NOTE: in uleb128 the FIRST byte carries the LOW bits.
         let v = code_off as u32;
         class_data.extend_from_slice(&[
             (0x80 | (v & 0x7f)) as u8,
@@ -4297,21 +4297,21 @@ mod tests {
     // Tests
     // ------------------------------------------------------------------ //
 
-    #[test]
+    # [test]
     fn una_ruta_inexistente_no_entra_en_panic() {
         let r = scan("/no/existe/este/apk.apk");
         assert_eq!(r["ok"], false);
         assert_eq!(r["error"], "cannot_open_apk");
     }
 
-    #[test]
+    # [test]
     fn una_ruta_vacia_no_entra_en_panic() {
         let r = scan("");
         assert_eq!(r["ok"], false);
         assert_eq!(r["error"], "empty_path");
     }
 
-    #[test]
+    # [test]
     fn un_fichero_que_no_es_zip_no_entra_en_panic() {
         let path = tmp_path("nozip");
         std::fs::write(&path, b"esto no es un zip").unwrap();
@@ -4320,7 +4320,7 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
-    #[test]
+    # [test]
     fn el_dex_minimo_se_parsea_bien() {
         let dex = DexFile::parse(&build_min_dex()).expect("debería parsear");
         assert_eq!(dex.version, "035");
@@ -4333,7 +4333,7 @@ mod tests {
         assert!(dex.strings.contains(&"Lcom/demo/Foo;".to_string()));
     }
 
-    #[test]
+    # [test]
     fn el_dex_minimo_se_desensambla() {
         let dex = DexFile::parse(&build_min_dex()).unwrap();
         let insns = &dex.classes[0].methods[0].insns;
@@ -4344,7 +4344,7 @@ mod tests {
         assert_eq!(d[1].mnemonic, "return-void");
     }
 
-    #[test]
+    # [test]
     fn goto_ocupa_dos_unidades() {
         // `goto` es 10t: opcode + offset. Con 1 el desensamblado se desalinea.
         assert_eq!(instruction_width(0x28), 2);
@@ -4353,7 +4353,7 @@ mod tests {
         assert_eq!(instruction_width(0x71), 3);
     }
 
-    #[test]
+    # [test]
     fn los_payloads_no_desalinean_el_desensamblado() {
         // packed-switch-payload: ident 0x0100, size 1 -> 6 unidades.
         let insns = vec![0x0100u16, 0x0001, 0x0000, 0x0000, 0x0000, 0x0000, 0x000e];
@@ -4364,14 +4364,14 @@ mod tests {
         assert_eq!(d[1].mnemonic, "return-void");
     }
 
-    #[test]
+    # [test]
     fn decodifica_mutf8_con_nul_modificado() {
-        // MUTF-8 codifica el NUL como C0 80.
+        // MUTF-8 encodes the NUL as C0 80.
         let s = decode_mutf8(&[b'a', 0xC0, 0x80, b'b']);
         assert_eq!(s, "a\u{0}b");
     }
 
-    #[test]
+    # [test]
     fn el_escaneo_de_un_apk_sintetico_trae_lo_pedido() {
         let path = tmp_path("apk");
         build_test_apk(&path);
@@ -4389,7 +4389,7 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
-    #[test]
+    # [test]
     fn detecta_el_componente_exportado_sin_permiso() {
         let path = tmp_path("apk2");
         build_test_apk(&path);
@@ -4404,7 +4404,7 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
-    #[test]
+    # [test]
     fn detecta_nombres_ofuscados() {
         assert!(looks_obfuscated("a"));
         assert!(looks_obfuscated("ab"));
@@ -4417,7 +4417,7 @@ mod tests {
         assert!(!class_looks_obfuscated("Lcom/demo/Foo;"));
     }
 
-    #[test]
+    # [test]
     fn extrae_endpoints() {
         let eps = extract_endpoints("ver https://example.com/a?b=1 y http://otro.io/x fin");
         assert!(eps.contains(&"https://example.com/a?b=1".to_string()));
@@ -4425,7 +4425,7 @@ mod tests {
         assert_eq!(extract_endpoints("nada aqui").len(), 0);
     }
 
-    #[test]
+    # [test]
     fn clasifica_una_clase_por_su_patron_de_uso() {
         let mut prof = ClassProfile {
             class_name: "La05;".to_string(),
@@ -4442,9 +4442,9 @@ mod tests {
         assert!(!ev.is_empty());
     }
 
-    #[test]
+    # [test]
     fn una_clase_legible_no_se_renombra() {
-        // La clase ya tiene un nombre legible: la confianza baja y se conserva.
+        // The class already has a readable name: confidence goes down and is preserved.
         let mut prof = ClassProfile {
             class_name: "Lcom/demo/db/MyDatabaseHelper;".to_string(),
             simple_name: "MyDatabaseHelper".to_string(),
@@ -4462,7 +4462,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn sin_patron_de_uso_no_hay_propuesta() {
         let prof = ClassProfile {
             class_name: "La05;".to_string(),
@@ -4472,20 +4472,20 @@ mod tests {
         assert!(classify_class(&prof).is_none());
     }
 
-    #[test]
+    # [test]
     fn detecta_proguard_por_estructura() {
         let hit = detect_proguard_like_stats(100, 80, 0).expect("debería detectar");
         assert_eq!(hit.name, "ProGuard/R8");
         assert!(hit.confidence >= 60);
-        // Con pocas clases cortas, no se debe detectar.
+        // With few short classes, it should not be detected.
         assert!(detect_proguard_like_stats(100, 10, 90).is_none());
-        // El map-id de R8 es prueba definitiva.
+        // R8's map-id is definitive proof.
         let r8 = detect_proguard_like_stats_full(100, 10, 90, 42).expect("debería detectar");
         assert_eq!(r8.name, "R8");
         assert_eq!(r8.confidence, 99);
     }
 
-    #[test]
+    # [test]
     fn el_riesgo_crece_con_los_hallazgos() {
         let bajo = vec![Finding {
             id: "X".to_string(),
@@ -4507,7 +4507,7 @@ mod tests {
         assert_eq!(compute_risk(&[]), 0);
     }
 
-    #[test]
+    # [test]
     fn detecta_textos_cifrados() {
         assert!(looks_encrypted("0123456789abcdef0123"));
         assert!(looks_encrypted("aGVsbG8gd29ybGQgdGhlcmU="));
@@ -4515,7 +4515,7 @@ mod tests {
         assert!(!looks_encrypted("corto"));
     }
 
-    #[test]
+    # [test]
     fn el_sha256_es_el_conocido() {
         assert_eq!(
             sha256_hex(b"abc"),

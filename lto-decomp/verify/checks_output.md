@@ -19,28 +19,28 @@ wat2wasm     ABSENT
 numpy        numpy 2.5.4
 ```
 
-## Check 1 — Overlap predicate §3.3.2
+# # Check 1 — Overlap predicate §3.3.2
 ```
 Cases: 1638400
 Mismatches: 0
 OK — overlap predicate is sound for all 8-bit address pairs and sizes {1,2,4,8,16}
 ```
 
-## Check 2 — x86 vs AArch64 carry polarity
+# #Check 2 — x86 vs AArch64 carry polarity
 ```
 Cases: 65536
 Mismatches (non-complementary pairs): 0
 OK — x86 CF and Arm C are exact complements for every 8-bit (a, b)
 ```
 
-## Check 3 — x86-64 alignment idiom
+# # Check 3 — x86-64 alignment idiom
 ```
 Cases: 32815
 Mismatches: 0
 OK — x86-64 alignment idiom is sound for a in {1, 2, ..., 8192}
 ```
 
-## Check 4 — Conformal quantile
+# # Check 4 — Conformal quantile
 ```
     n  alpha  corrected       v2.2
    19   0.10      0.901      0.850
@@ -52,7 +52,7 @@ Spec Appendix E.4 claim: corrected ≈ 0.902/0.902/0.899/0.899; v2.2 ≈ 0.849/0
 Both rules reproduce the spec's reported behavior within Monte Carlo noise.
 ```
 
-## Check 5 — §10.3 badge SHA-256 digests
+# # Check 5 — §10.3 badge SHA-256 digests
 ```
 sha256('example-cirx-aarch64-function-1')
   claimed: 85acdb48f9aa1270493421732adfe33375d4cca3b0acfeec03adce698b7c0148

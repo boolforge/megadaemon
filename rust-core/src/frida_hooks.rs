@@ -1,31 +1,31 @@
-//! Hooks de Frida para observar Antigravity (SQLite, red y ficheros) **sin
-//! tocar sus datos**.
+// ! Frida hooks to observe Antigravity (SQLite, network and files) **without
+// ! touch your data**.
 //!
 //! Se inyectan con `frida_dbi.rs` (`generate_frida_script` genera el
-//! cargador; estos son los ganchos concretos).  Todo lo que sale de aquí
+// ! charger; these are the specific hooks).  Everything that comes out of here
 //! pasa por el shim (`agyshim.rs`), que **redacta credenciales** antes de
-//! escribirlo en el NDJSON.
+// ! write it in the NDJSON.
 //!
-//! Reglas:
-//! * **observar**, no modificar: los ganchos sólo leen y registran;
-//! * **nunca** volcar el contenido de las consultas: sólo la sentencia y
-//!   los parámetros *redactados*;
-//! * **nada de secretos**: si la SQL o la ruta huele a credencial, se marca
+// ! Rules:
+// ! * **observe**, do not modify: hooks only read and log;
+// ! * **never** dump the content of the queries: only the statement and
+// !   the parameters *redacted*;
+// ! * **no secrets**: if the SQL or the route smells like a credential, it is marked
 //!   `[REDACTADO]` en vez del valor.
 
-/// Hook de **SQLite**: registra qué tablas/consultas toca el proceso.
+// / **SQLite** Hook: Records which tables/queries the process touches.
 ///
-/// Objetivo real: la DB de sesiones de Antigravity.  Con esto sabemos qué
-/// escribe la app (y desde qué tabla) **sin** bloquearla ni escribir en ella.
+// / Actual target: the Antigravity session DB.  With this we know what
+// / writes the app (and from which table) **without** locking it or writing to it.
 pub const HOOK_SQLITE_JS: &str = r#"
-// hook_sqlite.js — observador de SQLite (solo lectura)
+// hook_sqlite.js — SQLite watcher (read-only)
 'use strict';
 var MAX_EVENTOS = 500;
 var eventos = [];
 
 function redact(sql) {
     if (!sql) return sql;
-    // credenciales: se marca el valor, no se imprime
+    // credentials: value is checked, not printed
     var s = sql.replace(/('[^']*(?:key|token|secret|password|passwd|api[_-]?key|credential)[^']*')\s*=\s*'[^']*'/gi,
                          "$1='[REDACTADO]'");
     return s.length > 400 ? s.slice(0, 400) + '...' : s;
@@ -68,12 +68,12 @@ hook('sqlite3_finalize', function () { return {}; }, function () {
 
 "#;
 
-/// Hook de **red**: qué hosts contacta el proceso y con qué URL.
+// / **network** hook: which hosts the process contacts and with which URL.
 ///
-/// Sirve para VERIFICAR el parche del endpoint: si tras parchear sigue
+// / Used to VERIFY the endpoint patch: if after patching it is still
 /// apareciendo `daily-cloudcode-pa.googleapis.com`, el parche no está aplicado.
 pub const HOOK_RED_JS: &str = r#"
-// hook_red.js — observador de red (solo lectura)
+// hook_red.js — network watcher (read-only)
 'use strict';
 var MAX = 500;
 
@@ -87,7 +87,7 @@ function hook(nombre, alEntrar) {
     Interceptor.attach(p, { onEnter: function (args) { try { alEntrar(args); } catch (e) {} } });
 }
 
-// connect(): host:puerto de cada socket
+// connect(): host:port of each socket
 hook('connect', function (args) {
     try {
         var sa = args[1];
@@ -98,7 +98,7 @@ hook('connect', function (args) {
     } catch (e) {}
 });
 
-// SSL_write / SSL_read (BoringSSL): los bytes de la petición
+// SSL_write / SSL_read (BoringSSL): the bytes of the request
 function sslhook(nombre) {
     var p = Module.findExportByName(null, nombre);
     if (!p) return;
@@ -118,12 +118,12 @@ sslhook('SSL_write');
 sslhook('SSL_read');
 "#;
 
-/// Hook de **ficheros**: qué ficheros abre el proceso (y cuáles escribe).
+// / **files** hook: which files the process opens (and which ones it writes).
 ///
-/// Permite ver si Antigravity reescribe su estado (BYOM) o borra algo que
-/// MegaDaemon controla.
+// / Allows you to see if Antigravity rewrites its state (BYOM) or deletes something that
+// /MegaDaemon controls.
 pub const HOOK_FICHEROS_JS: &str = r#"
-// hook_ficheros.js — observador de ficheros (solo lectura)
+// hook_ficheros.js — file watcher (read only)
 'use strict';
 function registrar(tipo, ruta) {
     send({ hook: 'ficheros', tipo: tipo, detalle: ruta });
@@ -160,7 +160,7 @@ pub fn hooks_disponibles() -> Vec<(&'static str, &'static str)> {
     ]
 }
 
-/// El script completo de un hook por su nombre.
+// / The complete script of a hook by name.
 pub fn hook_por_nombre(nombre: &str) -> Option<&'static str> {
     hooks_disponibles()
         .into_iter()
@@ -168,24 +168,24 @@ pub fn hook_por_nombre(nombre: &str) -> Option<&'static str> {
         .map(|(_, s)| s)
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn los_tres_hooks_existen_y_redactan() {
         assert!(hook_por_nombre("sqlite").is_some());
         assert!(hook_por_nombre("red").is_some());
         assert!(hook_por_nombre("ficheros").is_some());
         assert!(hook_por_nombre("inexistente").is_none());
-        // el hook de SQLite redacta credenciales
+        // SQLite hook redacts credentials
         assert!(HOOK_SQLITE_JS.contains("REDACTADO"));
-        // ninguno modifica la memoria: sólo mandan mensajes
+        // none modify the memory: they only send messages
         assert!(HOOK_SQLITE_JS.contains("send("));
         assert!(!HOOK_SQLITE_JS.contains(".write("));
     }
 
-    #[test]
+    # [test]
     fn el_hook_de_red_registra_el_host() {
         assert!(HOOK_RED_JS.contains("connect"));
         assert!(HOOK_RED_JS.contains("readCString"));

@@ -1,29 +1,29 @@
-//! W2 · Inventario completo del S21 Ultra (Exynos 2100).
+// ! W2 · Complete inventory of the S21 Ultra (Exynos 2100).
 //!
-//! Este módulo es la **fuente de verdad** de dos cosas:
+// ! This module is the **source of truth** for two things:
 //!
 //! 1. `capture_plan()` — QUÉ hay que capturar en el dispositivo (ficheros de
-//!    referencia + comando de captura + si son privados). El driver de
-//!    transporte (MCP) sólo ejecuta ese plan: no duplica la lista.
+// !    reference + capture command + if private). The driver
+// !    Transport (MCP) only executes that plan: it does not duplicate the list.
 //! 2. `collect()` — CÓMO se convierte lo capturado en un `inventory.json`
-//!    versionado, con el SHA-256 de cada fichero de referencia.
+// !    versioned, with the SHA-256 of each reference file.
 //!
-//! Decisiones de diseño (por qué):
+// ! Design decisions (why):
 //!
 //! * **Todo pasa por ficheros de referencia.** El móvil va al 98 % de disco y
-//!   con la RAM justa: capturar "en memoria" y filtrarlo por el túnel sería
-//!   lento y frágil. Se escriben ficheros pequeños en
+// !   with just enough RAM: capturing "in memory" and filtering it through the tunnel would be
+// !   slow and fragile. Small files are written to
 //!   `state/inventory/<sello>/` y se leen por trozos (base64) como en W3.
-//! * **Cuentas: presencia y estado, NUNCA tokens.** No se lee
+// ! * **Accounts: presence and status, NEVER tokens.** Not read
 //!   `accounts_*.db` ni `auth_tokens`; sólo `dumpsys account`, y de él sólo
-//!   el tipo, el número y el hash del nombre. Además el JSON lo declara
+// !   the type, number and hash of the name. Furthermore, the JSON declares it
 //!   explícitamente (`accounts.tokens_included = false`) para que un lector
-//!   no tenga que)fiar.
-//! * **Privacidad del repo público.** El repo es público: los SSID/BSSID, las
-//!   claves ADB autorizadas y los nombres de cuenta NO van en claro al repo;
-//!   van hasheados (sha16) y el fichero original sólo a la copia privada de
+// !   don't have to trust.
+// ! * **Privacy of the public repo.** The repo is public: the SSID/BSSID, the
+// !   Authorized ADB keys and account names do NOT go clear to the repo;
+// !   they are hashed (sha16) and the original file only to the private copy of
 //!   Drive. `visibility` marca cada referencia como `privada` o `publica`.
-//! * **Sin secretos.** Ni tokens, ni claves privadas, ni material de firma.
+// ! * **No secrets.** No tokens, no private keys, no signing material.
 //!
 //! Autocontenido a propósito (sin `crate::`): se puede compilar como arnés
 //! con `#[path = "../src/device_inventory.rs"]` para testearlo sin el resto
@@ -32,10 +32,10 @@
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 
-/// Versión del formato del inventario. Cambia si cambia la forma del JSON.
+// / Inventory format version. It changes if the form of the JSON changes.
 pub const INVENTORY_VERSION: &str = "w2.1";
 
-/// Permisos que se consideran de riesgo (para el inventario de apps).
+// / Permissions that are considered risky (for app inventory).
 pub const RISKY_PERMISSIONS: &[&str] = &[
     "android.permission.ACCESS_BACKGROUND_LOCATION",
     "android.permission.ACCESS_FINE_LOCATION",
@@ -67,14 +67,14 @@ pub const RISKY_PERMISSIONS: &[&str] = &[
     "android.permission.WRITE_EXTERNAL_STORAGE",
 ];
 
-/// Digest de un fichero de referencia.
+// / Digest of a reference file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FileDigest {
     pub sha256: String,
     pub bytes: u64,
 }
 
-/// Origen de los datos: el dispositivo real o un doble de test.
+// / Data origin: the real device or a test double.
 pub trait Source {
     /// Ejecuta un comando como root y devuelve su salida (o `None`).
     fn shell(&self, cmd: &str) -> Option<String>;
@@ -84,7 +84,7 @@ pub trait Source {
     fn digest(&self, name: &str) -> Option<FileDigest>;
 }
 
-/// SHA-256 en hexadecimal de un bloque de bytes.
+// / SHA-256 in hexadecimal of a block of bytes.
 pub fn sha256_hex(data: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(data);
@@ -96,33 +96,33 @@ pub fn sha256_hex(data: &[u8]) -> String {
     s
 }
 
-/// SHA-256 de un texto, recortado a 16 hex (para nombres que no deben ir en claro).
+// / SHA-256 of a text, trimmed to 16 hex (for names that should not be clear).
 pub fn sha16(text: &str) -> String {
     sha256_hex(text.as_bytes()).chars().take(16).collect()
 }
 
 // ========================================================================= //
-// PLAN DE CAPTURA: qué se guarda como fichero de referencia en el móvil
+// CAPTURE PLAN: what is saved as a reference file on the mobile
 // ========================================================================= //
 
-/// Una captura: identificador, comando (o copiado literal) y visibilidad.
+// / A capture: identifier, command (or literal copy) and visibility.
 pub struct Capture {
-    /// Identificador estable del fichero de referencia.
+    // / Stable identifier of the reference file.
     pub id: &'static str,
-    /// Comando a ejecutar (la salida se guarda tal cual en el fichero).
+    // / Command to execute (the output is saved as is in the file).
     pub cmd: &'static str,
-    /// Si el fichero contiene datos personales (SSID, cuentas, claves ADB...).
+    // / If the file contains personal data (SSID, accounts, ADB keys...).
     pub private: bool,
 }
 
-/// Definición de una captura literal (copiar un fichero, no ejecutar).
+// / Definition of a literal capture (copy a file, not execute).
 pub struct CopyCapture {
     pub id: &'static str,
     pub path: &'static str,
     pub private: bool,
 }
 
-/// Ficheros que se **copian** tal cual (contenido sensible o binario).
+// / Files that are **copied** as is (sensitive or binary content).
 pub fn copy_plan() -> &'static [CopyCapture] {
     &[
         CopyCapture {
@@ -143,7 +143,7 @@ pub fn copy_plan() -> &'static [CopyCapture] {
     ]
 }
 
-/// Comandos que se ejecutan y cuya salida se guarda en un fichero.
+// / Commands that are executed and whose output is saved in a file.
 pub fn capture_plan() -> &'static [Capture] {
     &[
         Capture { id: "getprop_all", cmd: "getprop", private: false },
@@ -180,7 +180,7 @@ pub fn capture_plan() -> &'static [Capture] {
 }
 
 // ========================================================================= //
-// PARSEADORES (puros y testeables)
+// PARSEERS (pure and testable)
 // ========================================================================= //
 
 /// `getprop` completo → mapa de propiedades.
@@ -212,7 +212,7 @@ pub fn parse_props(text: &str) -> Map<String, Value> {
     m
 }
 
-/// Quita los corchetes y espacios del valor de una propiedad.
+// / Removes square brackets and spaces from a property value.
 fn clean_value(v: &str) -> String {
     v.trim()
         .trim_start_matches('[')
@@ -354,7 +354,7 @@ pub fn parse_pm_packages(text: &str) -> Vec<Value> {
             Some(r) => r,
             None => continue,
         };
-        // Formato real de Android: "package:/ruta/app.apk=com.paquete"
+        // Real Android format: "package:/path/app.apk=com.package"
         if let Some((path, pkg)) = rest.rsplit_once('=') {
             out.push(json!({ "paquete": pkg, "ruta_apk": path }));
         } else {
@@ -373,7 +373,7 @@ pub fn parse_pm_versions(text: &str) -> Map<String, Value> {
             Some(r) => r,
             None => continue,
         };
-        // "com.paquete versionCode:123" o "ruta.apk=com.paquete versionCode:123"
+        // "com.package versionCode:123" or "route.apk=com.package versionCode:123"
         let mut pkg = rest.to_string();
         let mut code = Value::Null;
         if let Some((p, c)) = rest.rsplit_once(" versionCode:") {
@@ -484,7 +484,7 @@ pub fn parse_wifi_saved(text: &str) -> Value {
     })
 }
 
-/// Claves ADB autorizadas: nombres + digest (las claves públicas no son secreto).
+// / Authorized ADB keys: names + digest (public keys are not secret).
 pub fn parse_adb_keys(text: &str) -> Value {
     let mut entries = Vec::new();
     for line in text.lines() {
@@ -544,14 +544,14 @@ pub fn parse_ls_long(text: &str) -> Value {
 
 /// `dumpsys package packages` → una entrada por paquete.
 ///
-/// Se parsea el volcado completo (8,4 MB en el S21) en vez de lanzar 1719
+// / Full dump is parsed (8.4 MB on S21) instead of launching 1719
 /// `dumpsys package` sueltos: en un móvil con la RAM justa, 1719 procesos
 /// `app_process` son un riesgo real de OOM.
 ///
-/// Campos por paquete: nombre, versionCode/versionName, min/target SDK, el
-/// hash de firma (la plataforma lo **trunca** a 4 bytes en Android 14: se
-/// documenta tal cual, sin inventar un hash completo), los permisos pedidos
-/// y concedidos, y el estado de habilitación del usuario 0.
+// / Fields per package: name, versionCode/versionName, min/target SDK, el
+// /signature hash (the platform **truncates** it to 4 bytes in Android 14:
+// / documents as is, without inventing a complete hash), the requested permissions
+// / and granted, and user enable status 0.
 pub fn parse_dumpsys_packages(text: &str) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     let mut cur: Option<(String, Value)> = None;
@@ -612,7 +612,7 @@ pub fn parse_dumpsys_packages(text: &str) -> Vec<Value> {
             continue;
         }
         if t.starts_with("signatures=PackageSignatures{") {
-            // Android 14 expone el hash truncado: "signatures:[6052b3ed]".
+            // Android 14 exposes the truncated hash: "signatures:[6052b3ed]".
             if let Some(i) = t.find("signatures:[") {
                 let rest = &t[i + "signatures:[".len()..];
                 let end = rest.find(']').unwrap_or(rest.len());
@@ -629,7 +629,7 @@ pub fn parse_dumpsys_packages(text: &str) -> Vec<Value> {
                     .collect::<String>()
                     .parse()
                     .unwrap_or(0);
-                // 0 = DEFAULT (habilitada), 1/2/3 = deshabilitada por el usuario.
+                // 0 = DEFAULT (enabled), 1/2/3 = disabled by user.
                 v["habilitada_usuario0"] = json!(val == 0);
             }
             continue;
@@ -664,7 +664,7 @@ pub fn parse_dumpsys_packages(text: &str) -> Vec<Value> {
     out
 }
 
-/// Filtra de una lista de permisos los que son de riesgo.
+// / Filters those that are risky from a list of permissions.
 pub fn filter_risky(perms: &[Value]) -> Vec<Value> {
     perms
         .iter()
@@ -693,12 +693,12 @@ pub fn parse_block_by_name(text: &str) -> Value {
 }
 
 // ========================================================================= //
-// ENSAMBLADO DEL INVENTARIO
+// INVENTORY ASSEMBLY
 // ========================================================================= //
 
-/// Opciones del inventario.
+// / Inventory options.
 pub struct Options {
-    /// Tope de paquetes con detalle (0 = todos).
+    // / Top of packages with detail (0 = all).
     pub app_detail_limit: usize,
 }
 
@@ -960,7 +960,7 @@ pub fn collect(src: &dyn Source, opts: &Options) -> Value {
         "firma_sha256_truncado_por_plataforma": true,
     });
 
-    // ---- red ----
+    // ---- grid ----
     let net_ifaces = src.file("net_ifaces").unwrap_or_default();
     let dns = src.file("net_dns_proxy").unwrap_or_default();
     let vpn = src.file("net_vpn").unwrap_or_default();
@@ -974,10 +974,10 @@ pub fn collect(src: &dyn Source, opts: &Options) -> Value {
         "claves_adb_autorizadas": parse_adb_keys(&adb),
     });
 
-    // ---- cuentas (presencia y estado; nunca tokens) ----
+    // ---- accounts (presence and status; never tokens) ----
     let accounts = parse_accounts(&src.file("accounts").unwrap_or_default());
 
-    // ---- espacio ----
+    // ---- space ----
     let df = parse_df(&src.file("df").unwrap_or_default());
     let du_media = parse_du(&src.file("du_media").unwrap_or_default());
     let du_data = parse_du(&src.file("du_data").unwrap_or_default());
@@ -987,7 +987,7 @@ pub fn collect(src: &dyn Source, opts: &Options) -> Value {
         "uso_por_directorio_data": du_data,
     });
 
-    // ---- referencias (sha256 de cada fichero) ----
+    // ---- references (sha256 of each file) ----
     let mut references = Vec::new();
     for c in capture_plan() {
         if let Some(d) = src.digest(c.id) {
@@ -1031,7 +1031,7 @@ pub fn collect(src: &dyn Source, opts: &Options) -> Value {
     })
 }
 
-/// Manifiesto NDJSON: una línea por fichero de referencia, con su sha256.
+// / NDJSON manifest: one line per reference file, with its sha256.
 pub fn manifest_ndjson(src: &dyn Source) -> String {
     let mut out = String::new();
     for c in capture_plan() {

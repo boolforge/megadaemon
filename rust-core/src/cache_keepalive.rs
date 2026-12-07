@@ -1,64 +1,64 @@
-//! **Keepalive del caché de prompt del proveedor** (patrón 2 de
+// ! **Vendor Prompt Cache Keepalive** (Pattern 2)
 //! `docs/DISENO_PATRONES_CLI_RUST.md`).
 //!
 //! MEASURED en el producto de referencia (`affogato/cache_keepalive*.rs`, 5
-//! ficheros): mantener vivo el **caché de prompt** del proveedor entre turnos.
-//! Un modelo con *prompt caching* cobra mucho menos si el prefijo no cambia;
-//! un agente que corta el contexto o cambia de modelo pierde el caché.
+// ! files): keep the provider's **prompt cache** alive between turns.
+// ! A model with *prompt caching* charges much less if the prefix does not change;
+// ! an agent that cuts context or switches models loses the cache.
 //!
 //! La pieza clave (medida) es `cache_keepalive_inputs.rs`: **qué entradas
-//! forman el prefijo cacheable**.  De ahí sale la política de *estabilidad de
-//! prefijo*: no reordenar bloques del prompt, no cambiar el system prompt
-//! entre turnos, no invalidar por herramientas dinámicas.
+// ! they form the prefix cacheable**.  From there comes the *stability policy of
+// ! prefix*: do not reorder prompt blocks, do not change the system prompt
+// ! between turns, do not override by dynamic tools.
 //!
-//! Por qué aquí y no en un script: la regla del proyecto es que toda
-//! capacidad nueva vive en Rust dentro del daemon y se expone por CLI y por
-//! tool MCP.  Este módulo NO depende de nada externo (ni de la red, ni de
-//! Drive): es una política local y determinista.
+// ! Why here and not in a script: the rule of the project is that all
+// ! new capability lives in Rust within the daemon and is exposed by CLI and by
+// ! MCP tool.  This module does NOT depend on anything external (neither the network nor
+// ! Drive): is a local and deterministic policy.
 //!
-//! MEASURED 2026-11-28: implementación propia; el fichero del producto de
-//! referencia es material propietario y NO se ha copiado (sólo la
-//! arquitectura).
+// ! MEASURED 2026-11-28: own implementation; the product file
+// ! reference is proprietary material and has NOT been copied (only the
+// ! architecture).
 
 use serde_json::{json, Value};
 
-/// Rol de una entrada del prompt.
+// / Role of a prompt entry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rol {
-    /// El prompt de sistema (la cabeza estable del prompt).
+    // / The system prompt (the stable head of the prompt).
     Sistema,
-    /// Un turno del usuario.
+    // / One turn of the user.
     Usuario,
-    /// Un turno del asistente.
+    // / One turn of the assistant.
     Asistente,
-    /// El resultado de una herramienta (cambia en CADA turno).
+    // / The result of a tool (changes EVERY turn).
     Herramienta,
 }
 
 impl Rol {
-    /// ¿Este rol puede formar parte de un prefijo **cacheable**?
+    // / Can this role be part of a **cacheable** prefix?
     ///
-    /// MEASURED: el resultado de una herramienta se inyecta entre turnos ⇒
-    /// invalida el caché.  Por eso es *volátil*.
+    // /MEASURED: the result of a tool is injected between turns ⇒
+    // /invalidates cache.  That's why it's *volatile*.
     pub fn es_estable(self) -> bool {
         !matches!(self, Rol::Herramienta)
     }
 }
 
-/// Una entrada del prompt (un bloque que se manda al proveedor).
+// / A prompt entry (a block that is sent to the supplier).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entrada {
     pub rol: Rol,
     pub contenido: String,
-    /// ¿El contenido depende del turno (herramientas, fechas, estado)?
+    // / Is the content dependent on the shift (tools, dates, status)?
     ///
-    /// MEASURED: una herramienta "dinámica" invalida el caché aunque el rol
-    /// sea estable.
+    // /MEASURED: a "dynamic" tool invalidates the cache even though the role
+    // / be stable.
     pub dinamica: bool,
 }
 
 impl Entrada {
-    /// Entrada ESTABLE (cacheable si va en la cabeza del prompt).
+    // / STABLE entry (cacheable if it is in the head of the prompt).
     pub fn estable(rol: Rol, contenido: impl Into<String>) -> Self {
         Entrada {
             rol,
@@ -67,7 +67,7 @@ impl Entrada {
         }
     }
 
-    /// Entrada VOLÁTIL: depende del turno ⇒ corta el prefijo cacheable.
+    // / VOLATILE entry: depends on the turn ⇒ cuts the cacheable prefix.
     pub fn volatil(rol: Rol, contenido: impl Into<String>) -> Self {
         Entrada {
             rol,
@@ -76,30 +76,30 @@ impl Entrada {
         }
     }
 
-    /// Longitud en caracteres (lo que mide el presupuesto del proveedor).
+    // / Length in characters (which measures the provider's budget).
     pub fn chars(&self) -> usize {
         self.contenido.chars().count()
     }
 }
 
-/// El **prefijo cacheable** de una petición: la*racha inicial* de entradas
-/// estables.
+// / The **cacheable prefix** of a request: the*initial streak* of entries
+// / stable.
 ///
-/// MEASURED: el caché del proveedor cubre un PREFIJO.  En cuanto aparece una
-/// entrada volátil (resultado de herramienta, contenido dinámico), todo lo
-/// que viene después ya no está cacheado ⇒ el prefijo termina ahí.
+// /MEASURED: The provider cache covers a PREFIX.  As soon as one appears
+// /volatile input (tool result, dynamic content), everything
+// / that comes after is no longer cached ⇒ the prefix ends there.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Prefijo {
-    /// Las entradas que forman el prefijo (en orden).
+    // / The entries that form the prefix (in order).
     pub entradas: Vec<Entrada>,
-    /// Caracteres del prefijo.
+    // / Prefix characters.
     pub chars: usize,
-    /// ¿Se cortó el prefijo por una entrada volátil?
+    // / Was the prefix cut off by a volatile entry?
     pub cortado_por_volatil: bool,
 }
 
 impl Prefijo {
-    /// Calcula el prefijo cacheable de una lista de entradas.
+    // / Calculates the cacheable prefix of a list of entries.
     pub fn calcular(entradas: &[Entrada]) -> Prefijo {
         let mut out = Prefijo::default();
         for e in entradas {
@@ -113,10 +113,10 @@ impl Prefijo {
         out
     }
 
-    /// ¿El prefijo tiene algo que cachear?
+    // / Does the prefix have something to cache?
     ///
-    /// MEASURED: un prefijo por debajo del mínimo no compensa (la primera
-    /// llamada con caché suele ser más cara).
+    // /MEASURED: a prefix below the minimum does not compensate (the first
+    // / call with cache is usually more expensive).
     pub fn es_util(&self, minimo_chars: usize) -> bool {
         self.chars >= minimo_chars
     }
@@ -125,19 +125,19 @@ impl Prefijo {
 /// Política de keepalive (cuándo se refresca el prefijo).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Politica {
-    /// Segundos de vida del prefijo cacheado en el proveedor.
+    // / Seconds of life of the prefix cached at the provider.
     pub ttl_s: u64,
-    /// Caracteres mínimos para que el caché compense.
+    // / Minimum characters for the cache to compensate.
     pub minimo_chars: usize,
-    /// Presupuesto máximo de caracteres que se mantienen "calientes".
+    // /Maximum budget for characters that are kept "hot".
     pub presupuesto_chars: usize,
 }
 
 impl Default for Politica {
-    /// MEASURED (2026-11-28): valores por defecto.  El TTL de 5 minutos es el
-    /// habitual en los proveedores con caché de prompt; el mínimo de 1.024
-    /// caracteres es el umbral por debajo del cual el caché no suele
-    /// compensar.
+    // / MEASURED (2026-11-28): default values.  The 5 minute TTL is the
+    // / common in providers with prompt cache; the minimum of 1,024
+    // /characters is the threshold below which the cache usually does not
+    // / compensate.
     fn default() -> Self {
         Politica {
             ttl_s: 300,
@@ -147,20 +147,20 @@ impl Default for Politica {
     }
 }
 
-/// Estado del prefijo cacheado en el proveedor (lo que se recuerda entre
-/// turnos).
+// / Status of the prefix cached at the provider (what is remembered between
+// / shifts).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Estado {
-    /// Firma del prefijo (cambia si cambia un solo byte del prefijo).
+    // / Prefix signature (changes if a single byte of the prefix changes).
     pub firma: String,
-    /// Caracteres del prefijo cacheado.
+    // / Characters of the cached prefix.
     pub chars: usize,
-    /// Cuándo se usó por última vez (segundos desde la época).
+    // / When it was last used (seconds since epoch).
     pub ultimo_uso_s: u64,
 }
 
 impl Estado {
-    /// Estado vacío (nada cacheado todavía).
+    // / Empty state (nothing cached yet).
     pub fn vacio() -> Self {
         Estado {
             firma: String::new(),
@@ -170,43 +170,43 @@ impl Estado {
     }
 }
 
-/// Qué hay que hacer con el prefijo en este turno.
+// / What to do with the prefix this turn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Decision {
-    /// El prefijo sigue vivo: se reutiliza el caché (no se paga el prefijo
-    /// completo).
+    // / Prefix is ​​still alive: cache is reused (prefix is ​​not paid
+    // / complete).
     Reutilizar,
-    /// El prefijo cambió (o no había): el caché se perdió; el proveedor
-    /// cobra el prefijo entero.
+    // / The prefix changed (or was not there): the cache was lost; the supplier
+    // / charges the entire prefix.
     Invalidado,
-    /// El prefijo sigue igual pero ha caducado: hay que hacer una llamada
-    /// barata de "calentamiento" para re-vivirlo.
+    // / The prefix remains the same but has expired: you have to make a call
+    // /cheap "warm-up" to re-live it.
     Refrescar,
 }
 
-/// El resultado de evaluar la política en un turno.
+// / The result of evaluating the policy in one turn.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Plan {
     pub decision: Decision,
-    /// Por qué se ha tomado esa decisión (texto legible).
+    // / Why that decision was made (readable text).
     pub motivo: String,
-    /// Caracteres que el proveedor cobraría a precio COMPLETO.
+    // / Characters that the supplier would charge at FULL price.
     pub chars_completos: usize,
-    /// Caracteres que se cobrarían a precio de CACHÉ (o 0 si no hay caché).
+    // / Characters that would be charged at the CACHE price (or 0 if there is no cache).
     pub chars_cacheados: usize,
-    /// Ahorro estimado en caracteres (no en dinero: el precio por carácter
-    /// lo decide el proveedor).
+    // / Estimated savings in characters (not money: the price per character
+    // / it is decided by the supplier).
     pub ahorro_chars: usize,
 }
 
-/// Firma estable del prefijo.
+// / Stable prefix signature.
 ///
-/// MEASURED: lo que decide si el caché sigue vivo es si el PREFIJO es idéntico
-/// byte a byte.  La firma es un hash FNV-1a (sin dependencias externas).
+// /MEASURED: what decides whether the cache is still alive is whether the PREFIX is identical
+// / byte by byte.  The signature is an FNV-1a hash (no external dependencies).
 pub fn firma(entradas: &[Entrada]) -> String {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for e in entradas {
-        // Se mezcla el discriminante del rol y el contenido.
+        // The discriminant of role and content is mixed.
         h ^= e.rol as u8 as u64;
         h = h.wrapping_mul(0x100_0000_01b3);
         for b in e.contenido.as_bytes() {
@@ -219,12 +219,12 @@ pub fn firma(entradas: &[Entrada]) -> String {
     format!("{:016x}", h)
 }
 
-/// Evalúa la política de keepalive para un turno.
+// / Evaluate the keepalive policy for a shift.
 ///
 /// * `prev` — lo que se recuerda del turno anterior (`None` = primera vez).
 /// * `entradas` — las entradas del prompt de ESTE turno.
 /// * `ahora_s` — el reloj del turno (segundos; lo inyecta el llamante para
-///   que el módulo sea determinista y testeable).
+// / that the module is deterministic and testable).
 pub fn evaluar(
     prev: Option<&Estado>,
     entradas: &[Entrada],
@@ -235,7 +235,7 @@ pub fn evaluar(
     let f = firma(&prefijo.entradas);
     let chars_completos = prefijo.chars;
 
-    // Sin prefijo útil: no hay nada que cachear.
+    // No useful prefix: there is nothing to cache.
     if !prefijo.es_util(politica.minimo_chars) {
         return Plan {
             decision: Decision::Invalidado,
@@ -249,7 +249,7 @@ pub fn evaluar(
         };
     }
 
-    // El prefijo no cabe en el presupuesto: se recorta (y se avisa).
+    // The prefix does not fit in the budget: it is cut (and warned).
     if prefijo.chars > politica.presupuesto_chars {
         return Plan {
             decision: Decision::Invalidado,
@@ -310,10 +310,10 @@ pub fn evaluar(
     }
 }
 
-/// Estado NUEVO que hay que recordar para el siguiente turno.
+// / NEW status that must be remembered for the next turn.
 ///
 /// MEASURED: si la decisión es `Invalidado`, el estado anterior ya no vale
-/// (el caché se perdió) ⇒ se empieza de cero con la firma actual.
+// / (cache was lost) ⇒ start from scratch with the current signature.
 pub fn estado_siguiente(plan: &Plan, entradas: &[Entrada], ahora_s: u64) -> Estado {
     let prefijo = Prefijo::calcular(entradas);
     match plan.decision {
@@ -388,11 +388,11 @@ fn run_cli_res(args: &[String]) -> Result<Value, String> {
     }
 }
 
-/// Lee las entradas de un prompt desde una línea de la forma
+// / Read the input of a prompt from a line of the form
 /// `sistema:texto|usuario:texto|herramienta:texto`.
 ///
 /// El separador `|` es el que no puede aparecer en el contenido (si aparece,
-/// se parte el bloque en varios).
+// / the block is divided into several).
 pub fn leer_entradas(spec: &str) -> Result<Vec<Entrada>, String> {
     if spec.trim().is_empty() {
         return Err("no hay entradas que leer".to_string());
@@ -422,7 +422,7 @@ pub fn leer_entradas(spec: &str) -> Result<Vec<Entrada>, String> {
 // =============================================================================
 // TESTS
 // =============================================================================
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
@@ -433,7 +433,7 @@ mod tests {
         ]
     }
 
-    #[test]
+    # [test]
     fn el_prefijo_termina_en_la_primera_entrada_volatil() {
         let es = vec![
             Entrada::estable(Rol::Sistema, "a".repeat(2_000)),
@@ -446,7 +446,7 @@ mod tests {
         assert_eq!(p.chars, 2_000);
     }
 
-    #[test]
+    # [test]
     fn una_herramienta_corta_el_prefijo_aunque_el_rol_no_sea_dinamico() {
         let es = vec![
             Entrada::estable(Rol::Sistema, "a".repeat(2_000)),
@@ -457,7 +457,7 @@ mod tests {
         assert!(p.cortado_por_volatil);
     }
 
-    #[test]
+    # [test]
     fn la_firma_no_cambia_si_el_prefijo_es_identico() {
         let a = prompt_largo();
         let b = prompt_largo();
@@ -467,7 +467,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn la_firma_cambia_si_cambia_un_byte_del_prefijo() {
         let a = prompt_largo();
         let mut b = prompt_largo();
@@ -478,7 +478,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn la_firma_cambia_si_cambia_el_orden_de_las_entradas() {
         let a = vec![
             Entrada::estable(Rol::Sistema, "uno"),
@@ -494,7 +494,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn el_primer_turno_invalida_y_deja_el_prefijo_listo() {
         let es = prompt_largo();
         let pol = Politica::default();
@@ -506,7 +506,7 @@ mod tests {
         assert_eq!(est.chars, Prefijo::calcular(&es).chars);
     }
 
-    #[test]
+    # [test]
     fn el_segundo_turno_reutiliza_el_cache() {
         let es = prompt_largo();
         let pol = Politica::default();
@@ -518,7 +518,7 @@ mod tests {
         assert_eq!(p2.chars_cacheados, p2.chars_completos);
     }
 
-    #[test]
+    # [test]
     fn si_el_prefijo_cambia_el_cache_se_pierde() {
         let es = prompt_largo();
         let pol = Politica::default();
@@ -531,7 +531,7 @@ mod tests {
         assert_eq!(p2.ahorro_chars, 0);
     }
 
-    #[test]
+    # [test]
     fn si_pasa_el_ttl_hay_que_refrescar() {
         let es = prompt_largo();
         let pol = Politica {
@@ -544,7 +544,7 @@ mod tests {
         assert_eq!(p2.decision, Decision::Refrescar);
     }
 
-    #[test]
+    # [test]
     fn un_prefijo_muy_corto_no_compensa() {
         let es = vec![Entrada::estable(Rol::Usuario, "hola")];
         let pol = Politica::default();
@@ -553,7 +553,7 @@ mod tests {
         assert!(plan.motivo.contains("minimo"));
     }
 
-    #[test]
+    # [test]
     fn un_prefijo_por_encima_del_presupuesto_se_descarta() {
         let es = vec![Entrada::estable(Rol::Sistema, "a".repeat(5_000))];
         let pol = Politica {
@@ -566,7 +566,7 @@ mod tests {
         assert!(plan.motivo.contains("presupuesto"));
     }
 
-    #[test]
+    # [test]
     fn la_lectura_de_entradas_entiende_los_roles() {
         let es = leer_entradas("sistema:eres un agente|usuario:hola|herramienta:ls").unwrap();
         assert_eq!(es.len(), 3);

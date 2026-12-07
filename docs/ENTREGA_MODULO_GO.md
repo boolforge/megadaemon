@@ -1,8 +1,8 @@
-# Entrega del módulo Go regenerado — artefacto, hashes y verificación
+# Delivering the regenerated Go module — artifact, hashes and verification
 
 **Fecha:** 2026-11-27 · **Rama:** `re/productos-cierre-2026-11-27` → `main` (98aae37)
 
-## 1. Qué se entrega
+# # 1. What is delivered
 
 | artefacto | qué es | bytes | sha256 |
 |---|---|---:|---|
@@ -32,7 +32,7 @@ cada paquete a un objeto en la caché de compilación y no deja un artefacto
 | **tar.gz del árbol** | el entregable: el módulo tal cual, con sus stubs | **elegido** |
 | **binario enlazado** | prueba de que el módulo **enlaza**, no sólo compila | **elegido** |
 
-## 3. Verificación (los tres pasos, medidos)
+# #3. Verification (all three steps, measured)
 
 ```bash
 # 1) el hash del tar
@@ -56,7 +56,7 @@ cd gomodulo && go build ./... && go vet ./...
 > compilación por red. Con `GOCACHE=/tmp/gocache-local` va bien. No es un
 > problema del código: es del sitio de la caché.
 
-## 4. Qué contiene el módulo (y qué no)
+# #4. What the module contains (and what it doesn't)
 
 * **Sí**: 5.383 ficheros `.go`, 1.345 paquetes, 161.682 stubs con el **nombre,
   fichero y línea reales** (vienen del pclntab) ⇒ el módulo es navegable con
@@ -71,7 +71,7 @@ cd gomodulo && go build ./... && go vet ./...
   `panic("pseudocodigo: ver <fichero>")` **a propósito**: es un stub honesto,
   no una simulación.
 
-## 5. La cobertura, por categoría (lo que hay que leer)
+# # 5. Coverage, by category (what to read)
 
 | categoría | funciones | con pseudocódigo | % |
 |---|---:|---:|---:|

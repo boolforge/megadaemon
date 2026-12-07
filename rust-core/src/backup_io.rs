@@ -1,28 +1,28 @@
-//! Utilidades de I/O y de sistema **sin dependencias** del resto del crate.
+// ! I/O and system utilities **without dependencies** on the rest of the crate.
 //!
-//! POR QUÉ EXISTE ESTE MÓDULO
+// ! WHY THIS MODULE EXISTS
 //! --------------------------
 //! `backup_inventory` (el motor de inventario) arrastra ~25 módulos del crate
 //! (adb, DEX, kiosk, llamadas, portapapeles…). `backup_apps` (el motor de
-//! backup) sólo necesita de él **tres** cosas: bajar la prioridad de I/O,
-//! leer el loadavg y sacar bytes del CSPRNG.
+// ! backup) only needs **three** things from it: lower the I/O priority,
+// ! read the loadavg and extract bytes from the CSPRNG.
 //!
 //! MEASURED 2026-11-22: con esas tres funciones dentro de `backup_inventory`,
 //! el binario `md-backup` para ARM64 **no se podía compilar** en un contenedor
-//! de 3 GB: rustc pide ~2,2 GB para el crate entero y el OOM killer lo mata
-//! (6 SIGKILL medidos). Sacándolas a este módulo, el mismo binario se compila
-//! con un pico de ~400 MB.
+// ! 3 GB: rustc asks for ~2.2 GB for the entire crate and the OOM killer kills it
+// ! (6 SIGKILL measured). Outputting them to this module, the same binary is compiled
+// ! with a peak of ~400 MB.
 //!
-//! ⇒ **Una sola fuente de verdad**: las funciones viven aquí y
+// ! ⇒ **Single source of truth**: functions live here and
 //! `backup_inventory` las re-exporta (`pub use`), así que su API pública no
-//! cambia y nadie se rompe.
+// ! It changes and no one breaks.
 
-/// Baja la prioridad de I/O del proceso actual.
+// / Lowers the I/O priority of the current process.
 ///
 /// * `nice`: prioridad de CPU (0 = normal, 19 = la más baja).
 /// * `ionice_class`: 1 = realtime, 2 = best-effort, 3 = idle (la más baja).
 ///
-/// Se aplica al **propio proceso**: el escaneo nunca compite con el usuario.
+// / Applies to the **process itself**: scanning never competes with the user.
 pub fn apply_io_limits(nice: i32, ionice_class: u8) -> String {
     let mut notes = Vec::new();
     // Las dos prioridades las aplica la frontera común del crate (`crate::sys`):
@@ -48,7 +48,7 @@ pub fn apply_io_limits(nice: i32, ionice_class: u8) -> String {
     notes.join(" ")
 }
 
-/// Carga del sistema (1 min, 5 min, 15 min).
+// / System load (1 min, 5 min, 15 min).
 pub fn loadavg_tuple(loadavg: &str) -> (f64, f64, f64) {
     let mut it = loadavg.split_whitespace();
     let a = it.next().and_then(|s| s.parse().ok()).unwrap_or(0.0);
@@ -57,7 +57,7 @@ pub fn loadavg_tuple(loadavg: &str) -> (f64, f64, f64) {
     (a, b, c)
 }
 
-/// Bytes aleatorios (CSPRNG del sistema).
+// /Random Bytes (System CSPRNG).
 pub fn random_bytes(n: usize) -> Result<Vec<u8>, String> {
     let mut out = vec![0u8; n];
     ring::rand::SecureRandom::fill(&ring::rand::SystemRandom::new(), &mut out)
@@ -65,11 +65,11 @@ pub fn random_bytes(n: usize) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn el_loadavg_se_parsea_en_tres_numeros() {
         let (a, b, c) = loadavg_tuple("0.52 0.58 0.59 1/234 5678");
         assert!((a - 0.52).abs() < 1e-9);
@@ -77,17 +77,17 @@ mod tests {
         assert!((c - 0.59).abs() < 1e-9);
     }
 
-    #[test]
+    # [test]
     fn un_loadavg_roto_no_panica() {
         let (a, b, c) = loadavg_tuple("");
         assert_eq!((a, b, c), (0.0, 0.0, 0.0));
     }
 
-    #[test]
+    # [test]
     fn el_csprng_devuelve_los_bytes_pedidos() {
         let v = random_bytes(32).expect("csprng");
         assert_eq!(v.len(), 32);
-        // No puede ser todo ceros con probabilidad practically nula.
+        // It cannot be all zeros with practically zero probability.
         assert!(v.iter().any(|b| *b != 0));
     }
 }

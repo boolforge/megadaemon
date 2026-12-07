@@ -8,7 +8,7 @@
 
 ---
 
-## Index of this file
+# # Index of this file
 
 1. [The problem](#1-the-problem)
 2. [Declarative authorship: seccion_knobs!](#2-declarative-authorship-seccion_knobs)
@@ -22,7 +22,7 @@
 
 ---
 
-## 1. The problem
+# #1.The problem
 
 Before the declarative form, a knob was written **three times**: the value
 in the section, the range in the table of `validar()` and the default in
@@ -75,7 +75,7 @@ The default author is the **owner of the instance** (`Usuario`); `motor` is
 the self-tuning engine with its guards; `ambos` is both
 (`rust-core/src/knobs.rs:122-141`).
 
-## 3. The registry and the catalog
+# # 3. The registry and the catalog
 
 `knobs::todas()` (`rust-core/src/knobs.rs:218-228`) is the registry of every
 declared knob:
@@ -100,7 +100,7 @@ Two consumers:
 committed tree it is called** (see section 8 for what the uncommitted sweep
 does to it).
 
-## 4. The gate: md-gates knobs
+# # 4. The gate: md-gates knobs
 
 `crates/gates/src/knobs.rs` is the gate. Its header (`:1-25`) states the
 intent: how many of the documented knobs the code **really** reads, whether
@@ -109,7 +109,7 @@ the code is the default of the factory.
 
 It is a **ratchet**: the number of knobs that nobody reads may not grow.
 
-### 4.1 The four ceilings
+# ## 4.1 The four ceilings
 
 | Ceiling | Constant | Value | What it counts |
 |---|---|---|---|
@@ -122,7 +122,7 @@ The history of the ceilings is in the git log: `85ba26ee` "the ceiling of
 the orphan knobs goes DOWN to 37", `55ecc041` "DOWN to 46", `7c6494e5` "the 36
 orphan knobs are wired, the ratchet of orphans goes to 0".
 
-### 4.2 What it measures
+# ## 4.2 What it measures
 
 `cmd()` (`crates/gates/src/knobs.rs:597-670`):
 
@@ -135,7 +135,7 @@ orphan knobs are wired, the ratchet of orphans goes to 0".
 | default check | the literal default at the call site compared with the factory value |
 | unregistered | every declared section must appear as `effective_config::<seccion>::KNOBS` in `rust-core/src/knobs.rs` (`:629-638`) |
 
-### 4.3 The output
+# ## 4.3 The output
 
 Without `--catalogo` the gate prints one line
 (`crates/gates/src/knobs.rs:656-670`):
@@ -149,7 +149,7 @@ knobs: <documented> documentados (<declared> declarados) · <read> leidos ·
 
 `--catalogo` writes the audit catalog instead (`:672+`).
 
-## 5. The candidate meter
+# # 5. The candidate meter
 
 `--candidatos` (`crates/gates/src/knobs.rs:600-611`) is the meter: it lists
 the **constants in the code that are not yet knobs**.
@@ -168,7 +168,7 @@ Commit `53b90477` (2026-12-04) is the one that put it inside the daemon:
 MegaDaemon**". The gate's own `candidatos_con()` and the in-daemon generator
 are two implementations of the same idea.
 
-## 6. The memoized configuration
+# #6.The memoized configuration
 
 `rust-core/src/effective_config.rs` is the canonical configuration engine.
 Its header (`:1-30`) explains the original problem: 91 environment variables
@@ -183,7 +183,7 @@ editable at runtime and the Web UI was a mirror of a third of the daemon.
 | dotted accessors | `u64_de`, `f64_de`, `bool_de`, `string_de`, `vector_de`, `pares_de`, `valor` | read a leaf by dotted path |
 | hot reload | the file cache key | the file is re-read when its (mtime, bytes) change, so an edit from the UI takes effect on the next call |
 
-### 6.1 The memoization
+# ## 6.1 The memoization
 
 Three caches in `effective_config.rs:47-58`:
 
@@ -201,7 +201,7 @@ once and the effective configuration is cached (**41x faster** per knob
 read)". Commit `82a0cd99` fixed "four reads [that] had a default that was not
 the factory default".
 
-### 6.2 The sections
+# ## 6.2 The sections
 
 25 sections, one function each (`rust-core/src/effective_config.rs:119-1900`):
 `red`, `protocolos`, `modelos`, `forense`, `movil`, `sistema`, `datos`,
@@ -217,7 +217,7 @@ thousands of keys would blow the compiler's recursion limit.
 Commit `0a3d2d68` (2026-12-04): "125 knobs of the agent, the queue and the
 delegation are wired (**214 documented, 214 read, 0 orphans**)".
 
-## 7. The self-tuning loop
+# #7. The self-tuning loop
 
 Two modules, with different jobs:
 
@@ -283,7 +283,7 @@ the agent itself, **bounded and reversible**". Commit `cdb2f34f` added the
 UI panel: "the self-tuning panel: what the agent would adjust, what it did,
 revert and veto".
 
-## 8. The uncommitted sweep
+# #8. The uncommitted sweep
 
 **In the tree, not committed.** The working tree of
 `rust-core/src/effective_config.rs` differs from HEAD by **+654 / -52**
@@ -313,7 +313,7 @@ The committed state (HEAD) is coherent on this point: the declarative form
 is used for `proveedores` and `tuning`, and everything else is a plain
 `json!` section.
 
-## 9. What is missing
+# #9. What is missing
 
 | Gap | Detail |
 |---|---|

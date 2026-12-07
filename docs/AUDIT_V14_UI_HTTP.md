@@ -1,4 +1,4 @@
-# Auditoría v14 · UI / HTTP / MCP / proveedores (3ª tanda, sin solape con HW-01..16 ni S01..S14b)
+# Audit v14 · UI / HTTP / MCP / suppliers (3rd round, without overlap with HW-01..16 or S01..S14b)
 
 *Fecha: 2026-11-19 · Alcance: `rust-core/src/cockpit_server.rs`, `rust-core/src/providers.rs`,
 `rust-core/src/mcp_server.rs`, `rust-core/src/shm.rs`, `rust-core/src/freezer.rs`,
@@ -15,7 +15,7 @@ Ficheros nuevos del encargo:
 | `deploy/install-phone.sh` | despliegue idempotente: SHA-256 verificado **en el móvil**, espera activa de `/health`, rollback |
 | `docs/EXTERNAL_AGENT_EXYNOS_PRIORITY.md` | prompt listo para pegar a un agente externo (nodo RE Exynos 2100 + broadcast) |
 
-## Cómo ejecutar
+# # How to run
 
 ```bash
 cd rust-core
@@ -37,7 +37,7 @@ test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 ---
 
-## 1. Resumen
+# #1. Summary
 
 | ID | Severidad | Fichero:línea | Defecto | Test |
 |---|---|---|---|---|
@@ -61,9 +61,9 @@ test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 ---
 
-## 2. Reproducción con salida real
+# #2. Playback with real output
 
-### UI-16 · CRÍTICA · el navegador no puede obtener token de sesión ⇒ la UI v14 queda muerta
+# ## UI-16 · CRITICISM · browser cannot get session token ⇒ UI v14 is dead
 
 `GET /` sirve la página **sin** token (arreglo correcto de AUDIT-WEB-06) y el comentario del
 propio código dice que el cliente debe pedirlo en `POST /api/session/exchange`:
@@ -205,7 +205,7 @@ Y en el handler, comprobar `width*height*3 <= rgb_data.len()` antes de codificar
 
 ---
 
-### UI-04 · ALTA · los endpoints RE leen cualquier fichero del móvil
+# ## UI-04 · HIGH · RE endpoints read any file on the mobile
 
 Con un token de sesión válido, `/api/hex_inspect` lee **fuera** del sandbox:
 
@@ -225,7 +225,7 @@ aplicó a los adjuntos) en `resolve_target_or_file` y en `hex_inspect`: sólo `<
 
 ---
 
-### UI-06 · ALTA · la bóveda pierde keys y se corrompe con escrituras concurrentes
+# ## UI-06 · HIGH · vault loses keys and becomes corrupted with concurrent writes
 
 ```
 [providers] providers.json corrupto (EOF while parsing a value at line 1 column 0); copia en .../providers.json.corrupt-1795124917; se usa el catálogo por defecto
@@ -245,7 +245,7 @@ fichero (`<state_dir>/providers.json.lock` con `flock`), y escribir atómicament
 
 ---
 
-### UI-11 · ALTA · el freezer escribe fuera del sandbox (TOCTOU por symlink)
+# ## UI-11 · HIGH · freezer writes outside of sandbox (TOCTOU by symlink)
 
 ```
 [UI-11] add lock -> 200 {"lock":{"active":true,"description":"Rust 60Hz lock",...
@@ -263,7 +263,7 @@ de abrir y usar `pwrite` sobre el fd ya abierto.
 
 ---
 
-### UI-05 · ALTA · guardar proveedor con key + endpoint descarta la key
+# ## UI-05 · HIGH · save provider with key + endpoint discard the key
 
 ```
 [UI-05] POST /api/providers (key nueva + endpoint nuevo) -> 200
@@ -312,7 +312,7 @@ lugar de `ok` incondicional.
 
 ---
 
-### UI-07 · MEDIA · un proveedor deshabilitado sigue recibiendo peticiones (con su key)
+# ## UI-07 · MEDIUM · a disabled provider continues to receive requests (with its key)
 
 ```
 [UI-07] peticiones recibidas por el proveedor DESHABILITADO: 1
@@ -326,7 +326,7 @@ proveedores con `enabled == false` (y no mandar su `Authorization`).
 
 ---
 
-### UI-10 · MEDIA · el servidor MCP ignora los batches JSON-RPC
+# ## UI-10 · MEDIUM · MCP server ignores JSON-RPC batches
 
 ```
 [UI-10] stdout del servidor MCP:
@@ -341,7 +341,7 @@ UI-10: el servidor MCP ignoró el batch JSON-RPC (id 2) y NO respondió: el clie
 
 ---
 
-### UI-13 · MEDIA · un refresco antiguo puede pisar al reciente (estado stale)
+# ## UI-13 · MEDIUM · an old soda can step on the recent one (stale state)
 
 Harness de Node con dos `refreshHardware()` solapados, resolviendo primero la respuesta **nueva**
 y después la **vieja**:
@@ -377,7 +377,7 @@ mapa de puertos/IPs del móvil.
 
 ---
 
-### UI-00 · CRÍTICA (ya corregida y verificada en el móvil) · RCE root desde cualquier web
+# ## UI-00 · REVIEW (already corrected and verified on mobile) · RCE root from any website
 
 El puente que hace funcionar la web del móvil en `:3000` **reintroducía** el hueco que cerraron
 S08 y v13.2.3:
@@ -421,7 +421,7 @@ Arreglo aplicado (commit `0cc1ca5`, repo **y** dispositivo, con backup `.bak-cor
 
 ---
 
-## 3. Ya corregido (tests de regresión que pasan)
+# #3. Already fixed (passing regression tests)
 
 | Test | Qué fija |
 |---|---|

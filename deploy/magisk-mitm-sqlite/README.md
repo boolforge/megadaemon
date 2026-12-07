@@ -27,7 +27,7 @@ cuál existe:
   app escribe sin bloquearla.  La DB servida se prepara en **WAL**: en WAL
   el lector y el escritor conviven.
 
-## Ciclo de vida
+# # Life cycle
 
 | Momento | Qué hace |
 |---|---|
@@ -35,7 +35,7 @@ cuál existe:
 | `service.sh` (late start) | Si `mitm/estado.json` dice que el MITM estaba **activo** y la DB servida existe, vuelve a aplicar el bind-mount (el montaje no sobrevive al reinicio). Idempotente. |
 | `uninstall.sh` | Desmonta el bind-mount (aunque no haya estado: puede haber un montaje huérfano) y deja el móvil como estaba. |
 
-## Desactivar en caliente
+# # Hot deactivate
 
 Desde el daemon (tool MCP `sqlite_mitm`, acción `desactivar`) o a mano:
 
@@ -47,7 +47,7 @@ El `umount` devuelve la ruta al **fichero real**; después el daemon
 re-mergea las filas servidas en la original ⇒ Antigravity no pierde
 conversaciones.
 
-## Lo que NO se toca nunca
+# # What is never touched
 
 * El fichero original: no se borra, no se escribe encima (salvo el
   re-merge final, que es una escritura *normal* de SQLite sobre el
@@ -55,7 +55,7 @@ conversaciones.
 * Los ficheros `-wal`/`-shm` de la original: se **copian** al directorio de
   respaldo antes de apartarlos; nunca se destruyen.
 
-## Estado de verificación
+# # Verification status
 
 `NO VERIFICADO` en dispositivo: el S21 Ultra del usuario está caído
 (2026-11-23) y ADB es inalcanzable desde el sandbox.  Todo lo anterior

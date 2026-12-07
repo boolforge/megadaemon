@@ -4,16 +4,16 @@
 //!
 //! `protocol_acp/sesion.rs` keeps the ACP sessions **in the process
 //! memory** (`docs/DECISION_ACP.md` §3.2: «the persistence of sessions ...
-//! is another module»).  This module is that other module: a **SQLite store**
+// ! is another module").  This module is that other module: a **SQLite store**
 //! that persists the **same model** that exists today in memory (`id`, `cwd`,
 //! `mode`, `parent`, `state`, history, `turns`) and restores it as is,
-//! with the **epoch** semantics of pattern 4 (compacting **does not delete**).
+// ! with the **epoch** semantics of pattern 4 (compacting **does not delete**).
 //!
-//! The rule of the repo is that every new capability lives in Rust inside the
-//! daemon; this module is only the **store**: it decides nothing about ACP, it does
-//! not talk to the client and it does not depend on the protocol.  What it does
+// ! The rule of the repo is that every new capability lives in Rust inside the
+// ! daemon; this module is only the **store**: it decides nothing about ACP, it does
+// ! do not talk to the client and it does not depend on the protocol.  What it does
 //! decide (validate a row, compute the next `seq`, tell whether a message goes into the
-//! live view) are **pure** functions, testable without a database.
+// ! live view) are **pure** functions, testable without a database.
 //!
 //! ## Measured sources
 //!
@@ -23,12 +23,12 @@
 //!   UNIQUE(session_id, compaction_epoch, sequence_number))` and index
 //!   `idx_messages_session_epoch`.
 //! * `docs/PATRONES_CLI_RUST_DEFINICION.md` §Pattern 4 (the compaction marks
-//!   an **epoch**, it does not delete) and §Pattern 10 (SQLite schema of sessions).
+// !   an **epoch**, it does not delete) and §Pattern 10 (SQLite schema of sessions).
 //! * `rust-core/src/compaction_epoch.rs` — the epoch semantics already
 //!   implemented: a **global** `seq` that does not restart, live view = current
-//!   epoch, full history queryable by epoch.
+// !   epoch, full history queryable by epoch.
 //! * `rust-core/src/protocol_acp/sesion.rs` — the ACP model that exists today
-//!   in memory (id, cwd, mode, parent, state, messages, turns) and the
+// !   in memory (id, cwd, mode, parent, state, messages, turns) and the
 //!   state names (`activa` / `cancelada` / `terminada`).
 //! * `rust-core/src/protocol_acp/updates.rs` — the `session/update` that
 //!   go into the history (a heterogeneous JSON `Value`).
@@ -36,28 +36,28 @@
 //!   `state_dir`, `busy_timeout`, WAL with degradation to DELETE,
 //!   `schema_version` in a `*_meta` table, idempotent schema.
 //!
-//! ## What is NOT measured
+// ! ##What is NOT measured
 //!
-//! * The DDL of the 10 tables of the reference product **is not copied**: the
+// ! * The DDL of the 10 tables of the reference product **is not copied**: the
 //!   **measured** DDL is used, which is already transcribed in
 //!   `rust-core/src/board_schema.rs` (`docs/RE_DEVIN_CLI_RUST.md` §4.1).
 //! * The behavior on the **phone** (`su -mm -c`) is not measured: the repo
-//!   only verifies types, tests and contracts.
+// !   only verifies types, tests and contracts.
 //!
-//! ## The MEASURED schema is the schema of this store (pattern 10)
+// ! ## The MEASURED schema is the schema of this store (pattern 10)
 //!
-//! MEASURED (2026-11-28): the measured schema is the one of the **sessions**
+// ! MEASURED (2026-11-28): the measured schema is the one of the **sessions**
 //! (`sessions`, `messages`, `message_nodes`, `subagent_heads`,
 //! `tool_call_state`, `prompt_history`, `rendered_commits`,
 //! `live_row_times`, `session_window_tools`, `app_state`).  This store
 //! **uses those tables** (before it used its own `acp_*` ones and the measured
-//! schema was an unused module).
+// ! schema was an unused module).
 //!
 //! Database file: **`board.sqlite`** inside the `state_dir`
 //! (`state_dir::state_dir()`): the instance has **one** SQLite database and in
 //! it the board (`board.rs`) and the sessions live together.
 //!
-//! | table | who uses it |
+// ! | table | who uses it |
 //! |---|---|
 //! | `sessions` | the session row (`id`, `working_directory`, `backend_type`, `current_epoch`, …) |
 //! | `message_nodes` | the **FOREST** (pattern 3): the topology of the message nodes (`node_id`, `parent_node_id`) |
@@ -70,9 +70,9 @@
 //! `idx_messages_session_epoch`, `idx_sessions_activity` and
 //! `idx_sessions_hidden`.
 //!
-//! ## Correspondence with the measured DDL
+// ! ## Correspondence with the measured DDL
 //!
-//! | measured DDL | here |
+// ! | measured DDL | here |
 //! |---|---|
 //! | `sessions.working_directory` | the ACP `cwd` |
 //! | `sessions.backend_type` | the ACP `mode` (empty ⇒ `None`) |
@@ -86,8 +86,8 @@
 //! ## Decisions
 //!
 //! * **Deleting is EXPLICIT**: `borrar_sesion` is the **only** operation that
-//!   removes rows.  Saving, compacting, reverting or loading **do not** delete
-//!   anything (pattern 4: the compaction marks an epoch, it does not delete).
+// !   removes rows.  Saving, compacting, reverting or loading **do not** delete
+// !   anything (pattern 4: the compaction marks an epoch, it does not delete).
 //! * The deletion leaves a tombstone (`acp_sessions_borradas`) ⇒ a typed error
 //!   tells «it never existed» ([`ErrorStore::SesionNoExiste`]) from
 //!   «it existed and it was deleted» ([`ErrorStore::SesionYaBorrada`]).
@@ -102,43 +102,43 @@ use std::path::{Path, PathBuf};
 
 /// ACP sessions database file inside the `state_dir`.
 ///
-/// MEASURED (2026-11-28, pattern 10): it is the **same** file as the board
+// / MEASURED (2026-11-28, pattern 10): it is the **same** file as the board
 /// (`board.sqlite`): the instance has **one** SQLite database and in it
-/// the board tables and the **measured** schema of the sessions live together.
-/// That way the measured schema is not a dead module: it is the real schema.
+// / the board tables and the **measured** schema of the sessions live together.
+// / That way the measured schema is not a dead module: it is the real schema.
 pub const ACPS_DB_FILE: &str = crate::board_schema::DB_FILE;
 
 /// Schema version of this store (`schema_version` key of `app_state`).
 pub const SCHEMA_VERSION: i64 = 1;
 
-/// Seconds to wait for SQLite to release a lock (the same value that
+// / Seconds to wait for SQLite to release a lock (the same value that
 /// `board.rs` uses).
 pub const BUSY_TIMEOUT_MS: u32 = 5_000;
 
 // =============================================================================
-// ERRORES TIPADOS
+// TYPED ERRORS
 // =============================================================================
 
 /// Store errors: a **type**, not a `String`.
 ///
-/// MEASURED (pattern 5): the caller decides whether to degrade, retry or fix.
+// / MEASURED (pattern 5): the caller decides whether to degrade, retry or fix.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ErrorStore {
-    /// The session does not exist (it never existed in this database).
+    // / The session does not exist (it never existed in this database).
     SesionNoExiste(String),
-    /// The session existed, it was explicitly deleted and it is still asked for.
+    // / The session existed, it was explicitly deleted and it is still asked for.
     ///
     /// Telling it apart from [`ErrorStore::SesionNoExiste`] matters: deleting is
-    /// an explicit decision and **resurrecting** a deleted session also
-    /// has to be explicit.
+    // / an explicit decision and **resurrecting** a deleted session also
+    // / has to be explicit.
     SesionYaBorrada(String),
-    /// The database does not have the schema this code expects.
+    // / The database does not have the schema this code expects.
     ///
-    /// MEASURED: the measured DDL and the one of this store are different; if somebody
-    /// opens here a database with another shape, the failure has to be
-    /// explicit and not a generic SQL error.
+    // / MEASURED: the measured DDL and the one of this store are different; if someone
+    // / opens here a database with another shape, the failure has to be
+    // / explicit and not a generic SQL error.
     EsquemaIncompatible(String),
-    /// There is already a message with the same key
+    // / There is already a message with the same key
     /// (`session_id`, `compaction_epoch`, `sequence_number`) with **another**
     /// content.
     MensajeDuplicado {
@@ -148,9 +148,9 @@ pub enum ErrorStore {
     },
     /// The message with that `id` does not exist (it cannot be updated).
     MensajeNoExiste(String),
-    /// The data that is wanted to be saved is not valid.
+    // / The data that is wanted to be saved is not valid.
     DatosInvalidos(String),
-    /// Another SQLite or disk error.
+    // / Another SQLite or disk error.
     Sqlite(String),
 }
 
@@ -206,10 +206,10 @@ impl From<rusqlite::Error> for ErrorStore {
 }
 
 // =============================================================================
-// MODELO
+// MODEL
 // =============================================================================
 
-/// El estado de una sesión ACP.
+// /The state of an ACP session.
 ///
 /// MEASURED (`protocol_acp/sesion.rs`): los nombres son los mismos que allí
 /// (`activa` / `cancelada` / `terminada`) ⇒ el root puede mapear sin
@@ -225,7 +225,7 @@ pub enum EstadoSesion {
 }
 
 impl EstadoSesion {
-    /// El nombre estable (el que va al disco y al JSON).
+    // / The stable name (the one that goes to the disk and the JSON).
     pub fn nombre(self) -> &'static str {
         match self {
             EstadoSesion::Activa => "activa",
@@ -250,22 +250,22 @@ impl EstadoSesion {
     }
 }
 
-/// A message of the history, as it is stored on disk.
+// / A message of the history, as it is stored on disk.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MensajeAcp {
     /// Row id (`0` = it is not in the database yet).
     pub id: i64,
-    /// The session it belongs to.
+    // / The session it belongs to.
     pub session_id: String,
-    /// The epoch it belongs to (pattern 4).
+    // / The epoch it belongs to (pattern 4).
     pub compaction_epoch: u32,
     /// The **global** `seq` of the session (it always grows; it does not restart).
     pub sequence_number: u64,
     /// The role (`user`, `assistant`, `thought`, `resumen`, `update`...).
     pub rol: String,
-    /// The text of the message (what the context budget measures).
+    // / The text of the message (what the context budget measures).
     pub contenido: String,
-    /// Is this message the **summary** that opened its epoch?
+    // / Is this message the **summary** that opened its epoch?
     pub es_resumen: bool,
     /// The **exact** ACP `Value` (without it the round-trip loses the
     /// `session/update` and the `ContentBlock`s).
@@ -275,7 +275,7 @@ pub struct MensajeAcp {
 }
 
 impl MensajeAcp {
-    /// A new message (without a row id yet).
+    // / A new message (without a row id yet).
     pub fn nuevo(
         session_id: &str,
         rol: &str,
@@ -297,7 +297,7 @@ impl MensajeAcp {
         }
     }
 
-    /// Characters of the content (what the context budget measures).
+    // / Characters of the content (what the context budget measures).
     pub fn chars(&self) -> usize {
         self.contenido.chars().count()
     }
@@ -306,34 +306,34 @@ impl MensajeAcp {
 /// A persisted ACP session.
 ///
 /// It reflects the model of `protocol_acp/sesion.rs` (`Sesion`) plus the current
-/// epoch, which does not exist yet in the in-memory model.
+// / epoch, which does not exist yet in the in-memory model.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SesionAcp {
-    /// Identifier (opaque for the client).
+    // /Identifier (opaque for the client).
     pub id: String,
-    /// Working directory of the session.
+    // / Working directory of the session.
     pub cwd: String,
-    /// Current mode (ACP v1 has modes).
+    // / Current mode (ACP v1 has modes).
     pub modo: Option<String>,
-    /// The session it forked from (the FOREST).
+    // / The session it forked from (the FOREST).
     pub padre: Option<String>,
-    /// State.
+    // /State.
     pub estado: EstadoSesion,
-    /// The epoch that is being worked on right now.
+    // / The epoch that is being worked on right now.
     pub current_epoch: u32,
-    /// Turnos completados.
+    // / Completed shifts.
     pub turnos: u32,
     /// The **complete** history in ACP format (what `session/load`
     /// returns): messages and `session/update`, from all the epochs.
     pub mensajes: Vec<Value>,
     /// Creation instant (Unix seconds).
     pub created_at: i64,
-    /// Instant of the last write (Unix seconds).
+    // / Instant of the last write (Unix seconds).
     pub updated_at: i64,
 }
 
 impl SesionAcp {
-    /// A new session (epoch 0, active, without history).
+    // / A new session (epoch 0, active, without history).
     pub fn nueva(id: &str, cwd: &str) -> Self {
         SesionAcp {
             id: id.to_string(),
@@ -349,7 +349,7 @@ impl SesionAcp {
         }
     }
 
-    /// The number of messages of the history (all the epochs).
+    // / The number of messages of the history (all the epochs).
     pub fn num_mensajes(&self) -> usize {
         self.mensajes.len()
     }
@@ -359,7 +359,7 @@ impl SesionAcp {
 /// epoch, not only the ACP `Value`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct HistorialSesion {
-    /// The session (metadata).
+    // /The session (metadata).
     pub sesion: SesionAcp,
     /// All the messages, in `seq` order (epochs included).
     pub mensajes: Vec<MensajeAcp>,
@@ -375,7 +375,7 @@ pub struct ResumenSesion {
     pub estado: EstadoSesion,
     pub current_epoch: u32,
     pub turnos: u32,
-    /// Number of messages of the complete history.
+    // / Number of messages of the complete history.
     pub mensajes: usize,
     pub created_at: i64,
     pub updated_at: i64,
@@ -400,32 +400,32 @@ impl ResumenSesion {
     }
 }
 
-/// What a compaction returned (same fields as
+// / What a compaction returned (same fields as
 /// `compaction_epoch::Compactacion`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Compactacion {
-    /// The new epoch (the previous one stays sealed).
+    // / The new epoch (the previous one stays sealed).
     pub epoch_nueva: u32,
-    /// The epoch that has been sealed.
+    // / The epoch that has been sealed.
     pub epoch_sellada: u32,
-    /// How many messages were moved to the previous epoch (**they are NOT deleted**).
+    // / How many messages were moved to the previous epoch (**they are NOT deleted**).
     pub mensajes_sellados: usize,
-    /// Characters that the summary saves in the prompt.
+    // / Characters that the summary saves in the prompt.
     pub chars_ahorrados: usize,
-    /// The COMPLETE history is still the same number of messages.
+    // / The COMPLETE history is still the same number of messages.
     pub mensajes_totales: usize,
 }
 
 /// What an explicit `borrar_sesion` deleted.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Borrado {
-    /// The deleted session.
+    // /The deleted session.
     pub session_id: String,
-    /// Mensajes eliminados.
+    // / Deleted messages.
     pub mensajes: usize,
     /// **Forest** nodes that were removed (measured table `message_nodes`).
     pub nodos: usize,
-    /// Extensiones eliminadas.
+    // / Extensions removed.
     pub extensiones: usize,
 }
 
@@ -436,30 +436,30 @@ pub struct Borrado {
 /// The next global `seq` of a session.
 ///
 /// MEASURED (pattern 4): the `seq` is global and **does not restart**; the next one
-/// is always the highest + 1.  With an empty list, the first one is 1.
+// / is always the highest + 1. With an empty list, the first one is 1.
 pub fn siguiente_seq(seqs: &[u64]) -> u64 {
     seqs.iter().copied().max().unwrap_or(0).saturating_add(1)
 }
 
-/// Does this message go into the **live view**?
+// / Does this message go into the **live view**?
 ///
-/// The live view is what the agent sees now: **only** the current epoch
+// / The live view is what the agent sees now: **only** the current epoch
 /// (pattern 4, criterion 2).
 pub fn es_mensaje_vivo(m: &MensajeAcp, current_epoch: u32) -> bool {
     m.compaction_epoch == current_epoch
 }
 
-/// Is this message from that concrete epoch?
+// / Is this message from that specific epoch?
 pub fn es_mensaje_en_epoch(m: &MensajeAcp, epoch: u32) -> bool {
     m.compaction_epoch == epoch
 }
 
-/// Validates a session before saving it.
+// / Validates a session before saving it.
 ///
-/// MEASURED: what is validated is the **structural** part (the id has to exist and be
+// / MEASURED: what is validated is the **structural** part (the id has to exist and be
 /// usable as a key); the `cwd` is **not** checked against the disk
-/// (a session can point to a directory that does not exist yet) and the
-/// optional fields accept anything.
+// / (a session can point to a directory that does not exist yet) and the
+// /optional fields accept anything.
 pub fn validar_sesion(s: &SesionAcp) -> Result<(), ErrorStore> {
     if s.id.trim().is_empty() {
         return Err(ErrorStore::DatosInvalidos(
@@ -479,7 +479,7 @@ pub fn validar_sesion(s: &SesionAcp) -> Result<(), ErrorStore> {
     Ok(())
 }
 
-/// Validates a message before saving it.
+// / Validates a message before saving it.
 pub fn validar_mensaje(m: &MensajeAcp) -> Result<(), ErrorStore> {
     if m.session_id.trim().is_empty() {
         return Err(ErrorStore::DatosInvalidos(
@@ -496,7 +496,7 @@ pub fn validar_mensaje(m: &MensajeAcp) -> Result<(), ErrorStore> {
 
 /// The role of an ACP `Value` (pure).
 ///
-/// The ACP history messages are heterogeneous: a prompt
+// / The ACP history messages are heterogeneous: a prompt
 /// (`{"role":"user","content":[…]}`), a response
 /// (`{"role":"assistant","stopReason":…}`) or a `session/update`
 /// (`{"sessionUpdate":"agent_message_chunk",…}`).  Here the
@@ -522,8 +522,8 @@ pub fn rol_de_json(v: &Value) -> String {
 /// The text of an ACP `Value` (pure).
 ///
 /// The text is what the context budget measures; if the `Value` has no
-/// readable text it falls back to the serialized JSON (the content is never lost).
-/// contenido).
+// / readable text it falls back to the serialized JSON (the content is never lost).
+// / content).
 pub fn contenido_de_json(v: &Value) -> String {
     // 1. `{"role":…,"content":[…]}` (the `ContentBlock`s of the prompt).
     if let Some(c) = v.get("content") {
@@ -574,11 +574,11 @@ fn texto_de_bloque(c: &Value) -> String {
     }
 }
 
-/// Which messages have to be **appended** when saving a session.
+// / Which messages have to be **appended** when saving a session.
 ///
-/// Pure: the already saved messages and the new ones are compared by their exact
-/// JSON and **only the suffix** that was not there is appended (the common prefix is
-/// considered already saved).  That is what makes saving the same session twice
+// / Pure: the already saved messages and the new ones are compared by their exact
+// / JSON and **only the suffix** that was not there is appended (the common prefix is
+// /considered already saved).  That is what makes saving the same session twice
 /// **idempotent**.
 pub fn nuevos_para_anexar(existentes: &[String], nuevos: &[String]) -> Vec<String> {
     let mut i = 0usize;
@@ -589,14 +589,14 @@ pub fn nuevos_para_anexar(existentes: &[String], nuevos: &[String]) -> Vec<Strin
     nuevos[corte..].to_vec()
 }
 
-/// Decides whether to compact (pattern 4) and how much is saved.
+// / You decide whether to compact (pattern 4) and how much is saved.
 ///
 /// MEASURED (`compaction_epoch.rs`): under budget it does **not** compact
-/// (creating an epoch would cost more than it saves) and the saving is **0** if
-/// the summary is worse than the history (no number is invented).
+// / (creating an epoch would cost more than it saves) and the saving is **0** if
+// / the summary is worse than the history (no number is invented).
 ///
 /// `None` = it does not compact.  `Some(saved)` = it compacts and saves
-/// that many characters.
+// / that many characters.
 pub fn plan_compactacion(
     chars_vivos: usize,
     presupuesto: usize,
@@ -609,7 +609,7 @@ pub fn plan_compactacion(
     Some(chars_sellados.saturating_sub(chars_resumen))
 }
 
-/// Two message rows are **the same** (for the idempotence).
+// / Two message rows are **the same** (for the idempotence).
 pub fn fila_mensaje_igual(a: &MensajeAcp, b: &MensajeAcp) -> bool {
     a.rol == b.rol
         && a.contenido == b.contenido
@@ -622,7 +622,7 @@ pub fn serializar(v: &Value) -> String {
     serde_json::to_string(v).unwrap_or_else(|_| "null".to_string())
 }
 
-/// Now, in Unix seconds.
+// / Now, in Unix seconds.
 pub fn ahora() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -631,24 +631,24 @@ pub fn ahora() -> i64 {
 }
 
 // =============================================================================
-// ESQUEMA
+// SCHEME
 // =============================================================================
 
-/// The **own extensions** of this store (applied in an idempotent way).
+// / The **own extensions** of this store (applied in an idempotent way).
 /// idempotente).
 ///
-/// MEASURED (2026-11-28, pattern 10): the **measured** schema
+// / MEASURED (2026-11-28, pattern 10): the **measured** schema
 /// (`docs/RE_DEVIN_CLI_RUST.md` §4.1, transcribed in `board_schema.rs`) is
 /// the one of the **sessions**: `sessions`, `messages`, `message_nodes`,
 /// `subagent_heads`, `tool_call_state`, `prompt_history`,
 /// `rendered_commits`, `live_row_times`, `session_window_tools` and
 /// `app_state`.  This store **uses** those tables (not its own): the
-///measured ones are the source of truth of the schema.
+// /measured ones are the source of truth of the schema.
 ///
-/// What is left here are the **two own extensions**, because the
-/// measured schema does not have them:
+// / What is left here are the **two own extensions**, because the
+// / measured schema does not have them:
 /// * `acp_sessions_borradas`: the **tombstone** (it tells «it never existed» from
-///   «it existed and it was deleted»).
+// / «it existed and it was deleted»).
 /// * `acp_session_extensions`: the key/value extensions of a session.
 pub const ESQUEMA_V1: &str = r#"
 CREATE TABLE IF NOT EXISTS acp_session_extensions (
@@ -664,10 +664,10 @@ CREATE TABLE IF NOT EXISTS acp_sessions_borradas (
 );
 "#;
 
-/// The tables that this store expects to find, with their columns.
+// / The tables that this store expects to find, with their columns.
 ///
-/// It is used to detect an **incompatible schema** (a database with another shape)
-/// and to avoid SQLite failing later with a generic error.
+// / It is used to detect an **incompatible schema** (a database with another shape)
+// / and to avoid SQLite failing later with a generic error.
 pub const TABLAS_ESPERADAS: &[(&str, &[&str])] = &[
     // The MEASURED ones (`board_schema.rs`).
     (
@@ -711,31 +711,31 @@ pub const TABLAS_ESPERADAS: &[(&str, &[&str])] = &[
 // THE EXTRAS: WHAT THE MEASURED SCHEMA DOES NOT HAVE
 // ============================================================================
 
-/// The ACP session fields that the **measured schema** does not have a column for.
+// / The ACP session fields that the **measured schema** does not have a column for.
 ///
 /// MEASURED (2026-11-28, pattern 10): the measured `sessions` table has
 /// `working_directory`, `backend_type`, `model`, `permission_mode`,
 /// `created_at`, `last_activity_at`, `total_tokens` and `current_epoch`, but
-/// it **does not** have the state of the session, its parent (the *fork*) nor the number of
+// / it **does not** have the state of the session, its parent (the *fork*) nor the number of
 /// turns.  Those three fields are stored in `app_state` (the **measured**
 /// key/value table), with the key `acp:sesion:<id>`: that way the measured schema
-/// stays **intact** (no columns are invented for it) and the data is not
-/// lost.
+// / stays **intact** (no columns are invented for it) and the data is not
+// /lost.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ExtrasAcp {
     /// The state (`activa`, `cancelada`, `terminada`).
     #[serde(default)]
     pub estado: String,
-    /// The session it forked from (the FOREST).
+    // / The session it forked from (the FOREST).
     #[serde(default)]
     pub padre: Option<String>,
-    /// The completed turns.
+    // / The completed turns.
     #[serde(default)]
     pub turnos: u32,
 }
 
 impl ExtrasAcp {
-    /// The default extras: a session **active**, without parent and without turns.
+    // / The default extras: a session **active**, without parent and without turns.
     fn por_defecto() -> ExtrasAcp {
         ExtrasAcp {
             estado: "activa".to_string(),
@@ -750,7 +750,7 @@ fn clave_extras(id: &str) -> String {
     format!("acp:sesion:{}", id)
 }
 
-/// Reads the extras of a session (if there are none, the default ones).
+// / Reads the extras of a session (if there are none, the default ones).
 fn leer_extras(conn: &Connection, id: &str) -> ExtrasAcp {
     let txt: Option<String> = conn
         .query_row(
@@ -769,7 +769,7 @@ fn leer_extras(conn: &Connection, id: &str) -> ExtrasAcp {
     }
 }
 
-/// Writes the extras of a session.
+// / Writes the extras of a session.
 fn escribir_extras(conn: &Connection, id: &str, e: &ExtrasAcp) -> Result<(), ErrorStore> {
     let txt = serde_json::to_string(e).unwrap_or_else(|_| "{}".to_string());
     conn.execute(
@@ -780,7 +780,7 @@ fn escribir_extras(conn: &Connection, id: &str, e: &ExtrasAcp) -> Result<(), Err
     Ok(())
 }
 
-/// Reads the extras of **all** the sessions (a single query).
+// / Reads the extras of **all** the sessions (a single query).
 fn leer_todas_extras(conn: &Connection) -> HashMap<String, ExtrasAcp> {
     let mut out: HashMap<String, ExtrasAcp> = HashMap::new();
     let Ok(mut stmt) =
@@ -807,10 +807,10 @@ fn leer_todas_extras(conn: &Connection) -> HashMap<String, ExtrasAcp> {
 // DATABASE OPERATIONS (free functions: `&Connection`)
 // ============================================================================
 
-/// Creates the schema (idempotent: it can be applied a thousand times).
+// / Creates the schema (idempotent: it can be applied a thousand times).
 ///
 /// MEASURED: `CREATE TABLE IF NOT EXISTS` + `CREATE INDEX IF NOT EXISTS` ⇒
-/// applying the schema twice does not fail and does not duplicate anything.
+// / applying the schema twice does not fail and does not duplicate anything.
 pub fn aplicar_esquema(conn: &Connection) -> Result<(), ErrorStore> {
     // 1) The MEASURED schema (`board_schema`): the 10 tables, their indexes and
     //    the `sessions.hidden` extension.  It is idempotent.
@@ -818,7 +818,7 @@ pub fn aplicar_esquema(conn: &Connection) -> Result<(), ErrorStore> {
     // 2) The own extensions of this store.
     conn.execute_batch(ESQUEMA_V1).map_err(map_error_esquema)?;
     // 3) The version of this store (in `app_state`, the measured key/value
-    //    table; the one of the measured schema uses another key).
+    // table; the one of the measured schema uses another key).
     conn.execute(
         "INSERT INTO app_state(key,value) VALUES('schema_version',?1)
          ON CONFLICT(key) DO UPDATE SET value=excluded.value",
@@ -827,9 +827,9 @@ pub fn aplicar_esquema(conn: &Connection) -> Result<(), ErrorStore> {
     Ok(())
 }
 
-/// A SQLite error when applying the schema: if the database has **another
-/// shape** (a column that does not exist), it is an incompatible schema and not a
-/// generic error.
+// / A SQLite error when applying the schema: if the database has **another
+// / shape** (a column that does not exist), it is an incompatible schema and not a
+// / generic error.
 fn map_error_esquema(e: rusqlite::Error) -> ErrorStore {
     match &e {
         rusqlite::Error::SqliteFailure(_, Some(msg)) if msg.contains("no such column") => {
@@ -839,13 +839,13 @@ fn map_error_esquema(e: rusqlite::Error) -> ErrorStore {
     }
 }
 
-/// Checks that the database has the schema this code expects.
+// / Checks that the database has the schema this code expects.
 ///
 /// Errors: [`ErrorStore::EsquemaIncompatible`] if a table or a
-/// column is missing, or if the database is of a **newer** version than the code.
+// / column is missing, or if the database is of a **newer** version than the code.
 pub fn verificar_esquema(conn: &Connection) -> Result<(), ErrorStore> {
     // 1. The version (if the meta table exists; in a new database it does not, and
-    //    then there is nothing to check).
+    // then there is nothing to check).
     if tabla_existe(conn, "app_state")? {
         let version: Option<String> = conn
             .query_row(
@@ -869,7 +869,7 @@ pub fn verificar_esquema(conn: &Connection) -> Result<(), ErrorStore> {
     for (tabla, columnas) in TABLAS_ESPERADAS {
         if !tabla_existe(conn, tabla)? {
             // A table that is not there yet is not a conflict: `aplicar_esquema`
-            // creates it.  Only the ones that EXIST are audited.
+            // create it.  Only the ones that EXIST are audited.
             continue;
         }
         let presentes = columnas_de(conn, tabla)?;
@@ -885,7 +885,7 @@ pub fn verificar_esquema(conn: &Connection) -> Result<(), ErrorStore> {
     Ok(())
 }
 
-/// Does that table exist in the database?
+// / Does that table exist in the database?
 fn tabla_existe(conn: &Connection, tabla: &str) -> Result<bool, ErrorStore> {
     let n: i64 = conn.query_row(
         "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?1",
@@ -895,8 +895,8 @@ fn tabla_existe(conn: &Connection, tabla: &str) -> Result<bool, ErrorStore> {
     Ok(n > 0)
 }
 
-/// The columns of a table (the table names come from a fixed list:
-/// there is no injection possible).
+// / The columns of a table (the table names come from a fixed list:
+// / there is no injection possible).
 fn columnas_de(conn: &Connection, tabla: &str) -> Result<Vec<String>, ErrorStore> {
     let sql = format!("PRAGMA table_info({})", tabla);
     let mut stmt = conn.prepare(&sql)?;
@@ -908,14 +908,14 @@ fn columnas_de(conn: &Connection, tabla: &str) -> Result<Vec<String>, ErrorStore
     Ok(out)
 }
 
-/// Saves (upsert) a session and **appends** the missing history.
+// / Saves (upsert) a session and **appends** the missing history.
 ///
-/// * The session row is **updated** (cwd, mode, state, turns…), but
+// /* The session row is **updated** (cwd, mode, state, turns…), but
 ///   `created_at` is **not** touched and `current_epoch` only **goes up** (to go
 ///   down there is [`revertir_a_epoch`], which is explicit).
-/// * The history is appended **only** with what was not there (common prefix):
-///   saving the same session twice **does not** duplicate messages.
-/// * **It does not delete anything** (pattern 4).
+// /* The history is appended *only** with what was not there (common prefix):
+// / saving the same session twice **does not** duplicate messages.
+// /* **It does not delete anything** (pattern 4).
 pub fn guardar_sesion(conn: &Connection, s: &SesionAcp) -> Result<(), ErrorStore> {
     validar_sesion(s)?;
     if esta_borrada(conn, &s.id)? {
@@ -982,7 +982,7 @@ pub fn guardar_sesion(conn: &Connection, s: &SesionAcp) -> Result<(), ErrorStore
     Ok(())
 }
 
-/// Loads a session with its **complete** history (all the epochs).
+// / Loads a session with its **complete** history (all the epochs).
 ///
 /// Errors: [`ErrorStore::SesionNoExiste`] or [`ErrorStore::SesionYaBorrada`].
 pub fn cargar_sesion(conn: &Connection, id: &str) -> Result<SesionAcp, ErrorStore> {
@@ -1053,7 +1053,7 @@ pub fn cargar_mensajes(conn: &Connection, id: &str) -> Result<Vec<MensajeAcp>, E
     Ok(out)
 }
 
-/// The **live view**: the messages of the current epoch (pattern 4).
+// / The **live view**: the messages of the current epoch (pattern 4).
 pub fn cargar_vista_viva(conn: &Connection, id: &str) -> Result<Vec<MensajeAcp>, ErrorStore> {
     let s = cargar_sesion(conn, id)?;
     let todos = cargar_mensajes(conn, id)?;
@@ -1063,7 +1063,7 @@ pub fn cargar_vista_viva(conn: &Connection, id: &str) -> Result<Vec<MensajeAcp>,
         .collect())
 }
 
-/// The history of a concrete epoch (still queryable after compacting).
+// / The history of a concrete epoch (still queryable after compacting).
 pub fn cargar_historial_por_epoch(
     conn: &Connection,
     id: &str,
@@ -1076,7 +1076,7 @@ pub fn cargar_historial_por_epoch(
         .collect())
 }
 
-/// The epochs that exist in a session (in order).
+// / The epochs that exist in a session (in order).
 pub fn cargar_epochs(conn: &Connection, id: &str) -> Result<Vec<u32>, ErrorStore> {
     let todos = cargar_mensajes(conn, id)?;
     let mut v: Vec<u32> = todos.iter().map(|m| m.compaction_epoch).collect();
@@ -1103,10 +1103,10 @@ pub fn siguiente_seq_de_sesion(conn: &Connection, id: &str) -> Result<u64, Error
 /// * A message with `id = 0` is **new**: if there is already another one with the same
 ///   key `(session_id, compaction_epoch, sequence_number)` and **another**
 ///   content ⇒ [`ErrorStore::MensajeDuplicado`]; if the content is
-///   **equal**, it is idempotent and does nothing.
+// / **equal**, it is idempotent and does nothing.
 /// * A message with `id > 0` **updates** the existing row (if it does not exist,
 ///   [`ErrorStore::MensajeNoExiste`]).
-/// * **It does not delete anything**.
+// /* **It does not delete anything**.
 pub fn guardar_mensajes(
     conn: &Connection,
     session_id: &str,
@@ -1158,7 +1158,7 @@ pub fn guardar_mensajes(
     Ok(())
 }
 
-/// Appends a message to a session: it assigns the current epoch and the next
+// / Appends a message to a session: it assigns the current epoch and the next
 /// **global** `seq` (which does not restart).
 pub fn añadir_mensaje(
     conn: &Connection,
@@ -1219,10 +1219,10 @@ pub fn listar(conn: &Connection) -> Result<Vec<ResumenSesion>, ErrorStore> {
     Ok(out)
 }
 
-/// **Deletes** a session and its history.
+// / **Deletes** a session and its history.
 ///
-/// It is the **only** operation that removes rows (explicit decision):
-/// compacting, saving, reverting and loading **do not** delete anything.
+// / It is the **only** operation that removes rows (explicit decision):
+// / compacting, saving, reverting and loading **do not** delete anything.
 ///
 /// Errors: [`ErrorStore::SesionNoExiste`] (it never existed) or
 /// [`ErrorStore::SesionYaBorrada`] (it was already deleted).  The deletion leaves
@@ -1263,13 +1263,13 @@ pub fn borrar_sesion(conn: &Connection, id: &str) -> Result<Borrado, ErrorStore>
     })
 }
 
-/// **Compacts WITHOUT DELETING**: it seals the current epoch and opens a new one with a
+// / **Compacts WITHOUT DELETING**: it seals the current epoch and opens a new one with a
 /// summary (pattern 4).
 ///
-/// * The previous messages **are not deleted**: they keep their epoch.
-/// * The new epoch starts with the summary.
+// /* The previous messages **are not deleted**: they keep their epoch.
+// /* The new epoch starts with the summary.
 /// * The `seq` is global and **does not restart**.
-/// * Under budget it does **not** compact (it would cost more than it saves).
+// /* Under budget it does **not** compact (it would cost more than it saves).
 pub fn compactar(
     conn: &Connection,
     id: &str,
@@ -1334,8 +1334,8 @@ pub fn compactar(
     })
 }
 
-/// **Reverts** to a previous epoch: the history stays intact, only
-/// the epoch being worked on changes (pattern 4).
+// / **Reverts** to a previous epoch: the history remains intact, only
+// / the epoch being worked on changes (pattern 4).
 pub fn revertir_a_epoch(conn: &Connection, id: &str, epoch: u32) -> Result<(), ErrorStore> {
     let s = cargar_sesion(conn, id)?;
     let epochs = cargar_epochs(conn, id)?;
@@ -1353,7 +1353,7 @@ pub fn revertir_a_epoch(conn: &Connection, id: &str, epoch: u32) -> Result<(), E
     Ok(())
 }
 
-/// Saves a session **extension** (key → JSON value).
+// / Saves a session **extension** (key → JSON value).
 pub fn guardar_extension(
     conn: &Connection,
     session_id: &str,
@@ -1403,7 +1403,7 @@ pub fn cargar_extension(
 /// Saves the **forest** of a session in the **measured** table `message_nodes`.
 ///
 /// MEASURED: one `upsert` per node ⇒ the save is **idempotent**: saving the
-/// same forest twice does not duplicate nor corrupt anything.
+// / same forest twice does not duplicate nor corrupt anything.
 ///
 /// It does not touch `sessions` nor `messages`: those rows belong to this store (which is their
 /// owner) and overwriting them would lose data (`total_tokens`,
@@ -1419,8 +1419,8 @@ pub fn guardar_bosque(
 /// Loads the **forest** of a session from `message_nodes`.
 ///
 /// `None` if that session **does not have** a saved forest (it was not
-/// persisted yet): that way the caller tells "there is no forest" from "there is an
-/// empty one" and can rebuild it from the history without losing anything.
+// / persisted yet): that way the caller tells "there is no forest" from "there is an
+// / empty one" and can rebuild it from the history without losing anything.
 pub fn cargar_bosque(
     conn: &Connection,
     id: &str,
@@ -1438,7 +1438,7 @@ pub fn cargar_bosque(
         .map_err(ErrorStore::from)
 }
 
-/// The ids of the sessions that **have** a saved forest.
+// / The ids of the sessions that **have** a saved forest.
 pub fn listar_bosques(conn: &Connection) -> Result<Vec<String>, ErrorStore> {
     let mut stmt =
         conn.prepare("SELECT DISTINCT session_id FROM message_nodes ORDER BY session_id")?;
@@ -1450,7 +1450,7 @@ pub fn listar_bosques(conn: &Connection) -> Result<Vec<String>, ErrorStore> {
     Ok(out)
 }
 
-/// Removes the **tombstone** of a deleted session (resurrecting is explicit).
+// / Removes the **tombstone** of a deleted session (resurrecting is explicit).
 pub fn limpiar_tumba(conn: &Connection, id: &str) -> Result<(), ErrorStore> {
     conn.execute(
         "DELETE FROM acp_sessions_borradas WHERE session_id=?1",
@@ -1459,7 +1459,7 @@ pub fn limpiar_tumba(conn: &Connection, id: &str) -> Result<(), ErrorStore> {
     Ok(())
 }
 
-// ── Auxiliares internos ──────────────────────────────────────────────────
+// ── Internal assistants ───────────────────────── ─────────────────────────
 
 /// Converts a row of `messages` (measured table) into an [`MensajeAcp`].
 fn fila_a_mensaje(r: &rusqlite::Row<'_>) -> rusqlite::Result<MensajeAcp> {
@@ -1483,7 +1483,7 @@ fn fila_a_mensaje(r: &rusqlite::Row<'_>) -> rusqlite::Result<MensajeAcp> {
     })
 }
 
-/// Inserta un mensaje (devuelve el id de fila nuevo).
+// / Insert a message (returns the new row id).
 fn insertar_mensaje(conn: &Connection, m: &MensajeAcp) -> Result<i64, ErrorStore> {
     match conn.execute(
         "INSERT INTO messages
@@ -1536,7 +1536,7 @@ fn buscar_por_clave(
     .map_err(ErrorStore::from)
 }
 
-/// ¿Existe la sesión?
+// / Does the session exist?
 fn existe_sesion(conn: &Connection, id: &str) -> Result<bool, ErrorStore> {
     let n: i64 = conn.query_row(
         "SELECT COUNT(*) FROM sessions WHERE id=?1",
@@ -1546,7 +1546,7 @@ fn existe_sesion(conn: &Connection, id: &str) -> Result<bool, ErrorStore> {
     Ok(n > 0)
 }
 
-/// ¿La sesión está en la tumba (se borró explícitamente)?
+// / Is the session in the grave (explicitly deleted)?
 fn esta_borrada(conn: &Connection, id: &str) -> Result<bool, ErrorStore> {
     let n: i64 = conn.query_row(
         "SELECT COUNT(*) FROM acp_sessions_borradas WHERE session_id=?1",
@@ -1556,7 +1556,7 @@ fn esta_borrada(conn: &Connection, id: &str) -> Result<bool, ErrorStore> {
     Ok(n > 0)
 }
 
-/// El error correcto según la sesión **no** exista: ¿nunca existió o fue
+// / The correct error depending on the session **does not** exist: did it never exist or was it
 /// borrada?
 fn error_sesion_inexistente(conn: &Connection, id: &str) -> ErrorStore {
     match esta_borrada(conn, id) {
@@ -1565,7 +1565,7 @@ fn error_sesion_inexistente(conn: &Connection, id: &str) -> ErrorStore {
     }
 }
 
-/// Exige que la sesión exista (si no, el error tipado correcto).
+// / Requires the session to exist (if not, correct type error).
 fn exigir_sesion(conn: &Connection, id: &str) -> Result<(), ErrorStore> {
     if existe_sesion(conn, id)? {
         Ok(())
@@ -1578,7 +1578,7 @@ fn exigir_sesion(conn: &Connection, id: &str) -> Result<(), ErrorStore> {
 // EL STORE (la conexión y el fichero)
 // =============================================================================
 
-/// El store de sesiones ACP sobre SQLite.
+// / The ACP session store on SQLite.
 ///
 /// El **patrón de conexión** es el de `board.rs`: fichero en el `state_dir`,
 /// `busy_timeout`, WAL con degradación a DELETE si el sistema de ficheros no
@@ -1593,8 +1593,8 @@ pub struct AcpSesionStore {
 impl AcpSesionStore {
     /// Abre (o crea) el almacén en `path`.
     ///
-    /// Crea el directorio si hace falta, aplica el esquema (idempotente) y
-    /// **verifica** que la base tiene la forma esperada.
+    // / Create the directory if necessary, apply the scheme (idempotent) and
+    // / **verifies** that the base has the expected shape.
     pub fn open(path: &Path) -> Result<AcpSesionStore, ErrorStore> {
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
@@ -1605,10 +1605,10 @@ impl AcpSesionStore {
             conn,
             path: Some(path.to_path_buf()),
         };
-        // Primero se **verifica** (una base que ya existe y tiene otra
-        // forma ⇒ error tipado, no un fallo de SQLite al crear un índice),
-        // después se aplica el esquema (idempotente) y se vuelve a
-        // verificar.
+        // First it is **verified** (a base that already exists and has another
+        // form ⇒ type error, not a SQLite failure when creating an index),
+        // then the scheme is applied (idempotent) and again
+        // verify.
         store.verificar_esquema()?;
         store.aplicar_esquema()?;
         store.verificar_esquema()?;
@@ -1618,14 +1618,14 @@ impl AcpSesionStore {
     /// Abre el almacén en el `state_dir` de la instancia.
     ///
     /// La ruta es `state_dir()/board.sqlite` (`state_dir::state_dir()` es la
-    /// fuente única de verdad de la ruta de estado): el tablón y las
-    /// sesiones comparten la **misma** base (MEASURED 2026-11-28, patrón 10).
+    // / single source of truth of the state path): the plank and the
+    // / sessions share the **same** base (MEASURED 2026-11-28, pattern 10).
     pub fn abrir_en_state_dir() -> Result<AcpSesionStore, ErrorStore> {
         let dir = PathBuf::from(crate::state_dir::state_dir());
         AcpSesionStore::open(&dir.join(ACPS_DB_FILE))
     }
 
-    /// Un almacén **en memoria** (para tests y para el modo efímero).
+    // / An **in-memory** store (for tests and for ephemeral mode).
     pub fn en_memoria() -> Result<AcpSesionStore, ErrorStore> {
         let conn = Connection::open_in_memory()?;
         AcpSesionStore::configurar(&conn)?;
@@ -1635,8 +1635,8 @@ impl AcpSesionStore {
         Ok(store)
     }
 
-    /// Envuelve una **conexión ya abierta** (por si el root quiere vivir en
-    /// la misma base que otra cosa).  Aplica el esquema y lo verifica.
+    // / Wraps an **already open connection** (in case root wants to live in
+    // / the same basis as something else).  Apply the scheme and verify it.
     pub fn con_conexion(conn: Connection) -> Result<AcpSesionStore, ErrorStore> {
         AcpSesionStore::configurar(&conn)?;
         let store = AcpSesionStore { conn, path: None };
@@ -1648,61 +1648,61 @@ impl AcpSesionStore {
     /// Configura la conexión (igual que `board.rs`).
     fn configurar(conn: &Connection) -> Result<(), ErrorStore> {
         conn.busy_timeout(std::time::Duration::from_millis(BUSY_TIMEOUT_MS as u64))?;
-        // WAL: lo mejor para muchos escritores concurrentes.  **No** todos
+        // WAL: Best for many concurrent writers.  **Not** all
         // los sistemas de ficheros lo soportan (una `state_dir` en NFS): si
-        // falla, se sigue en DELETE (más lento pero correcto).
+        // fails, DELETE continues (slower but correct).
         let _ = conn.pragma_update(None, "journal_mode", "WAL");
         let _ = conn.pragma_update(None, "synchronous", "FULL");
         let _ = conn.pragma_update(None, "foreign_keys", "ON");
         Ok(())
     }
 
-    /// La conexión (por si el llamante necesita SQL propio).
+    // / The connection (in case the caller needs their own SQL).
     pub fn conexion(&self) -> &Connection {
         &self.conn
     }
 
-    /// La ruta del fichero (si es persistente).
+    // / The file path (if persistent).
     pub fn ruta(&self) -> Option<&Path> {
         self.path.as_deref()
     }
 
-    /// Aplica el esquema (idempotente).
+    // /Applies the scheme (idempotent).
     pub fn aplicar_esquema(&self) -> Result<(), ErrorStore> {
         aplicar_esquema(&self.conn)
     }
 
-    /// Verifica que la base tiene la forma esperada.
+    // / Verify that the base has the expected shape.
     pub fn verificar_esquema(&self) -> Result<(), ErrorStore> {
         verificar_esquema(&self.conn)
     }
 
-    /// Guarda (upsert) una sesión y anexa el historial que falte.
+    // / Saves (upsert) a session and appends missing history.
     pub fn guardar_sesion(&self, s: &SesionAcp) -> Result<(), ErrorStore> {
         guardar_sesion(&self.conn, s)
     }
 
-    /// Carga una sesión con su historial completo.
+    // / Loads a session with its complete history.
     pub fn cargar_sesion(&self, id: &str) -> Result<SesionAcp, ErrorStore> {
         cargar_sesion(&self.conn, id)
     }
 
-    /// Carga una sesión con sus mensajes detallados.
+    // / Loads a session with its detailed messages.
     pub fn cargar_historial(&self, id: &str) -> Result<HistorialSesion, ErrorStore> {
         cargar_historial(&self.conn, id)
     }
 
-    /// Todos los mensajes (épocas incluidas).
+    // / All messages (epochs included).
     pub fn cargar_mensajes(&self, id: &str) -> Result<Vec<MensajeAcp>, ErrorStore> {
         cargar_mensajes(&self.conn, id)
     }
 
-    /// La vista viva (la época actual).
+    // / The living view (the current era).
     pub fn cargar_vista_viva(&self, id: &str) -> Result<Vec<MensajeAcp>, ErrorStore> {
         cargar_vista_viva(&self.conn, id)
     }
 
-    /// El historial de una época concreta.
+    // / The history of a specific era.
     pub fn cargar_historial_por_epoch(
         &self,
         id: &str,
@@ -1711,12 +1711,12 @@ impl AcpSesionStore {
         cargar_historial_por_epoch(&self.conn, id, epoch)
     }
 
-    /// Las épocas que existen.
+    // / The eras that exist.
     pub fn cargar_epochs(&self, id: &str) -> Result<Vec<u32>, ErrorStore> {
         cargar_epochs(&self.conn, id)
     }
 
-    /// Guarda (upsert) mensajes concretos.
+    // / Save (upsert) specific messages.
     pub fn guardar_mensajes(
         &self,
         session_id: &str,
@@ -1736,7 +1736,7 @@ impl AcpSesionStore {
         añadir_mensaje(&self.conn, session_id, rol, contenido, acp_json)
     }
 
-    /// Compacta **sin borrar**.
+    // / Compact **without erasing**.
     pub fn compactar(
         &self,
         id: &str,
@@ -1746,22 +1746,22 @@ impl AcpSesionStore {
         compactar(&self.conn, id, resumen, presupuesto_chars)
     }
 
-    /// Revierte a una época anterior (sin tocar el historial).
+    // / Revert to a previous era (without touching the history).
     pub fn revertir_a_epoch(&self, id: &str, epoch: u32) -> Result<(), ErrorStore> {
         revertir_a_epoch(&self.conn, id, epoch)
     }
 
-    /// El resumen de todas las sesiones.
+    // / The summary of all sessions.
     pub fn listar(&self) -> Result<Vec<ResumenSesion>, ErrorStore> {
         listar(&self.conn)
     }
 
-    /// **Borra** una sesión y su historial (decisión explícita).
+    // / **Deletes** a session and its history (explicit decision).
     pub fn borrar_sesion(&self, id: &str) -> Result<Borrado, ErrorStore> {
         borrar_sesion(&self.conn, id)
     }
 
-    /// Guarda una extensión de la sesión.
+    // / Saves a session extension.
     pub fn guardar_extension(
         &self,
         session_id: &str,
@@ -1771,7 +1771,7 @@ impl AcpSesionStore {
         guardar_extension(&self.conn, session_id, key, value)
     }
 
-    /// Lee una extensión de la sesión.
+    // / Read a session extension.
     pub fn cargar_extension(
         &self,
         session_id: &str,
@@ -1780,7 +1780,7 @@ impl AcpSesionStore {
         cargar_extension(&self.conn, session_id, key)
     }
 
-    /// Quita la tumba de una sesión borrada.
+    // / Removes the grave from a deleted session.
     pub fn limpiar_tumba(&self, id: &str) -> Result<(), ErrorStore> {
         limpiar_tumba(&self.conn, id)
     }
@@ -1790,11 +1790,11 @@ impl AcpSesionStore {
 // TESTS
 // =============================================================================
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    /// Una ruta temporal **por test** (los tests corren en paralelo).
+    // / A temporary path **per test** (tests run in parallel).
     fn ruta_temporal(nombre: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("acp-store-{}-{}", std::process::id(), nombre));
         let _ = std::fs::create_dir_all(&d);
@@ -1819,14 +1819,14 @@ mod tests {
         s
     }
 
-    #[test]
+    # [test]
     fn el_esquema_es_idempotente() {
         let s = store("esquema");
-        // Aplicarlo dos veces no falla.
+        // Applying it twice does not fail.
         s.aplicar_esquema().expect("1ª");
         s.aplicar_esquema().expect("2ª");
         s.aplicar_esquema().expect("3ª");
-        // Y las tablas MEDIDAS están (las 10 del DDL del RE §4.1).
+        // And the MEASURES tables are there (the 10 of the DDL of RE §4.1).
         let n: i64 = s
             .conexion()
             .query_row(
@@ -1839,7 +1839,7 @@ mod tests {
             )
             .expect("cuenta");
         assert_eq!(n, 10, "las 10 tablas medidas: {}", n);
-        // Y las dos extensiones propias del store.
+        // And the store's two own extensions.
         let e: i64 = s
             .conexion()
             .query_row(
@@ -1850,7 +1850,7 @@ mod tests {
             )
             .expect("cuenta");
         assert_eq!(e, 2, "las 2 extensiones propias: {}", e);
-        // Y los índices medidos.
+        // And the measured indices.
         let i: i64 = s
             .conexion()
             .query_row(
@@ -1862,7 +1862,7 @@ mod tests {
         assert!(i >= 4, "los índices medidos: {}", i);
     }
 
-    #[test]
+    # [test]
     fn guardar_y_cargar_devuelve_lo_mismo() {
         let s = store("roundtrip");
         let original = sesion_con_historial("ses-1");
@@ -1881,7 +1881,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn guardar_dos_veces_no_duplica_el_historial() {
         let s = store("idempotente");
         let original = sesion_con_historial("ses-2");
@@ -1890,12 +1890,12 @@ mod tests {
         s.guardar_sesion(&original).expect("3º");
         let h = s.cargar_historial("ses-2").expect("historial");
         assert_eq!(h.mensajes.len(), 3, "no se duplica: {}", h.mensajes.len());
-        // Y los seq son 1, 2, 3.
+        // And the seq are 1, 2, 3.
         let seqs: Vec<u64> = h.mensajes.iter().map(|m| m.sequence_number).collect();
         assert_eq!(seqs, vec![1, 2, 3]);
     }
 
-    #[test]
+    # [test]
     fn el_seq_es_global_y_no_se_reinicia() {
         let ruta = ruta_temporal("seq");
         {
@@ -1907,7 +1907,7 @@ mod tests {
             s.añadir_mensaje("ses-3", "assistant", "dos", &respuesta("dos"))
                 .expect("2");
         }
-        // Se **reabre** la base: el contador no se reinicia.
+        // The base is **reopened**: the counter is not reset.
         {
             let s = AcpSesionStore::open(&ruta).expect("reabre");
             let m = s
@@ -1915,7 +1915,7 @@ mod tests {
                 .expect("3");
             assert_eq!(m.sequence_number, 3, "el seq sigue: {}", m.sequence_number);
         }
-        // Y tras compactar tampoco se reinicia.
+        // And after compacting it doesn't restart either.
         let s = AcpSesionStore::open(&ruta).expect("reabre");
         s.compactar("ses-3", "resumen", 1).expect("compacta");
         let m = s
@@ -1933,13 +1933,13 @@ mod tests {
             vec![1, 2, 3, 4, 5],
             "el seq es global y no se reinicia"
         );
-        // El resumen abre la época 1 y NO borra los anteriores.
+        // The summary opens epoch 1 and does NOT delete the previous ones.
         assert_eq!(h.mensajes[3].compaction_epoch, 1);
         assert!(h.mensajes[3].es_resumen);
         assert_eq!(h.mensajes[4].compaction_epoch, 1);
     }
 
-    #[test]
+    # [test]
     fn la_vista_viva_es_la_epoch_actual_y_el_historial_completo_sigue_consultable() {
         let s = store("epochs");
         s.guardar_sesion(&SesionAcp::nueva("ses-4", "/tmp"))
@@ -1948,27 +1948,27 @@ mod tests {
             .expect("1");
         s.añadir_mensaje("ses-4", "assistant", "buenas", &respuesta("buenas"))
             .expect("2");
-        // Compactar: sella la época 0 y abre la 1.  **No borra nada**.
+        // Compact: seals epoch 0 and opens epoch 1. **Does not delete anything**.
         let c = s
             .compactar("ses-4", "resumen de la conversación", 1)
             .expect("compacta");
         assert_eq!(c.epoch_sellada, 0);
         assert_eq!(c.epoch_nueva, 1);
         assert_eq!(c.mensajes_sellados, 2);
-        // La vista viva es **sólo** la época nueva.
+        // Living sight is **only** the new age.
         let viva = s.cargar_vista_viva("ses-4").expect("vista");
         assert_eq!(viva.len(), 1, "sólo el resumen");
         assert!(viva[0].es_resumen);
-        // La época 0 sigue consultable.
+        // Epoch 0 is still queryable.
         let e0 = s.cargar_historial_por_epoch("ses-4", 0).expect("epoch 0");
         assert_eq!(e0.len(), 2, "la epoch 0 no se borró");
-        // Y el historial completo tiene los 3.
+        // And the complete history has all 3.
         let todos = s.cargar_mensajes("ses-4").expect("todos");
         assert_eq!(todos.len(), 3);
         assert_eq!(s.cargar_epochs("ses-4").expect("epochs"), vec![0, 1]);
     }
 
-    #[test]
+    # [test]
     fn listar_devuelve_el_resumen_correcto() {
         let s = store("listar");
         let mut a = SesionAcp::nueva("ses-a", "/tmp/a");
@@ -1996,14 +1996,14 @@ mod tests {
         assert_eq!(rb.mensajes, 0);
         assert_eq!(rb.modo.as_deref(), Some("plan"));
         assert_eq!(rb.padre.as_deref(), Some("ses-a"));
-        // Y el resumen JSON tiene los campos del modelo en memoria.
+        // And the JSON digest has the model fields in memory.
         let j = ra.a_json();
         assert_eq!(j["sessionId"], json!("ses-a"));
         assert_eq!(j["estado"], json!("terminada"));
         assert_eq!(j["mensajes"], json!(2));
     }
 
-    #[test]
+    # [test]
     fn borrar_quita_la_sesion_de_la_lista_y_su_historial() {
         let s = store("borrar");
         s.guardar_sesion(&sesion_con_historial("ses-5"))
@@ -2017,35 +2017,35 @@ mod tests {
             "ya no está en la lista"
         );
         assert!(s.cargar_mensajes("ses-5").expect("mensajes").is_empty());
-        // Y el error es el TIPADO: fue borrada (no "nunca existió").
+        // And the error is the TYPE: it was deleted (not "never existed").
         match s.cargar_sesion("ses-5") {
             Err(ErrorStore::SesionYaBorrada(id)) => assert_eq!(id, "ses-5"),
             otro => panic!("esperaba SesionYaBorrada, {:?}", otro),
         }
     }
 
-    #[test]
+    # [test]
     fn ni_guardar_ni_compactar_borran_nada() {
         let s = store("noborrar");
         s.guardar_sesion(&sesion_con_historial("ses-6"))
             .expect("guarda");
-        // Guardar otra vez (upsert) no borra el historial.
+        // Saving again (upsert) does not delete the history.
         let mut otra = s.cargar_sesion("ses-6").expect("carga");
         otra.cwd = "/tmp/otro".into();
         otra.turnos = 1;
         s.guardar_sesion(&otra).expect("guarda otra vez");
         assert_eq!(s.cargar_mensajes("ses-6").expect("mensajes").len(), 3);
-        // Compactar no borra: sellar una época deja los mensajes donde están.
+        // Compacting doesn't delete: sealing an era leaves messages where they are.
         s.compactar("ses-6", "resumen", 1).expect("compacta");
         assert_eq!(s.cargar_mensajes("ses-6").expect("mensajes").len(), 4);
-        // Y la sesión sigue en la lista.
+        // And the session is still on the list.
         assert_eq!(s.listar().expect("lista").len(), 1);
-        // Sólo el borrado explícito quita filas.
+        // Only explicit deletion removes rows.
         s.borrar_sesion("ses-6").expect("borra");
         assert_eq!(s.cargar_mensajes("ses-6").expect("mensajes").len(), 0);
     }
 
-    #[test]
+    # [test]
     fn error_tipado_de_sesion_inexistente() {
         let s = store("inexistente");
         match s.cargar_sesion("no-existe") {
@@ -2066,7 +2066,7 @@ mod tests {
         }
     }
 
-    #[test]
+    # [test]
     fn error_tipado_de_mensaje_duplicado() {
         let s = store("duplicado");
         s.guardar_sesion(&SesionAcp::nueva("ses-7", "/tmp"))
@@ -2074,7 +2074,7 @@ mod tests {
         let m = s
             .añadir_mensaje("ses-7", "user", "hola", &prompt("hola"))
             .expect("1");
-        // La misma clave con **otro** contenido ⇒ duplicado.
+        // The same key with **other** content ⇒ duplicate.
         let otro = MensajeAcp::nuevo("ses-7", "user", "otro", prompt("otro"), 0, 1);
         match s.guardar_mensajes("ses-7", &[otro]) {
             Err(ErrorStore::MensajeDuplicado {
@@ -2088,11 +2088,11 @@ mod tests {
             }
             otro => panic!("esperaba MensajeDuplicado, {:?}", otro),
         }
-        // La misma clave con el **mismo** contenido ⇒ idempotente.
+        // The same key with the **same** content ⇒ idempotent.
         let igual = MensajeAcp::nuevo("ses-7", "user", "hola", prompt("hola"), 0, 1);
         s.guardar_mensajes("ses-7", &[igual]).expect("idempotente");
         assert_eq!(s.cargar_mensajes("ses-7").expect("mensajes").len(), 1);
-        // Y el mensaje guardado se puede actualizar en su sitio.
+        // And the saved message can be updated on your site.
         let mut cambio = m.clone();
         cambio.id = m.id;
         cambio.contenido = "hola editado".into();
@@ -2102,7 +2102,7 @@ mod tests {
         assert_eq!(h.mensajes[0].contenido, "hola editado");
     }
 
-    #[test]
+    # [test]
     fn una_sesion_con_cwd_inexistente_y_datos_raros_se_guarda_y_se_recupera() {
         let s = store("raros");
         let mut x = SesionAcp::nueva("ses-8", "/no/existe/este/directorio/nunca");
@@ -2120,7 +2120,7 @@ mod tests {
         assert_eq!(leida.modo, None);
         assert_eq!(leida.padre, None);
         assert_eq!(leida.mensajes, x.mensajes, "vuelve byte a byte");
-        // Y el rol/contenido derivados son razonables.
+        // And the derived role/content are reasonable.
         let h = s.cargar_historial("ses-8").expect("historial");
         assert_eq!(h.mensajes[0].rol, "user");
         assert!(h.mensajes[0].contenido.contains("acentúa"));
@@ -2129,11 +2129,11 @@ mod tests {
         assert!(h.mensajes[2].contenido.contains("linea2"));
     }
 
-    #[test]
+    # [test]
     fn un_esquema_incompatible_da_error_tipado() {
         let ruta = ruta_temporal("incompatible");
         {
-            // Una base con la tabla correcta pero **otra forma**.
+            // A base with the correct table but **another shape**.
             let conn = Connection::open(&ruta).expect("abre");
             conn.execute_batch(
                 "CREATE TABLE sessions (id TEXT PRIMARY KEY, cwd TEXT NOT NULL);
@@ -2154,7 +2154,7 @@ mod tests {
         }
     }
 
-    #[test]
+    # [test]
     fn un_fichero_que_no_es_una_base_da_error_tipado() {
         let ruta = ruta_temporal("no-base");
         std::fs::write(&ruta, b"esto no es una base de datos").expect("escribe");
@@ -2168,7 +2168,7 @@ mod tests {
         }
     }
 
-    #[test]
+    # [test]
     fn las_extensiones_de_sesion_se_guardan_y_se_recuperan() {
         let s = store("extensiones");
         s.guardar_sesion(&SesionAcp::nueva("ses-9", "/tmp"))
@@ -2180,12 +2180,12 @@ mod tests {
         let v = s.cargar_extension("ses-9", "modelo").expect("lee");
         assert_eq!(v, Some(json!({"id": "y"})));
         assert_eq!(s.cargar_extension("ses-9", "nada").expect("lee"), None);
-        // Y al borrar la sesión, las extensiones van con ella.
+        // And when you delete the session, the extensions go with it.
         s.borrar_sesion("ses-9").expect("borra");
         assert_eq!(s.cargar_extension("ses-9", "modelo").expect("lee"), None);
     }
 
-    #[test]
+    # [test]
     fn revertir_de_epoca_no_toca_el_historial() {
         let s = store("revertir");
         s.guardar_sesion(&SesionAcp::nueva("ses-10", "/tmp"))
@@ -2203,25 +2203,25 @@ mod tests {
             2,
             "no se borró"
         );
-        // Revertir a una época que no existe es un error.
+        // Reverting to a time that does not exist is a mistake.
         assert!(s.revertir_a_epoch("ses-10", 99).is_err());
     }
 
-    #[test]
+    # [test]
     fn las_funciones_puras_dicen_lo_que_deben() {
         // El `seq` global.
         assert_eq!(siguiente_seq(&[]), 1);
         assert_eq!(siguiente_seq(&[1, 2, 3]), 4);
         assert_eq!(siguiente_seq(&[9]), 10);
-        // La vista viva.
+        // The living view.
         let m = MensajeAcp::nuevo("s", "user", "x", json!("null"), 1, 5);
         assert!(es_mensaje_vivo(&m, 1));
         assert!(!es_mensaje_vivo(&m, 0));
         assert!(es_mensaje_en_epoch(&m, 1));
-        // La compactación (patrón 4): bajo presupuesto no se compacta.
+        // Compaction (pattern 4): low budget does not compact.
         assert_eq!(plan_compactacion(10, 100, 10, 3), None);
         assert_eq!(plan_compactacion(200, 100, 200, 50), Some(150));
-        // Y si el resumen es peor que el historial, el ahorro es 0.
+        // And if the summary is worse than the history, the savings is 0.
         assert_eq!(plan_compactacion(200, 100, 200, 500), Some(0));
         // El prefijo común (idempotencia).
         let a = vec!["1".to_string(), "2".to_string()];
@@ -2255,7 +2255,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn el_bosque_y_el_estado_de_la_sesion_se_persisten() {
         let s = store("estado");
         let mut x = SesionAcp::nueva("ses-11", "/tmp");
@@ -2266,37 +2266,37 @@ mod tests {
         assert_eq!(leida.estado, EstadoSesion::Cancelada);
         assert!(!leida.estado.admite_prompt());
         assert_eq!(leida.turnos, 7);
-        // Y un estado desconocido cae en "activa" (tolerante, como el tablón).
+        // And an unknown state falls into "active" (tolerant, like the plank).
         assert_eq!(
             EstadoSesion::desde_nombre("inventado"),
             EstadoSesion::Activa
         );
     }
 
-    // ── EL BOSQUE (patrón 3) ───────────────────────────────────────────
+    // ── THE FOREST (pattern 3) ───────────────────── ──────────────────────
 
-    /// Un bosque con una **rama**: tres nodos, el último cuelga del
-    /// primero (la rama original queda intacta).
+    // / A forest with a **branch**: three nodes, the last one hanging from the
+    // / first (the original branch remains intact).
     fn bosque_con_rama(id: &str) -> crate::message_tree::Estado {
         let mut b = crate::message_tree::Estado::nuevo(id.to_string());
         let raiz = b.anadir_mensaje("user", "hola").expect("raiz");
         b.anadir_mensaje("assistant", "adios").expect("hijo");
-        // Se vuelve a la raíz y se sigue por otro camino: eso es una rama.
+        // You return to the root and follow another path: that is a branch.
         b.revertir_a(raiz).expect("vuelve a la raiz");
         b.anadir_mensaje("user", "otro camino").expect("rama");
         b
     }
 
-    #[test]
+    # [test]
     fn el_bosque_se_guarda_y_vuelve_igual() {
-        // MEASURED (patrón 3 + 10): el bosque vive en la tabla medida
+        // MEASURED (3 + 10 pattern): the forest lives in the measured table
         // `message_nodes` y al reabrir la base vuelve **igual** (la
-        // topología, el historial de cada nodo y la cabeza viva).
+        // topology, the history of each node and the live head).
         let store = store("bosque");
         let b = bosque_con_rama("ses-bosque");
         crate::acp_session_store::guardar_bosque(store.conexion(), &b).expect("guarda el bosque");
 
-        // Las filas están en la tabla MEDIDA (y sólo en ésa).
+        // The rows are in the MEASURE table (and only in that one).
         let filas: i64 = store
             .conexion()
             .query_row(
@@ -2307,7 +2307,7 @@ mod tests {
             .expect("cuenta los nodos");
         assert_eq!(filas, 3, "tres nodos en `message_nodes`");
 
-        // Cerrar y reabrir la base (otra conexión al mismo fichero).
+        // Close and reopen the database (another connection to the same file).
         let ruta = store.ruta().expect("ruta").to_path_buf();
         drop(store);
         let store2 = AcpSesionStore::open(&ruta).expect("reabre el store");
@@ -2315,8 +2315,8 @@ mod tests {
             .expect("carga el bosque")
             .expect("hay bosque");
 
-        // El bosque vuelve **igual**: los mismos nodos, los mismos padres,
-        // el mismo historial y la misma cabeza.
+        // The forest returns **the same**: the same nodes, the same parents,
+        // the same history and the same head.
         assert_eq!(leido, b);
         assert_eq!(leido.raices().len(), 1);
         assert_eq!(leido.nodos[&3].padre, Some(1), "la rama cuelga de la raíz");
@@ -2327,7 +2327,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn guardar_el_bosque_dos_veces_no_duplica_nada() {
         // MEASURED: el guardado es un `upsert` ⇒ es **idempotente**.
         let store = store("bosque-idem");
@@ -2356,7 +2356,7 @@ mod tests {
         assert_eq!(cabezas, 1, "una sola cabeza viva");
     }
 
-    #[test]
+    # [test]
     fn una_sesion_sin_bosque_no_inventa_uno() {
         // `None` = "no hay bosque guardado" (distinto de "hay uno vacío").
         let store = store("bosque-vacio");
@@ -2369,9 +2369,9 @@ mod tests {
         assert!(ids.is_empty(), "no hay ningún bosque: {:?}", ids);
     }
 
-    #[test]
+    # [test]
     fn si_el_bosque_no_se_puede_guardar_el_error_es_tipado() {
-        // El fallo del almacén **no borra nada**: el bosque sigue en
+        // The warehouse failure **does not erase anything**: the forest is still in
         // memoria (el parámetro es `&Estado`) y el error es **tipado** (no
         // un pánico).
         let ruta = ruta_temporal("bosque-solo-lectura");
@@ -2386,14 +2386,14 @@ mod tests {
             ErrorStore::Sqlite(_) | ErrorStore::EsquemaIncompatible(_) => {}
             otro => panic!("esperaba un error de SQLite, {:?}", otro),
         }
-        // El bosque sigue intacto en memoria.
+        // The forest remains intact in memory.
         assert_eq!(b.nodos.len(), 3);
         assert_eq!(b.cabeza, Some(3));
     }
 
-    #[test]
+    # [test]
     fn borrar_la_sesion_se_lleva_su_bosque() {
-        // El borrado es EXPLÍCITO ⇒ el bosque va con la sesión.
+        // The deletion is EXPLICIT ⇒ the forest goes with the session.
         let store = store("bosque-borrar");
         let b = bosque_con_rama("ses-borrar");
         crate::acp_session_store::guardar_bosque(store.conexion(), &b).expect("guarda");

@@ -1,4 +1,4 @@
-# Investigación NPU — ¿se puede usar de verdad la NPU de este dispositivo?
+# NPU research — can the NPU of this device really be used?
 
 > Medición y fuentes. **Nada de lo que sigue es suposición**: cada cifra sale
 > de una ejecución real o de una fuente citada. Lo que no se ha podido
@@ -11,7 +11,7 @@ Android 14 (`UP1A.231005.007`), kernel `5.4.242-28575149-abG998BXXSBGXED`.
 
 ---
 
-## 1. Veredicto corto
+# #1. Short verdict
 
 | Pregunta | Respuesta |
 |---|---|
@@ -23,7 +23,7 @@ Android 14 (`UP1A.231005.007`), kernel `5.4.242-28575149-abG998BXXSBGXED`.
 
 ---
 
-## 2. Lo que sí funciona: backend NNAPI real
+# #2. What does work: real NNAPI backend
 
 Implementado en `rust-core/src/npu_nnapi.rs` (v13.2):
 
@@ -39,7 +39,7 @@ Implementado en `rust-core/src/npu_nnapi.rs` (v13.2):
 * **Telemetría honesta**: `executed_on_hardware`, `fallback_reason`,
   `vision_backend`. La UI **nunca** dice "NPU LIVE" si no se ejecutó.
 
-### 2.1 Cómo se ha probado sin el Exynos
+# ## 2.1 How it has been tested without the Exynos
 
 En el entorno de desarrollo **no hay** `libneuralnetworks.so`, así que el
 camino NNAPI no puede ejecutarse aquí. Para no quedarse en "fantasmadas" se
@@ -70,7 +70,7 @@ zero-padding inventaba bordes fantasma que la CPU de referencia no tenía.
 > sobre el silicio Exynos requiere el dispositivo; el protocolo está en
 > `docs/NPU_REAL.md` §3.
 
-### 2.2 Visión continua (para que el NPU no esté ocioso)
+# ## 2.2 Continuous view (so that the NPU is not idle)
 
 El hallazgo que explicaba por qué el NPU estaba infrautilizado: `power_policy.rs`
 leía el governor de `policy0` (cluster **pequeño**, que en Android está siempre
@@ -89,9 +89,9 @@ equivalencia y veredicto).
 
 ---
 
-## 3. Lo que NO se puede: el LLM en el NPU
+# # 3. What you CANNOT: the LLM at the NPU
 
-### 3.1 Por qué (motivos técnicos, no opinión)
+# ## 3.1 Why (technical reasons, not opinion)
 
 * **NNAPI no tiene operaciones de atención** ni soporte de formas dinámicas:
   un transformer necesita KV-cache dinámico y `Softmax` sobre tensores que
@@ -101,7 +101,7 @@ equivalencia y veredicto).
   Exynos se usa **vía NNAPI desde Android**, no desde llama.cpp.
 * **Vulkan/Mali como acelerador del LLM: descartado por medición** (abajo).
 
-### 3.2 Medición en este mismo Galaxy S21
+# ## 3.2 Measurement on this same Galaxy S21
 
 Qwen2.5-0.5B-Instruct Q4_K_M, 4 hilos (fuente: measurements del propio
 dispositivo, mismo banco que `docs/LLM_SWITCH_PLAN.md`):
@@ -118,7 +118,7 @@ sólo compensa si `prompt > 5,26× salida`. En un episodio SEERE típico
 GPU 2644 ms. → **CPU por defecto**, con la decisión calculada en
 `GET /api/llm_route` y explicada en la UI.
 
-### 3.3 Precedente que confirma el patrón
+# ## 3.3 Precedent confirming the pattern
 
 En RK3588 (NPU+NPU para LLM, referencia del ecosistema): decode del NPU
 **5,3 tok/s** vs CPU **7,4 tok/s**, y sólo con `MUL_MAT`/`MUL_MAT_ID`
@@ -127,7 +127,7 @@ salvo con kernels específicos y operadores completos.
 
 ---
 
-## 4. Camino Snapdragon (para otros dispositivos, NO para este)
+# #4. Snapdragon Way (for other devices, NOT this one)
 
 El prompt maestro menciona la receta de Qualcomm. **Aquí no aplica**: este
 móvil es Exynos. Se documenta igual para que la receta no se pierda:
@@ -146,7 +146,7 @@ para cargas de forma fija (visión, siempre-a-on).
 
 ---
 
-## 5. Receita reproducible en el dispositivo
+# #5. Recipe playable on the device
 
 ```bash
 # 1) ¿Qué dispositivos y NNAPI hay?
@@ -166,7 +166,7 @@ curl -H "X-API-Key: $KEY" http://127.0.0.1:9090/api/npu_bench?iters=20
 #    el dispositivo no expone NNAPI: no se puede usar el NPU (y la UI lo dice).
 ```
 
-### 5.1 Flags de compilación del LLM (para Exynos)
+# ## 5.1 LLM compilation flags (for Exynos)
 
 ```
 GGML_CPU_ARM_ARCH=armv8.2-a+dotprod+i8mm
@@ -176,7 +176,7 @@ GGML_CPU_KLEIDIAI=ON        # off por defecto; requiere AArch64 y KleidiAI >= 1.
 
 ---
 
-## 6. Resumen ejecutivo para el informe
+# #6. Executive summary for the report
 
 1. La NPU **sí se usa** en este dispositivo, pero **para visión INT8 de forma
    fija**, vía NNAPI, con binding explícito al dispositivo acelerador y

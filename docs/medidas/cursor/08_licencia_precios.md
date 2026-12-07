@@ -1,4 +1,4 @@
-# CONTRATO 8 — LICENCIA, PRECIOS Y CONDICIONES
+# CONTRACT 8 — LICENSE, PRICES AND CONDITIONS
 
 Fuente: `usr/share/cursor/resources/app/LICENSE.txt` (25 725 B),
 `usr/share/cursor/resources/app/ThirdPartyNotices.txt` (185 562 B),
@@ -6,7 +6,7 @@ Fuente: `usr/share/cursor/resources/app/LICENSE.txt` (25 725 B),
 
 ---
 
-## 8.1 ⚠️ HALLAZGO CRÍTICO: la EULA prohíbe explícitamente la ingeniería inversa
+# #8.1 ⚠️ CRITICAL FINDING: EULA explicitly prohibits reverse engineering
 
 `LICENSE.txt`, cabecera literal:
 ```
@@ -19,7 +19,7 @@ This End User License Agreement (this "Agreement") is a binding agreement betwee
 Anysphere Inc. ("Cursor", "we", "our", or "us").
 ```
 
-### §1.2 Limited License — literal
+# ## §1.2 Limited License — literal
 
 > *"Subject to this Agreement, you are hereby granted a limited, non-exclusive,
 > **non-transferable**, and freely revocable license to install and use the executable form of
@@ -27,7 +27,7 @@ Anysphere Inc. ("Cursor", "we", "our", or "us").
 > permitted by the features of the Software. Cursor may terminate this license at any time for
 > any reason or no reason."*
 
-### §1.3 Use Restrictions — literal (el párrafo clave)
+# ## §1.3 Use Restrictions — literal (the key paragraph)
 
 > *"Except as expressly specified in this Agreement, you may not:
 > **(a) copy, modify, adapt, translate, prepare derivative works from, reverse engineer,
@@ -40,7 +40,7 @@ Anysphere Inc. ("Cursor", "we", "our", or "us").
 > (e) use the Software in any manner that exceeds the scope of use expressly permitted in this
 > Agreement; or (f) permit any third party to do any of the foregoing."*
 
-### Qué significa esto para MegaDaemon (distinción importante)
+# ## What this means for MegaDaemon (important distinction)
 
 | Actividad | ¿ Permitido por la EULA de Cursor? | Razonamiento |
 |---|---|---|
@@ -50,7 +50,7 @@ Anysphere Inc. ("Cursor", "we", "our", or "us").
 | **Redistribuir** los ficheros extraídos (`contratos/ficheros/*`) | **NO** | §1.3(b). Deben quedarse en zona de artefactos privados, no en un repo público. |
 | **Extraer las herramientas/los nombres** de tool y reimplementarlas | **Zona gris a favor** | Los nombres son hechos funcionales ( interoperabilidad), no expresión. Pero redactar "nombres de 73 tools + tipos de error" en un doc **público** es微量 redistribution de información del producto → **recomendación: mantenerlo en artefactos privados**. |
 
-### Otras cláusulas relevantes (resumen honesto del resto)
+# ## Other relevant clauses (honest summary of the rest)
 
 - **§9.2 Arbitraje individual obligatorio** y **§9.3 renuncia a acción colectiva / jurado**
   (destacado en mayúsculas en el preámbulo).
@@ -59,7 +59,7 @@ Anysphere Inc. ("Cursor", "we", "our", or "us").
 
 ---
 
-## 8.2 ThirdPartyNotices — qué terceros hay dentro
+# #8.2 ThirdPartyNotices — what third parties are inside
 
 `ThirdPartyNotices.txt` (185 562 B). El daemon trae además su propio fichero de licencias:
 `extensions/cursor-agent-host/dist/agent-host-daemon/dist/bin/daemon.cjs.LEGAL.txt` (11 025 B).
@@ -104,7 +104,7 @@ para MegaDaemon**: usar `re2` (crate de Rust) en vez de `regex` para los matcher
 
 ---
 
-## 8.4 Precios y planes
+# #8.4 Pricing and plans
 
 **NOT MEASURED / NO PRESENTE EN EL PAQUETE.** Razón medible: en los bundles analizados
 (`workbench.desktop.main.js`, `cursor-agent-host`, `cursor-mcp`, `molten`) los literales de
@@ -126,7 +126,7 @@ NO son recuperables del paquete.** Hay que leerlos en `cursor.com/pricing` (con 
 
 ---
 
-## 8.5 Valoración para MegaDaemon
+# #8.5 Rating for MegaDaemon
 
 | Aspecto | Valoración | Motivo |
 |---|---|---|

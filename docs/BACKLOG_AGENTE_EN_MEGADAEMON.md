@@ -1,4 +1,4 @@
-# Backlog: el agente (yo) DENTRO de MegaDaemon — API + interfaz (2026-11-23)
+# Backlog: the agent (me) INSIDE MegaDaemon — API + interface (2026-11-23)
 
 > Lo pidió el jefe el 2026-11-23, literalmente:
 >
@@ -27,7 +27,7 @@ inventado: lo que no se ha medido, está marcado como **NOT MEASURED**.
 > daemon, la hoja de ruta P0..P4 con su puerta de aceptación y el primer
 > corte ya implementado (`rust-core/src/protocol.rs`).
 
-## 1. Lo que YA existe (medido) — la API del daemon
+# #1. What ALREADY exists (measured) — the daemon API
 
 | Qué | Dónde | Estado |
 |---|---|---|
@@ -46,14 +46,14 @@ OpenAI-compatible puede hablar con el daemon si apunta a
 
 ---
 
-## 2. Lo que falta (medido)
+# # 2. What is missing (measured)
 
-### 2.1 No hay interfaz de chat con el agente
+# ## 2.1 No agent chat interface
 `webui.rs` sirve la interfaz del cockpit, pero no hay ninguna página que
 permita **hablar con el agente** por el gateway. El usuario tiene que usar
 `curl` contra `/v1/chat/completions`.
 
-### 2.2 El cliente de Antigravity es Python y el móvil NO tiene Python
+# ## 2.2 The Antigravity client is Python and the mobile does NOT have Python
 `core/` (16 ficheros: `megadaemon.py`, `minidaemon.py`, `brain.py`, `router.py`,
 `process_supervisor.py`, `rust_bridge.py`, …) es **Python 2/3**.
 
@@ -65,7 +65,7 @@ MEASURED en `docs/SOFTWARE_INSTALLED.md` (2026-11-23, S21 Ultra por root):
 ejecutar ese Python en el móvil: hay que **portar el cliente a Rust** (o a
 WASM) y conectarlo al `/v1/chat/completions` y al `/v2` del daemon.
 
-### 2.3 El agente (yo) no trabaja por el daemon
+# ## 2.3 The agent (me) does not work for the daemon
 El trabajo del agente se hace hoy con scripts sueltos (`tools/*.sh`) y con la
 tool MCP del harness, no contra la API del daemon. Mientras sea así, la
 integración es **nominal**: el daemon expone la API, pero nadie (ni el agente)
@@ -73,9 +73,9 @@ la usa como cliente.
 
 ---
 
-## 3. Backlog con puerta de aceptación
+# #3. Backlog with acceptance gate
 
-### P0-1 · Página de chat con el agente en la UI web del cockpit
+# ## P0-1 · Agent chat page in the cockpit web UI
 Una página nueva servida por el daemon (mismo origen, sin dependencias
 externas: el móvil no tiene node) con: modelo (del vault), prompt, respuesta,
 y botón de enviar.
@@ -84,14 +84,14 @@ devuelve la respuesta de un proveedor real del vault, y el cuerpo de la
 petición sale por `POST /v1/chat/completions` (se comprueba en el log del
 daemon, no en el navegador).
 
-### P0-2 · El daemon puede hablar consigo mismo
+# ## P0-2 · The daemon can talk to itself
 El gateway debe poder enrutar una petición al **proveedor local** (SEERE /
 motor local) y no sólo a proveedores remotos, para que el agente pueda
 usar el daemon como cliente de sí mismo sin salir a Internet.
 **Puerta**: `POST /v1/chat/completions` con el modelo local devuelve respuesta
 **sin** salir a la red (verificable en el log de peticiones).
 
-### P1-1 · Puerto a Rust del cliente de Antigravity (el «GUI»)
+# ## P1-1 · Port to Rust from the Antigravity client (the "GUI")
 Empezar por `core/brain.py` + `core/router.py` (los que hablan con el modelo)
 y `core/rust_bridge.py` (que ya habla con Rust ⇒ el camino existe).
 **Puerta**: el mismo diálogo que hoy hace `brain.py` se reproduce con el
@@ -103,14 +103,14 @@ sueltos: así hay una sola fuente de verdad.
 **Puerta**: el cliente Rust lee estado, tareas y salud **sólo** por HTTP del
 daemon (verificable: sin acceso directo a `state/`).
 
-### P2-1 · El agente trabaja por el daemon (tools propias en MCP)
+# ## P2-1 · The agent works through the daemon (own tools in MCP)
 `board` (tasks), `bus` (publicación), `backup` y `automation` han de ser
 herramientas MCP propias del daemon, para que el trabajo del agente en
 cualquier nodo pase por la misma API que ve el usuario.
 **Puerta**: una tarea del tablón creada por el agente aparece en el cockpit
 **y** se puede ejecutar desde la UI nueva.
 
-### P2-2 · La cuota se respeta desde el daemon
+# ## P2-2 · The quota is respected from the daemon
 El veto de presupuesto (`daily_budget_permite`) ya está en el camino del
 chat; falta que la **interfaz** lo muestre (por qué una respuesta no salió:
 proveedor de pago, cuota, retired) en vez de fallar en silencio.
@@ -119,7 +119,7 @@ proveedor de pago, cuota, retired) en vez de fallar en silencio.
 
 ---
 
-## 4. Riesgos medidos que condicionan el plan
+# # 4. Measured risks that condition the plan
 
 1. **Sin node ni python3 en el móvil** ⇒ nada de Electron ni de Python: el
    cliente tiene que ser Rust (o WASM servido por el propio daemon).
@@ -154,7 +154,7 @@ proveedor de pago, cuota, retired) en vez de fallar en silencio.
 > y `docs/ROTACION-CREDENCIALES.md`). No sustituye a §3: lo de aquí es lo que ya
 > está **medido y entregado**.
 
-### 6.1 H2/H3 — la interfaz existe ya (Jetski × API v2)
+# ## 6.1 H2/H3 — interface already exists (Jetski × API v2)
 
 `web/cockpit_antigravity.html` — una sola página, sin dependencias externas (el móvil
 no tiene `node`), con:
@@ -175,7 +175,7 @@ petición sale por `POST /api/chat`** (se comprueba en el log del daemon, no en 
 navegador). *NO verificado en el móvil: el túnel daba 502 durante esta sesión
 (`curl` → `http=502` contra `MEGADAEMON_URL` ⇒ no es la credencial, es el móvil).*
 
-### 6.2 H4/P2-1 — el agente es un nodo del sistema
+# ## 6.2 H4/P2-1 — the agent is a system node
 
 `tools/registrar-agente-general.py` — **idempotente** y **dry-run por defecto**
 (el mismo patrón que `tools/md-repair-entorno.sh`: *un diagnóstico que escribe estado
@@ -191,7 +191,7 @@ Da de alta `agent-general@cloud-compute-new-hjn5f` en `state/board.sqlite`
 sus 5 tareas en el tablón. El registro por fichero es `state/agents/agent-general.json`
 (mismo esquema que `state/agents/inventory-agent.json`).
 
-### 6.3 Lo que la auditoría añadió al backlog (P0, sin cerrar)
+# ## 6.3 What the audit added to the backlog (P0, unclosed)
 
 - **P0 · `main` está roto y es PÚBLICO**: marcadores de conflicto sin resolver en
   `state/mesh_board.json:3-7` ⇒ **el bus no parsea como JSON**. Culpables medidos:
@@ -204,7 +204,7 @@ sus 5 tareas en el tablón. El registro por fichero es `state/agents/agent-gener
   repo** — 0 coincidencias comparando el valor completo (sha256) contra las 81 puntas
   de rama. Esa rotación ya está hecha.
 
-### 6.4 Nota de trazabilidad
+# ## 6.4 Traceability note
 
 | afirmación | de dónde sale |
 |---|---|

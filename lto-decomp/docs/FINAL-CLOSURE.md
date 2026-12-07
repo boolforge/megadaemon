@@ -2,7 +2,7 @@
 
 **Generated:** 2026-10-16T03:58Z
 
-## Document-local defects
+# # Document-local defects
 
 All 16 original findings (F-01 … F-16) closed honestly.
 24 of 27 new defects (N1–N27) closed; 3 acknowledged as non-defects or cosmetic (N17, N19, N20, N24).
@@ -10,7 +10,7 @@ All 16 original findings (F-01 … F-16) closed honestly.
 Extended linter: 0 issues on v3.2.1.
 Executable checks: 5/5 pass (overlap, polarity, alignment, conformal, badges).
 
-## What remains outside document scope
+# # What remains outside document scope
 
 1. CIRX is still a roadmap (no production lifter satisfying I1–I4).
 2. Layer 5 relational harness does not exist.

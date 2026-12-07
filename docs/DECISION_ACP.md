@@ -48,7 +48,7 @@
 | `extensions.rs` | nuestras extensiones `mdaemon/*` y las de terceros que nos sirvan | **hecho**: `protocol_acp.rs` (extensiones propias con namespace `mdaemon/`) |
 | `permissions.rs` | `policy/evaluate` con **deny > ask > allow** y el sandbox | **hecho**: `rust-core/src/protocol_acp/permisos.rs` (7 tests) |
 
-### 3.1 Lo que hay y cómo se usa
+# ## 3.1 What there is and how to use it
 
 * CLI: `megadaemon-core acp-transport <parsear|enmarcar|ids>`,
   `megadaemon-core acp-sesion <nueva|listar|cancelar|reanudar|fork|bosque>`,
@@ -61,7 +61,7 @@ un crate aislado (sólo `serde`/`serde_json`) que incluye el
 se copiaron **verbatim** al mismo crate y se ejecutaron.  El crate completo
 se valida en el CI.
 
-### 3.2 Lo que NO está (y por qué)
+# ## 3.2 What is NOT (and why)
 
 * **Persistencia de sesiones**: el registro es **global del proceso** (en
   memoria).  ACP no dice dónde guarda el cliente el historial (lo trae con
@@ -74,7 +74,7 @@ se valida en el CI.
 * **ACP v2**: no se activa (`unstable_protocol_v2`): sólo Devin Desktop lo
   habla y el registro oficial no lo prueba (medido, tabla de la §1).
 
-## 4. Lo que NO se copia
+# # 4. What is NOT copied
 
 Las extensiones de terceros (`cognition.ai/*` de Devin, `mcode/*` de MiniMax,
 `acpira/*`) quedan **documentadas**, no copiadas: son de productos

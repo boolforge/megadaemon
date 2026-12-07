@@ -1,4 +1,4 @@
-# PENDIENTES DE LA FLOTA — el parte completo, para terminarlo TODO
+# FLEET PENDINGS — the complete part, to finish EVERYTHING
 
 > MEASURED (2026-11-30, 22:20 UTC): todas las cifras de este documento son
 > medidas, no estimadas.  El origen de cada una está dicho.
@@ -11,7 +11,7 @@ en qué orden hay que hacerlo para que cada paso deje el repo **verde**.
 
 ## 0. ESTADO MEASURED HOY (2026-11-30, 23:30 UTC) — `main` = `5b46d88`
 
-### 0.1 Lo que se ha cerrado en este turno
+# ## 0.1 What has been closed this turn
 
 | # | qué | MEASURED |
 |---|---|---|
@@ -25,7 +25,7 @@ en qué orden hay que hacerlo para que cada paso deje el repo **verde**.
 | 8 | Seguridad de F4 | `drive_renovar.rs` con `cuerpo_seguro()`: un 200 de OAuth sin `refresh_token` ya no filtra el `access_token` al log |
 | 9 | 5 commits del jefe (`agent/frontera-ffi-2026-11-30`) + `5b46d88` (F6) integrados | `main` = `5b46d88` |
 
-### 0.2 Bugs REALES encontrados al integrar (ninguno era de formato)
+# ## 0.2 REAL Bugs found when integrating (none were formatting)
 
 1. **`DynLib::get`/`get_opaco` no resolvían NINGÚN símbolo**: pasaban el nombre sin el NUL final y `libloading` lo exige (`cstr_cow_from_bytes`) ⇒ `dlsym` no se llamaba siquiera.
 2. **E0119 en `sys/nnapi.rs`** (6 implementaciones conflictivas): los `type FnX = extern "C" fn(...)` son *aliases estructurales* ⇒ dos símbolos con la misma firma son el mismo tipo.
@@ -38,7 +38,7 @@ en qué orden hay que hacerlo para que cada paso deje el repo **verde**.
 9. El medidor de `unsafe` **doblaba el conteo de la frontera** ⇒ la métrica "% confinado" mentía (decía 100 % con 33 bloques fuera).
 10. `tools/integrar-rama.py` comparaba contra `HEAD` del worktree (no contra `origin/main`) ⇒ **trabajo perdido en silencio** (lo detectó y corrigió el jefe).
 
-### 0.3 El BARRIDO de la flota (con la herramienta ya corregida)
+# ## 0.3 The SWEEP of the fleet (with the tool already corrected)
 
 * **Ramas** (73; 22 con trabajo frente a `origin/main`): `ausentes = 0` en 20 y `ausentes = 1` en 2 (`feat/nativo-f3` y `feat/nativo-f6`).
   Los 2 "ausentes" son **`movil/mod.rs` y `pc/mod.rs`**: la geometría ANTIGUA (`mod.rs`) del trabajo de F3 y F6, que en `main` está con la geometría NUEVA (`mobile.rs` + `movil/`, `pc.rs` + `pc/`).  Verificado fichero a fichero ⇒ **NO se ha perdido trabajo de la flota**.
@@ -61,7 +61,7 @@ en qué orden hay que hacerlo para que cada paso deje el repo **verde**.
 
 ## 1. EL CENSO (medido)
 
-### 1.1 Las sesiones
+# ## 1.1 The sessions
 
 | estado | sesiones | qué significa |
 |---|---|---|
@@ -74,7 +74,7 @@ en qué orden hay que hacerlo para que cada paso deje el repo **verde**.
 **Lo importante**: el trabajo **commiteado** está el 100 % integrado (ver
 §2).  Lo que queda vivo son **44 sesiones con trabajo sin commitear**.
 
-### 1.2 Las ramas
+# ## 1.2 The branches
 
 73 ramas.  27 con trabajo único frente a `origin/main`.  De esas 27:
 
@@ -92,7 +92,7 @@ ramas × 1.000+ ficheros) deja **11** ficheros, y **10** son de formato
 
 ---
 
-## 2. LO QUE YA ESTÁ INTEGRADO (no hay que rehacerlo)
+# # 2. WHAT IS ALREADY INTEGRATED (no need to redo it)
 
 Los 6 frentes de la nativización + las pistas de seguridad, 22 commits en
 `main`:
@@ -110,13 +110,13 @@ Los 6 frentes de la nativización + las pistas de seguridad, 22 commits en
 
 ---
 
-## 3. LOS 44 AGENTES CON TRABAJO SIN COMMITEAR
+# # 3. THE 44 AGENTS WITH UNCOMMITTED WORK
 
 Cada fila es una sesión **viva** con una tarea concreta.  Las que están
 resueltas por el merge se marcan; el resto hay que retomarlas.
 
 
-### IDLE (status 2: 3-8 h sin actividad) — 44
+# ## IDLE (status 2: 3-8 h without activity) — 44
 
 | sesión | agente | tarea |
 |---|---|---|
@@ -165,7 +165,7 @@ resueltas por el merge se marcan; el resto hay que retomarlas.
 | `9132b984` | General | Trazar decisión de l |
 | `42765510` | Mavis | [ROL] Actúa como un Ingeniero |
 
-### status 0 (sin estado claro) — 14
+# ## status 0 (no clear status) — 14
 
 | sesión | agente | tarea |
 |---|---|---|
@@ -187,14 +187,14 @@ resueltas por el merge se marcan; el resto hay que retomarlas.
 
 ---
 
-## 4. EL SHELL QUE QUEDA POR PASAR A RUST
+# # 4. THE SHELL THAT REMAINS TO GO TO RUST
 
 MEASURED (`tools/check-nativo.sh`): **40 %** de nativización · **16.237**
 líneas de shell pendientes en **73** ficheros · **11.067** líneas
 irreducibles (portón + módulos Magisk + banco + infra del CI) en 37
 ficheros.
 
-### 4.1 La regla de oro del retirement
+# ## 4.1 The golden rule of retirement
 
 **No se borra un script que otro script use.**  MEASURED: el shell tiene un
 grafo de dependencias real (p. ej. `99-megadaemon.sh` → `auto-update.sh`,
@@ -210,9 +210,9 @@ fallback en el móvil (`exec nativo || exec legacy`).  MEASURED: son
 `tunnel-watchdog.sh`, `91-adb-tcp.sh`, `antigravity-task-runner.sh` y
 `antigravity-task-supervisor.sh`.
 
-### 4.2 La tabla (orden de retirada)
+# ## 4.2 The table (withdrawal order)
 
-### OLA 1 (se pueden retirar YA: nadie los usa y hay equivalente nativo) — 19 ficheros, 4244 lineas
+# ## WAVE 1 (they can be removed NOW: no one uses them and there is a native equivalent) — 19 files, 4244 lines
 | `deploy/91-adb-tcp.sh` | 89 | `movil::adb::correr` |
 | `deploy/antigravity-task-supervisor.sh` | 229 | `movil::antigravity::correr_supervisor` |
 | `deploy/backup_phone.sh` | 192 | `pc::backup::respaldar` |
@@ -233,7 +233,7 @@ fallback en el móvil (`exec nativo || exec legacy`).  MEASURED: son
 | `deploy/rom_migrate.sh` | 329 | `pc::rom::migrar_rom` |
 | `tools/megadaemon-movil.sh` | 1027 | `movil::instalador::instalar` (GENERADO por `tools/generar-movil.py`) |
 
-### RESTO (dependen de algo o no hay equivalente nativo) — 53 ficheros, 11564 lineas
+# ## REST (depend on something or there is no native equivalent) — 53 files, 11564 lines
 | `deploy/97-megadaemon-keeper.sh` | 422 | usa: 99-megadaemon.sh | `movil::keeper::correr` |
 | `deploy/98-cloudflared.sh` | 460 | usa: tunnel-watchdog.sh | `movil::supervisor::correr_tunel` |
 | `deploy/99-megadaemon.sh` | 1927 | usa: 98-cloudflared.sh, auto-update.sh, tunnel-watchdog.sh | `movil::supervisor::correr` |
@@ -295,7 +295,7 @@ de `tools/nativo-allowlist.txt`, (3) se comprueba con
 tools/verificar-commit.sh <lo que toque>` ⇒ si el `rustfmt` lo que se toca
 es Rust, y el módulo se queda sin referencias ⇒ `md-gates modulos`.
 
-### 4.3 Lo que NO se puede retirar todavía (y por qué)
+# ## 4.3 What CANNOT be withdrawn yet (and why)
 
 | script | por qué |
 |---|---|
@@ -305,12 +305,12 @@ es Rust, y el módulo se queda sin referencias ⇒ `md-gates modulos`.
 
 ---
 
-## 5. EL PYTHON QUE QUEDA
+# #5. THE PYTHON THAT REMAINS
 
 MEASURED: **468** ficheros `.py`, **82.168** líneas (sin `artifacts/`,
 `vendor/` ni `target/`).
 
-### 5.1 Irreducible (52.762 líneas) — y por qué
+# ## 5.1 Irreducible (52,762 lines) — and why
 
 | carpeta | líneas | por qué es irreducible |
 |---|---|---|
@@ -320,7 +320,7 @@ MEASURED: **468** ficheros `.py`, **82.168** líneas (sin `artifacts/`,
 | `rust-core/assets/sync_extract.py` | 682 | **embebido** en el binario (`include_str!` en `sync.rs:31`) ⇒ es el extractor que corre en el móvil. |
 | `go-retool/`, `core/`, `lto-decomp/` | 3.689 | arnés de RE y el Snatcher original. |
 
-### 5.2 Candidato a nativizar (29.406 líneas, 135 ficheros)
+# ## 5.2 Candidate to nativize (29,406 lines, 135 files)
 
 Casi todo es `tools/regenerar-go/` (el pipeline de RE-Go: **infraestructura**,
 no producto) y herramientas de análisis.  Los que **sí** son producto y
@@ -337,7 +337,7 @@ tienen equivalente Rust:
 
 ---
 
-## 6. LOS 3 BLOQUEOS REALES (no son código)
+# #6. THE 3 REAL LOCKS (they are not code)
 
 1. **La credencial de Drive está REVOCADA** (HTTP 400 `invalid_grant` con las
    dos credenciales del sandbox).  Sin una credencial válida no hay backup,
@@ -357,7 +357,7 @@ tienen equivalente Rust:
 
 ---
 
-## 7. EL ORDEN DE ATAQUE (para que cada paso deje el repo verde)
+# # 7. THE ORDER OF ATTACK (so that each step leaves the repo green)
 
 1. **Ola 1 del shell** (§4.2): 20 ficheros, 4.673 líneas, sin dependencias.
    Sube la nativización de 40 % a ~57 %.
@@ -375,7 +375,7 @@ tienen equivalente Rust:
 
 ---
 
-## 8. CÓMO SE TRABAJA CADA PASO
+# # 8. HOW EACH STEP IS WORKED
 
 * **Un commit = un ámbito**, con `git add <ruta exacta>` (nunca `-A`).
 * Gate obligatorio antes de commitear:
@@ -389,13 +389,13 @@ tienen equivalente Rust:
 
 ---
 
-## 9. LO QUE ESTABA PLANIFICADO O DOCUMENTADO Y AÚN NO ESTÁ IMPLEMENTADO
+# #9. WHAT WAS PLANNED OR DOCUMENTED AND IS NOT YET IMPLEMENTED
 
 REGISTRO (2026-11-30, 23:30 UTC).  Cada fila es algo que **está escrito**
 (un plan, una tabla, un doc) pero **no está en el código**.  La columna
 "dónde está escrito" es la referencia; la de "MEASURED" es el estado real.
 
-### 9.1 DEL SHELL (documentado en §4 de este parte)
+# ## 9.1 SHELL (documented in §4 of this part)
 
 | # | lo planificado | dueño | MEASURED del estado |
 |---|---|---|---|
@@ -405,7 +405,7 @@ REGISTRO (2026-11-30, 23:30 UTC).  Cada fila es algo que **está escrito**
 | 4 | Los **53 scripts de `tools/`** sin equivalente nativo (la tabla de §4.2) | root | PENDIENTE: son la cola larga (≈6.900 líneas) |
 | 5 | Las **olas 2-4** (dependientes, por orden topológico) | root | PENDIENTE: el grafo de dependencias está medido en §4.1 |
 
-### 9.2 DEL PYTHON (documentado en §5 de este parte)
+# ## 9.2 OF THE PYTHON (documented in §5 of this part)
 
 | # | lo planificado | dueño | MEASURED del estado |
 |---|---|---|---|
@@ -422,7 +422,7 @@ REGISTRO (2026-11-30, 23:30 UTC).  Cada fila es algo que **está escrito**
 | 11 | **213 `unwrap()` + 19 `expect()` + 1 `panic!()` en PRODUCCIÓN** | root | PENDIENTE (medido por `tools/measure_prod_risk.py`).  La vía es `#![deny(clippy::unwrap_used)]` por módulo (el `context.rs` y el `efectos.rs` ya lo hacen) |
 | 12 | **2.546 avisos de `missing_docs`** | todos | PENDIENTE: el lint de raíz es `warn` (no `deny`) ⇒ el CI se llena de ruido.  El plan era subirlo a `deny` cuando el contador llegue a 0 |
 
-### 9.4 DE LOS PLANES Y LAS AUDITORÍAS (documentos escritos, código sin hacer)
+# ## 9.4 PLANS AND AUDITS (written documents, unmade code)
 
 | # | lo planificado | dueño | MEASURED del estado |
 |---|---|---|---|
@@ -431,7 +431,7 @@ REGISTRO (2026-11-30, 23:30 UTC).  Cada fila es algo que **está escrito**
 | 15 | **Auditoría de calidad del 23-11** | root | PENDIENTE de re-ejecutar: `docs/AUDITORIA-CALIDAD-2026-11-23.md` |
 | 16 | **Antigravity pendiente del 27-11** | root | PENDIENTE: `docs/ANTIGRAVITY_PENDIENTE_20261127.md` |
 
-### 9.5 LO QUE ESTÁ BLOQUEADO POR FUERA (no es código)
+# ## 9.5 WHAT IS BLOCKED FROM THE OUTSIDE (it is not code)
 
 | # | qué | MEASURED |
 |---|---|---|
@@ -441,7 +441,7 @@ REGISTRO (2026-11-30, 23:30 UTC).  Cada fila es algo que **está escrito**
 | 20 | **`qemu-user-static` no está en el sandbox** | Sin él el LS ARM64 no arranca; el jefe lo restauró a mano extrayendo el `.deb` de Debian (documentado en `docs/ANTIGRAVITY_TEST_SUITE.md`) |
 | 21 | El job **`release` del CI** está `skipped` | Falta probarlo en el móvil (auto-actualización de las instancias) |
 
-### 9.6 LA REGLA QUE RESUELVE ESTO
+# ## 9.6 THE RULE THAT SOLVE THIS
 
 Nada de lo de arriba se puede cerrar "a ojo": cada fila necesita (1) su
 código, (2) el gate que lo vigila, y (3) una medida que demuestre que la

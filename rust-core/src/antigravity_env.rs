@@ -1,21 +1,21 @@
-//! **MegaDaemon absorbe el entorno y las utilidades de Antigravity**.
+// ! **MegaDaemon absorbs the environment and utilities of Antigravity**.
 //!
-//! QUÉ HAY EN EL MÓVIL (MEASURED 2026-11-22, S21 Ultra, con root)
+// ! WHAT'S ON THE MOBILE (MEASURED 2026-11-22, S21 Ultra, with root)
 //! ---------------------------------------------------------------
 //! Antigravity (`com.agy`) NO es sólo una GUI: trae dentro de su sandbox
-//! privado un **userland completo de Termux**.
+// ! private a **complete Termux userland**.
 //!
-//! | Cosa | Ruta | MEASURED |
+// ! | Thing | Route | MEASURED |
 //! |---|---|---|
 //! | Lanzadores (stubs ELF de 781–814 B) | `/data/user/0/com.agy/files/runtime/bin/` | **862 entradas**, 849 sha256 distintos, 197 MB |
 //! | Binarios reales | `/data/user/0/com.agy/files/usr/bin/` | **849 entradas**, 45 ficheros > 500 KB |
 //! | Manifiesto del runtime | `/data/user/0/com.agy/files/runtime/manifest.json` | sha256 de cada fichero |
 //! | Loader + libc | `/data/user/0/com.agy/files/runtime/lib/` | 4,8 MB |
 //!
-//! Los stubs **no** son el programa: son lanzadores diminutos que ejecutan el
+// ! The stubs are **not** the program: they are tiny launchers that run the
 //! binario real de `usr/bin`.  Probado en el móvil (mediante `root_exec`):
 //!
-//! | Comando | Versión real |
+// ! | Command | Real version |
 //! |---|---|
 //! | `runtime/bin/curl` | curl 8.22.0 (OpenSSL 3.6.3, nghttp2 1.70.0) |
 //! | `runtime/bin/git` | **git 2.56.0** |
@@ -27,62 +27,62 @@
 //! | `usr/bin/node` | 51.010.000 B |
 //! | `usr/bin/cmake` | 10.652.912 B |
 //!
-//! CORRECCIÓN IMPORTANTE
+// ! IMPORTANT CORRECTION
 //! ---------------------
 //! `antigravity_clone.rs` afirmaba que *"el móvil **no** tiene `git`"*
 //! (MEASURED 2026-11-22: es **FALSO**; hay `git 2.56.0` en el runtime de
-//! Antigravity).  Este módulo deja el dato **medido**, no el supuesto.
+// ! Antigravity).  This module leaves the data **measured**, not the assumption.
 //!
-//! POR QUÉ IMPORTA
+// ! WHY IT MATTERS
 //! ----------------
-//! * MegaDaemon puede **usar** el entorno de Antigravity sin reimplementarlo:
+// ! * MegaDaemon can **use** the Antigravity environment without reimplementing it:
 //!   `git` para clonar, `python3` para los scripts de RE, `java`+`apksigner`
 //!   para firmar, `aapt`/`zipalign` para preparar APKs, `curl` para hablar
-//!   con la IDE.
-//! * Y puede **catalogarlo** (que es lo que hace este módulo) para saber
+// !   with the IDE.
+// ! * And you can **catalog it** (which is what this module does) to know
 //!   qué tiene delante sin adivinar: el `AGENTS.md` de la app y el tablón
-//!   hablan de "el entorno" como si fuera una caja negra.
+// !   They talk about "the environment" as if it were a black box.
 //!
-//! REGLAS
+// ! RULES
 //! ------
-//! * Todo es **local al dispositivo**: si los paths no existen, se devuelve
-//!   un catálogo vacío (nunca un panic).
+// ! * Everything is **local to the device**: if the paths do not exist, it is returned
+// !   an empty catalog (never a panic).
 //! * Las versiones se obtienen **ejecutando** el lanzador (`--version`), con
-//!   timeout: el móvil va justo de RAM y no se abren procesos colgados.
+// !   timeout: the mobile uses only RAM and no hung processes are opened.
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-/// Lanzadores del runtime de Antigravity.
+// / Antigravity runtime launchers.
 pub const RUNTIME_BIN: &str = "/data/user/0/com.agy/files/runtime/bin";
-/// Binarios reales del userland de Antigravity (Termux).
+// / Real Antigravity (Termux) userland binaries.
 pub const PREFIX_BIN: &str = "/data/user/0/com.agy/files/usr/bin";
-/// Manifiesto del runtime (sha256 de cada fichero).
+// / Runtime manifest (sha256 of each file).
 pub const RUNTIME_MANIFEST: &str = "/data/user/0/com.agy/files/runtime/manifest.json";
-/// Librerías del runtime (loader, libc, libnss…).
+// / Runtime libraries (loader, libc, libnss...).
 pub const RUNTIME_LIB: &str = "/data/user/0/com.agy/files/runtime/lib";
-/// Tope de entradas del catálogo (el runtime tiene 862).
+// / Maximum catalog entries (the runtime has 862).
 pub const CATALOG_LIMIT: usize = 400;
 
-/// The directory of the launchers of the runtime.
+// / The directory of the launchers of the runtime.
 ///
-/// MEASURED (2026-12-04): the paths of the runtime of Antigravity and the
-/// size of its catalog were constants; now the configuration decides them.
+// / MEASURED (2026-12-04): the paths of the runtime of Antigravity and the
+// / size of its catalog were constants; now the configuration decides them.
 pub fn runtime_bin() -> String {
     crate::effective_config::string_de("instrumentacion_agy.env_runtime_bin", RUNTIME_BIN)
 }
 
-/// The directory of the real binaries of the userland.
+// / The directory of the real binaries of the userland.
 pub fn prefix_bin() -> String {
     crate::effective_config::string_de("instrumentacion_agy.env_prefix_bin", PREFIX_BIN)
 }
 
-/// The manifest of the runtime (the sha256 of every file).
+// / The manifest of the runtime (the sha256 of every file).
 pub fn runtime_manifest() -> String {
     crate::effective_config::string_de("instrumentacion_agy.env_manifest", RUNTIME_MANIFEST)
 }
 
-/// The cap of the entries of the catalog.
+// / The cap of the entries of the catalog.
 pub fn catalogo_limite() -> usize {
     crate::effective_config::u64_de(
         "instrumentacion_agy.env_catalogo_limite",
@@ -90,12 +90,12 @@ pub fn catalogo_limite() -> usize {
     ) as usize
 }
 
-/// The ceiling of the entries of the catalog.
+// / The ceiling of the entries of the catalogue.
 pub fn catalogo_max() -> usize {
     crate::effective_config::u64_de("instrumentacion_agy.env_catalogo_max", 4096) as usize
 }
 
-/// The tools of the environment that are worth knowing.
+// / The tools of the environment that are worth knowing.
 pub fn herramientas_clave() -> Vec<String> {
     let v = crate::effective_config::vector_de("instrumentacion_agy.env_herramientas_clave")
         .unwrap_or_default();
@@ -106,25 +106,25 @@ pub fn herramientas_clave() -> Vec<String> {
     }
 }
 
-/// The floor of the timeout when the version of a tool is asked for.
+// / The floor of the timeout when the version of a tool is asked for.
 pub fn timeout_min_ms() -> u64 {
     crate::effective_config::u64_de("instrumentacion_agy.env_timeout_min_ms", 1_000)
 }
 
-/// The ceiling of the timeout when the version of a tool is asked for.
+// / The ceiling of the timeout when the version of a tool is asked for.
 pub fn timeout_max_ms() -> u64 {
     crate::effective_config::u64_de("instrumentacion_agy.env_timeout_max_ms", 120_000)
 }
 
-/// The default timeout when the version of a tool is asked for.
+// / The default timeout when the version of a tool is asked for.
 pub fn timeout_defecto_ms() -> u64 {
     crate::effective_config::u64_de("instrumentacion_agy.env_timeout_defecto_ms", 15_000)
 }
 
-/// Herramientas del entorno de Antigravity que **merecen la pena** saber
-/// que existen (son las que el daemon usa o puede usar).
+// / Tools in the Antigravity environment that are **worth** knowing
+// / that exist (they are the ones that the daemon uses or can use).
 ///
-/// El orden es el de utilidad, no el alfabético.
+// / The order is useful, not alphabetical.
 pub const KEY_TOOLS: &[&str] = &[
     "git",       // control de versiones (el clon de Antigravity)
     "python3",   // los scripts de RE del usuario
@@ -142,7 +142,7 @@ pub const KEY_TOOLS: &[&str] = &[
     "rish",      // shell "real" de Android
 ];
 
-/// Una herramienta del entorno de Antigravity, con su lanzador y su real.
+// / An Antigravity environment tool, with its launcher and its real.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RuntimeTool {
     /// Nombre de la herramienta (`git`, `python3`…).
@@ -151,21 +151,21 @@ pub struct RuntimeTool {
     pub stub: String,
     /// Ruta del binario real en `usr/bin` (si existe).
     pub real: Option<String>,
-    /// Tamaño del lanzador.
+    // / Launcher size.
     pub stub_bytes: u64,
-    /// Tamaño del binario real.
+    // / Size of the actual binary.
     pub real_bytes: u64,
-    /// ¿El binario real es ejecutable?
+    // / Is the actual binary executable?
     pub ejecutable: bool,
 }
 
 impl RuntimeTool {
-    /// ¿Está la herramienta completa (lanzador + real)?
+    // / Is the tool complete (launcher + real)?
     pub fn completa(&self) -> bool {
         self.real.is_some()
     }
 
-    /// Ficha JSON (sin ejecutar nada).
+    // / JSON tab (without executing anything).
     pub fn to_json(&self) -> Value {
         json!({
             "name": self.name,
@@ -191,13 +191,13 @@ fn es_ejecutable(p: &Path) -> bool {
             .map(|m| m.permissions().mode() & 0o111 != 0)
             .unwrap_or(false)
     }
-    #[cfg(not(unix))]
+    # [cfg(not(unix))]
     {
         p.exists()
     }
 }
 
-/// Resuelve una herramienta del entorno: lanzador + binario real.
+// / Resolves an environment tool: launcher + real binary.
 pub fn resolve(name: &str) -> Option<RuntimeTool> {
     let stub = PathBuf::from(runtime_bin()).join(name);
     if !stub.exists() {
@@ -249,7 +249,7 @@ pub fn key_tools() -> Vec<RuntimeTool> {
 
 /// Ejecuta `<runtime/bin/<name>> --version` y devuelve la **primera línea**.
 ///
-/// Se ejecuta en el móvil (root) porque el runtime sólo existe allí.  Si el
+// / It runs on the mobile (root) because the runtime only exists there.  If he
 /// binario no está o falla, se devuelve `None` (nunca un error fatal).
 pub fn version_of(name: &str, timeout_ms: u64) -> Option<String> {
     let t = resolve(name)?;
@@ -273,7 +273,7 @@ pub fn version_of(name: &str, timeout_ms: u64) -> Option<String> {
     }
 }
 
-/// Ficha completa de una herramienta: datos estáticos + versión real.
+// / Complete file of a tool: static data + real version.
 pub fn tool_report(name: &str, timeout_ms: u64) -> Value {
     match resolve(name) {
         None => {
@@ -291,7 +291,7 @@ pub fn tool_report(name: &str, timeout_ms: u64) -> Value {
     }
 }
 
-/// Informe del entorno completo (para el CLI, el MCP y la doc).
+// / Complete environment report (for CLI, MCP and doc).
 pub fn environment_report(timeout_ms: u64) -> Value {
     let dir_buf = runtime_bin();
     let dir = Path::new(&dir_buf);
@@ -322,9 +322,9 @@ pub fn environment_report(timeout_ms: u64) -> Value {
     })
 }
 
-/// Cuenta entradas y sha256 distintos del directorio del runtime.
+// / Counts entries and sha256 other than the runtime directory.
 ///
-/// El recuento de sha256 es **caro** (hundreds de ficheros), así que se
+// / The sha256 count is **expensive** (hundreds of files), so it is
 /// limita a `limit` ficheros y se avisa con `sha256_distintos_completos`.
 fn contar_runtime(dir: &Path) -> (usize, usize) {
     let mut entradas = 0usize;
@@ -350,13 +350,13 @@ fn contar_runtime(dir: &Path) -> (usize, usize) {
     (entradas, hashes.len())
 }
 
-/// Escapa una ruta para la shell (comillas simples).
+// / Escapes a path to the shell (single quotes).
 fn shell_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
 
 // ---------------------------------------------------------------------------
-// Tool MCP (paridad con el CLI)
+// Tool MCP (CLI parity)
 // ---------------------------------------------------------------------------
 
 /// Definición de la tool MCP.
@@ -434,29 +434,29 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     }
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn el_catalogo_no_peta_sin_dispositivo() {
         let c = catalog(10);
-        // En el sandbox no hay móvil: vacío o con entradas, pero sin panic.
+        // In the sandbox there is no mobile: empty or with entries, but without panic.
         assert!(c.iter().all(|t| !t.stub.is_empty()));
     }
 
-    #[test]
+    # [test]
     fn resolver_una_herramienta_inexistente_devuelve_none() {
         assert!(resolve("herramienta-que-no-existe-ni-de-broma").is_none());
     }
 
-    #[test]
+    # [test]
     fn la_escapada_de_shell_es_correcta() {
         assert_eq!(shell_quote("/a/b"), "'/a/b'");
         assert_eq!(shell_quote("/a/'b"), "'/a/'\\''b'");
     }
 
-    #[test]
+    # [test]
     fn el_informe_tiene_la_forma_esperada() {
         let r = environment_report(1_000);
         assert_eq!(r["ok"], true);
@@ -464,7 +464,7 @@ mod tests {
         assert!(r["herramientas_clave"].is_array());
     }
 
-    #[test]
+    # [test]
     fn las_herramientas_clave_son_las_medidas() {
         assert!(KEY_TOOLS.contains(&"git"));
         assert!(KEY_TOOLS.contains(&"apksigner"));
@@ -472,7 +472,7 @@ mod tests {
         assert!(KEY_TOOLS.contains(&"java"));
     }
 
-    #[test]
+    # [test]
     fn la_ficha_de_una_herramienta_inexistente_no_peta() {
         let r = tool_report("nada-de-nada", 1_000);
         assert_eq!(r["ok"], false);

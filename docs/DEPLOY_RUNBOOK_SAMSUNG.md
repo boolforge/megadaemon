@@ -1,4 +1,4 @@
-# Runbook de despliegue en el Samsung (instancia maestra)
+# Deployment runbook on Samsung (master instance)
 
 > Procedimiento verificado el 2026-11-19 durante el despliegue del binario
 > ARM64 `4b27c1a3…` (v13.4.0). Escribido porque el despliegue **dejó la web
@@ -10,7 +10,7 @@
 
 ---
 
-## 1. Identidad de la instancia
+# #1. Instance identity
 
 | Dato | Valor |
 |---|---|
@@ -26,7 +26,7 @@
 
 ---
 
-## 2. Orden de despliegue (NO improvisar)
+# #2. Deployment order (DO NOT improvise)
 
 ```
 0) ANUNCIAR por `communicate` antes de tocar el móvil. Nadie reinicia
@@ -53,9 +53,9 @@
 
 ---
 
-## 3. Las cuatro trampas que costaron el despliegue
+# # 3. The four traps that cost the deployment
 
-### 3.1 El banner MIENTE sobre el bind
+# ## 3.1 The banner LIES about the bind
 
 El banner imprime SIEMPRE el literal `http://127.0.0.1:<p>`, aunque el bind
 real sea `0.0.0.0` + `[::1]`. Además saca **una línea por listener** (IPv4 y
@@ -70,7 +70,7 @@ curl -s http://127.0.0.1:9090/health        # trae "bind" y "ports_open"
 Ya arreglado (commit `f089bd9`): el banner dice el bind real y un puerto por
 línea, deduplicado.
 
-### 3.2 El daemon y el puente se pelean por los puertos
+# ## 3.2 The daemon and the bridge fight over ports
 
 El daemon nuevo sirve 3000, 3030, 8090 y 9090. El puente histórico servía
 también 3000, 3030, 8090, 8080 y 80. Con ambos vivos: `EADDRINUSE`, y el
@@ -89,7 +89,7 @@ proceso y no reintenta. Reparto actual y correcto:
 Cuando el binario definitivo sirva también 80 y 8080, **el puente puede
 borrarse del todo** (y con él el keeper y el python extra). Hasta entonces, no.
 
-### 3.3 El "todo murió a la vez" NO fue OOM
+# ## 3.3 The "everything died at once" was NOT OOM
 
 El puente murió con **SIGTERM** ("Terminated"); el OOM es SIGKILL. Un OOM no
 dice "Terminated". Fue un **kill de grupo de procesos** (el supervisor viejo
@@ -99,7 +99,7 @@ hilos: no es el culpable. Para confirmarlo en el futuro:
 
 ---
 
-### 3.4 "ERROR: no existe megadaemon-core" NO significaba que no existiera (2026-07-20)
+# ## 3.4 "ERROR: megadaemon-core does not exist" did NOT mean that it did not exist (2026-07-20)
 
 Incidente del 20-07-20: el bus instaló el binario nuevo (`a4290bd9…`) con `mv` y
 reinició sólo el daemon. A las 02:54 el supervisor escribió, **cuatro veces**:
@@ -145,7 +145,7 @@ Ojo: `ps -A` **sin** `-o ARGS` **no muestra la línea de comandos** ⇒ un
 `grep 99-megadaemon` sobre la salida por defecto no encuentra nada y parece
 que el proceso no existe (me costó dos rondas de diagnóstico).
 
-## 4. Verificación (las 9 rutas + el túnel)
+# #4. Verification (the 9 routes + the tunnel)
 
 ```sh
 # en el móvil (python3 de Termux; NO hay curl ni toybox wget)
@@ -178,7 +178,7 @@ curl -s https://<tunel>/ | grep -c "$MEGADAEMON_COCKPIT_TOKEN"   # debe ser 0
 
 ---
 
-## 5. Receta de compilación ARM64 (medida)
+# #5. ARM64 Build Recipe (Measurement)
 
 ```sh
 export NDK=/workspace/ndk/android-ndk-r26c/toolchains/llvm/prebuilt/linux-x86_64

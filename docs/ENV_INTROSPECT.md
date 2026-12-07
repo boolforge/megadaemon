@@ -11,7 +11,7 @@ Un módulo **de sólo lectura** (`rust-core/src/env_introspect.rs`) que responde
 del entorno **leyéndolas del dispositivo**, no deduciéndolas. Se expone como tool MCP
 `env_introspect` (y por el segundo canal `POST /api/tool/env_introspect`).
 
-## Contrato de la respuesta (obligatorio)
+# # Response contract (required)
 
 Toda respuesta lleva **la fuente** y **el momento**, para que nadie confunda un dato viejo
 con uno actual, y **nunca inventa**:
@@ -35,7 +35,7 @@ con uno actual, y **nunca inventa**:
 - `ts` ⇒ **reloj del dispositivo** (`date -u`), con respaldo en el reloj del host.
 - `device` ⇒ modelo + SoC, para no confundir dos dispositivos.
 
-## Acciones
+# # Actions
 
 | action | responde | notas |
 |---|---|---|
@@ -61,7 +61,7 @@ Ejemplos:
 {"action":"prop","filter":"ro.boot."}
 ```
 
-## Cableado (pendiente, 3 líneas)
+# # Wiring (pending, 3 lines)
 
 1. `rust-core/src/lib.rs` → `pub mod env_introspect;` (**ya en este commit**)
 2. `rust-core/src/mcp_ext.rs` → entrada en `tool_definitions()` + brazo en `dispatch()`
@@ -71,14 +71,14 @@ Ejemplos:
 El punto 2 está en un fichero que otro agente está editando ahora mismo ⇒ **no lo he
 tocado**: lo cablea quien lo tenga (principal o agente de servidor), en su commit.
 
-## Tests
+# # Tests
 
 5 tests unitarios (`cargo test --lib env_introspect` → **5 passed / 0 failed**), todos sobre
 el parsing puro (no necesitan dispositivo): unión de nombre/real/tamaño de particiones,
 parseo de binarios preservando el directorio, contrato `source`+`ts` en `help`, y los dos
 casos de "no existe" ⇒ **motivo explícito y `answer:null`**.
 
-## Por qué importa en la fase RE
+# # Why it matters in the RE phase
 
 Cada vez que un agente **supuso** una ruta, la fase RE produjo un hallazgo falsado. Con
 esta tool, "no existe" es una **respuesta de primera clase**, con su motivo y su fuente.

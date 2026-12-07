@@ -1,11 +1,11 @@
-# Plan de higiene del repo MegaDaemon: ramas, duplicación y "mega store manager"
+# MegaDaemon repo hygiene plan: branches, duplication and "mega store manager"
 
 > Pedido del usuario (2026-11-20): *"arreglar el desastre de branches y cosas raras en megadaemon y
 > código duplicado y mil chapizas y desorden etc"* + *"ampliar megadaemon para que haga más cosas
 > incluyendo que sea un mega repo/store manager universal super ligero y ya se buscará un gui etc"*.
 > Todos los números de este documento están **medidos sobre el repo**, no estimados.
 
-## 1. Estado real de las ramas (medido)
+# #1. Actual state of branches (measured)
 
 ```
 rama                                  ahead  behind  estado
@@ -29,7 +29,7 @@ Remotas: sólo `origin/main` (+ `origin/HEAD`). No hay ramas remotas huérfanas 
    Las ramas `publish/*` se usaron para "publicar estado" yYa no hacen falta: el estado va al
    **tablón** (`board.sqlite`) y al **journal**, que es la vía canónica.
 
-## 2. Duplicación: el dato real (medido)
+# #2. Duplication: the real (measured) data
 
 ```
 módulos en rust-core/src: 76      líneas totales: 81.522
@@ -64,7 +64,7 @@ funciones con cuerpo DUPLICADO EXACTO: 12 (en 5 grupos)
 **El top-10 = ~37.000 líneas = 45 % del crate.** Eso sí es el "desorden" que hay que atacar:
 `signing.rs` con 5.887 líneas es un monolithio.
 
-### 2.2 Qué hacer (por orden de relación esfuerzo/beneficio)
+# ## 2.2 What to do (in order of effort/benefit ratio)
 
 1. **`util_text.rs` / `util_fs.rs`**: absorber los 12 duplicados exactos (mecánico, sin riesgo,
    ~1 hora). El crate ya tiene `util_text.rs`: es el sitio natural.
@@ -81,7 +81,7 @@ funciones con cuerpo DUPLICADO EXACTO: 12 (en 5 grupos)
    macro/tabla única, añadir una tool = una entrada, y "lo que hace más cosas" deja de ser un
   cableado manual de 50 líneas por tool.
 
-## 3. "Mega repo / store manager universal" (la idea, con diseño)
+# # 3. "Mega repo / universal store manager" (the idea, with design)
 
 Objetivo del usuario: que MegaDaemon sea un **gestor universal de repos/stores**, **super ligero**,
 con GUI más adelante.
@@ -107,7 +107,7 @@ StoreDescriptor {
   `signing_vault.rs` y `signing.rs` para esto).
 - **Un solo cliente HTTP**: el crate ya usa `ureq` (con `rustls`) ⇒ cero dependencias nuevas.
 
-### 3.2 "Super ligero": qué significa aquí
+# ## 3.2 "Super light" - what it means here
 
 | decisión | efecto |
 |---|---|
@@ -119,21 +119,21 @@ StoreDescriptor {
 ⇒ El binario actual (8,95 MB) con el cliente de Drive nativo, un registry declarativo y sin
 dependencias nuevas **no crece**: el cliente de Drive cabe en `backup_vault.rs` (~200 líneas).
 
-### 3.3 GUI: más adelante, pero el contrato ya
+# ## 3.3 GUI: later, but the contract already
 
 - Los stores exponen un **JSON estable** (`/api/stores`, `/api/stores/<id>/catalog`,
   `/api/stores/<id>/install`).
 - La GUI (web o app) sólo consume ese JSON ⇒ no depende de la UI interna.
 - Regla: **la GUI nunca toca el disco del daemon**; todo pasa por la API.
 
-## 4. Qué queda **fuera** de mi alcance (y por qué)
+# # 4. What is **outside** my reach (and why)
 
 - **No** toco el bootloader ni el KVB del usuario (decisión suya, no mía).
 - **No** hago flasheo de ROM (fuera del encargo original del proyecto).
 - **No** borro nada del móvil: el backup es *upload primero, limpieza después*, y la limpieza
   final la decide el usuario.
 
-## 5. Checklist de este plan
+# # 5. Checklist of this plan
 
 - [x] medir ramas y decidir qué se borra (`publish/*` fusionadas, `fix/megadaemon-stability` obsoleta)
 - [x] medir duplicación real (12 funciones exactas) y concentración (top-10 = 45 % del crate)

@@ -1,4 +1,4 @@
-# PROMPT PARA EL AGENTE EXTERNO DE REVERSE ANDROID — MegaDaemon (instancia principal)
+# PROMPT FOR REVERSE ANDROID EXTERNAL AGENT — MegaDaemon (main instance)
 
 > **Cómo usar este documento.** La §1 es el bloque que se **copia y pega** tal cual
 > en la sesión del agente externo. Las §2–§10 son el contexto que acompaña a ese
@@ -12,7 +12,7 @@
 
 ---
 
-## 1. BLOQUE PARA COPIAR Y PEGAR
+# #1. COPY AND PASTE BLOCK
 
 ```
 ═══════════════════════════════════════════════════════════════════
@@ -293,7 +293,7 @@ Lo que NO se te da, y por qué:
 
 ---
 
-## 2. Estado real verificado de la instancia (2026-11-19 23:0x)
+# #2. Verified actual state of the instance (2026-11-19 23:0x)
 
 | Comprobación | Resultado |
 |---|---|
@@ -306,7 +306,7 @@ Lo que NO se te da, y por qué:
 | Túnel (público) | `/` → 200 con la UI **sin credenciales**; `/health` → 200; `/api/status` → **401** sin API key (fail-closed) |
 | RAM del móvil | 2,9 GB disponibles (era 0,4 GB al empezar) → el móvil NO es una máquina de análisis |
 
-## 3. Por qué este prompt y no otro
+# # 3. Why this prompt and not another
 
 - **El esquema de `findings.ndjson` es el del conversor** (`tools/findings_from_manifest.py`),
   no el de otra versión del prompt: `severity` ∈ {info, low, medium, high} (sin
@@ -321,7 +321,7 @@ Lo que NO se te da, y por qué:
   rotar la key y el token, es el momento: están presentes en el historial de este
   fichero en el equipo que las pegó.
 
-## 4. Documentos relacionados
+# #4. Related Documents
 
 | Documento | Para qué |
 |---|---|

@@ -1,9 +1,9 @@
-//! The unit tests of the rescue.
+// ! The unit tests of the rescue.
 //!
-//! They cover the parts that DECIDE: the checksum, the choice of the asset,
-//! the verdict of the test, the state of each step, the journal and the
-//! installation.  NONE of them touches the network: the HTTP client is
-//! behind a trait, so the tests inject a fake one.
+// ! They cover the parts that DECIDE: the checksum, the choice of the asset,
+// ! the verdict of the test, the state of each step, the journal and the
+// ! installation.  NONE of them touches the network: the HTTP client is
+// ! behind a trait, so the tests inject a fake one.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -20,7 +20,7 @@ use crate::probe::{Probe, Reply};
 use crate::release::{self, Release};
 use crate::steps::{Step, StepLog, StepStatus};
 
-/// A temporary directory for the tests.
+// / A temporary directory for the tests.
 fn tmpdir(name: &str) -> PathBuf {
     let base = std::env::temp_dir().join(format!(
         "mdrescate-{name}-{}-{}",
@@ -31,26 +31,26 @@ fn tmpdir(name: &str) -> PathBuf {
     base
 }
 
-/// The arguments of the command line, as a vector.
+// / The arguments of the command line, as a vector.
 fn args(items: &[&str]) -> Vec<String> {
     items.iter().map(|s| s.to_string()).collect()
 }
 
-/// A probe that answers what the test needs (and NOTHING else: there is no
-/// network in the tests of this crate).
+// / A probe that answers what the test needs (and NOTHING else: there is no
+// / network in the tests of this crate).
 struct FakeProbe {
     answer: Option<(u16, String)>,
 }
 
 impl FakeProbe {
-    /// A probe that answers 200 with the given body.
+    // / A probe that answers 200 with the given body.
     fn ok(body: &str) -> FakeProbe {
         FakeProbe {
             answer: Some((200, body.to_string())),
         }
     }
 
-    /// A probe that does not answer at all.
+    // / A probe that does not answer at all.
     fn silent() -> FakeProbe {
         FakeProbe { answer: None }
     }
@@ -72,8 +72,8 @@ impl Probe for FakeProbe {
 // THE COMMAND LINE
 // ---------------------------------------------------------------------------
 
-/// The flags are read.
-#[test]
+// / The flags are read.
+# [test]
 fn las_banderas_se_leen() {
     let cli = Cli::parse(&args(&[
         "--state-dir",
@@ -100,22 +100,22 @@ fn las_banderas_se_leen() {
     assert!(!cli.rollback);
 }
 
-/// A flag that needs a value and does not get one is an error.
-#[test]
+// / A flag that needs a value and does not get one is an error.
+# [test]
 fn un_valor_que_falta_es_un_error() {
     let error = Cli::parse(&args(&["--state-dir"])).unwrap_err();
     assert_eq!(error, CliError::MissingValue("--state-dir"));
 }
 
-/// A flag that does not exist is an error.
-#[test]
+// / A flag that does not exist is an error.
+# [test]
 fn una_bandera_desconocida_es_un_error() {
     let error = Cli::parse(&args(&["--borrar-todo"])).unwrap_err();
     assert_eq!(error, CliError::UnknownFlag("--borrar-todo".to_string()));
 }
 
-/// A value that cannot be used is an error.
-#[test]
+// / A value that cannot be used is an error.
+# [test]
 fn un_valor_invalido_es_un_error() {
     let error = Cli::parse(&args(&["--port", "cero"])).unwrap_err();
     assert!(matches!(error, CliError::BadValue { flag: "--port", .. }));
@@ -123,8 +123,8 @@ fn un_valor_invalido_es_un_error() {
     assert!(matches!(error, CliError::BadValue { flag: "--repo", .. }));
 }
 
-/// Without arguments the paths are the ones of the phone.
-#[test]
+// / Without arguments the paths are the ones of the phone.
+# [test]
 fn los_valores_por_defecto_son_los_del_movil() {
     let cli = Cli::parse(&[]).unwrap();
     let config = Config::resolve(&cli, &|_| None);
@@ -138,8 +138,8 @@ fn los_valores_por_defecto_son_los_del_movil() {
     assert_eq!(config.timeout_s, 60);
 }
 
-/// The command line wins over the environment.
-#[test]
+// / The command line wins over the environment.
+# [test]
 fn la_linea_de_comandos_manda_sobre_el_entorno() {
     let cli = Cli::parse(&args(&["--state-dir", "/tmp/gana"])).unwrap();
     let env = |key: &str| match key {
@@ -155,8 +155,8 @@ fn la_linea_de_comandos_manda_sobre_el_entorno() {
     assert_eq!(config.port, 4000);
 }
 
-/// The paths of the installation are derived from the configuration.
-#[test]
+// / The paths of the installation are derived from the configuration.
+# [test]
 fn las_rutas_del_binario_esta_bien() {
     let cli = Cli::parse(&args(&["--install-dir", "/tmp/inst"])).unwrap();
     let config = Config::resolve(&cli, &|_| None);
@@ -183,8 +183,8 @@ fn las_rutas_del_binario_esta_bien() {
 // THE SHA-256
 // ---------------------------------------------------------------------------
 
-/// The known vector of the SHA-256.
-#[test]
+// / The known vector of the SHA-256.
+# [test]
 fn el_sha256_de_abc_es_el_conocido() {
     assert_eq!(
         checksum::sha256_bytes(b"abc"),
@@ -196,8 +196,8 @@ fn el_sha256_de_abc_es_el_conocido() {
     );
 }
 
-/// The hash of a file is the hash of its bytes.
-#[test]
+// / The hash of a file is the hash of its bytes.
+# [test]
 fn el_sha256_de_un_fichero_es_el_de_sus_bytes() {
     let dir = tmpdir("fichero");
     let path = dir.join("datos");
@@ -208,8 +208,8 @@ fn el_sha256_de_un_fichero_es_el_de_sus_bytes() {
     );
 }
 
-/// The format of the published file is read.
-#[test]
+// / The format of the published file is read.
+# [test]
 fn el_formato_del_sha256_se_lee() {
     let text = "ccb3b39e231a2ea589f95165dc7cc40c9b8dec65c50ef18dd822bdd1dbb6802f  dist/megadaemon-core-android-arm64\n";
     let parsed: Checksum = checksum::parse_checksum(text).unwrap();
@@ -223,8 +223,8 @@ fn el_formato_del_sha256_se_lee() {
     );
 }
 
-/// The marker of the binary mode and the final CRLF are tolerated.
-#[test]
+// / The marker of the binary mode and the final CRLF are tolerated.
+# [test]
 fn el_formato_del_sha256_tolera_los_detalles() {
     let sha = "ccb3b39e231a2ea589f95165dc7cc40c9b8dec65c50ef18dd822bdd1dbb6802f";
     let parsed = checksum::parse_checksum(&format!("{sha} *megadaemon-core\r\n")).unwrap();
@@ -236,8 +236,8 @@ fn el_formato_del_sha256_tolera_los_detalles() {
     assert!(parsed.file_name.is_none());
 }
 
-/// A checksum that cannot be understood is an error (never a "good" one).
-#[test]
+// / A checksum that cannot be understood is an error (never a "good" one).
+# [test]
 fn un_sha256_invalido_es_un_error() {
     assert!(checksum::parse_checksum("no es un hash\n").is_err());
     assert!(checksum::parse_checksum("abc\n").is_err());
@@ -245,8 +245,8 @@ fn un_sha256_invalido_es_un_error() {
     assert!(checksum::parse_checksum("   \n").is_err());
 }
 
-/// The comparison of a file with the published checksum.
-#[test]
+// / The comparison of a file with the published checksum.
+# [test]
 fn el_choque_de_sha256_se_detecta() {
     let sha = checksum::sha256_bytes(b"abc");
     let good = checksum::verify_bytes(b"abc", &sha);
@@ -261,8 +261,8 @@ fn el_choque_de_sha256_se_detecta() {
 // THE RELEASE
 // ---------------------------------------------------------------------------
 
-/// The JSON of the API of GitHub is read.
-#[test]
+// / The JSON of the API of GitHub is read.
+# [test]
 fn la_release_de_la_api_se_lee() {
     let json = r#"{
         "tag_name": "v8e0f891",
@@ -279,8 +279,8 @@ fn la_release_de_la_api_se_lee() {
     assert_eq!(release.assets[0].size, 43773240);
 }
 
-/// The exact name wins.
-#[test]
+// / The exact name wins.
+# [test]
 fn el_asset_se_elige_por_el_nombre_exacto() {
     let json = r#"{"tag_name":"v1","assets":[
         {"id":1,"name":"megadaemon-core-android-arm64","browser_download_url":"https://x/1","size":10},
@@ -294,8 +294,8 @@ fn el_asset_se_elige_por_el_nombre_exacto() {
     assert_eq!(chosen.checksum.name, "megadaemon-core-android-arm64.sha256");
 }
 
-/// When the exact name is not there, the copy with the commit is used.
-#[test]
+// / When the exact name is not there, the copy with the commit is used.
+# [test]
 fn la_variante_con_el_commit_es_el_recurso() {
     let json = r#"{"tag_name":"v1","assets":[
         {"id":3,"name":"megadaemon-core-android-arm64-8e0f891","browser_download_url":"https://x/3","size":10},
@@ -311,8 +311,8 @@ fn la_variante_con_el_commit_es_el_recurso() {
     );
 }
 
-/// A release that does not publish the asset is an error.
-#[test]
+// / A release that does not publish the asset is an error.
+# [test]
 fn una_release_sin_el_asset_es_un_error() {
     let json = r#"{"tag_name":"v1","assets":[
         {"id":1,"name":"otro-cosa","browser_download_url":"https://x/1","size":10}
@@ -327,8 +327,8 @@ fn una_release_sin_el_asset_es_un_error() {
     assert!(release::choose_assets(&release, "megadaemon-core-android-arm64").is_err());
 }
 
-/// The URL of the API carries the token in the header, never in the URL.
-#[test]
+// / The URL of the API carries the token in the header, never in the URL.
+# [test]
 fn las_urls_estan_bien_hechas() {
     assert_eq!(
         release::api_latest_url("boolforge/megadaemon"),
@@ -344,8 +344,8 @@ fn las_urls_estan_bien_hechas() {
     );
 }
 
-/// A release that is not a JSON es un error (y no un panic).
-#[test]
+// / A release that is not a JSON is an error (and not a panic).
+# [test]
 fn una_release_que_no_es_json_es_un_error() {
     assert!(release::parse_release("esto no es json").is_err());
     assert!(release::parse_release("[]").is_err());
@@ -355,8 +355,8 @@ fn una_release_que_no_es_json_es_un_error() {
 // THE HEALTH
 // ---------------------------------------------------------------------------
 
-/// The answer del daemon se lee.
-#[test]
+// / The daemon's response is read.
+# [test]
 fn el_health_se_lee() {
     let body = r#"{"status":"ok","version":"13.4.0","build":{"sha256":"CCB3B39E231A2EA589F95165DC7CC40C9B8DEC65C50EF18DD822BDD1DBB6802F","commit":"8e0f891"}}"#;
     let info = health::parse_health(body).unwrap();
@@ -369,8 +369,8 @@ fn el_health_se_lee() {
     );
 }
 
-/// Una respuesta que no publica el hash NO cuadra (nunca es un "sí").
-#[test]
+// /An answer that doesn't post the hash does NOT add up (it's never a "yes").
+# [test]
 fn un_health_sin_sha_no_cuadra() {
     let info = health::parse_health(r#"{"status":"ok"}"#).unwrap();
     assert!(info.build_sha256.is_none());
@@ -386,8 +386,8 @@ fn un_health_sin_sha_no_cuadra() {
     ));
 }
 
-/// Un health que no es JSON es un error.
-#[test]
+// / A health that is not JSON is an error.
+# [test]
 fn un_health_que_no_es_json_es_un_error() {
     assert!(health::parse_health("no soy json").is_err());
 }
@@ -396,8 +396,8 @@ fn un_health_que_no_es_json_es_un_error() {
 // THE DECISION
 // ---------------------------------------------------------------------------
 
-/// Un checksum que no cuadra ABORTA: no se instala nada.
-#[test]
+// / A checksum that does not add up ABORT: nothing is installed.
+# [test]
 fn un_sha_que_no_cuadra_aborta() {
     let decision = decision::decide(
         &Verdict::Mismatch {
@@ -422,8 +422,8 @@ fn un_sha_que_no_cuadra_aborta() {
     .contains("nothing is installed"));
 }
 
-/// Una prueba que falla hace ROLLBACK: el binario en servicio no se toca.
-#[test]
+// / A failing test ROLLBACKs: the in-service binary is not touched.
+# [test]
 fn una_prueba_que_falla_hace_rollback() {
     let decision = decision::decide(
         &Verdict::Ok {
@@ -438,8 +438,8 @@ fn una_prueba_que_falla_hace_rollback() {
 }
 
 /// Una prueba que no se pudo hacer también hace ROLLBACK (inconcluso =>
-/// no se toca nada).
-#[test]
+// / nothing is touched).
+# [test]
 fn una_prueba_que_no_se_puede_hacer_hace_rollback() {
     let decision = decision::decide(
         &Verdict::Ok {
@@ -452,8 +452,8 @@ fn una_prueba_que_no_se_puede_hacer_hace_rollback() {
     assert_eq!(decision, Decision::Rollback);
 }
 
-/// Todo en orden INSTALA.
-#[test]
+// / Everything in order INSTALL.
+# [test]
 fn todo_en_orden_instala() {
     let decision = decision::decide(
         &Verdict::Ok {
@@ -471,8 +471,8 @@ fn todo_en_orden_instala() {
 // THE STEPS
 // ---------------------------------------------------------------------------
 
-/// El estado de cada paso se guarda y el peor manda.
-#[test]
+// / The state of each step is saved and the worst one rules.
+# [test]
 fn el_estado_de_cada_paso_se_guarda() {
     let mut steps = StepLog::new();
     steps.record(Step::Diagnose, StepStatus::Ok, "all good");
@@ -487,15 +487,15 @@ fn el_estado_de_cada_paso_se_guarda() {
     assert!(!steps.has_failure());
 }
 
-/// Un paso que falla es un fallo (y el peor estado lo dice).
-#[test]
+// / A step that fails is a failure (and the worst state says so).
+# [test]
 fn un_paso_que_falla_manda() {
     let mut steps = StepLog::new();
     steps.record(Step::Test, StepStatus::Failed, "the binary is broken");
     assert!(steps.has_failure());
     assert_eq!(steps.worst(), StepStatus::Failed);
     assert!(!steps.status_of(Step::Test).unwrap().is_ok());
-    // Lo inconcluso es peor que un aviso y mejor que un fallo.
+    // The unfinished thing is worse than a warning and better than a failure.
     assert!(StepStatus::Inconclusive.severity() > StepStatus::Warning.severity());
     assert!(StepStatus::Inconclusive.severity() < StepStatus::Failed.severity());
 }
@@ -504,8 +504,8 @@ fn un_paso_que_falla_manda() {
 // THE JOURNAL
 // ---------------------------------------------------------------------------
 
-/// La línea del journal es una línea de JSON con lo que pidió el jefe.
-#[test]
+// / The journal line is a JSON line with what the boss asked for.
+# [test]
 fn la_linea_del_journal_es_una_linea_de_json() {
     let entry = JournalEntry {
         ts: 1700000000,
@@ -522,8 +522,8 @@ fn la_linea_del_journal_es_una_linea_de_json() {
     assert_eq!(value["detail"], "sha256 ok");
 }
 
-/// El journal grows one line per operation.
-#[test]
+// / The journal grows one line per operation.
+# [test]
 fn el_journal_crece_una_linea_por_operacion() {
     let dir = tmpdir("journal");
     let path = dir.join("state").join("rescate.log");
@@ -549,8 +549,8 @@ fn el_journal_crece_una_linea_por_operacion() {
 // THE INSTALLATION
 // ---------------------------------------------------------------------------
 
-/// La instalación es atómica y guarda el binario anterior.
-#[test]
+// / The installation is atomic and saves the previous binary.
+# [test]
 fn la_instalacion_es_atomica_y_guarda_el_anterior() {
     let dir = tmpdir("instalacion");
     let install_dir = dir.join("instalacion");
@@ -578,8 +578,8 @@ fn la_instalacion_es_atomica_y_guarda_el_anterior() {
     assert!(!install_dir.join("megadaemon-core.new").exists());
 }
 
-/// Un fichero que no cuadra NO se instala (nada se escribe).
-#[test]
+// / A file that does not fit is NOT installed (nothing is written).
+# [test]
 fn un_fichero_con_otro_sha_no_se_instala() {
     let dir = tmpdir("sha-distinto");
     let install_dir = dir.join("instalacion");
@@ -596,8 +596,8 @@ fn un_fichero_con_otro_sha_no_se_instala() {
     assert!(!install_dir.join("megadaemon-core.prev").exists());
 }
 
-/// El rollback vuelve al binario anterior (y no borra el .prev).
-#[test]
+// / The rollback returns to the previous binary (and does not delete the .prev).
+# [test]
 fn el_rollback_vuelve_al_anterior() {
     let dir = tmpdir("rollback");
     let install_dir = dir.join("instalacion");
@@ -614,8 +614,8 @@ fn el_rollback_vuelve_al_anterior() {
     assert!(prev.exists());
 }
 
-/// Un rollback sin .prev no toca nada.
-#[test]
+// / A rollback without .prev does not touch anything.
+# [test]
 fn un_rollback_sin_prev_no_toca_nada() {
     let dir = tmpdir("rollback-sin-prev");
     let install_dir = dir.join("instalacion");
@@ -631,8 +631,8 @@ fn un_rollback_sin_prev_no_toca_nada() {
 // THE DIAGNOSIS
 // ---------------------------------------------------------------------------
 
-/// El diagnóstico lee y NO escribe.
-#[test]
+// / The diagnostic reads and does NOT write.
+# [test]
 fn el_diagnostico_no_escribe_nada() {
     let dir = tmpdir("diagnostico");
     let install_dir = dir.join("instalacion");
@@ -661,8 +661,8 @@ fn el_diagnostico_no_escribe_nada() {
     assert!(binary_entry.ok);
 }
 
-/// El diagnóstico ve el daemon cuando contesta.
-#[test]
+// / The diagnostic sees the daemon when it answers.
+# [test]
 fn el_diagnostico_ve_el_daemon() {
     let dir = tmpdir("diagnostico-daemon");
     let install_dir = dir.join("instalacion");
@@ -686,8 +686,8 @@ fn el_diagnostico_ve_el_daemon() {
     assert!(daemon.detail.contains("200"));
 }
 
-/// El binario en servicio se lee con su SHA-256.
-#[test]
+// / The binary in service is read with its SHA-256.
+# [test]
 fn el_binario_en_servicio_se_lee() {
     let dir = tmpdir("binario");
     let install_dir = dir.join("instalacion");
@@ -699,8 +699,8 @@ fn el_binario_en_servicio_se_lee() {
     );
 }
 
-/// Un directorio que no existe todavia se juzga por su padre.
-#[test]
+// / A directory that does not yet exist is judged by its parent.
+# [test]
 fn un_directorio_que_no_existe_se_juzga_por_su_padre() {
     let dir = tmpdir("futuro");
     let inside = dir.join("a").join("b");
@@ -708,8 +708,8 @@ fn un_directorio_que_no_existe_se_juzga_por_su_padre() {
     assert!(!diag::can_be_written(Path::new("/proc/1/nope")));
 }
 
-/// La release que se lee es la de la API de verdad (un trozo, sin red).
-#[test]
+// / The release that is read is that of the real API (a piece, without a network).
+# [test]
 fn la_release_real_se_lee() {
     let json = r#"{"tag_name":"v8e0f891","assets":[
         {"id":842774016,"name":"megadaemon-core-android-arm64","browser_download_url":"https://github.com/boolforge/megadaemon/releases/download/v8e0f891/megadaemon-core-android-arm64","size":43773240},
@@ -724,9 +724,9 @@ fn la_release_real_se_lee() {
     assert_eq!(chosen.checksum.id, 842773944);
 }
 
-/// El binario instalado queda con los permisos 755 (el supervisor lo
-/// ejecuta: un 644 no arranca).
-#[test]
+// / The installed binary has permissions of 755 (the supervisor
+// /executes: a 644 does not start).
+# [test]
 #[cfg(unix)]
 fn el_binario_instalado_queda_ejecutable() {
     use std::os::unix::fs::PermissionsExt;
@@ -744,8 +744,8 @@ fn el_binario_instalado_queda_ejecutable() {
     assert_eq!(mode & 0o777, 0o755);
 }
 
-/// La verificación de un fichero real.
-#[test]
+// / Verification of a real file.
+# [test]
 fn la_verificacion_de_un_fichero_real() {
     let dir = tmpdir("verificacion");
     let path = dir.join("binario");

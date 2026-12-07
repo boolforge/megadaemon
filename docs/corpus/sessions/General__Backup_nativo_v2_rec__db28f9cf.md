@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Backup nativo v2 rec
+# Native backup v2 rec
 
 > Sesión `db28f9cf-4717-431c-9fa3-a90765c7b6d2` · agente **General** · 100 mensajes
 
@@ -1751,7 +1751,7 @@ Let me send the message first.
 
 Entregado y con el jefeParseddole. Estado final:
 
-## Lo que encontré (lo que la flota ignoró)
+# # What I found (what the fleet ignored)
 El "proyecto con proxy" es **`vahapogut/antigravity-add-model`** (Apache-2.0), estaba en el móvil en `/data/user/0/com.agy/files/antigravity-add-model`. Trae un proxy Node/TS propio. **Asimilé su mecanismo, no su proxy**: el proxy ahora es el gateway canónico del MegaDaemon (dialecto Gemini) ⇒ no hay tercer motor.
 
 Sus 3 palancas (medidas en el móvil, no de oídas):
@@ -1759,7 +1759,7 @@ Sus 3 palancas (medidas en el móvil, no de oídas):
 - **Gate de la GUI**: `web/generated/main.js` tiene `osName==="linux"&&k.isGoogleInternal` ⇒ en Android los modelos personalizados se marcan `disabled=true` ⇒ **la GUI no los ofrece aunque el BYOM esté registrado**. Ésta es la razón exacta de que no veas "megadaemon".
 - **Catálogo**: el LS lo pide al endpoint (`/v1internal:fetchAvailableModels`, `/v1beta/models`) ⇒ en modo gateway **sustituye** al de Google ⇒ ahí sale `models/megadaemon`.
 
-## Sobre "proxy hacker e impostor de Gemini"
+# # About "Gemini proxy hacker and imposter"
 Impersonamos el **protocolo**, no la identidad: no usamos credenciales de Google y **no mentimos** — antes sí (devolvía el modelo *pedido* en `model`/`modelVersion`); ahora dice el modelo **real** que contestó, y lo pedido va en `megadaemon.requested_model` + `megadaemon.substituted`.
 
 ## Entregado (rama `agent/antigravity-asimilacion`, SHA `e8c8b6c`, código en `13c9445`)
@@ -1769,10 +1769,10 @@ Impersonamos el **protocolo**, no la identidad: no usamos credenciales de Google
 - El commit de merge **incluye `origin/main` con los 3 conflictos resueltos en unión** ⇒ el merge del jefe sale limpio.
 - De paso arreglé **dos roturas heredadas de main** (del agente de tests LLM): `ChatDeps` no tenía `budget_permite` (añadido, con veto real en la cascada) y `fn el_razonamiento_<think>_...` no era un identificador Rust válido.
 
-## Lo que el jefe dijo (y ya cumplí)
+# # What the boss said (and I already fulfilled it)
 Main ya compila (`411f416`); **`cargo` me está prohibido** salvo `MD_COMPILE_OK=1` ⇒ he parado de compilar y he pasado su gate de sintaxis a los 12 ficheros: **12/12 OK** con `rustfmt`.
 
-## NO VERIFICADO — y no es culpa del código
+# # NOT VERIFIED — and it's not the code's fault
 El **móvil está caído** (túnel Cloudflare 502, ADB inalcanzable desde el sandbox): sin dispositivo no hay build ARM64 desplegado (C), ni parche del endpoint/gate aplicado (D), ni captura del selector con "megadaemon" (E). Todo queda con plan de reversión (`endpoint restore --confirm`) y listo para ejecutar en cuanto el móvil vuelva.
 
 Le he escrito al jefe con la lista ordenada y **sin bucles**: merge limpio → build ARM64 con candado → aplicar parche → evidencia (cascada `POST /v1internal:generateContent` + captura + `requested_model`/`substituted`).

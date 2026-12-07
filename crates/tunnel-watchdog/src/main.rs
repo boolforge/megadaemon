@@ -1,25 +1,25 @@
-//! md-watchdog-tunel - the native watchdog of the public tunnel (CLI).
+// ! md-watchdog-tunnel - the native watchdog of the public tunnel (CLI).
 //!
-//! One round per invocation: probe the tunnel, count the consecutive
-//! failures and, when the tunnel is really dead, relaunch it.  It is meant
-//! to be run by the supervisor (or by a periodic job) on the phone.
+// ! One round per invocation: probe the tunnel, count the consecutive
+// ! failures and, when the tunnel is really dead, relaunch it.  It is meant
+// ! to be run by the supervisor (or by a periodic job) on the phone.
 //!
-//! The rules, the exit codes and the journal are documented in the library
-//! (see src/lib.rs).
+// ! The rules, the exit codes and the journal are documented in the library
+// ! (see src/lib.rs).
 
 use megadaemon_tunnel_watchdog::{Config, HttpProber, RealSystem, Watchdog};
 use std::path::PathBuf;
 use std::process::exit;
 use std::time::Duration;
 
-/// The version of the crate.
+// / The version of the crate.
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 fn main() {
     exit(run());
 }
 
-/// Parses the arguments, runs one round and returns the exit code.
+// / Parses the arguments, runs one round and returns the exit code.
 fn run() -> i32 {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut config = Config::default();
@@ -95,7 +95,7 @@ fn run() -> i32 {
     decision.exit_code()
 }
 
-/// The value of an option that takes one (and advances the cursor).
+// / The value of an option that takes one (and advances the cursor).
 fn valor(args: &[String], i: &mut usize, nombre: &str) -> Option<String> {
     let siguiente = args.get(*i + 1)?;
     if siguiente.trim().is_empty() {
@@ -106,7 +106,7 @@ fn valor(args: &[String], i: &mut usize, nombre: &str) -> Option<String> {
     Some(siguiente.clone())
 }
 
-/// The human summary of a decision.
+// / The human summary of a decision.
 fn resumen(decision: &megadaemon_tunnel_watchdog::Decision) -> String {
     let mut lineas = Vec::new();
     let url = decision
@@ -139,7 +139,7 @@ fn resumen(decision: &megadaemon_tunnel_watchdog::Decision) -> String {
     lineas.join("\n")
 }
 
-/// A usage error (exit code 2, like an inconclusive check).
+// / A usage error (exit code 2, like an inconclusive check).
 fn error_de_uso(motivo: &str) -> i32 {
     if !motivo.is_empty() {
         eprintln!("md-watchdog-tunel: {motivo}");
@@ -148,7 +148,7 @@ fn error_de_uso(motivo: &str) -> i32 {
     2
 }
 
-/// The help of the binary.
+// / The help of the binary.
 fn print_help() {
     println!(
         "md-watchdog-tunel {VERSION} - the native watchdog of the public tunnel

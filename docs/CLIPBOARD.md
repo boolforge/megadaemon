@@ -5,7 +5,7 @@ Tool MCP: `clipboard` · Endpoint: `GET|POST /api/clipboard`
 
 ---
 
-## 1. El problema: por qué los gestores de portapapeles de Android están rotos
+# #1. The Problem: Why Android Clipboard Managers Are Broken
 
 No es culpa de las apps: es el diseño del sistema.
 
@@ -46,7 +46,7 @@ Lo que hace (según su `README.md` y `FEATURES.md`):
 * análisis de números y conversiones de base;
 * plantillas de texto.
 
-### La lección que sí nos sirve
+# ## The lesson that does serve us
 
 TextTools funciona **sin tocar el portapapeles**, porque usa
 **`ACTION_PROCESS_TEXT`**: cuando el usuario selecciona texto, el sistema **se lo entrega
@@ -56,7 +56,7 @@ notificación, sin root.
 Es la misma razón por la que funcionan los correctores de texto en línea: no necesitan
 leer el portapapeles.
 
-### Lo que TextTools NO resuelve
+# ## What TextTools DOES NOT solve
 
 * no captura lo que copias sin seleccionar (el `Ctrl+C` normal);
 * no guarda historial;
@@ -69,7 +69,7 @@ y añade el resto.**
 
 ---
 
-## 3. Las cuatro rutas de captura, y cuál usa MegaDaemon
+# #3. The four capture routes, and which one MegaDaemon uses
 
 | # | Ruta | ¿Funciona en segundo plano? | Root | Notas |
 |---|---|---|---|---|
@@ -106,9 +106,9 @@ en el Samsung**. El protocolo de medición está en §7. Hasta que se midan:
 
 ---
 
-## 4. El modelo: lo que lo hace superior a los demás
+# # 4. The model: what makes it superior to the others
 
-### 4.1 Distingido: no guarda lo que no debe
+# ## 4.1 Distinguished: does not keep what it should not
 
 `es_sensible()` marca como sensible lo que parece un secreto:
 
@@ -126,30 +126,30 @@ Un item sensible:
 Un teléfono (`600123456`, `600 123 456`) **no** es código y **no** es sensible: son 9
 dígitos o 3 grupos, y la regla lo excluye a propósito.
 
-### 4.2 Con expiración
+# ## 4.2 With expiration
 
 `ttl_s` por item, con purga (`purgar(ahora)`). Es el mismo modelo que un gestor de
 claves: "esto desaparece en 30 s".
 
-### 4.3 Con deduplicación
+# ## 4.3 With deduplication
 
 Copiar lo mismo 5 veces **no** crea 5 entradas: se actualiza la existente y se mueve al
 frente (`items.retain(|i| i.texto != item.texto)`).
 
-### 4.4 Clasificado
+# ## 4.4 Classified
 
 `clasificar()` devuelve `texto` | `url` | `telefono` | `codigo` | `json`, y el
 historial se puede filtrar por tipo. Ojo con un detalle real: un número suelto
 ("600123456") **es JSON válido**, así que la detección de JSON exige objeto o array;
 sin eso, un teléfono acabaría clasificado como JSON (bug corregido y con test).
 
-### 4.5 Con límites
+# ## 4.5 With limits
 
 * 64 KiB por item (`MAX_ITEM_BYTES`);
 * 200 entradas (`MAX_ENTRADAS`);
 * 2 MiB de historial (`MAX_HISTORIAL_BYTES`).
 
-### 4.6 Cifrado en reposo, con los módulos canónicos
+# ## 4.6 Encryption at rest, with canonical modules
 
 `guardar()` con passphrase ⇒ **AEGIS-256** (clave de 32 B, tag de 16 B) con clave
 derivada por **Argon2id** (`crate::argon2::derive_key`, 3 iteraciones, 64 MiB, p=2).
@@ -236,7 +236,7 @@ Si el proveedor root no está disponible, `proveedor` pasa a `push` y
 
 ---
 
-## 7. Medición pendiente en el móvil (protocolo exacto)
+# #7. Pending measurement on mobile (exact protocol)
 
 Esto es lo que hay que ejecutar en el S21 Ultra (root) para cerrar el `NO VERIFICADO`:
 
@@ -287,7 +287,7 @@ Nada de esto está simulado en el código: lo que no está medido, está marcado
 
 ---
 
-## 9. Comparativa con lo que hay
+# # 9. Comparison with what there is
 
 | Capacidad | Clipper/Clip Stack (store) | TextTools | **MegaDaemon `md-clipboard`** |
 |---|---|---|---|
@@ -303,7 +303,7 @@ Nada de esto está simulado en el código: lo que no está medido, está marcado
 
 ---
 
-## 10. Tests
+# #10. Tests
 
 ```sh
 cargo test --lib clipboard -j 1        # 25 tests

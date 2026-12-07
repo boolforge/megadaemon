@@ -1,4 +1,4 @@
-# BACKLOG DEL AGENTE (MITM + proxy) — lo que pidió el usuario
+# AGENT BACKLOG (MITM + proxy) — what the user requested
 
 > Registro literal de lo pedido por el usuario (2026-11-23) y el estado
 > honesto de cada punto.  Lo que se ha hecho en esta sesión está marcado;
@@ -6,7 +6,7 @@
 
 ---
 
-## P0 — «que uses el sistema de MegaDaemon y te integres conscientemente dentro de mi software»
+# # P0 — “that you use the MegaDaemon system and consciously integrate yourself into my software”
 
 **Qué pidió el usuario**: dejar de ser un ente aparte y **formar parte de
 su software**: poder usarme **con la API de MegaDaemon**, conectado a una
@@ -60,7 +60,7 @@ Antigravity».
 
 ---
 
-## P1 — «que la cuota semanal se me está acabando»
+# # P1 — “that my weekly quota is running out”
 
 **Lo que pidió**: el coste de la cuota es el límite real ⇒ el trabajo tiene
 que ser **rentable**, no bonito.
@@ -92,7 +92,7 @@ que ser **rentable**, no bonito.
 
 ---
 
-## P2 — «nunca jamás tu tarea principal»
+# #P2 — “never ever your main task”
 
 La tarea principal de este agente es la de
 `docs/MITM-SQLITE-Y-PROXY.md` (los tres puntos).  Lo demás (esta página,
@@ -101,7 +101,7 @@ nunca se confunda con el objetivo principal.
 
 ---
 
-## Registro de commits (esta sesión)
+# # Commit log (this session)
 
 | SHA | Qué |
 |---|---|

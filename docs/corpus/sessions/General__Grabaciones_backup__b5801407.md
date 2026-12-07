@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Grabaciones: backup 
+# Recordings: backup
 
 > Sesión `b5801407-14e5-4db1-babe-eed6eb53fb8e` · agente **General** · 100 mensajes
 

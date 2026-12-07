@@ -1,45 +1,45 @@
-//! MegaDaemon v16 — MOTOR DE DISPARADORES Y REGLAS ("si X entonces Y").
+// ! MegaDaemon v16 — TRIGGER ENGINE AND RULES ("if X then Y").
 //!
-//! Este módulo es la pieza que le faltaba a MegaDaemon para competir de verdad
-//! con Tasker/AutoTasker/MacroDroid: un motor de reglas **en Rust puro**, sin
-//! depender de ninguna app de terceros instalada en el móvil.
+// ! This module is the piece that MegaDaemon was missing to really compete
+// ! with Tasker/AutoTasker/MacroDroid: a rules engine **in pure Rust**, without
+// ! depend on any third-party app installed on the mobile.
 //!
-//! ## Modelo
+// ! ## Model
 //!
-//! * Un **evento** describe algo que ha pasado en el dispositivo (SMS entrante,
-//!   llamada perdida, carga de batería, app abierta, fichero nuevo, temperatura,
-//!   red, SSID de WiFi, tick de planificador…).
-//! * Una **regla** dice: "si ocurre este evento Y se cumplen estas condiciones,
-//!   ejecuta estas acciones".
-//! * Las **acciones** son las que el usuario espera de un automatizador:
-//!   notificación, script, HTTP, escritura de fichero, cambio de ajuste de
-//!   sistema, comando root o emisión de un broadcast.
+// ! * An **event** describes something that has happened on the device (incoming SMS,
+// !   missed call, battery charge, open app, new file, temperature,
+// !   network, WiFi SSID, scheduler tick…).
+// ! * A **rule** says: "if this event occurs AND these conditions are met,
+// !   execute these actions."
+// ! * The **actions** are those that the user expects from an automator:
+// !   notification, script, HTTP, file write, change setting
+// !   system, root command or broadcast.
 //!
-//! ## Por qué este módulo NO habla con el dispositivo
+// ! ## Why is this module NOT talking to the device?
 //!
 //! Todo el módulo es **puro**: no usa `crate::` ni hace E/S de dispositivo.
 //! El acceso real al móvil vive en `crate::automation_runtime`, que implementa
 //! el trait [`Effector`]. Ventajas:
 //!
-//! * las reglas se pueden probar en el PC sin móvil (tests deterministas);
+// ! * the rules can be tested on the PC without a mobile phone (deterministic tests);
 //! * el motor no puede quedar colgado por un comando lento: el `Effector` es
-//!   quien impone el tiempo límite;
-//! * la misma lógica sirve para el CLI, para la herramienta MCP y para el
-//!   planificador interno, sin tres implementaciones distintas.
+// !   who imposes the time limit;
+// ! * the same logic works for the CLI, for the MCP tool and for the
+// !   internal scheduler, without three different implementations.
 //!
 //! ## Salvaguardas
 //!
 //! * Cada regla tiene un `cooldown_secs`: un evento repetido (p. ej. la
-//!   temperatura sube un grado) no dispara la acción 300 veces por minuto.
+// !   temperature rises one degree) does not trigger the action 300 times per minute.
 //! * Cada regla tiene `max_fires`: tope duro de disparos.
 //! * `allow_root` es explícito por regla: las acciones `RootCommand` sólo se
-//!   ejecutan si la regla lo permite (por defecto sí, pero **activar o
-//!   modificar reglas exige confirmación** en la capa MCP).
+// !   executed if the rule allows it (by default yes, but **enable or
+// !   modifying rules requires confirmation** at the MCP layer).
 
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
-/// Tipos de evento que el motor sabe entender.
+// / Event types that the engine knows how to understand.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EventKind {
     SmsReceived,
@@ -104,7 +104,7 @@ impl EventKind {
         })
     }
 
-    /// Todos los tipos, para la documentación de la herramienta MCP.
+    // / All types, for MCP tool documentation.
     pub fn all() -> &'static [EventKind] {
         &[
             EventKind::SmsReceived,
@@ -127,17 +127,17 @@ impl EventKind {
     }
 }
 
-/// Un evento del sistema: "ha pasado esto".
+// / A system event: "this has happened."
 #[derive(Clone, Debug)]
 pub struct Event {
     pub kind: EventKind,
-    /// Epoch en segundos.
+    // / Epoch in seconds.
     pub ts: i64,
-    /// Clave principal: paquete de la app, número del remitente, ruta…
+    // / Primary key: app package, sender number, route...
     pub key: Option<String>,
     /// Valor numérico: % de batería, temperatura en °C, nivel de red…
     pub value: Option<f64>,
-    /// Texto libre: cuerpo del SMS, texto de la notificación…
+    // / Free text: SMS body, notification text...
     pub text: Option<String>,
     /// Campos extra (`ssid`, `network`, `path`, `peer`…).
     pub extra: BTreeMap<String, String>,
@@ -176,7 +176,7 @@ impl Event {
     }
 }
 
-/// Campo sobre el que se evalúa una condición.
+// / Field on which a condition is evaluated.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Field {
     Kind,
@@ -227,7 +227,7 @@ impl Field {
     }
 }
 
-/// Operador de comparación.
+// /Comparison operator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Op {
     Eq,
@@ -278,7 +278,7 @@ impl Op {
     }
 }
 
-/// Condición AND sobre un campo del evento.
+// / AND condition on an event field.
 #[derive(Clone, Debug)]
 pub struct Condition {
     pub field: Field,
@@ -308,12 +308,12 @@ impl Condition {
     }
 }
 
-/// Qué dispara la regla.
+// / What triggers the rule.
 #[derive(Clone, Debug)]
 pub enum Trigger {
-    /// Un evento concreto del sistema.
+    // / A specific system event.
     Event(EventKind),
-    /// Cada N segundos (independiente de los eventos).
+    // / Every N seconds (independent of events).
     Interval { every_secs: u64 },
     /// Expresión cron (5 campos) — la delega en `crate::cron`.
     Cron { expr: String },
@@ -329,12 +329,12 @@ impl Trigger {
     }
 }
 
-/// Acción a ejecutar cuando la regla se cumple.
+// / Action to execute when the rule is met.
 #[derive(Clone, Debug)]
 pub enum Action {
-    /// Notificación local.
+    // / Local notification.
     Notify { title: String, body: String },
-    /// Script de shell.
+    // /Shell script.
     Script { cmd: String, timeout_ms: u64 },
     /// Petición HTTP.
     Http {
@@ -344,7 +344,7 @@ pub enum Action {
         headers: Vec<(String, String)>,
         timeout_ms: u64,
     },
-    /// Escribir (o anexar) un fichero.
+    // / Write (or attach) a file.
     WriteFile {
         path: String,
         content: String,
@@ -356,9 +356,9 @@ pub enum Action {
         key: String,
         value: String,
     },
-    /// Comando root.
+    // / root command.
     RootCommand { cmd: String },
-    /// Broadcast de Android (con extras).
+    // / Android Broadcast (with extras).
     Broadcast {
         action: String,
         extras: Vec<(String, String)>,
@@ -366,7 +366,7 @@ pub enum Action {
 }
 
 impl Action {
-    /// Nombre corto de la acción (para el journal y el informe).
+    // / Short name of the action (for the journal and the report).
     pub fn kind(&self) -> &'static str {
         match self {
             Action::Notify { .. } => "notify",
@@ -379,7 +379,7 @@ impl Action {
         }
     }
 
-    /// Texto legible para logs.
+    // / Readable text for logs.
     pub fn describe(&self) -> String {
         match self {
             Action::Notify { title, body } => format!("notificar «{}»: {}", title, body),
@@ -403,7 +403,7 @@ impl Action {
     }
 }
 
-/// Una regla completa.
+// / A complete rule.
 #[derive(Clone, Debug)]
 pub struct Rule {
     pub id: String,
@@ -412,11 +412,11 @@ pub struct Rule {
     pub trigger: Trigger,
     pub conditions: Vec<Condition>,
     pub actions: Vec<Action>,
-    /// Segundos mínimos entre dos disparos de la misma regla.
+    // / Minimum seconds between two shots of the same ruler.
     pub cooldown_secs: u64,
-    /// Tope duro de disparos (0 = sin tope).
+    // / Hard shot stop (0 = no stop).
     pub max_fires: u32,
-    /// Si una acción falla, no seguir con las demás.
+    // / If an action fails, do not continue with the others.
     pub stop_on_error: bool,
     /// Permite acciones `RootCommand` en esta regla.
     pub allow_root: bool,
@@ -441,7 +441,7 @@ impl Default for Rule {
     }
 }
 
-/// Resultado de ejecutar una acción.
+// / Result of executing an action.
 #[derive(Clone, Debug)]
 pub struct Outcome {
     pub rule_id: String,
@@ -469,12 +469,12 @@ impl Outcome {
     }
 }
 
-/// Quien ejecuta de verdad las acciones (el móvil, un test, un simulador…).
+// / Who actually executes the actions (the mobile phone, a test, a simulator...).
 pub trait Effector {
     fn perform(&mut self, action: &Action) -> Result<String, String>;
 }
 
-/// Effector que no hace nada pero registra lo que haría (modo simulación).
+// / Effector that does nothing but records what it would do (simulation mode).
 pub struct NullEffector {
     pub performed: Vec<String>,
 }
@@ -496,10 +496,10 @@ impl Effector for NullEffector {
 }
 
 // ========================================================================= //
-// Evaluar
+// Assess
 // ========================================================================= //
 
-/// Valor de un campo para un evento (numérico o textual).
+// / Value of a field for an event (numeric or textual).
 fn field_value<'a>(ev: &'a Event, c: &Condition) -> Option<&'a str> {
     match c.field {
         Field::Kind => Some(ev.kind.as_str()),
@@ -522,13 +522,13 @@ fn field_value<'a>(ev: &'a Event, c: &Condition) -> Option<&'a str> {
     }
 }
 
-/// Compara dos valores: numéricamente si ambos son números, si no textual.
+// / Compares two values: numerically if both are numbers, otherwise verbatim.
 fn compare(a: Option<&str>, num_a: Option<f64>, op: Op, want: &str) -> bool {
     match op {
         Op::Exists => return a.is_some() || num_a.is_some(),
         _ => {}
     }
-    // Camino numérico (batería, temperatura, valor…).
+    // Numeric path (battery, temperature, value...).
     if let Some(na) = num_a {
         if let Ok(nb) = want.trim().parse::<f64>() {
             return match op {
@@ -581,7 +581,7 @@ fn compare(a: Option<&str>, num_a: Option<f64>, op: Op, want: &str) -> bool {
     }
 }
 
-/// ¿Se cumple la condición?
+// / Is the condition met?
 pub fn condition_ok(ev: &Event, c: &Condition) -> bool {
     let num = match c.field {
         Field::BatteryPct | Field::TemperatureC | Field::Value => ev.value,
@@ -590,7 +590,7 @@ pub fn condition_ok(ev: &Event, c: &Condition) -> bool {
     compare(field_value(ev, c), num, c.op, &c.value)
 }
 
-/// ¿El evento dispara la regla? (tipo de evento + condiciones)
+// / Does the event trigger the rule? (type of event + conditions)
 pub fn matches(rule: &Rule, ev: &Event) -> bool {
     let trig_ok = match &rule.trigger {
         Trigger::Event(k) => *k == ev.kind,
@@ -602,7 +602,7 @@ pub fn matches(rule: &Rule, ev: &Event) -> bool {
     rule.conditions.iter().all(|c| condition_ok(ev, c))
 }
 
-/// ¿Toca disparar? (regla + cooldown + tope de disparos)
+// / Is it time to shoot? (ruler + cooldown + shot stop)
 pub fn due(rule: &Rule, ev: &Event, now: i64, last_fire: Option<i64>, fires: u32) -> bool {
     if !rule.enabled {
         return false;
@@ -617,22 +617,22 @@ pub fn due(rule: &Rule, ev: &Event, now: i64, last_fire: Option<i64>, fires: u32
             }
         }
     }
-    // Un evento con marca de tiempo posterior al "ahora" no dispara.
+    // An event timestamped after "now" does not fire.
     if ev.ts > now {
         return false;
     }
     matches(rule, ev)
 }
 
-/// Ejecuta las acciones de la regla que se han disparado.
+// / Executes the rule actions that have been triggered.
 ///
 /// Devuelve un `Outcome` por acción (incluso si falla) para que el journal
-/// sea completo: un fallo silencioso es la peor forma de automatizar.
+// / be complete: a silent failure is the worst way to automate.
 pub fn run_rule(rule: &Rule, ev: &Event, eff: &mut dyn Effector, now: i64) -> Vec<Outcome> {
-    // v16: el FILTRO del evento es parte de la regla: si el evento no casa
-    // (ni el disparador ni las condiciones) la regla NO se ejecuta.  Sin
+    // v16: the FILTER of the event is part of the rule: if the event does not match
+    // (neither the trigger nor the conditions) the rule is NOT executed.  Without
     // esta comprobacion, `run_rule` hacia lo mismo que `matches` pero al
-    // reves: disparaba reglas cuyo evento no correspondia.
+    // reverse: triggered rules whose event did not correspond.
     if !matches(rule, ev) {
         return Vec::new();
     }
@@ -719,7 +719,7 @@ fn action_to_json(a: &Action) -> Value {
     }
 }
 
-/// JSON → acción (con validación: si algo no cuadra, error legible).
+// / JSON → action (with validation: if something doesn't add up, readable error).
 pub fn action_from_json(v: &Value) -> Result<Action, String> {
     let t = v
         .get("type")
@@ -836,7 +836,7 @@ fn condition_from_json(v: &Value) -> Result<Condition, String> {
     })
 }
 
-/// Regla → JSON (formato estable, el que se guarda en disco).
+// / Rule → JSON (stable format, the one saved on disk).
 pub fn rule_to_json(r: &Rule) -> Value {
     let trigger = match &r.trigger {
         Trigger::Event(k) => json!({"type":"event","kind":k.as_str()}),
@@ -857,7 +857,7 @@ pub fn rule_to_json(r: &Rule) -> Value {
     })
 }
 
-/// JSON → regla (con validación: si algo no cuadra, error legible).
+// / JSON → rule (with validation: if something doesn't add up, readable error).
 pub fn rule_from_json(v: &Value) -> Result<Rule, String> {
     let mut r = Rule {
         id: v
@@ -935,7 +935,7 @@ pub fn rule_from_json(v: &Value) -> Result<Rule, String> {
     Ok(r)
 }
 
-/// Convierte un nombre en un id utilizable como nombre de fichero.
+// / Converts a name into an id that can be used as a file name.
 pub fn slug(s: &str) -> String {
     let mut out = String::new();
     for ch in s.chars() {
@@ -976,7 +976,7 @@ pub fn load_rules(path: &str) -> Vec<Rule> {
     arr.iter().filter_map(|r| rule_from_json(r).ok()).collect()
 }
 
-/// Guarda las reglas.
+// / Save the rules.
 pub fn save_rules(path: &str, rules: &[Rule]) -> Result<(), String> {
     if let Some(dir) = std::path::Path::new(path).parent() {
         let _ = std::fs::create_dir_all(dir);
@@ -992,7 +992,7 @@ pub fn save_rules(path: &str, rules: &[Rule]) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
-/// Añade resultados al journal (JSON Lines).
+// / Add results to the journal (JSON Lines).
 pub fn append_journal(path: &str, outcomes: &[Outcome]) -> Result<(), String> {
     if outcomes.is_empty() {
         return Ok(());
@@ -1026,7 +1026,7 @@ pub fn journal_tail(path: &str, n: usize) -> Vec<Value> {
         .collect()
 }
 
-/// Estado de cooldowns: regla → epoch del último disparo.
+// / Cooldown status: rule → epoch of last shot.
 pub type Cooldowns = BTreeMap<String, i64>;
 
 pub fn load_cooldowns(path: &str) -> Cooldowns {
@@ -1090,7 +1090,7 @@ pub fn save_fire_counts(path: &str, c: &BTreeMap<String, u32>) -> Result<(), Str
 // Tests
 // ========================================================================= //
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
@@ -1101,7 +1101,7 @@ mod tests {
             .with_extra("peer", "+34600111222")
     }
 
-    #[test]
+    # [test]
     fn los_eventos_se_identified_por_nombre() {
         for k in EventKind::all() {
             assert_eq!(EventKind::from_str(k.as_str()), Some(*k));
@@ -1109,7 +1109,7 @@ mod tests {
         assert_eq!(EventKind::from_str("no_existe"), None);
     }
 
-    #[test]
+    # [test]
     fn una_regla_de_sms_dispara_con_sms() {
         let r = Rule {
             id: "sms".into(),
@@ -1122,7 +1122,7 @@ mod tests {
         assert!(!matches(&r, &otro));
     }
 
-    #[test]
+    # [test]
     fn la_condicion_de_texto_filtra_por_contenido() {
         let r = Rule {
             trigger: Trigger::Event(EventKind::SmsReceived),
@@ -1138,7 +1138,7 @@ mod tests {
         assert!(!matches(&r2, &ev_sms()));
     }
 
-    #[test]
+    # [test]
     fn la_comparacion_numerica_usa_el_valor_del_evento() {
         let ev = Event::new(EventKind::BatteryChanged, 10).with_value(15.0);
         assert!(condition_ok(
@@ -1155,7 +1155,7 @@ mod tests {
         ));
     }
 
-    #[test]
+    # [test]
     fn el_cooldown_impide_disparar_twice_seguidas() {
         let r = Rule {
             trigger: Trigger::Event(EventKind::BatteryChanged),
@@ -1168,7 +1168,7 @@ mod tests {
         assert!(due(&r, &ev, 1400, Some(1000), 0));
     }
 
-    #[test]
+    # [test]
     fn max_fires_es_un_tope_duro() {
         let r = Rule {
             trigger: Trigger::Event(EventKind::Schedule),
@@ -1182,7 +1182,7 @@ mod tests {
         assert!(!due(&r, &ev, 1000, None, 2));
     }
 
-    #[test]
+    # [test]
     fn una_regla_desactivada_no_dispara() {
         let r = Rule {
             enabled: false,
@@ -1192,7 +1192,7 @@ mod tests {
         assert!(!due(&r, &Event::new(EventKind::Schedule, 1), 1, None, 0));
     }
 
-    #[test]
+    # [test]
     fn las_acciones_se_ejecutan_en_orden() {
         let r = Rule {
             id: "x".into(),
@@ -1219,7 +1219,7 @@ mod tests {
         assert!(eff.performed[0].contains("notificar"));
     }
 
-    #[test]
+    # [test]
     fn stop_on_error_corta_el_resto() {
         struct Failing;
         impl Effector for Failing {
@@ -1251,7 +1251,7 @@ mod tests {
         assert!(!out[0].ok);
     }
 
-    #[test]
+    # [test]
     fn allow_root_falso_bloquea_el_comando_root() {
         let r = Rule {
             id: "x".into(),
@@ -1266,7 +1266,7 @@ mod tests {
         assert!(out[0].detail.contains("allow_root"));
     }
 
-    #[test]
+    # [test]
     fn la_regla_va_y_vuelve_de_json() {
         let r = Rule {
             id: "sms-casa".into(),
@@ -1290,19 +1290,19 @@ mod tests {
         assert_eq!(back.actions.len(), 1);
     }
 
-    #[test]
+    # [test]
     fn una_accion_desconocida_es_error_legible() {
         let v = json!({"type":"inventada"});
         assert!(action_from_json(&v).is_err());
     }
 
-    #[test]
+    # [test]
     fn el_slug_genera_ids_utiles() {
         assert_eq!(slug("SMS de casa"), "sms-de-casa");
         assert_eq!(slug("  "), "regla");
     }
 
-    #[test]
+    # [test]
     fn el_journal_guarda_y_se_lee() {
         let p = "/tmp/md_test_automation_journal.ndjson";
         let _ = std::fs::remove_file(p);

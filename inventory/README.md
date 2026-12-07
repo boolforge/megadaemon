@@ -1,4 +1,4 @@
-# W2 · Inventario del Samsung S21 Ultra (Exynos 2100)
+# W2 · Inventory of the Samsung S21 Ultra (Exynos 2100)
 
 **Versión del formato:** `w2.1` · **Generado:** 2026-07-20 · **Fuente:** el móvil (root vía MCP `root_exec`)
 
@@ -8,7 +8,7 @@
 cada fichero de referencia. Es la **entrada de W3 (backup)** y la **línea base de
 W4 (migración de ROM)**: sin saber qué hay, no se sabe qué respaldar ni qué comparar.
 
-## Contenido
+# # Content
 
 | Sección | Qué lleva |
 |---|---|
@@ -21,7 +21,7 @@ W4 (migración de ROM)**: sin saber qué hay, no se sabe qué respaldar ni qué 
 | `espacio` | Mapa de uso por directorio y por sistema de ficheros |
 | `referencias` | Un item por fichero de referencia: `sha256`, `bytes`, `visibilidad` |
 
-## Privacidad (el repo es público)
+# # Privacy (the repo is public)
 
 - Los **SSID/BSSID**, las **claves ADB autorizadas** y los **nombres de cuenta** van
   **hasheados (sha16)**: en el manifiesto público, la ruta absoluta de un fichero

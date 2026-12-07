@@ -1,68 +1,68 @@
-//! The decision: what to do with the binary that was downloaded.
+// ! The decision: what to do with the binary that was downloaded.
 //!
-//! THE THREE VERDICTS
+// ! THE THREE VERDICTS
 //! -------------------
 //!   * [Decision::Install] — the checksum matched AND the test passed: the
-//!     new binary can go to the installation directory.
+// !     new binary can go to the installation directory.
 //!   * [Decision::Rollback] — the checksum matched but the test failed (or
-//!     could not be run): the binary in service is NOT touched and the
-//!     previous one stays.
+// !     could not be run): the binary in service is NOT touched and the
+// !     previous one stays.
 //!   * [Decision::Abort] — the checksum did not match: NOTHING is
-//!     installed, not even a file.
+// !     installed, not even a file.
 //!
 //! The rule of the repo: **inconclusive => nothing is touched**.  A test
-//! that could not be run is a failed test, so it rolls back.
+// ! that could not be run is a failed test, so it rolls back.
 
-/// How the checksum of the download went.
+// / How the checksum of the download went.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Verification {
-    /// The download matches the published checksum.
+    // / The download matches the published checksum.
     Ok {
-        /// The SHA-256 of the download.
+        // / The SHA-256 of the download.
         sha256: String,
     },
-    /// The download does NOT match the published checksum.
+    // / The download does NOT match the published checksum.
     Mismatch {
-        /// The published SHA-256.
+        // / The published SHA-256.
         expected: String,
-        /// The SHA-256 of the download.
+        // / The SHA-256 of the download.
         actual: String,
     },
 }
 
-/// How the test of the downloaded binary went.
+// / How the test of the downloaded binary went.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Smoke {
     /// The downloaded binary answered `/health` with the expected hash.
     Ok {
-        /// The SHA-256 that the binary published.
+        // / The SHA-256 that the binary published.
         sha256: String,
     },
-    /// The test failed: the reason is for the human.
+    // / The test failed: the reason is for the human.
     Failed {
-        /// Why the test failed.
+        // / Why the test failed.
         reason: String,
     },
-    /// The test could not be run at all.
+    // / The test could not be run at all.
     NotRun {
-        /// Why the test could not be run.
+        // / Why the test could not be run.
         reason: String,
     },
 }
 
-/// What the rescue has to do with the binary.
+// / What the rescue has to do with the binary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Decision {
-    /// The new binary can be installed.
+    // / The new binary can be installed.
     Install,
-    /// The new binary is faulty: the binary in service is left alone.
+    // / The new binary is faulty: the binary in service is left alone.
     Rollback,
-    /// The download is not trustworthy: nothing is installed.
+    // / The download is not trustworthy: nothing is installed.
     Abort,
 }
 
 impl Decision {
-    /// The name of the verdict (for the journal and for the JSON).
+    // / The name of the verdict (for the journal and for the JSON).
     pub fn as_str(&self) -> &'static str {
         match self {
             Decision::Install => "install",
@@ -72,7 +72,7 @@ impl Decision {
     }
 }
 
-/// Decides what to do with the downloaded binary.
+// / You decide what to do with the downloaded binary.
 pub fn decide(verification: &Verification, smoke: &Smoke) -> Decision {
     match verification {
         Verification::Mismatch { .. } => Decision::Abort,
@@ -83,7 +83,7 @@ pub fn decide(verification: &Verification, smoke: &Smoke) -> Decision {
     }
 }
 
-/// The reason of the decision, in one sentence.
+// / The reason for the decision, in one sentence.
 pub fn explain(verification: &Verification, smoke: &Smoke) -> String {
     match decide(verification, smoke) {
         Decision::Abort => match verification {

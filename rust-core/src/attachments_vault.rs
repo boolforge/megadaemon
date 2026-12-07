@@ -1,33 +1,33 @@
-//! MegaDaemon v16 — the vault of the attachments: every file of the
+// ! MegaDaemon v16 — the vault of the attachments: every file of the
 //! conversations, addressed by its own content.
 //!
-//! WHAT THIS IS
+// ! WHAT THIS IS
 //! ------------
-//! MEASURED (2026-12-04, the phone): the media of WhatsApp is 14,164 files
-//! and 8.4 GB, and the media of the NEWEST 200 messages of every chat is
-//! already 1.6 GB: the same picture is sent and received many times and it
-//! is stored once per message.  The vault keeps ONE copy of every content,
-//! addressed by its SHA-256, and a sidecar that says who owns it.
+// ! MEASURED (2026-12-04, the phone): the media of WhatsApp is 14,164 files
+// ! and 8.4 GB, and the media of the NEWEST 200 messages of every chat is
+// ! already 1.6 GB: the same picture is sent and received many times and it
+// ! is stored once per message.  The vault keeps ONE copy of every content,
+// ! addressed by its SHA-256, and a sidecar that says who owns it.
 //!
-//! THE RULES
+// ! THE RULES
 //! ---------
-//! * the name of a file of the vault IS its SHA-256: the same content never
-//!   has two files;
+// ! * the name of a file of the vault IS its SHA-256: the same content never
+// !   has two files;
 //! * the sidecar (`<sha256>.json`) holds the metadata: the name, the mime,
-//!   the size, the conversations and the messages it belongs to and the
-//!   moment it was copied;
-//! * nothing is translated: the name and the mime are the ones of the
+// !   the size, the conversations and the messages it belongs to and the
+// !   moment it was copied;
+// ! * nothing is translated: the name and the mime are the ones of the
 //!   device;
-//! * the copy is idempotent: the same file copied twice is ONE file (the
-//!   second copy only adds its owner to the sidecar).
+// ! * the copy is idempotent: the same file copied twice is ONE file (the
+// !   second copy only adds its owner to the sidecar).
 //!
-//! WHY IT IS IN THE STATE DIRECTORY
+// ! WHY IT IS IN THE STATE DIRECTORY
 //! ---------------------------------
 //! The route of the attachments (`crate::attachments`) serves the bytes
-//! with the ranges that a player needs, and it reads the file of the
-//! attachment through the daemon.  The vault is the place where that file
-//! lives: it is content addressed, it is not duplicated and it survives the
-//! deletion of the media of the app (WhatsApp cleans its own directory).
+// ! with the ranges that a player needs, and it reads the file of the
+// ! attachment through the daemon.  The vault is the place where that file
+// ! lives: it is content addressed, it is not duplicated and it survives the
+// ! deletion of the media of the app (WhatsApp cleans its own directory).
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -36,27 +36,27 @@ use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
-/// The mode of the files of the vault (the media of the conversations is
-/// private: it belongs to the owner of the phone).
+// / The mode of the files of the vault (the media of the conversations is
+// /private: it belongs to the owner of the phone).
 const MODO: u32 = 0o600;
 
-/// The most bytes copied into the vault in ONE import.
+// / The most bytes copied into the vault in ONE import.
 ///
-/// MEASURED (2026-12-04, the phone): the media of the newest 200 messages
-/// of every chat of WhatsApp is 4,044 files and 1.6 GB, and the phone has
-/// 31 GB free: a copy without a cap would fill the state directory in a
-/// few imports.  The attachments that do not fit are still attached to
-/// their message (the route serves them from the device) and they are
-/// copied in a later run.
+// / MEASURED (2026-12-04, the phone): the media of the newest 200 messages
+// / of every chat of WhatsApp is 4,044 files and 1.6 GB, and the phone has
+// / 31 GB free: a copy without a cap would fill the state directory in a
+// / few imports.  The attachments that do not fit are still attached to
+// / their message (the route serves them from the device) and they are
+// / copied in a later run.
 pub const MAX_BYTES_POR_IMPORT: u64 = 256 * 1024 * 1024;
 
-/// The most attachments copied into the vault in ONE import.
+// / The most attachments copied into the vault in ONE import.
 pub const MAX_POR_IMPORT: usize = 500;
 
-/// The directory of the vault (inside the state directory of the daemon).
+// / The directory of the vault (inside the state directory of the daemon).
 ///
-/// The environment variable exists so the tests can point the vault at a
-/// temporary tree.
+// / The environment variable exists so the tests can point the vault at a
+// / temporary tree.
 pub fn vault_dir() -> PathBuf {
     match std::env::var("MD_VAULT_DIR") {
         Ok(d) if !d.trim().is_empty() => PathBuf::from(d),
@@ -67,28 +67,28 @@ pub fn vault_dir() -> PathBuf {
     }
 }
 
-/// The file of the vault of a content.
+// / The file of the vault of a content.
 pub fn vault_file(sha256: &str) -> PathBuf {
     vault_dir().join(sha256)
 }
 
-/// The sidecar of the metadata of a content.
+// / The sidecar of the metadata of a content.
 pub fn vault_meta(sha256: &str) -> PathBuf {
     vault_dir().join(format!("{}.json", sha256))
 }
 
-/// The SHA-256 of a buffer (hexadecimal).
+// / The SHA-256 of a buffer (hexadecimal).
 pub fn sha256_bytes(data: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(data);
     h.finalize().iter().map(|b| format!("{:02x}", b)).collect()
 }
 
-/// The magic of the media that the conversations carry: the offset and the
-/// bytes that say what the file is.
+// / The magic of the media that the conversations carry: the offset and the
+// /bytes that say what the file is.
 ///
-/// MEASURED (2026-12-04, the phone): the media of WhatsApp is JPEG, Opus
-/// (OggS), MP4 (ftyp), PDF and WEBP; the media of Telegram is the same.
+// / MEASURED (2026-12-04, the phone): the media of WhatsApp is JPEG, Opus
+// / (OggS), MP4 (ftyp), PDF and WEBP; the media of Telegram is the same.
 pub const MAGICOS: &[(usize, &[u8])] = &[
     (0, &[0xFF, 0xD8, 0xFF]),
     (0, &[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
@@ -102,11 +102,11 @@ pub const MAGICOS: &[(usize, &[u8])] = &[
     (4, b"ftyp"),
 ];
 
-/// The STRONG magic: the media that are identified by FOUR bytes or more.
+// / The STRONG magic: the media that are identified by FOUR bytes or more.
 ///
-/// The discovery of the layout of an encrypted file makes MILLIONS of
-/// tries: with three bytes (the head of a JPEG) one of them in a million
-/// looks like a media, and the discovery would find a wrong key.
+// / The discovery of the layout of an encrypted file makes MILLIONS of
+// / tries: with three bytes (the head of a JPEG) one of them in a million
+// / looks like a media, and the discovery would find a wrong key.
 pub const MAGICOS_FUERTES: &[(usize, &[u8])] = &[
     (0, &[0xFF, 0xD8, 0xFF, 0xE0]),
     (0, &[0xFF, 0xD8, 0xFF, 0xE1]),
@@ -122,10 +122,10 @@ pub const MAGICOS_FUERTES: &[(usize, &[u8])] = &[
     (4, b"ftyp"),
 ];
 
-/// The magic of the media of an extension (empty when it is not known).
+// / The magic of the media of an extension (empty when it is not known).
 ///
-/// It is what tells the discovery of an encrypted file WHICH media it is
-/// looking for: a JPEG is not a PNG and the file says which one it is.
+// / It is what tells the discovery of an encrypted file WHICH media it is
+// /looking for: a JPEG is not a PNG and the file says which one it is.
 pub fn magico_de_extension(ext: &str) -> &'static [(usize, &'static [u8])] {
     match ext {
         "jpg" | "jpeg" => &[
@@ -146,7 +146,7 @@ pub fn magico_de_extension(ext: &str) -> &'static [(usize, &'static [u8])] {
     }
 }
 
-/// True when the head of a file is one of the given magics.
+// / True when the head of a file is one of the given magics.
 pub fn cabeza_conocida_con(head: &[u8], magics: &[(usize, &[u8])]) -> bool {
     magics.iter().any(|(off, magic)| {
         let off = *off;
@@ -154,15 +154,15 @@ pub fn cabeza_conocida_con(head: &[u8], magics: &[(usize, &[u8])]) -> bool {
     })
 }
 
-/// The first bytes of the magic of the media that starts at the offset 0.
+// / The first bytes of the magic of the media that starts at offset 0.
 ///
-/// They are the bytes that reject an offset of a header without decrypting
-/// the whole block: the discovery of the layout of an encrypted file tries
+// / They are the bytes that reject an offset of a header without decrypting
+// / the whole block: the discovery of the layout of an encrypted file tries
 /// hundreds of offsets.
 pub const PRIMEROS: &[u8] = &[0xFF, 0x89, 0x47, 0x52, 0x4F, 0x25, 0x50, 0x23, 0x49];
 
-/// The table of the first bytes (a lookup instead of a scan: the discovery
-/// of the layout of an encrypted file makes MILLIONS of tries).
+// / The table of the first bytes (a lookup instead of a scan: the discovery
+// / of the layout of an encrypted file makes MILLIONS of tries).
 const fn tabla_de_primeros() -> [bool; 256] {
     let mut t = [false; 256];
     let mut i = 0usize;
@@ -173,18 +173,18 @@ const fn tabla_de_primeros() -> [bool; 256] {
     t
 }
 
-/// The table of the first bytes of the magic.
+// / The table of the first bytes of the magic.
 pub static TABLA_PRIMEROS: [bool; 256] = tabla_de_primeros();
 
-/// True when the head of a file is the head of a known media.
+// / True when the head of a file is the head of a known media.
 ///
-/// It is what tells a file IN CLEAR from a file ENCRYPTED: the encrypted
-/// media of WhatsApp has no magic (it is the ciphertext).
+// / It is what tells a file IN CLEAR from a file ENCRYPTED: the encrypted
+// /media of WhatsApp has no magic (it is the ciphertext).
 pub fn cabeza_conocida(head: &[u8]) -> bool {
     cabeza_conocida_con(head, MAGICOS)
 }
 
-/// The mime of a head of a known media (the generic one when it is not
+// / The mime of a head of a known media (the generic one when it is not
 /// known).
 pub fn mime_de_cabeza(head: &[u8]) -> &'static str {
     if head.len() >= 3 && head[0] == 0xFF && head[1] == 0xD8 && head[2] == 0xFF {
@@ -226,7 +226,7 @@ pub fn mime_de_cabeza(head: &[u8]) -> &'static str {
     "application/octet-stream"
 }
 
-/// The mime of a file by its extension (when the device does not say it).
+// / The mime of a file by its extension (when the device does not say it).
 pub fn mime_de_extension(nombre: &str) -> &'static str {
     let ext = nombre.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
     match ext.as_str() {
@@ -268,10 +268,10 @@ pub fn mime_de_extension(nombre: &str) -> &'static str {
     }
 }
 
-/// True when the extension says that the file is a TEXT file.
+// / True when the extension says that the file is a TEXT file.
 ///
-/// A text file has NO magic: it is the only thing that tells it apart from
-/// an encrypted file when the head of the file says nothing.
+// / A text file has NO magic: it is the only thing that tells it apart from
+// / an encrypted file when the head of the file says nothing.
 pub fn es_texto(nombre: &str) -> bool {
     let ext = nombre.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
     matches!(
@@ -296,52 +296,52 @@ pub fn es_texto(nombre: &str) -> bool {
     )
 }
 
-/// Who owns a file of the vault (the conversation and the message it belongs
+// / Who owns a file of the vault (the conversation and the message it belongs
 /// to).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Dueño {
-    /// The service of the conversation ("whatsapp", "telegram", ...).
+    // / The service of the conversation ("whatsapp", "telegram", ...).
     pub service: String,
-    /// The identifier of the conversation.
+    // / The identifier of the conversation.
     pub conversacion: String,
-    /// The identifier of the message.
+    // /The identifier of the message.
     pub mensaje: String,
-    /// The name of the file in the device.
+    // / The name of the file in the device.
     pub nombre: String,
-    /// The mime of the file in the device.
+    // / The mime of the file in the device.
     pub mime: String,
 }
 
 impl Dueño {}
 
-/// A path of the device where a content was found (the media of an app).
+// / A path of the device where a content was found (the media of an app).
 ///
-/// MEASURED (2026-12-04, the phone): the same picture is sent and received
-/// many times and it is stored once per message, so the same content is in
-/// MANY paths of the media of the apps.  The vault keeps ONE file and the
-/// sidecar lists every path where it was found.
+// / MEASURED (2026-12-04, the phone): the same picture is sent and received
+// / many times and it is stored once per message, so the same content is in
+// / MANY paths of the media of the apps.  The vault keeps ONE file and the
+// /sidecar lists every path where it was found.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Fuente {
-    /// The absolute path of the file in the device.
+    // / The absolute path of the file in the device.
     pub ruta: String,
-    /// The service whose media it is ("whatsapp", "telegram", "recordings").
+    // / The service whose media it is ("whatsapp", "telegram", "recordings").
     pub servicio: String,
 }
 
-/// The mark of a DELETION (the source of a content disappeared).
+// / The mark of a DELETION (the source of a content disappeared).
 ///
-/// MEASURED (2026-12-04, the boss): "if they delete something, keep it safe
-/// and let it show that it was deleted".  The copy stays in the vault and
-/// the mark says WHEN it was noticed and WHERE it was.
+// / MEASURED (2026-12-04, the boss): "if they delete something, keep it safe
+// / and let it show that it was deleted". The copy stays in the vault and
+// / the mark says WHEN it was noticed and WHERE it was.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Borrado {
-    /// The moment the deletion was noticed (ISO 8601).
+    // / The moment the deletion was noticed (ISO 8601).
     pub at: String,
-    /// Where the file was when it disappeared.
+    // / Where the file was when it disappeared.
     pub origen: String,
 }
 
-/// True when the list of owners already holds this one.
+// / True when the list of owners already holds this one.
 fn contiene(dueños: &[Dueño], dueño: &Dueño) -> bool {
     dueños.iter().any(|o| {
         o.service == dueño.service
@@ -350,35 +350,35 @@ fn contiene(dueños: &[Dueño], dueño: &Dueño) -> bool {
     })
 }
 
-/// The metadata of a file of the vault (what the sidecar holds).
+// / The metadata of a file of the vault (what the sidecar holds).
 #[derive(Clone, Debug, Default)]
 pub struct Ficha {
-    /// The SHA-256 of the content (the name of the file).
+    // / The SHA-256 of the content (the name of the file).
     pub sha256: String,
-    /// The name of the file in the device.
+    // / The name of the file in the device.
     pub nombre: String,
-    /// The mime of the file in the device.
+    // / The mime of the file in the device.
     pub mime: String,
-    /// The size of the file in bytes.
+    // /The size of the file in bytes.
     pub bytes: u64,
-    /// When it was copied (ISO 8601).
+    // / When it was copied (ISO 8601).
     pub copiado: String,
-    /// Where it came from in the device.
+    // / Where it came from in the device.
     pub origen: String,
-    /// Who owns it.
+    // / Who owns it.
     pub dueños: Vec<Dueño>,
-    /// The paths of the device where this content was found (the media of
-    /// the apps): the same content is in many paths and it is stored ONCE.
+    // / The paths of the device where this content was found (the media of
+    // / the apps): the same content is in many paths and it is stored ONCE.
     pub fuentes: Vec<Fuente>,
-    /// The moment the deletion of the source was noticed (empty when the
-    /// source is still there).
+    // / The moment the deletion of the source was noticed (empty when the
+    // /source is still there).
     pub deleted_at: String,
-    /// Where the source was when it disappeared.
+    // / Where the source was when it disappeared.
     pub deleted_source: String,
 }
 
 impl Ficha {
-    /// Reads the sidecar of a content.
+    // / Reads the sidecar of a content.
     pub fn leer(sha256: &str) -> Option<Ficha> {
         let texto = fs::read_to_string(vault_meta(sha256)).ok()?;
         let v: Value = serde_json::from_str(&texto).ok()?;
@@ -419,7 +419,7 @@ impl Ficha {
         })
     }
 
-    /// Writes the sidecar of a content (atomically).
+    // / Writes the sidecar of a content (atomically).
     pub fn escribir(&self) -> Result<(), String> {
         let v = json!({
             "sha256": self.sha256,
@@ -446,7 +446,7 @@ impl Ficha {
         crate::util_fs::write_atomic(&vault_meta(&self.sha256), texto.as_bytes(), MODO)
     }
 
-    /// The JSON of the attachment (the shape of the "attachments" of a
+    // / The JSON of the attachment (the shape of the "attachments" of a
     /// message).
     pub fn adjunto(&self, en_la_boveda: bool) -> Value {
         json!({
@@ -462,10 +462,10 @@ impl Ficha {
     }
 }
 
-/// Puts the owner of a content in its sidecar and writes it.
+// / Puts the owner of a content in its sidecar and writes it.
 ///
-/// The sidecar of a content is written ONCE per owner: the second copy of
-/// the same content only adds its owner.
+// / The sidecar of a content is written ONCE per owner: the second copy of
+// / the same content only adds its owner.
 fn con_dueno(
     sha: &str,
     nombre: &str,
@@ -498,10 +498,10 @@ fn con_dueno(
     Ok(ficha)
 }
 
-/// Copies a buffer into the vault and returns its attachment.
+// / Copies a buffer into the vault and returns its attachment.
 ///
-/// The file is written ONCE: the second copy of the same content only adds
-/// the owner to the sidecar.
+// / The file is written ONCE: the second copy of the same content only adds
+// / the owner to the sidecar.
 pub fn ingesta_bytes(
     data: &[u8],
     service: &str,
@@ -535,12 +535,12 @@ pub fn ingesta_bytes(
     Ok(ficha.adjunto(true))
 }
 
-/// Copies a file of the device into the vault and returns its attachment.
+// / Copies a file of the device into the vault and returns its attachment.
 ///
-/// The file is read once (in blocks): it is hashed while it is copied, so a
-/// video of 40 MB does not live twice in memory.  When the content is
-/// already in the vault the temporary file is removed: nothing is
-/// duplicated and nothing is rewritten.
+// / The file is read once (in blocks): it is hashed while it is copied, so a
+// / video of 40 MB does not live twice in memory.  When the content is
+// / already in the vault the temporary file is removed: nothing is
+// / duplicated and nothing is rewritten.
 pub fn ingesta_fichero(
     origen: &Path,
     service: &str,
@@ -581,11 +581,11 @@ pub fn ingesta_fichero(
     Ok(ficha.adjunto(true))
 }
 
-/// Copies a file of the device into a temporary file and returns its
-/// SHA-256 and its size.
+// / Copies a file of the device into a temporary file and returns its
+// / SHA-256 and its size.
 ///
-/// The file is read once (in blocks): it is hashed while it is copied, so
-/// a video of 40 MB does not live twice in memory.
+// / The file is read once (in blocks): it is hashed while it is copied, so
+// / a video of 40 MB does not live twice in memory.
 fn copia_a(origen: &Path, temporal: &Path) -> Result<(String, u64), String> {
     let mut f = fs::File::open(origen).map_err(|e| format!("{}: {}", origen.display(), e))?;
     let mut salida =
@@ -618,13 +618,13 @@ fn copia_a(origen: &Path, temporal: &Path) -> Result<(String, u64), String> {
     ))
 }
 
-/// Copies a file of the device into the vault as a SOURCE and returns its
-/// SHA-256.
+// / Copies a file of the device into the vault as a SOURCE and returns its
+// / SHA-256.
 ///
-/// It is the copy of the media of the apps: the file does not belong to a
-/// message (it may belong to none yet), it is the media of the phone.
-/// The copy is idempotent: the same content is ONE file and the second
-/// copy only adds the path to the sidecar.
+// / It is the copy of the media of the apps: the file does not belong to a
+// / message (it may belong to none yet), it is the media of the phone.
+// / The copy is idempotent: the same content is ONE file and the second
+// /copy only adds the path to the sidecar.
 pub fn ingesta_fuente(
     origen: &Path,
     nombre: &str,
@@ -674,15 +674,15 @@ pub fn ingesta_fuente(
     Ok(sha)
 }
 
-/// The file of the index of the deletions (inside the vault).
+// / The file of the index of the deletions (inside the vault).
 fn ruta_indice_borrados() -> PathBuf {
     vault_dir().join("deleted.json")
 }
 
 /// The contents whose source disappeared (SHA-256 -> the mark).
 ///
-/// The index is a small file next to the sidecars: the thread of a
-/// conversation asks for it and it must not read every sidecar.
+// / The index is a small file next to the sidecars: the thread of a
+// / conversation asks for it and it must not read every sidecar.
 pub fn borrados() -> BTreeMap<String, Borrado> {
     let mut out: BTreeMap<String, Borrado> = BTreeMap::new();
     if let Ok(texto) = fs::read_to_string(ruta_indice_borrados()) {
@@ -718,7 +718,7 @@ pub fn borrados() -> BTreeMap<String, Borrado> {
     out
 }
 
-/// Writes the index of the deletions (atomically).
+// / Writes the index of the deletions (atomically).
 fn guarda_indice_borrados(mapa: &BTreeMap<String, Borrado>) -> Result<(), String> {
     let dir = vault_dir();
     fs::create_dir_all(&dir).map_err(|e| format!("{}: {}", dir.display(), e))?;
@@ -730,10 +730,10 @@ fn guarda_indice_borrados(mapa: &BTreeMap<String, Borrado>) -> Result<(), String
     crate::util_fs::write_atomic(&ruta_indice_borrados(), texto.as_bytes(), MODO)
 }
 
-/// Marks a content as DELETED in its source.  The copy stays in the vault.
+// / Marks a content as DELETED in its source.  The copy stays in the vault.
 ///
-/// It is called when the file of the device is NOT there any more (the app
-/// cleaned it, the owner deleted it or the chat was emptied).
+// / It is called when the file of the device is NOT there any more (the app
+// / cleaned it, the owner deleted it or the chat was emptied).
 pub fn marca_borrado(sha: &str, origen: &str, cuando: &str) -> Result<(), String> {
     let mut ficha = Ficha::leer(sha).ok_or_else(|| format!("{}: there is no sidecar", sha))?;
     if ficha.deleted_at.is_empty() {
@@ -749,7 +749,7 @@ pub fn marca_borrado(sha: &str, origen: &str, cuando: &str) -> Result<(), String
     guarda_indice_borrados(&mapa)
 }
 
-/// Clears the mark of a deletion (the file came back).
+// / Clears the mark of a deletion (the file came back).
 pub fn limpia_borrado(sha: &str) -> Result<(), String> {
     let mut ficha = Ficha::leer(sha).ok_or_else(|| format!("{}: there is no sidecar", sha))?;
     if !ficha.deleted_at.is_empty() {
@@ -805,12 +805,12 @@ pub fn lista_borrados(servicio: &str, conversacion: &str, limite: usize) -> Vec<
     out
 }
 
-/// Removes the temporaries of a run that died (they are ours).
+// / Removes the temporaries of a run that died (they are ours).
 ///
-/// The temporaries of the vault (the copy in progress and the file that is
-/// being decrypted) are removed when they are OLDER than an hour: a daemon
-/// that was killed in the middle of a copy leaves them behind, and a run
-/// that is working right now must not lose its file.
+// / The temporaries of the vault (the copy in progress and the file that is
+// /being decrypted) are removed when they are OLDER than an hour: a daemon
+// / that was killed in the middle of a copy leaves them behind, and a run
+// / that is working right now you must not lose its file.
 pub fn limpia_temporales() -> usize {
     let dir = vault_dir();
     let Ok(entradas) = fs::read_dir(&dir) else {
@@ -841,7 +841,7 @@ pub fn limpia_temporales() -> usize {
     n
 }
 
-/// Every file of the vault, by its SHA-256.
+// / Every file of the vault, by its SHA-256.
 fn fichas() -> Vec<Ficha> {
     let dir = vault_dir();
     let Ok(entradas) = fs::read_dir(&dir) else {
@@ -865,10 +865,10 @@ fn fichas() -> Vec<Ficha> {
     out
 }
 
-/// The attachments of a conversation and of a message.
+// / The attachments of a conversation and of a message.
 ///
 /// With an empty `mensaje` it lists the attachments of the conversation;
-/// with a message it lists only the ones of that message.
+// / with a message it lists only the ones of that message.
 pub fn listar(service: &str, conversacion: &str, mensaje: &str) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     for f in fichas() {
@@ -894,7 +894,7 @@ pub fn listar(service: &str, conversacion: &str, mensaje: &str) -> Vec<Value> {
     out
 }
 
-/// What the vault holds (the files, the bytes and the owners).
+// / What the vault holds (the files, the bytes and the owners).
 pub fn estado() -> Value {
     let fichas = fichas();
     let mut por_conversacion: BTreeMap<String, usize> = BTreeMap::new();
@@ -919,13 +919,13 @@ pub fn estado() -> Value {
     })
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    /// The tests of the vault share ONE directory (the environment variable
-    /// is global to the process) and a lock: two tests in parallel would
-    /// wipe the files of the other one.
+    // / The tests of the vault share ONE directory (the environment variable
+    // / is global to the process) and a lock: two tests in parallel would
+    // /wipe the files of the other one.
     static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
 
     fn dir_de_prueba() -> PathBuf {
@@ -944,7 +944,7 @@ mod tests {
         }
     }
 
-    #[test]
+    # [test]
     fn el_vault_direcciona_por_el_contenido() {
         let _g = candado();
         let _dir = dir_de_prueba();
@@ -980,7 +980,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn el_adjunto_tiene_la_forma_que_la_ruta_espera() {
         // The route reads "path" and "mime" and it serves the bytes of that
         // file: the shape of the attachment is a contract with it.
@@ -1006,7 +1006,7 @@ mod tests {
         assert_eq!(a["vault"], json!(true));
     }
 
-    #[test]
+    # [test]
     fn la_copia_es_idempotente() {
         let _g = candado();
         let dir = dir_de_prueba();

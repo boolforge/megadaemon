@@ -6,9 +6,9 @@
 > `com.minimax.ai`, the app of Manus is NOT installed) and the TEXTS of the
 > screens are still NOT measured, because the screen of the phone is locked.
 
-# RECETAS: one per app, and what is verified
+# RECIPES: one per app, and what is verified
 
-## The state of every recipe
+# # The state of every recipe
 
 | App | Package | Verified | The recipe is |
 ||---|---|---|---|
@@ -31,7 +31,7 @@ call (`login_app` with `package`) or in the recipe file when it is known.
 The Grok app may not be installed yet: another agent prepares the install
 flow.
 
-## The shape of every recipe
+# # The shape of every recipe
 
 The same eleven steps, with the texts of the app:
 
@@ -55,7 +55,7 @@ The same eleven steps, with the texts of the app:
 12. `cosechar`  - the harvest: the cookies of the WebView, the tokens of
     the apps and the account of cada session.
 
-## The texts of each app
+# # The texts of each app
 
 | App | Entry of the app | Google button | Screen with the session |
 ||---|---|---|
@@ -71,7 +71,7 @@ The texts of the picker are the same in all of them: "Choose an account",
 "Select an account", "Choose account", "Elige una cuenta", "Elegir una
 cuenta".
 
-## How to change a recipe
+# # How to change a recipe
 
 `crates/login/data/recetas.json`.  The steps are declarative:
 
@@ -89,7 +89,7 @@ alternatives of each one are a disjunction.
 The types of a step: `launch`, `screenshot`, `tap`, `tap_if_there`, `write`,
 `key`, `wait`, `wait_if_there`, `sleep`, `harvest`.
 
-## What happens when a recipe is wrong
+# # What happens when a recipe is wrong
 
 | The screen does not have the node | `node_not_found` | The run stops and says which node was missing. |
 | The screen has two different nodes that match | `node_ambiguous` | The run stops (only the account is strict; the rest takes the first one). |

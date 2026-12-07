@@ -1,4 +1,4 @@
-# Operaciones desde la Web UI — credenciales, rescate, mantenimiento y salud
+# Operations from the Web UI — credentials, rescue, maintenance and health
 
 > **Estado**: implementado (2026-12-01).  Backend: `rust-core/src/credenciales.rs`
 > (credenciales), `rust-core/src/rescate.rs` (rescate) y
@@ -8,7 +8,7 @@
 
 ---
 
-## 1. Por qué existe (lo que fallaba, medido)
+# # 1. Why it exists (what was wrong, measured)
 
 El móvil del jefe quedó **medio arreglado** después del rescate del 2026-12-01:
 
@@ -31,7 +31,7 @@ daemon (no hay una segunda implementación).
 
 ---
 
-## 2. Las rutas del plano de control
+# #2. Control Plane Routes
 
 Autenticación: `X-API-Key` (obligatoria fuera de loopback) **y**
 `X-Seere-Auth-Token` para las escrituras.
@@ -46,7 +46,7 @@ Autenticación: `X-API-Key` (obligatoria fuera de loopback) **y**
 | `POST` | `/api/mantenimiento` | las 10 acciones del plano de control (`accion=…`) |
 | `GET`/`POST` | `/api/rescate` | estado de la última pasada / lanza el portón y lee su salida en vivo |
 
-### Reglas (no negociables)
+# ## Rules (non-negotiable)
 
 1. **Verificar antes de escribir.**  El token nuevo de Drive se comprueba
    contra `GET /drive/v3/about` y el de GitHub contra `GET /user` **antes**
@@ -59,9 +59,9 @@ Autenticación: `X-API-Key` (obligatoria fuera de loopback) **y**
 
 ---
 
-## 3. El flujo en la Web UI (vista «Móvil»)
+# #3. The flow in the Web UI (“Mobile” view)
 
-### 3.1 Renovar Google Drive
+# ## 3.1 Renew Google Drive
 
 1. Pestaña **Móvil** → «1 · Obtener URL de autorización».
 2. Elige el `redirect_uri` en el desplegable.  MEASURED (2026-12-01): Google
@@ -88,7 +88,7 @@ integración):
   la petición de autorización (RFC 6749 §4.1.3) y para un cliente WEB de
   Google tiene que coincidir exactamente.
 
-### 3.2 Plantar el token de GitHub
+# ## 3.2 Plant GitHub token
 
 1. Pestaña **Móvil** → campo «Token personal (PAT)».
 2. «Verificar y guardar» ⇒ `GET /user` con ese token; si vale, se escribe en
@@ -98,7 +98,7 @@ integración):
 Es la ruta que lee `deploy/tunnel-watchdog.sh` (`$STATE_DIR/.gh_token`) ⇒ con
 el token plantado, el watchdog publica el canal solo.
 
-### 3.3 Rescate y mantenimiento
+# ## 3.3 Rescue and maintenance
 
 En la misma vista: «Lanzar rescate…» (el portón, con la salida en vivo) y
 las 10 acciones del plano de control.
@@ -118,7 +118,7 @@ El cajón/command palette lista **todas** las vistas (20): ninguna se pierde.
 
 ---
 
-## 5. Cómo se verifica
+# #5. How to verify
 
 ```bash
 # 1) estático (0,2 s, sin navegador) — también corre en el CI (job "sintaxis")

@@ -1,30 +1,30 @@
-//! Durable inbox of hook events: the identity of an event.
+// ! Durable inbox of hook events: the identity of an event.
 //!
-//! WHY THIS MODULE EXISTS:
+// ! WHY THIS MODULE EXISTS:
 //!
-//! A hook is a "something just happened to me" notification that the daemon
-//! receives over HTTP. The classic problem is **redelivery**: if the daemon
-//! replies 200 and then dies, the sender does not know whether the event
-//! arrived, so it redelivers it, and the event may end up processed twice.
-//! The solution is a durable inbox: the event is written first, 200 is
-//! replied afterwards, and every event carries an **identity key** that
+// ! A hook is a "something just happened to me" notification that the daemon
+// ! receives over HTTP. The classic problem is **redelivery**: if the daemon
+// ! replies 200 and then dies, the sender does not know whether the event
+// ! arrived, so it redelivers it, and the event may end up processed twice.
+// ! The solution is a durable inbox: the event is written first, 200 is
+// ! he replied afterwards, and every event carries an **identity key** that
 //! makes a redelivery recognisable.
 //!
-//! THE IDEA THAT SOLVES A REAL PROBLEM: THE KEY USES THE SENDER'S
-//! TIMESTAMP, NOT THE ARRIVAL TIME.
+// ! THE IDEA THAT SOLVES A REAL PROBLEM: THE KEY USES THE SENDER'S
+// ! TIMESTAMP, NOT THE ARRIVAL TIME.
 //!
-//! It is tempting to use "the time it arrived" as the identity. That is a
-//! mistake: a redelivery arrives later, so every redelivery would be a new
-//! event and the deduplication would be worthless. The key has to be built
-//! from the data the **sender** put in the event: its timestamp, the event
-//! name, the session and the turn.
+// ! It is tempting to use "the time it arrived" as the identity. That is a
+// ! mistake: a redelivery arrives later, so every redelivery would be a new
+// ! event and the deduplication would be worthless. The key has to be built
+// ! from the data the **sender** put in the event: its timestamp, the event
+// ! name, the session and the turn.
 //!
-//! There is a second detail: some events may repeat inside the same second
-//! and the same turn (several tool calls, several subagents). For those an
-//! extra discriminator is needed (the call or subagent identifier); when it
-//! does not come, a fingerprint of the whole payload is used instead. And if
-//! there is no way at all to recognize the identity, the event is **always
-//! accepted**: processing one event too many is better than losing one.
+// ! There is a second detail: some events may repeat within the same second
+// ! and the same turn (several tool calls, several subagents). For those an
+// ! extra discriminator is needed (the call or subagent identifier); when it
+// ! does not come, a fingerprint of the whole payload is used instead. And if
+// ! there is no way at all to recognize the identity, the event is **always
+// ! accepted**: processing one event too many is better than losing one.
 //!
 //! ORIGIN (reverse engineering campaign, batch 2): `Eden-Sun/agents-manager`,
 //! `crates/am-base/src/hook_inbox.rs` (`dedupe_key`, `Accepted.accept`,
@@ -33,45 +33,45 @@
 //! does NOT edit `hooks_bridge.rs`, which is shared).
 //!
 //! ADAPTATIONS: the upstream uses `sqlx`/`sqlite` and `serde_json`; what is
-//! transplanted here is the **decision** (which key this event has, and
-//! whether it is a redelivery), which is the pure part. Writing to the
-//! database is still the caller's job. The SHA-256 fingerprint is
-//! implemented here (the standard library does not provide it) so that the
-//! module depends on nothing.
+// ! transplanted here is the **decision** (which key this event has, and
+// ! whether it is a redelivery), which is the pure part. Writing to the
+// ! database is still the caller's job. The SHA-256 fingerprint is
+// ! implemented here (the standard library does not provide it) so that the
+// ! module depends on nothing.
 //!
 //! DAEMON CONVENTIONS: code and documentation in English, no `panic!` in the
-//! library, and its own test inside the file.
+// ! library, and its own test inside the file.
 
 use std::collections::BTreeSet;
 use std::sync::Mutex;
 
-/// A hook event, with the data the **sender** put in it.
+// / A hook event, with the data the **sender** put in it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HookEvent<'a> {
-    /// Bot the event belongs to.
+    // / Bot the event belongs to.
     pub bot_id: &'a str,
-    /// Provider that emitted the event.
+    // / Provider that emitted the event.
     pub provider: &'a str,
-    /// Timestamp put there by the sender.
+    // / Timestamp put there by the sender.
     ///
-    /// It is part of the identity **on purpose**: if the arrival time were
-    /// used instead, every redelivery would be a brand new event.
+    // / It is part of the identity **on purpose**: if the arrival time were
+    // / used instead, every redelivery would be a brand new event.
     pub received_at: Option<&'a str>,
-    /// Raw payload: only used for the content fingerprint.
+    // / Raw payload: only used for the content fingerprint.
     pub payload: &'a str,
-    /// Payload fields already extracted by the caller.
+    // / Payload fields already extracted by the caller.
     ///
     /// Several spellings per field are accepted (`session_id`, `sessionId`,
     /// `thread-id`...) because every sender uses its own.
     pub fields: &'a [(&'a str, &'a str)],
     /// `true` when the stop hook was active (nested stop).
     ///
-    /// A nested stop is not the end of a turn: it cannot carry the
-    /// "turn completed" key.
+    // / A nested stop is not the end of a turn: it cannot carry the
+    // / "turn completed" key.
     pub stop_hook_active: bool,
 }
 
-/// Finds the first non-empty field among several possible names.
+// / Finds the first non-empty field among several possible names.
 fn field_value<'a>(event: &HookEvent<'a>, keys: &[&str]) -> &'a str {
     for key in keys {
         for (name, value) in event.fields {
@@ -83,7 +83,7 @@ fn field_value<'a>(event: &HookEvent<'a>, keys: &[&str]) -> &'a str {
     ""
 }
 
-/// Name of the event.
+// / Name of the event.
 fn event_name<'a>(event: &HookEvent<'a>) -> &'a str {
     field_value(event, &["hook_event_name", "hookEventName", "type"])
 }
@@ -101,10 +101,10 @@ fn turn_id<'a>(event: &HookEvent<'a>) -> &'a str {
     )
 }
 
-/// Key in the legacy format (without discriminator).
+// / Key in the legacy format (without discriminator).
 ///
-/// It is kept to compare against rows already stored: if an old row has
-/// this key and the same discriminator, it is the same event.
+// / It is kept to compare against rows already stored: if an old row has
+// / this key and the same discriminator, it is the same event.
 fn legacy_key<'a>(event: &HookEvent<'a>) -> Option<String> {
     let received = event.received_at.unwrap_or("");
     if received.is_empty() {
@@ -120,12 +120,12 @@ fn legacy_key<'a>(event: &HookEvent<'a>) -> Option<String> {
     ))
 }
 
-/// Discriminator for the events that may repeat within the same turn.
+// / Discriminator for the events that may repeat within the same turn.
 ///
 /// `PostToolUse` can happen several times in the same second and turn
 /// (several tool calls), and so can `SubagentStart` and `SubagentStop`.
-/// For those its own identifier is needed; when it does not come, it falls
-/// back to a fingerprint of the whole payload.
+// / For those its own identifier is needed; when it does not come, it falls
+// / back to a fingerprint of the whole payload.
 fn discriminator<'a>(event: &HookEvent<'a>) -> Option<String> {
     let (label, keys): (&str, &[&str]) = match event_name(event) {
         "PostToolUse" => ("tool_use_id", &["tool_use_id", "toolUseId"]),
@@ -142,10 +142,10 @@ fn discriminator<'a>(event: &HookEvent<'a>) -> Option<String> {
     ))
 }
 
-/// If the event is the end of a codex turn, returns the session and the turn.
+// / If the event is the end of a codex turn, returns the session and the turn.
 ///
 /// A **nested** stop (`stop_hook_active`) does not count: the turn is still
-/// alive and cannot carry the "turn completed" key.
+// / alive and cannot carry the "turn completed" key.
 fn codex_turn_end<'a>(event: &HookEvent<'a>) -> Option<(String, String)> {
     if event.provider != "codex" || event.stop_hook_active {
         return None;
@@ -167,11 +167,11 @@ fn codex_turn_end<'a>(event: &HookEvent<'a>) -> Option<(String, String)> {
     Some((session.to_owned(), turn.to_owned()))
 }
 
-/// Identity key of an event.
+// / Identity key of an event.
 ///
 /// `None` means **unknown identity**: the event is always accepted. It is
-/// the safe option: one event too many is better than losing one.
-#[must_use]
+// / the safe option: one event too many is better than losing one.
+# [must_use]
 pub fn dedupe_key<'a>(event: &HookEvent<'a>) -> Option<String> {
     if let Some((session, turn)) = codex_turn_end(event) {
         // The length in front avoids the ambiguity of concatenation:
@@ -189,31 +189,31 @@ pub fn dedupe_key<'a>(event: &HookEvent<'a>) -> Option<String> {
     })
 }
 
-/// Outcome of accepting an event into the inbox.
+// / Outcome of accepting an event into the inbox.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Accepted {
-    /// New event: it is stored.
+    // / New event: it is stored.
     Stored,
-    /// The same key was already in the inbox: it is a **redelivery**, not a
+    // / The same key was already in the inbox: it is a **redelivery**, not a
     /// second event.
     ///
-    /// It is not an error: the reply to the sender is the same as for a new
-    /// event, because the event is already inside.
+    // / It is not an error: the reply to the sender is the same as for a new
+    // / event, because the event is already inside.
     Duplicate,
 }
 
 impl Accepted {
     /// `true` when the event really is new.
-    #[must_use]
+    # [must_use]
     pub fn is_new(self) -> bool {
         self == Accepted::Stored
     }
 }
 
-/// In-memory inbox with the keys already seen.
+// / In-memory inbox with the keys already seen.
 ///
 /// It replaces the `INSERT OR IGNORE` of the database: the caller uses the
-/// verdict to write (or not to write) and stays the owner of the store.
+// / verdict to write (or not to write) and stays the owner of the store.
 #[derive(Debug, Default)]
 pub struct HookInbox {
     seen: Mutex<BTreeSet<String>>,
@@ -221,14 +221,14 @@ pub struct HookInbox {
 
 impl HookInbox {
     /// Empty inbox.
-    #[must_use]
+    # [must_use]
     pub fn new() -> Self {
         Self {
             seen: Mutex::new(BTreeSet::new()),
         }
     }
 
-    /// Decides whether the event is new or a redelivery, and records it.
+    // / You decide whether the event is new or a redelivery, and records it.
     pub fn accept(&self, event: &HookEvent<'_>) -> Accepted {
         let Some(key) = dedupe_key(event) else {
             // Unknown identity: it is always accepted.
@@ -247,18 +247,18 @@ impl HookInbox {
     }
 
     /// Number of keys seen.
-    #[must_use]
+    # [must_use]
     pub fn seen_count(&self) -> usize {
         self.seen.lock().map(|v| v.len()).unwrap_or(0)
     }
 }
 
-/// SHA-256 fingerprint of some bytes, in hexadecimal.
+// / SHA-256 fingerprint of some bytes, in hexadecimal.
 ///
-/// It is used as the discriminator when the event carries no identifier of
-/// its own: the same content always produces the same fingerprint, and
-/// different contents produce different fingerprints.
-#[must_use]
+// / It is used as the discriminator when the event carries no identifier of
+// / its own: the same content always produces the same fingerprint, and
+// /different contents produces different fingerprints.
+# [must_use]
 pub fn sha256_hex(data: &[u8]) -> String {
     let digest = sha256(data);
     let mut out = String::with_capacity(64);
@@ -268,10 +268,10 @@ pub fn sha256_hex(data: &[u8]) -> String {
     out
 }
 
-/// SHA-256 of some bytes.
+// / SHA-256 of some bytes.
 ///
-/// Own implementation (the standard library does not provide it) so that the
-/// module depends on nothing external.
+// / Own implementation (the standard library does not provide it) so that the
+// / module depends on nothing external.
 fn sha256(data: &[u8]) -> [u8; 32] {
     const K: [u32; 64] = [
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
@@ -345,7 +345,7 @@ fn sha256(data: &[u8]) -> [u8; 32] {
     out
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
@@ -364,7 +364,7 @@ mod tests {
         }
     }
 
-    #[test]
+    # [test]
     fn sha256_hex_matches_the_known_vectors() {
         assert_eq!(
             sha256_hex(b"abc"),
@@ -380,13 +380,13 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn the_digest_is_stable_and_distinguishes_contents() {
         assert_eq!(sha256_hex(b"hello"), sha256_hex(b"hello"));
         assert_ne!(sha256_hex(b"hello"), sha256_hex(b"hellp"));
     }
 
-    #[test]
+    # [test]
     fn a_redelivery_is_recognised_as_duplicate() {
         let inbox = HookInbox::new();
         let fields = [
@@ -401,7 +401,7 @@ mod tests {
         assert_eq!(inbox.seen_count(), 1);
     }
 
-    #[test]
+    # [test]
     fn two_different_turns_are_not_confused() {
         let inbox = HookInbox::new();
         let first = [
@@ -424,7 +424,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn without_the_sender_timestamp_there_is_no_identity_and_it_is_always_accepted() {
         let inbox = HookInbox::new();
         let fields = [
@@ -443,7 +443,7 @@ mod tests {
         assert_eq!(inbox.seen_count(), 0);
     }
 
-    #[test]
+    # [test]
     fn the_sender_timestamp_is_part_of_the_identity() {
         let fields = [
             ("hook_event_name", "Stop"),
@@ -459,7 +459,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn post_tool_use_is_distinguished_by_the_call_id() {
         let inbox = HookInbox::new();
         let one = [
@@ -483,7 +483,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn without_an_identifier_it_falls_back_to_the_payload_digest() {
         let fields = [
             ("hook_event_name", "PostToolUse"),
@@ -502,7 +502,7 @@ mod tests {
         assert_ne!(dedupe_key(&other), Some(key));
     }
 
-    #[test]
+    # [test]
     fn the_codex_turn_end_has_its_own_key() {
         let fields = [
             ("type", "agent-turn-complete"),
@@ -518,7 +518,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn a_nested_stop_is_not_the_end_of_a_turn() {
         let fields = [
             ("type", "agent-turn-complete"),
@@ -535,7 +535,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn the_length_prefix_avoids_concatenation_ambiguity() {
         let one = [
             ("type", "agent-turn-complete"),
@@ -558,7 +558,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn several_spellings_of_the_same_field_are_accepted() {
         let with_dash = [
             ("hook_event_name", "Stop"),

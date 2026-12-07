@@ -1,25 +1,25 @@
 #!/system/bin/sh
 # =====================================================================
-# deploy-arm64.sh — instala el binario ARM64 nuevo de MegaDaemon en el
-# Samsung (instancia primary) y deja la web sirviéndose SIN el puente
-# python (que hoy es lo único que sostiene la interfaz).
+# deploy-arm64.sh — installs the new ARM64 MegaDaemon binary on the
+# Samsung (primary instance) and leaves the web serving WITHOUT the bridge
+# python (which today is the only thing that supports the interface).
 #
-# Por qué existe (medido, no teórico):
-#   * El binario desplegado (v13.3.0) hace bind SOLO de 127.0.0.1:9090 y
-#     su gate de API key responde 401 JSON también en '/' ⇒ el navegador
-#     (que no puede mandar cabeceras) no ve la interfaz.
-#   * El puente python (deploy/web_bridge.py) tapaba ese hole sirviendo
-#     3000/3030/8080/8090 e inyectando las cabeceras, pero es un parche:
-#     con el binario nuevo sobra.
+# Why it exists (measured, not theoretical):
+# * The deployed binary (v13.3.0) does bind ONLY from 127.0.0.1:9090 and
+# your API key gate responds 401 JSON also in '/' ⇒ the browser
+# (which cannot send headers) does not see the interface.
+# * The python bridge (deploy/web_bridge.py) covered that hole by serving
+# 3000/3030/8080/8090 and injecting the headers, but it's a patch:
+# With the new binary it is enough.
 #   * Si el daemon nuevo hace bind de esos puertos con el puente vivo =>
-#     EADDRINUSE y el daemon MUERE.  Por eso el orden es: parar puente y
+# EADDRINUSE and the daemon DIES.  That's why the order is: stop the bridge and
 #     supervisor -> instalar -> arrancar -> verificar.
 #
-# Uso (desde root, con el binario y este script ya subidos por
+# Use (from root, with the binary and this script already uploaded by
 # /api/chat_upload):
 #     sh deploy-arm64.sh <ruta_binario> <sha256_esperado>
 #
-# NO toca: nada fuera de /data/local/tmp/megadaemon y /data/adb/service.d.
+# DOES NOT touch: anything outside of /data/local/tmp/megadaemon and /data/adb/service.d.
 # =====================================================================
 set -u
 
@@ -37,7 +37,7 @@ SHA_EXPECTED="${2:-}"
 
 say() { echo "[deploy] $*"; }
 
-# ── 0. Material local ──────────────────────────────────────────────────
+# ── 0. Local material ───────────────────────── ─────────────────────────
 [ -f "$BIN_SRC" ] || { echo "FATAL: no existe $BIN_SRC"; exit 2; }
 SHA_REAL="$(sha256sum "$BIN_SRC" | awk '{print $1}')"
 say "binario: $BIN_SRC"
@@ -47,7 +47,7 @@ if [ -n "$SHA_EXPECTED" ] && [ "$SHA_REAL" != "$SHA_EXPECTED" ]; then
   exit 3
 fi
 
-# ── 1. Parar el puente y el supervisor viejo (evita EADDRINUSE) ─────────
+# ── 1. Stop bridge and old supervisor (avoid EADDRINUSE) ─────────
 say "parando el supervisor viejo y el puente..."
 for p in $(pidof megadaemon-core 2>/dev/null); do kill "$p" 2>/dev/null; done
 for p in $(ps -A -o pid,args 2>/dev/null | grep web_bridge.py | grep -v grep | awk '{print $1}'); do
@@ -58,7 +58,7 @@ for p in $(ps -A -o pid,args 2>/dev/null | grep 'service.d/99-megadaemon.sh' | g
 done
 sleep 2
 
-# ── 2. Instalar el binario nuevo (con .bak) ───────────────────────────
+# ── 2. Install the new binary (with .bak) ───────────────────────────
 cp -f "$BIN_SRC" "$PREFIX/megadaemon-core.new" 2>/dev/null
 chmod 755 "$PREFIX/megadaemon-core.new"
 if [ -f "$PREFIX/megadaemon-core" ]; then
@@ -69,14 +69,14 @@ chmod 755 "$PREFIX/megadaemon-core"
 rm -f "$PREFIX/megadaemon-core.new"
 say "binario instalado: $(ls -la $PREFIX/megadaemon-core | awk '{print $5" bytes"}')"
 
-# ── 3. Supervisor canónico (si está subido) ───────────────────────────
+# ── 3. Canonical Overseer (if uploaded) ───────────────────────────
 if [ -f "$UPLOADS/99-megadaemon.sh" ]; then
   cp -f "$UPLOADS/99-megadaemon.sh" "$SERVICE" && chmod 755 "$SERVICE"
   cp -f "$UPLOADS/99-megadaemon.sh" "$PREFIX/99-megadaemon.sh" && chmod 755 "$PREFIX/99-megadaemon.sh"
   say "supervisor canónico instalado"
 fi
 
-# ── 4. Arrancar el daemon (a mano; el supervisor lo releva al reboot) ──
+# ── 4. Start the daemon (by hand; the supervisor relieves you of the reboot) ──
 cd "$PREFIX" || exit 4
 if [ -f "$PREFIX/megadaemon.env" ]; then
   set -a; . "$PREFIX/megadaemon.env" 2>/dev/null; set +a
@@ -84,7 +84,7 @@ fi
 setsid nohup "$PREFIX/megadaemon-core" cockpit 9090 >> "$LOG" 2>&1 &
 sleep 6
 
-# ── 5. Verificar (espera activa de /health = 200 EXACTO) ───────────────
+# ── 5. Check (active wait for /health = 200 EXACT) ───────────────
 CODE=""
 for i in $(seq 1 20); do
   CODE="$($CURL -s -m 4 -o /dev/null -w '%{http_code}' http://127.0.0.1:9090/health 2>/dev/null)"
@@ -93,8 +93,8 @@ for i in $(seq 1 20); do
 done
 say "/health en 9090 => ${CODE:-sin respuesta}"
 
-# Los alias los sirve el daemon nuevo (no el puente): se comprueba que
-# / devuelve la interfaz y no un 401 JSON.
+# The aliases are served by the new daemon (not the bridge): it is checked that
+# / returns the interface and not a 401 JSON.
 ALIAS_OK=0
 for p in 3000 3030 8090 8080; do
   C="$($CURL -s -m 4 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$p/" 2>/dev/null)"

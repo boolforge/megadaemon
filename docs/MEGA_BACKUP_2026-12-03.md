@@ -1,6 +1,6 @@
-# Respaldo integral y consolidación (2026-12-03)
+# Comprehensive support and consolidation (2026-12-03)
 
-## Google Drive
+# #GoogleDrive
 
 - Carpeta privada: [MEGADAEMON_FULL_2026-12-03](https://drive.google.com/drive/folders/1Nke_IvOz1zzI1HrZIvivnPFDjjniPvyU)
 - Archivo: `MEGADAEMON_FULL_2026-12-03.tar.gz` (incluye el árbol de trabajo y `.git`, con historial y refs locales).
@@ -20,6 +20,6 @@ El código y esta documentación posteriores al snapshot se acompañan de `MEGAD
 - En este entorno no están instalados Cargo ni rustfmt; el nuevo código necesita un run remoto de CI. No declarar resuelto el job UI hasta que ese run pase.
 - No se ha llamado a OpenRouter para preservar la cuota restante indicada por el usuario.
 
-## Cierre remoto
+# # Remote closing
 
 `main` se publicó en GitHub como `77303fc927acd3a2a77ca88335d6704f32c6ea64`. Push CI #47133111952 está en curso: [ver GitHub Actions](https://github.com/boolforge/megadaemon/actions/runs/47133111952). El código actualizado rechaza `%00` antes del parser y el test adversarial sigue siendo el gate de aceptación; hasta que el run termine verde, el arreglo queda publicado pero sin verificación CI final.

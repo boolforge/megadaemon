@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Agente dedicado CI r
+# CI r dedicated agent
 
 > Sesión `eba88e7a-2611-4c2e-bad7-e21a95db966d` · agente **General** · 100 mensajes
 
@@ -1636,17 +1636,17 @@ Let me do the final verification.
 
 Trabajo terminado y verificado. Aquí está el informe.
 
-## Lo que encontré al llegar (no lo rehíce)
+# # What I found when I arrived (I didn't redo it)
 
 El agente muerto **ya había commiteado** la herramienta (`5ce9766`) y su test (`70ec371`) en la rama `rama/regenerar-go-2026-11-23`, y **su worktree ya existía** (`/workspace/md-regen`, árbol limpio). Crear `/workspace/md-goregen` habría sido imposible (git rechaza dos worktrees de la misma rama), así que **seguí en el suyo** — que ya era el aislamiento que pedías. Verifiqué después que **sus 2 commits ya estaban en `main`** (`merge-base --is-ancestor` ⇒ sí): el root los había mergeado mientras yo trabajaba. Mi delta son **7 commits**.
 
-## Lo que arreglé (todo medido)
+# # What I fixed (all measured)
 
 1. **El índice del pseudocodigo se atascaba 3,7 horas.** Abrir 11.104 ficheros para leer su cabecera daba **0,8 ficheros/s**; la clave se deduce de la **ruta** del `.c` ⇒ `scandir` sin abrir nada = **72 s (180×)**. La cabecera se verifica **gratis** (sale del texto que ya se leía) y el `RESUMEN.md` cuenta las **9 discrepancias** de 4.372. Muestra 60/60; los dos modos dan el mismo mapa (test).
 2. **El `RESUMEN.md` mentía**: decía "bloques de pseudocodigo volcados: 161.682" cuando eso era el nº de *bloques escritos*. Ahora separa CON (59.980) / SIN (101.702).
 3. **Faltaba el desglose por categoría** que pedías — añadido y deducido de la ruta.
 
-## Cifras reales (ejecutando el código, 472 s)
+# # Actual figures (executing the code, 472 s)
 
 | | |
 |---|---:|
@@ -1658,20 +1658,20 @@ El agente muerto **ya había commiteado** la herramienta (`5ce9766`) y su test (
 
 Verificación **independiente** recounting el árbol a mano: 161.682 / 101.702 / 59.980 / 1.345 / 5.383 → **coincide exacto**. Dos ejecuciones ⇒ el mismo árbol (determinista).
 
-## Entrega
+# # Delivery
 
 **Rama** `rama/regenerar-go-2026-11-23` · **SHA** `8c27aff` · worktree `/workspace/md-regen`
 - `tools/regenerar-go/regenerar.py` · `tools/regenerar-go/test_regenerar.py` (**27 tests OK**, 0,15 s) · `docs/CODIGO-GO-REGENERADO.md`
 - Drive **privada** `megadaemon-backup` (`15FRlRwDQdAicoZcfKFOTzeWqJQMjXIC0`): RESUMEN.md, NO-DECOMPIADAS.tsv y `codigo-go-regenerado.tar.gz` (44 MB, 16.337 entradas) — **verificados listando la carpeta**.
 - Sin push a `main`, **nada compilado**, sin `.so`/TSV/pseudocódigo commiteados.
 
-## NO VERIFICADO
+# # NOT VERIFIED
 
 - **El módulo Go no se ha compilado**: no hay toolchain en el sandbox (`go`, `gofmt`, `/usr/local/go` no existen) y compilar está prohibido ⇒ la sintaxis se valida con el parser Go propio del test. **El root debería correr `go vet ./...` sobre `gomodulo/`**.
 - La fidelidad bloque↔función está verificada por muestra, no al 100 %.
 - Las 1.916 funciones pendientes necesitan relanzar los workers (y luego 8 min de tool).
 
-## Contexto consolidado para el siguiente agente
+# # Consolidated context for the next agent
 
 Fusioné el **contrato** (reglas duras, entregables, criterios) con la **conversación** (lo medido) en tres sitios: el topic de memoria `regeneracion-go-antigravity` (8,4 KB: pipeline, cifras, trampas, lo que queda abierto), dos lecciones generalizables en mi memoria (el atasco del NAS indexando por cabecera; el patrón de rescate de rama/worktree) y `docs/CODIGO-GO-REGENERADO.md` §3 y §8 con las cifras y el estado del corpus.
 

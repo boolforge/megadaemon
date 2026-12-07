@@ -1,4 +1,4 @@
-# INVENTARIO MASIVO DEL S21 ULTRA (root) — CIFRAS MEDIDAS
+# MASSIVE INVENTORY OF THE S21 ULTRA (root) — MEASURED FIGURES
 
 > **Todo lo que sigue está MEASURED en el móvil**, vía `tools/md_mcp.sh root_exec`
 > (root real, `su -mm -c`, uid=0) contra el Samsung de la flota, el **2026-11-22 00:00–01:15 UTC**.
@@ -6,7 +6,7 @@
 > **NO VERIFICADO** con el motivo exacto.
 > Lectura de unidades: **KB = KiB (1.024 bytes)**, tal y como los devuelve `du -sk`.
 
-## 0. Ficha de la medición
+# # 0. Measurement sheet
 
 | Campo | Valor medido |
 |---|---|
@@ -31,7 +31,7 @@ Cero escrituras, cero borrados, cero `pm uninstall`, cero `kill` de procesos del
 
 ## 1. APPS
 
-### 1.1 Recuento y clasificación
+# ## 1.1 Counting and classification
 
 | Métrica | Valor medido |
 |---|---|
@@ -107,7 +107,7 @@ Concentración medida en `/data/user/0`:
 | top 50 | 43.814.918 | 41.79 | 85.9 % |
 | top 100 | 47.349.263 | 45.16 | 92.9 % |
 
-### 1.4 Apps del sistema (preinstaladas): ruta y tamaño reales
+# ## 1.4 System apps (pre-installed): actual path and size
 
 Las **457** apps del sistema suman **6,27 GiB de APK**. De ellas, **80 tienen el APK en `/data/app`**
 (apps del sistema *actualizadas*: el factory reset las devuelve a la versión de fábrica, no a la nueva)
@@ -144,7 +144,7 @@ y **377 están en particiones de sólo-lectura** (se recuperan con el firmware).
 > La tabla completa de las 457 (paquete · bytes de APK · ruta) está en el TSV medido en el móvil:
 > `/data/local/tmp/inv/sys_pkgs.tsv` (457 líneas).
 
-### 1.5 Apps del sistema con más DATOS
+# ## 1.5 System apps with more DATA
 
 | Paquete | Datos | KB |
 |---|---|---|
@@ -171,7 +171,7 @@ y **377 están en particiones de sólo-lectura** (se recuperan con el firmware).
 
 **Total datos de apps de sistema = 4.149.418 KB (3,96 GiB)**, repartidos en 456 paquetes.
 
-### 1.6 Apps de usuario con más DATOS
+# ## 1.6 User apps with more DATA
 
 | # | Paquete | Datos | KB |
 |---|---|---|---|
@@ -206,7 +206,7 @@ y **377 están en particiones de sólo-lectura** (se recuperan con el firmware).
 
 ---
 
-## 2. DATOS — peso real
+# #2. DATA — actual weight
 
 ### 2.1 `/data` a primer nivel (`du -sk /data/*`)
 
@@ -341,7 +341,7 @@ directorio entre los 40 hijos. `du -sk /data/media` da 75.185.668 KB.
 
 **`/sdcard/Android/obb` = 25 KB.** Los OBB se movieron a `Android/media` (Android 11+).
 
-### 2.5 Apps de mensajería: dónde están DE verdad
+# ## 2.5 Messaging apps: where they REALLY are
 
 Comprobado con `test -e` (no por suposición):
 
@@ -379,7 +379,7 @@ historial en la nube (requiere la app, no el filesystem).
 
 ---
 
-## 3. QUÉ ES RESPALDABLE Y QUÉ ES BASURA (medido, en números)
+# # 3. WHAT IS BACKUP AND WHAT IS GARBAGE (measured, in numbers)
 
 ### 3.1 Cachés regenerables dentro de `/data/user/0`
 
@@ -419,14 +419,14 @@ Barrido con `find /data/user/0 -maxdepth 6 -type d \( -name cache -o -name Cache
 | **Subtotal regenerable puro** | **8.330.378** | **7.94** | |
 | `/data/media/0/iLovePDF/processed` | 808.742 | 0.77 | PDF **convertidos**: derivados, no regenerables desde el móvil (los originales están borrados) pero sin valor propio |
 
-### 3.3 Veredicto de basura
+# ## 3.3 Garbage verdict
 
 * **Regenerable puro (excluir del respaldo): 8.330.378 KB = 7.94 GiB.**
 * **Derivados sin valor (excluir): 808.742 KB = 0.77 MiB.**
 * **TOTAL EXCLUIBLE = 9.139.120 KB = 8.72 GiB**
   (más 272.047 KB de `/data/dalvik-cache` ya contados, y lo que cuelgue de `oat`/`dm`).
 
-### 3.4 Descargas «repetidas» — lo que YA está resuelto
+# ## 3.4 “Repeated” downloads — what is ALREADY resolved
 
 En `/sdcard/Download/Ordenado` (18,09 GiB) ya hay una pasada de deduplicación hecha por el usuario:
 
@@ -446,7 +446,7 @@ y `scummvm-snatcher-android-debug-apk (1).zip` vs `(2).zip` también **difieren*
 
 ## 4. EL «SUPERLOOP» DE ANTIGRAVITY
 
-### 4.1 Qué es (leído del propio dispositivo)
+# ## 4.1 What it is (read from the device itself)
 
 Fichero de tareas del daemon de Antigravity:
 `/data/user/0/com.agy/files/.gemini/antigravity-app/daemon/tasks.json`
@@ -484,7 +484,7 @@ De `grep -oE 'Finished in [0-9]+s' daemon.log`:
 Es decir, cuando el planificador está vivo, la tarea **se relanza en cuanto termina**
 (factor de ocupación 365,3/300 = **121,8 %** del intervalo: el bucle es prácticamente continuo).
 
-### 4.3 ¿Se está ejecutando AHORA? — medición en vivo
+# ## 4.3 Running NOW? — live measurement
 
 Muestreo de **66 muestras cada 5 s (5,5 min)** con `ps` + `top` (`/data/local/tmp/inv/sl_samples.txt`):
 
@@ -510,7 +510,7 @@ lanzador se crea y muere sin dejar rastro. **NO VERIFICADO**: el coste de CPU *d
 — no se puede medir sin ejecutarlo, y ejecutarlo muta el sistema (el propio ciclo se anuncia como
 «SYSTEM TUNING: ELEVATED HARDWARE OPTIMIZATION & ROOT GOVERNOR»). **No se ejecutó.**
 
-### 4.4 Consumo medido de CPU y RAM
+# ## 4.4 Measured CPU and RAM consumption
 
 `ps -o pid,rss,etime,time,args` (muestreado 3 veces con `top -b -n 3 -d 2`):
 
@@ -526,7 +526,7 @@ lanzador se crea y muere sin dejar rastro. **NO VERIFICADO**: el coste de CPU *d
 Carga del sistema durante el muestreo: `800%cpu` con **159–719 % idle** (el resto del sistema,
 no el superloop, es lo que consume el núcleo; `loadavg` llegó a **24,35**).
 
-### 4.5 Consumo medido en disco de Antigravity
+# ## 4.5 Consumption measured on Antigravity disk
 
 | Ruta | KB | GiB / MiB |
 |---|---|---|
@@ -565,7 +565,7 @@ del superloop **no está activo** (o se revierte al terminar el ciclo).
 
 ---
 
-## 5. DESTINO: GOOGLE DRIVE (medido)
+# #5. DESTINATION: GOOGLE DRIVE (measured)
 
 | Dato | Valor medido |
 |---|---|
@@ -581,7 +581,7 @@ del superloop **no está activo** (o se revierte al terminar el ciclo).
 | Cómo se midió | `rclone cat gdrive:Backup_Android/ | head -c 209715200` → 209.715.200 bytes en 37 s |
 | Aviso de rclone | *«This remote uses rclone's shared Google Drive client_id, which is being retired and will stop working during 2026»* |
 
-### 5.1 El pipeline de offload que YA existe (leído del proceso vivo)
+# ## 5.1 The offload pipeline that ALREADY exists (read from the live process)
 
 Proceso `rish` (PID 18952) → `sh -c` (19042) → `rclone copy` (19350). Texto literal del comando:
 
@@ -618,7 +618,7 @@ el respaldo definitivo. Y su `client_id` compartido se retira en 2026.
 
 ---
 
-## 6. LO QUE NO SE PUDO MEDIR (NO VERIFICADO)
+# #6. WHAT COULD NOT BE MEASURED (NOT VERIFIED)
 
 | # | Qué | Motivo |
 |---|---|---|
@@ -636,7 +636,7 @@ el respaldo definitivo. Y su `client_id` compartido se retira en 2026.
 
 ---
 
-## 7. Artefactos de la medición (reproducibilidad)
+# #7. Measurement artifacts (reproducibility)
 
 Todo lo anterior sale de ficheros TSV guardados **en el móvil** durante la medición
 (`/data/local/tmp/inv/`, ~1,1 MB). Nada se borró del móvil: sólo se escribieron esos ficheros.

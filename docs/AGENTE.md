@@ -8,7 +8,7 @@
 
 ---
 
-## Index of this file
+# # Index of this file
 
 1. [The loop](#1-the-loop)
 2. [Events, effects and the pure reducer](#2-events-effects-and-the-pure-reducer)
@@ -24,7 +24,7 @@
 
 ---
 
-## 1. The loop
+# #1.The loop
 
 The agent is **not** one call to a model. `rust-core/src/agent_loop.rs:1-45`
 states the goal as a loop: decide, call a tool, **evaluate**, correct
@@ -45,7 +45,7 @@ subagent; the only thing that changes is the `Perfil`.
 Commit `db973a5a` (2026-12-04) records the merge of the two views: "the
 hybrid mode is chosen by model + **chat and agent are ONE view**".
 
-## 2. Events, effects and the pure reducer
+# # 2. Events, effects and the pure reducer
 
 `rust-core/src/efectos.rs`:
 
@@ -105,7 +105,7 @@ The profile is built at `agent_loop.rs:969`:
 `efectos::Perfil::for_modo(self.modo).con_cfg(&self.cfg)` — the profile is
 the code default **overlaid** with the configuration.
 
-## 4. What the loop guarantees
+# # 4. What the loop guarantees
 
 From `agent_loop.rs:5-20`:
 
@@ -151,9 +151,9 @@ Other public helpers: `detect_lang`, `host_fingerprint`, `strip_control`,
 `export_shared_ssot_files()` (`:429`) writes the shared grammar files so
 every instance uses the same ones.
 
-## 6. Providers and the LLM gateway
+# #6. Providers and the LLM gateway
 
-### 6.1 The router
+# ## 6.1 The router
 
 `rust-core/src/providers.rs:1-40`: the router lives in its **own file**
 (`providers/smart_router.rs`) and is re-exported (`providers.rs:36-40`) with
@@ -183,7 +183,7 @@ backed up (`providers.rs:47-58`).
 The router's rule: the local engine first, then the verified free tier, and
 the paid one only when the wallet allows it (`providers.rs:19-23`).
 
-### 6.2 The OpenAI-compatible gateway
+# ## 6.2 The OpenAI-compatible gateway
 
 `rust-core/src/llm_gateway.rs:1-30` states the idea, decided by the owner on
 2026-11-22: the client (Antigravity or another) always speaks to **one**
@@ -209,7 +209,7 @@ provider directly because its model catalog is closed and its ids are
 obfuscated (`MODEL_PLACEHOLDER_*`), so a BYOM pointing at this gateway is
 the clean route.
 
-## 7. The task scheduler and the job queue
+# # 7. The task scheduler and the job queue
 
 Two different queues, for two different jobs.
 
@@ -250,7 +250,7 @@ Commit `c287701a` (2026-12-04) added the tests: "the guard of the routes
 checks the METHOD and that somebody serves them; **the attempts of the queue
 are tested**".
 
-## 8. The digest
+# #8. The digest
 
 `rust-core/src/agent_digest.rs`:
 
@@ -268,7 +268,7 @@ empty until the conversation hub filled it (commit `9d469204`, 2026-12-04:
 "the conversation hub imports EVERY source and **the digest finally reads
 them**").
 
-## 9. The voice runtime
+# #9.The voice runtime
 
 `rust-core/src/voice_runtime.rs` is the part of the agent that acts without
 being asked (the "voice" of the node on the bus).
@@ -310,7 +310,7 @@ no failures it says "no failed tasks"; with nothing to learn it invents
 nothing. Its public API: `analizar` (`:67`), `activo` (`:203`),
 `aprender` (`:208`), `ultima_nota` (`:300`), `indice` (`:315`).
 
-## 11. What is stubbed
+# #11. What is stubbed
 
 | Area | State | Evidence |
 |---|---|---|

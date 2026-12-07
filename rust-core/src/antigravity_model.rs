@@ -1,18 +1,18 @@
-//! **Antigravity usa SIEMPRE MegaDaemon**: el modelo personalizado (BYOM)
-//! de la IDE agéntica apunta al gateway canónico del daemon.
+// ! **Antigravity ALWAYS uses MegaDaemon**: the custom model (BYOM)
+// ! of the agentic IDE points to the daemon's canonical gateway.
 //!
-//! POR QUÉ ESTE MÓDULO
+// ! WHY THIS MODULE
 //! -------------------
 //! La GUI de Antigravity (`com.agy`) tiene un catálogo de modelos **cerrado**:
 //! sus ids son ofuscados (`MODEL_PLACEHOLDER_M526`, `MODEL_PLACEHOLDER_M402`,
-//! ...) y no se pueden apuntar a un proveedor externo.  La vía limpia es el
-//! **BYOM** ("Bring Your Own Model"), que la GUI ofrecee en el selector de
-//! modelo ("Add Custom Model").
+// ! ...) and cannot be pointed to an external provider.  The clean way is
+// ! **BYOM** ("Bring Your Own Model"), which the GUI offers in the
+// ! model ("Add Custom Model").
 //!
 //! MEASURED 2026-11-22 (S21 Ultra del usuario, `liblanguage_server.so` de
 //! 181.358.800 B y `web/generated/main.js` de 9.902.890 B):
 //!
-//! | Qué | Evidencia |
+// ! | What | Evidence |
 //! |---|---|
 //! | El estado de los modelos personalizados es `appState.customModelsConfig.customModels` | `main.js`: `this.customModelsProvider = zi(this.rootProvider, b => ({customModels: b.appState?.customModelsConfig?.customModels ?? {}}))` |
 //! | El modelo personalizado se declara con `modelId=GOOGLE_GEMINI_INTERNAL_BYOM` (=326) y `apiProvider=API_PROVIDER_GOOGLE_EVERGREEN` (=30) | `main.js`: `p(I.ModelInfoSchema,{modelId:I.Model.GOOGLE_GEMINI_INTERNAL_BYOM,apiProvider:I.APIProvider.API_PROVIDER_GOOGLE_EVERGREEN,chatModelName:k,modelName:m,maxTokens:...,modelFeatures:L})` |
@@ -21,27 +21,27 @@
 //! | Los métodos RPC viven en el MISMO servicio Connect que los demás | `liblanguage_server.so`: `language_server_go_proto._LanguageServerService_JetboxWriteState_Handler` |
 //! | El language server habla el **protocolo Gemini** (`genai` SDK), no el de OpenAI | `liblanguage_server.so`: `genai.Models.generateContent` y las rutas `/v1internal:generateContent` / `/v1internal:streamGenerateContent` |
 //!
-//! ⇒ La cadena completa es:
+// ! ⇒ The complete chain is:
 //! `GUI → JetboxWriteState(appState.customModelsConfig.customModels)` →
 //! `language server → POST {base}/v1internal:generateContent` → **el gateway
-//! de MegaDaemon** → el proveedor que elija el router.
+// ! from MegaDaemon** → the provider that the router chooses.
 //!
-//! QUÉ HACE ESTE MÓDULO
+// ! WHAT THIS MODULE DOES
 //! --------------------
 //! * Construye **exactamente** el `ModelInfo` que la GUI construye (mismos
-//!   nombres de campo, mismos enums) ⇒ lo que se registra aquí es lo que la
-//!   GUI pinta.
+// !   field names, same enums) ⇒ what is recorded here is what the
+// !   GUI paints.
 //! * Lo registra en el language server (`JetboxWriteState`) y lo **lee**
 //!   (`JetboxReadAppState`) para poder verificarlo sin JSON de la GUI.
 //! * Escribe la **clave** del modelo en `mcp_config.json`
 //!   (`providers.<etiqueta>.api_key`), que es donde Antigravity guarda las
-//!   credenciales de proveedor (MEASURED: ese bloque existe en el móvil).
+// !   provider credentials (MEASURED: that block exists on the mobile).
 //!
-//! REGLAS
+// ! RULES
 //! ------
-//! * Nada de secretos en el repo ni en los logs: la clave se **inyecta** en
-//!   el momento de escribir la configuración, nunca se guarda en el código.
-//! * Todo el parseo es **puro y testeable**; la red vive en el puente.
+// ! * No secrets in the repo or logs: the key is **injected** in
+// !   When you write the configuration, it is never saved in the code.
+// ! * All parsing is **pure and testable**; the network lives on the bridge.
 
 use crate::antigravity_bridge::{AntigravityBridge, BridgeResult};
 use serde_json::{json, Map, Value};
@@ -50,29 +50,29 @@ use serde_json::{json, Map, Value};
 pub const MODEL_ID_BYOM: &str = "GOOGLE_GEMINI_INTERNAL_BYOM";
 /// `APIProvider.API_PROVIDER_GOOGLE_EVERGREEN` (=30) — el proveedor del BYOM.
 pub const API_PROVIDER_EVERGREEN: &str = "API_PROVIDER_GOOGLE_EVERGREEN";
-/// Método RPC que escribe el estado de la IDE.
+// / RPC method that writes the state of the IDE.
 pub const RPC_WRITE_STATE: &str = "JetboxWriteState";
-/// Método RPC que lee el estado de la IDE.
+// / RPC method that reads the state of the IDE.
 pub const RPC_READ_APP_STATE: &str = "JetboxReadAppState";
-/// Método RPC que **stream**ea el estado (lo usa la GUI para enterarse).
+// / RPC method that **streams** the state (used by the GUI to find out).
 pub const RPC_SUBSCRIBE_STATE: &str = "JetboxSubscribeToState";
-/// Fichero de estado de la IDE (proto-text) donde acaba persistido.
+// / IDE state file (proto-text) where it ends up being persisted.
 pub const AGY_STATE: &str =
     "/data/user/0/com.agy/files/.gemini/antigravity-app/antigravity_state.pbtxt";
-/// Configuración MCP + credenciales de proveedor de Antigravity.
+// / MCP configuration + Antigravity provider credentials.
 pub const AGY_MCP_CONFIG: &str = "/data/user/0/com.agy/files/.gemini/config/mcp_config.json";
 /// Etiqueta por defecto del modelo: **`megadaemon`**.
 pub const DEFAULT_LABEL: &str = "megadaemon";
-/// URL base por defecto: el **gateway canónico** del daemon en el móvil.
+// / Default base URL: the **canonical gateway** of the daemon on the mobile.
 pub const DEFAULT_BASE_URL: &str = "http://127.0.0.1:9090";
-/// Tope de tokens por defecto del modelo personalizado.
+// / Custom model default token cap.
 pub const DEFAULT_MAX_TOKENS: u32 = 32_768;
 
 // ---------------------------------------------------------------------------
-// Descripción del modelo
+// Model Description
 // ---------------------------------------------------------------------------
 
-/// Cómo se declara un modelo personalizado en Antigravity.
+// /How to declare a custom model in Antigravity.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ModelSpec {
     /// Etiqueta que ve el usuario en el selector (`chatModelName`).
@@ -81,12 +81,12 @@ pub struct ModelSpec {
     pub base_url: String,
     /// Tope de tokens (`maxTokens`).
     pub max_tokens: u32,
-    /// ¿Admite imágenes?
+    // / Does it support images?
     pub supports_images: bool,
-    /// ¿Admite tool calls? (el gateway sí: es lo que hace que Antigravity
-    /// pueda usar las tools de MegaDaemon).
+    // / Does it support tool calls? (the gateway does: it is what makes Antigravity
+    // / can use MegaDaemon tools).
     pub supports_tool_calls: bool,
-    /// ¿Devuelve razonamiento?
+    // / Return reasoning?
     pub supports_thinking: bool,
 }
 
@@ -104,7 +104,7 @@ impl Default for ModelSpec {
 }
 
 impl ModelSpec {
-    /// Constructor rápido con la etiqueta y la URL base.
+    // / Quick builder with tag and base URL.
     pub fn new(label: &str, base_url: &str) -> Self {
         Self {
             label: label.to_string(),
@@ -118,7 +118,7 @@ impl ModelSpec {
 ///
 /// Los nombres de campo son los de la GUI (`modelId`, `apiProvider`,
 /// `chatModelName`, `modelName`, `maxTokens`, `modelFeatures`), porque es el
-/// mismo proto el que lee y escribe el language server.
+// / same proto that the language server reads and writes.
 pub fn model_info(spec: &ModelSpec) -> Value {
     json!({
         "modelId": MODEL_ID_BYOM,
@@ -137,8 +137,8 @@ pub fn model_info(spec: &ModelSpec) -> Value {
 
 /// Construye el cuerpo de `JetboxWriteState` con el mapa de modelos.
 ///
-/// El mapa se **reemplaza** por completo (se lee el actual, se modifica y se
-/// escribe el entero) para no dejar modelos a medias.
+// / The map is **replaced** completely (the current one is read, modified and
+// /write the integer) so as not to leave half-made models.
 pub fn app_state_payload(models: &[(String, Value)]) -> Value {
     let mut map = Map::new();
     for (k, v) in models {
@@ -153,10 +153,10 @@ pub fn app_state_payload(models: &[(String, Value)]) -> Value {
 
 /// Extrae el mapa de modelos personalizados de un `appState`.
 pub fn custom_models_from_app_state(state: &Value) -> Vec<(String, Value)> {
-    // MEASURED (2026-11-23): el LS devuelve el estado en JSON con los nombres
+    // MEASURED (2026-11-23): LS returns status in JSON with names
     // EN SNAKE_CASE (`custom_models_config.custom_models`), pero el lector
     // miraba `customModelsConfig.customModels` ⇒ salía SIEMPRE vacío y la
-    // UI decía «0 modelos» con el modelo registrado de verdad.  Se aceptan
+    // UI said “0 models” with the model actually registered.  are accepted
     // las dos grafías (y las dos variantes con `appState`).
     let src = state
         .pointer("/customModelsConfig/customModels")
@@ -193,12 +193,12 @@ pub fn summary(info: &Value) -> Value {
 }
 
 // ---------------------------------------------------------------------------
-// IO contra el language server
+// IO against the language server
 // ---------------------------------------------------------------------------
 
-/// Registra (o sustituye) un modelo personalizado en Antigravity.
+// / Register (or replace) a custom model in Antigravity.
 ///
-/// Es idempotente: si la etiqueta ya existe, se sustituye su definición.
+// / It is idempotent: if the tag already exists, its definition is replaced.
 pub fn register(bridge: &AntigravityBridge, spec: &ModelSpec) -> BridgeResult<Value> {
     let mut modelos = current_models(bridge)?;
     let info = model_info(spec);
@@ -208,13 +208,13 @@ pub fn register(bridge: &AntigravityBridge, spec: &ModelSpec) -> BridgeResult<Va
     bridge.rpc(RPC_WRITE_STATE, &app_state_payload(&modelos))
 }
 
-/// Los modelos personalizados que hay **ahora mismo** en la IDE.
+// / The custom models that are **right now** in the IDE.
 pub fn current_models(bridge: &AntigravityBridge) -> BridgeResult<Vec<(String, Value)>> {
     let state = bridge.rpc(RPC_READ_APP_STATE, &json!({}))?;
     Ok(custom_models_from_app_state(&state))
 }
 
-/// Quita un modelo personalizado por su etiqueta.
+// / Removes a custom model by its label.
 pub fn remove(bridge: &AntigravityBridge, label: &str) -> BridgeResult<Value> {
     let mut modelos = current_models(bridge)?;
     modelos.retain(|(k, _)| k != label);
@@ -233,7 +233,7 @@ pub fn is_registered(bridge: &AntigravityBridge, label: &str, base_url: &str) ->
 }
 
 // ---------------------------------------------------------------------------
-// Credenciales de proveedor (mcp_config.json)
+// Provider credentials (mcp_config.json)
 // ---------------------------------------------------------------------------
 
 /// Devuelve la clave del proveedor `label` del `mcp_config.json` de Antigravity.
@@ -250,8 +250,8 @@ pub fn provider_key(config_raw: &str, label: &str) -> Option<String> {
 
 /// Escribe la clave del proveedor `label` en el `mcp_config.json` de Antigravity.
 ///
-/// Devuelve el JSON nuevo (el original se conserva íntegro: el resto de
-/// servidores MCP y de proveedores no se tocan).
+// / Returns the new JSON (the original is preserved in its entirety: the rest of
+// / MCP and provider servers do not touch).
 pub fn patch_provider_key(config_raw: &str, label: &str, api_key: &str) -> Result<String, String> {
     let mut v: Value = serde_json::from_str(config_raw)
         .map_err(|e| format!("mcp_config.json is not valid JSON: {e}"))?;
@@ -274,8 +274,8 @@ pub fn patch_provider_key(config_raw: &str, label: &str, api_key: &str) -> Resul
 
 /// Pide a la GUI el "modelo actual" y lo deja como `megadaemon`.
 ///
-/// **No reinicia nada**: sólo escribe el estado.  Si el language server no
-/// está vivo, el error lo dice claro (no se toca el proceso).
+// / **Does not reset anything**: only writes the state.  If the language server does not
+// / is alive, the error says it clearly (the process is not touched).
 pub fn select_as_default(bridge: &AntigravityBridge, model: &str) -> BridgeResult<Value> {
     bridge.rpc(
         "SetUserSettings",
@@ -284,28 +284,28 @@ pub fn select_as_default(bridge: &AntigravityBridge, model: &str) -> BridgeResul
 }
 
 // ---------------------------------------------------------------------------
-// FUSIÓN: que la GUI de Antigravity use DE VERDAD el MegaDaemon
+// FUSION: Antigravity GUI ACTUALLY uses MegaDaemon
 // ---------------------------------------------------------------------------
 //
-// MEASURED (2026-11-22) + lo que faltaba:
+// MEASURED (2026-11-22) + what was missing:
 //
 // * El modelo `megadaemon` **ya estaba registrado** en el estado de la IDE
 //   (`JetboxWriteState` ⇒ `customModelsConfig.customModels`), MEASURED.
-// * PERO la GUI no lo mostraba: el bundle web tiene el gate
+// * BUT the GUI did not show it: the web bundle has the gate
 //   `osName==="linux"&&k.isGoogleInternal` (MEASURED en `main.js`) ⇒ en
 //   Android **todos** los modelos personalizados salen `disabled`.
 //   El parche de ese gate ya existe (`antigravity_endpoint::aplicar_gate`).
-// * Y el language server tenía que apuntar al gateway
+// * And the language server had to point to the gateway
 //   (`antigravity_endpoint::aplicar_endpoint`).
 //
-// ⇒ Faltaba la acción que encadena TODO y dice qué ha quedado listo y qué
+// ⇒ The action that chains EVERYTHING and says what has been ready and what
 // no.  Eso es `integrar` (y `integracion_estado` para auditarlo).
 //
-// NOTA DE HONESTIDAD: el gate se parchea en el bundle web
+// HONESTY NOTE: the gate is patched in the web bundle
 // (`web/generated/main.js`); si la app regenera ese bundle, el parche se
 // pierde ⇒ `integracion_estado` lo comprueba y lo dice.
 
-/// Los 4 puntos de la fusión y su estado.
+// / The 4 points of fusion and their status.
 pub fn integracion_estado() -> Value {
     let ae = crate::antigravity_endpoint::estado();
     let gate = crate::antigravity_endpoint::plan_gate();
@@ -363,17 +363,17 @@ pub fn integracion_estado() -> Value {
     })
 }
 
-/// **Fusiona** el MegaDaemon con la GUI de Antigravity (accion de escritura).
+// / **Merges** the MegaDaemon with the Antigravity GUI (write action).
 ///
-/// Hace las cuatro cosas, **sin abortar en el primer fallo** (cada paso
-/// es independiente y el informe dice qué ha quedado y qué no):
+// / Does all four things, **without aborting on the first failure** (each step
+// / is independent and the report says what has remained and what has not):
 ///
 /// 1. Parchea el **gate de la GUI** (`main.js`) ⇒ los modelos personalizados
 ///    se habilitan en Android.
-/// 2. Parchea el **endpoint del language server** ⇒ el LS habla con el
+// / 2. Patch the **language server endpoint** ⇒ the LS talks to the
 ///    gateway canónico.
 /// 3. **Registra** el modelo `megadaemon` en el estado de la IDE.
-/// 4. Lo deja como **modelo seleccionado**.
+// / 4. Leave it as **selected model**.
 ///
 /// Exige `confirm=true`: modifica ficheros y el estado de la IDE.
 pub fn integrar(confirmar: bool) -> Result<Value, String> {
@@ -382,7 +382,7 @@ pub fn integrar(confirmar: bool) -> Result<Value, String> {
     }
     let mut pasos: Vec<Value> = Vec::new();
 
-    // 1) Gate de la GUI
+    // 1) GUI Gate
     match crate::antigravity_endpoint::aplicar_gate(true) {
         Ok(v) => pasos.push(json!({ "paso": "gate_gui", "ok": true, "detalle": v })),
         Err(e) => {
@@ -396,7 +396,7 @@ pub fn integrar(confirmar: bool) -> Result<Value, String> {
         }
     }
 
-    // 2) Endpoint del language server
+    // 2) Language server endpoint
     match crate::antigravity_endpoint::aplicar_endpoint(
         crate::antigravity_endpoint::PUERTO_GATEWAY,
         true,
@@ -405,7 +405,7 @@ pub fn integrar(confirmar: bool) -> Result<Value, String> {
         Err(e) => pasos.push(json!({ "paso": "endpoint_ls", "ok": false, "detalle": e })),
     }
 
-    // 3) Registro del modelo en el estado de la IDE
+    // 3) Registration of the model in the IDE state
     let cfg = crate::antigravity_bridge::BridgeConfig::default();
     let bridge = match crate::antigravity_bridge::AntigravityBridge::new(&cfg) {
         Ok(b) => b,
@@ -426,7 +426,7 @@ pub fn integrar(confirmar: bool) -> Result<Value, String> {
         })),
     }
 
-    // 4) Dejarlo como modelo seleccionado
+    // 4) Leave it as selected model
     match select_as_default(&bridge, DEFAULT_LABEL) {
         Ok(v) => pasos.push(json!({ "paso": "modelo_seleccionado", "ok": true, "detalle": v })),
         Err(e) => pasos.push(json!({
@@ -452,7 +452,7 @@ pub fn integrar(confirmar: bool) -> Result<Value, String> {
 }
 
 // ---------------------------------------------------------------------------
-// Tool MCP (paridad con el CLI)
+// Tool MCP (CLI parity)
 // ---------------------------------------------------------------------------
 
 /// Definición de la tool MCP.
@@ -523,7 +523,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         }
     };
 
-    // Las escrituras modifican el estado de la IDE: exigen confirmación.
+    // The writes modify the state of the IDE: they require confirmation.
     if matches!(
         accion.as_str(),
         "register" | "remove" | "provider_key" | "integrar"
@@ -557,9 +557,9 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             }
         }
         "integrar" => {
-            // La FUSION: parchea el gate de la GUI, el endpoint del LS,
-            // registra el modelo y lo deja seleccionado.  Sin abortar en el
-            // primer fallo: el informe dice que paso y que no.
+            // The FUSION: patches the GUI gate, the LS endpoint,
+            // registers the model and leaves it selected.  Without aborting in
+            // First failure: the report says what happened and what didn't.
             match integrar(confirm) {
                 Ok(v) => Some(wrap(v)),
                 Err(e) => Some(wrap(json!({ "ok": false, "error": e }))),
@@ -606,7 +606,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 Ok(n) => n,
                 Err(e) => return Some(wrap(json!({ "ok": false, "error": e }))),
             };
-            // Respaldo antes de escribir (el fichero es de la app).
+            // Backup before writing (the file is from the app).
             let bak = format!("{ruta}.bak-megadaemon");
             let _ = std::fs::write(&bak, &crudo);
             match std::fs::write(&ruta, &nuevo) {
@@ -640,11 +640,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     }
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn el_model_info_usa_los_mismos_campos_que_la_gui() {
         let spec = ModelSpec::new("megadaemon", "http://127.0.0.1:9090");
         let v = model_info(&spec);
@@ -658,14 +658,14 @@ mod tests {
         assert_eq!(v["modelFeatures"]["zeroShotCapable"], true);
     }
 
-    #[test]
+    # [test]
     fn el_payload_lleva_el_mapa_bajo_custom_models_config() {
         let modelos = vec![("megadaemon".to_string(), model_info(&ModelSpec::default()))];
         let p = app_state_payload(&modelos);
         assert!(p["appState"]["customModelsConfig"]["customModels"]["megadaemon"].is_object());
     }
 
-    #[test]
+    # [test]
     fn lee_los_modelos_del_app_state() {
         let state = json!({
             "customModelsConfig": {"customModels": {
@@ -676,18 +676,18 @@ mod tests {
         let ms = custom_models_from_app_state(&state);
         assert_eq!(ms.len(), 2);
         assert_eq!(ms[0].0, "megadaemon");
-        // También con la envoltura "appState" (lo que devuelve el RPC).
+        // Also with the "appState" wrapper (what the RPC returns).
         let envuelto = json!({"appState": state});
         assert_eq!(custom_models_from_app_state(&envuelto).len(), 2);
     }
 
-    #[test]
+    # [test]
     fn app_state_vacio_no_peta() {
         assert!(custom_models_from_app_state(&json!({})).is_empty());
         assert!(custom_models_from_app_state(&Value::Null).is_empty());
     }
 
-    #[test]
+    # [test]
     fn el_resumen_no_trae_secretos() {
         let s = summary(&model_info(&ModelSpec::default()));
         assert_eq!(s["label"], "megadaemon");
@@ -695,19 +695,19 @@ mod tests {
         assert!(s.get("api_key").is_none());
     }
 
-    #[test]
+    # [test]
     fn la_clave_de_proveedor_se_lee_y_se_escribe() {
         let crudo = r#"{"mcpServers":{"x":{"url":"u"}},"providers":{"minimax":{"api_key":"K"}}}"#;
         assert_eq!(provider_key(crudo, "minimax").as_deref(), Some("K"));
         assert!(provider_key(crudo, "otro").is_none());
         let nuevo = patch_provider_key(crudo, "megadaemon", "NUEVA").unwrap();
         assert_eq!(provider_key(&nuevo, "megadaemon").as_deref(), Some("NUEVA"));
-        // No se rompe lo que había.
+        // What was there is not broken.
         assert_eq!(provider_key(&nuevo, "minimax").as_deref(), Some("K"));
         assert!(nuevo.contains("\"mcpServers\""));
     }
 
-    #[test]
+    # [test]
     fn un_mcp_config_roto_no_peta() {
         assert!(patch_provider_key("{no es json", "x", "y").is_err());
     }

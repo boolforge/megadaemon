@@ -1,13 +1,13 @@
-//! Decoder for Go runtime.stackmap payloads (version/layout must be verified).
+// ! Decoder for Go runtime.stackmap payloads (version/layout must be verified).
 use crate::{Error,Result};
 
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub struct StackMap { pub n_maps:u32, pub n_bits:u32, pub maps:Vec<Vec<bool>> }
 
-/// Decode the in-memory layout: int32 n, int32 nbit, then n bitmaps, each
+// / Decode the in-memory layout: int32 n, int32 nbit, then n bitmaps, each
 /// `ceil(nbit/8)` bytes. Bit numbering is least-significant-bit first, matching
-/// runtime.bitvector.ptrbit. This function does not locate FUNCDATA or validate
-/// that the selected map is appropriate for a particular PC.
+// /runtime.bitvector.ptrbit. This function does not locate FUNCDATA or validate
+// / that the selected map is appropriate for a particular PC.
 pub fn decode_stackmap(data:&[u8], max_maps:u32, max_bits:u32)->Result<StackMap>{
  if data.len()<8{return Err(Error::Invalid("truncated stackmap header"));}
  let n=i32::from_le_bytes(data[0..4].try_into().unwrap());
@@ -29,10 +29,10 @@ pub fn decode_stackmap(data:&[u8], max_maps:u32, max_bits:u32)->Result<StackMap>
 
 #[cfg(test)]mod tests{
  use super::*;
- /// MEASURED 2026-11-22: el test original usaba el byte 0b0000_0010 para
- /// esperar que el bit 8 (el noveno) fuera 1, pero con el orden LSB-first
+ // / MEASURED 2026-11-22: the original test used byte 0b0000_0010 to
+ // / expect bit 8 (the ninth) to be 1, but with the order LSB-first
  /// de `runtime.bitvector.ptrbit` ese byte pone a 1 el bit 9, no el 8: el
- /// TEST estaba mal, el decoder era correcto.  Aqui se usa 0b0000_0001.
+ // /TEST was wrong, the decoder was correct.  Here 0b0000_0001 is used.
  #[test]fn lsb_first_and_multiple_maps(){let d=[2,0,0,0,9,0,0,0,0b0000_0101,0b0000_0001,0b0000_0001,0b0000_0000];let m=decode_stackmap(&d,8,32).unwrap();assert_eq!(m.maps[0],vec![true,false,true,false,false,false,false,false,true]);assert_eq!(m.maps[1],vec![true,false,false,false,false,false,false,false,false]);}
  #[test]fn rejects_negative_dimensions(){let mut d=vec![0;8];d[..4].copy_from_slice(&(-1i32).to_le_bytes());assert!(decode_stackmap(&d,10,100).is_err());}
 }

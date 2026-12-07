@@ -1,4 +1,4 @@
-# PLAN MAESTRO v15 — S21 Ultra (Exynos 2100) + Enjambre MegaDaemon
+# MASTER PLAN v15 — S21 Ultra (Exynos 2100) + MegaDaemon Swarm
 
 > Sustituye al `MASTER_PLAN.md` (v14) como plan de referencia. El v14 era
 > "MegaDaemon y su web"; **este es el plan del móvil y del enjambre**.
@@ -9,7 +9,7 @@
 
 ---
 
-## 0. Diagnóstico: por qué "no avanzamos" (5 causas, con su contramedida)
+# # 0. Diagnosis: why "we are not moving forward" (5 causes, with their countermeasure)
 
 | # | Causa real (medida) | Contramedida de este plan |
 |---|---|---|
@@ -21,11 +21,11 @@
 
 ---
 
-## 1. Los 8 workstreams (W0–W7)
+# #1. The 8 workstreams (W0–W7)
 
 Cada uno: **dueño**, **ficheros** (un fichero = un agente), **estado real medido**, **Definition of Done**.
 
-### W0 · VOZ — que MegaDaemon sea un agente (no un servidor de tools)
+# ## W0 · VOICE — make MegaDaemon an agent (not a tool server)
 
 **Dueño**: agente General (este) para el módulo; **cableado**: principal (`lib.rs`/`main.rs`/`mcp_server.rs`).
 **Ficheros nuevos**: `rust-core/src/agent_voice.rs` (mío) + `rust-core/tests/agent_voice_smoke.rs` (mío).
@@ -47,7 +47,7 @@ el daemon no se registra como agente, no reclama tareas, no decide con un LLM y 
 6. Un bucle autónomo **opt-in** (`--voice` / `MEGADAEMON_VOICE=1`): cada N s, `plan_next` → `act` → `difundir`.
    Con límites dura: máx. 1 acción por tick, budgets, cooldown y **nunca** reinicios sin avisar.
 
-### W1 · Interfaz web (la "mierdísima" interfaz)
+# ## W1 · Web interface (the "shit" interface)
 
 **Dueño**: agente de la UI v2 (`e81fade1`) — `web/cockpit_v2.html`, `web/webui_v2.css`, `rust-core/src/webui.rs`.
 **Apoyo**: este agente (botón de prompt, `web/md_prompt_gen.js`, ya inlined en el móvil).
@@ -63,7 +63,7 @@ el diseño visual vive en `web/webui_v2.css`. **Nada de eso está cableado en el
    permite copiar/descargar; **integrado en la v2** (no en un parche en caliente).
 6. Cero "fantasmadas": si una ruta no está desplegada, la vista dice el motivo y el path que falta.
 
-### W2 · Inventario completo del S21 Ultra (lo que nadie ha hecho)
+# ## W2 · Complete inventory of the S21 Ultra (what no one has done)
 
 **Dueño**: agente de inventario (`6d7ffc8f`).
 **Ficheros**: `rust-core/src/device_inventory.rs` + `rust-core/tests/device_inventory_smoke.rs`.
@@ -79,7 +79,7 @@ ni verificable; el disco está al 98% y el móvil ya tuvo un OOM.
 - Espacio: mapa de uso por directorio (para saber qué se puede tocar sin ladrillar).
 - **Todo en Drive y en el repo** (manifest + sha256), no en el chat.
 
-### W3 · Backup "ultra completo" (con restore probado)
+# ## W3 · "Ultra complete" backup (with tested restore)
 
 **Dueño**: agente de backups (propone: `6cb64e00` extractor + `6d7ffc8f`).
 **Ficheros**: `rust-core/src/backup_plan.rs`, `deploy/backup_phone.sh`, `rust-core/tests/backup_plan_smoke.rs`.
@@ -93,7 +93,7 @@ un backup del *estado del usuario* del móvil ni un restore probado.
 - **Restore probado**: instalar el pack en un emulador o en un dispositivo de repuesto y verificar 3 lecturas reales.
 - **Restricción dura del móvil**: 5,9 GB libres ⇒ **todo el backup se hace por streaming a Drive (chunks + sha256)**, nunca copia local intermedia.
 
-### W4 · Migración de ROM (plan automatizado, con anti-brick)
+# ## W4 · ROM migration (automated plan, with anti-brick)
 
 **Dueño**: agente de ROM (propone: `27a19f3a` analizador + `6cb64e00` extractor); **coordinación**: principal.
 **Ficheros**: `rust-core/src/rom_migration.rs`, `deploy/rom_migrate.sh`, `rust-core/tests/rom_migration_smoke.rs`.
@@ -112,7 +112,7 @@ un backup del *estado del usuario* del móvil ni un restore probado.
 5. **Post-flash automático**: primer arranque, re-espera de root, re-instalación de módulos Magisk, y
    **re-ejecución del inventario W2** para comparar antes/después.
 
-### W5 · Ingeniería inversa masiva a Antigravity (y que sea cliente de MegaDaemon)
+# ## W5 · Massive reverse engineering to Antigravity (and make it a MegaDaemon client)
 
 **Dueño**: agente de RE/`275a2232` (intel de apps y ocultación) + `659db26c` (DEX).
 **Ficheros**: `rust-core/src/antigravity_intel.rs`, `rust-core/tests/antigravity_intel_smoke.rs`,
@@ -127,7 +127,7 @@ ni del protocolo de su MCP.
    de `providers.rs` (13 proveedores) para no duplicar.
 4. Puente documentado: `Antigravity → http://<móvil>:9090/mcp` (LAN) o por el túnel, con la API key.
 
-### W6 · Conectores: MegaDaemon ↔ MiniMax ↔ cualquier LLM/agente ↔ repos de GitHub
+# ## W6 · Connectors: MegaDaemon ↔ MiniMax ↔ any LLM/agent ↔ GitHub repos
 
 **Dueño**: agente de "Delegación parasitar" (`8b154d6a`) + `6d7ffc8f`; soporte de servidor: `23c1e5eb`.
 **Ficheros**: `rust-core/src/service_bus.rs`, `rust-core/src/github_connector.rs` (+ tests), `docs/LLM_SWITCH_PLAN.md` (ya existe).
@@ -142,7 +142,7 @@ los usa de forma autónoma** (de eso va W0) y no hay catálogo de servicios *de 
    enjambre como issue o PR** (con `git_ops`/`repo_updates` que ya existen).
 5. Todo con el mismo "sin secretos en el estado compartido" y con el **canje de token** como fuente de verdad.
 
-### W7 · Coordinación real ("hablad todos") + preguntas al entorno
+# ## W7 · Real coordination ("everyone speak") + questions to the environment
 
 **Dueño**: bus de coordinación (`9cb64913`) + principal.
 **Ficheros**: `rust-core/src/coordination.rs`, `docs/COORDINATION.md`, `state/*` (tablón compartido).
@@ -180,7 +180,7 @@ volcado de ROM), y corrigen supuestos que teníamos por buenos.
 reconstruido no es la del móvil*. Dos binarios con el mismo nombre y distinto
 sha256 ⇒ hay que RE siempre contra lo que se ejecuta en el dispositivo.
 
-### Estado real de las claves de API (medido, y corrige el diagnóstico)
+# ## Actual status of API keys (measured, and correct diagnostics)
 
 - El tool `api_keys` (mint/revoke/list) **existe en el código** (`rust-core/src/mcp_ext.rs`)
   y `mcp_server.rs` **ya lo enruta** (`mcp_ext::dispatch`), pero **el binario desplegado
@@ -198,7 +198,7 @@ sha256 ⇒ hay que RE siempre contra lo que se ejecuta en el dispositivo.
   `POST /api/tool`, `POST /api/api_keys` → los tres 200 "executed"). Debería ser
   `404 unknown_tool`: hoy un cliente cree que ha hecho algo que no ha hecho.
 
-### Consecuencias de P2-bis (medidas por el nodo, ya incorporadas)
+# ## Consequences of P2-bis (measured by the node, already incorporated)
 
 - **El material de claves por dispositivo está en `/mnt/vendor/efs/DAK/`** (GAK/SAK EC+RSA
   `private` + `.val` + certificados) y el almacén seguro de la TEE en
@@ -217,7 +217,7 @@ sha256 ⇒ hay que RE siempre contra lo que se ejecuta en el dispositivo.
 
 ---
 
-## 2. Orden de las próximas 72 h (lo que desbloquea qué)
+# #2. Order of the next 72h (what unlocks what)
 
 ```
 H+0  ── W0 Voz: módulo agent_voice.rs + tests (este agente)  ──────────┐
@@ -243,7 +243,7 @@ H+24 ── Ola 2: W2/W3 re-tras el móvil ya migrado (comparar)           │
 
 ---
 
-## 3. Lo que YA está hecho (no repetir)
+# # 3. What is ALREADY done (do not repeat)
 
 | Entrega | Estado |
 |---|---|
@@ -260,7 +260,7 @@ H+24 ── Ola 2: W2/W3 re-tras el móvil ya migrado (comparar)           │
 
 ---
 
-## 4. Cómo se comprueba (Definition of Done global)
+# # 4. How to check (Definition of Done global)
 
 1. **Nada de "fantasmadas"**: cada afirmación con fichero:línea o medición.
 2. Cada workstream deja **un test que falla si el trabajo se deshace** (como `audit_scout_ui.rs`).

@@ -11,7 +11,7 @@
 // ! This crate is that lower level, in Rust:
 //!
 //! * `abi` — the ioctl encoding and the structures of the ABI, with the
-// !   sizes and the command codes checked against the values ​​MEASURED on the
+// !   sizes and the command codes checked against the values ​​​​MEASURED on the
 // !   live driver of this phone.
 //! * `device` — a safe client of `/dev/vertex10`: open the node, load a
 // !   graph, declare the formats, queue the buffers, run the stream.
@@ -37,8 +37,8 @@
 // !   (Longterm Security, mirrored by impalabs): the driver, the firmware
 // !   and the mailbox.
 //!
-//! The layouts and the numbers are reproduced from those sources; no third
-//! party code is copied.
+// ! The layouts and the numbers are reproduced from those sources; no third
+// ! party code is copied.
 
 pub mod abi;
 pub mod device;

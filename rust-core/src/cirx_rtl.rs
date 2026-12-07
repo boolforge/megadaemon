@@ -1,7 +1,7 @@
-//! MegaDaemon v13.0 Zenith — LTO-Decomp v3.4 Formal CIRX Micro-RTL, SSA, Risk Score & SMT-LIB2 Engine
+// ! MegaDaemon v13.0 Zenith — LTO-Decomp v3.4 Formal CIRX Micro-RTL, SSA, Risk Score & SMT-LIB2 Engine
 //! Directly integrates `LTO-Decomp-Distribution-v3.4/src/cirx_micro_rtl_v2.rs` with normative §6.1 Risk Score,
 //! §15.2 Absolute Set Closure Lemma (`A = { formal_control_flow }`), MAS Track Routing, Conformal Quantile,
-//! Flag Polarity Verification, and Open Obligations O-1..O-8 surfacing.
+// ! Flag Polarity Verification, and Open Obligations O-1..O-8 surfacing.
 
 #![allow(dead_code)]
 
@@ -163,7 +163,7 @@ pub enum CondCode {
 }
 
 impl CondCode {
-    /// Flag bits read by the condition (used for SSA use sets).
+    // / Flag bits read by the condition (used for SSA use sets).
     fn reads(self) -> &'static [FlagBit] {
         use FlagBit::*;
         match self {
@@ -231,7 +231,7 @@ impl Nzcv {
         (r, Nzcv { n, z, c, v })
     }
 
-    /// ANDS and similar: C = V = 0 (AArch64; AArch32 differs, see Section 20.3.1).
+    // / ANDS and similar: C = V = 0 (AArch64; AArch32 differs, see Section 20.3.1).
     pub fn from_logical(w: Width, r: u64) -> Nzcv {
         Nzcv {
             n: r & w.sign_bit() != 0,
@@ -284,7 +284,7 @@ pub enum Operand {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MicroInstr {
-    /// A W32 destination write zero-extends to 64 bits.
+    // / A W32 destination write zero-extends to 64 bits.
     Mov {
         w: Width,
         dst: Reg,
@@ -372,7 +372,7 @@ impl MemorySpace {
         Region::Unknown
     }
 
-    /// May-overlap of byte ranges [a, a+sa) and [b, b+sb) modulo 2^64:
+    // / May-overlap of byte ranges [a, a+sa) and [b, b+sb) modulo 2^64:
     /// (b - a) <u sa  or  (a - b) <u sb   (Section 3.3.2). Different known regions never alias.
     pub fn may_alias(&self, a: u64, sa: u64, b: u64, sb: u64) -> bool {
         let (ra, rb) = (self.region_of(a), self.region_of(b));
@@ -389,7 +389,7 @@ impl MemorySpace {
         }
     }
 
-    /// Little-endian load. Reading a byte that was never written is an error, not zero.
+    // / Little-endian load. Reading a byte that was never written is an error, not zero.
     pub fn load(&self, addr: u64, size: MemSize, signed: bool) -> Result<u64, MemError> {
         let n = size.bytes();
         let mut v: u64 = 0;
@@ -630,8 +630,8 @@ impl Cfg {
         post
     }
 
-    /// Immediate dominators by the Cooper-Harvey-Kennedy iterative algorithm.
-    /// Unreachable blocks have no entry. idom(0) = 0.
+    // / Immediate dominators by the Cooper-Harvey-Kennedy iterative algorithm.
+    // / Unreachable blocks have no entry. idom(0) = 0.
     pub fn idoms(&self) -> HashMap<usize, usize> {
         let rpo = self.rpo();
         let order: HashMap<usize, usize> = rpo.iter().enumerate().map(|(i, b)| (*b, i)).collect();
@@ -673,7 +673,7 @@ impl Cfg {
         idom
     }
 
-    /// Dominance frontiers (Cytron et al. 1991, using the join-node formulation).
+    // / Dominance frontiers (Cytron et al. 1991, using the join-node formulation).
     pub fn dominance_frontiers(&self) -> BTreeMap<usize, BTreeSet<usize>> {
         let idom = self.idoms();
         let mut df: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
@@ -703,7 +703,7 @@ impl Cfg {
     }
 }
 
-/// Definitions and uses of one instruction, as variables.
+// / Definitions and uses of one instruction, as variables.
 fn defs_uses(i: &MicroInstr) -> (Vec<Var>, Vec<Var>) {
     let mut d = Vec::new();
     let mut u = Vec::new();
@@ -795,8 +795,8 @@ pub struct SsaFunction {
     pub blocks: Vec<SsaBlock>,
 }
 
-/// Build SSA with minimal phi placement for every variable class (registers, flags, memory).
-/// Every variable is live-in at entry with version 0.
+// / Build SSA with minimal phi placement for every variable class (registers, flags, memory).
+// /Every variable is live-in at entry with version 0.
 pub fn build_ssa(cfg: &Cfg) -> SsaFunction {
     let n = cfg.blocks.len();
     let idom = cfg.idoms();
@@ -924,8 +924,8 @@ pub fn build_ssa(cfg: &Cfg) -> SsaFunction {
     out
 }
 
-/// Structural SSA checker: single definition per name; every use is defined and its definition
-/// dominates the use; phi incoming count equals predecessor count (reachable predecessors only).
+// / Structural SSA checker: single definition per name; every use is defined and its definition
+// /dominates the use; phi incoming count equals predecessor count (reachable predecessors only).
 pub fn check_ssa(cfg: &Cfg, ssa: &SsaFunction) -> Result<(), String> {
     let idom = cfg.idoms();
     let dominates = |a: usize, mut b: usize| -> bool {
@@ -1007,7 +1007,7 @@ pub fn check_ssa(cfg: &Cfg, ssa: &SsaFunction) -> Result<(), String> {
 
 // ---------------------------------------------------------------- SMT-LIB export
 
-/// SMT-LIB 2 script asserting that two symbolic accesses (a, sa) and (b, sb) overlap
+// / SMT-LIB 2 script asserting that two symbolic accesses (a, sa) and (b, sb) overlap
 /// (circular byte ranges modulo 2^64). `sat` means a may-alias witness exists.
 pub fn smt_overlap_query(sa: u64, sb: u64) -> String {
     format!(
@@ -1038,7 +1038,7 @@ pub struct CirxPipelineReport {
     pub open_obligations: Vec<Value>,
 }
 
-/// Normative §15.2 Absolute Set Closure Lemma validator
+// / Normative §15.2 Absolute Set Closure Lemma validator
 pub fn verify_badge_closure(guarantee_class: &str, claimed_absolute: bool) -> (bool, String) {
     if !claimed_absolute {
         return (
@@ -1065,7 +1065,7 @@ pub fn verify_badge_closure(guarantee_class: &str, claimed_absolute: bool) -> (b
     }
 }
 
-/// Normative §6.1 Static Risk Score: S = 8M + 1000P + 20A + 50L + 200I; R = min(100, floor(S/50))
+// / Normative §6.1 Static Risk Score: S = 8M + 1000P + 20A + 50L + 200I; R = min(100, floor(S/50))
 pub fn compute_risk_score(m: f64, p: f64, a: f64, l: f64, i: f64) -> (f64, u32) {
     let s = 8.0 * m + 1000.0 * p + 20.0 * a + 50.0 * l + 200.0 * i;
     let r = (s / 50.0).floor().clamp(0.0, 100.0) as u32;
@@ -1087,7 +1087,7 @@ fn cirx_track_a2_min() -> f64 {
     crate::effective_config::f64_de("forense.cirx_track_a2_min", 0.30)
 }
 
-/// Normative MAS Track Routing
+// / Normative MAS Track Routing
 pub fn route_track(mas: f64) -> (&'static str, &'static str) {
     if mas >= cirx_track_a_min() {
         (
@@ -1107,12 +1107,12 @@ pub fn route_track(mas: f64) -> (&'static str, &'static str) {
     }
 }
 
-/// Normative Conformal Quantile: k = ceil((n + 1)(1 - alpha))
+// / Normative Conformal Quantile: k = ceil((n + 1)(1 - alpha))
 pub fn conformal_quantile(n: u64, alpha: f64) -> u64 {
     (((n + 1) as f64) * (1.0 - alpha)).ceil().max(1.0) as u64
 }
 
-/// Exhaustive 8-bit x86 CF vs AArch64 C flag polarity check (65,536 pairs)
+// / Exhaustive 8-bit x86 CF vs AArch64 C flag polarity check (65,536 pairs)
 pub fn verify_flag_polarity_8bit() -> bool {
     for a in 0u16..256 {
         for b in 0u16..256 {
@@ -1241,21 +1241,21 @@ pub fn run_reference_pipeline(
 
 // ---------------------------------------------------------------- tests
 //
-// MEASURED (2026-11-28): este módulo tenía 759 líneas y **CERO** tests (uno de
+// MEASURED (2026-11-28): this module had 759 lines and **ZERO** tests (one of
 // los 48 módulos sin cobertura queّمite `docs/VERIFICACION_AGENTES.md`).
 // Es `SOLO_STD` (sin dependencias del crate) ⇒ se testea **offline**.
 //
-// Los valores esperados NO son inventados: salen de las fórmulas normativas
-// que el propio módulo documenta (§6.1 riesgo, §15.2 closure lemma, el
-// cuantil conformal y las reglas de NZCV de AArch64).
+// Expected values ​​are NOT invented: they come from normative formulas
+// that the module itself documents (§6.1 risk, §15.2 closure lemma, the
+// conformal quantile and AArch64's NZCV rules).
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
     // ---------------------------------------------------------------- NZCV
 
-    #[test]
+    # [test]
     fn add_sin_acarreo() {
         let (r, f) = Nzcv::from_add(Width::W64, 1, 2);
         assert_eq!(r, 3);
@@ -1270,7 +1270,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn add_con_acarreo() {
         let (r, f) = Nzcv::from_add(Width::W64, u64::MAX, 1);
         assert_eq!(r, 0);
@@ -1280,7 +1280,7 @@ mod tests {
         assert!(!f.v, "u64::MAX + 1 no es overflow con signo");
     }
 
-    #[test]
+    # [test]
     fn sub_con_prestamo_pone_c_a_cero() {
         // AArch64: C = 1 si NO hay prestamo (a >=u b).
         let (r, f) = Nzcv::from_sub(Width::W64, 1, 2);
@@ -1290,7 +1290,7 @@ mod tests {
         assert!(!f.z);
     }
 
-    #[test]
+    # [test]
     fn sub_igual_da_cero_y_c_a_uno() {
         let (r, f) = Nzcv::from_sub(Width::W64, 5, 5);
         assert_eq!(r, 0);
@@ -1299,16 +1299,16 @@ mod tests {
         assert!(!f.n);
     }
 
-    #[test]
+    # [test]
     fn las_operaciones_logicas_dejan_c_y_v_a_cero() {
-        // ANDS en AArch64: C = V = 0 (AArch32 no; ver §20.3.1).
+        // ANDS in AArch64: C = V = 0 (not AArch32; see §20.3.1).
         let f = Nzcv::from_logical(Width::W64, 0);
         assert!(f.z);
         assert!(!f.c);
         assert!(!f.v);
     }
 
-    #[test]
+    # [test]
     fn las_condiciones_leen_las_banderas() {
         let f = Nzcv {
             n: true,
@@ -1326,9 +1326,9 @@ mod tests {
         assert!(!f.eval(CondCode::Hi), "Hi = C && !Z");
     }
 
-    // ---------------------------------------------------------------- memoria
+    // ---------------------------------------------------------------- memory
 
-    #[test]
+    # [test]
     fn la_memoria_es_little_endian() {
         let mut m = MemorySpace::new();
         m.store(0x1000, MemSize::B32, 0x0102_0304);
@@ -1337,9 +1337,9 @@ mod tests {
         assert_eq!(m.load(0x1003, MemSize::B8, false).unwrap(), 0x01);
     }
 
-    #[test]
+    # [test]
     fn leer_un_byte_no_escrito_es_error() {
-        // Leer memoria no inicializada NO es cero: es un error.
+        // Reading uninitialized memory is NOT zero: it is an error.
         let m = MemorySpace::new();
         assert_eq!(
             m.load(0x1000, MemSize::B8, false),
@@ -1347,7 +1347,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn la_carga_con_signo_extiende_y_sin_signo_no() {
         let mut m = MemorySpace::new();
         m.store(0x1000, MemSize::B8, 0xFF);
@@ -1355,7 +1355,7 @@ mod tests {
         assert_eq!(m.load(0x1000, MemSize::B8, true).unwrap(), u64::MAX);
     }
 
-    #[test]
+    # [test]
     fn regiones_distintas_no_aliasan() {
         let mut m = MemorySpace::new();
         m.add_region(0x1000, 0x100, Region::Stack);
@@ -1376,9 +1376,9 @@ mod tests {
         );
     }
 
-    // ---------------------------------------------------------------- maquina
+    // ---------------------------------------------------------------- machine
 
-    #[test]
+    # [test]
     fn la_maquina_ejecuta_mov_y_binop() {
         let mut m = Machine::new();
         m.set(Reg::X0, 5);
@@ -1402,7 +1402,7 @@ mod tests {
         assert!(!m.nzcv.z);
     }
 
-    #[test]
+    # [test]
     fn una_escritura_de_32_bits_no_ensucia_los_64() {
         let mut m = Machine::new();
         m.set(Reg::X0, 0xFFFF_FFFF_FFFF_FFFF);
@@ -1415,7 +1415,7 @@ mod tests {
         assert_eq!(m.get(Reg::X1), 0xFFFF_FFFF, "W32 hace zero-extend");
     }
 
-    #[test]
+    # [test]
     fn el_desplazamiento_aritmetico_conserva_el_signo() {
         let mut m = Machine::new();
         m.set(Reg::X0, 0xFFFF_FFFF_FFFF_FFF0); // -16 con signo
@@ -1431,7 +1431,7 @@ mod tests {
         assert_eq!(m.get(Reg::X1), 0xFFFF_FFFF_FFFF_FFFC);
     }
 
-    #[test]
+    # [test]
     fn el_branco_condicionado_usa_las_banderas() {
         let mut m = Machine::new();
         m.nzcv = Nzcv {
@@ -1449,7 +1449,7 @@ mod tests {
         assert_eq!(m.get(Reg::Pc), 0x1008);
     }
 
-    #[test]
+    # [test]
     fn un_branco_no_tomado_no_mueve_el_pc() {
         let mut m = Machine::new();
         m.nzcv = Nzcv {
@@ -1467,7 +1467,7 @@ mod tests {
         assert_eq!(m.get(Reg::Pc), 0);
     }
 
-    #[test]
+    # [test]
     fn store_y_load_con_direccion_base_y_desplazamiento() {
         let mut m = Machine::new();
         m.set(Reg::X0, 0x1000);
@@ -1490,7 +1490,7 @@ mod tests {
         assert_eq!(m.get(Reg::X2), 0xDEAD_BEEF);
     }
 
-    #[test]
+    # [test]
     fn leer_memoria_no_escrita_es_error() {
         let mut m = Machine::new();
         m.set(Reg::X0, 0x1000);
@@ -1504,7 +1504,7 @@ mod tests {
         assert_eq!(e, Err(ExecError::Mem(MemError::Uninitialized(0x1000))));
     }
 
-    #[test]
+    # [test]
     fn el_retorno_deja_la_maquina_parada() {
         let mut m = Machine::new();
         m.step(&MicroInstr::Call {
@@ -1568,7 +1568,7 @@ mod tests {
         ])
     }
 
-    #[test]
+    # [test]
     fn la_ssa_del_lazo_tiene_phi_y_es_valida() {
         let cfg = cfg_del_lazo();
         let ssa = build_ssa(&cfg);
@@ -1584,9 +1584,9 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn el_checker_detecta_un_uso_sin_definir() {
-        // SSA construida a mano con un uso que no tiene definicion.
+        // SSA built by hand with a use that has no definition.
         let cfg = Cfg::new(vec![BlockDef {
             instrs: vec![],
             succs: vec![],
@@ -1610,7 +1610,7 @@ mod tests {
 
     // ---------------------------------------------------------------- normativo
 
-    #[test]
+    # [test]
     fn el_riesgo_normativo() {
         // S = 8M + 1000P + 20A + 50L + 200I ; R = min(100, floor(S/50)).
         assert_eq!(compute_risk_score(0.0, 0.0, 0.0, 0.0, 0.0), (0.0, 0));
@@ -1621,13 +1621,13 @@ mod tests {
         assert_eq!(compute_risk_score(0.0, 0.0, 0.0, 0.0, 1.0), (200.0, 4));
     }
 
-    #[test]
+    # [test]
     fn el_riesgo_se_topea_en_100() {
         let (_, r) = compute_risk_score(0.0, 1000.0, 0.0, 0.0, 0.0);
         assert_eq!(r, 100, "R nunca pasa de 100");
     }
 
-    #[test]
+    # [test]
     fn el_enrutamiento_por_mas() {
         assert_eq!(route_track(0.70).0, "Track A");
         assert_eq!(route_track(0.99).0, "Track A");
@@ -1637,22 +1637,22 @@ mod tests {
         assert_eq!(route_track(0.0).0, "Track B");
     }
 
-    #[test]
+    # [test]
     fn el_cuantil_conformal() {
-        // k = ceil((n + 1)(1 - alpha)), con minimo 1.
+        // k = ceil((n + 1)(1 - alpha)), with minimum 1.
         assert_eq!(conformal_quantile(100, 0.05), 96);
         assert_eq!(conformal_quantile(10, 0.1), 10);
         assert_eq!(conformal_quantile(0, 0.0), 1);
         assert_eq!(conformal_quantile(5, 1.0), 1, "alpha=1 no puede dar 0");
     }
 
-    #[test]
+    # [test]
     fn la_polaridad_de_la_bandera_c() {
-        // x86 CF (presta) es la inversa de AArch64 C (no presta): 65.536 pares.
+        // x86 CF (loans) is the inverse of AArch64 C (non-loans): 65,536 pairs.
         assert!(verify_flag_polarity_8bit());
     }
 
-    #[test]
+    # [test]
     fn el_closure_lemma_solo_acepta_formal_control_flow() {
         let (ok, msg) = verify_badge_closure("formal_control_flow", true);
         assert!(ok, "{}", msg);
@@ -1666,7 +1666,7 @@ mod tests {
         assert!(ok, "una claim relacional no exige el lema");
     }
 
-    #[test]
+    # [test]
     fn la_consulta_smt_lleva_los_tamanos() {
         let q = smt_overlap_query(8, 4);
         assert!(q.contains("(set-logic QF_BV)"));
@@ -1675,7 +1675,7 @@ mod tests {
         assert!(q.contains("bv4"));
     }
 
-    #[test]
+    # [test]
     fn el_pipeline_de_referencia_es_consistente() {
         let rep = run_reference_pipeline(0.8, 1, 0.0, 0, 0, 0);
         assert_eq!(rep.track, "Track A");

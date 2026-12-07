@@ -1,26 +1,26 @@
 //! Pipeline de deofuscación → **código legible y compilable**.
 //!
-//! Qué resuelve (encargo del Root, punto 2 del bloque de RE):
+// ! What it resolves (Root assignment, RE block point 2):
 //!
 //! El motor de las capas 4-7 (`crate::re_obf`) sabe *descifrar* y *ejecutar*
-//! el código ofuscado, pero su salida es un informe.  Este módulo es el
-//! paso siguiente: convierte ese conocimiento en **fuente** que compila.
+// ! The code is obfuscated, but its output is a report.  This module is the
+// ! Next step: convert that knowledge into **source** that compiles.
 //!
-//! Tres cosas, en orden:
+// ! Three things, in order:
 //!
-//! 1. **Nombres simbólicos**: las clases y métodos del ofuscador
+// ! 1. **Symbolic names**: the obfuscator classes and methods
 //!    (`LQfgSZK/HZWRvS;->fsw`) se renombran según su EVIDENCIA
 //!    (`descifrador_1_chars_xor`), no según su nombre original.
-//! 2. **Control de flujo legible**: se dobla el predicado opaco (capa 4),
-//!    se poda el código muerto y se estructura el flujo; los blobs
-//!    cifrados aparecen como su texto en claro.
+// ! 2. **Readable flow control**: opaque predicate (layer 4) is doubled,
+// !    dead code is pruned and the flow is structured; the blobs
+// !    Ciphers appear as their plaintext.
 //! 3. **Emisión de Rust**: el resultado es un módulo `.rs` que compila y
-//!    que reproduce el comportamiento del original.
+// !    which reproduces the behavior of the original.
 //!
-//! La equivalencia de comportamiento (no de texto) la comprueba
+// ! Equivalence of behavior (not text) is checked
 //! `rust-core/tests/deobf_equivalence.rs`: el mismo blob, descifrado por el
-//! intérprete sobre el DEX ofuscado y por el Rust legible compilado, da el
-//! mismo texto.
+// ! interpreter over the obfuscated DEX and by the compiled readable Rust, gives the
+// ! same text.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -29,10 +29,10 @@ use crate::dex_decompile::DexFile;
 use crate::re_deep::{decode_code, DecodedInsn};
 use crate::re_obf::{StringTable, Stub};
 
-/// Nombre simbólico de un descifrador, deducido de su EVIDENCIA.
+// / Symbolic name of a decipherer, deduced from its EVIDENCE.
 ///
 /// No se parece al nombre original (`LQfgSZK/HZWRvS;->fsw`) porque el
-/// objetivo es que el código generado se lea como el que escribió una
+// / goal is for the generated code to read like the one you wrote
 /// persona: `descifrador_chars_xor`.
 pub fn simbolo_de_stub(stub: &Stub) -> String {
     let mut partes: Vec<&str> = Vec::new();
@@ -63,8 +63,8 @@ pub fn simbolo_de_stub(stub: &Stub) -> String {
     partes.join("_")
 }
 
-/// Literal Rust para un texto cualquiera (los blobs vienen con bytes de
-/// control: hay que escaparlos o el código generado no compila).
+// / Rust literal for any text (blobs come with bytes of
+// /control: they must be escaped or the generated code does not compile).
 pub fn literal_rust(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');
@@ -85,7 +85,7 @@ pub fn literal_rust(s: &str) -> String {
     out
 }
 
-/// Identificador Rust válido a partir de un nombre de clase Dalvik.
+// / Valid Rust identifier from a Dalvik class name.
 pub fn identificador(texto: &str) -> String {
     let mut out = String::with_capacity(texto.len());
     for ch in texto.chars() {
@@ -109,9 +109,9 @@ pub fn identificador(texto: &str) -> String {
     out
 }
 
-/// Texto legible de una instrucción (con los blobs ya en claro).
+// / Readable text of an instruction (with the blobs already clear).
 ///
-/// Los nombres de clase y método se traducen a nombres simbólicos cuando
+// / Class and method names are translated to symbolic names when
 /// son conocidos, de modo que el volcado nosale con `LQfgSZK/...` sino con
 /// `descifrador_1_chars_xor`.
 pub fn instruccion_legible(
@@ -190,8 +190,8 @@ pub fn instruccion_legible(
     }
 }
 
-/// Volcado legible del cuerpo de un método (el control de flujo opaco ya
-/// plegado por la capa 4 y el código muerto podado por el CFG).
+// / Readable dump of the body of a method (the opaque flow control is already
+// / folded by layer 4 and dead code pruned by the CFG).
 pub fn decompila_metodo(
     dex: &DexFile,
     clase: &str,
@@ -236,7 +236,7 @@ pub fn decompila_metodo(
     None
 }
 
-/// Tabla de equivalencias blob → claro de un descifrador.
+// / Table of blob equivalences → clear of a decryptor.
 fn tabla_de_stub(tabla: &StringTable, stub: &Stub) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
     let mut vista: Vec<&crate::re_obf::StringEntry> = tabla
@@ -283,12 +283,12 @@ fn llamantes_de_stub(
     out
 }
 
-/// Emite el módulo Rust con el código legible.
+// / Outputs the Rust module with readable code.
 ///
-/// El módulo lleva:
-/// - un descifrador por stub (nombre simbólico + tabla de equivalencias),
-/// - una función por llamante que reproduce el comportamiento medido,
-/// - el decompilado legible en la documentación de cada uno.
+// / The module carries:
+// / - one decryptor per stub (symbolic name + equivalence table),
+// / - a function per caller that reproduces the measured behavior,
+// / - the decompiled readable in the documentation of each one.
 ///
 /// `cabecera` va al principio (procedencia: APK, sha256, fecha).
 pub fn emite_modulo_rust(
@@ -320,7 +320,7 @@ pub fn emite_modulo_rust(
     );
     let _ = writeln!(out);
 
-    // Nombres simbólicos de los descifradores.
+    // Symbolic names of the decipherers.
     let mut simbolos: BTreeMap<String, String> = BTreeMap::new();
     let mut usados: BTreeMap<String, usize> = BTreeMap::new();
     for (i, stub) in stubs.iter().enumerate() {
@@ -356,7 +356,7 @@ pub fn emite_modulo_rust(
         let _ = writeln!(out);
     }
 
-    // Un descifrador por stub, con su tabla.
+    // A stub decryptor, with its table.
     for (i, stub) in stubs.iter().enumerate() {
         let _base = simbolo_de_stub(stub);
         let Some(nombre) = simbolos
@@ -402,7 +402,7 @@ pub fn emite_modulo_rust(
         let _ = writeln!(out, "}}");
         let _ = writeln!(out);
 
-        // Tabla completa (para consumers que prefieran buscar).
+        // Complete table (for consumers who prefer to search).
         let _ = writeln!(
             out,
             "/// Equivalencias del descifrador {} (blob -> texto en claro).",
@@ -425,7 +425,7 @@ pub fn emite_modulo_rust(
         let _ = writeln!(out);
     }
 
-    // Un 函数 por llamante: reproduce el comportamiento medido.
+    // One 函数 per caller: Reproduces the measured behavior.
     let mut cuenta = 0usize;
     for stub in stubs {
         let Some(nombre) = simbolos

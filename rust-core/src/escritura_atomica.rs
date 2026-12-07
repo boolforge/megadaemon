@@ -1,44 +1,44 @@
-//! Escritura atomica que NO sigue symlinks, con cuarentena de bytes corruptos.
+// ! Atomic writing that does NOT follow symlinks, with quarantine of corrupt bytes.
 //!
-//! ORIGEN (campaña de ingeniería inversa, tanda 3):
+// ! ORIGIN (reverse engineering campaign, wave 3):
 //! `agent-of-empires/agent-of-empires`, `src/session/storage.rs` —
 //! `replace_file_no_follow`, `split_no_follow_rel`, `resolve_symlink_chain`,
 //! `read_file_no_follow` — y `src/session/anchored_fs.rs` —
 //! `read_recovery_bytes`, `quarantine_recovery_bytes`, `restrict_to_owner`.
 //! DESTINO: `rust-core/src/state_dir.rs`.
 //!
-//! LA IDEA (lo que se trasplanta): el daemon escribe en su directorio de
-//! estado (cuota, sesiones, notas del motor) ficheros que OTRO proceso puede
-//! haber manipulado. Escribir "a pelo" tiene dos fallos:
+// ! THE IDEA (what is transplanted): the daemon writes to its directory
+// ! status (quota, sessions, engine notes) files that ANOTHER process can
+// ! have manipulated Writing "bareback" has two flaws:
 //!
-//! * si el destino es un symlink plantado por alguien, la escritura aterriza
-//!   en el fichero que el link apunte, no en el sitio que el daemon cree;
-//! * si el proceso muere a mitad, el fichero queda truncado y el estado
-//!   siguiente lo lee como corrupto.
+// ! * if the destination is a symlink planted by someone, the write lands
+// !   in the file that the link points to, not in the site that the daemon creates;
+// ! * if the process dies halfway, the file is truncated and the state
+// !   next reads it as corrupt.
 //!
-//! El upstream resuelve las dos cosas: (1) recorre el camino componente a
+// ! The upstream solves both things: (1) it traverses the component path to
 //! componente abriendo cada uno con `O_NOFOLLOW` desde el descriptor del
-//! directorio anterior, de modo que un ancestro cambiado por un symlink rompe
-//! el recorrido en vez de redirigir la escritura; (2) escribe en un temporal
+// ! old directory, so an ancestor changed by a symlink breaks
+// ! the journey instead of redirecting the writing; (2) write in a temporary
 //! unico y lo renombra, que es atomico, y ademas hace `fsync` antes de
 //! renombrar.
 //!
-//! ADAPTACION (lo que cambia al trasplantar): el upstream ancla el recorrido
+// ! ADAPTATION (what changes when transplanting): the upstream anchors the route
 //! con `openat` sobre un descriptor de directorio (crate `nix`). Aqui el
-//! recorrido se hace por ruta, pero cada componente se INSPECCiona con
+// ! The journey is done by route, but each component is INSPECTED with
 //! `symlink_metadata` (si es un symlink, se rechaza) y se ABRE con
 //! `O_NOFOLLOW` (si es un symlink, `ELOOP`). La ventana TOCTOU entre
-//! inspeccionar y abrir un ancestro se reduce pero no se elimina: el daemon
-//! escribe en su propio directorio, no en un bind mount hostil, asi que el
-//! riesgo residual viene de otro proceso del propio daemon.
+// ! inspect and open an ancestor is reduced but not removed: the daemon
+// ! writes to its own directory, not to a hostile bind mount, so the
+// ! residual risk comes from another process of the daemon itself.
 //!
-//! Por que importa: el estado del daemon es la memoria del sistema. Que un
-//! symlink pueda desviar la escritura del estado de cuota, o que un corte de
-//! luz deje el estado a medias, son fallos silenciosos que luego aparecen como
-//! "el daemon no recuerda nada".
+// ! Why it matters: The state of the daemon is the system memory. that a
+// ! symlink may divert writing from quota status, or a power outage
+// ! light leave the state halfway, they are silent failures that later appear as
+// ! "the daemon remembers nothing."
 //!
 //! ESTE MODULO NO EDITA `state_dir.rs`: es pieza propia; el modulo
-//! compartido la llama.
+// ! shared the flame.
 
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
@@ -47,26 +47,26 @@ use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Numero maximo de saltos de symlink al resolver una cadena.
+// / Maximum number of symlink hops when resolving a string.
 pub const MAX_SYMLINK_HOPS: usize = 32;
 
-/// Secuencia para que dos escrituras en el mismo tick no elijan el mismo
-/// temporal.
+// / Sequence so that two writes on the same tick do not choose the same
+// / temporary.
 static SEC_TEMPORAL: AtomicU64 = AtomicU64::new(0);
 
-/// Errores de la escritura anclada.
+// / Anchored writing errors.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
     /// El camino relativo no es una ruta relativa simple (lleva `..`, es
-    /// absoluta o no tiene nombre de fichero).
+    // / absolute or has no file name).
     RutaInvalida(String),
-    /// Habia un symlink donde no debe haberlo: el enlace no se sigue.
+    // / There was a symlink where there should not be one: the link is not followed.
     EnlaceSospechoso(String),
-    /// Lo que hay en el sitio no es un fichero regular.
+    // / What is on the site is not a regular file.
     NoEsFichero(String),
-    /// El camino no existe (lectura tolerante).
+    // / The path does not exist (tolerant reading).
     NoExiste(String),
-    /// Fallo del sistema con el camino afectado.
+    // / System failure with the affected path.
     Sistema(String, String),
 }
 
@@ -84,7 +84,7 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// Error de sistema con el camino afectado.
+// / System error with the affected path.
 fn sistema(ruta: &Path, error: &std::io::Error) -> Error {
     Error::Sistema(ruta.display().to_string(), error.to_string())
 }
@@ -121,7 +121,7 @@ fn separar_rel(rel: &Path, que: &str) -> Result<(Vec<String>, String), Error> {
 }
 
 /// Comprueba que `dir` existe, no es un symlink y se puede abrir como
-/// directorio sin seguir enlaces.
+// / directory without following links.
 fn comprobar_directorio(dir: &Path) -> Result<(), Error> {
     let meta = match fs::symlink_metadata(dir) {
         Ok(meta) => meta,
@@ -146,10 +146,10 @@ fn comprobar_directorio(dir: &Path) -> Result<(), Error> {
     }
 }
 
-/// Recorre los directorios del camino, creando los que falten y rechazando
-/// cualquier symlink por el camino.
+// / Go through the directories along the way, creating the missing ones and rejecting them
+// /any symlink along the way.
 ///
-/// Devuelve el directorio donde vive el fichero final.
+// / Returns the directory where the final file lives.
 fn preparar_directorios(root: &Path, dirs: &[String]) -> Result<PathBuf, Error> {
     if let Err(error) = fs::create_dir_all(root) {
         return Err(sistema(root, &error));
@@ -179,7 +179,7 @@ fn preparar_directorios(root: &Path, dirs: &[String]) -> Result<PathBuf, Error> 
 }
 
 /// Igual que [`preparar_directorios`], pero sin crear nada: si falta un
-/// directorio, se dice que no existe.
+// / directory, it says it does not exist.
 fn preparar_directorios_existente(root: &Path, dirs: &[String]) -> Result<PathBuf, Error> {
     let mut actual = root.to_path_buf();
     for parte in dirs {
@@ -206,8 +206,8 @@ fn preparar_directorios_existente(root: &Path, dirs: &[String]) -> Result<PathBu
 /// Escribe `contenido` en `destino` de forma atomica y sin seguir symlinks.
 ///
 /// El temporal se crea con `create_new` (nunca existe, luego no puede ser un
-/// enlace plantado), se sincroniza a disco y se renombra encima del destino.
-/// Si algo falla, el temporal se borra y el destino anterior se queda intacto.
+// / link planted), it is synchronized to disk and renamed on top of the destination.
+// / If something fails, the temporary is deleted and the previous destination is left intact.
 fn escribir_en_directorio(
     dir: &Path,
     destino: &str,
@@ -229,8 +229,8 @@ fn escribir_en_directorio(
         Ok(fichero) => fichero,
         Err(error) => return Err(sistema(&ruta_temporal, &error)),
     };
-    // La umask recorta los permisos al crear; se fijan despues para que sean
-    // exactamente los pedidos.
+    // The umask cuts permissions on creation; They are fixed later so that they are
+    // exactly the orders.
     if let Err(error) = fichero.set_permissions(fs::Permissions::from_mode(modo)) {
         let _ = fs::remove_file(&ruta_temporal);
         return Err(sistema(&ruta_temporal, &error));
@@ -244,8 +244,8 @@ fn escribir_en_directorio(
         return Err(sistema(&ruta_temporal, &error));
     }
     drop(fichero);
-    // rename(2) no sigue el symlink del destino: sustituye el enlace, no lo
-    // que el enlace apunte.
+    // rename(2) does not follow the destination symlink: it replaces the link, not it
+    // that the link points.
     if let Err(error) = fs::rename(&ruta_temporal, &ruta_destino) {
         let _ = fs::remove_file(&ruta_temporal);
         return Err(sistema(&ruta_destino, &error));
@@ -255,16 +255,16 @@ fn escribir_en_directorio(
 
 /// Escribe `contenido` en `root`/`rel` sin seguir ningun symlink.
 ///
-/// La raiz es el ancla de confianza (un directorio del propio daemon); por
-/// debajo de ella no se sigue ningun enlace.
+// / The root is the trust anchor (a directory of the daemon itself); by
+// / Below it no link is followed.
 pub fn replace_file_no_follow(root: &Path, rel: &Path, contenido: &[u8]) -> Result<(), Error> {
     replace_file_no_follow_as(root, rel, contenido, 0o644)
 }
 
 /// Igual que [`replace_file_no_follow`], pero con permisos explicitos.
 ///
-/// El modo 0600 es el que corresponde a los ficheros que guardan secretos
-/// (credenciales plegadas, claves de sesion).
+// / Mode 0600 is the one that corresponds to files that keep secrets
+// / (folded credentials, session keys).
 pub fn replace_file_no_follow_as(
     root: &Path,
     rel: &Path,
@@ -279,8 +279,8 @@ pub fn replace_file_no_follow_as(
 /// Lee `root`/`rel` como texto sin seguir ningun symlink.
 ///
 /// Devuelve `None` cuando no esta, cuando no es un fichero regular o cuando
-/// hay un symlink plantado: quien llama fusiona lo que lee, asi que la
-/// ausencia es la respuesta que cierra el paso.
+// / there is a planted symlink: the caller merges what it reads, so the
+// /absence is the response that closes the step.
 pub fn read_file_no_follow(root: &Path, rel: &Path) -> Result<Option<String>, Error> {
     let (dirs, nombre) = separar_rel(rel, "read_file_no_follow")?;
     let dir = match preparar_directorios_existente(root, &dirs) {
@@ -291,7 +291,7 @@ pub fn read_file_no_follow(root: &Path, rel: &Path) -> Result<Option<String>, Er
     leer_en_directorio(&dir, &nombre)
 }
 
-/// Lee un fichero regular del directorio sin seguir enlaces.
+// / Read a regular file from the directory without following links.
 fn leer_en_directorio(dir: &Path, nombre: &str) -> Result<Option<String>, Error> {
     let ruta = dir.join(nombre);
     let meta = match fs::symlink_metadata(&ruta) {
@@ -322,10 +322,10 @@ fn leer_en_directorio(dir: &Path, nombre: &str) -> Result<Option<String>, Error>
     }
 }
 
-/// Lee los bytes en crudo de un fichero para poder recuperarlos.
+// / Reads the raw bytes of a file to be able to recover them.
 ///
 /// Devuelve `None` si el fichero no esta. Si en su sitio hay un symlink, se
-/// rechaza: la evidencia de recuperacion tiene que ser el fichero de verdad.
+// / rejects: the recovery evidence has to be the real file.
 pub fn read_recovery_bytes(ruta: &Path) -> Result<Option<Vec<u8>>, Error> {
     let meta = match fs::symlink_metadata(ruta) {
         Ok(meta) => meta,
@@ -357,10 +357,10 @@ pub fn read_recovery_bytes(ruta: &Path) -> Result<Option<Vec<u8>>, Error> {
     Ok(Some(bytes))
 }
 
-/// Deja los bytes corruptos en un fichero de cuarentena junto al original.
+// / Leave the corrupted bytes in a quarantine file next to the original.
 ///
-/// Devuelve la ruta del fichero de cuarentena. El original NO se toca: la
-/// cuarentena es la evidencia, y el daemon decide despues si lo borra.
+// / Returns the path of the quarantine file. The original is NOT touched: the
+// /quarantine is the evidence, and the daemon decides later whether to delete it.
 pub fn quarantine_recovery_bytes(ruta: &Path, bytes: &[u8]) -> Result<PathBuf, Error> {
     let dir = match ruta.parent() {
         Some(dir) if !dir.as_os_str().is_empty() => dir.to_path_buf(),
@@ -398,17 +398,17 @@ pub fn quarantine_recovery_bytes(ruta: &Path, bytes: &[u8]) -> Result<PathBuf, E
         return Err(sistema(&ruta_cuarentena, &error));
     }
     drop(fichero);
-    // El directorio tambien se sincroniza: si no, la entrada puede no existir
-    // tras un corte, aunque los bytes si esten.
+    // The directory is also synchronized: if not, the entry may not exist
+    // after a cut, even if the bytes are there.
     if let Ok(dir_fichero) = File::open(&dir) {
         let _ = dir_fichero.sync_all();
     }
     Ok(ruta_cuarentena)
 }
 
-/// Deja el fichero solo para su dueno (0600).
+// / Leave the file only for its owner (0600).
 ///
-/// Si el fichero no existe, no hay nada que restringir.
+// / If the file does not exist, there is nothing to restrict.
 pub fn restrict_to_owner(ruta: &Path) -> Result<(), Error> {
     let meta = match fs::symlink_metadata(ruta) {
         Ok(meta) => meta,
@@ -427,8 +427,8 @@ pub fn restrict_to_owner(ruta: &Path) -> Result<(), Error> {
 
 /// Resuelve `ruta` siguiendo la cadena de symlinks hasta el fichero real.
 ///
-/// Se usa para los ficheros de configuracion del usuario, que suelen ser
-/// enlaces a un repositorio de dotfiles: renombrar encima del enlace
+// / Used for user configuration files, which are usually
+// /links to a dotfile repository: rename above link
 /// desincronizaria ese repositorio. Tope de [`MAX_SYMLINK_HOPS`].
 pub fn resolve_symlink_chain(ruta: &Path) -> Result<PathBuf, Error> {
     let mut actual = ruta.to_path_buf();
@@ -462,22 +462,22 @@ pub fn resolve_symlink_chain(ruta: &Path) -> Result<PathBuf, Error> {
     }
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
 
-    /// Directorio temporal que se borra al terminar el test.
+    // / Temporary directory that is deleted at the end of the test.
     struct Temporal(PathBuf);
 
     impl Temporal {
         fn nuevo(nombre: &str) -> Temporal {
-            // El nombre lleva un nonce POR CORRIDA. Con solo PID y contador no
-            // es unico entre ejecuciones: el SO recicla los PID y el contador
-            // se repite, asi que dos corridas (o dos procesos a la vez, como
-            // los de los agentes) pueden acabar en el MISMO directorio y
-            // heredar los temporales que dejo la anterior. Con el nonce cada
-            // corrida tiene su directorio y los tests no se pisan.
+            // The name has a PER CORRIDA nonce. With only PID and counter no
+            // is unique between executions: the OS recycles the PIDs and the counter
+            // repeats, so two runs (or two processes at once, like
+            // those of the agents) can end up in the SAME directory and
+            // inherit the temporary ones left by the previous one. With the nonce each
+            // run has its directory and the tests are not stepped on.
             let nonce = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map(|d| d.as_nanos())
@@ -505,7 +505,7 @@ mod tests {
         }
     }
 
-    #[test]
+    # [test]
     fn escribe_y_vuelve_a_leer() {
         let temporal = Temporal::nuevo("ida_y_vuelta");
         let raiz = temporal.ruta();
@@ -515,7 +515,7 @@ mod tests {
         assert_eq!(leido, Some("contenido".to_string()));
     }
 
-    #[test]
+    # [test]
     fn no_escribe_a_traves_de_un_symlink_plantado() {
         let temporal = Temporal::nuevo("symlink_destino");
         let raiz = temporal.ruta();
@@ -532,7 +532,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn no_sigue_un_symlink_en_un_directorio_intermedio() {
         let temporal = Temporal::nuevo("symlink_ancestro");
         let raiz = temporal.ruta();
@@ -552,7 +552,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn rechaza_rutas_con_puntos_negativos() {
         let temporal = Temporal::nuevo("puntos_negativos");
         let resultado =
@@ -560,7 +560,7 @@ mod tests {
         assert!(matches!(resultado, Err(Error::RutaInvalida(_))));
     }
 
-    #[test]
+    # [test]
     fn rechaza_rutas_absolutas() {
         let temporal = Temporal::nuevo("absoluta");
         let resultado =
@@ -568,7 +568,7 @@ mod tests {
         assert!(matches!(resultado, Err(Error::RutaInvalida(_))));
     }
 
-    #[test]
+    # [test]
     fn no_deja_ficheros_temporales() {
         let temporal = Temporal::nuevo("temporales");
         replace_file_no_follow(temporal.ruta(), Path::new("estado.json"), b"x").expect("escribe");
@@ -581,7 +581,7 @@ mod tests {
         assert_eq!(entradas, vec!["estado.json".to_string()]);
     }
 
-    #[test]
+    # [test]
     fn la_lectura_no_devuelve_el_contenido_de_un_symlink() {
         let temporal = Temporal::nuevo("lectura_symlink");
         let victima = temporal.ruta().join("victima.txt");
@@ -592,7 +592,7 @@ mod tests {
         assert_eq!(leido, None, "un enlace plantado no se lee");
     }
 
-    #[test]
+    # [test]
     fn los_bytes_corruptos_se_ponen_en_cuarentena() {
         let temporal = Temporal::nuevo("cuarentena");
         let ruta = temporal.ruta().join("estado.json");
@@ -614,7 +614,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn restringir_al_dueno_deja_el_fichero_en_0600() {
         let temporal = Temporal::nuevo("restrict_to_owner");
         let ruta = temporal.ruta().join("secreto.json");
@@ -627,7 +627,7 @@ mod tests {
         assert_eq!(modo, 0o600);
     }
 
-    #[test]
+    # [test]
     fn los_bytes_de_recuperacion_son_los_del_fichero() {
         let temporal = Temporal::nuevo("recovery_bytes");
         let ruta = temporal.ruta().join("estado.json");
@@ -640,7 +640,7 @@ mod tests {
         assert_eq!(ausente, None);
     }
 
-    #[test]
+    # [test]
     fn resuelve_la_cadena_de_symlinks() {
         let temporal = Temporal::nuevo("cadena");
         let real = temporal.ruta().join("real.txt");
@@ -652,7 +652,7 @@ mod tests {
         assert_eq!(resuelto, real);
     }
 
-    #[test]
+    # [test]
     fn una_escritura_se_puede_releer_completa() {
         let temporal = Temporal::nuevo("integridad");
         let contenido = vec![b'a'; 4096];

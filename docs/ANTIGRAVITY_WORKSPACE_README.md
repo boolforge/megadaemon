@@ -10,7 +10,7 @@
 
 ---
 
-## 1. Mapa del workspace
+# #1. Workspace map
 
 | Ruta | Qué hay | Tamaño |
 |---|---|---|
@@ -30,7 +30,7 @@
 | [`logs/`](logs/) | Trazas y logs de ejecución | en curso |
 | [`tests/`](tests/) | Resultados de pruebas y sus fixtures | en curso |
 
-### Workspaces externos (referenciados, **no** movidos)
+# ## External Workspaces (referenced, **not** moved)
 
 | Ruta | Qué es | Por qué no se mueve |
 |---|---|---|
@@ -46,7 +46,7 @@ Enlaces de compatibilidad creados: `/workspace/out` → `antigravity/docs`,
 
 ---
 
-## 2. Los documentos que mandan
+# # 2. The documents they send
 
 | Documento | Contenido | Estado |
 |---|---|---|
@@ -62,7 +62,7 @@ Enlaces de compatibilidad creados: `/workspace/out` → `antigravity/docs`,
 
 ---
 
-## 3. Estado de los cuatro puntos «NO VERIFICADO»
+# #3. Status of the four points “NOT VERIFIED”
 
 | Punto | Estado | Evidencia |
 |---|---|---|
@@ -79,7 +79,7 @@ Pendientes reales: ver [`docs/BACKLOG.md`](docs/BACKLOG.md) §P1–§P5.
 
 ---
 
-## 4. Banco de pruebas en ejecución
+# #4. Running testbed
 
 ```
 /workspace/antigravity/runtime/
@@ -110,7 +110,7 @@ Resultados medidos (no supuestos):
 
 ---
 
-## 5. Cómo reproducir
+# #5. How to play
 
 ```bash
 # catálogo de binarios (CRC-32 del .so de cada APK sin descargarlo)
@@ -128,7 +128,7 @@ cd /workspace/megadaemon && python3 tools/ls_auth_contract_check.py
 
 ---
 
-## 6. Referencias cruzadas
+# #6. Cross references
 
 * Análisis de auth → [`docs/LS_AUTH_ANALYSIS.md`](docs/LS_AUTH_ANALYSIS.md) §18 (identidad + parche), §19 (catálogo)
 * Evidencia por afirmación → [`docs/VERIFICATION_LEDGER.md`](docs/VERIFICATION_LEDGER.md)
@@ -140,7 +140,7 @@ cd /workspace/megadaemon && python3 tools/ls_auth_contract_check.py
 
 ---
 
-## 7. Corpus de conversaciones (todos los agentes)
+# #7. Conversation corpus (all agents)
 
 Todo lo dicho en las sesiones de todos los agentes, volcado a notas legibles,
 decodibles e indexables. Ver [`docs/corpus/README.md`](docs/corpus/README.md).
@@ -160,7 +160,7 @@ python3 tools/corpus_facts.py    # regenera FACTS.md
 
 ---
 
-## 8. Arnés de captura local del Language Server
+# #8. Language Server Local Capture Harness
 
 Ejecuta el **LS real** (ARM64, v2.4.1) contra un servidor local que graba cada
 petición. Cero tráfico a Google: endpoints a `127.0.0.1` y `HTTP_PROXY` a
@@ -176,7 +176,7 @@ Tres requisitos medidos sin los cuales el LS muere con rc=1 y sin mensaje:
 
 ---
 
-## 9. Backups verificables en Google Drive
+# #9. Verifiable backups on Google Drive
 
 | carpeta | id | enlace |
 |---|---|---|

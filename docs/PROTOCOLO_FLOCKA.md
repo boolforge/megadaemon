@@ -1,4 +1,4 @@
-# PROTOCOLO DE LA FLOTA (2026-11-22)
+# FLEET PROTOCOL (2026-11-22)
 
 Este documento existe porque **hoy los agentes se pisaban**. Las tres cosas
 que fallaron, con lo medido:
@@ -14,7 +14,7 @@ que fallaron, con lo medido:
 3. **Un agente murió con un fichero truncado** (`magisk_module.rs`, cadena sin
    cerrar) ⇒ **`main` dejó de compilar** hasta que el root lo reparó.
 
-## Las reglas (obligatorias)
+# # The rules (mandatory)
 
 ### 0. Un solo actor compila, testea y pushea a `main`: **el root**
 
@@ -29,20 +29,20 @@ que fallaron, con lo medido:
 Motivo: compilar cuesta 10–15 min y mata el proceso. El tiempo de un agente
 vale más **escribiendo código** que compilando.
 
-### 1. Una rama, un agente, un fichero
+# ## 1. One branch, one agent, one file
 
 * Rama propia: `agent/<tema>`. **Nunca** `main`.
 * **Antes** de tocar un fichero que otro agente está tocando: lo dices por el
   bus (`docs/COORDINATION.md`) y esperas.
 * `git add <ruta exacta>`. **Nunca** `git add -A` ni `git add .`.
 
-### 2. Commits pequeños y frecuentes
+# ## 2. Small and frequent commits
 
 * **Un commit = un bloque pequeño** (una función, un fichero). Si te quedas sin
   cuota a mitad, lo commiteado se conserva.
 * Cada commit con un mensaje que diga **qué se medido**, no qué se quiso hacer.
 
-### 3. Entrega explícita al root
+# ## 3. Explicit delivery to root
 
 Cuando termines un bloque:
 
@@ -53,30 +53,30 @@ tools/agente-entrega.sh "qué hice / qué toqué / qué bloquea" ruta/fichero.rs
 Eso escribe en `docs/COORDINATION.md` tu rama, tu SHA y los ficheros. El root
 lo ve y lo integra.
 
-### 4. Nada de «lo compila otro»
+# ## 4. Nothing about “someone else compiles it”
 
 Si necesitas comprobar que tu código **compila**, **pídeselo al root** por el
 bus con el fichero exacto. No lo compiles tú: enlazar el crate en este
 sandbox es un OOM garantizado.
 
-### 5. Si el build falla, se arregla en código, no silenciando
+# ## 5. If the build fails, it is fixed in code, not by silencing
 
 Un test que se salta, se explica en `tools/ci-known-red.txt` con el motivo.
 Nunca se desactiva un test sin más.
 
-### 6. Nada de secretos
+# ## 6. No secrets
 
 Ni en el repo, ni en el bus, ni en los prompts. Ficheros 0600 fuera del repo
 (`/workspace/md-secrets/`).
 
-## El patrón correcto (resumen)
+# # The correct pattern (summary)
 
 ```
 AGENTE:  escribe código -> commit pequeño -> tools/agente-entrega.sh -> sigue
 ROOT:    lee el bus -> merge --no-ff -> tools/build.sh -> push a main
 ```
 
-## Lo que gana el agente
+# # What the agent earns
 
 El root compila **una vez** para todos y el resultado está en `main` el mismo
 día. Antes: tres builds en paralelo, tres OOM y ningún push.

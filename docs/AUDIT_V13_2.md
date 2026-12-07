@@ -1,4 +1,4 @@
-# MegaDaemon v13.2 — Auditoría adversarial (hardware/servidor + harness SEERE)
+# MegaDaemon v13.2 — Adversarial audit (hardware/server + SEERE harness)
 
 > Fecha: 2026-11-18 · Base: `77f5ae4` (v13.1 merge `aa30866`) · Rama: `feat/v13.2-npu-nnapi`
 > Método: **dos auditorías adversariales independientes** (subagentes con acceso a test y ejecución real),
@@ -8,7 +8,7 @@
 
 ---
 
-## 0. Resumen ejecutivo
+# #0. Executive Summary
 
 | Suite | Tests | Resultado |
 |---|---|---|
@@ -32,7 +32,7 @@ tabla.
 
 ---
 
-## 1. Auditoría HW — hardware, servidor, energía, seguridad (16)
+# #1. HW Audit — hardware, server, power, security (16)
 
 | ID | Sev | Fichero | Defecto | Arreglo | Test |
 |---|---|---|---|---|---|
@@ -53,7 +53,7 @@ tabla.
 | **HW-15** | MEDIA | `power_policy.rs` | La política **térmica** quedaba tapada por "saver" | `thermal` se evalúa **antes** que `saver` | `hw15` |
 | **HW-16** | MEDIA-BAJA | `power_policy.rs` | Temperaturas **inventadas** (32,0 / 35,0 °C) | **NaN** → JSON `null` cuando no hay sensor | `hw16` |
 
-### 1.1 El hallazgo que explicaba el NPU ocioso
+# ## 1.1 The finding that explained the idle NPU
 
 `power_policy.rs` leía el governor de **`policy0`** (cluster **pequeño**, que en Android está *siempre* en
 `powersave`) → `system_power_save=true` casi siempre → política `"saver"` → `allow_heavy=false` →
@@ -65,7 +65,7 @@ funcionase. Arreglo:
 * `allow_heavy` dejó de ser decorativo (`/api/run_vla` → `VLA_CV_THROTTLED` + motivo; visión continua
   a 2 Hz en `performance`, 0,2 Hz en `saver`, sólo contador en `critical`).
 
-### 1.2 El hallazgo que más dolía: RCE sin autenticación
+# ## 1.2 The finding that hurt the most: RCE without authentication
 
 `POST /api/chat {"model":"local-seere","message":"$ …"}` ejecutaba la orden **como root** vía `su -c`,
 **sin credencial** y con `Access-Control-Allow-Origin: *` → cualquier página web visitada en el móvil
@@ -102,7 +102,7 @@ podía ejecutar comandos en el dispositivo (CSRF → RCE). Arreglo (fail-closed)
 | **S14** | MEDIA | `seere_v11.rs` | `DELEGATE_LLM` devolvía el aviso "MODELO RETIRADO" **como si fuera la respuesta** del LLM externo | El aviso se reconoce y no se toma como respuesta | `s14` |
 | **S14b** | MEDIA-BAJA | `mcp_server.rs:28-29,45` | El MCP anunciaba ids **retirados** como `default` de sus tools | `default: "local-seere"` en ambos tools | `s14b` |
 
-### 2.1 Nota sobre los tests "de prueba de defecto"
+# ## 2.1 Note on "defect proof" tests
 
 Seis tests (`s01`, `s01b`, `s01c`, `s10`, `s13`, `s13b`) se escribieron **para demostrar el defecto**
 (esperaban el panic / la presencia del patrón peligroso). Una vez corregido el código, esos tests
@@ -113,7 +113,7 @@ salvo que alguien reintroduzca un bug.
 
 ---
 
-## 3-bis. Tercera ronda (v13.2.3 / v13.2.4): la capa de autenticación no era *fail-closed*
+# #3-bis. Third round (v13.2.3 / v13.2.4): authentication layer was not *fail-closed*
 
 Una tercera pasada manual sobre la capa HTTP del cockpit encontró un agujero
 **del mismo tipo** que S08 pero por el otro lado: `requires_auth()` protegía
@@ -151,7 +151,7 @@ Además, en esta ronda:
 
 ---
 
-## 3. Cambios de API (v13.2)
+# #3. API Changes (v13.2)
 
 | Endpoint | Cambio |
 |---|---|
@@ -166,7 +166,7 @@ Todos los endpoints que ejecutan o mutan estado exigen `X-Seere-Auth-Token`.
 
 ---
 
-## 4. Cómo reproducir esta auditoría
+# #4. How to reproduce this audit
 
 ```bash
 cd rust-core
@@ -183,7 +183,7 @@ Pruebas de hardware en el S21 (Exynos 2100) y verificación del NPU: `docs/NPU_R
 
 ---
 
-## 5. Lo que sigue **sin** estar resuelto (honestidad)
+# #5. What comes next **without** being resolved (honesty)
 
 * **NNAPI no es ejecutable en este sandbox**: no hay Exynos 2100 ni `libneuralnetworks.so`. Lo que sí
   está probado es (a) el **camino FFI completo** contra una implementación independiente de la ABI

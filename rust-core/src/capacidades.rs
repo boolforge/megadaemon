@@ -1,52 +1,52 @@
-//! **Fachada de las capacidades propias**: un solo punto de entrada.
+// ! **Façade of own capabilities**: a single entry point.
 //!
-//! MEASURED (2026-11-28): las capacidades escritas con el procedimiento
+// ! MEASURED (2026-11-28): the capabilities written with the procedure
 //! AST → Rust de `docs/EXTENSIONES_PROPIETARIAS.md` §4 y los patrones
 //! CLI/Rust cerrados tienen **módulo propio** (`cola_mensajes.rs`,
 //! `subagentes.rs`, `mcp_control.rs`, `model_options.rs`, `contexto.rs`,
 //! `message_tree.rs`), pero sin un punto donde llamarlos: eran código
-//! inalcanzable.  Este módulo es ese punto.
+// ! unattainable.  This module is that point.
 //!
-//! QUÉ HACE
+// ! WHAT ARE YOU DOING
 //! --------
 //!
 //! * **Un** `accion` con forma `familia.opcion` y un objeto de `params`
-//!   libre, igual que las tools del repo.
-//! * La cola de mensajes y los subagentes **se persisten** en
+// !   free, just like the repo tools.
+// ! * The message queue and subagents are **persisted** in
 //!   `<state_dir>/capacidades.json` (escritura atómica: `.tmp` + rename),
-//!   así que sobreviven a un reinicio del daemon.
-//! * Lo que es **puro** (opciones de modelo, construcción del contexto)
-//!   no toca disco.
+// !   so they survive a daemon reboot.
+// ! * What is **pure** (model options, context construction)
+// !   doesn't play record.
 //! * Cada respuesta dice de dónde sale el estado (`persisted: true/false`)
-//!   y qué parte **no** está persistida todavía, para no fingir.
+// !   and what part is **not** persisted yet, so as not to pretend.
 //!
-//! LO QUE NO ESTÁ MEASURED
+// ! WHAT IS NOT MEASURED
 //! ---------------------
 //!
-//! * El **opt-in mutuo** de los subagentes lo aplica el cliente ACP al
+// ! * The **mutual opt-in** of subagents is applied by the ACP client to the
 //!   declarar sus capacidades en el `initialize`; aquí se usan las que
 //!   llegan en `params.capacidades` y, si no llegan, se suppose que el
 //!   llamador las tiene todas (la respuesta lo dice: `opt_in_supuesto`).
-//! * El estado de la cola y de los subagentes **no** se comparte con el
+// ! * Queue and subagent status is **not** shared with the
 //!   bus de eventos (`board.rs`): la cola vive en su fichero.
 //! * El estado del **revert** (`message_tree.rs`) es en memoria: cada
-//!   llamada reconstruye el bosque desde los mensajes que se le pasan.
+// !   call rebuilds the forest from the messages passed to it.
 
 use serde_json::{json, Value};
 
 use crate::message_queue::Cola;
 use crate::subagentes::{CapacidadesCliente, Subagentes};
 
-/// Ruta del fichero donde vive el estado de las capacidades.
+// / Path of the file where the state of the capabilities lives.
 pub fn ruta_estado() -> String {
     format!("{}/capacidades.json", crate::state_dir::state_dir())
 }
 
-/// Carga el estado persistido.
+// /Loads the persisted state.
 ///
-/// Si el fichero **no está**, se empieza vacío (es el primer arranque).
-/// Si está pero **no se puede leer**, se devuelve el error: tragarse un
-/// estado corrupto sería perder la cola en silencio.
+// / If the file is **not there**, it starts empty (it is the first boot).
+// / If it is there but **cannot be read**, the error is returned: swallow a
+// /corrupt state would lose the tail silently.
 pub fn cargar() -> Result<(Cola, Subagentes), String> {
     let bruto = match std::fs::read_to_string(ruta_estado()) {
         Ok(b) => b,
@@ -90,9 +90,9 @@ pub fn guardar(cola: &Cola, subs: &Subagentes) -> Result<(), String> {
         .map_err(|e| format!("capacidades: no se pudo renombrar a {ruta}: {e}"))
 }
 
-/// Normaliza los nombres de los campos: las tools del repo usan castellano
-/// ("texto", "prioridad") y las capacidades usan el nombre del API
-/// ("text", "priority").  Si viene el canonico, manda el canonico.
+// / Normalize field names: the repo tools use Spanish
+// /("text", "priority") and capabilities use the API name
+// /("text", "priority").  If the canonical comes, the canonical sends.
 fn normaliza(params: &mut Value) {
     let Some(o) = params.as_object_mut() else {
         return;
@@ -112,7 +112,7 @@ fn normaliza(params: &mut Value) {
     }
 }
 
-/// Las capacidades que el cliente declara (opt-in mutuo).
+// / The capabilities that the client declares (mutual opt-in).
 fn cliente(params: &Value) -> (CapacidadesCliente, bool) {
     let mut c = CapacidadesCliente::nueva();
     let declaradas = params.get("capacidades").and_then(|v| v.as_array());
@@ -126,7 +126,7 @@ fn cliente(params: &Value) -> (CapacidadesCliente, bool) {
             (c, false)
         }
         None => {
-            // Sin declaración explícita se supone que el llamador tiene
+            // Without explicit declaration it is assumed that the caller has
             // todas: la respuesta lo dice (`opt_in_supuesto`).
             for cap in crate::subagentes::capacidades_agente() {
                 c.declara(cap);
@@ -136,7 +136,7 @@ fn cliente(params: &Value) -> (CapacidadesCliente, bool) {
     }
 }
 
-/// Los proveedores del daemon, en el formato del catálogo de modelos.
+// / The daemon providers, in the model catalog format.
 fn proveedores_del_daemon() -> Vec<crate::model_options::DaemonProvider> {
     let vault = crate::providers::load_vault();
     vault
@@ -154,7 +154,7 @@ fn proveedores_del_daemon() -> Vec<crate::model_options::DaemonProvider> {
         .collect()
 }
 
-/// Opciones de modelo (puro: no toca disco).
+// / Model options (pure: does not play disc).
 fn modelos(sub: &str, params: &Value) -> Result<Value, String> {
     use crate::model_options as mo;
     match sub {
@@ -203,7 +203,7 @@ fn modelos(sub: &str, params: &Value) -> Result<Value, String> {
     }
 }
 
-/// Construcción del context (puro: no habla con el modelo).
+// / Construction of the context (pure: does not speak with the model).
 fn context(sub: &str, params: &Value) -> Result<Value, String> {
     if sub != "construir" {
         return Err(format!("contexto: opcion desconocida: {sub}"));
@@ -274,7 +274,7 @@ fn cadena_lista(v: Option<&Value>) -> Vec<String> {
     }
 }
 
-/// El bosque de la conversación y el revert por pasos (en memoria).
+// / The conversation forest and step revert (in memory).
 fn revert(sub: &str, params: &Value) -> Result<Value, String> {
     use crate::message_tree as mt;
     let sesion = params
@@ -322,7 +322,7 @@ fn revert(sub: &str, params: &Value) -> Result<Value, String> {
     }
 }
 
-/// **Despacha** una acción de las capacidades propias.
+// / **Dispatch** an action of one's own capabilities.
 ///
 /// Entrada: `{"accion": "cola.listar", ...params}`.
 /// Salida: un objeto JSON con `ok` y el resultado (o el error).
@@ -361,7 +361,7 @@ pub fn despachar(args: &Value) -> Value {
 
     let resultado: Result<Value, String> = match familia.as_str() {
         "cola" => {
-            // La cola exige que la sesion exista: se registra la primera vez.
+            // The queue requires that the session exists: it is registered the first time.
             if let Some(s) = params.get("session_id").and_then(|v| v.as_str()) {
                 cola.registrar_sesion(s);
             }
@@ -375,7 +375,7 @@ pub fn despachar(args: &Value) -> Value {
         _ => Err(format!("accion_desconocida: {accion}")),
     };
 
-    // Sólo se guarda lo que tiene estado (cola y subagentes).
+    // Only what has state is saved (queue and subagents).
     let persistente = matches!(familia.as_str(), "cola" | "subagente");
     let guardado = if persistente {
         guardar(&cola, &subs).err()
@@ -408,7 +408,7 @@ pub fn despachar(args: &Value) -> Value {
     }
 }
 
-/// Las acciones que esta fachada entiende.
+// / The actions that this facade understands.
 pub fn acciones() -> Vec<&'static str> {
     vec![
         "cola.listar",
@@ -431,11 +431,11 @@ pub fn acciones() -> Vec<&'static str> {
     ]
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
+    # [test]
     fn la_accion_inexistente_devuelve_error_tipado() {
         let r = despachar(&json!({ "accion": "nada.de.nada" }));
         assert_eq!(r["ok"], false);
@@ -443,14 +443,14 @@ mod tests {
         assert!(r["acciones"].as_array().unwrap().len() > 5);
     }
 
-    #[test]
+    # [test]
     fn sin_accion_devuelve_la_lista() {
         let r = despachar(&json!({}));
         assert_eq!(r["ok"], false);
         assert!(r["acciones"].as_array().unwrap().len() > 5);
     }
 
-    #[test]
+    # [test]
     fn la_cola_se_persiste_y_vuelve() {
         // 1) Encolar.
         let r = despachar(&json!({
@@ -461,7 +461,7 @@ mod tests {
         assert_eq!(r["ok"], true, "{}", r);
         assert_eq!(r["persistido"], true);
 
-        // 2) La cola guardada se lee al volver.
+        // 2) The saved queue is read upon return.
         let r = despachar(&json!({ "accion": "cola.listar", "session_id": "s1" }));
         assert_eq!(r["ok"], true, "{}", r);
         assert_eq!(r["total"], 1, "{}", r);
@@ -469,7 +469,7 @@ mod tests {
         assert_eq!(mensajes[0]["text"], "hola");
     }
 
-    #[test]
+    # [test]
     fn el_contexto_se_construye_sin_red() {
         let r = despachar(&json!({
             "accion": "contexto.construir",
@@ -482,7 +482,7 @@ mod tests {
         assert!(prompt.contains("eres un agente"), "{prompt}");
     }
 
-    #[test]
+    # [test]
     fn los_pasos_de_revert_se_listan() {
         let r = despachar(&json!({
             "accion": "revert.pasos",

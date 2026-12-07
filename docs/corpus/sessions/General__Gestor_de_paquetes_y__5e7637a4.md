@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Gestor de paquetes y
+# Package manager and
 
 > Sesión `5e7637a4-26fc-4b0e-812f-01536a10aba2` · agente **General** · 100 mensajes
 

@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Inyección Frida nati
+# Frida nati injection
 
 > Sesión `058e2183-5958-4f46-9195-f07d18b2cddc` · agente **General** · 100 mensajes
 
@@ -2094,14 +2094,14 @@ Then write the final report.
 
 Trabajo terminado y entregado. Resumen:
 
-## Rama y SHAs
+# # Branch and SHAs
 
 | Rama | SHAs | Estado |
 |---|---|---|
 | `rama/frida-gum-2026-11-23` | `a66b0be` payload · `96a23d2` tool MCP · `1d87e09` CI · `2d99cf0` doc · `74a840d` fix compilación · `6556a7d` fix `#[ctor(unsafe)]` (root) · `bc5f853` bus | **ya mergeada en `origin/main`** (verificado con `merge-base --is-ancestor`) |
 | `rama/frida-gum-docs-2026-11-23` | `51bb9b2` doc → `crates/redact` · `c61c95e` bus | pendiente de merge |
 
-## Rutas exactas
+# # Exact routes
 
 - `crates/hooks-payload/{Cargo.toml,Cargo.lock,README.md}` + `src/{lib,hooks,sink,sys,json}.rs` — crate **aislado** (`[workspace]` propio), `cdylib`, `frida-gum = "=0.17.2"`
 - `rust-core/src/hooks_payload.rs` (nuevo) · `rust-core/src/lib.rs` (`pub mod hooks_payload;`) · `rust-core/src/mcp_ext.rs` (tool `hooks_payload` + despacho) — **sin gum en el crate principal**
@@ -2114,7 +2114,7 @@ Docs: <https://docs.rs/frida-gum/0.17.2/frida_gum/> · <https://docs.rs/frida-gu
 
 **Corrección importante**: `Module::get` y `Function::by_name` **no existen en gum embebido** — son del crate `frida` (cliente remoto). Por eso el `Cargo.toml` fija `=0.17.2` exacto (la API de `main` de frida-rust ya cambió y no está publicada).
 
-## Requisitos de build de gum para Android (medidos)
+# # Gum build requirements for Android (measured)
 
 `libclang-dev`+`clang` (bindgen 0.72.1) · clang del NDK (shims en C de `frida-gum-sys`) · linker del NDK · **red** (`frida-build` baja el devkit **precompilado** `frida-gum-devkit-17.9.5-android-arm64.tar.xz`, 9,5 MB, HTTP 200) ⇒ **sin meson ni ninja**.
 

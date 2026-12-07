@@ -1,40 +1,40 @@
 #!/data/data/com.termux/files/usr/bin/sh
 # =============================================================================
-# fix-movil.sh — UN SOLO SCRIPT que deja el MegaDaemon del SAMSUNG (instancia
-# MAESTRA) en un estado conocido, verificado, ACTUALIZADO y VIGILADO.
+# fix-movil.sh — A SINGLE SCRIPT left by the SAMSUNG MegaDaemon (instance
+# MASTER) in a known, verified, UPDATED and MONITORED state.
 #
-#   sh fix-movil.sh                       # comprueba si hay build nueva, la
-#                                         # instala si hace falta, arregla
-#                                         # la credencial, verifica y sale
-#   sh fix-movil.sh --verificar           # SOLO diagnóstico, no toca nada
-#   sh fix-movil.sh --watch [segundos]    # WATCHDOG en primer plano (Ctrl-C)
-#   sh fix-movil.sh --instalar-watchdog [seg]  # watchdog como servicio + sale
+# sh fix-movil.sh # checks if there is a new build, the
+# # install if necessary, fix
+# # the credential, verify and exit
+# sh fix-movil.sh --verify # ONLY diagnosis, does not touch anything
+# sh fix-movil.sh --watch [seconds] # WATCHDOG in foreground (Ctrl-C)
+# sh fix-movil.sh --install-watchdog [sec] # watchdog as a service + exit
 #
-# QUE HACE (todo medido que hoy falla):
-#  1) CREDENCIAL EN UN SOLO SITIO.  El daemon valida contra
+# WHAT IT DOES (everything measured that fails today):
+# 1) CREDENTIAL IN ONE SINGLE PLACE.  The daemon validates against
 #     <state_dir>/megadaemon_api.key; si ese dir esta vacio rechaza
 #     CUALQUIER key => 403 "API key invalida" a toda la flota (NO es caducidad).
-#     Se busca la key en TODOS los sitios conocidos y se copia al state_dir
-#     que el daemon usa de verdad.
-#  2) BUILD NUEVA, AUTOMATICA.  Se consulta el ultimo release de GitHub, se
-#     compara su sha256 con el del binario instalado y, si es DISTINTA, se
-#     descarga, se VERIFICA (sha256 + ELF aarch64 de verdad) y se instala con
-#     backup y ROLLBACK automatico.  Si es la MISMA no se toca nada.
-#  3) SUPERVISOR con el STATE_DIR exportado ANTES de arrancar (si se exporta
-#     al final, no tiene efecto).
-#  4) UN SOLO cloudflared y la URL vigente en el fichero canonico.
-#  5) WATCHDOG: cada N segundos comprueba que el daemon vive y que /health
-#     responde (si no, lo relanza) Y comprueba si hay build nueva (si la hay,
+# The key is searched in ALL known places and copied to the state_dir
+# that the daemon actually uses.
+# 2) NEW BUILD, AUTOMATIC.  The latest GitHub release is consulted,
+# compares its sha256 with that of the installed binary and, if it is DIFFERENT, it is
+# download, VERIFY (sha256 + ELF aarch64 for real) and install with
+# backup and automatic ROLLBACK.  If it is the SAME, nothing is touched.
+# 3) SUPERVISOR with STATE_DIR exported BEFORE booting (if exported
+# In the end, it has no effect).
+# 4) SINGLE cloudflared and the current URL in the canonical file.
+# 5) WATCHDOG: every N seconds checks that the daemon is alive and /health
+# responds (if not, relaunches it) And checks if there is a new build (if there is,
 #     la instala).  Todo queda en $MD_DIR/fix-movil.log y $MD_DIR/estado.txt
 #     para leerlo sin mas (-> cat /data/local/tmp/megadaemon/estado.txt).
 #
-# REQUISITOS: Termux (root via 'su -mm') y red.  SIN SECRETOS en el repo: la
-# key se queda en el movil y solo se imprime su sha16.
+# REQUIREMENTS: Termux (root via 'su -mm') and network.  NO SECRETS in the repo: the
+# key stays on the phone and only its sha16 is printed.
 #
-# v2 (2026-11-21, revision adversarial de W7): los fallos de la v1 estan
-# corregidos y marcados con [v2] (release 404, sha256 opcional, ELF no
-# comprobado, pkill sin relanzar, export al final del supervisor, key solo en
-# un sitio, pgrep -f, sin comprobacion de build nueva, sin watchdog).
+# v2 (2026-11-21, W7 adversarial review): v1 bugs are
+# fixed and marked with [v2] (release 404, sha256 optional, ELF not
+# checked, pkill without relaunching, export at the end of supervisor, key only in
+# one site, pgrep -f, no new build check, no watchdog).
 # =============================================================================
 set -u
 
@@ -50,7 +50,7 @@ LOCK=$MD_DIR/.fix-movil.lock
 REPO=boolforge/megadaemon
 # [v2] la v1 usaba ".../releases/download/latest/..." => HTTP 404 (ese tag no
 # existe: los tags reales son "v<sha40>").  "/releases/latest/download/<asset>"
-# SI redirige al ultimo release publicado.
+# YES it redirects to the latest published release.
 REL_BASE=https://github.com/$REPO/releases/latest/download
 API_LATEST=https://api.github.com/repos/$REPO/releases/latest
 INTERVALO=1800
@@ -70,8 +70,8 @@ root() { su -mm -c "$1" 2>/dev/null | tr -d '\r'; }
 sha16() { printf '%s' "$1" | sha256sum | cut -c1-16; }
 log()  { printf '[%s] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >>"$LOG" 2>/dev/null || true; }
 
-# --- ¿hay root de verdad? --------------------------------------------------
-# [v2] sin root NO se toca nada: se informa y se sale (antes el script
+# --- is there real root? --------------------------------------------------
+# [v2] without root NOTHING is touched: it is informed and exits (before the script
 # Seguia y `die`aba a mitad, dejando el movil a medias).
 HAVE_ROOT=0
 if [ "$(id -u)" = "0" ]; then
@@ -80,7 +80,7 @@ elif command -v su >/dev/null 2>&1 && su -mm -c true >/dev/null 2>&1; then
   HAVE_ROOT=1
 fi
 
-# --- lock (mkdir es atomico; no hay flock en Android) ----------------------
+# --- lock (mkdir is atomic; there is no flock on Android) ----------------------
 take_lock() {
   mkdir -p "$(dirname "$LOCK")" 2>/dev/null || true
   mkdir "$LOCK" 2>/dev/null || return 1
@@ -89,7 +89,7 @@ take_lock() {
 }
 free_lock() { rmdir "$LOCK" 2>/dev/null || true; }
 
-# --- estado legible al despertar -------------------------------------------
+# --- readable state upon awakening -------------------------------------------
 estado() {
   mkdir -p "$MD_DIR" 2>/dev/null || true
   {
@@ -104,9 +104,9 @@ estado() {
   } >"$ST" 2>/dev/null || true
 }
 
-# --- state_dir real: el que usa el daemon ----------------------------------
+# --- real state_dir: the one used by the daemon ----------------------------------
 # [v2] la v1 no validaba ROOTSTATE: un banner de `su` lo contaminaba y el
-# mkdir/cp iban a una ruta basura.
+# mkdir/cp went to a junk path.
 state_dir_real() {
   s="$(root 'echo $MEGADAEMON_STATE_DIR' | tr -d '\r' | head -1 | tr -cd 'A-Za-z0-9_./-')"
   [ -z "$s" ] && s="$STATE_DEFAULT"
@@ -114,7 +114,7 @@ state_dir_real() {
   printf '%s' "$STATE_DEFAULT"
 }
 
-# --- donde esta la key (la v1 solo miraba STATE_REAL) ---------------------
+# --- where is the key (v1 only looked at STATE_REAL) ---------------------
 find_key() {
   for d in "$STATE_REAL" "$STATE_DEFAULT" "$MD_DIR"; do
     for f in megadaemon_api.key megadaemon_api.keys; do
@@ -125,10 +125,10 @@ find_key() {
   printf ''
 }
 
-# --- daemon vivo? (la v1 usaba pgrep -f: matcheaba el propio script) ------
+# ---daemon alive? (v1 used pgrep -f: it matched the script itself) ------
 daemon_pid() { root 'pgrep -x megadaemon-core | head -1' | tr -d ' \r\n'; }
 
-# --- salud local (sin red; se prueban los puertos conocidos) --------------
+# --- local health (no network; known ports are tested) --------------
 health_local() {
   for p in 8080 8090 3000 9090; do
     c="$(curl -s -m 4 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$p/health" 2>/dev/null)"
@@ -137,7 +137,7 @@ health_local() {
   printf ''
 }
 
-# --- release vigente (la v1 usaba un tag inexistente) ---------------------
+# --- current release (v1 used a non-existent tag) ---------------------
 # Devuelve "<tag>|<url_binario>|<url_sha256>"
 release_info() {
   j="$("$CURL" -fsSL -m 25 "$API_LATEST" 2>/dev/null)"
@@ -151,12 +151,12 @@ release_info() {
   printf '%s|%s|%s' "$tag" "$ub" "$us"
 }
 
-# --- sha256 del release (el que quiero) -----------------------------------
+# --- sha256 of the release (the one I want) -----------------------------------
 want_sha() {
   "$CURL" -fsSL -m 60 "$1" 2>/dev/null | cut -d' ' -f1 | tr -d '\r\n'
 }
 
-# --- el binario es realmente un ELF aarch64? (la v1 hacia un no-op) ------
+# --- is the binary really an aarch64 ELF? (v1 towards a no-op) ------
 elf_ok() {
   h="$(od -An -tx1 -N20 "$1" 2>/dev/null | tr -d ' \n')"
   [ "${h:0:8}" = "7f454c46" ] || return 1
@@ -164,7 +164,7 @@ elf_ok() {
   return 0
 }
 
-# --- (re)arrancar el daemon ------------------------------------------------
+# --- (re)start the daemon ------------------------------------------------
 # [v2] la v1 hacia `pkill` y esperaba a que "alguien" lo relanzara: en el
 # movil el supervisor es un script de service.d => corre SOLO en boot => tras
 # el pkill NO lo relanza nadie => el movil se queda sin daemon.  Aqui se
@@ -191,7 +191,7 @@ reiniciar_daemon() {
   return 1
 }
 
-# --- instalar una build (verificada) con rollback --------------------------
+# --- install a (verified) build with rollback --------------------------
 instalar_build() {
   ub="$1"; us="$2"; tag="$3"
   cd "$MD_DIR" || die "no existe $MD_DIR"
@@ -199,7 +199,7 @@ instalar_build() {
   say "descargando build $tag"
   "$CURL" -fsSL -m 300 -o megadaemon-core.new "$ub" || die "no pude descargar el binario ($ub)"
   # [v2] el sha256 es OBLIGATORIO: la v1 hacia `|| true` y si fallaba no
-  # verificaba nada (instalaba sin comprobar).
+  # I verified nothing (installed without checking).
   "$CURL" -fsSL -m 60 -o megadaemon-core.sha256.new "$us" || die "no pude descargar el sha256 ($us)"
   EXPECT="$(cut -d' ' -f1 < megadaemon-core.sha256.new 2>/dev/null | tr -d '\r\n')"
   [ -n "$EXPECT" ] || { rm -f megadaemon-core.new; die "el .sha256 no trae hash => no instalo nada"; }
@@ -208,7 +208,7 @@ instalar_build() {
   elf_ok megadaemon-core.new || { rm -f megadaemon-core.new; die "no es un ELF aarch64 => no instalo nada"; }
   say "sha256 verificado ($GOT) y ELF aarch64 OK"
 
-  # [v2] el backup se hace del binario que NO esta corriendo (el daemon se
+  # [v2] the backup is made of the binary that is NOT running (the daemon is
   # para DESPUES): con el daemon vivo, `cp` da "Text file busy" y el backup
   # queda vacio => el rollback no tendria nada que restaurar.
   OLD="$(sha256sum "$BIN" 2>/dev/null | cut -d' ' -f1)"
@@ -229,7 +229,7 @@ instalar_build() {
   return 0
 }
 
-# --- credencial en un solo sitio -------------------------------------------
+# --- credential in one place -------------------------------------------
 unificar_credencial() {
   src="$(find_key)"
   [ -n "$src" ] || die "no encuentro la key en $STATE_REAL ni en $STATE_DEFAULT ni en $MD_DIR"
@@ -237,7 +237,7 @@ unificar_credencial() {
   say "key encontrada en $src (sha16 $KEYFP)"
   root "mkdir -p $ROOTSTATE && cp -f $src $ROOTSTATE/megadaemon_api.key && chmod 600 $ROOTSTATE/megadaemon_api.key" >/dev/null
   # [v2] la v1 exportaba MEGADAEMON_STATE_DIR AL FINAL del supervisor => no
-  # tenia efecto (el daemon ya se habia arrancado).  Aqui va al PRINCIPIO.
+  # had an effect (the daemon had already been started).  Here goes to the BEGINNING.
   root "touch $SUP" >/dev/null 2>&1 || true
   if ! root "grep -q '^export MEGADAEMON_STATE_DIR=' $SUP" >/dev/null 2>&1; then
     root "sed -i '/^export MEGADAEMON_STATE_DIR=/d' $SUP; sed -i '1a export MEGADAEMON_STATE_DIR=$ROOTSTATE' $SUP" >/dev/null
@@ -246,7 +246,7 @@ unificar_credencial() {
   say "state_dir unificado: $ROOTSTATE"
 }
 
-# --- un solo cloudflared ----------------------------------------------------
+# --- a single cloudflared ----------------------------------------------------
 tunel() {
   cf="$(root 'pgrep -x cloudflared | wc -l' | tr -d ' \r\n')"
   say "cloudflared: ${cf:-0} proceso(s)"
@@ -258,7 +258,7 @@ tunel() {
 }
 
 # ===========================================================================
-# MODO: VERIFICAR
+# MODE: VERIFY
 # ===========================================================================
 diagnosticar() {
   ROOTSTATE="$(state_dir_real)"
@@ -284,7 +284,7 @@ if [ "$MODO" = verificar ] && [ "$WATCH" = 0 ] && [ "$INSTALAR_WD" = 0 ]; then
   exit 0
 fi
 
-# --- diagnostico sin root (solo lectura) -----------------------------------
+# --- diagnosis without root (read only) -----------------------------------
 diagnostico_sin_root() {
   d="$(pgrep -x megadaemon-core 2>/dev/null | head -1 | tr -d ' \r\n')"
   h="$(health_local)"
@@ -296,7 +296,7 @@ diagnostico_sin_root() {
 }
 
 # ===========================================================================
-# MODO: INSTALAR EL WATCHDOG COMO SERVICIO (sobrevive a cerrar Termux)
+# MODE: INSTALL WATCHDOG AS A SERVICE (survives closing Termux)
 # ===========================================================================
 if [ "$INSTALAR_WD" = 1 ]; then
   mkdir -p "$MD_DIR" 2>/dev/null || true
@@ -304,8 +304,8 @@ if [ "$INSTALAR_WD" = 1 ]; then
   chmod 755 "$MD_DIR/fix-movil.sh" 2>/dev/null || true
   cat >"$WDSVC" <<EOF
 #!/system/bin/sh
-# Watchdog del MegaDaemon (lo genera fix-movil.sh): comprueba que el daemon
-# vive, que /health responde y si hay BUILD NUEVA; la instala solo.
+# MegaDaemon watchdog (generated by fix-movil.sh): checks that the daemon
+# lives, that /health responds and if there is NEW BUILD; installs it alone.
 /data/data/com.termux/files/usr/bin/sh $MD_DIR/fix-movil.sh --watch $INTERVALO >>$LOG 2>&1
 EOF
   chmod 755 "$WDSVC" 2>/dev/null || true
@@ -316,7 +316,7 @@ EOF
 fi
 
 # ===========================================================================
-# MODO: ARREGLAR (una vez)
+# MODE: FIX (one time)
 # ===========================================================================
 if [ "$HAVE_ROOT" != "1" ]; then
   say "SIN ROOT: no puedo tocar nada (hace falta 'su -mm' o ejecutarlo como root)."
@@ -339,9 +339,9 @@ US="$(printf '%s' "$info" | cut -d'|' -f3)"
 say "release vigente: ${TAG:-<sin acceso a la API de GitHub>}"
 GOT_LOCAL="$(sha256sum "$BIN" 2>/dev/null | cut -d' ' -f1)"
 [ -n "$TAG" ] && [ -n "$GOT_LOCAL" ] && say "binario local: $GOT_LOCAL"
-# [v2] aqui se comprueba si hay BUILD NUEVA (la v1 no lo miraba: reinstalaba
+# [v2] here we check if there is a NEW BUILD (v1 did not look at it: I reinstalled
 # siempre).  Si es la misma => no se descarga nada (idempotente y sin gastar
-# datos).
+# data).
 if [ -n "$TAG" ] && [ -n "$UB" ]; then
   want="$(want_sha "$US")"
   if [ -n "$want" ] && [ "$want" = "$GOT_LOCAL" ]; then
@@ -367,7 +367,7 @@ free_lock
 [ "$WATCH" = 1 ] || exit 0
 
 # ===========================================================================
-# MODO: WATCHDOG (bucle) — comprueba TODO y repara SOLO lo que hace falta
+# MODE: WATCHDOG (loop) — checks EVERYTHING and repairs ONLY what is needed
 # ===========================================================================
 say "=== WATCHDOG: cada ${INTERVALO}s (Ctrl-C para salir) ==="
 while :; do

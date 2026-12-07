@@ -1,4 +1,4 @@
-# Suite de pruebas automática del Language Server de Antigravity
+# Antigravity Language Server Automated Test Suite
 
 `tools/agy_tests/run.py` + `tools/agy_tests/testproj/`.
 
@@ -8,7 +8,7 @@
 
 ---
 
-## 1. El contrato del protocolo, MEASURED (no supuesto)
+# #1. The protocol contract, MEASURED (not assumed)
 
 Capturado el **2026-11-26** conduciendo el Language Server real contra el
 servidor local. Esto no es de la documentación del vendor: es lo que el
@@ -38,7 +38,7 @@ Puntos que costaron sangre y que conviene no volver a discutir:
 | ruta `POST /v1internal:<método>` | igual que el servicio `exa.language_server_pb` de la comunidad |
 | el `project` de las llamadas siguientes **lo toma de la respuesta** de `loadCodeAssist` | el servidor devolvió `cloudaicompanionProject: "local-harness-project"` y las siguientes peticiones llevaron ese mismo valor |
 
-### Superficie RPC descubierta (medida, 5 métodos)
+# ## Uncovered RPC surface (measurement, 5 methods)
 
 ```
 v1internal:loadCodeAssist
@@ -53,7 +53,7 @@ así la suite enumera la superficie real en vez de suponerla.
 
 ---
 
-## 2. Estado de la suite
+# #2. Suite Status
 
 **16/16 en verde** (modo local, cero tráfico a Google) — *con una credencial
 viva*: ver §2.1, porque el token no es opcional ni para las pruebas locales.
@@ -83,7 +83,7 @@ protegen al usuario (allowlist, tope, no filtrar el secreto).
 
 Informe: `recon/testruns/resultado.json` (JSON, una entrada por test).
 
-### 2.1 La suite "local" necesita una credencial VIVA (medido)
+# ## 2.1 The "local" suite needs a VIVA credential (metered)
 
 Parece contraintuitivo, pero es lo que dice el binario: **el LS no emite ni una
 petición si el token no es real**. Con un token falso responde
@@ -124,7 +124,7 @@ Por eso el ADC está **persistido** en
 fuera del repo y fuera de `attachments/`, que es efímero) y la suite lo toma
 por `--adc` / `$AGY_ADC`.
 
-### 2.2 El primer contacto real con Google (MEASURED, 2026-11-26)
+# ## 2.2 The first real contact with Google (MEASURED, 2026-11-26)
 
 ```
 POST /v1internal:loadCodeAssist  ->  cloudcode-pa.googleapis.com
@@ -158,7 +158,7 @@ petición**.
 
 ---
 
-## 3. El proyecto real de test
+# # 3. The real test project
 
 `tools/agy_tests/testproj/` no es un toy: es un proyecto Rust + Python + docs
 con un **bug de lógica plantado** y tests que lo detectan.
@@ -190,13 +190,13 @@ en vez del código, la suite debe fallar.
 
 ---
 
-## 4. Modo ONLINE: prudente por diseño
+# #4. ONLINE Mode – Prudent by Design
 
 ```
 python3 tools/agy_tests/run.py --online --min-interval 25 --max-requests 10
 ```
 
-### 4.1 La topología: un forwarder entre el LS y Google
+# ## 4.1 The topology: a forwarder between the LS and Google
 
 ```
 LS real ──HTTP/1.1──▶  forwarder 127.0.0.1:PORT ──HTTPS──▶ cloudcode-pa.googleapis.com
@@ -228,7 +228,7 @@ y todas medibles:
 se apuntan a puertos **cerrados de loopback**, así que el proceso no puede
 salir por otro sitio que no sea el forwarder.
 
-### 4.2 Por qué es prudente y no agresivo
+# ## 4.2 Why it is prudent and not aggressive
 
 1. **No se sondea nada.** No hay crawler, no hay barrido de endpoints, no hay
    reintentos masivos, no hay enumeración de métodos. Se abre **una sesión**
@@ -252,7 +252,7 @@ pudiera leer como anómalo.
 
 ---
 
-## 5. Requisitos medidos para ejecutar el LS aquí
+# #5. Measured requirements for running the LS here
 
 Tres, y sin ellos el proceso sale con rc=1 y **sin ningún mensaje**:
 
@@ -286,7 +286,7 @@ en **todas** las rutas `.gemini` que encuentra y **no imprime ningún valor**.
 
 ---
 
-## 7. Reproducir
+# #7. Play
 
 ```bash
 cd /workspace/antigravity

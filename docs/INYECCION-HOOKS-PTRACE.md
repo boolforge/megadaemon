@@ -14,7 +14,7 @@
 
 ---
 
-## 0. El problema que resuelve esto
+# #0. The problem this solves
 
 `rust-core/src/frida_hooks.rs` genera los scripts de gancho (SQLite, red y
 ficheros) y `rust-core/src/frida_dbi.rs` genera cargadores e inspecciona
@@ -39,7 +39,7 @@ app de terceros **sin `frida-server`**. Eso es lo que hace este trabajo.
 
 ---
 
-## 1. Las tres piezas
+# #1. The three pieces
 
 ```
 ┌──────────────────────────┐        ┌───────────────────────────────┐
@@ -63,7 +63,7 @@ app de terceros **sin `frida-server`**. Eso es lo que hace este trabajo.
 
 ---
 
-## 2. El mecanismo de la inyección (paso a paso)
+# # 2. The injection mechanism (step by step)
 
 `md-inject inject <pid> <ruta.so>`:
 
@@ -91,7 +91,7 @@ app de terceros **sin `frida-server`**. Eso es lo que hace este trabajo.
    `/proc/<pid>/maps`**.  El informe dice `cargada: true/false` según eso, no
    "creo que sí".
 
-### Decisiones y por qué
+# ## Decisions and why
 
 * **`ptrace` (`POKEDATA`/`PEEKDATA`) y no `/proc/<pid>/mem`**:
   `/proc/<pid>/mem` exige `PTRACE_MODE_ATTACH` para **abrir** el fichero
@@ -113,7 +113,7 @@ app de terceros **sin `frida-server`**. Eso es lo que hace este trabajo.
 
 ---
 
-## 3. Por qué el payload parchea el GOT
+# #3. Why payload patches GOT
 
 Exportar `sqlite3_prepare_v2` **no basta**: en Android el enlazador resuelve
 los símbolos **al cargar** la librería (enlace inmediato), así que cuando el
@@ -178,7 +178,7 @@ binario del daemon (el de la instancia maestra) se publica igual.
 **El payload NO va en el manifiesto `latest.json`**: ese manifiesto manda la
 auto-actualización del *binario del daemon*; el payload se instala a mano.
 
-### En local
+# ## Locally
 
 ```bash
 # NDK r26c (el mismo del CI)
@@ -201,9 +201,9 @@ cd crates/injector-payload && cargo test --release
 
 ---
 
-## 5. Instalar en el móvil
+# #5. Install on mobile
 
-### Con la tool MCP (recomendado)
+# ## With the MCP tool (recommended)
 
 ```jsonc
 // tool: inject_hooks
@@ -221,7 +221,7 @@ cd crates/injector-payload && cargo test --release
 3. `chmod 755` + `restorecon` + `chown` al uid de la app;
 4. devuelve la verificación (`ls -lZ`).
 
-### A mano (si el MCP no está disponible)
+# ## By hand (if MCP is not available)
 
 ```bash
 su -mm -c '
@@ -242,7 +242,7 @@ su -mm -c '
 
 ---
 
-## 6. Inyectar y leer
+# #6. Inject and read
 
 ### Inyectar
 
@@ -271,7 +271,7 @@ El informe (`Informe`, JSON) trae: `pid`, `proceso`, `adjunto`, `handle_valido`,
 `cargada` (verificado en `/proc/<pid>/maps`), `dlopen_addr`, `via_memoria`,
 `error` (con `errno` cuando lo hay) y `pasos` (la traza).
 
-### Leer el NDJSON
+# ## Read the NDJSON
 
 ```jsonc
 // tool: inject_hooks
@@ -287,7 +287,7 @@ su -mm -c 'tail -n 100 /data/local/tmp/megadaemon/state/hooks.ndjson'   # ruta d
 
 ---
 
-## 7. Estado real: MEASURED y NO VERIFICADO
+# #7. Actual Status: MEASURED and UNVERIFIED
 
 ### MEASURED (2026-11-23)
 
@@ -303,7 +303,7 @@ su -mm -c 'tail -n 100 /data/local/tmp/megadaemon/state/hooks.ndjson'   # ruta d
 | La tool `inject_hooks` responde con un error claro (nunca un panic) cuando falta el payload | arnés `rust-core/tests/inject_hooks.rs` |
 | El workflow del CI sigue siendo YAML válido | `tools/yaml_lint.py` |
 
-### NO VERIFICADO (falta ejecutarlo en el móvil)
+# ## NOT VERIFIED (needs to be run on mobile)
 
 > Cada punto dice **el comando exacto** que lo verifica.  Hasta que se
 > ejecuten, no se afirma nada de ellos.
@@ -322,7 +322,7 @@ su -mm -c 'tail -n 100 /data/local/tmp/megadaemon/state/hooks.ndjson'   # ruta d
 
 ---
 
-## 8. Problemas frecuentes y cómo diagnosticarlos
+# #8. Common problems and how to diagnose them
 
 | síntoma | causa probable | qué hacer |
 |---------|----------------|-----------|

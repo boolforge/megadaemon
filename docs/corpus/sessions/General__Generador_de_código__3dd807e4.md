@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Generador de código 
+# Code generator
 
 > Sesión `3dd807e4-c0dc-4147-b44c-548e36d33100` · agente **General** · 100 mensajes
 

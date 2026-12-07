@@ -8,7 +8,7 @@
 
 ---
 
-## Index of this file
+# # Index of this file
 
 1. [What MegaDaemon is](#1-what-megadaemon-is)
 2. [The crates](#2-the-crates)
@@ -21,7 +21,7 @@
 
 ---
 
-## 1. What MegaDaemon is
+# #1.What MegaDaemon is
 
 MegaDaemon is a single **pure-Rust daemon** (`megadaemon-core`) that runs on
 a rooted Android phone (aarch64, Samsung Exynos 2100) and also builds for
@@ -48,7 +48,7 @@ The repository is public (`https://github.com/boolforge/megadaemon.git`,
 from `git remote -v`), which is why the secret-handling and IP rules in
 [`OPERATIVA.md`](OPERATIVA.md) and [`RE.md`](RE.md) exist.
 
-## 2. The crates
+# # 2. The crates
 
 There is no root `Cargo.toml`; `rust-core/` is the main crate and
 `crates/` holds the satellites.
@@ -67,7 +67,7 @@ as the `md-gates` binary in CI and **in-process inside the daemon** at
 `/api/v2/gates` (`crates/gates/src/main.rs:1-14`). One code base, two
 builds.
 
-## 3. The daemon
+# #3.The daemon
 
 ### 3.1 Module map
 
@@ -86,7 +86,7 @@ builds.
 | Storage / backup | `backup_*.rs` (14 modules), `drive_*.rs`, `secretos.rs`, `signing_vault.rs`, `store_manager.rs` |
 | Reverse engineering | `re_*.rs` (14 modules), `binwalk_die.rs`, `tile_vram.rs`, `kaitai_imhex.rs`, `cirx_rtl.rs`, `frida_dbi.rs`, `gobook.rs`, `go_retool.rs`, `npu_*.rs` |
 
-### 3.2 The HTTP server
+# ## 3.2 The HTTP server
 
 `rust-core/src/cockpit_server.rs` is the single HTTP entry point. Static
 reading of the file shows **118** occurrences of the string `"/api`, i.e.
@@ -102,7 +102,7 @@ Everything else requires the API key **and** a session token
 (`rust-core/src/cockpit_server.rs:468` for `/api/session/exchange`, and
 `:2000` for the body-key rule).
 
-### 3.3 The state directory
+# ## 3.3 The state directory
 
 One source of truth: `rust-core/src/state_dir.rs:17` defines
 `STATE_DIR = "/data/user/0/com.agy/files/megadaemon/state"` (the Antigravity
@@ -112,7 +112,7 @@ overrides both. The extraction of this module into its own file is documented
 in its own header: the binary `md-backup` was asking the compiler for
 ~2.2 GB and being killed by the OOM killer (6 SIGKILL) in a 3 GB container.
 
-## 4. The Web UI
+# #4.The Web UI
 
 | File | Size | Role |
 |---|---|---|
@@ -133,7 +133,7 @@ the stylesheet is loaded with **no CDN** (`:11`, "the phone is tight on data
 and may be offline"), and there is a skip link to `#view-resumen`
 (`:15`).
 
-## 5. The MCP surface
+# #5.The MCP surface
 
 `rust-core/src/mcp_ext.rs:15` defines `tool_definitions()`. The catalog
 there declares **82 tool names** (counted at the 16-space indentation level).
@@ -169,7 +169,7 @@ Authentication on the MCP surface (memory topic `megadaemon-fleet-collab`):
 for `tools/list` — and the daemon validates the API key even when a valid
 session token is presented.
 
-## 6. The phone deployment
+# #6. The phone deployment
 
 The phone runs the daemon under **Magisk `service.d`**, so it starts at
 boot with PPID 1 and survives Termux being closed.
@@ -192,9 +192,9 @@ state directory, which scattered the key, `tunnel.url`, `channel.json`,
 See [`MOVIL.md`](MOVIL.md) for the tunnel, the relay, the update path and the
 measured timings.
 
-## 7. Data flows
+# #7. Data flows
 
-### 7.1 A request through the cockpit
+# ## 7.1 A request through the cockpit
 
 ```
 client ──HTTP──▶ cockpit_server (API key + session token)
@@ -204,7 +204,7 @@ client ──HTTP──▶ cockpit_server (API key + session token)
                     └── /api/v2/tools/<name> → the agentic tool chain
 ```
 
-### 7.2 A request through MCP (what Antigravity does)
+# ## 7.2 A request through MCP (what Antigravity does)
 
 ```
 Antigravity ──JSON-RPC 2.0──▶ POST /mcp (X-Seere-Auth-Token + API key)
@@ -213,7 +213,7 @@ Antigravity ──JSON-RPC 2.0──▶ POST /mcp (X-Seere-Auth-Token + API key)
                                  └── notifications/initialized
 ```
 
-### 7.3 The LLM path
+# ## 7.3 The LLM path
 
 ```
 agent_loop (shell) ──▶ efectos::bucle
@@ -225,7 +225,7 @@ agent_loop (shell) ──▶ efectos::bucle
 
 Details in [`AGENTE.md`](AGENTE.md).
 
-### 7.4 The conversation path
+# ## 7.4 The conversation path
 
 ```
 device stores ──▶ sync / sync_chats / whatsapp_extract / antigravity_sessions
@@ -237,7 +237,7 @@ device stores ──▶ sync / sync_chats / whatsapp_extract / antigravity_sessi
 
 Details in [`CONVERSACIONES.md`](CONVERSACIONES.md).
 
-### 7.5 The configuration path
+# ## 7.5 The configuration path
 
 ```
 seccion_knobs! declaration ──▶ section fn + typed accessor + KNOBS metadata
@@ -251,7 +251,7 @@ config.json (state dir) + env vars ──▶ effective_config (factory + file + 
 
 Details in [`KNOBS.md`](KNOBS.md).
 
-## 8. What is missing
+# #8. What is missing
 
 - **No architecture test.** Nothing in the tree asserts that the three
   registries asked by `/api/tool/<name>` agree with the catalog the UI

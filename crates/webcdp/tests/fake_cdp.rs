@@ -1,19 +1,19 @@
-//! The fake CDP server: the tests of the crate NEVER open a browser
-//! and NEVER touch the network.
+// ! The fake CDP server: the tests of the crate NEVER open a browser
+// ! and NEVER touch the network.
 //!
 // ! WHAT IT IS
 //! ----------
-//! A server that speaks the DevTools protocol on a Unix socket of the
+// ! A server that speaks the DevTools protocol on a Unix socket of the
 //! workspace: it answers `Target.*`, `Page.navigate`, `Runtime.evaluate`
 //! and `Network.*`, and it pushes the events that a browser pushes.
 //!
-//! WHY THE SERVER HAS ITS OWN FRAMING
+// ! WHY THE SERVER HAS ITS OWN FRAMING
 //! -----------------------------------
-//! The client of the crate MASKS the frames that it sends (the client of
-//! RFC 6455 always masks) and the server does NOT mask the ones that it
-//! sends.  If the fake used the framing of the client, the test would
-//! prove nothing: the server side of the protocol is written here, on its
-//! own, and the two have to agree.
+// ! The client of the crate MASKS the frames that it sends (the client of
+// ! RFC 6455 always masks) and the server does NOT mask the ones that it
+// ! sends.  If the fake used the framing of the client, the test would
+// ! prove nothing: the server side of the protocol is written here, on its
+// ! own, and the two have to agree.
 
 use megadaemon_webcdp::cdp::CdpError;
 use megadaemon_webcdp::recipes::{recipe, RECIPES};
@@ -28,17 +28,17 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-/// The GUID of RFC 6455.
+// /The GUID of RFC 6455.
 const GUID: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
-/// The secret that the fake puts in a cookie and in an error.
+// / The secret that the fake puts in a cookie and in an error.
 const SECRET: &str = "SUPER_SECRET_TOKEN";
 
-/// The second secret: the one of the cookie that identifies the account.
+// / The second secret: the one of the cookie that identifies the account.
 const OTHER_SECRET: &str = "ANOTHER_SECRET_VALUE";
 
-/// The WebSocket of the server: it reads the masked frames of the client
-/// and it writes the unmasked ones.
+// / The WebSocket of the server: it reads the masked frames of the client
+// / and it writes the unmasked ones.
 struct ServerWs<S: Read + Write> {
     inner: S,
 }
@@ -48,7 +48,7 @@ impl<S: Read + Write> ServerWs<S> {
         ServerWs { inner }
     }
 
-    /// The handshake of the server: it answers the key of the client.
+    // / The handshake of the server: it answers the key of the client.
     fn handshake(&mut self) -> std::io::Result<String> {
         let mut buf: Vec<u8> = Vec::new();
         let mut byte = [0u8; 1];
@@ -91,7 +91,7 @@ impl<S: Read + Write> ServerWs<S> {
         Ok(path)
     }
 
-    /// Reads one message of the client (the frames arrive masked).
+    // / Reads one message from the client (the frames arrive masked).
     fn read_message(&mut self) -> std::io::Result<String> {
         let mut payload: Vec<u8> = Vec::new();
         loop {
@@ -139,7 +139,7 @@ impl<S: Read + Write> ServerWs<S> {
         }
     }
 
-    /// Sends a text message (the server does NOT mask).
+    // / Sends a text message (the server does NOT mask).
     fn send_text(&mut self, text: &str) -> std::io::Result<()> {
         let body = text.as_bytes();
         let mut head: Vec<u8> = vec![0x81];
@@ -165,15 +165,15 @@ impl<S: Read + Write> ServerWs<S> {
     }
 }
 
-/// The fake server.
+// /The fake server.
 struct FakeCdp {
     dir: PathBuf,
     path: PathBuf,
     stop: Arc<AtomicBool>,
     handle: Option<JoinHandle<()>>,
-    /// Every request that the fake received (the raw text).
+    // / Every request that the fake received (the raw text).
     seen: Arc<Mutex<Vec<String>>>,
-    /// The number of calls of the expression of the wait.
+    // / The number of calls of the expression of the wait.
     polls: Arc<AtomicU32>,
 }
 
@@ -209,7 +209,7 @@ impl FakeCdp {
         }
     }
 
-    /// The requests that the fake received.
+    // / The requests that the fake received.
     fn requests(&self) -> Vec<String> {
         self.seen.lock().unwrap().clone()
     }
@@ -218,7 +218,7 @@ impl FakeCdp {
 impl Drop for FakeCdp {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
-        // Unblocks the accept of the thread.
+        // Unblocks the acceptance of the thread.
         let _ = UnixStream::connect(&self.path);
         if let Some(handle) = self.handle.take() {
             let _ = handle.join();
@@ -227,8 +227,8 @@ impl Drop for FakeCdp {
     }
 }
 
-/// The directory of the test: it is inside the target of the build, so the
-/// test never writes outside of the workspace.
+// / The directory of the test: it is inside the target of the build, so the
+// /test never writes outside of the workspace.
 fn temp_dir() -> PathBuf {
     let base = std::env::var("CARGO_TARGET_TMPDIR")
         .map(PathBuf::from)
@@ -244,7 +244,7 @@ fn temp_dir() -> PathBuf {
     base.join(unique)
 }
 
-/// Answers one connection.
+// / Answers one connection.
 fn serve(
     stream: UnixStream,
     seen: Arc<Mutex<Vec<String>>>,
@@ -386,7 +386,7 @@ fn serve(
     Ok(())
 }
 
-/// A client over the fake.
+// / A client over the fake.
 fn client(fake: &FakeCdp) -> CdpClient {
     CdpClient::connect_unix(&fake.path).expect("the connection to the fake")
 }
@@ -429,7 +429,7 @@ fn the_wait_polls_until_the_element_is_there() {
         .wait_for("#the-box", Duration::from_secs(5))
         .expect("the wait");
     assert!(found);
-    // The first polls say that it is not there: the wait POLLS.
+    // The first polls say that it is not there: the waiting POLLS.
     assert!(fake.polls.load(Ordering::SeqCst) >= 4);
 }
 
@@ -440,7 +440,7 @@ fn the_wait_gives_up_when_the_time_runs_out() {
     let browser = Browser::new(Arc::new(client));
     let session = browser.attach("T1").expect("the session");
     // The fake says "not there" for the first poll and "there" after: with a
-    // deadline of zero the wait answers that it did not find it.
+    // deadline of zero the waiting answers that it did not find it.
     let found = session
         .wait_for("#the-box", Duration::from_millis(1))
         .expect("the wait");
@@ -464,11 +464,11 @@ fn the_navigate_and_the_events_work() {
     assert_eq!(event.session_id.as_deref(), Some("S1"));
 }
 
-/// MEASURED (2026-12-04, the sandbox, un Chromium 159): the traffic of
-/// the page has to be readable MORE THAN ONCE: the attachments of the page
-/// are the answers of the network and the daemon reads them after the text
-/// of the page.  With a queue that is emptied by the first read, the
-/// attachments of the page were EMPTY.
+// / MEASURED (2026-12-04, the sandbox, a Chromium 159): the traffic of
+// / the page has to be readable MORE THAN ONCE: the attachments of the page
+// / are the answers of the network and the daemon reads them after the text
+// / of the page.  With a queue that is emptied by the first read, the
+// / attachments of the page were EMPTY.
 # [test]
 fn the_traffic_of_the_page_can_be_read_twice() {
     let fake = FakeCdp::start();
@@ -494,9 +494,9 @@ fn the_traffic_of_the_page_can_be_read_twice() {
     assert_eq!(first[0].url, "https://example.test/api/chat");
 }
 
-/// MEASURED (2026-12-04, the sandbox, un Chromium 159): the path of the
-/// endpoint of un Chromium over TCP carries the id of the browser and the
-/// client has to ASK for it with /json/version: the handshake with a fixed
+// / MEASURED (2026-12-04, the sandbox, a Chromium 159): the path of the
+// / endpoint of a Chromium over TCP carries the id of the browser and the
+// / client has to ASK for it with /json/version: the handshake with a fixed
 /// path is refused.
 # [test]
 fn the_path_of_the_endpoint_is_discovered_with_the_version() {
@@ -676,6 +676,6 @@ fn the_client_of_the_fake_never_writes_the_secret() {
     }
 }
 
-/// The session is used in the tests that need it.
-#[allow(dead_code)]
+// / The session is used in the tests that need it.
+# [allow(dead_code)]
 fn unused(_session: &Session) {}

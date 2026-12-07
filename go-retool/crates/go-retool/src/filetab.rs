@@ -3,7 +3,7 @@
 //! MECANISMO (runtime Go >= 1.24; ver `runtime/symtab.go` y
 //! `cmd/link/internal/ld/pcln.go`):
 //!
-//! | que              | donde                                                |
+// ! | that | where |
 //! |------------------|------------------------------------------------------|
 //! | `cuOffset`       | `pcHeader.cuOffset` -> indice base dentro de `cutab`  |
 //! | `filetab`        | `pcHeader.filetabOffset` -> bytes con los nombres     |
@@ -22,17 +22,17 @@
 //!
 //! MEASURED 2026-11-22 (liblanguage_server.so de Antigravity, Go 1.28 RC02):
 //! con este mecanismo se reproduce EXACTAMENTE el `fichero:linea` de la
-//! tabla de referencia del agente de RE en 161.680 de 161.682 funciones;
+// ! RE agent reference table in 161,680 of 161,682 functions;
 //! las 2 que no cuadran (`go:textfipsstart` y `go:textfipsend`) no tienen
-//! fichero ni linea en la referencia tampoco.
+// ! file or line in the reference either.
 
 use crate::reader::Reader;
 use crate::{Error, Result};
 
-/// Longitud maxima aceptada para un nombre de fichero.
+// / Maximum length accepted for a file name.
 const MAX_FILE_NAME: u64 = 4096;
 
-/// Resuelve ficheros y lineas a partir de las tablas del pcHeader.
+// / Resolves files and lines from the pcHeader tables.
 #[derive(Debug, Clone, Copy)]
 pub struct SourceResolver {
     /// Base (offset de fichero) de la tabla `cutab` (array de u32).
@@ -43,15 +43,15 @@ pub struct SourceResolver {
     pub pctab_base: u64,
     /// Longitud de la region `pctab` (para acotar las lecturas).
     pub pctab_len: u64,
-    /// Cuantum de PC (minLC del pcHeader).
+    // / PC Quantum (minLC of pcHeader).
     pub pc_quantum: u8,
 }
 
-/// Valor de una tabla pcvalue en la PC de entrada de la funcion.
+// / Value of a pcvalue table in the input PC of the function.
 ///
 /// Reproduce EXACTAMENTE el primer paso de `runtime.step`: el `uvdelta`
 /// (zigzag) se aplica al valor inicial -1 y el `pcdelta` avanza la PC.
-/// El valor asi obtenido es el que el runtime devuelve para
+// / The value thus obtained is the one that the runtime returns for
 /// `pcvalue(f, off, f.entry(), true)`.
 fn first_pcvalue(
     r: &Reader,
@@ -62,7 +62,7 @@ fn first_pcvalue(
     if quantum == 0 {
         return Err(Error::Invalid("pc quantum is zero"));
     }
-    // Varint de hasta 5 bytes (uvarint32 del runtime).
+    // Varint up to 5 bytes (runtime uvarint32).
     let mut pos = table_off;
     let mut value: i64 = -1;
     let mut shift = 0u32;
@@ -85,7 +85,7 @@ fn first_pcvalue(
     if value < i32::MIN as i64 || value > i32::MAX as i64 {
         return Err(Error::Invalid("pcvalue value out of range"));
     }
-    // Hay que consumir tambien el pcdelta para validar que la tabla existe.
+    // You must also consume the pcdelta to validate that the table exists.
     let mut shift = 0u32;
     let mut pd: u32 = 0;
     for _ in 0..5 {
@@ -108,11 +108,11 @@ fn first_pcvalue(
 }
 
 impl SourceResolver {
-    /// Construye el resolutor a partir de los offsets del pcHeader.
+    // / Build the resolver from the pcHeader offsets.
     ///
-    /// ATENCION: los cuatro offsets son offsets ABSOLUTOS de fichero (ya
+    // / ATTENTION: the four offsets are ABSOLUTE file offsets (already
     /// sumados al offset del pcHeader).  `pcln_base` acota la region `pctab`
-    /// (en el pcHeader los offsets van en orden: funcname, cutab, filetab,
+    // / (in the pcHeader the offsets are in order: funcname, cutab, filetab,
     /// pctab, pcln).
     pub fn new(
         cutab_off: u64,
@@ -131,7 +131,7 @@ impl SourceResolver {
         }
     }
 
-    /// Nombre del fichero fuente de la funcion, si se puede resolver.
+    // / Name of the source file of the function, if it can be resolved.
     pub fn file(
         &self,
         r: &Reader,
@@ -160,8 +160,8 @@ impl SourceResolver {
             .ok_or(Error::Overflow("cutab offset"))?;
         let file_off = r.u32le(cut)?;
         if file_off == u32::MAX {
-            // Entrada invalida: el linker la escribe cuando el fichero fue
-            // eliminado por el deadcode eliminator.
+            // Invalid entry: the linker writes it when the file was
+            // removed by deadcode eliminator.
             return Ok(None);
         }
         let name_off = self
@@ -175,7 +175,7 @@ impl SourceResolver {
         }
     }
 
-    /// Numero de linea en la PC de entrada de la funcion, si se puede resolver.
+    // / Line number in the function input PC, if it can be resolved.
     pub fn line(
         &self,
         r: &Reader,

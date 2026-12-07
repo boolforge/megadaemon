@@ -1,5 +1,5 @@
 // ! Measurement uncertainty: the gate does not give a dry number, it gives the
-// ! interval. A result measured on few tasks is not a result.
+// ! interval A result measured on few tasks is not a result.
 //!
 //! ORIGEN (campaña de ingeniería inversa, tanda 3): `ranjanj1/ai-bugs-by-language`,
 //! DESTINO: `crates/gates/src/medir.rs` (pieza nueva propia; este modulo NO
@@ -34,7 +34,7 @@ pub struct Muestra {
 pub struct Semilla(u64);
 
 impl Semilla {
-    // / New seed.
+    // /New seed.
     pub fn nueva(valor: u64) -> Self {
         Self(valor)
     }

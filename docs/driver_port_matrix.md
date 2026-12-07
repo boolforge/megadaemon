@@ -3,7 +3,7 @@
 Generado con `tools/driver_port_matrix.py` sobre el C decompilado de `/workspace/output/mass_decomp`
 (el C decompilado NO se versiona).
 
-## Por que no vale con solo recompilar
+# # Why it is not enough to just recompile
 
 | API | Cambio relevante |
 |---|---|
@@ -23,7 +23,7 @@ Generado con `tools/driver_port_matrix.py` sobre el C decompilado de `/workspace
 | `container_of` | container_of: sin cambios |
 | `kABI` | struct layout de kernel structs: el kABI de GKI cambia entre 5.10/5.15/6.1/6.6: un modulo .ko de 5.4 NO carga en 5.15 |
 
-## Clasificacion de los drivers por superficie de API
+# # Classification of drivers by API surface
 
 | driver | bytes | ioctls | APIs de kernel usadas | riesgo |
 |---|---|---|---|---|
@@ -148,7 +148,7 @@ Generado con `tools/driver_port_matrix.py` sobre el C decompilado de `/workspace
 | `android.frameworks.cameraservice.common@2.0.so` | 0 | 0 | — | bajo |
 | `android.frameworks.cameraservice.device@2.0.so` | 0 | 0 | — | bajo |
 
-## Lectura
+# # Reading
 
 - Los drivers con `vfs` + `poll` + `mmap` (display, V4L2, NPU) **no** se pueden portar por recopilacion: hay que reescribirlos con la API moderna (read_iter/write_iter, poll_request, read_folio/write_folio).
 - Un `.ko` de 5.4 **no carga** en 5.15/6.x por el kABI de GKI: el camino es **reimplementacion en codigo abierto** (que es lo que hace este repo), no parcheo binario.

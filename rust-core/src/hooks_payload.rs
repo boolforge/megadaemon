@@ -1,23 +1,23 @@
 //! `hooks_payload` — gestión del **payload de instrumentación** (frida-gum)
-//! dentro del móvil.
+// ! inside the mobile.
 //!
-//! QUÉ ES ESTO
+// ! WHAT IS THIS
 //! -----------
 //! El payload es una `cdylib` (crate `crates/hooks-payload`) que se compila
 //! para `aarch64-linux-android` con los **bindings oficiales de Frida**
 //! (`frida-gum`).  Al cargarse en el proceso objetivo instala hooks de
-//! SQLite, red y ficheros, y escribe **una línea JSON por evento** (NDJSON)
+// ! SQLite, network and files, and writes **one JSON line per event** (NDJSON)
 //! en `/data/local/tmp/megadaemon/state/hooks.ndjson`.
 //!
-//! Este módulo es el **lado daemon**: NO lleva gum (el binario principal no
-//! puede depender de gum, bindgen ni del devkit de Frida).  Desde aquí se:
+// ! This module is the **daemon side**: it does NOT have gum (the main binary does not
+// ! may depend on gum, bindgen or Frida's devkit).  From here you will:
 //!
-//! * **instala** el payload (descargando el asset del release y verificando
-//!   su SHA-256),
-//! * **activa** la carga en el proceso objetivo (invocando el cargador que
+// ! * **installs** the payload (downloading the release asset and verifying
+// !   its SHA-256),
+// ! * **enables** loading in the target process (invoking the loader that
 //!   haya en el móvil: `frida-server` + cliente `frida`, o un módulo
 //!   Zygisk) por `root_exec`,
-//! * **lee** las últimas líneas del NDJSON.
+// ! * **reads** the last lines of the NDJSON.
 //!
 //! TODO lo que toca el dispositivo exige `root` (el móvil tiene Magisk) y se
 //! hace con `android::root_exec` o con `su`.
@@ -32,29 +32,29 @@ pub const RUTA_PAYLOAD: &str = "/data/local/tmp/megadaemon/hooks-payload.so";
 /// Nombre del asset en el release (el `.sha256` es el mismo + `.sha256`).
 pub const ASSET_PAYLOAD: &str = "hooks-payload-arm64";
 
-/// Variante del payload **enlazada contra glibc**.
+// / Payload variant **linked against glibc**.
 ///
-/// MEASURED (2026-11-26, móvil): el LS de Antigravity corre con un runtime de
+// / MEASURED (2026-11-26, mobile): Antigravity LS runs with a runtime of
 /// glibc propio (`libc.so.6`), no con la libc de Bionic ⇒ el payload de
 /// Bionic (NEEDED `libc.so`, `libdl.so`, `liblog.so`) no se puede cargar
 /// ahí.  Esta variante se compila para `aarch64-unknown-linux-gnu`.
 pub const ASSET_PAYLOAD_GLIBC: &str = "hooks-payload-linux-arm64";
 
-/// NDJSON canónico (el que escribe el payload).
+// / Canonical NDJSON (the one that writes the payload).
 pub const RUTA_NDJSON: &str = "/data/local/tmp/megadaemon/state/hooks.ndjson";
 
 /// Paquete objetivo por defecto (Antigravity en el Samsung: `com.agy`).
 pub const PAQUETE_OBJETIVO: &str = "com.agy";
 
-/// Script JS que carga el .so dentro del proceso (con el cliente de Frida).
+// / JS script that loads the .so within the process (with the Frida client).
 pub const RUTA_CARGADOR_JS: &str = "/data/local/tmp/megadaemon/load-hooks-payload.js";
 
 /// El cargador JS.  `Module.load(path)` es la API oficial de Frida para
-/// cargar una biblioteca nativa desde una ruta (documentada en
+// /load a native library from a path (documented in
 /// <https://frida.re/docs/javascript-api/>).
 pub const JS_CARGADOR: &str = r#"
-// load-hooks-payload.js — carga el payload nativo (frida-gum) en el proceso.
-// API de Frida: Module.load(path) carga la .so y devuelve el Module.
+// load-hooks-payload.js — loads the native payload (frida-gum) in the process.
+// Frida API: Module.load(path) loads the .so and returns the Module.
 const so = '__SO__';
 try {
   const m = Module.load(so);
@@ -64,12 +64,12 @@ try {
 }
 "#;
 
-/// ¿Estamos en Android (el móvil)?
+// / Are we on Android (mobile)?
 pub fn es_android() -> bool {
     cfg!(target_os = "android")
 }
 
-/// Paquete objetivo de la petición.
+// / Request target package.
 fn paquete_de(args: &Value) -> String {
     args.get("paquete")
         .and_then(|v| v.as_str())
@@ -78,7 +78,7 @@ fn paquete_de(args: &Value) -> String {
         .unwrap_or_else(|| PAQUETE_OBJETIVO.to_string())
 }
 
-/// SHA-256 de un fichero (hex).
+// / SHA-256 of a file (hex).
 fn sha_de_fichero(ruta: &Path) -> Option<String> {
     let datos = std::fs::read(ruta).ok()?;
     Some(crate::self_update::sha256_hex(&datos))
@@ -92,9 +92,9 @@ fn modo_de(ruta: &Path) -> Option<u32> {
         .map(|m| m.permissions().mode() & 0o7777)
 }
 
-/// Rutas donde puede estar el NDJSON (las mismas que prueba el payload).
+// / Routes where the NDJSON can be (the same ones that the payload tests).
 ///
-/// La primera es la canónica; las demás son las alternativas que el payload
+// / The first is the canonical one; the rest are the alternatives to the payload
 /// usa cuando el proceso de la app no puede escribir en `/data/local/tmp`.
 pub fn candidatas_ndjson() -> Vec<String> {
     candidatas_ndjson_para("com.agy", "")
@@ -102,11 +102,11 @@ pub fn candidatas_ndjson() -> Vec<String> {
 
 /// Como [`candidatas_ndjson`], pero para un paquete y un UID concretos.
 ///
-/// MEASURED (2026-11-26, móvil, inyección REAL en el LS de Antigravity): el
+// / MEASURED (2026-11-26, mobile, REAL injection in the LS of Antigravity): the
 /// payload escribe en `{cache de la app}/megadaemon-hooks-{uid}.ndjson` — el
 /// `tmp_dir` que ve frida-gum **dentro** del proceso, con el UID en el
 /// nombre.  Sin esa variante en la lista, el informe de `estado` decía
-/// "no existe" con el fichero delante.
+// / "does not exist" with the file in front.
 pub fn candidatas_ndjson_para(paquete: &str, uid: &str) -> Vec<String> {
     let mut v: Vec<String> = vec![RUTA_NDJSON.to_string()];
     let dir = Path::new("/data/local/tmp/megadaemon/state");
@@ -132,7 +132,7 @@ pub fn candidatas_ndjson_para(paquete: &str, uid: &str) -> Vec<String> {
     v
 }
 
-/// El NDJSON que existe ahora mismo (si hay alguno).
+// / The NDJSON that exists right now (if there is one).
 fn ndjson_existente(paquete: &str, uid: &str) -> Option<(String, std::fs::Metadata)> {
     for r in candidatas_ndjson_para(paquete, uid) {
         if let Ok(m) = std::fs::metadata(&r) {
@@ -143,7 +143,7 @@ fn ndjson_existente(paquete: &str, uid: &str) -> Option<(String, std::fs::Metada
 }
 
 /// Últimas `n` líneas de un fichero (lee sólo la cola: el NDJSON puede ser
-/// grande).
+// / big).
 fn ultimas_lineas(ruta: &Path, n: usize) -> Result<Vec<String>, String> {
     let mut f = std::fs::File::open(ruta).map_err(|e| format!("abrir {}: {e}", ruta.display()))?;
     let size = f.metadata().map_err(|e| e.to_string())?.len();
@@ -156,7 +156,7 @@ fn ultimas_lineas(ruta: &Path, n: usize) -> Result<Vec<String>, String> {
     let texto = String::from_utf8_lossy(&buf);
     let mut lineas: Vec<String> = texto.lines().map(|l| l.to_string()).collect();
     if inicio > 0 && !lineas.is_empty() {
-        // La primera línea está cortada (leemos desde el medio): se descarta.
+        // The first line is cut (we read from the middle): it is discarded.
         lineas.remove(0);
     }
     if lineas.len() > n {
@@ -165,7 +165,7 @@ fn ultimas_lineas(ruta: &Path, n: usize) -> Result<Vec<String>, String> {
     Ok(lineas)
 }
 
-/// PIDs del proceso objetivo.
+// / PIDs of the target process.
 fn pids_objetivo(paquete: &str) -> Vec<u32> {
     // 1) `pidof` (toybox) — rápido.
     let cmd = format!("pidof {}", crate::android::sh_quote(paquete));
@@ -199,14 +199,14 @@ fn pids_objetivo(paquete: &str) -> Vec<u32> {
     v
 }
 
-/// Qué cargadores hay disponibles en el móvil.
+// / What chargers are available on the mobile.
 #[derive(Debug, Clone, Default, serde::Serialize)]
 pub struct Cargadores {
     /// ¿Está corriendo `frida-server`?
     pub frida_server: bool,
     /// ¿Hay cliente `frida` (CLI)?
     pub frida_cli: bool,
-    /// Módulo Magisk/Zygisk que parece nuestro cargador.
+    // / Magisk/Zygisk module that looks like our loader.
     pub zygisk: Option<String>,
 }
 
@@ -238,7 +238,7 @@ pub fn detectar_cargadores() -> Cargadores {
     }
 }
 
-/// Estado del payload, del proceso objetivo y del NDJSON.
+// / State of the payload, the target process and the NDJSON.
 pub fn estado(args: &Value) -> Value {
     let mut v = estado_real(args);
     if let Some(o) = v.as_object_mut() {
@@ -246,9 +246,9 @@ pub fn estado(args: &Value) -> Value {
             "embebido".to_string(),
             json!({
                 "disponible": payload_embebido(),
-                // Lo que ocupa en el BINARIO (comprimido) y lo que es el
-                // payload real (descomprimido): son dos números distintos y
-                // confundirlos haría creer que el binario crece.
+                // What it occupies in the BINARY (compressed) and what is the
+                // real payload (uncompressed): they are two different numbers and
+                // confusing them would make us believe that the binary grows.
                 "bytes_comprimidos": PAYLOAD_EMBEBIDO.len(),
                 "bytes": payload_descomprimido().map(|v| v.len()).unwrap_or(0),
                 "sha256": payload_descomprimido()
@@ -301,26 +301,26 @@ fn estado_real(args: &Value) -> Value {
     })
 }
 
-/// Descarga e instala el payload (verifica el SHA-256 antes de tocar nada).
+// / Download and install the payload (check the SHA-256 before touching anything).
 /// **PAYLOAD EMBEBIDO**: el `.so` de frida-gum compilado EN LA MISMA BUILD
 /// que este binario, incrustado con `include_bytes!`.
 ///
 /// MEASURED (2026-11-24): el payload era un crate AISLADO (`crates/hooks-payload`)
-/// ⇒ dos builds, dos jobs de CI, dos artefactos y el móvil tenía que
-/// BAJARLO de un release aparte (y si ese job fallaba, el móvil se quedaba
-/// sin instrumentación).
+// / ⇒ two builds, two CI jobs, two artifacts and the mobile had to
+// / DOWNLOAD IT from a separate release (and if that job failed, the mobile would stay
+// / without instrumentation).
 ///
-/// Ahora: una sola build.  El job de Android compila el payload y el daemon
+// / Now: a single build.  The Android job compiles the payload and the daemon
 /// (mismo NDK, mismo target, mismo `dist/`), y el daemon lo lleva EMBEBIDO:
-/// el móvil lo escribe al disco al arrancar, sin red y sin Release.
+// / the mobile writes it to the disk when booting, without network and without Release.
 ///
 /// El `.so` embebido se compila aparte (es un `cdylib`: no se puede linkear
-/// dentro de un binario), pero el ARTEFACTO que descarga el móvil es UNO.
+// / within a binary), but the ARTIFACT that the mobile downloads is ONE.
 ///
-/// MEASURED (2026-11-25): lo que va incrustado va **COMPRIMIDO** (zstd) para
+// / MEASURED (2026-11-25): what is embedded is **COMPRESSED** (zstd) for
 /// no gastar 3,12 MiB del binario del movil (7,6 %).  El `.so` que se
-/// instala es EXACTAMENTE el mismo: se descomprime y se verifica con su
-/// SHA-256 antes de escribirlo.
+// / installs is EXACTLY the same: it is unzipped and verified with your
+// /SHA-256 before writing it.
 pub const PAYLOAD_EMBEBIDO: &[u8] = include_bytes!(env!("MEGADAEMON_PAYLOAD_BIN"));
 
 /// Seconds that the frida loader may run (`forense.frida_timeout_s`).
@@ -338,7 +338,7 @@ fn frida_exec_max_chars() -> usize {
     crate::effective_config::u64_de("forense.frida_exec_max_chars", 8_192) as usize
 }
 
-/// Descomprime el payload incrustado (vacío si no hay).
+// / Decompresses the embedded payload (empty if none exists).
 ///
 /// MEASURED: 3.269.720 B -> 1.054.700 B (zstd -19) y la descompresion en el
 /// movil es de microsegundos.
@@ -358,25 +358,25 @@ pub fn payload_descomprimido() -> Option<Vec<u8>> {
     }
 }
 
-/// ¿Trae el daemon el payload embebido?
+// / Does the daemon bring the embedded payload?
 pub fn payload_embebido() -> bool {
     !PAYLOAD_EMBEBIDO.is_empty()
 }
 
-/// Instala el payload **embebido** (sin red).
+// / Installs the **embedded** payload (without network).
 ///
 /// Devuelve `None` si este build no lo trae embebido (build de desarrollo).
 pub fn instalar_embebido() -> Option<Value> {
     if PAYLOAD_EMBEBIDO.is_empty() {
         return None;
     }
-    // MEASURED (2026-11-25): lo incrustado va COMPRIMIDO; el payload real (el
-    // .so que se instala) es el descomprimido, y su SHA-256 es el que se
-    // verifica y se publica.
+    // MEASURED (2026-11-25): the embedded is COMPRESSED; the actual payload (the
+    // .so that is installed) is the uncompressed one, and its SHA-256 is the one that is
+    // verified and published.
     let real = payload_descomprimido()?;
     let destino = PathBuf::from(RUTA_PAYLOAD);
     let calculado = crate::self_update::sha256_hex(&real);
-    // ¿ya está y es el mismo?
+    // Is it already there and is it the same?
     if let Some(sha_local) = sha_de_fichero(&destino) {
         if sha_local == calculado {
             return Some(json!({
@@ -418,8 +418,8 @@ pub fn instalar_embebido() -> Option<Value> {
 
 pub fn instalar(args: &Value) -> Value {
     let _ = args;
-    // MEASURED (2026-11-24): si el build trae el payload embebido, se usa
-    // ESO (sin red).  La descarga del Release queda como respaldo.
+    // MEASURED (2026-11-24): if the build includes the embedded payload, it is used
+    // ESO (without network).  The Release download remains as a backup.
     if let Some(v) = instalar_embebido() {
         return v;
     }
@@ -428,7 +428,7 @@ pub fn instalar(args: &Value) -> Value {
     let url_sha = format!("{url}.sha256");
     let destino = PathBuf::from(RUTA_PAYLOAD);
 
-    // 1) el .sha256 (pequeño) para saber qué hay que instalar.
+    // 1) the .sha256 (small) to know what to install.
     let texto_sha = match crate::self_update::descargar_texto(&url_sha) {
         Ok(t) => t,
         Err(e) => {
@@ -449,7 +449,7 @@ pub fn instalar(args: &Value) -> Value {
         }
     };
 
-    // 2) ¿ya está instalado y es el mismo?
+    // 2) is it already installed and is it the same?
     if let Some(sha_local) = sha_de_fichero(&destino) {
         if sha_local == esperado {
             return json!({
@@ -462,7 +462,7 @@ pub fn instalar(args: &Value) -> Value {
         }
     }
 
-    // 3) descarga el asset y verifica.
+    // 3) download the asset and verify.
     let bytes = match crate::self_update::descargar_bytes(&url) {
         Ok(b) => b,
         Err(e) => return json!({"ok": false, "error": format!("descargar {url}: {e}")}),
@@ -557,11 +557,11 @@ fn set_modo(ruta: &Path, modo: u32) {
     }
 }
 
-/// Activa la carga del payload en el proceso objetivo.
+// / Activates the loading of the payload in the target process.
 ///
 /// `cargador`:
 /// * `auto`   → `frida` si hay cliente, si no `zygisk`, si no error con las
-///   instrucciones.
+// /   instructions.
 /// * `frida`  → cliente `frida` + `frida-server` (el .so se carga con
 ///   `Module.load`).
 /// * `zygisk` → reinicia la app para que el módulo Magisk/Zygisk inyecte.
@@ -653,7 +653,7 @@ fn activar_con_frida(paquete: &str, cargadores: &Cargadores) -> Value {
     })
 }
 
-/// Activa reiniciando la app (Zygisk inyecta al arrancar el proceso).
+// / Activate by restarting the app (Zygisk injects when the process starts).
 fn activar_con_zygisk(paquete: &str, cargadores: &Cargadores) -> Value {
     let cmd = format!("am force-stop {}", crate::android::sh_quote(paquete));
     let r = crate::android::root_exec(&cmd, 20_000, 1_024);
@@ -676,7 +676,7 @@ fn comandos_manuales(paquete: &str) -> Vec<String> {
     ]
 }
 
-/// Lee las últimas líneas del NDJSON.
+// / Read the last lines of the NDJSON.
 pub fn leer(args: &Value) -> Value {
     let n = args
         .get("n")
@@ -691,9 +691,9 @@ pub fn leer(args: &Value) -> Value {
 
     let candidatas = match &ruta {
         Some(r) => vec![r.clone()],
-        // MEASURED (2026-11-26): el payload escribe en
+        // MEASURED (2026-11-26): payload writes to
         // `{cache de la app}/megadaemon-hooks-{uid}.ndjson` ⇒ sin el UID la
-        // lista no lo cubre y el lector decía "no hay NDJSON".
+        // list doesn't cover it and the reader said "there is no NDJSON".
         None => {
             let paquete = paquete_de(args);
             let uid = crate::hooks_bridge::uid_de(&paquete);
@@ -744,27 +744,27 @@ pub fn dispatch(accion: &str, args: &Value) -> Value {
 }
 
 /// MEASURED (2026-11-25): el payload incrustado va COMPRIMIDO; el `.so` que
-/// se instala tiene que ser EXACTAMENTE el original (byte a byte).
+// / is installed has to be EXACTLY the original (byte for byte).
 ///
 /// MEASURED (2026-11-30): el `#[cfg(test)]` de este fichero se habia quedado
 /// ORPHAN (aplicado a esta funcion, separado de `mod tests` por este
 /// comentario) => `mod tests` se compilaba en la LIB => 21 errores de
 /// compilacion en el target de test (`json!` sin importar, `estado`,
 /// `leer`, `dispatch`, `JS_CARGADOR`... sin resolver).
-#[cfg(test)]
-#[test]
+# [cfg(test)]
+# [test]
 fn el_payload_comprimido_descomprime_al_original() {
     let crudo = payload_descomprimido();
-    // Sin payload (build de desarrollo) no hay nada que comprobar.
+    // Without payload (development build) there is nothing to check.
     let Some(crudo) = crudo else {
         assert!(PAYLOAD_EMBEBIDO.is_empty());
         return;
     };
     assert!(!crudo.is_empty());
-    // Es un ELF de 64 bits (el payload de frida-gum).
+    // It's a 64-bit ELF (the frida-gum payload).
     assert_eq!(&crudo[0..4], b"\x7fELF");
-    // Y lo incrustado es mas pequeño que el original (si no, comprimirlo
-    // no sirve de nada).
+    // And the embedded is smaller than the original (if not, compress it
+    // it's no use).
     assert!(
         PAYLOAD_EMBEBIDO.len() < crudo.len(),
         "comprimir no ha ahorrado nada: {} vs {}",
@@ -773,13 +773,13 @@ fn el_payload_comprimido_descomprime_al_original() {
     );
 }
 /// Pruebas del payload de hooks (el `#[cfg(test)]` va AQUI, no huérfano).
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     // El módulo hijo no hereda los `use` del padre: hay que importarlos.
     use super::*;
     use serde_json::json;
 
-    #[test]
+    # [test]
     fn el_estado_no_rompe_sin_movil() {
         let v = estado(&json!({}));
         assert_eq!(v["ok"], json!(true));
@@ -788,7 +788,7 @@ mod tests {
         assert!(v["cargadores"]["frida_server"].is_boolean());
     }
 
-    #[test]
+    # [test]
     fn el_paquete_se_puede_cambiar() {
         let v = estado(&json!({"paquete": "com.ejemplo"}));
         assert_eq!(v["objetivo"]["paquete"], json!("com.ejemplo"));
@@ -796,7 +796,7 @@ mod tests {
         assert_eq!(v["objetivo"]["paquete"], json!(PAQUETE_OBJETIVO));
     }
 
-    #[test]
+    # [test]
     fn leer_sin_ndjson_da_error_explicito() {
         let v = leer(&json!({"ruta": "/tmp/megadaemon_no_existe_hooks.ndjson"}));
         assert_eq!(v["ok"], json!(false));
@@ -806,26 +806,26 @@ mod tests {
             .contains("no hooks NDJSON"));
     }
 
-    #[test]
+    # [test]
     fn una_accion_desconocida_da_error() {
         let v = dispatch("inventada", &json!({}));
         assert_eq!(v["ok"], json!(false));
     }
 
-    #[test]
+    # [test]
     fn el_cargador_js_usa_module_load() {
-        // API oficial de Frida: Module.load(path).
+        // Frida official API: Module.load(path).
         assert!(JS_CARGADOR.contains("Module.load"));
         assert!(JS_CARGADOR.contains("__SO__"));
     }
 
-    #[test]
+    # [test]
     fn las_candidatas_del_ndjson_empezan_por_la_canonica() {
         let c = candidatas_ndjson();
         assert_eq!(c[0], RUTA_NDJSON);
     }
 
-    #[test]
+    # [test]
     fn las_candidatas_con_uid_cubren_el_fichero_real() {
         // MEASURED (2026-11-26, móvil): `/data/user/0/com.agy/cache/megadaemon-hooks-11573.ndjson`.
         let c = candidatas_ndjson_para("com.agy", "11573");

@@ -1286,7 +1286,7 @@ Final numbers summary:
 - APK locations: /data/app 1342, /system/priv-app 170, /system/app 114, /product/overlay 38, /system/system_ext 10, /product/app 7, /product/priv-app 6, /vendor/overlay 5, apex 31, /system/framework 1
 - System apps: 457, APK bytes total 6.27 GiB; 80 of them live in /data/app (updated), 377 in read-only partitions
 
-### DATA
+# ## DATA
 - /data/user/0 = 50,978,411 KB (48.62 GiB)
   - SYS 456 pkgs = 4,149,418 KB (3.96 GiB)
   - USER 1265 pkgs = 46,826,641 KB (44.66 GiB)
@@ -1321,7 +1321,7 @@ Final numbers summary:
 - Whole com.agy = 16,510,287 KB (15.75 GiB), of which files/usr 5,072,152 (4.84 GiB), gpui-mobile 3,224,613 (3.07), megadaemon 1,780,777 (1.70), tools 1,771,667 (1.69), scummvm 1,040,322 (993 MiB), dumper-web 765,558, pepasjc 651,434, models 583,452
 - CPU governor = powersave on all cores → the "ROOT GOVERNOR" tuning is NOT active now
 
-### DRIVE
+# ## DRIVE
 - gdrive:Backup_Android already holds 11,396 objects / 62.863 GiB; subdirs Download, grandes
 - Quota: Total 5 TiB, Used 1.125 TiB, Free 3.751 TiB
 - Upload rate measured: rclone copy PID 19350 wrote 4,047,074,236 B in 13,272 s elapsed = 304,959 B/s ≈ 298 KiB/s (0.29 MB/s) — average over the whole invocation
@@ -2933,7 +2933,7 @@ Let me check for AGENTS.md first.
 
 Trabajo terminado.
 
-## SHA
+# #SHA
 
 **Tip de `agent/phone-inventory`: `1b9f4a1c0da21eaebd75a4ebc3cfe856686ef583`** (subido a `origin/agent/phone-inventory`; `main` intacto en `df0727a`)
 
@@ -2946,7 +2946,7 @@ Trabajo terminado.
 
 También avisado por `communicate` a: bus de coordinación, agente de inventario y motor de backup nativo.
 
-## Las 10 cifras más importantes medidas
+# # The 10 most important figures measured
 
 1. **1.719 paquetes**: 457 sistema / 1.262 usuario / 117 deshabilitados. 1.718 con datos en `/data/user/0`; 1 sistema sin datos (`com.google.android.sdksandbox`) y 3 directorios huérfanos.
 2. `/data/user/0` = **50.978.411 KB (48,62 GiB)**: 3,96 GiB sistema + 44,66 GiB usuario. El top-25 = 75,0 %.
@@ -2959,7 +2959,7 @@ También avisado por `communicate` a: bus de coordinación, agente de inventario
 9. Superloop en RAM/CPU: **533.664 KB (521 MiB)** en 6 PIDs; CPU acumulada `com.agy` 57:34 en 05:40:14 (16,9 % de un núcleo) y `libloader.so` 19:23 (5,7 %). En disco: `antigravity-app` 629.831 + `runtime/` 183.842 + `web/` 12.988 = **807 MiB** (los 15,75 GiB de `com.agy` son tooling de la flota, no el superloop).
 10. Drive: `gdrive:Backup_Android` ya tiene **62,863 GiB / 11.396 objetos**, cuota libre **3,751 TiB**; **subida medida 304.742 B/s** (297,6 KiB/s) contra **bajada medida 5.668.249 B/s** (5,41 MiB/s) → el cuello es la subida, no Drive.
 
-## Plan por fases (5 líneas)
+# # Phased plan (5 lines)
 
 1. **F1 irremplazable** — DCIM (17,36 GiB) + WhatsApp (6,71) + Pictures/Movies/Music/Documents/Books = 25.656.310 KB → **~23,9 h**.
 2. **F2 APKs** — `.apk` (63,87 GiB) + `lib/` (12,50), excluyendo `oat/` y `*.dm` = 80.078.194 KB → **~74,8 h** (restaurar con `pm install-multiple`, son 2.776 ficheros en 1.342 carpetas).
@@ -2967,7 +2967,7 @@ También avisado por `communicate` a: bus de coordinación, agente de inventario
 4. **F4 descargas** — `/sdcard/Download` 36.184.304 KB → **~33,8 h**, ya lo está subiendo el loop vivo; **F5** `Android/data` 12.238.399 KB → ~11,4 h; **F6** root+perfiles 3.199.358 KB → ~3,0 h.
 5. **Total 205.600.475 KB (196,08 GiB) ≈ 191,9 h** a la tasa medida; con **10.732.152 KB libres no hay etapa local posible** ⇒ todo en streaming con `rclone copy`; antes hay que crear un **`client_id` propio de Drive** (el compartido se retira en 2026) y decidir si el `rm -rf` del loop vivo deja copia única.
 
-## NO VERIFICADO (con motivo)
+# # NOT VERIFIED (with reason)
 
 - **Coste de CPU de un ciclo real del superloop**: no se ejecutó — el propio ciclo muta el governor del sistema.
 - **Tasa de subida aislada**: lo medido es el promedio de una invocación `rclone` real en curso (incluye listado y `check`).

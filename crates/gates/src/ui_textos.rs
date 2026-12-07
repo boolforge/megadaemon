@@ -39,7 +39,7 @@ pub const HTML: &[&str] = &[
     "web/cockpit_template.html",
 ];
 
-// / The keys whose values ​​the UI renders (and that therefore must be English).
+// / The keys whose values ​​​​the UI renders (and that therefore must be English).
 pub const CLAVES_RUST: &[&str] = &[
     "motivo", "hint", "detail", "reason", "nota", "description", "policy",
     "exchange", "texto", "mensaje", "error", "label", "etiqueta",
@@ -55,7 +55,7 @@ pub const CLAVES_RUST: &[&str] = &[
 // / "unknown error") and would be false positives.
 ///
 // / MEASURED 2026-12-01: the list is split into two.  The WEAK ones are ALSO
-// / machine values ​​of this codebase (the node "movil", the actions "todo",
+// / machine values ​​​​of this codebase (the node "movil", the actions "todo",
 // / "save", "check", "search", "view", "when"): an English text
 // / that mentions them ("In accion=salud or todo:") is NOT Spanish prose.
 // / One weak word is not enough to condemn a text; two are.
@@ -77,7 +77,7 @@ const DEBILES: &[&str] = &[
     "cuando",
 ];
 
-// / Machine values ​​and keys: NOT prose.
+// /Machine values ​​and keys: NOT prose.
 const MAQUINA: &[&str] = &[
     "aplicado", "aplicado_ahora", "omitido", "fallo", "aplazado", "falso",
     "in situ", "ninguno", "ok", "activo", "inactivo", "sin_verificar",
@@ -203,7 +203,7 @@ pub fn texto_visible(html: &str) -> Vec<String> {
     out
 }
 
-// / The values ​​of the UI keys found in a Rust source.
+// / The values ​​​​of the UI keys found in a Rust source.
 pub fn valores_rust(txt: &str) -> Vec<(String, String)> {
     let b: Vec<char> = txt.chars().collect();
     let mut out = Vec::new();

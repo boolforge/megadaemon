@@ -1,4 +1,4 @@
-# Material propietario: **documentar sí, copiar no**
+# Proprietary material: **document yes, copy no**
 
 > Este documento es el **índice y la regla** para todo el material de
 > terceros que entra en el proyecto.  Los catálogos detallados están en los
@@ -6,7 +6,7 @@
 >
 > MEASURED 2026-11-28.
 
-## 1. La regla, en tres líneas
+# # 1. The rule, in three lines
 
 1. Lo **propietario** se **DOCUMENTA**: qué hace, dónde se midió, para qué
    lo queremos.  Nunca se transcribe su código.
@@ -17,7 +17,7 @@
    (AST → Rust): OUR Rust, OUR nombres, OUR estructura, el **mismo
    comportamiento observable**.  El texto es nuevo.
 
-## 2. Qué material es de quién (MEASURED)
+# #2. What material is whose (MEASURED)
 
 | producto | namespace | Extension(es) | nº | catálogo completo |
 |---|---|---|---:|---|
@@ -26,7 +26,7 @@
 | **MiniMax Code** | `mcode/*` | `session/steer`, `session/queue/{list,enqueue,update,delete,steer}`, `session/goal/{get,create,patch,clear}`, `session/delegation/{get,stop}`, `session/current_session_update`, `session/queue_update`, `session/goal_update`, `session/delegation_update` | 13 | `docs/RE_ACP_COMPARADO.md` |
 | **ACP (esquema)** | — | crate oficial `agent-client-protocol-schema` 1.22.0, **Apache-2.0** | — | `docs/ACP_VENDOR.md` + `docs/ACP_VENDOR_LICENSE.md` |
 
-### 2.1 Convergencias: lo que se implementa **una vez**
+# ## 2.1 Convergences: what is implemented **once**
 
 MEASURED (`docs/RE_ACP_COMPARADO.md`): las extensiones se parecen entre sí
 aunque los productos sean competidores.
@@ -40,7 +40,7 @@ aunque los productos sean competidores.
 
 ⇒ **una** implementación nuestra, no tres copias de tres productos.
 
-## 3. Lo que SÍ está en el repo y por qué es legal
+# # 3. What IS in the repo and why it is legal
 
 | qué | licencia | atribución |
 |---|---|---|
@@ -48,7 +48,7 @@ aunque los productos sean competidores.
 | `docs/RE_*.md` (análisis) | análisis propio | citas con ruta y línea del original; **sin extractos largos** |
 | `artifacts/DEVIN_CONTRATOS.md` | análisis propio (hechos medidos) | versionado: es análisis, no transcripción |
 
-## 4. La conversión AST → Rust (cómo se hace)
+# #4. The AST → Rust Conversion (How to Do It)
 
 Cuando hay que "rescatar" una capacidad de un producto sin licencia
 compatible, el procedimiento es:
@@ -68,7 +68,7 @@ compatible, el procedimiento es:
    (no la implementación).  Los tests del repo son el banco de pruebas:
    `rust-core/tests/`.
 
-### 4.1 Ejemplos ya hechos
+# ## 4.1 Ready-made examples
 
 | capacidad | nuestra implementación | nota |
 |---|---|---|
@@ -105,7 +105,7 @@ Qué comprueba (MEASURED 2026-11-28):
 `MD_TERCEROS_DIR` el check 5 **no** se ejecuta y el gate lo dice (no se
 pasa por alto en silencio).
 
-## 6. Lo que NO se hace
+# # 6. What is NOT done
 
 * No se pegan extractos de los `.md` de los contratos de productos: van a
   Drive (carpeta `megadaemon-backup`, id `15FRlRwDQdAicoZcfKFOTzeWqJQMjXIC0`).

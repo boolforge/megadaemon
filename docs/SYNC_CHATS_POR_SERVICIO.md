@@ -1,4 +1,4 @@
-# Sync de chats por servicio — dónde están los datos y hasta dónde se llega
+# Sync chats by service — where the data is and how far it goes
 
 Módulo: `rust-core/src/sync_chats.rs` · CLI: `rust-core/src/bin/md-sync-chats.rs`
 
@@ -14,7 +14,7 @@ para llegar al completo.
 
 ---
 
-## 1. El modelo unificado
+# #1. The unified model
 
 ```jsonc
 {
@@ -54,7 +54,7 @@ en el resto se filtra en el cliente.
 
 ---
 
-## 2. Tabla por servicio
+# #2. Table by service
 
 | Servicio | Dónde están los datos | Esquema real medido | Vía de acceso | Nivel | Qué falta |
 |---|---|---|---|---|---|
@@ -81,7 +81,7 @@ patrón que `sync_web.rs`: `curl` del dispositivo + cookies).
 
 ---
 
-## 3. Comandos EXACTOS de medición en el móvil
+# #3. EXACT measurement commands on mobile
 
 Cada bloque se ejecuta en el móvil (con `su`, o desde Termux con root).
 
@@ -155,7 +155,7 @@ su -mm -c 'curl -s -o /dev/null -w "%{http_code}" https://grok.com/'
   (`GROK_ENDPOINTS` en `sync_chats.rs`) están marcados como **NO VERIFICADO**:
   hay que medirlos con el token/cookie reales y ajustarlos si responden 404.
 
-### Apps de IA (medición del esquema)
+# ## AI Apps (Schema Measurement)
 
 ```bash
 su -mm -c 'ls /data/data/com.openai.chatgpt/files/sessions/*/default/databases/'
@@ -171,7 +171,7 @@ su -mm -c 'ls /data/data/com.google.android.apps.bard/databases/'
 
 ---
 
-## 4. Los límites, con honestidad
+# # 4. The limits, with honesty
 
 | Límite | Por qué | Qué hace el módulo |
 |---|---|---|
@@ -184,7 +184,7 @@ su -mm -c 'ls /data/data/com.google.android.apps.bard/databases/'
 
 ---
 
-## 5. Cómo se usa
+# #5. How to use
 
 ```bash
 # catálogo: de dónde están los datos y qué falta
@@ -217,7 +217,7 @@ Sin móvil (sandbox), `pull` responde con el estado real:
 
 ---
 
-## 6. Enganche con la app (MCP + web)
+# # 6. Engage with the app (MCP + web)
 
 El módulo expone `tool_definitions()` y `dispatch()` con el mismo contrato que
 el resto del repo, para que la web y el MCP vean siempre `origin` y `access`:
@@ -253,7 +253,7 @@ desde la app.
 
 ---
 
-## 7. Tests
+# #7. Tests
 
 Todos deterministas, **sin red y sin móvil**:
 

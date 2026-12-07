@@ -1,49 +1,49 @@
 #!/usr/bin/env sh
 # =============================================================================
-# md-rescate.sh — EL COMANDO DE RESCATE para un móvil con el Termux averiado.
+# md-rescate.sh — THE RESCUE COMMAND for a mobile phone with broken Termux.
 #
-#   sh md-rescate.sh            # TODO: instala, recupera, repara, diagnostica,
-#                               #       renueva Drive, arregla el token de GitHub
-#   sh md-rescate.sh --solo-auditar   # NO toca nada: diagnóstico puro
-#   sh md-rescate.sh --auto           # nunca pregunta (tuberías/CI)
-#   sh md-rescate.sh --json           # veredicto final en JSON
+# sh md-rescate.sh # TODO: install, recover, repair, diagnose,
+# # renew Drive, fix GitHub token
+# sh md-rescate.sh --audit-only # DOES NOT touch anything: pure diagnostic
+# sh md-rescate.sh --auto # never prompt (pipes/CI)
+# sh md-rescate.sh --json # final verdict in JSON
 #
-# LA IDEA: el stack de MegaDaemon vive en Magisk (/data/adb/service.d), NO en
-# Termux.  Un Termux averiado no tiene por qué ser un móvil averiado: esto
-# sube a root (su), arregla el entorno local SIN RED y luego instala,
-# recupera, repara, audita y resuelve las dos credenciales.  NO reinicia.
+# THE IDEA: the MegaDaemon stack lives in Magisk (/data/adb/service.d), NOT in
+# Termux.  A broken Termux does not have to be a broken mobile: this
+# go up to root (su), fix the local environment WITHOUT NETWORK and then install,
+# recovers, repairs, audits and resolves both credentials.  DOES NOT restart.
 #
-# EL NUDO (MEASURED en el móvil del jefe, 2026-12-01; dossier completo en
+# EL NUDO (MEASURED on the boss's cell phone, 2026-12-01; complete dossier on
 # docs/RESCATE-TERMUX.md): `tunnel-watchdog.sh:65` busca cloudflared SÓLO en
-# la ruta de Termux, pero el binario está en /data/adb/megadaemon/cloudflared
+# the Termux path, but the binary is in /data/adb/megadaemon/cloudflared
 # => con Termux roto el watchdog no relanza el túnel; y con MAX_LOAD=8 y
-# load1=58 tampoco.  El túnel muerto es lo que hace que el móvil "parezca
+# load1=58 neither.  The dead tunnel is what makes the cell phone "seem
 # caído" (2.194 "connection refused" en tunnel.log).
 #
-# LA REPARTICIÓN (aquí no se reimplementa nada):
+# THE DISTRIBUTION (nothing is reimplemented here):
 #   * NATIVO (crate megadaemon-forense): `mddoctor` audita, repara, recupera
 #     y re-audita (`todo --apply`), y da el forense/testing.
-#   * EXISTENTE: deploy/mdo.sh (release por valor), deploy/md-doctor.sh,
-#     deploy/recover_channels.sh (la renovacion de Drive es ya NATIVA:
-#     el binario md-drive-oauth, no un script).
-#   * AQUÍ SOLO: el arranque HTTPS (release/OAuth/GitHub), que hace falta
-#     antes de que exista binario nativo, y la reparación del megadaemon.env
-#     (CF y MAX_LOAD) que nadie más hace.
+# * EXISTING: deploy/mdo.sh (release by value), deploy/md-doctor.sh,
+# deploy/recover_channels.sh (Drive renewal is now NATIVE:
+# the md-drive-oauth binary, not a script).
+# * HERE ONLY: the HTTPS boot (release/OAuth/GitHub), which is missing
+# before the native binary exists, and repairing the megadaemon.env
+# (CF and MAX_LOAD) that no one else does.
 #
 # GARANTÍAS: ningún secreto se imprime (sólo sha16); `--solo-auditar` no
-# escribe nada; un paso que falla no corta el rescate; el código de salida es
-# el PEOR de todos (0 OK · 1 avisos · 2 críticos · 3 uso); es idempotente.
+# write nothing; a failed step does not cut off the rescue; the exit code is
+# the WORST of all (0 OK · 1 warnings · 2 critical · 3 use); It is idempotent.
 # =============================================================================
 
 set -u
 
-# Los argumentos originales: hacen falta para reejecutarse como root.
+# The original arguments: are required to re-execute as root.
 ARGS_ORIG="$*"
 
 REPO="boolforge/megadaemon"
 RAW="https://raw.githubusercontent.com/$REPO/main"
 
-# --- ajustes -----------------------------------------------------------------
+# --- settings -----------------------------------------------------------------
 PREFIXO="${MEGADAEMON_PREFIX:-/data/adb/megadaemon}"
 SERVICED="${MEGADAEMON_SERVICE_D:-/data/adb/service.d}"
 ESTADO="${MEGADAEMON_STATE_DIR:-$PREFIXO/state}"
@@ -55,16 +55,16 @@ SALIDA_JSON=0
 HACER_DRIVE=1
 HACER_GITHUB=1
 PEOR_RC=0
-# Techos de tiempo de los pasos que pueden tardar (MEASURED: sin techo, un
-# instalador que se queda esperando cuelga el rescate entero).  El banco los
-# baja con MD_TECHO_*; en el móvil valen estos.
+# Time ceilings of the steps that may take (MEASURED: without ceiling, a
+# installer that is waiting hangs up the entire ransom).  The bank
+# low with MD_ROOF_*; These are valid on mobile.
 TECHO_RECUPERAR="${MD_TECHO_RECUPERAR:-240}"
 TECHO_INSTALAR="${MD_TECHO_INSTALAR:-420}"
-# Cada cuántos segundos se recuerda que el paso sigue trabajando (latido).
-# Sin esto, un paso largo deja el terminal mudo y parece colgado.
+# Every how many seconds you are reminded that the step is still working (beat).
+# Without this, a long step leaves the terminal silent and appears to hang.
 LATIDO="${MD_LATIDO:-15}"
-# Cuánto se espera tras relanzar algo en las estrategias del "a saco".
-# El banco lo baja a 0 para que la CI no tarde minutos.
+# How much is expected after relaunching something in the "sack" strategies.
+# The bank lowers it to 0 so that the CI does not take minutes.
 ESPERA_ESTRATEGIA="${MD_ESPERA_ESTRATEGIA:-3}"
 
 log()  { printf '%s\n' "$*"; }
@@ -73,17 +73,17 @@ nota() { printf '    %s\n' "$*"; }
 aviso(){ printf '    [AVISO] %s\n' "$*" >&2; }
 critico() { printf '    [CRITICO] %s\n' "$*" >&2; }
 acumula() {
-  # El código de un paso se ACOTA a 0..3 (0 ok · 1 avisos · 2 críticos ·
-  # 3 uso).  MEASURED: sin acotar, un paso cortado por el techo de tiempo
-  # devolvía 143 (128+SIGTERM) y el veredicto final decía "código 143",
-  # que no significa nada para quien lee.
+  # The one-step code is LIMITED to 0..3 (0 ok · 1 warning · 2 critical ·
+  # 3 use).  MEASURED: unbounded, a step cut by the time ceiling
+  # returned 143 (128+SIGTERM) and the final verdict said "code 143",
+  # which means nothing to whoever reads.
   _rc="$1"
   case "$_rc" in ''|*[!0-9]*) _rc=1 ;; esac
   [ "$_rc" -gt 3 ] && _rc=1
   if [ "$_rc" -gt "$PEOR_RC" ]; then PEOR_RC="$_rc"; fi
 }
 
-# --- ayuda (no depende de que el script esté en un fichero) ------------------
+# --- help (does not depend on the script being in a file) ------------------
 for a in "$@"; do
   case "$a" in
     -h|--help)
@@ -123,16 +123,16 @@ done
 es_movil() { [ -d /data/adb ] || [ -f /system/build.prop ]; }
 ES_MOVIL=0; es_movil && ES_MOVIL=1
 ES_ROOT=0; [ "$(id -u 2>/dev/null || echo 1)" = "0" ] && ES_ROOT=1
-# Ganchos de prueba (el banco falsea un móvil): el script NO cambia de
-# comportamiento si no se los pasan.
+# Test hooks (the bank fakes a mobile): the script does NOT change
+# behavior if they are not passed on.
 [ -n "${MEGADAEMON_ES_MOVIL:-}" ] && ES_MOVIL="$MEGADAEMON_ES_MOVIL"
 [ -n "${MEGADAEMON_ES_ROOT:-}" ] && ES_ROOT="$MEGADAEMON_ES_ROOT"
 TIENE_CURL=0; command -v curl >/dev/null 2>&1 && TIENE_CURL=1
 TIENE_WGET=0; command -v wget >/dev/null 2>&1 && TIENE_WGET=1
 ARQ="$(uname -m 2>/dev/null || echo '?')"
 
-# El subconjunto de Android no tiene curl ni wget (MEASURED en el propio repo:
-# crates/forense/src/net.rs).  Se buscan en los sitios habituales.
+# The Android subset does not have curl or wget (MEASURED in the repo itself:
+# crates/forensic/src/net.rs).  They are searched in the usual places.
 if [ "$TIENE_CURL" = "0" ]; then
   for c in /data/data/com.termux/files/usr/bin/curl /system/bin/curl \
            /data/adb/megadaemon/curl; do
@@ -151,11 +151,11 @@ nota "movil: $ES_MOVIL   root: $ES_ROOT   arq: $ARQ"
 nota "prefijo: $PREFIXO   estado: $ESTADO"
 nota "curl: $TIENE_CURL   wget: $TIENE_WGET   red: $( [ "$TIENE_CURL" = 1 ] || [ "$TIENE_WGET" = 1 ] && echo posible || echo 'sin descargador')"
 
-# --- dónde escribir los temporales -------------------------------------------
-# MEASURED (2026-12-01, móvil del jefe): en Android NO existe /tmp (ni /data/tmp)
+# --- where to write the temps -------------------------------------------
+# MEASURED (2026-12-01, boss's mobile): on Android there is NO /tmp (nor /data/tmp)
 # y, al subir con `su`, el TMPDIR de Termux puede no venir.  Un `> /tmp/...`
-# falla y el paso se cae.  Aquí se busca el PRIMER directorio que exista Y sea
-# escribible, y se comprueba de verdad (se crea un fichero dentro).
+# fails and the step falls.  Here we look for the FIRST directory that exists AND is
+# writable, and it is actually checked (a file is created inside).
 DIR_TMP=""
 for _d in "${TMPDIR:-}" /data/data/com.termux/files/usr/tmp /data/local/tmp \
           /tmp "${HOME:-}" .; do
@@ -168,10 +168,10 @@ for _d in "${TMPDIR:-}" /data/data/com.termux/files/usr/tmp /data/local/tmp \
   fi
 done
 
-# --- subir a root (sin root no se toca /data/adb) ----------------------------
+# --- upload to root (without root /data/adb is not touched) ----------------------------
 # MEASURED: si `su` NO da root (lo deniega el usuario), el script se re-escalaba
-# en bucle para siempre.  El marcador MD_RESCATE_RAIZ lo impide: una vez
-# intentada la escalada, no se vuelve a intentar.
+# on loop forever.  The MD_RESCATE_ROOT flag prevents this: once
+# Once the climb is attempted, it is not attempted again.
 if [ "$ES_MOVIL" = "1" ] && [ "$ES_ROOT" = "0" ] && [ -z "${MD_RESCATE_RAIZ:-}" ]; then
   if command -v su >/dev/null 2>&1; then
     _yo="${DIR_TMP:-.}/md-rescate.$$.sh"
@@ -194,7 +194,7 @@ fi
 
 # --- utilidades --------------------------------------------------------------
 descargar() {
-  # descargar URL DESTINO ; 0 = ok.  Verifica que el fichero no está vacío.
+  # download DESTINATION URL ; 0 = ok.  Verify that the file is not empty.
   _u="$1"; _d="$2"
   [ -n "$_u" ] && [ -n "$_d" ] || return 1
   if [ "$TIENE_CURL" = "1" ]; then
@@ -211,33 +211,33 @@ descargar() {
 
 sha16() { sha256sum "$1" 2>/dev/null | cut -c1-16; }
 
-# Ejecuta un comando y MUESTRA su salida sin perder el código de salida.
+# Executes a command and SHOWS its output without losing the exit code.
 # MEASURED: con `cmd | sed` el `$?` es el de `sed` (siempre 0) => el veredicto
-# mentía.  Aquí se captura la salida primero y el estado después.
+# I was lying.  Here the output is captured first and the state later.
 #
 # MEASURED (2026-12-01, móvil del jefe): con `salida=$(cmd 2>&1)` la salida se
-# BUFFERIZA hasta que el comando TERMINA.  La fase de instalación tarda
-# MINUTOS (14 MB que descomprimir e instalar en un móvil saturado, load1=58)
+# BUFFERS until the command ENDS.  The installation phase takes
+# MINUTES (14 MB to unzip and install on a saturated mobile, load1=58)
 # => el terminal se quedaba en silencio y el rescate PARECÍA COLGADO.  Aquí la
-# salida se vuelca EN VIVO, con un latido cada 15 s para que se vea que sigue
-# trabajando.
+# output is dumped LIVE, with a beat every 15 s so that it can be seen that it is still
+# working.
 #
-# MEASURED 2: el volcado va por LÍNEAS (no por bytes) para no partir una línea
+# MEASURED 2: the dump goes by LINES (not by bytes) so as not to break a line
 # por la mitad.  La última línea puede llegar sin `\n` (un instalador que
 # muere a media frase): `wc -l` NO la cuenta, así que el volcado final no
-# puede fiarse del recuento y tiene que volcar el resto entero.
+# You can trust the count and have to write down the entire rest.
 #
 # MEASURED 3: `TECHO` es el presupuesto de segundos.  El kit de canales espera
-# hasta 150 s a que aparezca la URL del túnel y el instalador tiene su propio
-# health-check (120 s): en un rescate, esperar sin límite NO vale.  Cuando el
-# techo vence se CORTA el paso y se sigue (no se cuelga el rescate entero).
+# up to 150 s for the tunnel URL to appear and the installer has its own
+# health-check (120 s): in a rescue, waiting without limit is NOT worth it.  When the
+# ceiling expires, CUT the step and continue (the entire rescue is not hung).
 TECHO=""
 VISTOS=0
 IMPRESO=0
 FICH_TMP=""
 
 _vuelca() {
-  # Vuelca lo NUEVO del fichero de salida (por líneas) e indenta.
+  # Dump the NEW from the output file (by lines) and indent.
   IMPRESO=0
   [ -n "$FICH_TMP" ] || return 0
   [ -f "$FICH_TMP" ] || return 0
@@ -257,8 +257,8 @@ _vuelca_final() {
   [ -n "$FICH_TMP" ] || return 0
   [ -f "$FICH_TMP" ] || return 0
   sed -n "$((VISTOS + 1)),\$p" "$FICH_TMP" 2>/dev/null | sed 's/^/    /'
-  # Si lo último no era un salto de línea, se añade: si no, el siguiente
-  # mensaje (o el latido) sale pegado a la línea anterior.
+  # If the last was not a line break, add: if not, the next
+  # message (or the heartbeat) comes out attached to the previous line.
   if [ -s "$FICH_TMP" ]; then
     _nl=$(tail -c 1 "$FICH_TMP" 2>/dev/null | wc -l 2>/dev/null)
     case "$_nl" in ''|*[!0-9]*) _nl=1 ;; esac
@@ -269,7 +269,7 @@ _vuelca_final() {
 
 correr() {
   # $@ = comando.  Muestra su salida EN VIVO y devuelve su código de salida.
-  # SIN techo de tiempo.
+  # NO time limit.
   TECHO=""
   _correr "$@"
 }
@@ -283,8 +283,8 @@ correr_con_limite() {
 _correr() {
   # El cuerpo de verdad.  `TECHO` (vacío = sin techo) lo pone el llamante.
   if [ -z "$FICH_TMP" ]; then
-    # Sin sitio donde escribir (no debería pasar): modo ANTIGUO, bufferizado.
-    # Es peor (parece un cuelgue), pero no se cae el paso.
+    # No place to write (should not happen): OLD mode, buffered.
+    # It's worse (it looks like a crash), but the step doesn't fall.
     _buf="$("$@" 2>&1)"
     _rc=$?
     [ -n "$_buf" ] && printf '%s\n' "$_buf" | sed 's/^/    /'
@@ -296,8 +296,8 @@ _correr() {
   _cortado=0
   "$@" > "$FICH_TMP" 2>&1 &
   _pid=$!
-  # El techo se comprueba AQUÍ, en el propio bucle (que gira cada segundo):
-  # así no hace falta ningún proceso en segundo plano y no queda ningún
+  # The ceiling is checked HERE, in the loop itself (which rotates every second):
+  # This way no background process is needed and there is no left
   # `sleep` huérfano por el camino (MEASURED: con un guardián aparte, los
   # `sleep` del techo se quedaban vivos al terminar el paso).
   while kill -0 "$_pid" 2>/dev/null; do
@@ -306,8 +306,8 @@ _correr() {
     if [ -n "$TECHO" ] && [ $((_ahora - _tini)) -ge "$TECHO" ]; then
       _cortado=1
       kill "$_pid" 2>/dev/null
-      # Si el paso ignora el SIGTERM, se le acaba la paciencia (3 s) y se
-      # le mata.  Un paso bien portado muere enseguida: sin penalización.
+      # If the step ignores the SIGTERM, it runs out of patience (3 s) and
+      # it kills him.  A well-behaved step dies immediately: without penalty.
       _n=0
       while [ "$_n" -lt 3 ] && kill -0 "$_pid" 2>/dev/null; do
         sleep 1
@@ -338,7 +338,7 @@ _correr() {
 }
 
 # Fija una clave en un fichero KEY=VALUE sin `sed -i` (que no es igual en
-# toybox, busybox ni GNU): se reescribe el fichero entero.
+# toybox, busybox or GNU): the entire file is rewritten.
 set_env() {
   _f="$1"; _k="$2"; _v="$3"
   [ -f "$_f" ] || : > "$_f"
@@ -373,17 +373,17 @@ preguntar() {
   fi
 }
 
-# --- el portón, PERSISTENTE --------------------------------------------------
+# --- the gate, PERSISTENT --------------------------------------------------
 # MEASURED (2026-12-01): el portón se quedaba en $HOME (que en Android es
-# TEMPORAL) o en /data/local/tmp (que Android borra al reiniciar).  Con eso,
+# TEMPORARY) or in /data/local/tmp (which Android deletes when restarting).  With that,
 # la Web UI (`/api/rescate`) no encontraba nada que lanzar y el rescate sólo
-# se podía repetir pegando el comando a mano.
+# It could be repeated by pasting the command by hand.
 #
 # Aquí se copia el portón a `<prefijo>/md-rescate.sh`, que sí sobrevive al
-# reinicio (es el directorio que usa Magisk/service.d).  Con eso, el mismo
-# comando que se pegó una vez se puede lanzar DESDE EL NAVEGADOR.
+# reboot (it is the directory that Magisk/service.d uses).  With that, the same
+# command that was pasted once can be launched FROM THE BROWSER.
 #
-# Con el cuidado de no copiarse encima de sí mismo (la Web UI lo invoca
+# Being careful not to copy over itself (the Web UI invokes it
 # DESDE ahí: un `cp` a sí mismo lo truncaría a cero).
 instalar_porton_persistente() {
   _yo="$1"
@@ -402,9 +402,9 @@ instalar_porton_persistente() {
   return 1
 }
 
-# --- 1) el entorno local: lo que NO necesita red -----------------------------
-# Éste es el núcleo del rescate de un Termux averiado: el móvil tiene que
-# funcionar aunque Termux esté muerto y aunque no haya red.
+# --- 1) the local environment: what does NOT need network -----------------------------
+# This is the core of rescuing a damaged Termux: the mobile phone has to
+# work even if Termux is dead and even if there is no network.
 paso "1. REPARAR EL ENTORNO LOCAL (sin red)"
 if [ "$SOLO_AUDITAR" = "1" ]; then
   nota "omitido (--solo-auditar no escribe nada)"
@@ -420,8 +420,8 @@ else
     mkdir -p "$(dirname "$ENVF")" 2>/dev/null || true
     [ -f "$ENVF" ] || : > "$ENVF"
 
-    # (0) el portón se queda en el prefijo (persistente).  Con esto, la Web UI
-    #     puede lanzar el rescate sin que nadie pegue el comando a mano.
+    # (0) the gate remains in the prefix (persistent).  With this, the Web UI
+    # You can launch the rescue without anyone sticking the command by hand.
     if instalar_porton_persistente "$0"; then
       :
     else
@@ -429,14 +429,14 @@ else
       acumula 1
     fi
 
-    # (a) el prefijo: el móvil real usa /data/adb/megadaemon (PERSISTENTE).
-    #     /data/local/tmp se BORRA al reiniciar (MEASURED, lo dice el propio repo).
+    # (a) the prefix: the real mobile uses /data/adb/megadaemon (PERSISTENT).
+    # /data/local/tmp is DELETED upon reboot (MEASURED, the repo itself says so).
     set_env "$ENVF" MEGADAEMON_STATE_DIR "$ESTADO"
     set_env "$ENVF" MEGADAEMON_LISTEN "127.0.0.1:$PUERTO"
 
-    # (b) CLOUDFLARED: el watchdog mira SÓLO en la ruta de Termux
-    #     (tunnel-watchdog.sh:65).  Con Termux roto, el watchdog no puede
-    #     relanzar el túnel.  Se le da la ruta REAL, que además existe.
+    # (b) CLOUDFLARED: the watchdog looks ONLY on the Termux route
+    # (tunnel-watchdog.sh:65).  With Termux broken, the watchdog cannot
+    # relaunch the tunnel.  You are given the REAL route, which also exists.
     CF_REAL=""
     for c in "$PREFIXO/cloudflared" /data/data/com.termux/files/usr/bin/cloudflared \
              /data/local/tmp/megadaemon/cloudflared; do
@@ -450,17 +450,17 @@ else
       acumula 1
     fi
 
-    # (c) MAX_LOAD: con el guard de 8 y load1=58 el watchdog NUNCA recupera
-    #     el túnel (MEASURED en tunnel-watchdog.log).  Se sube el listón.
+    # (c) MAX_LOAD: with the guard of 8 and load1=58 the watchdog NEVER recovers
+    # the tunnel (MEASURED in tunnel-watchdog.log).  The bar is raised.
     set_env "$ENVF" MAX_LOAD 64
     nota "MAX_LOAD=64 (antes 8: con load1=58 no relanzaba el túnel)"
 
-    # (d) el tope de RSS del daemon: el supervisor lo mataba al crecer.
+    # (d) the daemon's RSS limit: the supervisor killed it when it grew.
     set_env "$ENVF" MEGADAEMON_DAEMON_RSS_MAX_KB 393216
     nota "tope de RSS del daemon -> 384 MB (antes 200 MB)"
 
-    # (e) la URL del túnel: "api.trycloudflare.com" NO es un túnel (es la API
-    #     de Cloudflare) y el watchdog la daba por VIVA con un 403.
+    # (e) the tunnel URL: "api.trycloudflare.com" is NOT a tunnel (it is the API
+    # from Cloudflare) and the watchdog declared it ALIVE with a 403.
     for u in "$PREFIXO/tunnel.url" "$ESTADO/tunnel.url"; do
       if [ -f "$u" ]; then
         _v="$(tr -d '\r\n' < "$u" 2>/dev/null)"
@@ -473,7 +473,7 @@ else
       fi
     done
 
-    # (f) el stack en service.d (sobrevive a un reinicio del móvil).
+    # (f) the stack in service.d (survives a mobile reboot).
     for s in 97-megadaemon-keeper.sh 98-cloudflared.sh 99-megadaemon.sh; do
       if [ ! -f "$SERVICED/$s" ]; then
         aviso "falta $SERVICED/$s (el stack no arrancará solo al reiniciar)"
@@ -484,38 +484,38 @@ else
   fi
 fi
 
-# --- 2) las herramientas: de donde salen ------------------------------------
+# --- 2) the tools: where they come from ------------------------------------
 paso "2. HERRAMIENTAS (forense nativo + scripts del repo)"
 # MEASURED: `/tmp` no existe en Android; el directorio de trabajo tiene que
-# estar en un sitio escribible DE VERDAD (DIR_TMP ya lo ha comprobado).
+# be on a REAL writable site (DIR_TMP has already checked this).
 TRABAJO="${DIR_TMP:-.}/md-rescate.$$"
 mkdir -p "$TRABAJO" 2>/dev/null || TRABAJO="."
-# El fichero de la salida EN VIVO: en el directorio de trabajo (ya probado).
+# The LIVE output file: in the working directory (already tested).
 if : > "$TRABAJO/salida.out" 2>/dev/null; then
   FICH_TMP="$TRABAJO/salida.out"
 else
   FICH_TMP=""
   aviso "sin sitio para la salida en vivo: los pasos saldrán a la vez (bufferizados) y parecerán colgados"
 fi
-# Si el script vive dentro de un repo, se usan sus artefactos (PC).
+# If the script lives inside a repo, its artifacts (PC) are used.
 RAIZ=""
 case "$0" in
   */*) RAIZ="$(CDPATH= cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)" ;;
 esac
 MDDOCTOR_BIN=""
-# MEASURED (2026-12-01): el orden importa.  El forense que hay en el movil
-# puede ser VIEJO (el jefe lo ejecuto a mano desde /data/adb/megadaemon), y
-# el binario que acaba de instalar el instalador va a otro sitio.  El
-# primero que se usa es el recien descargado de la release, verificado por
-# valor: si el rescate dice una cosa del movil, tiene que ser con el
-# codigo nuevo.
+# MEASURED (2026-12-01): order matters.  The forensic in the cell phone
+# it may be OLD (the boss ran it by hand from /data/adb/megadaemon), and
+# the binary that the installer just installed goes somewhere else.  He
+# The first one used is the one recently downloaded from the release, verified by
+# value: if the rescue says one thing about the cell phone, it has to be with the
+# new code.
 for c in "${MDDOCTOR:-}" "$TRABAJO/mddoctor" "$PREFIXO/bin/mddoctor" \
          "$PREFIXO/mddoctor" "${RAIZ:+$RAIZ/dist/mddoctor}" \
          "${RAIZ:+$RAIZ/dist/mddoctor-rust-host}" "${RAIZ:+$RAIZ/tools/mddoctor}"; do
   [ -n "$c" ] && [ -x "$c" ] && { MDDOCTOR_BIN="$c"; break; }
 done
 if [ -z "$MDDOCTOR_BIN" ] && [ "$TIENE_CURL" = "1" ]; then
-  # La release del forense, verificada por valor.
+  # The forensic release, verified by value.
   _tag="$(curl -fsSL --max-time 20 "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null \
           | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
   if [ -n "$_tag" ]; then
@@ -528,9 +528,9 @@ if [ -z "$MDDOCTOR_BIN" ] && [ "$TIENE_CURL" = "1" ]; then
     fi
   fi
 fi
-# Si no hay binario pero hay compilador, se compila el forense de C
-# (tools/mddoctor.c): en un PC es la unica forma de tener auditoria
-# forense (en el movil esta el asset de la release).
+# If there is no binary but there is a compiler, the C forensic is compiled
+# (tools/mddoctor.c): on a PC it is the only way to have an audit
+# forensic (the release asset is on the mobile).
 if [ -z "$MDDOCTOR_BIN" ]; then
   CC_BIN=""
   for c in cc gcc clang; do command -v "$c" >/dev/null 2>&1 && { CC_BIN="$c"; break; }; done
@@ -549,8 +549,8 @@ else
   acumula 1
 fi
 
-# El instalador de UNA SOLA descarga (paquete embebido, cero red después).
-# (En modo auditoría no se baja: son 14 MB que no se usan.)
+# The SINGLE download installer (embedded package, zero network after).
+# (In audit mode it is not downloaded: there are 14 MB that are not used.)
 if [ "$SOLO_AUDITAR" = "0" ] && [ ! -s "$TRABAJO/autocontenido.sh" ]; then
   if descargar "https://github.com/$REPO/releases/latest/download/megadaemon-movil-autocontenido.sh" \
               "$TRABAJO/autocontenido.sh"; then
@@ -561,10 +561,10 @@ if [ "$SOLO_AUDITAR" = "0" ] && [ ! -s "$TRABAJO/autocontenido.sh" ]; then
   fi
 fi
 
-# Los scripts del repo que hacen el trabajo pesado (se reutilizan, no se
-# reimplementan).  Se descargan sueltos: el tarball del repo pesa ~100 MB.
+# The repo scripts that do the heavy lifting (they are reused, not
+# reimplement).  They are downloaded loose: the repo tarball weighs ~100 MB.
 # MEASURED (2026-12-07): `tools/renovar-drive.sh` ya NO se descarga: la
-# renovacion de la credencial de Drive es el binario NATIVO
+# Drive credential renewal is the NATIVE binary
 # `md-drive-oauth` (crate `crates/drive-oauth`), que va en el stack.
 for f in deploy/mdo.sh deploy/md-doctor.sh deploy/recover_channels.sh \
          deploy/96-megadaemon-cuidado.sh; do
@@ -578,15 +578,15 @@ for f in deploy/mdo.sh deploy/md-doctor.sh deploy/recover_channels.sh \
   fi
 done
 
-# --- el shim: el stack presente en CUALQUIER entorno ------------------------
-# MEASURED (2026-12-01, móvil del jefe): el stack de MegaDaemon vive en
-# /data/adb/megadaemon (Magisk, root) y ese directorio NO está en el PATH de
-# los entornos de las apps: ni en el de Antigravity (/data/user/0/com.agy/
-# files/runtime/bin), ni en el de Termux, ni en el de cualquier otra app.
-# Por eso "tener Antigravity" y "tener el móvil" son cosas distintas.
+# --- the shim: the stack present in ANY environment ------------------------
+# MEASURED (2026-12-01, boss mobile): MegaDaemon stack lives in
+# /data/adb/megadaemon (Magisk, root) and that directory is NOT in the PATH of
+# the app environments: nor in the Antigravity environment (/data/user/0/com.agy/
+# files/runtime/bin), neither in Termux, nor in any other app.
+# That's why "having Antigravity" and "having your cell phone" are different things.
 #
-# El shim es un script POSIX minúsculo que se instala en el PATH de TODOS
-# los entornos que encuentra.  Al ejecutarse:
+# The shim is a tiny POSIX script that is installed in the EVERYONE PATH
+# the environments it finds.  When executed:
 #   1) si el prefijo real es legible => ejecuta el binario de verdad;
 #   2) si no (sandbox de app sin root) => sube con `su` y ejecuta de verdad;
 #   3) si tampoco => habla con el túnel (curl) => sirve desde FUERA.
@@ -594,15 +594,15 @@ SHIM_NOMBRE="megadaemon"
 SHIM_DIRS=""
 shim_cuerpo() {
   # El contenido del shim.  Se escribe con un 'cat' a fichero (sin `sed -i`:
-  # no es portable en toybox) y se instala donde haya PATH.
+  # It is not portable in toybox) and is installed wherever there is PATH.
   cat <<'SHIMEOF'
 #!/system/bin/sh
-# megadaemon — SHIM: encuentra el stack real de MegaDaemon y lo usa.
+# megadaemon — SHIM: Finds MegaDaemon's real stack and uses it.
 #
-# MEASURED (2026-12-01): el stack vive en /data/adb/megadaemon (Magisk, root)
-# y ese directorio NO está en el PATH de los entornos de las apps (ni en el
-# de Antigravity, ni en el de Termux, ni en el de ninguna otra).  Este shim
-# se instala en todos esos PATH y lo deja utilizable:
+# MEASURED (2026-12-01): the stack lives in /data/adb/megadaemon (Magisk, root)
+# and that directory is NOT in the PATH of the apps' environments (nor in the
+# of Antigravity, nor in that of Termux, nor in that of any other).  This shim
+# It installs itself in all those PATHs and leaves it usable:
 #   1) prefijo legible  -> se ejecuta el binario de verdad;
 #   2) sin root         -> `su` y el binario de verdad;
 #   3) sin nada de eso  -> el túnel (curl): sirve desde FUERA del móvil.
@@ -614,8 +614,8 @@ for p in $PREFIXOS; do
   if [ -d "$p" ]; then STADO="$p"; break; fi
 done
 
-# La URL del túnel: del estado (o del canal).  Con esto el shim sirve
-# desde FUERA del móvil (por HTTPS), que es lo que pedía el jefe.
+# The tunnel URL: of the state (or channel).  With this the shim serves
+# from OUTSIDE the mobile (via HTTPS), which is what the boss asked for.
 TUNEL="${MEGADAEMON_TUNEL:-}"
 if [ -z "$TUNEL" ] && [ -n "$STADO" ]; then
   for u in "$STADO/state/tunnel.url" "$STADO/tunnel.url"; do
@@ -656,7 +656,7 @@ case "$CMD" in
   instalar|install) shift; exec "${MEGADAEMON_SHIM:-/data/adb/megadaemon/megadaemon-shim.sh}" instalar "$@" ;;
 esac
 
-# 1) el binario real, si este entorno puede leerlo
+# 1) the actual binary, if this environment can read it
 for p in $PREFIXOS; do
   [ -n "$p" ] || continue
   for b in "$p/$CMD" "$p/bin/$CMD"; do
@@ -674,7 +674,7 @@ if command -v su >/dev/null 2>&1; then
   done
 fi
 
-# 3) ni local ni root: el túnel (si hay curl y URL)
+# 3) neither local nor root: the tunnel (if there is curl and URL)
 if command -v curl >/dev/null 2>&1 && [ -n "${TUNEL:-}" ]; then
   case "$CMD" in
     estado|status|health|canal|channel)
@@ -688,11 +688,11 @@ SHIMEOF
 }
 
 shim_dirs() {
-  # Los PATH de los entornos que existen en ESTE móvil.  Cada uno es un
-  # directorio de verdad: si no existe, no se toca.
+  # The PATHs of the environments that exist on THIS mobile.  Each one is a
+  # real directory: if it does not exist, it is not touched.
   #
-  # MD_SHIM_DIRS: el banco falsea el móvil y pasa aquí la lista (con
-  # espacios).  Si está puesta, SUSTITUYE a la lista real.
+  # MD_SHIM_DIRS: the bank fakes the mobile phone and passes the list here (with
+  # spaces).  If set, REPLACES the actual list.
   SHIM_DIRS=""
   if [ -n "${MD_SHIM_DIRS:-}" ]; then
     for d in $MD_SHIM_DIRS; do
@@ -710,7 +710,7 @@ shim_dirs() {
     "/sdcard/megadaemon/bin"; do
     [ -d "$d" ] && [ -w "$d" ] && SHIM_DIRS="$SHIM_DIRS $d"
   done
-  # El HOME del que ejecuta esto, si está en el PATH de verdad.
+  # The HOME of the person executing this, if it is in the real PATH.
   [ -n "${HOME:-}" ] && [ -d "${HOME}/.local/bin" ] && [ -w "${HOME}/.local/bin" ] && \
     SHIM_DIRS="$SHIM_DIRS ${HOME}/.local/bin"
   [ -n "${HOME:-}" ] && [ -d "${HOME}/bin" ] && [ -w "${HOME}/bin" ] && \
@@ -718,7 +718,7 @@ shim_dirs() {
 }
 
 fase_shim() {
-  # Instala el shim en todos los entornos.  Idempotente.
+  # Install the shim in all environments.  Idempotent.
   paso "SHIM: el stack presente en TODOS los entornos"
   shim_dirs
   if [ -z "$SHIM_DIRS" ]; then
@@ -729,21 +729,21 @@ fase_shim() {
   _shim_src="$TRABAJO/$SHIM_NOMBRE"
   shim_cuerpo > "$_shim_src" 2>/dev/null
   chmod 755 "$_shim_src" 2>/dev/null
-  # Se guarda también junto al stack (para poder reinstallarlo).
+  # It is also saved next to the stack (to be able to reinstall it).
   if [ -d "$PREFIXO" ] && [ -w "$PREFIXO" ]; then
     cp -f "$_shim_src" "$PREFIXO/$SHIM_NOMBRE" 2>/dev/null && \
       chmod 755 "$PREFIXO/$SHIM_NOMBRE" 2>/dev/null && \
       nota "shim en $PREFIXO/$SHIM_NOMBRE"
   fi
-  # El cuidado automático: se instala en service.d para que, tras cada
-  # reinicio, el shim vuelva a estar en todos los entornos y la credencial
-  # de Google se refresque sola (MEASURED: el token se quedaba obsoleto y
-  # nadie se enteraba).
+  # Automatic care: it is installed in service.d so that, after each
+  # reboot, the shim is back in all environments and the credential
+  # of Google refreshes itself (MEASURED: the token became obsolete and
+  # no one knew).
   if [ -s "$TRABAJO/96-megadaemon-cuidado.sh" ] && [ -d "$SERVICED" ] && [ -w "$SERVICED" ]; then
     if cp -f "$TRABAJO/96-megadaemon-cuidado.sh" "$SERVICED/96-megadaemon-cuidado.sh" 2>/dev/null; then
       chmod 755 "$SERVICED/96-megadaemon-cuidado.sh" 2>/dev/null
       nota "cuidado automático instalado en $SERVICED/96-megadaemon-cuidado.sh"
-      # Y se ejecuta ahora (no espera al próximo reinicio).
+      # And it runs now (it doesn't wait for the next reboot).
       correr sh "$SERVICED/96-megadaemon-cuidado.sh"
     else
       aviso "no se pudo instalar el cuidado automático en $SERVICED"
@@ -759,7 +759,7 @@ fase_shim() {
       aviso "no se pudo instalar el shim en $d"
     fi
   done
-  # Los enlaces a los binarios reales, en el mismo directorio, para que
+  # Links to the actual binaries, in the same directory, so that
   # `mddoctor`, `channel-publish`... también estén disponibles.
   _n2=0
   for d in $SHIM_DIRS; do
@@ -776,11 +776,11 @@ fase_shim() {
   return 1
 }
 
-# --- 3) los canales: PRIMERO recuperar (para que el daemon ya esté vivo) ---
+# --- 3) the channels: FIRST recover (so the daemon is already alive) ---
 if [ "$ES_MOVIL" = "1" ] && [ "$ES_ROOT" = "1" ] && [ "$SOLO_AUDITAR" = "0" ]; then
   if [ -s "$TRABAJO/recover_channels.sh" ]; then
     paso "3. RECUPERAR: túnel + daemon + URL (antes de instalar: así el instalador encuentra /health respondiendo)"
-    # Con el prefijo que usa el móvil de verdad, y con techo de tiempo.
+    # With the prefix that the real cell phone uses, and with a time limit.
     MEGADAEMON_PREFIX="$PREFIXO" correr_con_limite "$TECHO_RECUPERAR" \
       sh "$TRABAJO/recover_channels.sh"
     acumula $?
@@ -789,10 +789,10 @@ if [ "$ES_MOVIL" = "1" ] && [ "$ES_ROOT" = "1" ] && [ "$SOLO_AUDITAR" = "0" ]; t
   fi
 fi
 
-# --- 4) instalar lo último ---------------------------------------------------
-# MEASURED (2026-12-01, móvil del jefe): la fase de instalación duraba MINUTOS
+# --- 4) install the latest ---------------------------------------------------
+# MEASURED (2026-12-01, boss mobile): the installation phase lasted MINUTES
 # y el terminal se quedaba MUDO => parecía colgado.  Ahora la salida sale en
-# vivo (con latido cada 15 s) y hay un techo de 420 s: o acaba, o se corta.
+# alive (with a beat every 15 s) and there is a ceiling of 420 s: either it ends or it is cut off.
 if [ "$SOLO_AUDITAR" = "0" ] && [ "$ES_MOVIL" = "1" ]; then
   nota "esto puede tardar varios minutos (14 MB que descomprimir e instalar); la salida sale EN VIVO: no lo mates"
 fi
@@ -803,42 +803,42 @@ elif [ "$ES_MOVIL" != "1" ]; then
   paso "4. INSTALAR"
   nota "omitido (no es un móvil)"
 elif [ -s "$TRABAJO/autocontenido.sh" ]; then
-  # El AUTOCONTENIDO: UNA descarga con el paquete dentro y CERO red después
-  # (MEASURED 2026-11-30: con cualquiera de los tres pasos de red caído, el
-  # móvil se quedaba sin daemon).
+  # SELF-CONTENT: ONE download with the package inside and ZERO network afterwards
+  # (MEASURED 2026-11-30: with any of the three network passes down, the
+  # mobile was left without daemon).
   paso "4. INSTALAR (autocontenido: una descarga, cero red después)"
-  # MD_PREFIX: el autocontenido usa ese nombre (tools/megadaemon-movil-
+  # MD_PREFIX: the autocontent uses that name (tools/megadaemon-movil-
   # autocontenido.sh.in:33), no MEGADAEMON_PREFIX.
-  # MEASURED: el autocontenido IGNORA los argumentos posicionales: sólo
+  # MEASURED: self-contained IGNORES positional arguments: only
   # reenvía `${MD_ARGS:-}` al instalador de verdad (tools/megadaemon-movil-
   # autocontenido.sh.in:98) => pasarle `--timeout=60` NO hace nada.  Por eso
-  # el presupuesto real es el TECHO de aquí (420 s) y no se toca el interno
-  # (120 s): bajarlo en un móvil saturado daría un fallo FALSO (y, por el
-  # camino, un rollback a una instalación peor).
-  # El techo de 420 s NO es un adorno: sin él, un instalador que se queda
-  # esperando deja el rescate colgado para siempre (MEASURED: el jefe lo viu).
+  # The real budget is the CEILING here (420 s) and the internal one is not touched
+  # (120 s): downloading it on a saturated mobile would give a FALSE error (and, therefore,
+  # path, a rollback to a worse installation).
+  # The 420 s ceiling is NOT an ornament: without it, an installer who is left
+  # waiting leaves the ransom hanging forever (MEASURED: the boss saw him).
   MD_PREFIX="$PREFIXO" correr_con_limite "$TECHO_INSTALAR" \
     sh "$TRABAJO/autocontenido.sh"
   rc=$?
   acumula "$rc"
   [ "$rc" = "0" ] && nota "instalado (autocontenido)"
   # Se vuelve a buscar: ahora puede haber uno nuevo en <prefijo>/bin, pero
-  # el recien descargado de la release sigue siendo el mas nuevo.
+  # The one just downloaded from the release is still the newest.
   for c in "$TRABAJO/mddoctor" "$PREFIXO/bin/mddoctor" "$PREFIXO/mddoctor"; do
     [ -n "$c" ] && [ -x "$c" ] && { MDDOCTOR_BIN="$c"; break; }
   done
 elif [ -s "$TRABAJO/mdo.sh" ]; then
   paso "4. INSTALAR LA ÚLTIMA RELEASE (por valor, atómico, con rollback)"
-  # Sin bajar el presupuesto interno del health-check (120 s): en un móvil
-  # saturado un corte antes de tiempo daría un fallo FALSO y el instalador
-  # haría ROLLBACK a una instalación peor.  El corte lo pone el techo de 420 s.
+  # Without lowering the internal budget of the health-check (120 s): on a mobile
+  # saturated, a premature cut would give a FALSE fault and the installer
+  # I would ROLLBACK to a worse installation.  The cut is made by the 420 s ceiling.
   correr_con_limite "$TECHO_INSTALAR" sh "$TRABAJO/mdo.sh"
   rc=$?
   acumula "$rc"
   [ "$rc" = "0" ] && nota "release instalada"
   # El bundle meta deja el forense en <prefijo>/bin: se vuelve a buscar.
   # Se vuelve a buscar: ahora puede haber uno nuevo en <prefijo>/bin, pero
-  # el recien descargado de la release sigue siendo el mas nuevo.
+  # The one just downloaded from the release is still the newest.
   for c in "$TRABAJO/mddoctor" "$PREFIXO/bin/mddoctor" "$PREFIXO/mddoctor"; do
     [ -n "$c" ] && [ -x "$c" ] && { MDDOCTOR_BIN="$c"; break; }
   done
@@ -848,7 +848,7 @@ else
   acumula 1
 fi
 
-# --- 5) recuperar + reparar + diagnosticar (NATIVO) --------------------------
+# --- 5) recover + repair + diagnose (NATIVE) --------------------------
 paso "5. FORENSE: recuperar, reparar y re-auditar (mddoctor todo --apply)"
 if [ -n "$MDDOCTOR_BIN" ]; then
   if [ "$SOLO_AUDITAR" = "1" ]; then
@@ -866,11 +866,11 @@ else
   acumula 2
 fi
 
-# --- 6) los canales (otra vez, ya con lo nuevo instalado) -------------------
+# --- 6) the channels (again, with the new installed) -------------------
 if [ "$ES_MOVIL" = "1" ] && [ "$ES_ROOT" = "1" ] && [ "$SOLO_AUDITAR" = "0" ]; then
   if [ -s "$TRABAJO/recover_channels.sh" ]; then
     paso "6. CANALES otra vez (túnel + daemon + URL, ya con lo nuevo instalado)"
-    # Con el prefijo que usa el móvil de verdad, y con techo de tiempo.
+    # With the prefix that the real cell phone uses, and with a time limit.
     MEGADAEMON_PREFIX="$PREFIXO" correr_con_limite "$TECHO_RECUPERAR" \
       sh "$TRABAJO/recover_channels.sh"
     acumula $?
@@ -880,15 +880,15 @@ if [ "$ES_MOVIL" = "1" ] && [ "$ES_ROOT" = "1" ] && [ "$SOLO_AUDITAR" = "0" ]; t
 fi
 
 # --- 7) GOOGLE DRIVE ---------------------------------------------------------
-# MEASURED (2026-12-01, móvil del jefe): la credencial de Drive estaba
+# MEASURED (2026-12-01, boss mobile): Drive credential was
 # REVOCADA (invalid_grant) y, además, el `refresh_token` RENOVADO se
-# TIRABA: la respuesta de Google traía un token nuevo y el script lo
-# descartaba.  Si Google rota el refresh_token, el fichero acaba con un
-# token muerto y el siguiente refresco falla otra vez.
+# THROWN: Google's response brought a new token and the script
+# discarded  If Google rotates the refresh_token, the file ends up with a
+# dead token and the next refresh fails again.
 guardar_credencial_drive() {
-  # guardar_credencial_drive FICHERO REFRESH_TOKEN_NUEVO
-  # Reescribe el fichero de credenciales de forma ATÓMICA, con copia de
-  # seguridad y 0600.  Nunca imprime el secreto.
+  # save_credencial_drive FILE REFRESH_TOKEN_NEW
+  # Rewrites the credentials file ATOMICLY, with a copy of
+  # security and 0600. It never prints the secret.
   _f="$1"; _new="$2"
   [ -n "$_f" ] && [ -n "$_new" ] && [ -f "$_f" ] || return 1
   _cid="$(leer_json "$_f" client_id)"
@@ -914,9 +914,9 @@ guardar_credencial_drive() {
 }
 
 publicar_estado_credenciales() {
-  # El ESTADO de las credenciales del nodo, SIN secretos: es lo que leen
-  # los nodos (va en el canal público).  Con esto la flota sabe que este
-  # móvil tiene Drive y GitHub, y si le falta alguna.
+  # The STATUS of the node credentials, WITHOUT secrets: it is what they read
+  # the nodes (it goes on the public channel).  With this the fleet knows that this
+  # mobile has Drive and GitHub, and if it is missing any.
   _drive_ok="false"; _drive_sha=""; _github_ok="false"; _github_sha=""
   _c="$ESTADO/gdrive_credentials.json"
   [ -f "$_c" ] && _drive_sha="$(sha16 "$_c")"
@@ -927,13 +927,13 @@ publicar_estado_credenciales() {
   _json="{\"drive\":{\"ok\":$_drive_ok,\"sha16\":\"$_drive_sha\"},\"github\":{\"ok\":$_github_ok,\"sha16\":\"$_github_sha\"}}"
   printf '%s\n' "$_json" > "$ESTADO/credenciales.json" 2>/dev/null
   chmod 600 "$ESTADO/credenciales.json" 2>/dev/null
-  # Y al canal, que es lo que se publica en el repo (lo leen los nodos).
+  # And to the channel, which is what is published in the repo (it is read by the nodes).
   _pub="$PREFIXO/channel-publish"
   [ -x "$_pub" ] && "$_pub" --state-dir "$ESTADO" --campo "credenciales=$_json" \
     >>"$TRABAJO/canal.log" 2>&1
-  # Y se REPUBLICA el canal: la fase 8 lo publicó antes de que el estado de
-  # las credenciales estuviera en el fichero, así que sin esto los nodos se
-  # quedarían con el canal viejo (sin las credenciales).
+  # And the channel is REPUBLISHED: phase 8 published it before the state of
+  # the credentials were in the file, so without this the nodes would be
+  # They would be left with the old channel (without the credentials).
   if [ -x "$_pub" ] && [ -n "${TOK_GITHUB:-}" ]; then
     if MEGADAEMON_GITHUB_TOKEN="$TOK_GITHUB" "$_pub" --repo-publish --state-dir "$ESTADO" \
          >>"$TRABAJO/canal.log" 2>&1; then
@@ -956,13 +956,13 @@ elif [ ! -f "$CRED" ]; then
   aviso "no hay credencial de Drive en $CRED: nada que renovar"
   acumula 1
 else
-  # MEASURED (2026-12-07): la renovacion la hace el binario NATIVO
+  # MEASURED (2026-12-07): the renewal is done by the NATIVE binary
   # `md-drive-oauth` (crate `crates/drive-oauth`), que sustituye al script
   # `tools/renovar-drive.sh` (429 lineas de shell, ya borrado): comprueba el
-  # token (OK / EXPIRED / REVOKED), imprime UNA sola url de autorizacion (la
-  # registrada), canjea el codigo, VALIDA el token nuevo contra la API de
-  # Drive y escribe la credencial 0600 con escritura atomica (si el canje
-  # falla, el fichero bueno queda INTACTO).  El token NUNCA se imprime.
+  # token (OK / EXPIRED / REVOKED), prints ONE authorization url (the
+  # registered), redeem the code, VALIDATE the new token against the API
+  # Drive and write the 0600 credential with atomic writing (if the exchange
+  # fails, the good file remains INTACT).  The token is NEVER printed.
   _renovar="$PREFIXO/md-drive-oauth"
   [ -x "$_renovar" ] || _renovar="$PREFIXO/bin/md-drive-oauth"
   if [ -x "$_renovar" ]; then
@@ -1004,10 +1004,10 @@ if [ "$HACER_GITHUB" = "0" ]; then
 elif [ "$ES_MOVIL" != "1" ]; then
   nota "omitido (no es un móvil: aquí no se plantan tokens)"
 else
-  # (a) buscar el token: fichero del móvil, entorno, o el gh CLI.
+  # (a) search for the token: mobile file, environment, or the gh CLI.
   TOK=""
-  # Los MISMOS candidatos que busca el watchdog (tunnel-watchdog.sh:436):
-  # si el token acaba en un sitio que el watchdog no mira, no se publica.
+  # The SAME candidates that the watchdog (tunnel-watchdog.sh:436) is looking for:
+  # If the token ends up somewhere the watchdog doesn't look at, it isn't published.
   for f in "$GHT" "$PREFIXO/github.token" "$ESTADO/.gh_token" \
            "$ESTADO/github.token" "$HOME/.mavis/github.token" \
            "$HOME/.gh_token" "$HOME/.config/gh/hosts.yml"; do
@@ -1022,7 +1022,7 @@ else
   [ -z "$TOK" ] && [ -n "${GH_TOKEN:-}" ] && { TOK="$GH_TOKEN"; ORIGEN="entorno"; }
   [ -z "$TOK" ] && [ -n "${GITHUB_TOKEN:-}" ] && { TOK="$GITHUB_TOKEN"; ORIGEN="entorno"; }
 
-  # (b) ¿sirve?  Se pregunta a la API real.  12 bytes no son un token.
+  # (b) is it useful?  It asks the actual API.  12 bytes is not a token.
   VALIDO=0
   if [ -n "$TOK" ] && [ "$TIENE_CURL" = "1" ]; then
     _code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 \
@@ -1046,7 +1046,7 @@ else
       nota "plantado en $GHT (0600)"
     fi
     # La publicación la hace el binario NATIVO `channel-publish` (el mismo
-    # que usa el watchdog): aquí no se reimplementa la escritura en el repo.
+    # that uses the watchdog): writing to the repo is not reimplemented here.
     PUB="$PREFIXO/channel-publish"
     [ "$SOLO_AUDITAR" = "1" ] && PUB=""
     if [ -x "$PUB" ]; then
@@ -1089,12 +1089,12 @@ else
   fi
 fi
 
-# --- 10) A SACO: todas las formas de arreglarlo + el volcado -------------
-# MEASURED (2026-12-01, móvil del jefe): "al darle, inténtalo a saco de mil
-# formas de recuperar el sistema y dame stdout la ostia de logs e información
-# del sistema".  Aquí hay 30 estrategias, cada una DICTA lo que ha hecho y por
-# qué (hecha / ya estaba / no aplicaba / falló), y al final el volcado
-# completo del estado del sistema para diagnosing y optimizar.
+# --- 10) TO SACK: all the ways to fix it + the dump -------------
+# MEASURED (2026-12-01, boss's mobile): "when you hit it, try hard
+# ways to recover the system and give me stdout the load of logs and information
+# of the system." Here are 30 strategies, each one DICTATES what you have done and therefore
+# what (done / was already / did not apply / failed), and at the end the dump
+# Complete system status for diagnosing and optimizing.
 ESTRATEGIAS=0
 estrategia() {
   ESTRATEGIAS=$((ESTRATEGIAS + 1))
@@ -1102,7 +1102,7 @@ estrategia() {
 }
 res_estrategia() { printf '%s\n' "$1"; }
 
-# Un fichero del log del stack (los hay en varios sitios).
+# A stack log file (there are several places).
 log_de() {
   for f in "$PREFIXO/$1" "$ESTADO/$1" "/sdcard/$1" "/sdcard/megadaemon-logs/$1" \
            "/data/local/tmp/megadaemon/$1"; do
@@ -1112,7 +1112,7 @@ log_de() {
 }
 
 estrategias_a_saco() {
-  # 1) el prefijo real
+  # 1) the actual prefix
   estrategia "el prefijo del stack"
   if [ -d "$PREFIXO" ]; then
     res_estrategia "ya está ($PREFIXO)"
@@ -1122,7 +1122,7 @@ estrategias_a_saco() {
     res_estrategia "no existe (lo instala la fase 4)"
   fi
 
-  # 2) el directorio de estado
+  # 2) the state directory
   estrategia "el directorio de estado"
   if [ -d "$ESTADO" ]; then
     if [ -w "$ESTADO" ]; then res_estrategia "ya está y se puede escribir ($ESTADO)"
@@ -1133,7 +1133,7 @@ estrategias_a_saco() {
       res_estrategia "creado ($ESTADO)" || res_estrategia "no se pudo crear"
   fi
 
-  # 3) el binario del daemon
+  # 3) the daemon binary
   estrategia "el binario del daemon en servicio"
   _bin="$PREFIXO/megadaemon-core"; [ -x "$_bin" ] || _bin="$PREFIXO/bin/megadaemon-core"
   if [ -x "$_bin" ]; then
@@ -1143,7 +1143,7 @@ estrategias_a_saco() {
     res_estrategia "NO está (sha16 $PREFIXO/megadaemon-core)"
   fi
 
-  # 4) ¿vivo el daemon?
+  # 4) is the daemon alive?
   estrategia "el proceso del daemon"
   _ps="$(ps -A -o ARGS 2>/dev/null | grep '[m]egadaemon-core' | head -1)"
   if [ -n "$_ps" ]; then
@@ -1161,7 +1161,7 @@ estrategias_a_saco() {
     fi
   fi
 
-  # 5) ¿responde /health?  (el cuelgue medido: 68 veces en 49 h)
+  # 5) does /health respond?  (measured hang: 68 times in 49 h)
   estrategia "el daemon responde a /health"
   _h="$(curl -fsSL --max-time 12 "http://127.0.0.1:$PUERTO/health" 2>/dev/null | head -c 120)"
   if [ -n "$_h" ]; then
@@ -1181,7 +1181,7 @@ estrategias_a_saco() {
     fi
   fi
 
-  # 6) la memoria del daemon (el cuelgue por RSS)
+  # 6) daemon memory (RSS crash)
   estrategia "la memoria del daemon (RSS)"
   _rss="$(cat /proc/"$_pid"/status 2>/dev/null | awk '/VmRSS/{print $2}')"
   if [ -n "$_rss" ] && [ "$_rss" -gt 0 ]; then
@@ -1190,7 +1190,7 @@ estrategias_a_saco() {
     res_estrategia "no se pudo medir"
   fi
 
-  # 7) el puerto
+  # 7) the port
   estrategia "el puerto $PUERTO"
   if grep -q ":$(printf '%04X' "$PUERTO" 2>/dev/null) " /proc/net/tcp 2>/dev/null; then
     res_estrategia "escuchando"
@@ -1216,7 +1216,7 @@ estrategias_a_saco() {
     fi
   fi
 
-  # 9) la URL del túnel
+  # 9) the tunnel URL
   estrategia "la URL pública del túnel"
   _u="$(tr -d '\r\n' < "$ESTADO/tunnel.url" 2>/dev/null)"
   case "$_u" in
@@ -1225,7 +1225,7 @@ estrategias_a_saco() {
     *) res_estrategia "BOGUS ($_u): no es un túnel" ;;
   esac
 
-  # 10) el watchdog del túnel
+  # 10) the tunnel watchdog
   estrategia "el watchdog del túnel"
   _wd="$(ps -A -o ARGS 2>/dev/null | grep '[t]unnel-watchdog' | head -1)"
   [ -n "$_wd" ] && res_estrategia "vivo" || res_estrategia "no está (nadie relanza el túnel)"
@@ -1235,7 +1235,7 @@ estrategias_a_saco() {
   _kp="$(ps -A -o ARGS 2>/dev/null | grep '[k]eeper' | head -1)"
   [ -n "$_kp" ] && res_estrategia "vivo" || res_estrategia "no está (nadie reinstala el daemon)"
 
-  # 12) el supervisor instalado
+  # 12) installed supervisor
   estrategia "el supervisor en service.d"
   _sup="$SERVICED/99-megadaemon.sh"
   if [ -x "$_sup" ]; then
@@ -1244,7 +1244,7 @@ estrategias_a_saco() {
     res_estrategia "NO está en $SERVICED"
   fi
 
-  # 13) la carga
+  # 13) the load
   estrategia "la carga del sistema"
   _l="$(cut -d' ' -f1 /proc/loadavg 2>/dev/null)"
   _l0="$(printf '%s' "$_l" | cut -d. -f1)"
@@ -1256,19 +1256,19 @@ estrategias_a_saco() {
     res_estrategia "no se pudo leer"
   fi
 
-  # 14) la memoria del sistema
+  # 14) system memory
   estrategia "la memoria del sistema"
   _mt="$(awk '/MemTotal/{print $2}' /proc/meminfo 2>/dev/null)"
   _ma="$(awk '/MemAvailable/{print $2}' /proc/meminfo 2>/dev/null)"
   [ -n "$_mt" ] && res_estrategia "$(( _mt / 1024 )) MB totales, $(( ${_ma:-0} / 1024 )) MB libres" || \
     res_estrategia "no se pudo leer"
 
-  # 15) el disco
+  # 15) the disk
   estrategia "el espacio en /data"
   _df="$(df -k /data 2>/dev/null | awk 'NR==2{print $4}')"
   [ -n "$_df" ] && res_estrategia "$(( _df / 1024 )) MB libres" || res_estrategia "no se pudo leer"
 
-  # 16) la temperatura
+  # 16) temperature
   estrategia "la temperatura del SoC"
   _t="$(cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null | head -1)"
   if [ -n "$_t" ]; then
@@ -1289,7 +1289,7 @@ estrategias_a_saco() {
   _se="$(getenforce 2>/dev/null)"
   [ -n "$_se" ] && res_estrategia "$_se" || res_estrategia "no se pudo leer"
 
-  # 19) el reloj (un reloj roto rompe el TLS)
+  # 19) the clock (a broken clock breaks TLS)
   estrategia "el reloj (si va mal, el TLS falla)"
   _d="$(date +%s 2>/dev/null)"
   if [ -n "$_d" ]; then
@@ -1313,7 +1313,7 @@ estrategias_a_saco() {
     res_estrategia "sin curl: no se puede comprobar"
   fi
 
-  # 21) los locks rancios del estado
+  # 21) the rancid state locks
   estrategia "los locks rancios del estado"
   _locks="$(find "$ESTADO" -maxdepth 1 -name '*.lock' -mmin +60 2>/dev/null | head -5)"
   if [ -n "$_locks" ]; then
@@ -1324,7 +1324,7 @@ estrategias_a_saco() {
     res_estrategia "ninguno"
   fi
 
-  # 22) la credencial de Drive
+  # 22) Drive credential
   estrategia "la credencial de Drive"
   _c="$ESTADO/gdrive_credentials.json"
   if [ -f "$_c" ]; then
@@ -1342,7 +1342,7 @@ estrategias_a_saco() {
     res_estrategia "NO está (el canal nunca se publica)"
   fi
 
-  # 24) el canal
+  # 24) the channel
   estrategia "el canal (channel.json)"
   if [ -s "$ESTADO/channel.json" ]; then
     res_estrategia "publicado (sha16 $(sha16 "$ESTADO/channel.json"))"
@@ -1350,7 +1350,7 @@ estrategias_a_saco() {
     res_estrategia "sin publicar"
   fi
 
-  # 25) el registro del nodo
+  # 25) node registration
   estrategia "el registro del nodo (instance.json)"
   if [ -s "$ESTADO/instance.json" ]; then
     res_estrategia "registrado (sha16 $(sha16 "$ESTADO/instance.json"))"
@@ -1358,7 +1358,7 @@ estrategias_a_saco() {
     res_estrategia "sin registrar: el nodo no se ha dado de alta"
   fi
 
-  # 26) el shim en los entornos
+  # 26) the shim in the environments
   estrategia "el shim en los entornos"
   shim_dirs
   _c2=0
@@ -1366,7 +1366,7 @@ estrategias_a_saco() {
   [ "$_c2" -gt 0 ] && res_estrategia "instalado en $_c2 entorno(s)" || \
     res_estrategia "no está en ningún entorno"
 
-  # 27) el forense
+  # 27) the coroner
   estrategia "el forense (mddoctor)"
   if [ -n "$MDDOCTOR_BIN" ]; then
     res_estrategia "disponible ($MDDOCTOR_BIN)"
@@ -1383,12 +1383,12 @@ estrategias_a_saco() {
     res_estrategia "no se puede auditar"
   fi
 
-  # 29) el espacio en / (la partición del sistema)
+  # 29) the space in / (the system partition)
   estrategia "el espacio en la raíz"
   _dr="$(df -k / 2>/dev/null | awk 'NR==2{print $4}')"
   [ -n "$_dr" ] && res_estrategia "$(( _dr / 1024 )) MB libres" || res_estrategia "no se pudo leer"
 
-  # 30) los procesos en D (I/O bloqueado) y los zombies
+  # 30) D processes (blocked I/O) and zombies
   estrategia "los procesos en D (I/O bloqueado) y los zombies"
   _d2="$(ps -A -o STAT 2>/dev/null | grep -c 'D' 2>/dev/null)"
   _z2="$(ps -A -o STAT 2>/dev/null | grep -c 'Z' 2>/dev/null)"
@@ -1396,8 +1396,8 @@ estrategias_a_saco() {
 }
 
 volcado_masivo() {
-  # EL volcado: todo lo que sirve para diagnosticar y optimizar.  A stdout
-  # (lo que el jefe pide) y a un fichero (para poder mandarlo).
+  # THE dump: everything used to diagnose and optimize.  To stdout
+  # (what the boss asks for) and to a file (to be able to send it).
   _out="$TRABAJO/volcado.txt"
   {
   echo "############################################################"
@@ -1508,18 +1508,18 @@ fase_a_saco() {
   volcado_masivo
 }
 
-# Que lo SEPAN los nodos: el estado de las credenciales va al canal, que es
-# lo que se publica en el repo (state/channel.json) y lo que lee la flota.
-# Nunca va el secreto: sólo ok/sha16.
+# Let the nodes KNOW: the status of the credentials goes to the channel, which is
+# what is published to the repo (state/channel.json) and what is read by the fleet.
+# It's never a secret: just ok/sha16.
 if [ "$ES_MOVIL" = "1" ] && [ "$SOLO_AUDITAR" = "0" ]; then
   publicar_estado_credenciales
 fi
 
-# --- 9) SHIM: el stack en TODOS los entornos --------------------------------
-# MEASURED (2026-12-01): el stack vive en /data/adb/megadaemon (Magisk) y ese
-# directorio NO está en el PATH de los entornos de las apps (Antigravity,
-# Termux, cualquier otra).  Con el shim, "tener Antigravity" y "tener el
-# móvil" dejan de ser cosas distintas.
+# --- 9) SHIM: the stack in ALL environments --------------------------------
+# MEASURED (2026-12-01): the stack lives in /data/adb/megadaemon (Magisk) and that
+# directory is NOT in the PATH of the app environments (Antigravity,
+# Termux, any other).  With the shim, "have Antigravity" and "have the
+# mobile" are no longer different things.
 if [ "$SOLO_AUDITAR" = "1" ]; then
   paso "9. SHIM"
   nota "omitido (--solo-auditar: no se instala nada)"
@@ -1530,7 +1530,7 @@ else
   fase_shim
 fi
 
-# --- 10) A SACO: todas las formas de arreglarlo + el volcado ---------------
+# --- 10) SACK: all the ways to fix it + the dump ---------------
 if [ "$SOLO_AUDITAR" = "1" ]; then
   paso "10. A SACO"
   nota "omitido (--solo-auditar)"
@@ -1538,7 +1538,7 @@ else
   fase_a_saco
 fi
 
-# --- 11) veredicto ------------------------------------------------------------
+# --- 11) verdict ------------------------------------------------------------
 paso "11. VEREDICTO"
 VIDA=0
 if [ "$ES_MOVIL" = "1" ]; then
@@ -1567,8 +1567,8 @@ if [ "$SALIDA_JSON" = "1" ]; then
   printf '{"rc":%s,"movil":%s,"root":%s,"prefijo":"%s","estado":"%s"}\n' \
     "$PEOR_RC" "$ES_MOVIL" "$ES_ROOT" "$PREFIXO" "$ESTADO"
 fi
-# --- limpieza ---------------------------------------------------------------
-# El fichero de la salida en vivo no se deja detrás (puede contener texto del
-# instalador; no secretos, pero tampoco hace falta).
+# --- cleaning ---------------------------------------------------------------
+# The live output file is not left behind (it may contain text from the
+# installer; not secrets, but not necessary).
 [ -n "${FICH_TMP:-}" ] && rm -f "$FICH_TMP" 2>/dev/null
 exit "$PEOR_RC"

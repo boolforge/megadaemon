@@ -1,4 +1,4 @@
-# CONTRATO 7 — PUENTE CON EL EXTERIOR: ENDPOINTS, AUTH, TELEMETRÍA, MODELOS, RED
+# CONTRACT 7 — BRIDGE WITH THE EXTERIOR: ENDPOINTS, AUTH, TELEMETRY, MODELS, NETWORK
 
 Todos los hosts y rutas de este documento están **medidos** en el paquete (ruta:línea exactas).
 Lo que **no** está en el paquete se marca explícitamente como NOT MEASURED.
@@ -47,7 +47,7 @@ const response = await authFetch(`${baseUrl}/auth/exchange_user_api_key`,
 **NOT MEASURED**: el contenido del body de `login_intent`, el nombre exacto del campo de la api key
 en la respuesta, y el refresh de tokens.
 
-### Mecanismo general
+# ## General mechanism
 
 - El backend se puede **redirigir** por `--backend-url` o `CURSOR_API_ENDPOINT`
   (ver `09_daemon_protocolo.md` §9.1) — útil para un entorno air-gapped con proxy propio.
@@ -56,7 +56,7 @@ en la respuesta, y el refresh de tokens.
 
 ---
 
-## 7.3 Telemetría: convenciones OTel GenAI (COPIABLE TAL CUAL)
+# #7.3 Telemetry: OTel GenAI conventions (COPIABLE AS IS)
 
 `out/vs/workbench/workbench.desktop.main.js:23` — nombres de span/atributos literales:
 
@@ -67,7 +67,7 @@ en la respuesta, y el refresh de tokens.
 → Son las **semantic conventions de OpenTelemetry para GenAI** (`ai.*` + `gen_ai.*`).
 **Copiable tal cual** y directamente utilizable por MegaDaemon para instrumentar su agente.
 
-### Otros servicios de telemetría
+# ## Other telemetry services
 
 | Servicio | Medido en | Nota |
 |---|---|---|
@@ -87,7 +87,7 @@ producto ("qué se usa") no está en el cliente.
 
 ---
 
-## 7.4 Modelos: cómo se elige el modelo
+# #7.4 Models: how to choose the model
 
 **NOT MEASURED el catálogo**: los ids de modelo **no son constantes del cliente**.
 
@@ -100,7 +100,7 @@ Evidencia:
   `composer-thinking-hover-tooltip`, `gpt-3`, `gpt-4`, `o2`, `claude-3.5-sonnet`,
   `claude-code`, `claude-plugin` — es decir, **nombres internos o de test**, no el catálogo real.
 
-### Mecanismo de selección (medido)
+# ## Selection mechanism (measured)
 
 - El modelo es un **parámetro de la petición** (`RequestContext` / `McpArgs`), no una config local.
 - Hay **preferencias de parámetros por modelo** persistidas:
@@ -115,11 +115,11 @@ Evidencia:
 
 ---
 
-## 7.5 Política de red para MCP (COPIABLE TAL CUAL) ⭐
+# #7.5 Network Policy for MCP (COPIABLE AS IS) ⭐
 
 Fuente: `out/vs/workbench/workbench.desktop.main.js:792`, módulo `mcp-url-utils.ts`.
 
-### Allowlist de destinos (70 dominios)
+# ## Allowlist of destinations (70 domains)
 
 ```js
 Jja=new Set(["airtable.com","anysphere.co","api.aws","apify.com","asana.com","ashbyhq.com",
@@ -138,7 +138,7 @@ XRt="(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)?"                     // etiqueta 
 > [recortado: 10 lineas; la copia integra esta en la Drive privada, `cursor-3.32.4-contratos/`]
 ```
 
-### Campos de la política
+# ## Policy fields
 
 Medidos en `workbench.desktop.main.js:792`:
 `mcpNetworkMode`, `mcpNetworkDenylist`, `localAgentNetworkAllowlist`, `blockMessage`,
@@ -189,7 +189,7 @@ Campos que respondan al punto 6 del encargo:
 Detalle fino **NOT MEASURED**: la lista exacta de patrones que excluye y su precedencia frente a
 `.gitignore`. **Pendiente** si el root lo necesita.
 
-### Other scopes (contexto por superficie)
+# ## Other scopes (surface context)
 
 `workbench.desktop.main.js:694` — función que decide el ámbito de un recurso:
 `case"project": … case"sources": return Ere(e)?"user":void 0; case"workspaces": case"team": return; default:return`
@@ -203,7 +203,7 @@ excluido para ellos (`return t!=="team"`). Dato útil y **copiable tal cual**.
 
 ---
 
-## 7.7 Valoración para MegaDaemon
+# #7.7 Rating for MegaDaemon
 
 | Aspecto | Valoración | Motivo |
 |---|---|---|

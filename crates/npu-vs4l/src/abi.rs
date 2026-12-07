@@ -21,7 +21,7 @@ use core::mem::size_of;
 
 /// The ioctl type byte of the vision family: `'V'` (0x56).
 pub const VS4L_TYPE: u32 = b'V' as u32;
-// / Alias ​​kept for the callers that prefer the vendor spelling.
+// / Alias ​​​​kept for the callers that prefer the vendor spelling.
 pub const VS4L_IOCTL_TYPE: u32 = VS4L_TYPE;
 
 // / No direction (the command carries no data).
@@ -71,7 +71,7 @@ pub struct Vs4lGraph {
     pub id: u32,
     // / The priority of the request.
     pub priority: u32,
-    /// The period of the request, in milliseconds.
+    // / The period of the request, in milliseconds.
     pub time: u32,
     /// The flags of the graph (see `Vs4lGraphFlag`).
     pub flags: u32,
@@ -93,7 +93,7 @@ pub mod graph_flag {
     pub const SHARED_AMONG_TASKS: u32 = 1 << 3;
     // / The sharing among tasks is preferred.
     pub const SHARING_AMONG_TASKS_PREFERRED: u32 = 1 << 4;
-    /// The latency balancing is disabled.
+    // / The latency balancing is disabled.
     pub const DSBL_LATENCY_BALANCING: u32 = 1 << 5;
 }
 
@@ -101,21 +101,21 @@ pub mod graph_flag {
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Vs4lFormat {
-    /// The target of the format (the subchain).
+    // / The target of the format (the subchain).
     pub target: u32,
     /// The format code (a `VS4L_DF_*` four character code).
     pub format: u32,
-    /// The plane of the tensor.
+    // / The plane of the tensor.
     pub plane: u32,
-    /// The width, in pixels.
+    // / The width, in pixels.
     pub width: u32,
-    /// The height, in pixels.
+    // / The height, in pixels.
     pub height: u32,
-    /// The stride of a row, in bytes.
+    // / The stride of a row, in bytes.
     pub stride: u32,
-    /// The stride of a channel, in bytes.
+    // / The stride of a channel, in bytes.
     pub cstride: u32,
-    /// The number of channels.
+    // / The number of channels.
     pub channels: u32,
     /// The pixel format (a `VS4L_DF_*` four character code).
     pub pixel_format: u32,
@@ -147,13 +147,13 @@ pub struct Vs4lFormatList {
     pub direction: u32,
     /// The number of entries of `formats`.
     pub count: u32,
-    /// The pointer to the array of formats.
+    // / The pointer to the array of formats.
     pub formats: *const Vs4lFormat,
 }
 
-/// The direction of a format list: the inputs of the graph.
+// / The direction of a format list: the inputs of the graph.
 pub const DIRECTION_IN: u32 = 1;
-/// The direction of a format list: the outputs of the graph.
+// / The direction of a format list: the outputs of the graph.
 pub const DIRECTION_OUT: u32 = 2;
 
 /// `struct vs4l_param` — one runtime parameter of the NPU.
@@ -162,11 +162,11 @@ pub const DIRECTION_OUT: u32 = 2;
 pub struct Vs4lParam {
     /// The parameter id (see `param_id`).
     pub target: u32,
-    /// The user pointer to the value.
+    // / The user pointer to the value.
     pub addr: usize,
-    /// The offset of the value inside the buffer.
+    // / The offset of the value inside the buffer.
     pub offset: u32,
-    /// The size of the value, in bytes.
+    // / The size of the value, in bytes.
     pub size: u32,
 }
 
@@ -176,37 +176,37 @@ pub struct Vs4lParam {
 pub struct Vs4lParamList {
     /// The number of entries of `params`.
     pub count: u32,
-    /// The pointer to the array of parameters.
+    // / The pointer to the array of parameters.
     pub params: *const Vs4lParam,
 }
 
 /// The ids of the runtime parameters of the NPU (`npu-vs4l.h`).
 pub mod param_id {
-    /// The UTC of the firmware load.
+    // /The UTC of the firmware load.
     pub const FW_UTC_LOAD: u32 = 0x780000;
-    /// The UTC of the firmware execution.
+    // /The UTC of the firmware execution.
     pub const FW_UTC_EXECUTE: u32 = 0x780001;
-    /// The QoS of the NPU cores.
+    // / The QoS of the NPU cores.
     pub const QOS_NPU: u32 = 0x880000;
-    /// The QoS of the memory interface.
+    // / The QoS of the memory interface.
     pub const QOS_MIF: u32 = 0x880001;
-    /// The QoS of the interrupts.
+    // / The QoS of the interrupts.
     pub const QOS_INT: u32 = 0x880002;
-    /// The QoS of the DMA.
+    // / The QoS of the DMA.
     pub const QOS_DNC: u32 = 0x880003;
-    /// The QoS of the cluster 0.
+    // /The QoS of the cluster 0.
     pub const QOS_CL0: u32 = 0x890000;
-    /// The QoS of the cluster 1.
+    // / The QoS of the cluster 1.
     pub const QOS_CL1: u32 = 0x890001;
-    /// The QoS of the cluster 2.
+    // / The QoS of the cluster 2.
     pub const QOS_CL2: u32 = 0x890002;
-    /// The CPU affinity of the NPU worker.
+    // / The CPU affinity of the NPU worker.
     pub const CPU_AFF: u32 = 0x890003;
-    /// The performance mode of the NPU.
+    // / The performance mode of the NPU.
     pub const PERF_MODE: u32 = 0x900000;
     // / The priority of the request.
     pub const PRIORITY: u32 = 0x900001;
-    /// The throughput of the firmware.
+    // / The throughput of the firmware.
     pub const TPF: u32 = 0x900002;
 }
 
@@ -214,9 +214,9 @@ pub mod param_id {
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Vs4lCtrl {
-    /// The control id.
+    // / The control id.
     pub ctrl: u32,
-    /// The value of the control.
+    // / The value of the control.
     pub value: u32,
 }
 
@@ -225,7 +225,7 @@ pub struct Vs4lCtrl {
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Vs4lSchedParam {
-    /// The priority of the worker.
+    // / The priority of the worker.
     pub priority: u32,
     /// The NPU core the worker is pinned to (`NPU_BOUND_UNBOUND` = any).
     pub bound_id: u32,
@@ -238,27 +238,27 @@ pub const NPU_BOUND_UNBOUND: u32 = 0xFFFF;
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Vs4lRoi {
-    /// The left coordinate.
+    // / The left coordinate.
     pub x: u32,
-    /// The top coordinate.
+    // / The top coordinate.
     pub y: u32,
-    /// The width.
+    // / The width.
     pub w: u32,
-    /// The height.
+    // / The height.
     pub h: u32,
 }
 
 /// `struct vs4l_buffer` — one buffer of a container.
 ///
-/// The memory is a union: either a user pointer (the driver pins it) or a
-/// dma-buf descriptor (the driver maps it with the IOMMU).  The NPU of
-/// this phone is driven with dma-bufs.
+// / The memory is a union: either a user pointer (the driver pins it) or a
+// / dma-buf descriptor (the driver maps it with the IOMMU).  The NPU of
+// / this phone is driven with dma-bufs.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
 pub struct Vs4lBuffer {
-    /// The region of interest.
+    // / The region of interest.
     pub roi: Vs4lRoi,
-    /// The memory of the buffer: a user pointer or a file descriptor.
+    // / The memory of the buffer: a user pointer or a file descriptor.
     pub memory: Vs4lBufferMemory,
     /// Reserved.
     pub reserved: usize,
@@ -270,7 +270,7 @@ pub struct Vs4lBuffer {
 pub union Vs4lBufferMemory {
     /// A user space pointer.
     pub userptr: usize,
-    /// The file descriptor of a dma-buf.
+    // / The file descriptor of a dma-buf.
     pub fd: i32,
 }
 
@@ -288,34 +288,34 @@ impl core::fmt::Debug for Vs4lBufferMemory {
 pub struct Vs4lContainer {
     /// The type of the container (`vs4l_buffer_type`).
     pub container_type: u32,
-    /// The target (the subchain).
+    // /The target (the subchain).
     pub target: u32,
     /// The memory model (`vs4l_memory`).
     pub memory: u32,
     /// Reserved.
     pub reserved: [u32; 4],
-    /// The number of buffers.
+    // /The number of buffers.
     pub count: u32,
-    /// The pointer to the array of buffers.
+    // / The pointer to the array of buffers.
     pub buffers: *const Vs4lBuffer,
 }
 
-/// The memory model: the buffers are user space pointers.
+// / The memory model: the buffers are user space pointers.
 pub const MEMORY_USERPTR: u32 = 1;
-/// The memory model: the buffers are virtual addresses of the driver.
+// / The memory model: the buffers are virtual addresses of the driver.
 pub const MEMORY_VIRTPTR: u32 = 2;
-/// The memory model: the buffers are dma-buf file descriptors.
+// / The memory model: the buffers are dma-buf file descriptors.
 pub const MEMORY_DMABUF: u32 = 3;
 
 /// The flags of a container list (`vs4l_cl_flag`).
 pub mod cl_flag {
-    /// The container carries a timestamp.
+    // / The container carries a timestamp.
     pub const TIMESTAMP: u32 = 1 << 0;
-    /// The container is a preparation request.
+    // / The container is a preparation request.
     pub const PREPARE: u32 = 8;
-    /// The container is invalid.
+    // / The container is invalid.
     pub const INVALID: u32 = 1 << 2;
-    /// The container is done.
+    // / The container is done.
     pub const DONE: u32 = 1 << 3;
 }
 
@@ -324,19 +324,19 @@ pub mod cl_flag {
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
 pub struct Vs4lContainerList {
-    /// The direction of the containers.
+    // / The direction of the containers.
     pub direction: u32,
-    /// The identifier of the request.
+    // /The identifier of the request.
     pub id: u32,
-    /// The index of the request.
+    // /The index of the request.
     pub index: u32,
     /// The flags (see `cl_flag`).
     pub flags: u32,
-    /// The timestamps of the request.
+    // /The timestamps of the request.
     pub timestamp: [libc::timeval; 6],
-    /// The number of containers.
+    // / The number of containers.
     pub count: u32,
-    /// The pointer to the array of containers.
+    // / The pointer to the array of containers.
     pub containers: *const Vs4lContainer,
 }
 
@@ -345,29 +345,29 @@ pub struct Vs4lContainerList {
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
 pub struct Vs4lProfiler {
-    /// The verbosity of the profiler.
+    // / The verbosity of the profiler.
     pub level: u8,
-    /// The pointer to the root of the profiler tree.
+    // / The pointer to the root of the profiler tree.
     pub node: *mut core::ffi::c_void,
 }
 
 /// `struct drv_usr_share` — the payload that `Vs4lGraph::addr` points to
-/// on the Exynos 2100.
+// / on the Exynos 2100.
 ///
 /// The driver copies it from the user space, fills `id` with the unique id
-/// of the session, copies it back and then maps the dma-buf described by
+// / of the session, copies it back and then maps the dma-buf described by
 /// `ncp_fd` / `ncp_size`.  That dma-buf holds the COMPILED GRAPH (the NCP
-/// blob), not the tensors.
+// /blob), not the tensors.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct DrvUsrShare {
-    /// The identifier of the session; the driver writes it back.
+    // /The identifier of the session; the driver writes it back.
     pub id: u32,
-    /// The file descriptor of the dma-buf with the compiled graph.
+    // / The file descriptor of the dma-buf with the compiled graph.
     pub ncp_fd: i32,
-    /// The size of the compiled graph, in bytes.
+    // / The size of the compiled graph, in bytes.
     pub ncp_size: u32,
-    /// The user space mapping of the compiled graph.
+    // / The user space mapping of the compiled graph.
     pub ncp_mmap: usize,
 }
 
@@ -405,20 +405,20 @@ pub const PROFILE_ON: u32 = iow(11, size_of::<Vs4lProfiler>() as u32);
 /// `VS4L_VERTEXIOC_PROFILE_OFF`: stop the profiler of the NPU.
 pub const PROFILE_OFF: u32 = iow(12, size_of::<Vs4lProfiler>() as u32);
 
-/// One command of the vertex device.
+// /One command of the vertex device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CommandInfo {
-    /// The name of the command, as the driver spells it.
+    // / The name of the command, as the driver spells it.
     pub name: &'static str,
-    /// The ioctl code.
+    // / The ioctl code.
     pub code: u32,
-    /// The size of the payload the driver copies, in bytes.
+    // / The size of the payload the driver copies, in bytes.
     pub size: u32,
     /// `true` when the command carries a payload.
     pub has_payload: bool,
 }
 
-/// The commands of the vertex device, in the order of their number.
+// / The commands of the vertex device, in the order of their number.
 pub const VS4L_COMMANDS: [CommandInfo; 13] = [
     CommandInfo {
         name: "S_GRAPH",
@@ -500,18 +500,18 @@ pub const VS4L_COMMANDS: [CommandInfo; 13] = [
     },
 ];
 
-/// One command of the vertex device.
+// /One command of the vertex device.
 pub type Command = CommandInfo;
 
 # [cfg(test)]
 mod layout {
     use super::*;
 
-    /// The sizes of the structures, per pointer width.
+    // / The sizes of the structures, per pointer width.
     ///
-    /// The right column is the size MEASURED on the live driver of this
-    /// phone (the driver answers the probe of a command with the size it
-    /// expects).  The left column is what this crate computes.
+    // / The right column is the size MEASURED on the live driver of this
+    // / phone (the driver answers the probe of a command with the size it
+    // /expects).  The left column is what this crate computes.
     # [test]
     fn the_sizes_are_the_ones_the_driver_expects() {
         #[cfg(target_pointer_width = "64")]

@@ -1,22 +1,22 @@
 #!/system/bin/sh
 # ---------------------------------------------------------------------------
-# WATCHDOG DEL CANAL — sondea, relanza si hace falta y PUBLICA la URL
+# CHANNEL WATCHDOG — poll, relaunch if necessary and PUBLISH the URL
 #
-# El criterio que evita el absurdo de matar el túnel por una key caducada:
+# The criterion that avoids the absurdity of killing the tunnel due to an expired key:
 #
 #   * `530 / 000 / 502 / 503 / 504` => el túnel está **MUERTO** (o no hay red)
 #     => se relanza `cloudflared`.
 #   * `401 / 403` => **el daemon respondió** => el túnel está **VIVO** y lo
 #     que falla es la **credencial** => **NO se toca el túnel** (matarlo
-#     cambiaría la URL otra vez y regeneraría la key: más caos).
+# I would change the URL again and regenerate the key: more chaos).
 #   * Si el móvil está **saturado** (load1 >= MAX_LOAD) **no se relanza**:
-#     con load 19-21 otro proceso no mejora nada.
+# with load 19-21 another process does not improve anything.
 #
-# ⚠️ El móvil **no tiene curl ni wget** ⇒ el sondeo y la publicación los hace
+# ⚠️ The mobile **does not have curl or wget** ⇒ the polling and the publication are done
 # el binario `channel-publish` (el mismo código Rust que la tool MCP
 # `channel_publish`): `--probe <url>` imprime el código HTTP y
 # `--quick <url> --pids "<pids>"` publica el estado (channel.json + paste
-# público) ⇒ **así el sandbox redescubre la URL aunque el túnel esté caído**.
+# public) ⇒ **this way the sandbox rediscovers the URL even if the tunnel is down**.
 #
 # Variables: INTERVAL (60s), MAX_LOAD (8), LOG_DIR, CF, CFT_TARGET
 # ---------------------------------------------------------------------------
@@ -25,8 +25,8 @@ MAX_LOAD="${MAX_LOAD:-8}"
 # MEASURED (2026-11-27, movil SM-G998B): el watchdog leia `tunnel.url`/
 # `tunnel.log` de `/data/local/tmp/megadaemon` (VOLATIL) mientras el
 # one-liner los escribe en `/data/adb/megadaemon/state` (PERSISTENTE) =>
-# el watchdog creia que el tunel estaba muerto y lo relanzaba cada 60 s.
-# Ahora el prefijo por defecto es el PERSISTENTE, con el volatil de plan B.
+# The watchdog believed that the tunnel was dead and relaunched it every 60 s.
+# Now the default prefix is ​​PERSISTENT, with the volatile as plan B.
 if [ -z "${LOG_DIR:-}" ]; then
     if [ -d /data/adb/megadaemon ] || [ -d /data/adb ]; then
         LOG_DIR=/data/adb/megadaemon
@@ -40,12 +40,12 @@ TUNNEL_LOG="$LOG_DIR/tunnel.log"
 LOG="$LOG_DIR/tunnel-watchdog.log"
 # MEASURED el 2026-11-21: el movil NO tiene curl ni wget (`toybox wget` ->
 # "Unknown command", rc=127) y `channel-publish` NO se puede descargar
-# (su descarga usaba wget).  Resultado: el watchdog se quedaba SIN SONDEAR
+# (your download used wget).  Result: the watchdog was left WITHOUT PROBING
 # ("no encuentro ... (sin el no puedo sondear)") => nadie vigilaba el
 # tunel y nadie publicaba el canal.  El daemon died -> el movil quedaba
-# inalcanzable sin intervencion manual.
+# unreachable without manual intervention.
 #
-# Ahora el sondeo y la publicacion los hace el binario PRINCIPAL del daemon
+# Polling and publishing are now done by the MAIN binary of the daemon
 # (`megadaemon-core probe|channel`), que SIEMPRE esta instalado.  Si
 # existe `channel-publish`, se usa como alternativa.
 DAEMON_BIN="${DAEMON_BIN:-$LOG_DIR/megadaemon-core}"
@@ -56,19 +56,19 @@ ENV_FILE="${MEGADAEMON_ENV:-$LOG_DIR/megadaemon.env}"
 if [ -f "$ENV_FILE" ]; then
     . "$ENV_FILE" 2>/dev/null
 fi
-# Ni la key ni el token de sesión viajan a cloudflared/watchdog: este
-# script no los necesita (y una variable que ya estaba exportada en el
-# entorno mantiene su atributo de exportación al reasignarla).
+# Neither the key nor the session token travel to cloudflared/watchdog: this
+# script does not need them (and a variable that was already exported in the
+# environment maintains its export attribute when reassigning it).
 unset MEGADAEMON_API_KEY MEGADAEMON_COCKPIT_TOKEN 2>/dev/null
-# El estado del daemon (tunnel.url, channel.json, key) vive AQUÍ.
+# The daemon state (tunnel.url, channel.json, key) lives HERE.
 STATE_DIR="${MEGADAEMON_STATE_DIR:-$LOG_DIR/state}"
 CF="${CF:-/data/data/com.termux/files/usr/bin/cloudflared}"
 TARGET="${CFT_TARGET:-http://127.0.0.1:9090}"
 
 # --- ficheros de PID y cerrojos -------------------------------------------
-# MEASURED (2026-11-28, movil): el watchdog se relanzaba el tunel cada 60 s
-# (el hostname cambiaba y la flota se quedaba ciega) y se multiplicaban los
-# watchdogs.  Ahora el "¿existe ya?" se responde con ficheros de PID +
+# MEASURED (2026-11-28, mobile): the watchdog relaunched the tunnel every 60 s
+# (the hostname changed and the fleet went blind) and the numbers multiplied.
+# watchdogs.  Now the "does it already exist?" responds with PID + files
 # cerrojos, que NO dependen de leer /proc/<pid>/cmdline.
 PID_CLOUDFLARED="$LOG_DIR/cloudflared.pid"
 PID_WATCHDOG="$LOG_DIR/watchdog.pid"
@@ -76,14 +76,14 @@ LOCK_CLOUDFLARED="$LOG_DIR/.lock-cloudflared"
 LOCK_WATCHDOG="$LOG_DIR/.lock-watchdog"
 
 # >>> BLOQUE PID-FILES (copia idéntica en los 4 scripts del stack) >>>
-# --- PID: identidad del proceso (SIN cmdline) -----------------------------
+# --- PID: process identity (WITHOUT cmdline) -----------------------------
 # Imprime "<starttime> <estado>" de /proc/<pid>/stat.  rc=1 si no se puede
-# leer (entonces NO se puede confirmar la identidad del proceso).
+# read (then the identity of the process CANNOT be confirmed).
 pid_proc_info() {
     _pi_s=$(cat "/proc/$1/stat" 2>/dev/null) || return 1
     [ -n "$_pi_s" ] || return 1
     # "pid (comm) ..." => se quita hasta el ÚLTIMO ") " (el comm puede llevar
-    # paréntesis dentro).  Lo que queda empieza por el estado.
+    # parentheses inside).  What remains begins with the state.
     _pi_s=${_pi_s##*) }
     set -- $_pi_s
     [ $# -ge 20 ] || return 1
@@ -92,7 +92,7 @@ pid_proc_info() {
 
 # --- FICHEROS DE PID ------------------------------------------------------
 # "<pid> <starttime>", escritos de forma ATÓMICA (a .tmp y mv) para que
-# nadie lea un PID a medias.
+# no one reads a PID halfway.
 pid_escribe() {
     _pe_f=$1
     _pe_p=$2
@@ -108,11 +108,11 @@ pid_escribe() {
     return 0
 }
 
-# --- Estado del actor con fichero de PID ----------------------------------
-#   0 = VIVO           (demostrado: el PID existe y es el nuestro)
-#   1 = MUERTO         (demostrado: el PID ya no existe)
-#   2 = INCONCLUYENTE  (el fichero existe pero no se puede interpretar)
-#   3 = SIN REGISTRO   (no hay fichero)
+# --- Actor status with PID file ----------------------------------
+# 0 = LIVE (proven: the PID exists and is ours)
+# 1 = DEAD (demonstrated: PID no longer exists)
+# 2 = INCONCLUSIVE (the file exists but cannot be interpreted)
+# 3 = NO REGISTRATION (no file)
 pid_estado() {
     _pe_f=$1
     if [ ! -e "$_pe_f" ]; then return 3; fi
@@ -126,7 +126,7 @@ pid_estado() {
     esac
     if ! kill -0 "$_pe_p" 2>/dev/null; then
         # Si /proc/<pid> sigue ahí, el proceso existe pero no se puede
-        # señalar (permisos): NO se puede afirmar que esté muerto.
+        # point(permissions): CANNOT be claimed to be dead.
         [ -d "/proc/$_pe_p" ] && return 2
         return 1
     fi
@@ -139,11 +139,11 @@ pid_estado() {
     return 1                                    # el PID se ha reciclado
 }
 
-# --- CERROJOS (creación ATÓMICA con noclobber) ----------------------------
+# --- LOCKS (ATOMIC creation with noclobber) ----------------------------
 # Un cerrojo es un fichero con "<pid> <starttime>" de quien lo tiene.
-#   0 = lo tiene un proceso VIVO
-#   1 = libre (o el titular está muerto)
-#   2 = INCONCLUYENTE (no se puede saber)
+# 0 = a LIVE process has it
+# 1 = free (or the owner is dead)
+# 2 = INCONCLUSIVE (cannot be known)
 lock_estado() {
     _le_f=$1
     if [ ! -e "$_le_f" ]; then return 1; fi
@@ -166,19 +166,19 @@ lock_estado() {
     return 1
 }
 
-# Toma el cerrojo.  rc: 0 = tomado, 1 = otro lo tiene (vivo), 2 = no se pudo
+# Take the lock.  rc: 0 = taken, 1 = someone else has it (alive), 2 = could not
 # saber (NO se toca).  La creación es ATÓMICA: con `set -C` el `>` falla si
 # el fichero ya existe => dos actores no pueden tomar el mismo puesto.
 lock_toma() {
     _lt_f=$1
     lock_estado "$_lt_f"
     _lt_r=$?
-    # 0 = lo tiene uno vivo: NO se toca.
+    # 0 = a living person has it: it is NOT touched.
     if [ "$_lt_r" = "0" ]; then return 1; fi
     if [ "$_lt_r" = "2" ]; then
-        # No se puede saber si lo tiene alguien vivo.  Sólo se roba si el
-        # fichero es BASURA (no tiene un PID válido): si tiene un PID pero no
-        # se puede comprobar, NO se toca (regla de oro).
+        # You can't know if anyone alive has it.  It is only stolen if the
+        # file is GARBAGE (does not have a valid PID): if it has a PID but no
+        # It can be checked, it is NOT touched (golden rule).
         if [ -r "$_lt_f" ]; then
             _lt_e=$(cat "$_lt_f" 2>/dev/null)
             _lt_p=${_lt_e%% *}
@@ -191,7 +191,7 @@ lock_toma() {
         fi
     fi
     # Libre (o basura): se roba.  El fichero viejo se borra ANTES (el `>`
-    # con noclobber no pisa) y la creación nueva es ATÓMICA: si otro lo
+    # with noclobber you don't step) and the new creation is ATOMIC: if someone else does it
     # toma entre medias, el `>` falla y su estado decide.
     [ -e "$_lt_f" ] && rm -rf "$_lt_f" 2>/dev/null
     _lt_s=$(pid_proc_info "$$") || _lt_s="0 ?"
@@ -206,7 +206,7 @@ lock_toma() {
     return 2
 }
 
-# Suelta el cerrojo (sólo si lo tenemos nosotros).
+# Release the bolt (only if we have it).
 lock_suelta() {
     _ls_f=$1
     _ls_l=$(cat "$_ls_f" 2>/dev/null)
@@ -215,11 +215,11 @@ lock_suelta() {
     return 0
 }
 
-# --- BARRIDO DE /proc (TRIVIAL) -------------------------------------------
-# Rellena _PIDS (PIDs separados por espacios) y _LECTURA:
-#   ok      = se pudo leer TODOS los cmdlines (barrido CONCLUYENTE)
-#   parcial = algún cmdline NO se pudo leer (barrido INCONCLUYENTE)
-# PROC_DIR se puede cambiar para poder PROBAR la función sin /proc real.
+# --- SWEEP /proc (TRIVIAL) -------------------------------------------
+# Fill in _PIDS (PIDs separated by spaces) and _READ:
+# ok = ALL cmdlines could be read (CONCLUSIVE sweep)
+# partial = some cmdline could NOT be read (INCONCLUSIVE sweep)
+# PROC_DIR can be changed to be able to TEST the function without actual /proc.
 PROC_DIR="${PROC_DIR:-/proc}"
 _PIDS=""
 _LECTURA=ok
@@ -227,30 +227,30 @@ proc_pids_scan() {
     _pat=$1; shift
     _PIDS=""
     _LECTURA=ok
-    # MEASURED (2026-11-30, movil): esto leia el cmdline de LOS 849 procesos
+    # MEASURED (2026-11-30, mobile): this read the cmdline of THE 849 processes
     # con un `tr` POR CADA UNO => ~850 forks en CADA barrido.  Con los 4
-    # scripts del stack barriendo cada 60 s, el movil se ahogaba: la cola de
+    # stack scripts sweeping every 60 s, the phone was drowning: the queue
     # `tr` se acumulaba (MEASURED: 2 procesos `tr` con 3 h de CPU cada uno), el
-    # load1 llegaba a 26 y el daemon NO arrancaba (el movil quedaba con
-    # "supervisor: 2 procesos" y sin daemon).
-    # AHORA: (1) una pasada de SOLO tests (sin forks) para saber si se puede
+    # load1 reached 26 and the daemon did NOT start (the mobile phone was left with
+    # "supervisor: 2 processes" and no daemon).
+    # NOW: (1) a pass of ONLY tests (without forks) to see if it can be done
     # leer TODO; (2) UN `grep` da los CANDIDATOS y solo se lee el cmdline de
     # esos (unos pocos).  La lectura va ACOTADA (`head -c`): si la fuente no
     # terminara, el `tr` se quedaria al 100% de CPU para siempre.
     for _pp in "$PROC_DIR"/[0-9]*; do
         [ -d "$_pp" ] || continue
         if [ ! -f "$_pp/cmdline" ] || [ ! -r "$_pp/cmdline" ]; then
-            # El cmdline no se puede leer (SELinux) o no es un fichero normal:
-            # el barrido es PARCIAL: no se puede concluir que ese proceso no
+            # The cmdline cannot be read (SELinux) or is not a normal file:
+            # the sweep is PARTIAL: it cannot be concluded that this process is not
             # existe (y antes se descartaba en silencio => el guardian
-            # relanzaba el supervisor DETRAS del vivo).
+            # the supervisor relaunched BEHIND the live).
             [ -d "$_pp" ] || continue
             _LECTURA=parcial
         fi
     done
-    # El primer token del patron basta para el grep: el patron COMPLETO se
-    # comprueba despues sobre la cadena convertida ("cloudflared tunnel"
-    # ocupa DOS elementos del argv, separados por NUL).
+    # The first token of the pattern is enough for the grep: the ENTIRE pattern is
+    # then check the converted string ("cloudflared tunnel"
+    # occupies TWO elements of the argv, separated by NUL).
     _pat1=${_pat%% *}
     for _f in $(grep -lsaF "$_pat1" "$PROC_DIR"/[0-9]*/cmdline 2>/dev/null); do
         _pp=${_f%/cmdline}
@@ -262,7 +262,7 @@ proc_pids_scan() {
         fi
         _pc=$(head -c 4096 "$_pp/cmdline" 2>/dev/null | tr '\0' ' ')
         if [ -z "$_pc" ]; then
-            # El proceso se ha ido entre el glob y ahora: no es un problema.
+            # The process is gone between the glob and now: it's not a problem.
             [ -d "$_pp" ] || continue
             _LECTURA=parcial
             continue
@@ -280,14 +280,14 @@ proc_pids_scan() {
     return 0
 }
 
-# La versión que imprime (la de siempre).
+# The version that prints (the usual one).
 proc_pids() {
     proc_pids_scan "$@"
     for _p in $_PIDS; do printf '%s\n' "$_p"; done
 }
 
-# --- matar SOLO lo que es NUESTRO ------------------------------------------
-# Por fichero de PID: el starttime registrado tiene que coincidir con el de
+# --- kill ONLY what is OURS ------------------------------------------
+# By PID file: the registered starttime has to match that of
 # /proc/<pid>/stat (si el PID se ha reciclado, NO se mata).
 matar_pid_fichero() {
     _mf_f=$1
@@ -305,8 +305,8 @@ matar_pid_fichero() {
     kill -9 "$_mf_p" 2>/dev/null
 }
 
-# Por barrido: el cmdline se relee JUSTO antes del kill; si ya no se puede
-# leer, NO se mata (podría ser otro proceso con el PID reciclado).
+# By sweep: the cmdline is reread JUST before the kill; if it is no longer possible
+# read, it is NOT killed (it could be another process with the recycled PID).
 matar_pid_barrido() {
     _mb_p=$1
     _mb_pat=$2
@@ -341,10 +341,10 @@ extraer_url() {
     grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$TUNNEL_LOG" 2>/dev/null | grep -v '^https://api\.' | grep -v '^https://developers\.' | tail -1
 }
 
-# --- relanzar el tunel (SOLO si no hay uno vivo) --------------------------
+# --- relaunch the tunnel (ONLY if there is no living one) --------------------------
 # MEASURED (2026-12-01): el regex cogia TAMBIEN "https://api.trycloudflare.com" (la API, NO un tunel) => el watchdog escribia una URL que no era el tunel (el 99 ya lo filtra).
-# El cerrojo y el fichero de PID son la fuente de verdad: el 98, el watchdog y
-# el supervisor COMPARTEN el puesto del tunel (no se relanzan entre ellos).
+# The lock and the PID file are the source of truth: the 98, the watchdog and
+# the supervisor SHARE the tunnel position (they do not relaunch with each other).
 relanzar_tunel() {
     lock_toma "$LOCK_CLOUDFLARED"
     case $? in
@@ -369,7 +369,7 @@ relanzar_tunel() {
     return 0
 }
 
-# Dead: 530/000/502/503/504.  401/403 = el daemon respondió = VIVO.
+# Dead: 530/000/502/503/504.  401/403 = daemon responded = LIVE.
 es_muerto() {
     case "$1" in
         0|530|502|503|504) return 0 ;;
@@ -377,7 +377,7 @@ es_muerto() {
     esac
 }
 
-# Sondea con el binario propio (el móvil no tiene curl).
+# Poll with your own binary (the mobile phone does not have curl).
 sondear() {
     url="$1"
     [ -z "$url" ] && { echo 0; return; }
@@ -395,18 +395,18 @@ sondear() {
         echo "$code"
         return
     fi
-    # Sin binario: se responde por el SOCKET (sin red, sin proceso): se
-    # comprueba el puerto en /proc/net/tcp.  Es un "vivo/no vivo", no un
-    # codigo HTTP, pero evita depender de binarios externos.
+    # Without binary: it is answered by the SOCKET (without network, without process): it is
+    # check the port in /proc/net/tcp.  It is a "living/non-living", not a
+    # HTTP code, but avoids depending on external binaries.
     echo 0
 }
 
 publicar() {
     url="$1"
     pids="$2"
-    # El binario principal publica el estado del canal (channel.json + paste).
-    # El daemon tambien lo hace por su cuenta (cada 5 min, si cambia), asi
-    # que esto es solo el refresco inmediato tras un tunel nuevo.
+    # The main binary publishes the channel state (channel.json + paste).
+    # The daemon also does it on its own (every 5 min, if it changes), so
+    # that this is just the immediate refreshment after a new tunnel.
     if [ -x "$DAEMON_BIN" ]; then
         "$DAEMON_BIN" channel publish >>"$LOG" 2>&1
         log "publicado (daemon): $url (pids: $pids)"
@@ -414,7 +414,7 @@ publicar() {
         return
     fi
     if [ -x "$PUBLISH" ]; then
-        # --state-dir explícito: si no, el binario usaría su valor por defecto
+        # --state-dir explicit: otherwise the binary would use its default value
         # (otra ruta) => el estado se escribiría donde el daemon no lo lee.
         "$PUBLISH" --state-dir "$STATE_DIR" --quick "$url" --pids "$pids" >>"$LOG" 2>&1
         log "publicado: $url (pids: $pids)"
@@ -424,13 +424,13 @@ publicar() {
     log "sin binario de publicacion: no puedo publicar (channel.json + paste)"
 }
 
-# Publica la URL VIVA en el REPO (state/channel.json).
+# Publish the LIVE URL to the REPO (state/channel.json).
 #
-# MEASURED (2026-11-26): el "quick tunnel" regenera el hostname cada vez que
+# MEASURED (2026-11-26): the "quick tunnel" regenerates the hostname every time
 # cloudflared se relanza => si el relay (canónico) está caído, el sandbox se
-# queda CIEGO: la URL nueva sólo existe en el paste (que rota y no se puede
+# becomes BLIND: the new URL only exists in the past (which rotates and cannot be
 # descubrir) y en el móvil.  El repo NO cachea (Contents API) => publicando
-# allí, la flota siempre puede redescubrir el móvil.
+# there, the fleet can always rediscover the mobile.
 publicar_repo() {
     tok=""
     for t in "$LOG_DIR/.gh_token" "$LOG_DIR/github.token" \
@@ -451,16 +451,16 @@ publicar_repo() {
         log "sin channel-publish: no puedo publicar el canal en el repo"
         return 1
     fi
-    # MEGADAEMON_GITHUB_TOKEN: el nombre que lee el binario (también acepta
-    # GITHUB_TOKEN).  El token NUNCA se imprime.
+    # MEGADAEMON_GITHUB_TOKEN: the name that the binary reads (also accepts
+    # GITHUB_TOKEN).  The token is NEVER printed.
     MEGADAEMON_GITHUB_TOKEN="$tok" "$pub" --repo-publish --state-dir "$STATE_DIR" \
         >>"$LOG" 2>&1
     log "canal publicado en el repo (state/channel.json)"
 }
 
-# --- el puesto del watchdog (UNO solo) ------------------------------------
-# Dos watchdogs se pelean por el tunel: cada uno lo relanza y el hostname
-# publico cambia cada 60 s (la flota se queda ciega).
+# --- the watchdog position (ONE only) ------------------------------------
+# Two watchdogs fight over the tunnel: each one restarts it and the hostname
+# public changes every 60 s (the fleet goes blind).
 lock_toma "$LOCK_WATCHDOG"
 case $? in
     0) : ;;
@@ -520,7 +520,7 @@ while : ; do
             i=$((i + 1))
         done
     else
-        # 401/403 = el daemon respondió: el túnel está VIVO. No se toca nada.
+        # 401/403 = the daemon responded: the tunnel is LIVE. Nothing is touched.
         log "tunel vivo (HTTP $code) $url"
     fi
 

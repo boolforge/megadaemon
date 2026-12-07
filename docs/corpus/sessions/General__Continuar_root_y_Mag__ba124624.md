@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Continuar root y Mag
+# Continue root and Mag
 
 > Sesión `ba124624-9e1f-4e80-a2da-4ad3da601bd0` · agente **General** · 86 mensajes
 

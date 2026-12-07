@@ -1,44 +1,44 @@
-//! VOZ — el daemon como **agente** del enjambre, no solo como servidor de tools.
+// ! VOICE — the daemon as **agent** of the swarm, not just as a tools server.
 //!
-//! # Por qué existe este módulo
+// ! # Why does this module exist?
 //!
-//! El fallo de diseño que Sudaderó el usuario: MegaDaemon tenía las piezas
+// ! The design flaw that the user sweated: MegaDaemon had the parts
 //! (`mesh.rs` con tablón+journal+peers, `agent_core.rs` con el planificador,
 //! `providers.rs` con 13 proveedores de LLM, `coordination.rs` con el board
-//! SQLite) pero **nadie las unía**: el daemon no se registraba como agente,
-//! no reclamaba tareas, no decidía con un LLM y no hablaba con los demás.
-//! Solo obedecía cuando un humano llamaba a una tool.
+// ! SQLite) but **no one joined them**: the daemon did not register as an agent,
+// ! He did not ask for tasks, he did not decide with an LLM and he did not talk to others.
+// ! It only obeyed when a human called a tool.
 //!
-//! Este módulo es **puro y testeable**: la decisión entra por un trait
+// ! This module is **pure and testable**: the decision comes through a trait
 //! [`Brain`] (hay uno determinista y otro que usa un LLM real), la ejecución
 //! sale por un trait [`Executor`], y la difusión son líneas NDJSON listas para
 //! el journal y el canal `sync/`.
 //!
-//! Reglas de oro que este módulo respeta (y que hacen falta en un móvil con
-//! 3 GB de RAM):
+// ! Golden rules that this module respects (and that are needed on a mobile with
+// ! 3GB RAM):
 //!
 //! * **una acción por tick** (`max_actions_per_tick`), nunca un bucle infinito;
-//! * **nada de reinicios**: este módulo no toca procesos;
-//! * **sin secretos**: lo que se difunde son textos, ids y hashes, nunca keys;
-//! * **auditable**: cada acción deja una línea en el journal con su resultado.
+// ! * **no reboots**: this module does not touch processes;
+// ! * **no secrets**: what is spread are texts, ids and hashes, never keys;
+// ! * **auditable**: each action leaves a line in the journal with its result.
 
 pub use crate::util_text::now_iso;
 use serde_json::{json, Value};
 
-/// Rol con el que el daemon se presenta en el tablón del enjambre.
+// / Role with which the daemon is presented on the swarm board.
 pub const VOICE_ROLE: &str = "voice";
 
-/// Identificador de la "voz" del daemon como agente.
+// / Identifier of the daemon's "voice" as an agent.
 pub const VOICE_AGENT_ID: &str = "megadaemon-voice";
 
 // ------------------------------------------------------------------------ //
-// Identidad
+// Identity
 // ------------------------------------------------------------------------ //
 
-/// Identidad del daemon como agente del enjambre.
+// / Identity of the daemon as an agent of the swarm.
 #[derive(Clone, Debug, PartialEq)]
 pub struct VoiceProfile {
-    /// Id único del agente en el tablón.
+    // /Unique ID of the agent on the board.
     pub node_id: String,
     /// Rol (`voice`).
     pub role: String,
@@ -46,9 +46,9 @@ pub struct VoiceProfile {
     pub capabilities: Vec<String>,
     /// Instancia física donde corre (p.ej. `samsung-s21-ultra`).
     pub instance: String,
-    /// Endpoint MCP público por el que le pueden hablar los demás.
+    // / Public MCP endpoint that others can talk to.
     pub endpoint: String,
-    /// Si esta instancia es la maestra del enjambre.
+    // /If this instance is the swarm master.
     pub is_master: bool,
 }
 
@@ -72,7 +72,7 @@ impl Default for VoiceProfile {
 }
 
 impl VoiceProfile {
-    /// Construye el perfil a partir del entorno (nada de I/O: el llamador pasa los datos).
+    // / Build the profile from the environment (no I/O: the caller passes the data).
     pub fn new(node_id: &str, instance: &str, endpoint: &str, is_master: bool) -> Self {
         VoiceProfile {
             node_id: node_id.to_string(),
@@ -100,10 +100,10 @@ impl VoiceProfile {
 }
 
 // ------------------------------------------------------------------------ //
-// Vista del mundo (entrada de la decisión)
+// World view (decision input)
 // ------------------------------------------------------------------------ //
 
-/// Tarea tal y como la ve la voz (síntesis del tablón, sin I/O).
+// / Task as seen by the voice (plank synthesis, no I/O).
 #[derive(Clone, Debug, PartialEq)]
 pub struct TaskView {
     pub task_id: String,
@@ -115,13 +115,13 @@ pub struct TaskView {
 }
 
 impl TaskView {
-    /// ¿La tarea está libre (sin dueño y sin hecha)?
+    // / Is the task free (unowned and undone)?
     pub fn is_free(&self) -> bool {
         self.claimed_by.trim().is_empty() && self.state != "done" && self.state != "failed"
     }
 }
 
-/// Peer visto en el tablón.
+// / Peer seen on the board.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PeerView {
     pub node_id: String,
@@ -130,19 +130,19 @@ pub struct PeerView {
     pub last_seen: i64,
 }
 
-/// Contexto de decisión: lo que la voz sabe del mundo en este tick.
+// / Decision context: what the voice knows about the world in this tick.
 #[derive(Clone, Debug, PartialEq)]
 pub struct VoiceContext {
     pub profile: VoiceProfile,
     pub tasks: Vec<TaskView>,
     pub peers: Vec<PeerView>,
-    /// Texto de la última acción ejecutada (para no repetirla en bucle).
+    // / Text of the last action executed (so as not to repeat it in a loop).
     pub last_action: Option<String>,
-    /// Tope de acciones por tick (1 por defecto: el móvil va justo de RAM).
+    // / Limit of actions per tick (1 by default: the mobile uses only RAM).
     pub max_actions_per_tick: usize,
-    /// Segundos desde el último tick (para el cooldown).
+    // / Seconds since the last tick (for cooldown).
     pub secs_since_last_tick: i64,
-    /// Segundos mínimos entre dos ticks.
+    // / Minimum seconds between two ticks.
     pub cooldown_secs: i64,
 }
 
@@ -161,33 +161,33 @@ impl Default for VoiceContext {
 }
 
 impl VoiceContext {
-    /// ¿Toca actuar en este tick? (cooldown + tope por tick)
+    // / Is it time to act on this tick? (cooldown + cap per tick)
     pub fn may_act(&self) -> bool {
         self.max_actions_per_tick > 0 && self.secs_since_last_tick >= self.cooldown_secs
     }
 }
 
 // ------------------------------------------------------------------------ //
-// Acciones
+// Actions
 // ------------------------------------------------------------------------ //
 
-/// Lo que la voz decide hacer en un tick.
+// / What the voice decides to do in a tick.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Action {
-    /// Reclamar una tarea del tablón (con lease).
+    // / Claim a task from the board (with lease).
     Claim { task_id: String, capability: String },
-    /// Preguntar a otro nodo por el bus.
+    // / Ask another node for the bus.
     Ask { peer: String, question: String },
-    /// Decir algo al enjambre (journal + sync + swarm_chat).
+    // / Say something to the swarm (journal + sync + swarm_chat).
     Speak { text: String },
-    /// Ejecutar una tool del daemon.
+    // / Run a daemon tool.
     Do { tool: String, args: Value },
-    /// No hacer nada, y decir por qué.
+    // / Do nothing, and say why.
     Idle { reason: String },
 }
 
 impl Action {
-    /// Clave estable de la acción (para no repetirla y para auditar).
+    // / Stable key of the action (to avoid repeating it and to audit).
     pub fn key(&self) -> String {
         match self {
             Action::Claim { task_id, .. } => format!("claim:{}", task_id),
@@ -230,15 +230,15 @@ impl Action {
 }
 
 // ------------------------------------------------------------------------ //
-// Cerebros
+// Brains
 // ------------------------------------------------------------------------ //
 
-/// El "cerebro": decide la acción. Determinista en tests, LLM en producción.
+// / The "brain": decides the action. Determinist in testing, LLM in production.
 pub trait Brain {
     fn decide(&self, ctx: &VoiceContext) -> Action;
 }
 
-/// Cerebro determinista (sin LLM): el mismo criterio que usaría un humano
+// / Deterministic brain (without LLM): the same criteria that a human would use
 /// con 5 minutos. Prioridad: reclamar > preguntar > decir > callar.
 #[derive(Default)]
 pub struct RuleBrain;
@@ -253,7 +253,7 @@ impl Brain for RuleBrain {
                 ),
             };
         }
-        // 1) La tarea libre de mayor prioridad que encaje con mis capacidades.
+        // 1) The highest priority free task that fits my capabilities.
         let mut best: Option<&TaskView> = None;
         for t in &ctx.tasks {
             if !t.is_free() {
@@ -277,7 +277,7 @@ impl Brain for RuleBrain {
                 capability: t.capability.clone(),
             };
         }
-        // 2) Si hay un peer con capacidad que yo no tengo, preguntarle por el estado.
+        // 2) If there is a peer with capacity that I do not have, ask them about the status.
         for p in &ctx.peers {
             if p.node_id == ctx.profile.node_id {
                 continue;
@@ -295,7 +295,7 @@ impl Brain for RuleBrain {
                 };
             }
         }
-        // 3) Si soy la maestra y no hay nada que hacer, decir el estado.
+        // 3) If I am the teacher and there is nothing to do, say the status.
         if ctx.profile.is_master {
             return Action::Speak {
                 text: format!(
@@ -312,24 +312,24 @@ impl Brain for RuleBrain {
     }
 }
 
-/// Cerebro LLM: le pregunta a un modelo qué hacer y **exige** un JSON estricto.
+// / LLM Brain: Asks a model what to do and **demands** strict JSON.
 ///
 /// Si el modelo no devuelve algo válido, se cae al [`RuleBrain`]: la voz nunca
-/// se queda muda por culpa de un modelo (y nunca ejecuta algo que no entienda).
+// / is left mute because of a model (and never executes something it doesn't understand).
 pub struct LlmBrain {
     /// Modelo a usar (`local-seere`, `minimax-m3.1-flash`, …).
     pub provider_id: String,
-    /// Reglas extra para el LLM.
+    // / Extra rules for the LLM.
     pub extra_instructions: String,
-    /// Cerebro de reserva.
+    // / Reserve brain.
     pub fallback: RuleBrain,
-    /// The tools the voice MAY use (it is told about them explicitly).
+    // / The tools the voice MAY use (it is told about them explicitly).
     pub allowed_tools: Vec<String>,
-    /// The tools the voice may NOT use: they need a human decision.
+    // / The tools the voice may NOT use: they need a human decision.
     ///
-    /// MEASURED (2026-12-03, the boss): the voice refused a vetoed tool with
-    /// a generic error and the model kept trying.  Now the model is told
-    /// what it can and cannot do, and WHY.
+    // / MEASURED (2026-12-03, the boss): the voice refused a vetoed tool with
+    // / a generic error and the model kept trying.  Now the model is told
+    // / what it can and cannot do, and WHY.
     pub vetoed_tools: Vec<String>,
 }
 
@@ -344,17 +344,17 @@ impl LlmBrain {
         }
     }
 
-    /// Declares what the voice may use and what is vetoed.
+    // / Declares what the voice may use and what is vetoed.
     ///
-    /// Both lists go into the prompt: the model has to know the limits
-    /// BEFORE it decides, not after it fails.
+    // / Both lists go into the prompt: the model has to know the limits
+    // / BEFORE it decides, not after it fails.
     pub fn with_tools(mut self, allowed: &[&str], vetoed: &[&str]) -> Self {
         self.allowed_tools = allowed.iter().map(|s| s.to_string()).collect();
         self.vetoed_tools = vetoed.iter().map(|s| s.to_string()).collect();
         self
     }
 
-    /// El prompt que se manda al modelo (contrato estricto, sin secretos).
+    // / The prompt that is sent to the model (strict contract, no secrets).
     pub fn build_prompt(&self, ctx: &VoiceContext) -> String {
         let tasks: Vec<Value> = ctx
             .tasks
@@ -461,17 +461,17 @@ pub trait Executor {
     fn call(&self, tool: &str, args: &Value) -> Result<Value, String>;
 }
 
-/// Resultado de ejecutar una acción.
+// / Result of executing an action.
 #[derive(Clone, Debug, PartialEq)]
 pub struct VoiceOutcome {
     pub action: Action,
     pub ok: bool,
     pub detail: String,
-    /// Líneas NDJSON para el journal / canal sync (sin secretos).
+    // / NDJSON lines for the journal / sync channel (no secrets).
     pub broadcast: Vec<String>,
 }
 
-/// Ejecuta la acción.
+// / Execute the action.
 ///
 /// * `Claim` → el ejecutor recibe la tool `mesh_claim` con la task_id.
 /// * `Ask`   → el ejecutor recibe la tool `mesh_ask` con peer y pregunta.
@@ -533,16 +533,16 @@ pub fn act(ctx: &VoiceContext, action: &Action, exec: &dyn Executor) -> VoiceOut
     }
 }
 
-/// Ejecuta la decisión completa: plan → act → difusión.
+// / Execute the complete decision: plan → act → diffusion.
 pub fn tick(ctx: &VoiceContext, brain: &dyn Brain, exec: &dyn Executor) -> VoiceOutcome {
     let action = plan_next(ctx, brain);
     act(ctx, &action, exec)
 }
 
-/// Decide la siguiente acción (con degradación segura del LLM al criterio fijo).
+// / Decides next action (with safe downgrading of LLM to fixed criterion).
 pub fn plan_next(ctx: &VoiceContext, brain: &dyn Brain) -> Action {
     let action = brain.decide(ctx);
-    // Nunca repetir la misma acción si ya está en curso o si ya es un idle por cooldown.
+    // Never repeat the same action if it is already in progress or if it is already idle due to cooldown.
     if let Some(last) = &ctx.last_action {
         if &action.key() == last && !matches!(action, Action::Idle { .. }) {
             return Action::Idle {
@@ -578,12 +578,12 @@ pub fn voice_status(ctx: &VoiceContext) -> Value {
     })
 }
 
-/// Identidad pública de la voz (lo que se publica en el tablón).
+// / Public identity of the voice (what is published on the board).
 pub fn whoami(profile: &VoiceProfile) -> Value {
     profile.to_json()
 }
 
-/// Hora actual en ISO-8601 UTC (sin dependencias: días→fecha civil).
+// / Current time in ISO-8601 UTC (no dependencies: days→calendar date).
 fn truncate(s: &str, n: usize) -> String {
     if s.chars().count() <= n {
         s.to_string()
@@ -596,7 +596,7 @@ fn truncate(s: &str, n: usize) -> String {
 // Tests
 // ------------------------------------------------------------------------ //
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
     use std::cell::RefCell;
@@ -629,7 +629,7 @@ mod tests {
         }
     }
 
-    #[test]
+    # [test]
     fn rule_brain_reclama_la_tarea_libre_de_mayor_prioridad() {
         let mut ctx = VoiceContext::default();
         ctx.tasks = vec![
@@ -647,7 +647,7 @@ mod tests {
         );
     }
 
-    #[test]
+    # [test]
     fn rule_brain_respeta_el_cooldown() {
         let mut ctx = VoiceContext::default();
         ctx.secs_since_last_tick = 3;
@@ -659,11 +659,11 @@ mod tests {
         }
     }
 
-    #[test]
+    # [test]
     fn rule_brain_pregunta_a_un_peer_con_capacidad_que_no_tiene() {
         let mut ctx = VoiceContext::default();
         ctx.tasks.clear();
-        // Capacidad "gpu" que la voz NO tiene: por eso pregunta a ese peer.
+        // "gpu" capacity that the voice does NOT have: that is why it asks that peer.
         ctx.peers = vec![PeerView {
             node_id: "cloud-sandbox".into(),
             instance: "cloud".into(),
@@ -676,7 +676,7 @@ mod tests {
         }
     }
 
-    #[test]
+    # [test]
     fn no_repite_la_accion_del_tick_anterior() {
         let mut ctx = VoiceContext::default();
         ctx.tasks = vec![ctx_with_task("t1", "reverse", 5, "")];
@@ -687,7 +687,7 @@ mod tests {
         }
     }
 
-    #[test]
+    # [test]
     fn act_usa_la_tool_correcta_y_prepara_el_broadcast() {
         let ctx = VoiceContext::default();
         let exec = FakeExec {
@@ -712,7 +712,7 @@ mod tests {
         assert_eq!(line["ok"], json!(true));
     }
 
-    #[test]
+    # [test]
     fn act_gestiona_el_error_sin_panicar() {
         let ctx = VoiceContext::default();
         let exec = FakeExec {
@@ -732,7 +732,7 @@ mod tests {
         assert_eq!(out.broadcast[0].contains("\"ok\":false"), true);
     }
 
-    #[test]
+    # [test]
     fn idle_no_ejecuta_ni_difunde() {
         let ctx = VoiceContext::default();
         let exec = FakeExec {
@@ -750,7 +750,7 @@ mod tests {
         assert!(exec.calls.borrow().is_empty());
     }
 
-    #[test]
+    # [test]
     fn llm_brain_parsea_las_cinco_acciones() {
         let b = LlmBrain::new("local-seere");
         let cases = vec![
@@ -795,7 +795,7 @@ mod tests {
         assert_eq!(b.parse_action(r#"{"action":"inventada"}"#), None);
     }
 
-    #[test]
+    # [test]
     fn llm_brain_el_prompt_no_lleva_secretos() {
         let mut ctx = VoiceContext::default();
         ctx.profile.endpoint = "https://x.trycloudflare.com/mcp".into();
@@ -806,17 +806,17 @@ mod tests {
         assert!(!p.contains("X-Seere-Auth-Token"));
     }
 
-    #[test]
+    # [test]
     fn el_prompt_dice_que_tools_puede_y_cuales_no() {
-        // MEASURED (2026-12-03): la voz pedia tools vetadas porque el prompt
-        // no decia NADA de ellas: el modelo no tenia forma de saberlo.
+        // MEASURED (2026-12-03): the voice pedia tools banned because the prompt
+        // It didn't say ANYTHING about them: the model had no way of knowing.
         let b = LlmBrain::new("local-seere").with_tools(&["alerts"], &["restart", "rm"]);
         let p = b.build_prompt(&VoiceContext::default());
         assert!(p.contains("Tools you MAY use: alerts"), "{}", p);
         assert!(p.contains("Tools you MUST NOT use: restart, rm"), "{}", p);
     }
 
-    #[test]
+    # [test]
     fn speak_to_peer_identifica_emisor_y_destinatario() {
         let ctx = VoiceContext::default();
         let m = speak_to_peer(&ctx, "cloud-sandbox", "¿qué haces?");
@@ -824,7 +824,7 @@ mod tests {
         assert!(m.contains("cloud-sandbox"));
     }
 
-    #[test]
+    # [test]
     fn voice_status_refleja_el_mundo() {
         let mut ctx = VoiceContext::default();
         ctx.tasks = vec![

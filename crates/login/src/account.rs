@@ -120,7 +120,7 @@ impl Account {
     ///
     // / The validation is deliberately strict: an email that is not an email
     // / is a configuration error, and a configuration error must stop the
-    // / automation, don't type something strange on the screen.
+    // / automation, don't something type strange on the screen.
     pub fn new(email: &str) -> Result<Self, Error> {
         let clean = email.trim();
         if clean.is_empty() {

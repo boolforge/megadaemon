@@ -7,12 +7,12 @@ no file of the phone was written.
 
 ---
 
-## 1. WHAT WAS MEASURED ON THE PHONE
+# #1. WHAT WAS MEASURED ON THE PHONE
 
 Every number of this section was read from the device through the tunnel
 (`POST /api/v2/tools/root_exec`).  The commands are the ones that were run.
 
-### 1.1 The engine is NOT there
+# ## 1.1 The engine is NOT there
 
 ```
 for b in whisper-cli whisper whisper-server main sherpa-onnx vosk-transcriber ffmpeg sox python3; do
@@ -41,7 +41,7 @@ for b in whisper-cli whisper whisper-server main sherpa-onnx vosk-transcriber ff
 (`call_recorder.rs:469`, `call_recorder.rs:525`, `lab_kit.rs:974`); nothing
 runs it.  Confirmed.
 
-### 1.2 Termux IS there and it is COMPLETE
+# ## 1.2 Termux IS there and it is COMPLETE
 
 ```
 ls /data/data/com.termux/files/usr/bin/ | grep -iE '^(python|pip|apt|pkg|curl|wget|ffmpeg|sox|node)'
@@ -61,7 +61,7 @@ Termux, and Termux dies with its own process tree.  `/data/adb/megadaemon/bin`
 is the right place (it survives the apps and it is already the place of the
 daemon).
 
-### 1.3 The phone HAS internet (and it can reach the model)
+# ## 1.3 The phone HAS internet (and it can reach the model)
 
 ```
 for h in github.com huggingface.co objects.githubusercontent.com ggerganov.com pypi.org files.pythonhosted.org; do
@@ -85,7 +85,7 @@ downloaded on the phone** (from huggingface or from the mirror of
 `pkg install` may not work on this operator (this is why the steps of section
 5 do NOT depend on `pkg`).
 
-### 1.4 The machine
+# ## 1.4 The machine
 
 | Fact | Value |
 |---|---|
@@ -96,7 +96,7 @@ downloaded on the phone** (from huggingface or from the mirror of
 | `/data` | 225 GB total, **31 GB free** (87% used) |
 | `/proc/cpuinfo` | the `model name` line is hidden by the vendor (there is no key to read it) |
 
-### 1.5 There is NO audio to transcribe right now
+# ## 1.5 There is NO audio to transcribe right now
 
 * `find /sdcard -maxdepth 4 -type f \( -name "*.ogg" -o -name "*.opus" -o -name "*.m4a" -o -name "*.mp3" -o -name "*.wav" -o -name "*.amr" \)` -> **nothing**.
 * `/sdcard/SoundRecordings`, `/sdcard/WhatsApp/Media/`, `/sdcard/Telegram/`,
@@ -123,9 +123,9 @@ transcribes them once and never again.
 
 ---
 
-## 2. THE RESEARCH: WHICH BINARY, WHERE, WHICH MODEL
+# # 2. THE RESEARCH: WHICH BINARY, WHERE, WHICH MODEL
 
-### 2.1 The three candidates that were compared
+# ## 2.1 The three candidates that were compared
 
 | | **whisper.cpp (whisper-cli)** | sherpa-onnx | vosk |
 |---|---|---|---|
@@ -150,7 +150,7 @@ sherpa-onnx and vosk are NOT discarded: they stay as the second and the third
 option, and the module finds the engine by PATH, so the day a `whisper-cli`
 of another shape appears it is the same code.
 
-### 2.2 WHERE it can live
+# ## 2.2 WHERE it can live
 
 | Place | Verdict |
 |---|---|
@@ -176,7 +176,7 @@ used by the module.
 
 ---
 
-## 3. THE TRAP: whisper.cpp FORCES ENGLISH BY DEFAULT
+# # 3. THE TRAP: whisper.cpp FORCES ENGLISH BY DEFAULT
 
 **MEASURED in the sources of v1.8.2** (`examples/cli/cli.cpp:83`):
 
@@ -197,9 +197,9 @@ same 30 s of Spanish with and without `-l auto`):
 the knob can force `"es"` or `"en"`).  There is a unit test for it
 (`el_idioma_detectado_llega_al_motor`).
 
-## 4. THE MEASUREMENTS OF THE ENGINE
+# # 4. THE MEASUREMENTS OF THE ENGINE
 
-### 4.1 The sources and the build
+# ## 4.1 The sources and the build
 
 ```
 git clone --depth 1 --branch v1.8.2 https://github.com/ggerganov/whisper.cpp.git
@@ -209,7 +209,7 @@ git clone --depth 1 --branch v1.8.2 https://github.com/ggerganov/whisper.cpp.git
 * The sources are **NOT** copied into the repo: the daemon only EXECUTES the
   binary.  The daemon never downloads 141 MB on its own.
 
-### 4.2 The timings (MEASURED, in this sandbox, x86_64)
+# ## 4.2 The timings (MEASURED, in this sandbox, x86_64)
 
 The sandbox has **2 physical cores** (`nproc` = 2, and whisper.cpp itself
 reports `n_threads = 4 / 2`).  The engine was built here with
@@ -233,7 +233,7 @@ The RTF (the seconds of wall time per second of audio) of THIS sandbox is
 2.4-4.1.  The conversion with `ffmpeg` costs **~4 s** of the total (the
 `-ar 16000 -ac 1` decode of a 30 s Opus).
 
-### 4.3 The cross build for android-arm64 (MEASURED)
+# ## 4.3 The cross build for android-arm64 (MEASURED)
 
 The NDK is already in this sandbox: `/workspace/ndk/android-ndk-r26c`
 (`aarch64-linux-android21-clang` ... `aarch64-linux-android34-clang`).
@@ -261,7 +261,7 @@ NEEDED: libm.so, libdl.so, libc.so      (the three of Bionic: nothing to push)
 **It needs NOTHING that is not already on the phone** (no `libc++_shared.so`,
 no `libstdc++`): it is ONE file that the owner pushes.
 
-### 4.4 How long a 30-second audio takes ON THE PHONE
+# ## 4.4 How long a 30-second audio takes ON THE PHONE
 
 **It was NOT measured on the phone**: this lane is read-only on the device, so
 the binary could not be installed and the engine could not be run there.  What
@@ -291,13 +291,13 @@ hub never blocks for long.
 
 ---
 
-## 5. THE EXACT STEPS THE OWNER HAS TO RUN
+# # 5. THE EXACT STEPS THE OWNER HAS TO RUN
 
 Nothing here needs the network of the Termux package server (it does NOT
 resolve on this operator, section 1.3).  The two downloads can be done FROM
 THE PHONE (github and huggingface resolve) or from the PC with `adb push`.
 
-### 5.1 The binary (the engine)
+# ## 5.1 The binary (the engine)
 
 The binary built in section 4.3 is in `files/whisper-cli-android-arm64`.
 From a PC with the phone connected:
@@ -310,7 +310,7 @@ adb shell su -mm -c '/data/adb/megadaemon/bin/whisper-cli --help | head -3'
 
 (`/data/adb/megadaemon/bin/` has to be created: `adb shell su -mm -c 'mkdir -p /data/adb/megadaemon/bin'`.)
 
-### 5.2 The model (the weights)
+# ## 5.2 The model (the weights)
 
 ```bash
 adb shell su -mm -c 'mkdir -p /data/adb/megadaemon/models'
@@ -353,7 +353,7 @@ Termux can be pushed with `adb`.  **Without `ffmpeg` the WAV, the FLAC and
 the MP3 are transcribed anyway; the Opus and the M4A are NOT** (the module
 says so: `ffmpeg_missing`).
 
-### 5.4 What the daemon needs to do (nothing else)
+# ## 5.4 What the daemon needs to do (nothing else)
 
 The module finds the engine and the model by itself:
 `/data/adb/megadaemon/bin/whisper-cli` and
@@ -364,7 +364,7 @@ The module finds the engine and the model by itself:
 { "conversations": { "transcribe_binary": "...", "transcribe_model": "..." } }
 ```
 
-### 5.5 How to check that it works
+# ## 5.5 How to check that it works
 
 ```bash
 # the status of the engine (what is installed, what is pending):
@@ -377,7 +377,7 @@ curl ... /api/tool/transcribe_audios -d '{"confirm": true, "limit": 1}'
 
 ---
 
-## 6. THE CODE (what was built)
+# #6. THE CODE (what was built)
 
 `rust-core/src/transcripcion.rs` (new, 1594 lines with its tests):
 
@@ -417,7 +417,7 @@ curl ... /api/tool/transcribe_audios -d '{"confirm": true, "limit": 1}'
   default); the tool `transcribe_audios` does it when it is asked for it
   (`include_recordings`, true by default).
 
-## 7. THE LIMITS (what is NOT done, said out loud)
+# # 7. THE LIMITS (what is NOT done, said out loud)
 
 * **The phone timing is an ESTIMATE**, not a measurement: the binary cannot be
   installed on the device in this lane (read only).
@@ -431,7 +431,7 @@ curl ... /api/tool/transcribe_audios -d '{"confirm": true, "limit": 1}'
   binary; the license (MIT) is of the binary that the owner installs.
 * **The UI does not paint the transcript yet**: that is the lane of the UI.
 
-## 8. THE FILES OF THIS LANE
+# #8. THE FILES OF THIS LANE
 
 * `files/rust-core/src/transcripcion.rs` - the module (the full content).
 * `files/whisper-cli-android-arm64` - the engine for the phone (built here,

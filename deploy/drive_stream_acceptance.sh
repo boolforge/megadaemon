@@ -1,17 +1,17 @@
 #!/system/bin/sh
 # Prueba de aceptación F1: backup ABSOLUTO a Drive en streaming (>1 GB).
 #
-#   - NO copia el fichero: lee bloques y los sube por trozos (dd | curl).
-#   - NO deja el fichero descargado en el disco: se borra tras verificar.
-#   - El token NUNCA está en el repo: se lee de un fichero 0600 en runtime.
+# - DOES NOT copy the file: it reads blocks and uploads them in pieces (dd | curl).
+# - DOES NOT leave the downloaded file on the disk: it is deleted after verification.
+# - The token is NEVER in the repo: it is read from a file 0600 in runtime.
 #
-# Uso (en el móvil, con root):
+# Usage (on mobile, with root):
 #   DRIVE_TOKEN_FILE=/data/local/tmp/megadaemon/drive.token \
 #   FOLDER_ID=1b-2LoDTNrCpInx_9G261ozmkxMFHMYFF \
 #   SOURCE=/data/media/0/video.mp4 \
-#   sh deploy/drive_stream_acceptance.sh
+# sh deploy/drive_stream_acceptance.sh
 #
-# Criterio de aceptación: sha256 de la descarga == sha256 del origen,
+# Acceptance Criteria: download sha256 == source sha256,
 # y `df` de /data sin bajar más de lo que ocupa el temporal.
 
 set -eu
@@ -41,7 +41,7 @@ echo "== sha256 del origen (streaming, sin copia)"
 SHA_SRC="$(sha256sum "$SOURCE" | cut -d' ' -f1)"
 echo "   $SHA_SRC"
 
-# 2) crear carpeta de destino
+# 2) create destination folder
 META_FOLDER="{\"name\":\"megadaemon-acceptance\",\"mimeType\":\"application/vnd.google-apps.folder\",\"parents\":[\"$FOLDER_ID\"]}"
 FOLDER_JSON="$(curl -sS -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   --data-binary "$META_FOLDER" "$API?supportsAllDrives=true")"
@@ -49,7 +49,7 @@ NEW_FOLDER="$(echo "$FOLDER_JSON" | sed -n 's/.*"id" *: *"\([^"]*\)".*/\1/p' | h
 [ -n "$NEW_FOLDER" ] || { echo "FALLO: no se pudo crear la carpeta: $FOLDER_JSON"; exit 4; }
 echo "== carpeta creada: $NEW_FOLDER"
 
-# 3) abrir la sesion de subida resumible
+# 3) open the resumeable upload session
 META_FILE="{\"name\":\"acceptance-$(basename "$SOURCE"),\"mimeType\":\"application/octet-stream\",\"parents\":[\"$NEW_FOLDER\"]}"
 SESSION_FILE="${SESSION_FILE:-/data/local/tmp/megadaemon/.drive-session.uri}"
 LOC="$(curl -sS -D - -o /dev/null -X POST -H "Authorization: Bearer $TOKEN" \
@@ -61,7 +61,7 @@ echo "$LOC" > "$SESSION_FILE"
 chmod 600 "$SESSION_FILE"
 echo "== sesion de subida abierta (URL persistida en $SESSION_FILE para poder reanudar)"
 
-# 4) subir por trozos (dd | curl: el bloque NUNCA toca el disco)
+# 4) upload in chunks (dd | curl: the block NEVER touches the disk)
 OFFSET=0
 TOTAL="$SIZE"
 while [ "$OFFSET" -lt "$TOTAL" ]; do
@@ -77,7 +77,7 @@ while [ "$OFFSET" -lt "$TOTAL" ]; do
   echo "   subido $OFFSET/$TOTAL ($PCT%)"
 done
 
-# 5) localizar el fichero subido y su id
+# 5) locate the uploaded file and its id
 LIST="$(curl -sS -G -H "Authorization: Bearer $TOKEN" \
   --data-urlencode "q=name='acceptance-$(basename "$SOURCE")' and '$NEW_FOLDER' in parents" \
   --data-urlencode "fields=files(id,name,size,md5Checksum)" \
@@ -86,7 +86,7 @@ FILE_ID="$(echo "$LIST" | sed -n 's/.*"id" *: *"\([^"]*\)".*/\1/p' | head -1)"
 [ -n "$FILE_ID" ] || { echo "FALLO: el fichero no aparece en Drive: $LIST"; exit 6; }
 echo "== fichero en Drive: $FILE_ID"
 
-# 6) descargar y verificar (sha256 del contenido, comparacion con el MANIFEST)
+# 6) download and verify (sha256 content, comparison with MANIFEST)
 TMP="/data/local/tmp/megadaemon/.dl-acceptance.bin"
 curl -sS -L -H "Authorization: Bearer $TOKEN" "$API/$FILE_ID?alt=media&supportsAllDrives=true" -o "$TMP"
 SHA_DL="$(sha256sum "$TMP" | cut -d' ' -f1)"

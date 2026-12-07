@@ -420,7 +420,7 @@ fn autotest_no_cuenta_directorios_como_sondas_rotoas() {
 // THE JSON (here the C had a REAL defect)
 // ---------------------------------------------------------------------------
 
-// / FAILED WITH OLD CODE: C printed the values ​​WITHOUT escaping, like this
+// /FAILED WITH OLD CODE: C printed the values ​​WITHOUT escaping, like this
 /// que un valor con una comilla (un `cmdline` con `--flag="x"`, o un
 // / strange filename) broke the JSON and the consumer (the MCP tool
 /// `doctor`, la Web UI) se comía un error de parseo.
@@ -465,7 +465,7 @@ fn el_json_escapa_los_saltos_de_linea() {
 // / that a value with accents or emojis could be split in half
 // / (invalid UTF-8) and the consumer's JSON was broken.
 ///
-// / Rust trims by characters: it never splits a UTF-8.
+// / Rust trims by characters: it never splits to UTF-8.
 # [test]
 fn el_recorte_no_parte_un_utf8() {
     let mut informe = Informe::nuevo();
@@ -836,7 +836,7 @@ fn la_sonda_de_escritura_es_concurrente() {
 // with the SANO mobile: false negatives that send repairing to the rescue
 // that wasn't broken.
 
-// / The prefix: the env var manda; If not, the first one that EXISTS.
+// / The prefix: the env var commands; If not, the first one that EXISTS.
 # [test]
 fn el_prefijo_es_el_que_existe() {
     let existe = |p: &str| p == "/data/adb/megadaemon";
@@ -870,7 +870,7 @@ fn el_prefijo_es_el_que_existe() {
 }
 
 /// El estado: la env var manda; si no, `<prefijo>/state`; si no existe, el
-// / first candidate that exists.
+// /first candidate that exists.
 # [test]
 fn el_estado_es_el_que_existe() {
     let existe = |p: &str| p == "/data/adb/megadaemon/state";
@@ -914,7 +914,7 @@ fn la_configuracion_usa_las_reglas_nuevas() {
 /// MEASURED (2026-12-01, móvil del jefe): `state/tunnel.url` llegó a valer
 /// `https://api.trycloudflare.com` (la URL de la **API** de Cloudflare, NO
 // / a tunnel) and the doctor considered it GOOD ("OK · Tunnel URL published").
-// / With the good URL, OK; with the bogus, CRITICAL (and the recovery plan
+// /With the good URL, OK; with the bogus, CRITICAL (and the recovery plan
 // / relaunch the stack instead of saying "root can access the mobile").
 # [test]
 fn la_url_de_la_api_de_cloudflare_no_se_da_por_tunel() {

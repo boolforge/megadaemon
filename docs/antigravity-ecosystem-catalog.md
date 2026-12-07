@@ -1,4 +1,4 @@
-# Catálogo técnico del ecosistema Antigravity
+# Antigravity ecosystem technical catalog
 
 > **Regla de este documento**: ninguna URL ni dato inventado. Cada repo se ha
 > verificado contra la API de GitHub (existencia, lenguaje, licencia, stars y
@@ -10,7 +10,7 @@ categoría, qué modifica, stack, plataformas y advertencias.
 
 ---
 
-## 0. Tabla resumen
+# # 0. Summary table
 
 | Proyecto | Categoría | Lenguaje | Licencia | Método | SO |
 |---|---|---|---|---|---|
@@ -36,7 +36,7 @@ categoría, qué modifica, stack, plataformas y advertencias.
 
 ---
 
-## Bloque 1 — Elegibilidad y bloqueo regional
+# # Block 1 — Eligibility and regional blocking
 
 ### 1.1 Open AG Patcher
 https://github.com/trustybird/AvenCores-open-antigravity-patcher
@@ -51,7 +51,7 @@ https://github.com/trustybird/AvenCores-open-antigravity-patcher
   Los parcheadores de elegibilidadtocan la verificación de región del cliente;
   pueden romper al actualizarse Antigravity.
 
-### 1.2 eligibility-antigravity-patcher (agy-manager)
+# ## 1.2 eligibility-antigravity-patcher (agy-manager)
 https://github.com/QNIX-Dev/eligibility-antigravity-patcher
 - **Categoría**: Elegibilidad/Región + gestión de entorno.
 - **Propósito** (descripción real): *"Cross-platform environment manager for
@@ -82,7 +82,7 @@ https://github.com/kakajan/antigravity-patch
 - **Advertencias**: al tocar *authorization*, puede invalidar tokens ya
   emitidos; reaplicar tras cada actualización del CLI.
 
-### 1.5 antigravity-bypass-russia
+# ## 1.5 antigravity-bypass-russia
 https://github.com/vezlin1/antigravity-bypass-russia
 - **Categoría**: Geofencing / bloqueo regional.
 - **Propósito** (descripción real): *"Google Antigravity & Gemini bypass in
@@ -94,9 +94,9 @@ https://github.com/vezlin1/antigravity-bypass-russia
 
 ---
 
-## Bloque 2 — Enrutamiento de red y proxies
+# # Block 2 — Network routing and proxies
 
-### 2.1 Google Antigravity Proxy Patch (remote)
+# ## 2.1 Google Antigravity Proxy Patch (remote)
 https://github.com/Aminetwiti/antigravity-patch-proxy-remote
 - **Categoría**: Proxy/Red + control remoto.
 - **Propósito** (descripción real): *"One IDE, every model. Custom LLM proxy
@@ -110,7 +110,7 @@ https://github.com/Aminetwiti/antigravity-patch-proxy-remote
 
 ---
 
-## Bloque 3 — Modelos personalizados (BYOK)
+# # Block 3 — Custom Models (BYOK)
 
 ### 3.1 antigravity-add-model
 https://github.com/vahapogut/antigravity-add-model
@@ -125,7 +125,7 @@ https://github.com/vahapogut/antigravity-add-model
   *proxy* y no por parche binario). Es la vía recomendada en el prompt
   maestro para conmutar de proveedor "en caliente".
 
-### 3.2 Antigravity-Proxy (slug sin verificar)
+# ## 3.2 Antigravity-Proxy (unverified slug)
 - El prompt lo listaba como *"https://github.com (verificar slug real)"*.
   **No se ha encontrado un repo con ese nombre exacto y no se inventa**:
   la vía equivalente y verificada es `antigravity-patch-proxy-remote`
@@ -133,9 +133,9 @@ https://github.com/vahapogut/antigravity-add-model
 
 ---
 
-## Bloque 4 — Interfaz (RTL) y límites técnicos
+# # Block 4 — Interface (RTL) and technical limits
 
-### 4.1 antigravity_bypass (límites de herramientas MCP)
+# ## 4.1 antigravity_bypass (MCP tool limits)
 https://github.com/Futureppo/antigravity_bypass
 - **Categoría**: Límites/Utilidades.
 - **Propósito** (descripción real): *"Google Antigravity MCP tool limit patch:
@@ -182,7 +182,7 @@ verificados con la misma función son 4.1–4.4.
 
 ---
 
-## Bloque 5 — Android, Termux y móvil
+# # Block 5 — Android, Termux and mobile
 
 ### 5.1 antigravity-android
 https://github.com/Yhoanes/antigravity-android
@@ -213,21 +213,21 @@ verificados**, no se inventan. El equivalente verificado es 5.1.
 
 ---
 
-## Bloque 6 — Gestores e índices
+# # Block 6 — Managers and indexes
 
 ### 6.1 AntigravityManager
 - Prompt: *"verificar slug real"*. **No verificado**; no se inventa.
   El candidato verificado con esa función es 1.2
   (`eligibility-antigravity-patcher`, "Cross-platform environment manager").
 
-### 6.2 Tópico oficial de herramientas
+# ## 6.2 Official Tools Topic
 https://github.com/topics/antigravity-tools
 - Índice de la comunidad. Se usa para descubrir proyectos que no estén en
   esta lista; **no es software**, es un catálogo.
 
 ---
 
-## Bloque 7 — Complementarios (fuera del ecosistema Antigravity, pero en el plan)
+# # Block 7 — Complementary (outside the Antigravity ecosystem, but in the plan)
 
 | Proyecto | URL | Para qué | Licencia |
 |---|---|---|---|
@@ -245,7 +245,7 @@ https://github.com/topics/antigravity-tools
 
 ---
 
-## Recomendaciones de seguridad y mantenimiento
+# # Safety and maintenance recommendations
 
 1. **Verifica el SHA-256 de cada binario antes de ejecutarlo.** Los parcheadores
    "1-click" de la categoría 1 son la vía más fácil de meter malware.

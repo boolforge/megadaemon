@@ -1,4 +1,4 @@
-# Ecosistema Antigravity: forjas, parches, proxies y deofuscadores
+# Antigravity ecosystem: forges, patches, proxies and deobfuscators
 
 > Catálogo medido el 2026-11-26 · workspace `/workspace/antigravity/ecosystem/` (clones reales, sin `.git`)
 > Regla de este documento: **sólo se incluye lo que se ha clonado, leído o medido**.
@@ -6,7 +6,7 @@
 
 ---
 
-## 0. Resumen ejecutivo
+# #0. Executive Summary
 
 La comunidad ha reimplementado el ecosistema Antigravity en tres capas, y las tres nos sirven:
 
@@ -16,7 +16,7 @@ La comunidad ha reimplementado el ecosistema Antigravity en tres capas, y las tr
 
 ---
 
-## 1. Tabla maestra
+# #1. Master Table
 
 | # | Proyecto | URL | Qué es | Qué nos aporta | Estado |
 |---|---|---|---|---|---|
@@ -37,13 +37,13 @@ La comunidad ha reimplementado el ecosistema Antigravity en tres capas, y las tr
 | 15 | **gemini-cli** | github.com/google-gemini/gemini-cli#27274 | Discusión oficial | Migración Gemini CLI → Antigravity CLI; `agy` viene de google3 con `modelproxy` y `devtools/jetski` | Informativo |
 | 16 | **Documentadores** | aiwiki.ai, afengblog.com, seanthegeek.net/doubleagent | Historia y RE del `.app` | Timeline, tabla de artefactos de `~/Library/Application Support/Antigravity*/`, 1 300 `.proto` embebidos | **[FUENTE]** |
 
-### Forks y espejos (valor: redundancia de parches, no código nuevo)
+# ## Forks and mirrors (value: patch redundancy, not new code)
 
 `open-antigravity-patcher` de AvenCores fue **eliminado**; quedan espejos: `top-master/ai-antigravity-patcher`, `sara-dev12/open-antigravity-patcher`, `kalininlive/open-antigravity-patcher`, `trustybird/AvenCores-open-antigravity-patcher`, `X2X13211/Antigravity_fix` (este último declara estar al día para **2.8.1+**, la versión que nosotros tenemos en catálogo).
 
 ---
 
-## 2. Validación cruzada de nuestro parche (lo más relevante)
+# #2. Cross-validation of our patch (most relevant)
 
 **Ellos** (`antigravity-cleaner`, `docs/ARCHITECTURE.md`):
 
@@ -59,7 +59,7 @@ La comunidad ha reimplementado el ecosistema Antigravity en tres capas, y las tr
 
 ---
 
-## 3. Los protos: lo que cambia el juego
+# #3. The Protos: What Changes the Game
 
 Ficheros reales en `ecosystem/antigravity-grpc-schemas/` y `ecosystem/jkfujinami_antigravity-client/src/proto_generated/`:
 
@@ -103,7 +103,7 @@ exa/jetski_cortex_pb/jetski_cortex.proto
 
 ---
 
-## 4. Args de arranque del LS (fuente: tazztone/scripts → FINDINGS.md, contrastado con nuestras flags)
+# #4. LS boot args (source: tazztone/scripts → FINDINGS.md, checked against our flags)
 
 ```
 language_server \
@@ -127,7 +127,7 @@ Rutas de estado que reporta la comunidad (contrastables en runtime):
 
 ---
 
-## 5. MITM: la receta que ya es estándar en la comunidad
+# # 5. MITM: the recipe that is already standard in the community
 
 Del gist `TECHNOFAB11` (*Reverse Engineering Google Antigravity*):
 
@@ -147,7 +147,7 @@ Endpoints `v1internal` observados por la comunidad (y presentes en nuestro binar
 
 ---
 
-## 6. Lo que la comunidad **no** tiene (y por tanto sigue siendo nuestro valor)
+# # 6. What the community **does not** have (and therefore remains our value)
 
 | Área | Estado en la comunidad | Estado nuestro |
 |---|---|---|
@@ -161,7 +161,7 @@ Endpoints `v1internal` observados por la comunidad (y presentes en nuestro binar
 
 ---
 
-## 7. Darling (macOS) — estado MEASURED
+# #7. Darling (macOS) — MEASURED status
 
 - Release más reciente: **v0.1.20260608** (2026-06-09) — sólo `darling-source.tar.xz` (505 MB) y `debs_20260608.zip` (118 MB). Releases anteriores: `v0.1.20260222`, `v0.1.20251023`, … No hay release más nueva. **No hay forks relevantes**: el repositorio oficial es el único con volumen; los forks son mirrors sin actividad.
 - Los `.deb` son **`~noble_amd64`** ⇒ exigen **glibc ≥ 2.38**; el host es Debian 12 (glibc 2.36) ⇒ instalamos **glibc 2.41 (Debian 13)** en `scratch/darling_glibc/root/` y relanzamos con su loader.
@@ -172,7 +172,7 @@ Endpoints `v1internal` observados por la comunidad (y presentes en nuestro binar
 
 ---
 
-## 8. Plan de aplicación (priorizado por rendimiento/coste)
+# #8. Implementation plan (prioritized by performance/cost)
 
 1. **Cruzar los 80 `.proto` con nuestros `recon/proto_schemas.txt`** → tabla unificada de servicios/métodos del LS. *(coste bajo, valor alto)*
 2. **Levantar el LS ARM64 bajo qemu + cliente `antigravity-client`** ⇒ primer cliente real contra **nuestro** binario, con su propio CSRF y OAuth mock. *(alto valor)*
@@ -183,7 +183,7 @@ Endpoints `v1internal` observados por la comunidad (y presentes en nuestro binar
 
 ---
 
-## 9. Licencias
+# #9. Licenses
 
 **Pendiente de verificación por repositorio.** Ninguno de los repos clonados se revisó la licencia con detalle (varios no la declaran). Antes de incorporar código de terceros al repo de MegaDaemon hay que comprobar `LICENSE` en cada clon y, en su defecto, tratar el material como **referencia técnica** (no redistribuible). Esto queda como **NO VERIFICADO** en `VERIFICATION_LEDGER.md`.
 
@@ -194,7 +194,7 @@ Endpoints `v1internal` observados por la comunidad (y presentes en nuestro binar
 Resultado medido del barrido: **4 297 artefactos catalogados en 8 repositorios** y
 **20 canales de descarga no-GitHub** verificados por HTTP.
 
-### 10.1 Canales oficiales (estado HTTP real)
+# ## 10.1 Official channels (real HTTP status)
 
 | canal | HTTP | versión |备注 |
 |---|---|---|---|
@@ -220,7 +220,7 @@ Resultado medido del barrido: **4 297 artefactos catalogados en 8 repositorios**
 musl, 2 macOS, 2 Windows, 1 Android) y **9 manifiestos con sha512**. Eso
 permite verificar la integridad de cada descarga sin depender de GitHub.
 
-### 10.2 Repositorios nuevos del barrido (no estaban en el catálogo anterior)
+# ## 10.2 New sweep repositories (they were not in the previous catalog)
 
 | repo | releases | interés para nosotros |
 |---|---|---|
@@ -238,7 +238,7 @@ candidatos a clonar con `git clone --depth 1`, que no consume cuota de API.
 Artefactos del barrido: `versions/ecosystem_assets.tsv` (4 297 filas),
 `versions/ecosystem_channels.tsv` (20 canales).
 
-### 10.3 Clonados tras el barrido (referencia técnica)
+# ## 10.3 Cloned after scanning (technical reference)
 
 | repo | ficheros | licencia | qué aporta |
 |---|---|---|---|

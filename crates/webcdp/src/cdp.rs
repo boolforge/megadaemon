@@ -1,18 +1,18 @@
-//! The JSON-RPC of the Chrome DevTools Protocol: the targets, the
-//! sessions and the events.
+// ! The JSON-RPC of the Chrome DevTools Protocol: the targets, the
+// ! sessions and the events.
 //!
-//! WHY THE FLAT MODE
+// ! WHY THE FLAT MODE
 //! -----------------
-//! The protocol has two modes: the old one, where every message of a
+// ! The protocol has two modes: the old one, where every message of a
 //! session is wrapped in `Target.sendMessageToTarget`, and the flat one,
 //! where the message carries the `sessionId`.  Chrome and the WebViews of
-//! Android speak the flat one, so this client speaks the flat one too.
+// ! Android speaks the flat one, so this client speaks the flat one too.
 //!
-//! THE THREADS
+// ! THE THREADS
 //! -----------
-//! One thread reads and one writes: the socket is cloned (the two halves are
-//! the same socket) so the reader NEVER blocks the writer and the writer
-//! NEVER blocks the reader.
+// ! One thread reads and one writes: the socket is cloned (the two halves are
+// ! the same socket) so the reader NEVER blocks the writer and the writer
+// ! NEVER blocks the reader.
 
 use crate::redact;
 use crate::ws::{Message, Ws, WsError, OP_CLOSE, OP_PONG};
@@ -28,46 +28,46 @@ use std::sync::mpsc::{channel, sync_channel, Receiver, Sender, SyncSender};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
-/// The path of the endpoint of the browser.
+// / The path of the endpoint of the browser.
 ///
 /// MEASURED (2026-12-04, the phone, the Chromium of `org.chromium.thorium`):
 /// the handshake of the WebSocket at `/devtools/browser` answers
 /// `101 WebSocket Protocol Handshake` and `Target.getTargets` answers
-/// after it.  The path of the TCP (the one of the PC) is NOT this one: it
-/// carries the id of the browser and it is discovered with
+// / after it.  The path of the TCP (the one of the PC) is NOT this one: it
+// / carries the id of the browser and it is discovered with
 /// `/json/version` (see `tcp_endpoint_path`).
 pub const DEFAULT_PATH: &str = "/devtools/browser";
 
 /// The value of the header `Host` of the handshake.
 pub const DEFAULT_HOST: &str = "localhost";
 
-/// The most events that are kept in the queue.
+// / The most events that are kept in the queue.
 const MAX_EVENTS: usize = 4096;
 
-/// The time that the handshake of the WebSocket waits.
+// / The time that the handshake of the WebSocket waits.
 ///
-/// MEASURED (2026-12-04, the phone): the DevTools of the Chromium of
-/// Android serves ONE client at a time.  When that client is busy, the
-/// handshake does not answer at all: without a timeout the daemon would
-/// hang there forever.
+// / MEASURED (2026-12-04, the phone): the DevTools of the Chromium of
+// / Android serves ONE client at a time.  When that client is busy, the
+// / handshake does not answer at all: without a timeout the daemon would
+// / hang there forever.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// The failures of the client.
+// / The failures of the client.
 #[derive(Clone, Debug)]
 pub enum CdpError {
-    /// The socket failed.
+    // /The socket failed.
     Io(String),
-    /// The protocol was broken.
+    // / The protocol was broken.
     Protocol(String),
-    /// The answer did not arrive in time.
+    // / The answer did not arrive in time.
     Timeout,
-    /// The connection is closed.
+    // /The connection is closed.
     Closed,
-    /// The browser answered with an error.
+    // / The browser responded with an error.
     Rpc {
-        /// The code of the error.
+        // / The code of the error.
         code: i64,
-        /// What the browser said.
+        // / What the browser said.
         message: String,
     },
 }
@@ -105,27 +105,27 @@ impl From<WsError> for CdpError {
     }
 }
 
-/// An event of the protocol.
+// / An event of the protocol.
 #[derive(Clone, Debug)]
 pub struct CdpEvent {
     /// The name of the method (`Page.loadEventFired`, ...).
     pub method: String,
-    /// The payload of the event.
+    // / The payload of the event.
     pub params: Value,
-    /// The session that sent it (when it comes from a page).
+    // / The session that sent it (when it comes from a page).
     pub session_id: Option<String>,
 }
 
-/// A byte stream that both threads can use.
+// / A byte stream that both threads can use.
 trait Sock: Read + Write + Send {
-    /// Removes the timeout of the socket.
+    // / Removes the timeout of the socket.
     ///
-    /// The timeout is set BEFORE the handshake (the handshake of a browser
-    /// that does not answer would hang the daemon forever: MEASURED on the
-    /// phone, where the DevTools of the Chromium of Android serves one
-    /// client at a time and a client that is busy does not answer).  It is
-    /// removed AFTER it: the thread that reads has to be able to wait for
-    /// a page that takes its time.
+    // / The timeout is set BEFORE the handshake (the handshake of a browser
+    // / that does not answer would hang the daemon forever: MEASURED on the
+    // / phone, where the DevTools of the Chromium of Android serves one
+    // / client at a time and a client that is busy does not answer).  It is
+    // / removed AFTER it: the thread that reads has to be able to wait for
+    // / a page that takes its time.
     fn clear_timeouts(&self) {}
 }
 
@@ -143,41 +143,41 @@ impl Sock for TcpStream {
     }
 }
 
-/// What the writer thread receives.
+// /What the writer thread receives.
 enum Out {
-    /// A text message (the JSON of the protocol).
+    // / A text message (the JSON of the protocol).
     Text(String),
-    /// A frame with its opcode.
+    // / A frame with its opcode.
     Frame(u8, Vec<u8>),
-    /// The end of the connection.
+    // / The end of the connection.
     Close,
 }
 
-/// The state that the two threads share.
+// / The state that the two threads share.
 struct Inner {
-    /// The calls that are waiting for their answer.
+    // / The calls that are waiting for their answer.
     pending: Mutex<HashMap<u64, SyncSender<Result<Value, CdpError>>>>,
-    /// The events that arrived.
+    // / The events that arrived.
     events: Mutex<VecDeque<CdpEvent>>,
-    /// The signal of the events.
+    // / The signal of the events.
     signal: Condvar,
-    /// The connection is closed.
+    // /The connection is closed.
     closed: AtomicBool,
-    /// The next id of a call.
+    // / The next id of a call.
     next_id: AtomicU64,
-    /// The secrets that never reach a log nor an error.
+    // / The secrets that never reach a log nor an error.
     secrets: Mutex<Vec<String>>,
 }
 
 impl Inner {
-    /// Hides the secrets that are known inside a text.
+    // / Hides the secrets that are known inside a text.
     fn scrub(&self, text: &str) -> String {
         let secrets = self.secrets.lock().unwrap();
         redact::scrub(text, &secrets)
     }
 }
 
-/// The client of the protocol.
+// / The client of the protocol.
 pub struct CdpClient {
     inner: Arc<Inner>,
     out: Mutex<Sender<Out>>,
@@ -187,7 +187,7 @@ pub struct CdpClient {
 }
 
 impl CdpClient {
-    /// Connects to a DevTools socket of the filesystem.
+    // / Connects to a DevTools socket of the filesystem.
     #[cfg(unix)]
     pub fn connect_unix(path: &Path) -> Result<CdpClient, CdpError> {
         let stream = UnixStream::connect(path).map_err(|e| CdpError::Io(e.to_string()))?;
@@ -199,7 +199,7 @@ impl CdpClient {
         Self::start(Box::new(read_half), Box::new(stream), DEFAULT_PATH)
     }
 
-    /// The sockets of the filesystem only exist in Unix.
+    // / The sockets of the filesystem only exist in Unix.
     # [cfg(not(unix))]
     pub fn connect_unix(_path: &Path) -> Result<CdpClient, CdpError> {
         Err(CdpError::Protocol(
@@ -207,11 +207,11 @@ impl CdpClient {
         ))
     }
 
-    /// Connects to a DevTools socket of the ABSTRACT namespace.
+    // / Connects to a DevTools socket of the ABSTRACT namespace.
     ///
     /// This is the one of Chrome on Android (`chrome_devtools_remote`) and
     /// the one of a WebView (`webview_devtools_remote_<pid>`): they are
-    /// abstract, so they have no file and no permission of the filesystem.
+    // /abstract, so they have no file and no permission of the filesystem.
     #[cfg(target_os = "linux")]
     pub fn connect_abstract(name: &str) -> Result<CdpClient, CdpError> {
         use std::os::linux::net::SocketAddrExt;
@@ -226,20 +226,20 @@ impl CdpClient {
         Self::start(Box::new(read_half), Box::new(stream), DEFAULT_PATH)
     }
 
-    /// The abstract namespace of Unix only exists in Linux.
-    #[cfg(not(target_os = "linux"))]
+    // / The abstract namespace of Unix only exists in Linux.
+    # [cfg(not(target_os = "linux"))]
     pub fn connect_abstract(_name: &str) -> Result<CdpClient, CdpError> {
         Err(CdpError::Protocol(
             "the abstract namespace of Unix only exists in Linux".to_string(),
         ))
     }
 
-    /// Connects to a Chromium that listens over TCP (the one of the PC).
+    // / Connects to a Chromium that listens over TCP (the one of the PC).
     ///
-    /// MEASURED (2026-12-04, the sandbox, a Chromium 143): the endpoint of
-    /// a Chromium over TCP is NOT a fixed path: it carries the id of the
+    // / MEASURED (2026-12-04, the sandbox, a Chromium 143): the endpoint of
+    // / a Chromium over TCP is NOT a fixed path: it carries the id of the
     /// browser (`/devtools/browser/<uuid>`) and the handshake with the
-    /// default path is REFUSED.  So the client asks the HTTP endpoint
+    // /default path is REFUSED.  So the client asks the HTTP endpoint
     /// `/json/version` for the path BEFORE the handshake.
     pub fn connect_tcp(address: &str) -> Result<CdpClient, CdpError> {
         let path = tcp_endpoint_path(address).unwrap_or_else(|_| DEFAULT_PATH.to_string());
@@ -252,7 +252,7 @@ impl CdpClient {
         Self::start(Box::new(read_half), Box::new(stream), &path)
     }
 
-    /// Connects with a path of the endpoint that is not the default one.
+    // / Connects with a path of the endpoint that is not the default one.
     #[cfg(unix)]
     pub fn connect_unix_with_path(path: &Path, endpoint_path: &str) -> Result<CdpClient, CdpError> {
         let stream = UnixStream::connect(path).map_err(|e| CdpError::Io(e.to_string()))?;
@@ -262,7 +262,7 @@ impl CdpClient {
         Self::start(Box::new(read_half), Box::new(stream), endpoint_path)
     }
 
-    /// The handshake and the two threads.
+    // / The handshake and the two threads.
     fn start(
         read_half: Box<dyn Sock>,
         write_half: Box<dyn Sock>,
@@ -299,17 +299,17 @@ impl CdpClient {
         })
     }
 
-    /// The time that a call waits for its answer.
+    // / The time that a call waits for its answer.
     pub fn set_timeout(&mut self, timeout: Duration) {
         self.timeout = timeout;
     }
 
-    /// The time that a call waits for its answer.
+    // / The time that a call waits for its answer.
     pub fn timeout(&self) -> Duration {
         self.timeout
     }
 
-    /// Remembers a secret so that it never reaches a log nor an error.
+    // / Remembers a secret so that it never reaches a log nor an error.
     pub fn register_secret(&self, value: &str) {
         if value.len() < 6 {
             return;
@@ -320,17 +320,17 @@ impl CdpClient {
         }
     }
 
-    /// Hides the secrets that are known inside a text.
+    // / Hides the secrets that are known inside a text.
     pub fn scrub(&self, text: &str) -> String {
         self.inner.scrub(text)
     }
 
-    /// Calls a method of the browser (without session).
+    // / Calls a method of the browser (without session).
     pub fn call(&self, method: &str, params: Value) -> Result<Value, CdpError> {
         self.call_on(None, method, params)
     }
 
-    /// Calls a method, with or without session.
+    // / Calls a method, with or without session.
     pub fn call_on(
         &self,
         session_id: Option<&str>,
@@ -372,7 +372,7 @@ impl CdpClient {
         }
     }
 
-    /// Waits for an event of a method.
+    // / Waits for an event of a method.
     pub fn wait_event(&self, method: &str, timeout: Duration) -> Result<CdpEvent, CdpError> {
         let deadline = std::time::Instant::now() + timeout;
         let mut events = self.inner.events.lock().unwrap();
@@ -397,11 +397,11 @@ impl CdpClient {
         }
     }
 
-    /// Every event that arrived (a SNAPSHOT: the queue is not emptied).
+    // / Every event that arrived (a SNAPSHOT: the queue is not emptied).
     ///
-    /// MEASURED (2026-12-04, the sandbox, un Chromium 159): this emptied
-    /// the queue and the traffic of the page was LOST the second time it
-    /// was read: the attachments of the page were empty because the
+    // / MEASURED (2026-12-04, the sandbox, a Chromium 159): this emptied
+    // / the queue and the traffic of the page was LOST the second time it
+    // / was read: the attachments of the page were empty because the
     /// `Network.*` events had already been drained by the first read.
     /// The queue is bounded (`MAX_EVENTS`) and the reader drops the
     /// oldest, so a snapshot is safe.
@@ -426,10 +426,10 @@ impl Drop for CdpClient {
     }
 }
 
-/// A stream that can only be read.
+// / A stream that can only be read.
 ///
-/// The thread that reads NEVER writes: the pongs go through the thread that
-/// writes, so the frames of the two threads never get interleaved.
+// / The thread that reads NEVER writes: the pongs go through the thread that
+// / writes, so the frames of the two threads never get interleaved.
 struct ReadOnly<T>(T);
 
 impl<T: Read> Read for ReadOnly<T> {
@@ -451,7 +451,7 @@ impl<T> Write for ReadOnly<T> {
     }
 }
 
-/// The thread that writes.
+// /The thread that writes.
 fn writer_loop(mut socket: Ws<Box<dyn Sock>>, rx: Receiver<Out>, inner: Arc<Inner>) {
     while let Ok(out) = rx.recv() {
         let result = match out {
@@ -470,7 +470,7 @@ fn writer_loop(mut socket: Ws<Box<dyn Sock>>, rx: Receiver<Out>, inner: Arc<Inne
     inner.signal.notify_all();
 }
 
-/// The thread that reads.
+// / The thread that reads.
 fn reader_loop(read_half: ReadOnly<Box<dyn Sock>>, inner: Arc<Inner>, out: Sender<Out>) {
     let mut socket = Ws::new(read_half);
     loop {
@@ -499,7 +499,7 @@ fn reader_loop(read_half: ReadOnly<Box<dyn Sock>>, inner: Arc<Inner>, out: Sende
     inner.signal.notify_all();
 }
 
-/// Routes one message of the protocol.
+// / Routes one message of the protocol.
 fn handle_text(inner: &Arc<Inner>, text: &str) {
     let Ok(value) = serde_json::from_str::<Value>(text) else {
         return;
@@ -542,17 +542,17 @@ fn handle_text(inner: &Arc<Inner>, text: &str) {
     inner.signal.notify_all();
 }
 
-/// The path of the WebSocket of a Chromium that listens over TCP.
+// / The path of the WebSocket of a Chromium that listens over TCP.
 ///
-/// MEASURED (2026-12-04, the sandbox, a Chromium 143 over
+// / MEASURED (2026-12-04, the sandbox, a Chromium 143 over
 /// `--remote-debugging-port`): the path of the endpoint carries the id of
 /// the browser (`/devtools/browser/<uuid>`), so the handshake with a
 /// fixed path is refused with a 404.  The HTTP endpoint `/json/version`
-/// answers the url of the WebSocket, and that url carries the path.
+// /answers the url of the WebSocket, and that url carries the path.
 ///
-/// The answer of a Chromium is JSON; the one of a proxy is not: anything
+// / The answer of a Chromium is JSON; the one of a proxy is not: anything
 /// that is not a JSON with a `webSocketDebuggerUrl` is an error and the
-/// caller falls back to the default path.
+// /caller falls back to the default path.
 pub fn tcp_endpoint_path(address: &str) -> Result<String, CdpError> {
     let body = http_get(address, "/json/version", Duration::from_secs(5))?;
     let answer: Value = serde_json::from_str(&body)
@@ -583,9 +583,9 @@ pub fn tcp_endpoint_path(address: &str) -> Result<String, CdpError> {
     Ok(path)
 }
 
-/// A plain HTTP GET (the one that learns the path of the endpoint).
+// / A plain HTTP GET (the one that learns the path of the endpoint).
 ///
-/// It is the ONLY HTTP of the crate and it is here for that: the answer
+// / It is the ONLY HTTP of the crate and it is here for that: the answer
 /// of `/json/version` is small and the connection is closed right after.
 fn http_get(address: &str, path: &str, timeout: Duration) -> Result<String, CdpError> {
     let mut stream = TcpStream::connect(address).map_err(|e| CdpError::Io(e.to_string()))?;
@@ -646,38 +646,38 @@ fn find_head_end(raw: &[u8]) -> Option<usize> {
     raw.windows(4).position(|w| w == b"\r\n\r\n").map(|i| i + 4)
 }
 
-/// A target of the browser (a page, a worker, ...).
+// / A target of the browser (a page, a worker, ...).
 #[derive(Clone, Debug)]
 pub struct Target {
-    /// The id of the target.
+    // / The id of the target.
     pub id: String,
     /// The kind (`page`, `iframe`, `worker`, ...).
     pub kind: String,
-    /// The URL that it shows.
+    // / The URL that it shows.
     pub url: String,
-    /// The title of the page.
+    // / The title of the page.
     pub title: String,
-    /// The session is already attached.
+    // /The session is already attached.
     pub attached: bool,
 }
 
-/// The browser: the level without session.
+// / The browser: the level without session.
 pub struct Browser {
     client: Arc<CdpClient>,
 }
 
 impl Browser {
-    /// A browser over a client.
+    // / A browser over a client.
     pub fn new(client: Arc<CdpClient>) -> Browser {
         Browser { client }
     }
 
-    /// The client under it.
+    // / The client under it.
     pub fn client(&self) -> &Arc<CdpClient> {
         &self.client
     }
 
-    /// Every target of the browser.
+    // / Every target of the browser.
     pub fn targets(&self) -> Result<Vec<Target>, CdpError> {
         let answer = self.client.call("Target.getTargets", json!({}))?;
         let list = answer
@@ -697,7 +697,7 @@ impl Browser {
             .collect())
     }
 
-    /// Attaches to a target and opens a session.
+    // / Attaches to a target and opens a session.
     pub fn attach(&self, target_id: &str) -> Result<Session, CdpError> {
         let answer = self.client.call(
             "Target.attachToTarget",
@@ -720,7 +720,7 @@ impl Browser {
         })
     }
 
-    /// Opens a new page and attaches to it.
+    // / Opens a new page and attaches to it.
     pub fn new_page(&self, url: &str) -> Result<Session, CdpError> {
         let answer = self
             .client
@@ -739,27 +739,27 @@ impl Browser {
     }
 }
 
-/// A session: a page with its own channel.
+// / A session: a page with its own channel.
 pub struct Session {
     client: Arc<CdpClient>,
-    /// The id of the session.
+    // /The id of the session.
     pub id: String,
-    /// The target of the session.
+    // / The target of the session.
     pub target_id: String,
 }
 
 impl Session {
-    /// The client under it.
+    // / The client under it.
     pub fn client(&self) -> &Arc<CdpClient> {
         &self.client
     }
 
-    /// Calls a method of the session.
+    // / Calls a method of the session.
     pub fn call(&self, method: &str, params: Value) -> Result<Value, CdpError> {
         self.client.call_on(Some(&self.id), method, params)
     }
 
-    /// The events of this session.
+    // / The events of this session.
     pub fn events(&self) -> Vec<CdpEvent> {
         self.client
             .events()

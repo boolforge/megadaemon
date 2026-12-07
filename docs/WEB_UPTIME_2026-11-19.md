@@ -1,4 +1,4 @@
-# Web del móvil: por qué «no funcionaba» y qué se arregló (2026-11-19)
+# Mobile website: why it "didn't work" and what was fixed (2026-11-19)
 
 Samsung SM-G998B · Android 14 (SDK 34) · instancia maestra `primary`.
 
@@ -48,7 +48,7 @@ LISTEN 127.0.0.1:9090        (el cockpit real)
 
 ---
 
-## Fallo 2 — el rate limit de 60 req/min se comía el túnel (el «nadie me hace caso»)
+# # Failure 2 — the rate limit of 60 req/min ate up the tunnel (the “no one pays attention to me”)
 
 `api_key::RateLimiter` (`rust-core/src/api_key.rs`) limita a **60 peticiones
 por minuto y por IP**. En el móvil **todo el tráfico sale por `127.0.0.1`**:
@@ -82,7 +82,7 @@ log del daemon con peticiones de Chrome.
 
 ---
 
-## Cómo volver a comprobarlo
+# # How to check again
 
 Desde el móvil (o por MCP `root_exec`):
 
@@ -113,7 +113,7 @@ curl -s -H "X-API-Key: $MEGADAEMON_API_KEY" \
 
 ---
 
-## Pendiente (no se ha hecho aquí)
+# # Pending (not done here)
 
 * **El limitador sigue siendo 60 req/min por IP** en el binario desplegado
   (constante de compilación, `RATE_MAX_REQUESTS`). Con la separación de IP el

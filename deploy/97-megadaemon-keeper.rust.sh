@@ -1,11 +1,11 @@
 #!/system/bin/sh
 # =============================================================================
-# 97-megadaemon-keeper.sh — el KEEPER del supervisor, ahora en RUST
+# 97-megadaemon-keeper.sh — the supervisor KEEPER, now in RUST
 # -----------------------------------------------------------------------------
-# MEASURED (2026-12-04, el jefe): el keeper (el guardián que mata duplicados y
-# relanza el supervisor) estaba en shell y su equivalente Rust ya existe
+# MEASURED (2026-12-04, the boss): the keeper (the guardian who kills duplicates and
+# relaunch the supervisor) was in shell and its Rust equivalent already exists
 # (`movil/keeper.rs::correr`).  Ahora es `megadaemon-core keeper`.
-# REVERSIBLE: con MD_KEEPER_SHELL=1, o sin binario, se usa el script completo.
+# REVERSIBLE: with MD_KEEPER_SHELL=1, or without binary, the full script is used.
 # =============================================================================
 PREFIX="${MEGADAEMON_PREFIX:-/data/adb/megadaemon}"
 BIN="$PREFIX/megadaemon-core"

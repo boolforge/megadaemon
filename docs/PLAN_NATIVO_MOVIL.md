@@ -1,4 +1,4 @@
-# Plan: software nativo, optimizado y reutilizado (MegaDaemon)
+# Plan: native, optimized and reused software (MegaDaemon)
 
 > Fecha: 2026-11-30 · Estado: **propuesta para ejecutar** · Rama: `integracion/todas`
 > Pedido del jefe: *"podrías mejorar todo y hacerlo software nativo ultrapotenciado y ultra
@@ -9,7 +9,7 @@ NOT MEASURED. Nada de lo que aquí se afirma procede de suposiciones.
 
 ---
 
-## 1. El problema, en una frase
+# # 1. The problem, in a sentence
 
 El repo ya es **nativo** (Rust) en casi todo, pero **el runtime del móvil sigue siendo shell**:
 25.517 líneas de shell que se reimplementan a mano lo que Rust ya sabe hacer, con el mismo
@@ -19,7 +19,7 @@ que tumbó el móvil el 2026-11-30 (`tr` por PID, 849 forks por barrido, `load1 
 Y mientras el runtime sea shell, las dos palancas de "ultra optimizado" están bloqueadas:
 no se puede adelgazar el binario (el shell no lo usa) ni eliminar los forks.
 
-## 2. El terreno (MEASURED)
+# #2. The terrain (MEASURED)
 
 | Capa | MEASURED | Dónde |
 |---|---|---|
@@ -73,7 +73,7 @@ cableados en `tools/check-sintaxis.sh` (job `sintaxis` del CI: **segundos**, no 
 shell de producto por convertir (**74 ficheros**) frente a **9.376** irreducibles
 (portón + banco + infra). El objetivo es subir ese 36 % hasta el 100 % de lo desplegable.
 
-## 3.bis El camino
+# #3.bis The path
 
 **Un único runtime nativo en Rust para el móvil, el shell reducido a portón de entrada,
 y todo el shell disperso reusando lo que Rust ya hace.**
@@ -107,13 +107,13 @@ Descartados, y por qué:
   precisamente para diagnosticar al daemon *cuando el daemon está roto*). El supervisor
   **tiene que** ser un proceso separado del daemon.
 
-## 4. Las cinco fases
+# #4. The five phases
 
 Orden dentro de la rama (decisión del jefe: **B y C a la vez**): la **Fase 1** es la base
 común; de ahí sale **B** (Fases 2-3: el runtime nativo) y **C** (Fase 4: el tooling
 unificado). Cada fase es un tramo de trabajo con su propio push.
 
-### Fase 0 — Base limpia (en curso)
+# ## Phase 0 — Clean Base (in progress)
 CI de `ae84c32` (auto-curación: el instalador mata solo los `tr` colgados) + release con el
 stack arreglado. Banco del instalador: **159 escenarios, 0 fallos** (MEASURED local, exit=0).
 
@@ -163,7 +163,7 @@ supervisor arranca el daemon con `cockpit` + `megadaemon.env` (invariante que ya
 **Cierre**: cuando el CI dé verde, el nativo **toma el servicio** y el shell **se retira del
 `service.d`** (queda en `…/legacy/` como último recurso, invocable por el shim).
 
-### Fase 3 — Binario del runtime **sin quitar ni una capacidad**
+# ## Phase 3 — Runtime binary **without removing a single capability**
 **Qué**: el runtime nativo se publica como **binario propio** (ligero) **junto** al daemon
 (`megadaemon-core`), que **conserva todo lo que tiene hoy**: cockpit, MCP, suite RE,
 backups, Drive, telemetría, canal, Antigravity, NPU… **No se suprime ninguna capacidad ni
@@ -183,7 +183,7 @@ nunca quitar ninguna.
 **Extra medible**: `codegen-units=1` para el crate principal (el rustc pide ~2,0 GB: cabe en
 un runner de CI, **no** en local) ⇒ dead-code real.
 
-### Fase 4 (C) — El tooling disperso pasa a nativo
+# ## Phase 4 (C) — Dispersed tooling becomes native
 | Shell | Destino nativo | Reutiliza |
 |---|---|---|
 | `tools/mddoctor.c` (1.943 L) | `megadaemon-core doctor --movil` | `doctor.rs`, `diagnostics.rs`, `cockpit_doctor.rs`, `repair_environment.rs` |
@@ -206,13 +206,13 @@ propio en Rust (`crates/drive-oauth/tests/banco.rs`: 8 escenarios contra un Goog
 falso en localhost, sin red). Los 13 escenarios del banco de shell quedaron
 cubiertos por 28 pruebas unitarias + las 8 del banco nativo.
 
-### Fase 5 — El one-liner adelgazado
+# ## Phase 5 — The slimmed down one-liner
 `deploy/megadaemon-oneliner.sh` (2.599 L) queda en: **descargar → verificar sha256 → instalar
 → arrancar**. Toda la lógica de barrido, auto-curación y reparación pasa al binario nativo.
 Objetivo: **< 600 líneas**, con el banco de 159 escenarios **extendido** para cubrir el
 camino nativo.
 
-### 4.6 Requisitos de robustez (exigidos por el jefe)
+# ## 4.6 Robustness requirements (required by the boss)
 Todo lo que sigue es un **requisito**, no una idea. Cada punto se cierra con un test.
 
 | # | Requisito | Cómo se cumple | Test |
@@ -228,7 +228,7 @@ Todo lo que sigue es un **requisito**, no una idea. Cada punto se cierra con un 
 | R9 | **Sin forks por PID** | un barrido = una lectura de `/proc`, cero procesos hijos | `caso_pf_07` (existente) |
 | R10 | **Degradación elegante** | si una pieza falla, el resto del stack sigue; cada subsistema es independiente | test por subsistema |
 
-## 5. Mapa de reutilización (el corazón del encargo)
+# #5. Reuse map (the heart of the assignment)
 
 | Responsabilidad | Implementación shell HOY | Destino único |
 |---|---|---|
@@ -258,7 +258,7 @@ Todo lo que sigue es un **requisito**, no una idea. Cada punto se cierra con un 
 | `mddoctor.c` | 1.943 líneas | 0 (Rust) — **el binario C se queda hasta que el nativo lo iguale** |
 | Banco del instalador | 159 escenarios / 0 fallos | 159 + casos del camino nativo |
 
-## 7. Límites y supuestos
+# #7. Limits and assumptions
 
 1. **El objetivo es el móvil.** El servidor y el PC ya usan el mismo crate; el plan no los
    cambia (salvo el tamaño del binario, que les afecta enDistribution).
@@ -279,7 +279,7 @@ Todo lo que sigue es un **requisito**, no una idea. Cada punto se cierra con un 
 7. Gates obligatorios antes de cada commit: `bash tools/check-sintaxis.sh` (0 errores) y
    `python3 tools/yaml_lint.py .github/workflows/*.yml`.
 
-## 8. Trampas ya conocidas (de esta misma sesión)
+# # 8. Already known traps (from this same session)
 
 - **No forkear por PID al recorrer `/proc`** ⇒ ése fue el bug que tumbó el móvil.
 - El `grep` y el `kill` del banco de tests son **falsos** (interceptan) ⇒ un test nuevo de
@@ -294,7 +294,7 @@ Todo lo que sigue es un **requisito**, no una idea. Cada punto se cierra con un 
   idéntico (`caso_pf_05`): al pasar a Rust, ese test se **sustituye** por el de equivalencia
   de comportamiento, no se borra en silencio.
 
-## 9. Cómo se verifica
+# #9. How to verify
 
 1. **Banco local** (`tools/test-oneliner.sh`, el banco de `crates/drive-oauth`): verde antes de push.
 2. **CI**: 8/8 jobs, incluidos `sintaxis` y `calidad` (suite completa).
@@ -306,7 +306,7 @@ Todo lo que sigue es un **requisito**, no una idea. Cada punto se cierra con un 
 5. **Móvil**: cada fase necesita del jefe una ejecución + el log (el móvil **no** es medible
    desde el sandbox: ADB bloqueado a nivel de `adbd`).
 
-## 10. Siguiente paso
+# #10. Next step
 
 **Fase 1** — `rust-core/src/procs.rs` (barrido sin forks con lectura acotada, cerrojo con el
 formato del shell, PID files, kill con firma verificada), `SistemaReal::procesos()` delegando
@@ -319,7 +319,7 @@ cerrados con test.
 
 ---
 
-### Anexo — trazabilidad de las cifras
+# ## Annex — traceability of figures
 
 - 264.626 líneas / 242 módulos / 30 bins: `wc -l rust-core/src/*.rs`, `ls rust-core/src/bin`.
 - 11.599 líneas `deploy/`: `wc -l deploy/*.sh`. 13.918 líneas `tools/*.sh`: `wc -l tools/*.sh`.

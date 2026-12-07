@@ -1,4 +1,4 @@
-# CONTRATO 10 — PROTOCOLO MCP STATELESS (JSON-RPC 2.0) DEL AGENT HOST DAEMON
+# CONTRACT 10 — MCP STATELESS PROTOCOL (JSON-RPC 2.0) OF THE AGENT HOST DAEMON
 
 > **Contrato de referencia para el `mcp-server` de MegaDaemon.**
 > Todo lo que hay aquí son **nombres de método y nombres de campo**: es el *formato* del
@@ -12,7 +12,7 @@
 
 ---
 
-## 10.1 Transporte
+# #10.1 Transportation
 
 **Stateless HTTP** (Streamable HTTP de MCP). El daemon acepta `POST` con `Content-Type:
 application/json` y un cuerpo JSON-RPC; la respuesta es `200` con `content-type: application/json`.
@@ -34,7 +34,7 @@ application/json` y un cuerpo JSON-RPC; la respuesta es `200` con `content-type:
 
 ---
 
-## 10.2 Sobre JSON-RPC (campos literales)
+# #10.2 About JSON-RPC (literal fields)
 
 `daemon.cjs:14906` y `:14907`.
 
@@ -84,7 +84,7 @@ usuario autorice algo (p. ej. una URL) antes de seguir". Valor copiable tal cual
 
 ## 10.4 Catálogo de métodos
 
-### Métodos MCP estándar (medidos como literales)
+# ## Standard MCP methods (measured as literals)
 
 | Método | Params | Resultado |
 |---|---|---|
@@ -117,12 +117,12 @@ usuario autorice algo (p. ej. una URL) antes de seguir". Valor copiable tal cual
 | `notifications/prompts/list_changed` | (params opcionales) |
 | `notifications/tasks/status` | `TaskSchema` como params |
 
-### Enum de niveles de logging
+# ## Enum of logging levels
 
 `daemon.cjs:14920` — ocho valores, de menor a mayor severidad:
 `debug` · `info` · `notice` · `warning` · `error` · `critical` · `alert` · `emergency`.
 
-### ⚠️ Falsos positivos descartados
+# ## ⚠️ False positives discarded
 
 `tools/common`, `tools/shell`, `tools/grep`, `tools/read`, `tools/mcp` **NO son métodos**:
 son *namespaces de logger* (`createLogger("tools/grep")`, `createLogger("tools/shell")`,
@@ -131,7 +131,7 @@ Verificado en `daemon.cjs:24158`, `:23205`, `:17976`, `:18786`, `:24262`.
 
 ---
 
-## 10.5 Objetos del protocolo (campos literales)
+# #10.5 Protocol objects (literal fields)
 
 `daemon.cjs:14908`, `:14911`, `:14912`, `:14919`.
 
@@ -177,7 +177,7 @@ Sobre `TaskAugmentedRequestParamsSchema` → añade `task` (opcional).
 `PaginatedRequestSchema` = `RequestSchema` + `params` (con `cursor`).
 `PaginatedResultSchema` = `ResultSchema` + `nextCursor` (opcional).
 
-### Tareas asíncronas
+# ## Asynchronous tasks
 
 `daemon.cjs:14912`:
 
@@ -196,7 +196,7 @@ en curso. `pollInterval` dice al cliente cada cuánto preguntar. `ttl` acota la 
 
 ---
 
-## 10.6 Extensiones propias de Cursor (NO copiar literalmente)
+# #10.6 Cursor's own extensions (NOT copy literally)
 
 | Extensión | Dónde | Qué es |
 |---|---|---|
@@ -208,7 +208,7 @@ en curso. `pollInterval` dice al cliente cada cuánto preguntar. `ttl` acota la 
 
 ---
 
-## 10.7 Presupuesto de reintentos (medido, copiable)
+# #10.7 Retry Budget (Measured, Copyable)
 
 `daemon.cjs:3647`:
 
@@ -230,7 +230,7 @@ fallo y "de quién es la culpa" explícito. Es de lo mejor que tiene el daemon.
 
 ---
 
-## 10.8 El modelo de permisos por modo (hallazgo lateral)
+# #10.8 The mode permissions model (lateral finding)
 
 `daemon.cjs:17976` — literales medidos:
 - `ASK_MODE_MODEL_ERROR` = `"You are in ask mode and cannot run non read-only tools. Ask the user to switch to agent mode if edits are required."`
@@ -244,7 +244,7 @@ fallo y "de quién es la culpa" explícito. Es de lo mejor que tiene el daemon.
 
 ---
 
-## 10.9 Qué tiene ya MegaDaemon y qué falta
+# #10.9 What MegaDaemon already has and what is missing
 
 `rust-core/src/mcp_server.rs` (460 líneas) **ya es** un servidor MCP sobre stdio con JSON-RPC 2.0.
 Hoy implementa: `initialize` (con `protocolVersion`, `capabilities`, `serverInfo`, `instructions`),
@@ -271,7 +271,7 @@ desconocido.
 
 ---
 
-## 10.10 Valoración para MegaDaemon
+# #10.10 Rating for MegaDaemon
 
 | Aspecto | Valoración | Motivo |
 |---|---|---|

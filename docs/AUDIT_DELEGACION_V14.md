@@ -4,7 +4,7 @@
 > tests locales** salvo lo marcado explícitamente como `pendiente`.
 > Última revisión: **2026-11-19**.
 
-## 1. Qué garantiza el módulo (invariantes)
+# #1. What the module guarantees (invariants)
 
 | # | Invariante | Cómo se comprueba |
 |---|---|---|
@@ -26,9 +26,9 @@
 > ser optimista) y la nota de la fila lo dice.  Detalle y tabla completa:
 > [`F3_PRECIOS.md`](F3_PRECIOS.md).
 
-## 2. Qué se ha añadido en esta revisión
+# #2. What has been added in this revision
 
-### 2.1 Procedencia de los precios (lo que faltaba del requisito)
+# ## 2.1 Origin of prices (what was missing from the requirement)
 
 Antes la tabla de precios era una lista de números con el nombre del
 proveedor, pero **sin fuente ni fecha**: un precio sin procedencia es una
@@ -45,7 +45,7 @@ suposición. Ahora:
   Gregorianas en días epoch, sin dependencias nuevas (no se puede tocar
   `Cargo.toml` en esta tarea).
 
-### 2.2 Inventario real de cuentas (el puente que faltaba)
+# ## 2.2 Actual inventory of accounts (the missing bridge)
 
 El enrutado no puede ser bueno si no sabe qué cuentas existen. Nuevo:
 
@@ -73,7 +73,7 @@ Inventario real medido en el móvil (sólo recuentos, ningún secreto):
 tabla de precios y no se enruta a ciegas. Necesita precio + fuente + fecha.
 `claude` y `gemini` están a 0 cuentas en el inventario actual.
 
-## 3. Precios: qué se re-verificó el 2026-11-19
+# # 3. Prices: what was re-verified on 2026-11-19
 
 Las seis fuentes se comprobaron hoy contra las páginas oficiales:
 
@@ -90,7 +90,7 @@ Los precios de MiniMax, DeepSeek y Kimi son **tarifa directa del proveedor**.
 Compararlos contra un agregador (OpenRouter, Atlas…) da falsos positivos: el
 agregador revende con su propio margen.
 
-## 4. Cómo se verifica
+# #4. How to verify
 
 ```bash
 # Arnés propio (no toca lib.rs): incluye el módulo por #[path]
@@ -118,7 +118,7 @@ Tests del módulo: 25 en `src/delegate.rs` (`mod tests`) + 6 de integración en
 `rust-core/tests/delegate.rs` (que al incluir el módulo por `#[path]` ejecuta
 también los 25 internos).
 
-## 5. Pendiente / bloqueos (honestos)
+# #5. Pending/blocks (honest)
 
 | # | Qué | Quién |
 |---|---|---|
@@ -128,7 +128,7 @@ también los 25 internos).
 | D-4 | El modelo "preferido" por cuenta (el que de verdad responde en la app) no está en el inventario: hace falta una columna `model` medida, no supuesta | hardware/NPU |
 | D-5 | El enrutado no **ejecuta** la llamada al proveedor: planifica y asigna. La ejecución la hace quien tenga la sesión de la app | — (fuera de P1.3) |
 
-## 6. Cómo encaja con el plan
+# #6. How it fits into the plan
 
 - **P1.3** (este módulo): enrutado gratuito, reserva de las de pago, cuota
   quemada y precios con fecha y fuente ⇒ **hecho**, con tests.

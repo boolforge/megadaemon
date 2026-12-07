@@ -1,4 +1,4 @@
-# MASTER PLAN v16 — MegaDaemon como sistema computacional distribuido y agéntico
+# MASTER PLAN v16 — MegaDaemon as a distributed and agentic computing system
 
 > Fuente: las diez directrices del usuario (2026-11-20). Una fase = un entregable
 > medible. Un responsable por fichero. Todo lo que sigue está **verificado** o
@@ -6,7 +6,7 @@
 
 ---
 
-## 0. Estado real (medido, 2026-11-20 07:30)
+# #0. Actual state (measured, 2026-11-20 07:30)
 
 | Magnitud | Valor | Cómo se midió |
 |---|---|---|
@@ -30,7 +30,7 @@ puede llamar al móvil en bucle cerrado mientras eso siga así.**
 
 ---
 
-## F0 · Saneado y orden del repo — **EN CURSO**
+# # F0 · Repo cleanup and order — **IN PROGRESS**
 
 Hecho en esta ronda:
 - `git cherry` + `git diff` sobre **11 branches**: 9 ya integrados por parche,
@@ -55,7 +55,7 @@ Pendiente de esta fase:
 
 ---
 
-## F1 · Backup absoluto y espacio en disco — **P0**
+# # F1 · Absolute backup and disk space — **P0**
 
 El móvil tiene **5,7 GB libres** y el objetivo es "backup absoluto" ⇒
 **imposible en local**: 79 GB de `/data/media` + 84 GB de `/data/app`.
@@ -76,7 +76,7 @@ semana de operación normal ⇒ todo lo que crece, se va a Drive.
 
 ---
 
-## F2 · Swift Backup desofuscado + reimplementación de proyectos de backup
+# #F2 · Swift Backup deobfuscated + redeployment of backup projects
 
 El paquete es **`org.swiftapps.swiftbackup`**, APK
 `/data/app/~~pbwhtiYXFh4xDN_dToeH5A==/org.swiftapps.swiftbackup-rmFvjZ4wVP1zY_fpVoXM3A==/base.apk`,
@@ -95,7 +95,7 @@ versión 16.0.2. Derivación **AEGIS-256** (+ Zstandard), formatos `.splits`/`.d
 
 ---
 
-## F3 · LLM agéntico recursivo — **P0 (el usuario: "no sirve ni para chatbot tonto")**
+# # F3 · Recursive agentic LLM — **P0 (the user: "it's not even good for a stupid chatbot")**
 
 Hoy `providers::execute_chat` es una llamada y ya. El objetivo: **MegaDaemon
 como meta-agente** que decide, llama tools, evalúa el resultado y se corrige
@@ -112,7 +112,7 @@ como meta-agente** que decide, llama tools, evalúa el resultado y se corrige
 
 ---
 
-## F4 · Drive como almacenamiento unificado de gran capacidad
+# #F4 Drive as large-capacity unified storage
 
 No sólo backup: **toda** tarea que hoy no cabe en el móvil va a Drive
 (volcados raw de 32 GB ya subidos por el nodo RE).
@@ -126,7 +126,7 @@ No sólo backup: **toda** tarea que hoy no cabe en el móvil va a Drive
 
 ---
 
-## F5 · Web UI que exponga TODO el potencial de la API
+# #F5 · Web UI that exposes ALL the potential of the API
 
 El objetivo: desde el navegador del móvil, **administrador de sistema completo**.
 
@@ -148,7 +148,7 @@ socket unix 0600, o pedir la API key al usuario. **Decisión del usuario.**
 
 ---
 
-## F6 · Rediseño de la web con los más altos estándares
+# # F6 · Redesign of the website with the highest standards
 
 - Un único sistema visual (tokens, tipografía, espaciado, estados).
 - Las 8 vistas de `docs/UI_V2_SPEC.md` con **datos reales** y estados de
@@ -159,7 +159,7 @@ socket unix 0600, o pedir la API key al usuario. **Decisión del usuario.**
 
 ---
 
-## F7 · CSC: método propio, noSorto → y no parche del sistema
+# #F7 · CSC: own method, noSorto → and no system patch
 
 **Medido y cerrado por el nodo RE + el agente de ROM:**
 - El OMC es **rotación + XOR posicional + gzip** ⇒ codec propio **en Rust**
@@ -188,7 +188,7 @@ autoriza el usuario (le apaga el móvil).
 
 ---
 
-## F9 · Antigravity como meta-agente
+# #F9 · Antigravity as a meta-agent
 
 Antigravity (`com.agy`) ya habla MCP con nosotros (45 tools verificadas). El
 usuario quiere que **no haya que buscarlo a mano**: que **MegaDaemon lo
@@ -202,7 +202,7 @@ enrute y aporte sus tools**.
 
 ---
 
-## Reglas transversales (las mismas para todos)
+# # Transversal rules (the same for everyone)
 
 1. **Un fichero = un agente.** Antes de escribir en uno ajeno, avisa por el bus.
 2. `git add <ruta exacta>` · `git commit -- <rutas exactas>` · **nunca `-A`**.
@@ -219,7 +219,7 @@ enrute y aporte sus tools**.
 
 ---
 
-## Lo que depende del usuario (3 decisiones)
+# # What depends on the user (3 decisions)
 
 1. **Rotar el token de GitHub** (quemado en el historial del chat) y el
    **bearer OAuth de Google** (`sha16 1f86ae82a5ccc87f`, en claro en disco).

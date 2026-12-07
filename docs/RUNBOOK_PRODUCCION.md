@@ -1,4 +1,4 @@
-# RUNBOOK DE PRODUCCIÓN — la instancia local del usuario (Samsung S21 Ultra = MAESTRA)
+# PRODUCTION RUNBOOK — the user's local instance (Samsung S21 Ultra = MASTER)
 
 > **Estado de este documento**: 2026-11-21, contra `main` = `eec5ecb`.
 > Todo lo que sigue está **medido** (log del CI, `DoH`, `curl` real, código
@@ -7,7 +7,7 @@
 
 ---
 
-## 0. TL;DR — qué está roto y qué hay que hacer (en este orden)
+# #0. TL;DR — what's broken and what needs to be done (in this order)
 
 | # | Qué | Dónde | Por qué (medido) |
 |---|---|---|---|
@@ -22,7 +22,7 @@ El paso **4** se resuelve en el **PC del usuario** (paso B).
 
 ---
 
-## 1. La cadena (y quién es quién)
+# #1. The Chain (and Who's Who)
 
 ```
   ┌───────────────────────── MÓVIL (S21 Ultra, MAESTRA) ─────────────────────────┐
@@ -53,7 +53,7 @@ vivir aquí** ⇒ vive en el PC del usuario (paso B).
 
 ---
 
-## 2. PASO A — el móvil, en un pegado (Termux, con root)
+# # 2. STEP A — the mobile, in a stuck (Termux, with root)
 
 El repo ya trae el script que hace todo lo del móvil:
 `deploy/phone_finalize.sh` (credencial → binario → CSC legal → reinicio →
@@ -77,7 +77,7 @@ Qué hace y **qué Accepted gate** mirar en su log
 | **3) daemon + túnel** | reinicia el daemon, mira `/health`, y **relanza `cloudflared` si el túnel está muerto (530/000)** | `health local: 200` |
 | **4) mediciones** | publica CSC, sha256 del binario, disco y RAM | `binario sha256: …` |
 
-### 2.1 Las tres comprobaciones que YO haría después (sin el pegado)
+# ## 2.1 The three checks I WOULD do afterwards (without the paste)
 
 ```bash
 # (a) ¿el daemon tiene la key donde la mira?
@@ -95,7 +95,7 @@ su -mm -c 'curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:9090/health
 su -mm -c 'curl -s -o /dev/null -w "%{http_code}\n" -H "X-API-Key: <KEY>" http://127.0.0.1:9090/api/status'   # 200
 ```
 
-### 2.2 Por qué el 403 **NO** es "key caducada"
+# ## 2.2 Why 403 is **NOT** "expired key"
 
 Medido: `api_key.rs` (v16) resuelve la credencial así —
 `env` **si tiene ≥16 caracteres** ⇒ manda el env; si no, el fichero
@@ -116,7 +116,7 @@ incluye **la huella de la key presentada (`sent_key_fp`) y la de la vigente**
 
 ---
 
-## 3. PASO B — el PC del usuario: la URL estable (para los agentes)
+# #3. STEP B — the user's PC: the stable URL (for agents)
 
 El `quick tunnel` **rota el hostname en cada reinicio** ⇒ los agentes se
 quedan ciegos. La URL estable es el **relay del PC**:
@@ -138,7 +138,7 @@ Medido el 2026-11-21: `mdtmfnc.duckdns.org` **resuelve** (A → `47.253.152.120`
 DoH 1.1.1.1, Status 0) pero **no responde nada en 80/443** ⇒ el relay **no está
 levantado** ⇒ ése es el lado PC que falta.
 
-### 3.1 Verificación del relay (desde cualquier sitio)
+# ## 3.1 Relay verification (from anywhere)
 
 ```bash
 curl -sS -o /dev/null -w "health: %{http_code}\n" https://mdtmfnc.duckdns.org/health
@@ -155,7 +155,7 @@ curl -sS -o /dev/null -w "status: %{http_code}\n" -H "X-API-Key: <KEY>" https://
 
 ---
 
-## 4. PASO C — el binario: puerta de aceptación antes de tocar el móvil
+# # 4. STEP C — the binary: acceptance gate before touching the mobile
 
 El CI publica el ARM64 con su `.sha256` (asset `megadaemon-core-android-arm64`).
 **Antes** de reiniciar el móvil, se pasa la puerta de aceptación
@@ -179,7 +179,7 @@ estático.
 
 ---
 
-## 5. Tabla de diagnóstico (síntoma → causa → acción)
+# #5. Diagnostic table (symptom → cause → action)
 
 | Síntoma | Causa probable | Dónde se mira | Acción |
 |---|---|---|---|
@@ -219,7 +219,7 @@ doctor (es el que se ejecuta).
 
 ---
 
-## 7. Qué **NO** se ha podido verificar desde aquí (honestidad)
+# # 7. What **NOT** could be verified from here (honesty)
 
 * **[NO VERIFICADO]** que el móvil tenga ahora el binario nuevo, la key copiada
   o el túnel vivo: **no hay LAN ni ADB desde el sandbox** (el proxy transparente
@@ -233,7 +233,7 @@ doctor (es el que se ejecuta).
 
 ---
 
-## 8. Comandos de una línea para el tablón (3 líneas de estado)
+# #8. One line commands for the board (3 status lines)
 
 ```bash
 # estado del móvil (desde el PC con adb)

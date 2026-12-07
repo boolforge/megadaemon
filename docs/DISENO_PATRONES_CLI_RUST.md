@@ -1,4 +1,4 @@
-# Patrones de una CLI de agente en Rust (Devin Desktop 3.15.14) → refactor de MegaDaemon
+# Patterns of an agent CLI in Rust (Devin Desktop 3.15.14) → MegaDaemon refactor
 
 > Origen: el paquete de Devin Desktop trae su **propia CLI en Rust** (20 crates
 > internos, ~297 ficheros). Es material **propietario**: **no se copia código**,
@@ -7,7 +7,7 @@
 > Worker: sesión de RE de Devin (commit `1f3c788`), documentos
 > `docs/RE_DEVIN_CLI_RUST.md` y `docs/RE_DEVIN_DESKTOP_CONTRATOS.md`.
 
-## 0. Los crates (medido)
+# # 0. The crates (measured)
 
 | crate | ficheros | qué es |
 |---|---:|---|
@@ -28,7 +28,7 @@ motor de navegador **en Rust** dentro de la terminal).
 escritorio** sin Electron ni navegador. Es el mismo camino que llevó a
 `vercel-labs/agent-desktop` (medido en el benchmark).
 
-## 1. Los diez patrones y a dónde van en MegaDaemon
+# #1. The Ten Patterns and Where They Go in MegaDaemon
 
 | # | patrón (medido) | nuestro módulo | qué hay que escribir | coste |
 |---|---|---|---|---|
@@ -43,7 +43,7 @@ escritorio** sin Electron ni navegador. Es el mismo camino que llevó a
 | 9 | **plugins**: `PLUGIN_DATA` persistente **por identidad, no por versión**; globs prohibidos **sin `..`, `#` ni `@`** | **nuevo `plugin_data.rs`** | ya hecho: persistencia por identidad + validación de globs (anti path-traversal) | **hecho** |
 | 10 | **esquema SQLite de sesiones (10 tablas)** medido literal | **nuevo `board_schema.rs`** | **hecho**: DDL medido transcrito, migración idempotente e introspección para comparar tabla por tabla (13 tests); **cableado**: `board.rs` lo aplica y el store de sesiones ACP **usa** esas tablas (`sessions`, `messages`, `app_state`) | **hecho** |
 
-### 2.1 Los tres que se concretan primero
+# ## 2.1 The three that are specified first
 
 * **(2) keepalive del caché de prompt** — dinero. Un `cache_keepalive` que
   re-envía la prefija cacheada al proveedor antes de que expire.
@@ -52,7 +52,7 @@ escritorio** sin Electron ni navegador. Es el mismo camino que llevó a
 * **(9) `PLUGIN_DATA` por identidad** — sobrevive a las actualizaciones y se
   borra al desinstalar; con la validación de globs (sin `..`, `#`, `@`).
 
-## 3. Lo que YA está hecho en el repo por este camino
+# #3. What is ALREADY done in the repo this way
 
 | entregable | commit | qué |
 |---|---|---|
@@ -62,7 +62,7 @@ escritorio** sin Electron ni navegador. Es el mismo camino que llevó a
 | `rust-core/src/compaction_epoch.rs` | este commit (patrón 4) | **compactación por época, sin borrar**: `compactar()` sella la época actual y abre una nueva con un resumen; **ningún mensaje se borra** (los anteriores siguen consultables con su `epoch`), el `seq` es global y `revertir_a(epoch)` vuelve a una época anterior sin tocar el historial. Incluye el **DDL medido** en la referencia (`messages.compaction_epoch`, `sessions.current_epoch`, `UNIQUE(session_id, compaction_epoch, sequence_number)`) |
 | `rust-core/src/plugin_data.rs` | este commit (patrón 9) | **`PLUGIN_DATA` por IDENTIDAD**: los datos viven en `<estado>/plugins/<identidad>` — la ruta **no lleva la versión**, así que sobreviven a las actualizaciones del plugin y se borran al desinstalarlo. Validación anti path-traversal: identidad ASCII en minúsculas (sin `/`, `\`, `..`, ni empezar por `.`), nombre de fichero sin separadores, y globs **sin `..`, `#` ni `@`** y nunca absolutos |
 
-### 3.1 Cómo se expone (patrón 9)
+# ## 3.1 How it is exposed (pattern 9)
 
 La regla del repo es que **toda capacidad nueva vive en Rust dentro del daemon** y
 se expone por **CLI** y por **tool MCP** (nada de Python):
@@ -81,7 +81,7 @@ El módulo de sandbox se apoya en el modelo de permisos que ya existe:
 decisión a una regla de aislamiento** — que es exactamente la idea del agente de
 Devin: *el permiso lógico y el aislamiento son el mismo objeto*.
 
-## 4. Reglas que se siguen (del propio repo)
+# # 4. Rules to follow (from the repo itself)
 
 * Nada de `cargo` en local (2 CPU, 3 GB sin swap): el CI compila y testea.
 * Todo en castellano; lo no medido, **NOT MEASURED**.

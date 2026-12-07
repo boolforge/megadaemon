@@ -1,28 +1,28 @@
-//! The adjustments that the agent APPLIES BY ITSELF: bounded, reversible
-//! and written down.
+// ! The adjustments that the agent APPLIES BY ITSELF: bounded, reversible
+// ! and written down.
 //!
-//! MEASURED (2026-12-04, the boss): "apply the improvement adjustments
-//! yourself instead of me doing it by hand".  Until now the learning note
+// ! MEASURED (2026-12-04, the boss): "apply the improvement adjustments
+// ! yourself instead of me doing it by hand". Until now the learning note
 //! of `agent_mejora` only PROPOSED in text: nobody applied a single
-//! proposal and there was no way back.
+// ! proposal and there was no way back.
 //!
-//! What this module does in every cycle:
+// ! What this module does in every cycle:
 //!
-//!   1. READS the queue: which tasks failed and with which error.
-//!   2. CLASSIFIES every error in a pattern (timeout, network, quota,
+// !   1. READS the queue: which tasks failed and with which error.
+// !   2. CLASSIFIES every error in a pattern (timeout, network, quota,
 //!      permission, missing, other).
-//!   3. PROPOSES a change of knob ONLY for the patterns that a knob can
-//!      really fix: a timeout is fixed with more time, a permission is
-//!      NOT fixed with a knob and the engine says so.
+// !   3. PROPOSES a change of knob ONLY for the patterns that a knob can
+// !      really fix: a timeout is fixed with more time, a permission is
+// !      NOT fixed with a knob and the engine says so.
 //!   4. APPLIES at most `auto_mejora.max_cambios` changes, each one
-//!      validated, with a cooldown per knob, never on a key that the user
-//!      edited by hand and never on a vetoed key.
-//!   5. WRITES every change down (from, to, why, when) so that it can be
-//!      reverted, and ROLLS BACK the last batch by itself when the failure
+// !      validated, with a cooldown per knob, never on a key that the user
+// !      edited by hand and never on a vetoed key.
+// !   5. WRITE every change down (from, to, why, when) so that it can be
+// !      reverted, and ROLLS BACK the last batch by itself when the failure
 //!      rate gets worse.
 //!
-//! The engine never invents: without failures in the window there is no
-//! proposal, and a knob only goes back toward its factory value when its
+// ! The engine never invents: without failures in the window there is no
+// ! proposal, and a knob only goes back toward its factory value when its
 //! pattern disappeared.
 
 use serde_json::{json, Value};
@@ -30,10 +30,10 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-/// One cycle at a time (the background cycle and a task can ask at once).
+// / One cycle at a time (the background cycle and a task can be asked at once).
 static LOCK: Mutex<()> = Mutex::new(());
 
-/// Now (epoch seconds).
+// / Now (epoch seconds).
 fn now() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -41,12 +41,12 @@ fn now() -> u64 {
         .unwrap_or(0)
 }
 
-/// The directory of the learning notes (the same knob as the notes).
+// / The directory of the learning notes (the same knob as the notes).
 fn directory() -> String {
     crate::effective_config::string_de("auto_mejora.directorio", "agent/learning")
 }
 
-/// The file with the history, the vetoes and the last batch.
+// / The file with the history, the vetoes and the last batch.
 fn state_path() -> PathBuf {
     PathBuf::from(format!(
         "{}/{}/tuning.json",
@@ -55,7 +55,7 @@ fn state_path() -> PathBuf {
     ))
 }
 
-/// The state on disk: the history, the vetoes and the last batch.
+// / The state on disk: the history, the vetoes and the last batch.
 fn read_state() -> Value {
     match std::fs::read_to_string(state_path()) {
         Ok(txt) => serde_json::from_str::<Value>(&txt).unwrap_or_else(|_| json!({})),
@@ -63,7 +63,7 @@ fn read_state() -> Value {
     }
 }
 
-/// Writes the state (atomic, 0600).
+// / Writes the state (atomic, 0600).
 fn write_state(state: &Value) -> Result<(), String> {
     let txt = serde_json::to_string_pretty(state).map_err(|e| e.to_string())?;
     crate::util_fs::write_atomic(&state_path(), txt.as_bytes(), 0o600)
@@ -84,13 +84,13 @@ fn step_pct() -> u64 {
     crate::effective_config::u64_de("tuning.step_pct", 25).clamp(5, 100)
 }
 
-/// The minimum time between two adjustments of the same knob, in seconds
+// / The minimum time between two adjustments of the same knob, in seconds
 /// (`tuning.cooldown_min`).
 fn cooldown_s() -> u64 {
     crate::effective_config::u64_de("tuning.cooldown_min", 30).saturating_mul(60)
 }
 
-/// How long a reverted knob is not touched again, in seconds
+// / How long a reversed knob is not touched again, in seconds
 /// (`tuning.veto_min`).
 fn veto_s() -> u64 {
     crate::effective_config::u64_de("tuning.veto_min", 240).saturating_mul(60)
@@ -106,19 +106,19 @@ fn retries_max() -> u64 {
     crate::effective_config::u64_de("tuning.retries_max", 5).clamp(0, 10)
 }
 
-/// Whether the engine rolls back a batch that made things worse
+// / Whether the engine rolls back a batch that made things worse
 /// (`tuning.rollback_if_worse`).
 fn rollback_if_worse() -> bool {
     crate::effective_config::bool_de("tuning.rollback_if_worse", true)
 }
 
-/// How much worse the failure rate has to get to roll back, as a fraction
+// / How much worse the failure rate has to get to roll back, as a fraction
 /// (`tuning.worse_margin_pct`).
 fn worse_margin() -> f64 {
     crate::effective_config::u64_de("tuning.worse_margin_pct", 10) as f64 / 100.0
 }
 
-/// The window of failures that the engine looks at, in seconds
+// / The window of failures that the engine looks at, in seconds
 /// (`tuning.window_min`).
 fn window_s() -> u64 {
     crate::effective_config::u64_de("tuning.window_min", 60)
@@ -126,7 +126,7 @@ fn window_s() -> u64 {
         .saturating_mul(60)
 }
 
-/// The minimum number of finished tasks to evaluate a batch
+// / The minimum number of finished tasks to evaluate a batch
 /// (`tuning.min_samples`).
 fn min_samples() -> usize {
     crate::effective_config::u64_de("tuning.min_samples", 5).max(1) as usize
@@ -137,25 +137,25 @@ fn history_max() -> usize {
     crate::effective_config::u64_de("tuning.history_max", 100).max(10) as usize
 }
 
-/// The limits of the engine: read from the knobs, so that the plan can be
-/// built and tested without the configuration.
+// / The limits of the engine: read from the knobs, so that the plan can be
+// / built and tested without the configuration.
 #[derive(Clone, Debug)]
 pub struct Limits {
-    /// The minimum number of failures of a pattern to act.
+    // / The minimum number of failures of a pattern to act.
     pub min_failures: usize,
-    /// The step of the multiplicative adjustments (percent).
+    // / The step of the multiplicative adjustments (percent).
     pub step_pct: u64,
-    /// The ceiling of the timeout of the provider (seconds).
+    // / The ceiling of the timeout of the provider (seconds).
     pub timeout_max: u64,
-    /// The ceiling of the retries of the provider.
+    // / The ceiling of the retries of the provider.
     pub retries_max: u64,
-    /// The minimum number of finished tasks to evaluate a batch.
+    // / The minimum number of finished tasks to evaluate a batch.
     pub min_samples: usize,
-    /// The window of failures that the engine looks at (minutes).
+    // / The window of failures that the engine looks at (minutes).
     pub window_min: u64,
 }
 
-/// The limits that the knobs say right now.
+// / The limits that the knobs say right now.
 fn limits() -> Limits {
     Limits {
         min_failures: min_failures(),
@@ -167,7 +167,7 @@ fn limits() -> Limits {
     }
 }
 
-/// The pattern of an error: what kind of failure it is.
+// / The pattern of an error: what kind of failure it is.
 pub fn pattern_of(error: &str) -> &str {
     let e = error.to_lowercase();
     if e.contains("timeout") || e.contains("timed out") || e.contains("deadline") {
@@ -208,33 +208,33 @@ pub fn pattern_of(error: &str) -> &str {
     }
 }
 
-/// Whether a knob can fix the pattern.  The engine says NO when it cannot:
-/// a permission is not fixed with a timeout.
+// / Whether a knob can fix the pattern.  The engine says NO when it cannot:
+// /a permission is not fixed with a timeout.
 pub fn knob_can_fix(pattern: &str) -> bool {
     matches!(pattern, "timeout" | "network")
 }
 
-/// Whether a retry can fix the pattern.  A permission, a missing input or an
-/// error nobody knows repeat the same way: the retry only runs the doomed job
+// / Whether a retry can fix the pattern.  A permission, a missing input or an
+// / error nobody knows repeat the same way: the retry only runs the doomed job
 /// again, so the queue stops retrying it (`cola.max_attempts`).
 pub fn retry_is_useless(pattern: &str) -> bool {
     matches!(pattern, "permission" | "missing" | "other")
 }
 
-/// What failed in the window, for one pattern.
+// / What failed in the window, for one pattern.
 #[derive(Clone, Debug, Default)]
 pub struct Evidence {
-    /// The pattern (timeout, network, quota, permission, missing, other).
+    // /The pattern (timeout, network, quota, permission, missing, other).
     pub pattern: String,
-    /// How many tasks failed with it.
+    // / How many tasks failed with it.
     pub failures: usize,
-    /// The kinds of the tasks that failed.
+    // / The kinds of the tasks that failed.
     pub kinds: Vec<String>,
-    /// Up to three examples of the error (shortened).
+    // / Up to three examples of the error (shortened).
     pub examples: Vec<String>,
 }
 
-/// The failures of the queue in the last window, by pattern.
+// / The failures of the queue in the last window, by pattern.
 pub fn evidence() -> BTreeMap<String, Evidence> {
     let cutoff = now().saturating_sub(window_s());
     let queue = crate::task_scheduler::list_json();
@@ -348,7 +348,7 @@ pub fn nest(key: &str, value: Value) -> Value {
 }
 
 /// Merges `add` into `base` (deep), so that two keys of the same section
-/// travel together in ONE write.
+// / travel together in ONE write.
 pub fn merge_into(base: &mut Value, add: &Value) {
     if let (Some(b), Some(a)) = (base.as_object_mut(), add.as_object()) {
         for (k, v) in a {
@@ -364,19 +364,19 @@ pub fn merge_into(base: &mut Value, add: &Value) {
     }
 }
 
-/// The entries of the history.
+// / The entries of the history.
 fn history(state: &Value) -> Vec<Value> {
     state["history"].as_array().cloned().unwrap_or_default()
 }
 
-/// Whether the engine changed this key and the change is still in force.
+// / Whether the engine changed this key and the change is still in force.
 fn engine_changed(state: &Value, key: &str) -> bool {
     history(state)
         .iter()
         .any(|e| e["key"].as_str() == Some(key) && e["reverted_at"].is_null())
 }
 
-/// The moment of the last change of the engine to this key.
+// / The moment of the last change of the engine to this key.
 fn last_change_ts(state: &Value, key: &str) -> Option<u64> {
     history(state)
         .iter()
@@ -385,7 +385,7 @@ fn last_change_ts(state: &Value, key: &str) -> Option<u64> {
         .max()
 }
 
-/// Whether the key was adjusted too recently.
+// / Whether the key was adjusted too recently.
 fn in_cooldown(state: &Value, key: &str) -> bool {
     match last_change_ts(state, key) {
         Some(t) => t.saturating_add(cooldown_s()) > now(),
@@ -393,7 +393,7 @@ fn in_cooldown(state: &Value, key: &str) -> bool {
     }
 }
 
-/// Whether the key is vetoed right now.
+// / Whether the key is vetoed right now.
 fn vetoed(state: &Value, key: &str) -> bool {
     state["veto"][key]["until"]
         .as_u64()
@@ -401,59 +401,59 @@ fn vetoed(state: &Value, key: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// A change of knob that the engine makes (or is about to make).
+// / A change of knob that the engine makes (or is about to make).
 #[derive(Clone, Debug, Default)]
 pub struct Change {
-    /// The dotted key of the knob.
+    // / The dotted key of the knob.
     pub key: String,
-    /// The value it had.
+    // / The value it had.
     pub from: Value,
-    /// The value it has after the change.
+    // / The value it has after the change.
     pub to: Value,
-    /// Why (the measured fact that leads to it).
+    // / Why (the measured fact that leads to it).
     pub reason: String,
-    /// Where it comes from.
+    // / Where it comes from.
     pub source: String,
-    /// The pattern that caused it.
+    // / The pattern that caused it.
     pub pattern: String,
 }
 
-/// What the engine would apply right now.
+// / What the engine would apply right now.
 #[derive(Clone, Debug, Default)]
 pub struct Plan {
-    /// The changes that pass every guard.
+    // / The changes that pass every guard.
     pub proposals: Vec<crate::auto_config::Propuesta>,
-    /// The pattern of every proposal (the same order).
+    // / The pattern of every proposal (the same order).
     pub patterns: Vec<String>,
-    /// What was discarded and why.
+    // / What was discarded and why.
     pub skipped: Vec<Value>,
-    /// The patterns that no knob can fix.
+    // / The patterns that no knob can fix.
     pub no_knob: Vec<Value>,
 }
 
-/// What the plan is built from (so that it can be tested without the queue
-/// and without the configuration).
+// / What the plan is built from (so that it can be tested without the queue
+// / and without the configuration).
 #[derive(Clone, Debug, Default)]
 pub struct Inputs {
-    /// The failures of the window, by pattern.
+    // / The failures of the window, by pattern.
     pub evidence: BTreeMap<String, Evidence>,
-    /// The state on disk (history, vetoes, batch).
+    // / The state on disk (history, vetoes, batch).
     pub state: Value,
-    /// The keys that the user edited by hand (the engine never touches them).
+    // / The keys that the user edited by hand (the engine never touches them).
     pub edited: Vec<String>,
-    /// The factory configuration (the floor of every knob).
+    // / The factory configuration (the floor of every knob).
     pub factory: Value,
-    /// How many tasks finished in the window.
+    // /How many tasks finished in the window.
     pub finished: usize,
-    /// The timeout of the provider right now.
+    // / The timeout of the provider right now.
     pub timeout_now: u64,
-    /// The retries of the provider right now.
+    // / The retries of the provider right now.
     pub retries_now: u64,
     /// The attempts a queued task gets right now (`cola.max_attempts`).
     pub max_attempts_now: u64,
 }
 
-/// Pushes a proposal when every guard lets it through.
+// / Pushes a proposal when every guard lets it through.
 fn propose(p: &mut Plan, inp: &Inputs, c: Change) {
     let key = c.key.as_str();
     if inp.edited.iter().any(|k| k == key) {
@@ -485,8 +485,8 @@ fn propose(p: &mut Plan, inp: &Inputs, c: Change) {
     p.patterns.push(c.pattern);
 }
 
-/// Builds the plan from the evidence: what a knob can fix, bounded by the
-/// ceilings, and what no knob can fix (reported, never invented).
+// / Builds the plan from the evidence: what a knob can fix, bounded by the
+// / ceilings, and what no knob can fix (reported, never invented).
 pub fn build_plan(inp: &Inputs, lim: &Limits) -> Plan {
     let mut p = Plan::default();
     let timeouts = inp.evidence.get("timeout").map(|e| e.failures).unwrap_or(0);
@@ -560,7 +560,7 @@ pub fn build_plan(inp: &Inputs, lim: &Limits) -> Plan {
     }
 
     // 2) The retries of the provider (only what is retried: transport, 5xx
-    //    and timeouts).
+    // and timeouts).
     let retries_floor = inp.factory["proveedores"]["reintentos"]
         .as_u64()
         .unwrap_or(2);
@@ -622,10 +622,10 @@ pub fn build_plan(inp: &Inputs, lim: &Limits) -> Plan {
     }
 
     // 3) The attempts of the queue: a failure that repeats with the same
-    //    pattern is DETERMINISTIC (a permission, a missing input, an error
-    //    nobody knows): a retry does not fix it, it only runs the doomed job
-    //    again.  The queue stops retrying, down to ONE attempt; when the
-    //    pattern disappears it goes back to the factory value.
+    // pattern is DETERMINISTIC (a permission, a missing input, an error
+    // nobody knows): a retry does not fix it, it only runs the doomed job
+    // again.  The queue stops retrying, down to ONE attempt; when the
+    // pattern disappears it goes back to the factory value.
     let deterministas: usize = inp
         .evidence
         .iter()
@@ -687,7 +687,7 @@ pub fn build_plan(inp: &Inputs, lim: &Limits) -> Plan {
     p
 }
 
-/// The plan of this cycle, from the real queue and the real configuration.
+// / The plan of this cycle, from the real queue and the real configuration.
 pub fn plan() -> Plan {
     let ts = now();
     let (finished, _failed) = window_stats(ts.saturating_sub(window_s()), ts);
@@ -704,7 +704,7 @@ pub fn plan() -> Plan {
     build_plan(&inp, &limits())
 }
 
-/// Writes a change down in the history (and the state to disk).
+// / Writes a change down in the history (and the state to disk).
 fn record(state: &mut Value, c: &Change, cycle: u64) {
     if !state["history"].is_array() {
         state["history"] = json!([]);
@@ -748,7 +748,7 @@ fn veto(state: &mut Value, key: &str, ts: u64, reason: &str) {
     });
 }
 
-/// Marks the entries as reverted.
+// / Marks the entries as reverted.
 fn mark_reverted(state: &mut Value, entries: &[Value], ts: u64, by: &str) {
     let Some(list) = state["history"].as_array_mut() else {
         return;
@@ -765,8 +765,8 @@ fn mark_reverted(state: &mut Value, entries: &[Value], ts: u64, by: &str) {
 }
 
 /// What to write to undo `entries` (the oldest `from` of every key) and
-/// what is skipped: a key whose value is no longer the one the engine left
-/// belongs to somebody else now and is NOT touched.
+// / what is skipped: a key whose value is no longer the one the engine left
+// / belongs to someone else now and is NOT touched.
 pub fn restore_plan(
     entries: &[Value],
     current: &BTreeMap<String, Value>,
@@ -804,7 +804,7 @@ pub fn restore_plan(
 }
 
 /// Undoes `entries`: every key goes back to the value it had before the
-/// oldest entry of the list.
+// /oldest entry of the list.
 fn restore(state: &mut Value, entries: &[Value], ts: u64, by: &str, reason: &str) -> Value {
     let mut current: BTreeMap<String, Value> = BTreeMap::new();
     for e in entries {
@@ -844,8 +844,8 @@ fn restore(state: &mut Value, entries: &[Value], ts: u64, by: &str, reason: &str
     json!({"restored": restored, "skipped": skipped, "errors": errors})
 }
 
-/// Evaluates the last batch: when the failure rate got worse, the batch is
-/// rolled back by itself.
+// / Evaluates the last batch: when the failure rate got worse, the batch is
+// / rolled back by itself.
 fn evaluate(state: &mut Value, ts: u64) -> Value {
     if !rollback_if_worse() {
         return json!({
@@ -923,8 +923,8 @@ fn evaluate(state: &mut Value, ts: u64) -> Value {
     })
 }
 
-/// One cycle: the engine of configurations, the evaluation of the last batch
-/// and the adjustments of the patterns.
+// / One cycle: the engine of configurations, the evaluation of the last batch
+// / and the adjustments of the patterns.
 pub fn ciclo() -> Value {
     let _guard = LOCK.lock().unwrap_or_else(|p| p.into_inner());
     if !crate::agent_mejora::activo() {
@@ -952,8 +952,8 @@ pub fn ciclo() -> Value {
     let mut errors: Vec<Value> = Vec::new();
 
     // 1) The engine of configurations (usage, experience, errors, research).
-    //    Its changes are written down here too, so that everything the engine
-    //    did can be reverted from ONE place.
+    // Its changes are written down here too, so that everything the engine
+    // did can be reverted from ONE place.
     let auto = crate::auto_config::aplicar();
     if let Some(list) = auto["changes"].as_array() {
         for c in list {
@@ -1049,7 +1049,7 @@ pub fn ciclo() -> Value {
 }
 
 /// Undoes the last `n` changes of the engine (by hand).  A key that was
-/// reverted by hand is never touched again by the engine.
+// / reverted by hand is never touched again by the engine.
 pub fn revertir(n: usize) -> Value {
     let _guard = LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut state = read_state();
@@ -1097,7 +1097,7 @@ pub fn vetar(key: &str, minutes: u64, reason: &str) -> Value {
     })
 }
 
-/// What the engine would do right now, what it did and what it will not do.
+// / What the engine would do right now, what it did and what it will not do.
 pub fn estado() -> Value {
     let state = read_state();
     let p = plan();
@@ -1140,7 +1140,7 @@ pub fn estado() -> Value {
     })
 }
 
-#[cfg(test)]
+# [cfg(test)]
 mod tests {
     use super::*;
 
@@ -1178,7 +1178,7 @@ mod tests {
         m
     }
 
-    #[test]
+    # [test]
     fn the_pattern_comes_from_the_error() {
         assert_eq!(pattern_of("request timeout after 45s"), "timeout");
         assert_eq!(pattern_of("HTTP 429 too many requests"), "quota");
@@ -1189,7 +1189,7 @@ mod tests {
         assert_eq!(pattern_of("something else"), "other");
     }
 
-    #[test]
+    # [test]
     fn a_knob_only_fixes_what_a_knob_can_fix() {
         assert!(knob_can_fix("timeout"));
         assert!(knob_can_fix("network"));
@@ -1199,7 +1199,7 @@ mod tests {
         assert!(!knob_can_fix("other"));
     }
 
-    #[test]
+    # [test]
     fn the_steps_are_bounded() {
         assert_eq!(step_up(45, 180, 25), Some(56));
         assert_eq!(step_up(180, 180, 25), None);
@@ -1212,13 +1212,13 @@ mod tests {
         assert_eq!(step_down(0, 0, 25), None);
     }
 
-    #[test]
+    # [test]
     fn the_nested_key_is_the_dotted_path() {
         assert_eq!(nest("a.b", json!(1)), json!({"a": {"b": 1}}));
         assert_eq!(nest("a", json!(2)), json!({"a": 2}));
     }
 
-    #[test]
+    # [test]
     fn the_merge_keeps_two_keys_of_the_same_section() {
         let mut base = json!({});
         merge_into(&mut base, &nest("a.x", json!(1)));
@@ -1226,14 +1226,14 @@ mod tests {
         assert_eq!(base, json!({"a": {"x": 1, "y": 2}}));
     }
 
-    #[test]
+    # [test]
     fn without_failures_there_is_no_proposal() {
         let p = build_plan(&inputs(), &limits());
         assert!(p.proposals.is_empty());
         assert!(p.no_knob.is_empty());
     }
 
-    #[test]
+    # [test]
     fn three_timeouts_raise_the_timeout_within_the_ceiling() {
         let mut inp = inputs();
         inp.evidence = evidence_with("timeout", 3);
@@ -1243,7 +1243,7 @@ mod tests {
         assert_eq!(p.proposals[0].value, json!(56));
     }
 
-    #[test]
+    # [test]
     fn a_pattern_that_no_knob_fixes_is_reported_not_invented() {
         let mut inp = inputs();
         inp.evidence = evidence_with("quota", 5);
@@ -1253,7 +1253,7 @@ mod tests {
         assert_eq!(p.no_knob[0]["pattern"], json!("quota"));
     }
 
-    #[test]
+    # [test]
     fn a_key_edited_by_hand_is_never_touched() {
         let mut inp = inputs();
         inp.evidence = evidence_with("timeout", 4);
@@ -1263,7 +1263,7 @@ mod tests {
         assert_eq!(p.skipped.len(), 1);
     }
 
-    #[test]
+    # [test]
     fn the_timeout_goes_back_when_the_pattern_disappeared() {
         let mut inp = inputs();
         inp.finished = 10;
@@ -1276,7 +1276,7 @@ mod tests {
         assert_eq!(p.proposals[0].value, json!(45));
     }
 
-    #[test]
+    # [test]
     fn at_the_ceiling_the_retries_take_over() {
         let mut inp = inputs();
         inp.evidence = evidence_with("timeout", 9);
@@ -1290,7 +1290,7 @@ mod tests {
         assert_eq!(p.patterns.len(), p.proposals.len());
     }
 
-    #[test]
+    # [test]
     fn three_permission_failures_stop_the_retries_of_the_queue() {
         let mut inp = inputs();
         inp.evidence = evidence_with("permission", 3);
@@ -1302,7 +1302,7 @@ mod tests {
         assert_eq!(p.no_knob.len(), 1);
     }
 
-    #[test]
+    # [test]
     fn the_queue_never_goes_below_one_attempt() {
         let mut inp = inputs();
         inp.evidence = evidence_with("missing", 5);
@@ -1315,7 +1315,7 @@ mod tests {
             .any(|s| s["key"] == json!("cola.max_attempts")));
     }
 
-    #[test]
+    # [test]
     fn a_quota_failure_is_not_deterministic() {
         let mut inp = inputs();
         inp.evidence = evidence_with("quota", 9);
@@ -1324,7 +1324,7 @@ mod tests {
         assert_eq!(p.no_knob.len(), 1);
     }
 
-    #[test]
+    # [test]
     fn the_retries_of_the_queue_come_back_when_the_pattern_disappeared() {
         let mut inp = inputs();
         inp.finished = 10;
@@ -1338,7 +1338,7 @@ mod tests {
         assert_eq!(p.proposals[0].value, json!(2));
     }
 
-    #[test]
+    # [test]
     fn the_restore_only_touches_what_the_engine_left() {
         let entries = [
             json!({"key": "k.x", "from": 45, "to": 56, "ts": 1}),

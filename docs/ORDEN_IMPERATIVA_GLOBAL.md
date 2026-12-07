@@ -1,4 +1,4 @@
-# ORDEN IMPERATIVA GLOBAL — cuenta MiniMax (MCode) en el proyecto MegaDaemon
+# GLOBAL IMPERATIVE ORDER — MiniMax (MCode) account in the MegaDaemon project
 
 > **Esto es una orden, no una sugerencia.** El usuario la pidió así el
 > 2026-11-26: *«debería de ser una orden imperativa global para mi cuenta
@@ -13,7 +13,7 @@
 
 ---
 
-## 0. La regla que manda sobre las demás
+# # 0. The rule that rules over the rest
 
 **No perder el hilo ni el foco.**
 
@@ -38,7 +38,7 @@ Ficheros de referencia (los tres son la fuente de verdad):
 
 ---
 
-## 1. Nada de "fantasmadas"
+# # 1. No "ghosts"
 
 Cada afirmación en un informe, commit, mensaje o documento va con:
 
@@ -54,7 +54,7 @@ mucho más que uno completo y falso: el segundo cuesta días.
 
 ---
 
-## 2. Eficiencia de tokens: automatizar y reducir el consumo, sin perder eficacia
+# #2. Token efficiency: automate and reduce consumption, without losing efficiency
 
 > Imperativo del usuario (2026-11-26): *«hacer análisis y todo tipo de
 > procesos ultra automatizados pero ultra eficientes con técnicas de reducción
@@ -68,7 +68,7 @@ pagar dos veces por la misma información**. Un token gastado en releer un
 fichero que ya se procesó es un token que no se gasta en encontrar el bug
 siguiente.
 
-### 2.1 Reglas
+# ## 2.1 Rules
 
 1. **Un script, no un volcado.** Si hay que mirar 4.000 líneas, el script
    devuelve las 20 que importan. El agente lee la **salida del script**, no el
@@ -92,7 +92,7 @@ siguiente.
    trabajo largo y devuelve 3 líneas. El contexto del root no se llena con los
    detalles de un barrido de 300.000 líneas.
 
-### 2.2 Lo que ya está medido en este repo (y hay que reusar)
+# ## 2.2 What is already measured in this repo (and must be reused)
 
 | Técnica | Dónde | Qué ahorra |
 |---|---|---|
@@ -111,7 +111,7 @@ siguiente.
 | Tablón del enjambre en un comando | `tools/estado.sh` | no releer el repo para saber dónde está el trabajo |
 | Ejecutar un binario ARM64 de verdad | `tools/verificar-arm64.sh` (+ `qemu-aarch64-static`) | "compila" ⇒ "funciona", sin esperar al CI |
 
-### 2.3 Lo que NO se optimiza
+# ## 2.3 What is NOT optimized
 
 - **La corrección.** Reducir tokens nunca justifica saltarse una verificación.
   Si un test cuesta 40 s, se tarda 40 s.
@@ -120,7 +120,7 @@ siguiente.
   un volcado largo.
 
 
-## 3. No saturar el entorno
+# # 3. Do not saturate the environment
 
 El sandbox tiene **2 CPU y 3 GB de RAM sin swap**; un `cargo test --lib` mata
 el enlazador (OOM). Reglas obligatorias:
@@ -140,7 +140,7 @@ por un OOM es el peor resultado posible.
 
 ---
 
-## 4. Coordinación: no pisar el trabajo de otro
+# # 4. Coordination: do not step on someone else's work
 
 Las reglas de `docs/COORDINATION.md` siguen vigentes. En resumen:
 
@@ -157,7 +157,7 @@ Las reglas de `docs/COORDINATION.md` siguen vigentes. En resumen:
 
 ---
 
-## 5. Secretos: extraer sí, subir no
+# #5. Secrets: extract yes, upload no
 
 * El usuario **pide** extraer credenciales para su uso. Se pueden extraer.
 * El repo es **PÚBLICO**. **Nada** de credenciales, tokens ni datos del
@@ -180,7 +180,7 @@ Las reglas de `docs/COORDINATION.md` siguen vigentes. En resumen:
 
 ---
 
-## 6. Unificar lo que es lo mismo
+# #6. Unify what is the same
 
 Antes de crear algo nuevo, **buscar si ya existe**:
 
@@ -197,7 +197,7 @@ con su entrada en `docs/IDEAS_BACKLOG.md`.
 
 ---
 
-## 7. El canal manda: nada de conexiones dependientes de un humano
+# # 7. The channel rules: no connections dependent on a human
 
 MEASURED (2026-11-26): el *quick tunnel* de Cloudflare **cambia de hostname en
 cada relanzamiento** y el relé canónico se cae ⇒ el sandbox se queda ciego y
@@ -218,7 +218,7 @@ terminado**: le falta el push o el pull.
 
 ---
 
-## 8. Batería: el móvil es un recurso compartido y limitado
+# # 8. Battery: the mobile phone is a shared and limited resource
 
 MEASURED: el móvil estaba al 14 % de batería con la carga al 98 % de RAM.
 
@@ -230,7 +230,7 @@ MEASURED: el móvil estaba al 14 % de batería con la carga al 98 % de RAM.
 
 ---
 
-## 9. Qué se espera de un agente al terminar
+# # 9. What is expected of an agent upon completion
 
 1. **Estado real** en el backlog: `✅ hecho` / `🟡 en curso` / `⛔ bloqueado
    (por qué)`.
@@ -241,7 +241,7 @@ MEASURED: el móvil estaba al 14 % de batería con la carga al 98 % de RAM.
 
 ---
 
-## 10. La frase que resume todo
+# #10. The phrase that sums it all up
 
 > **Apunta todo en documentos, no pierdas el hilo ni el foco, automatiza y no
 > repitas trabajo (que es lo que cuesta tokens), no satures la máquina,

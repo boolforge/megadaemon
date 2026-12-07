@@ -1,49 +1,49 @@
 // ! The command line and the paths of the rescue.
 //!
-//! WHY THE DEFAULTS ARE THE PATHS OF THE PHONE
+// ! WHY THE DEFAULTS ARE THE PATHS OF THE PHONE
 //! -------------------------------------------
 //! The stack of MegaDaemon lives in Magisk (`/data/adb/service.d`), NOT in
 //! Termux, so the canonical installation is `/data/adb/megadaemon` and its
 //! state directory is `/data/adb/megadaemon/state`.  Every path can be
-//! overridden, because the same binary has to work in the CI (a temporary
-//! directory) and on the phone.
+// ! overridden, because the same binary has to work in the CI (a temporary
+// ! directory) and on the phone.
 
 use std::path::{Path, PathBuf};
 
-/// Default state directory (the one of the phone).
+// / Default state directory (the one of the phone).
 pub const DEFAULT_STATE_DIR: &str = "/data/adb/megadaemon/state";
-/// Default installation directory (the one of the phone).
+// / Default installation directory (the one of the phone).
 pub const DEFAULT_INSTALL_DIR: &str = "/data/adb/megadaemon";
-/// Default repository of the releases.
+// / Default repository of the releases.
 pub const DEFAULT_REPO: &str = "boolforge/megadaemon";
 /// Default port of the daemon (the cockpit answers `/health` there).
 pub const DEFAULT_PORT: u16 = 9090;
 /// Default budget of each step, in seconds.
 pub const DEFAULT_TIMEOUT_S: u64 = 60;
-/// Name of the binary in service.
+// / Name of the binary in service.
 pub const BINARY_NAME: &str = "megadaemon-core";
-/// Suffix of the copy of the binary that was in service.
+// / Suffix of the copy of the binary that was in service.
 pub const PREV_SUFFIX: &str = ".prev";
-/// Suffix of the file that is written before the atomic rename.
+// / Suffix of the file that is written before the atomic rename.
 pub const NEW_SUFFIX: &str = ".new";
-/// Name of the asset of the daemon for Android/ARM64.
+// / Name of the asset of the daemon for Android/ARM64.
 pub const ASSET_BINARY: &str = "megadaemon-core-android-arm64";
-/// Name of the asset with the published SHA-256.
+// / Name of the asset with the published SHA-256.
 pub const ASSET_CHECKSUM: &str = "megadaemon-core-android-arm64.sha256";
-/// Name of the file with the GitHub token (inside the state directory).
+// / Name of the file with the GitHub token (inside the state directory).
 pub const TOKEN_FILE_NAME: &str = ".gh_token";
-/// Name of the journal (inside the state directory).
+// / Name of the journal (inside the state directory).
 pub const JOURNAL_FILE_NAME: &str = "rescate.log";
-/// Name of the temporary directory (inside the state directory).
+// / Name of the temporary directory (inside the state directory).
 pub const TMP_DIR_NAME: &str = "tmp";
-/// Name of the file with the URL of the tunnel (inside the state directory).
+// / Name of the file with the URL of the tunnel (inside the state directory).
 pub const TUNNEL_URL_FILE: &str = "tunnel.url";
 
-/// The options of the command line, as they were written.
+// / The options of the command line, as they were written.
 ///
-/// The environment is NOT read here: the resolution of the paths is a
+// / The environment is NOT read here: the resolution of the paths is a
 /// separate, pure function ([Config::resolve]) that takes the environment
-/// as a lookup, so it can be tested without touching the process.
+// / as a lookup, so it can be tested without touching the process.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Cli {
     /// `--state-dir`
@@ -68,18 +68,18 @@ pub struct Cli {
     pub help: bool,
 }
 
-/// Why the command line could not be read.
+// / Why the command line could not be read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CliError {
-    /// A flag that this program does not know.
+    // / A flag that this program does not know.
     UnknownFlag(String),
-    /// A flag that needs a value and did not get one.
+    // / A flag that needs a value and did not get one.
     MissingValue(&'static str),
-    /// A value that cannot be used.
+    // / A value that cannot be used.
     BadValue {
-        /// The flag that carries the bad value.
+        // / The flag that carries the bad value.
         flag: &'static str,
-        /// The value that was written.
+        // / The value that was written.
         value: String,
     },
 }
@@ -175,36 +175,36 @@ impl Cli {
     }
 }
 
-/// The resolved configuration: the paths, the repository and the knobs.
+// / The resolved configuration: the paths, the repository and the knobs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
-    /// Where the state of the daemon lives (the journal, the token, the tmp).
+    // / Where the state of the daemon lives (the journal, the token, the tmp).
     pub state_dir: PathBuf,
-    /// Where the binary in service lives.
+    // / Where the binary in service lives.
     pub install_dir: PathBuf,
     /// The repository of the releases (`owner/name`).
     pub repo: String,
     /// The port where the daemon answers `/health`.
     pub port: u16,
-    /// The budget of each step, in seconds.
+    // / The budget of each step, in seconds.
     pub timeout_s: u64,
-    /// Diagnostics only.
+    // /Diagnostics only.
     pub check: bool,
-    /// Go back to the previous binary.
+    // / Go back to the previous binary.
     pub rollback: bool,
-    /// Restart the daemon after the installation.
+    // /Restart the daemon after the installation.
     pub restart: bool,
-    /// Print the verdict as JSON.
+    // /Print the verdict as JSON.
     pub json: bool,
 }
 
 impl Config {
-    /// Resolves the options into a configuration.
+    // / Resolves the options into a configuration.
     ///
-    /// The command line wins; the environment is the fallback (the phone
+    // / The command line wins; the environment is the fallback (the phone
     /// exports `MEGADAEMON_STATE_DIR` and `MEGADAEMON_PREFIX`, and the
     /// tests of the repo use them).  `env` is a lookup, so this function is
-    /// pure and testable.
+    // / pure and testable.
     pub fn resolve(cli: &Cli, env: &dyn Fn(&str) -> Option<String>) -> Config {
         let env_value = |key: &str| -> Option<String> {
             env(key)
@@ -243,37 +243,37 @@ impl Config {
         }
     }
 
-    /// The binary in service.
+    // / The binary in service.
     pub fn binary_path(&self) -> PathBuf {
         self.install_dir.join(BINARY_NAME)
     }
 
-    /// The copy of the binary that was in service.
+    // / The copy of the binary that was in service.
     pub fn prev_path(&self) -> PathBuf {
         self.install_dir.join(format!("{BINARY_NAME}{PREV_SUFFIX}"))
     }
 
-    /// The file that is written before the atomic rename.
+    // / The file that is written before the atomic rename.
     pub fn new_path(&self) -> PathBuf {
         self.install_dir.join(format!("{BINARY_NAME}{NEW_SUFFIX}"))
     }
 
-    /// The temporary directory of this run (everything downloaded lands here).
+    // / The temporary directory of this run (everything downloaded lands here).
     pub fn tmp_dir(&self) -> PathBuf {
         self.state_dir.join(TMP_DIR_NAME)
     }
 
-    /// The journal of the rescues.
+    // / The journal of the rescues.
     pub fn journal_path(&self) -> PathBuf {
         self.state_dir.join(JOURNAL_FILE_NAME)
     }
 
-    /// The file with the GitHub token (0600 on the phone).
+    // / The file with the GitHub token (0600 on the phone).
     pub fn token_path(&self) -> PathBuf {
         self.state_dir.join(TOKEN_FILE_NAME)
     }
 
-    /// The file with the URL of the tunnel.
+    // / The file with the URL of the tunnel.
     pub fn tunnel_url_path(&self) -> PathBuf {
         self.state_dir.join(TUNNEL_URL_FILE)
     }
@@ -290,7 +290,7 @@ impl Config {
     }
 }
 
-/// The paths of a configuration, in a readable form (for the JSON verdict).
+// / The paths of a configuration, in a readable form (for the JSON verdict).
 pub fn describe_paths(config: &Config) -> Vec<(String, String)> {
     vec![
         (
@@ -316,8 +316,8 @@ pub fn describe_paths(config: &Config) -> Vec<(String, String)> {
     ]
 }
 
-/// Whether a directory can be written by this process (permission bits only:
-/// the diagnosis must NOT write anything).
+// / Whether a directory can be written by this process (permission bits only:
+// / the diagnosis must NOT write anything).
 pub fn is_writable_dir(path: &Path) -> bool {
     #[cfg(unix)]
     {
@@ -330,7 +330,7 @@ pub fn is_writable_dir(path: &Path) -> bool {
             Err(_) => false,
         }
     }
-    #[cfg(not(unix))]
+    # [cfg(not(unix))]
     {
         path.is_dir()
     }

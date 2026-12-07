@@ -9,7 +9,7 @@ modelo: None
 estado: 3
 ---
 
-# Inventario exhaustiv
+# Comprehensive inventory
 
 > Sesión `d7a4161e-e3e6-4c59-a349-e6225bb5b064` · agente **General** · 95 mensajes
 
@@ -997,13 +997,13 @@ pub struct InventoryReport {
 }
 ```
 
-### sha16 of the manifest
+# ## sha16 of the manifest
 
 Canonical manifest per category = for each entry sorted by path: `path\tsize\tmtime\n`. sha256 → first 16 hex.
 
 Important: never include content values.
 
-### Anti-freezing (anti-congelación)
+# ## Anti-freezing
 
 - `ScanOptions { batch_size: usize, pause_ms: u64, max_depth: usize, hash_max_bytes: u64, nice: i32, ionice_class, dry_run: bool, io_budget_ms: u64 }`
 - Batch: process N targets, then sleep `pause_ms`, and report progress.
@@ -1087,7 +1087,7 @@ Hmm, but then storing the sensitive key inside stream 0 means anyone who can ope
 
 Manifest: `manifest.json` inside stream 0 (plain, in the tar): for each file: rel_path, size, sha256, mtime, mode, sensitive(bool), package, category. No values. 
 
-### Upload to Drive with resumption and per-chunk sha256
+# ## Upload to Drive with summary and per-chunk sha256
 
 - Use `drive_client::chunk_plan` + `open_upload_session` + `upload_chunk_request`.
 - Per-chunk sha256 → store a sidecar `.parts.json` with each chunk's sha256, uploaded alongside.
@@ -1258,7 +1258,7 @@ pub struct ScanOptions {
 
 The scan iterates over "work items" (rules resolved to concrete paths), processes them in batches of `batch_size`, sleeps `pause_ms` between batches, and reports progress.
 
-### Manifest / sha16
+# ##Manifest/sha16
 
 ```rust
 pub fn manifest_sha16(entries: &[InventoryEntry]) -> String

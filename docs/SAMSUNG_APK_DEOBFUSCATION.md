@@ -1,4 +1,4 @@
-# Desofuscación de apps Samsung (y de Marina Patcher) — S21 Ultra real
+# Deobfuscation of Samsung apps (and Marina Patcher) — Real S21 Ultra
 
 > Medición **en el dispositivo** (no de una copia de ROM): sha256 calculados
 > sobre los APK instalados, DEX extraídos en streaming y tables de constantes
@@ -7,7 +7,7 @@
 
 ---
 
-## 0. Resumen ejecutivo (qué hacer con cada hallazgo)
+# #0. Executive summary (what to do with each finding)
 
 | Hallazgo | Dónde | Acción concreta |
 |---|---|---|
@@ -19,13 +19,13 @@
 
 ---
 
-## 1. Apps Samsung: inventario medido
+# #1. Samsung Apps: Measured Inventory
 
 **76** apps `com.samsung.*` / `com.sec.*` instaladas en el S21 Ultra
 (`pm list packages`: 1.719 paquetes, 1.262 de usuario). Ninguna lleva nombre de
 paquete ofuscado: son apps de fabricante con firma y ofuscación *de clases*.
 
-### 1.1 Lote analizado (4 apps, DEX extraído en el propio móvil)
+# ## 1.1 Batch analyzed (4 apps, DEX extracted on the mobile itself)
 
 | Paquete | APK (B) | sha256 del APK | DEX (B) | sha16 del DEX | Strings | Identificadores 1-2 chars |
 |---|---|---|---|---|---|---|
@@ -34,7 +34,7 @@ paquete ofuscado: son apps de fabricante con firma y ofuscación *de clases*.
 | `com.samsung.android.ipsgeofence` | 7.300.848 | `1b70519cdb665377022f87045a9a7ef8ef2bfb544d58dfded34079e3582f7d2c` | 5.673.768 | `9e4d1dcab81b27d2` | 28.757 | — |
 | `com.samsung.android.carkey` | 7.708.419 | `e5def9f2e1c1e1a786b1777bb16b3973f090d15d0f6033f57efe50c4dac3190a` | 8.378.044 | `19b039a502b298b2` | 54.270 | — |
 
-### 1.2 Constante ofuscada → nombre real
+# ## 1.2 Obfuscated constant → real name
 
 El lote **no** usa ofuscación de nombres de clase (los paquetes de clase son
 legibles: `/samsung/android/ipsgeofence/geopush/service/ui/…`), pero sí:
@@ -62,7 +62,7 @@ nativos**, no en los DEX pequeños.
 
 ---
 
-## 2. Marina Patcher (= Lucky Patcher) — **CORREGIDO**
+# #2. Marina Patcher (= Lucky Patcher) — **FIXED**
 
 > ❌ **Error mío anterior**: atribuí Marina Patcher al paquete `com.callapp.contacts`
 > porque su `resources.arsc` trae el recurso `lucky_patcher_package`. Con el
@@ -88,7 +88,7 @@ Análisis completo (motores CorePatch/PMPatch, parche de DEX + re-firma con
 claves AOSP, emulación de Play Billing, hosts de parches, estado real en este
 móvil) en **[`MARINA_PATCHER_ANALYSIS.md`](MARINA_PATCHER_ANALYSIS.md)**.
 
-### 2.1 Lo que sí se integra en el fleet
+# ## 2.1 What is integrated into the fleet
 
 * **Detector de firma AOSP** (`dex_decompile::aosp_signing_key`): las 4 claves
   públicas que Marina Patcher empaqueta (`testkey`, `platform`, `media`,
@@ -99,14 +99,14 @@ móvil) en **[`MARINA_PATCHER_ANALYSIS.md`](MARINA_PATCHER_ANALYSIS.md)**.
   `cc/binmt/signature/`, `com/v7878/hooks/pmpatch`).
 * **Parser de AXML** (`tools/re/axml.py`): manifiesto legible sin `aapt`.
 
-### 2.2 Lo que NO se reimplementa
+# ## 2.2 What is NOT reimplemented
 
 El motor de parcheo (PMPatch/CorePatch) es propietario, descarga parches de
 terceros y parchea ART en runtime. Los **equivalentes open-source ya
 instalados** (LSPatch, Magisk, KnoxPatch, EdXposed, MonoPatch) siguen siendo
 la vía legítima para integrar.
 
-## 3. Herramientas de RE/patching YA instaladas (candidatos a reimplementar)
+# #3. RE/patching tools ALREADY installed (redeploy candidates)
 
 | App | Paquete | Tamaño APK | Interés |
 |---|---|---|---|
@@ -120,7 +120,7 @@ la vía legítima para integrar.
 
 ---
 
-## 4. Reproducir (todo lo anterior es reproducible)
+# #4. Play (everything above is playable)
 
 ```bash
 # inventario de paquetes y de apps del fabricante (el móvil, root)
@@ -154,7 +154,7 @@ python3 /data/local/tmp/megadaemon/dex_kw.py <dex>          # palabras clave sos
 
 ---
 
-## 5. Qué NO he hecho (honesto)
+# #5. What I have NOT done (honest)
 
 * **No he descompilado las apps grandes** (Wallet, Health, Browser, Bixby,
   Notes: 100-350 MB ⇒ 44-90 MB de DEX): su DEX no cabe en la RAM del móvil

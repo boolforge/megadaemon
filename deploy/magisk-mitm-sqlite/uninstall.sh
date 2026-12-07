@@ -1,10 +1,10 @@
 #!/system/bin/sh
 # =====================================================================
-# uninstall.sh — se desinstala el modulo: se DESMONTA el bind-mount y se
-# deja el movil como estaba (la DB real de Antigravity, sin tocar).
+# uninstall.sh — the module is uninstalled: the bind-mount is UNMOUNTED and
+# Leave the phone as it was (the real Antigravity DB, untouched).
 #
-# Se desmonta siempre, aunque el estado no exista: puede haber un
-# bind-mount huerfano de una sesion anterior.
+# It is always dismantled, even if the state does not exist: there may be a
+# bind-mount orphaned from a previous session.
 # =====================================================================
 MODDIR=/data/adb/modules/megadaemon_mitm_sqlite
 STATE_DIR="${MEGADAEMON_STATE_DIR:-/data/local/tmp/megadaemon/state}"
@@ -15,7 +15,7 @@ log() { echo "[megadaemon-mitm] $*" >> "$LOG" 2>/dev/null; }
 OUT="$(sh "$MODDIR/mitm-sqlite.sh" desactivar 2>&1)"
 log "desmontado: $OUT"
 
-# Por si el script no estuviera (modulo a medias), se desmonta a pelo.
+# In case the script was not there (half module), it is dismantled bareback.
 for d in \
   "/data/user/0/com.agy/files/.gemini/antigravity-app/conversation_summaries.db" \
   "/data/user/0/com.agy/files/.gemini/antigravity-app/conversations/conversation_summaries.db"

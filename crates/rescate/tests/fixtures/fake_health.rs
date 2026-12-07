@@ -1,13 +1,13 @@
-//! A FAKE daemon for the test of the smoke test.
+// ! A FAKE daemon for the test of the smoke test.
 //!
-//! It is NOT part of the crate: it is a fixture that the integration test
-//! compiles with ~rustc~ (it has no dependencies at all, only the standard
-//! library) and that answers ~/health~ with the SHA-256 that the test asks
-//! for.
+// ! It is NOT part of the crate: it is a fixture that the integration test
+// ! compiles with ~rustc~ (it has no dependencies at all, only the standard
+// ! library) and that answers ~/health~ with the SHA-256 that the test asks
+// ! for.
 //!
-//! The SHA-256 is read from the file ~fake_health.sha256~, next to the
-//! executable: that way the test does not have to touch the environment of
-//! the process (the tests run in parallel).
+// ! The SHA-256 is read from the file ~fake_health.sha256~, next to the
+// ! executable: that way the test does not have to touch the environment of
+// ! the process (the tests run in parallel).
 
 use std::io::{Read, Write};
 use std::net::TcpListener;

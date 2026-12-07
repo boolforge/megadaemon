@@ -9,7 +9,7 @@ modelo: None
 estado: 0
 ---
 
-# Critico adversarial de la carta
+# Adversarial critic of the letter
 
 > Sesión `458508788564113` · agente **General** · 2 mensajes
 
@@ -19,7 +19,7 @@ estado: 0
 
 ## [1] assistant · 1793493710594
 
-# 1. ESTRUCTURA Y FLUJO
+# 1. STRUCTURE AND FLOW
 
 **La carta no tiene arco, tiene cronología.** Son unos 5.250 palabras repartidas en 47 párrafos, y el orden es una línea de vida: padre, madre, infancia, colegio, universidad, Cándida, Marina, la abogada, el ingreso, el tumor, el juicio, AMSA, el móvil. El lector no sabe en qué momento está hasta [19], y cuando lo sabe ya ha leído 3.800 palabras. **Cómo:** tres bloques, con el orden fijo "lo que pido, lo que me pasa, por qué llegué aquí". Tres párrafos, nada más, para el último.
 
@@ -57,7 +57,7 @@ estado: 0
 
 **No hay ni una frase de gratitud por lo que ya te han dado.** La carta pide un favor y no reconoce la deuda. Eso se lee como extracción. **Cómo:** dos frases que nombren dos ayudas concretas que te dieron. El padrino y la tía madrina de [2] sonmaterial: úsalos.
 
-# 3. ESCENA vs RESUMEN, en números
+# 3. SCENE vs SUMMARY, in numbers
 
 - Total: unas 5.250 palabras, 47 párrafos.
 - Escena auténtica: [13] (el papel escrito a mano en el centro de salud), [15] (Marina en la puerta de la ambulancia), [16] (la fiesta de despedida). Unos 250 palabras. **5% del texto.**
@@ -75,7 +75,7 @@ estado: 0
 
 **[12] son 420 palabras con una parenthesis de 60 palabras dentro de otra parenthesis y tramos que no se pueden leer.** **Cómo:** rehazlo como cuatro mini escenas limpias, una de ellas con fecha.
 
-# 4. RITMO
+# 4. RHYTHM
 
 **[12] (420 palabras), [10] (330), [27] (290), [8] (280) y [6] (230) son los muros.** Cada uno es un bloque macizo sin fisura interna. **Cómo:** 120 palabras como techo por párrafo.
 
@@ -89,7 +89,7 @@ estado: 0
 
 **La aceleración final funciona**, pero ahora viene de acortar, y por eso [42] suena precipitado justo donde tendría que sonar tranquilo.
 
-# 5. VOZ Y REGISTRO
+# 5. VOICE AND REGISTRATION
 
 **Hay tres registros en un solo documento.** Carta formal ([1]-[4], [32], [40]). Ensayo introspectivo ([3] "ironía enorme", [3] "quien siembra vientos recoge tempestades", [37] "el primer nudo que tengo que deshacer"). Y voz de tecleo sin corregir ([10] "qje ... mmmuy bonito wue jamas se aplics", [12] "oerfectamebtebdel caosbm", [14] "nobsernque ... orescritobporbelbpsoquiatraby", [18] "haci se el fuertr dabdo porrazos"). **Cómo:** quédate con la carta y con la voz de tecleo, fuera el ensayo. Y encuadra la voz de tecleo: si es una nota tuya, un mensaje de un grupo o una cita, dilo. Ahora mismo el lector no puede saber si [14] es un mensaje que te mandaron, un apunte tuyo o un fallo de impresora. Esa ambigüedad te resta autoridad en todo lo demás.
 
@@ -105,7 +105,7 @@ estado: 0
 
 **"38% de discapacidad física y psíquica" [32] y "física" no la describes en ningún sitio.** El asma de [12] es lo único físico que aparece. **Cómo:** una cláusula.
 
-# 6. COHERENCIA FACTUAL INTERNA
+# 6. INTERNAL FACTUAL COHERENCE
 
 - **No dices tu edad en ningún sitio.** [8] "llego a mi edad", [9] "a los 25 años". El lector no puede calcular nada: cuántos años tenías cuando murió tu madre, cuánto llevas fuera de la universidad, qué margen te queda. **Cómo:** edad, y el año de la muerte de tu padre.
 - **"El 17 de mayo de este año" [13].** "Este año" en una carta de 2024 donde el 2021 está por todas partes es una bomba de relojería. **Cómo:** escribe siempre el año, en cada fecha.
@@ -121,7 +121,7 @@ estado: 0
 - **[29] "cuarenta días después"** cuadra con el 18 de septiembre. Bien. Pero el documento entero no lleva fecha, ni lugar, ni número de teléfono. Das dos direcciones exactas [31] y [41] y omites lo tuyo. Esa asimetría se nota. **Cómo:** fecha, lugar, teléfono, y un asunto: "Asunto: cita del martes 5, 9:00, Calle Ana Solo de Zaldívar 3".
 - **[2] nunca aclara el árbol familiar.** ¿Pedro es hermano de tu padre? Si lo es, [5] (padre retrógrado, celoso, "demandante") es una acusación en la cara de tu destinatario, y [12] acusa a una mujer que la familia conoce. **Cómo:** la primera línea dice quién es quién.
 
-# 7. RIESGO ÉTICO Y DE EFICACIA
+# 7. ETHICAL AND EFFICACY RISK
 
 - **[18] es la bomba.** "Inteligencia límite", "le gusta ser idiota", "no tiene estudios ni trabajo", "gitanos camellos", una menor de 17 años, y además la posibilidad de que le atribuyan a ti un embarazo inventado con un informe falso. Quien lo lea y lo reenvíe está difundiendo datos de una menor vulnerable y un posible jornal de difamación. Es el párrafo con más probabilidad de romper la familia. **Cómo:** fuera.
 - **[12] nombra a una profesional concreta, "Inmaculada Calvo", "una auténtica demonia", y la acusa de robarle dinero sin una cifra, sin fecha y sin documento, en un texto ilegible.** Si esa abogada está en el círculo de la familia, esto es una denuncia familiar y una exposición legal para ti. **Cómo:** dos líneas sin nombre, o con nombre si hay pruebas. Si no las hay, di "no tengo el número exacto".
@@ -134,7 +134,7 @@ estado: 0
 - **La Juramento sobre el dinero choca con tus peticiones.** [8] "os juro que no me importa el dinero", pero [22] "el Ingreso Mínimo Vital es lo único de lo que vivo", [33] "para poder pagarme clases particulares", [20] quieres el portátil y las televisiones, [31] quieres una cita en AMSA, [42] "no tengo nada". La familia va a leer el conjunto como una petición de dinero disfrazada de petición de compañía. **Cómo:** o quitas el juramento y pides algo pequeño y concreto, o lo dejas y no vuelves a mencionar necesidades materiales. No puedes sostener las dos cosas.
 - **A [2] nombras a José Pedro, a Ana Belén y a Paqui, y luego no vuelven a aparecer.** Cada uno recibirá la carta y室里 will find a single line about themselves. **Cómo:** una frase por persona.
 
-# 8. DEBILIDADES QUE EL LECTOR PERCIBE
+# 8. WEAKNESSES THAT THE READER PERCEIVES
 
 - **El TEA.** "Estoy segurísimo de tener TEA nivel 1" [31] no está respaldado por nada, y el único profesional que te ha evaluado te ha pedido que dejes el curso que no puedes terminar. Pides a la familia que se alinee con un diagnóstico tuyo, sin diagnóstico. **Cómo:** "de esto no tengo diagnóstico, es una sospecha mía, por eso me importa tanto".
 - **Ocho años con Marina sin una sola fecha.** Tienes un detalle físico (la taza) y uno judicial (la orden de alejamiento). Todo lo demás son adjetivos. Quien conozca a Marina va a montar su propio juicio, y sin pruebas tu relato pierde. **Cómo:** tres episodios con fecha, y al menos uno con documento.
@@ -145,7 +145,7 @@ estado: 0
 - **No dices cuándo fue la última vez que viste a la familia.** [3] dice "haberme apartado" sin fecha. Ese silencio invites a la familia a rellenarlo con su versión, y su versión no será la tuya. **Cómo:** una frase con la fecha y el motivo de la última interacción.
 - **Y la pregunta de fondo: qué pasa si esto sale bien.** El lector no tiene ni una señal de que esto sea un martes y no una cadena de rescue. **Cómo:** un plan corto con fecha. "Para septiembre quiero la prueba de acceso hecha, Drogodependencias cada mes y las clases de mates dos veces por semana".
 
-# 9. VEREDICTO
+# 9. VERDICT
 
 **Tal como está, la carta no consigue que la familia acuda a la cita del 5 de noviembre.** Y tiene una probabilidad real de producir el efecto contrario: una reunión sobre ti en lugar de una cita contigo. Las razones son concretas.
 
@@ -631,7 +631,7 @@ Also avoid: "en conclusión", "cabe destacar", "es importante mencionar", "en de
 
 Let me draft.
 
-# 1. ESTRUCTURA Y FLUJO
+# 1. STRUCTURE AND FLOW
 
 - The letter is 5,250 words, 47 paragraphs. The request arrives in [41] and [42], at 87% of the text. Everything before is a biography the family did not ask for.
   Fix: move [41] and [42] to paragraph 2. Keep the addresses.
@@ -671,7 +671,7 @@ Let me draft.
 - No gratitude for past help. The letter asks for a favour but never says what the family has already done (calling, hosting, the godparent bond in [2]). A favour asked without acknowledging the debt reads as extraction.
   Fix: two sentences naming two concrete past helps.
 
-# 3. ESCENA vs RESUMEN
+# 3. SCENE vs SUMMARY
 
 Numbers: ~5,250 words. Three real scenes: [13] (the handwritten note at the health centre), [15] (Marina at the ambulance door), [16] (the farewell party). ~250 words, 5%. Another four paragraphs contain scene fragments swallowed by summary: [5], [10], [12], [18]. Everything else is summary and 490 words are institutional transcripts.
 - The best scene in the letter is not the one he chose to expand. It is the "Papá feo, mamá guapa" fragment [5], six words long, and it carries the entire family history. Everything around it is argument.
@@ -687,7 +687,7 @@ Numbers: ~5,250 words. Three real scenes: [13] (the handwritten note at the heal
 - The transcripts [25] and [27] are the only documentary material and they are the least readable thing in the letter. They are not scenes and they are not arguments. 
   Fix: move them to an annex. In the body, quote one line from each.
 
-# 4. RITMO
+# 4. RHYTHM
 
 - Paragraph [12] (420 words), [10] (330), [8] (280), [27] (290) and [6] (230) are the walls. Each is a single block with no internal break.
   Fix: hard limit of 120 words per paragraph. Split [12] into four.
@@ -701,7 +701,7 @@ Numbers: ~5,250 words. Three real scenes: [13] (the handwritten note at the heal
   Fix: mix. Aim for 15-25 words as the average.
 - The letter accelerates in the last eight paragraphs and the reader will feel the speed as relief. Keep that. But the acceleration currently comes from shortening, which makes [42] sound rushed exactly where it needs to sound calm.
 
-# 5. VOZ Y REGISTRO
+# 5. VOICE AND REGISTRATION
 
 - Three registers. Formal letter ([1]-[4], [32], [40]). Essayistic self-analysis ([3] "ironía enorme", [3] "quien siembra vientos recoge tempestades", [37] "el primer nudo que tengo que deshacer"). And an unedited typing voice ([10] "qje ... mmmuy bonito wue jamas se aplics", [12] "oerfectamebtebdel caosbm", [14] "nobsernque ... orescritobporbelbpsoquiatraby", [18] "haci se el fuertr dabdo porrazos").
   Fix: keep the letter and the typing voice, cut the essayistic layer. The typing voice must be framed as a quote or a habit, otherwise the reader cannot tell whether [14] is a message to him, a note to himself, or a broken printer.
@@ -715,7 +715,7 @@ Numbers: ~5,250 words. Three real scenes: [13] (the handwritten note at the heal
 - Vocabulary check: "retaguardia", no. Let me just do: jargon that the family will not parse: "macroadenoma", "TEA nivel 1", "Ingreso Mínimo Vital", "SAE", "IPEP", "orden de alejamiento", "reclamación extrajudicial", "ingeniería inversa". None is glossed. Fix: gloss each once in plain terms on first use. Say the tumour is "un tumor良性 en la hipófisis, una glándula". Actually "benigno" matters: he never says whether the tumour is benign. "descubrieron que tengo un tumor" — benign? A reader will assume the worst. Ask him to say the word "benigno" if it is. That's a very good, concrete point: the letter mentions a brain tumour in passing, in a paragraph about a toilet being thrown off a balcony, and never says whether it is benign. If it's benign, say it, it changes everything. If it's not, the family needs to know now.
 - Also "38% de discapacidad física y psíquica" — physical? what physical condition? He says "física y psíquica" but nothing physical is described anywhere. A reader will ask "física en qué". He has asthma [12]. Is that it? Unclear. Fix: one clause.
 
-# 6. COHERENCIA FACTUAL INTERNA
+# 6. INTERNAL FACTUAL COHERENCE
 
 List with fixes.
 - Age missing.
@@ -734,7 +734,7 @@ List with fixes.
 - [2] "mi tía Paqui (que aunque no compartáis sangre...)" the parenthetical.
 - The relationship tree: is Pedro the father's brother? The letter never says. [5] accuses the father. If Pedro is the father's brother, [5] is an accusation to the reader's face. Fix: state the tree in the first line.
 
-# 7. RIESGO ÉTICO Y DE EFICACIA
+# 7. ETHICAL AND EFFICACY RISK
 
 - The [18] paragraph.
 - The [12] naming of the lawyer.
@@ -747,7 +747,7 @@ List with fixes.
 - Asking for money: he swears money doesn't matter [8] while [22] says the IMV is all he lives on, [33] says he needs money for private classes, [20] wants the laptop and TVs back, [31] wants an appointment at AMSA. Then [42] closes with "no tengo nada". The family will spot the contradiction and read the letter as a bid. Fix: either drop the oath of indifference to money and ask for something concrete and small, or keep the oath and never mention material needs. Can't do both.
 - The mention of "a mi tía Paqui", "a mi prima Ana Belén", "a mi primo José Pedro" in the header, then never again: they get named and nothing else. They will each receive the letter and find one line about themselves.
 
-# 8. DEBILIDADES QUE EL LECTOR PERCIBE
+# 8. WEAKNESSES THAT THE READER PERCEIVES
 
 List what the reader must take on faith, and the single best fix for each.
 - The autism claim, unverified, self-diagnosed, and contradicted by the very audio he quotes. Fix: say plainly "todavía no me han evaluado, por eso lo del TEA es una sospecha mía".
@@ -761,7 +761,7 @@ List what the reader must take on faith, and the single best fix for each.
 - The letter asks for at least four different kinds of help (emotional presence, a legal review [20], an institutional confrontation [31], a case review [21]-[22], money [33]) and explains none of them properly. A reader faced with five asks will do the cheapest one, or none.
   Fix: three asks max, with dates. One is the 5th. One is a phone call to the Unidad de Atención a Víctimas de Género or to a lawyer. One is to bring him food twice a week. Everything else goes into a second letter.
 
-# 9. VEREDICTO
+# 9. VERDICT
 
 Honest answer: as it stands, it does not get the family to the 5 November appointment, and there is a real chance it produces the opposite outcome (a family meeting about him instead of with him).
 
@@ -828,7 +828,7 @@ Draft:
 
 ---
 
-# 1. ESTRUCTURA Y FLUJO
+# 1. STRUCTURE AND FLOW
 
 **La carta no tiene arco, tiene cronología.** ...
 etc.

@@ -1,4 +1,4 @@
-# Catálogo exhaustivo de binarios de Antigravity y del Language Server
+# Comprehensive catalog of Antigravity and Language Server binaries
 
 **Fecha de captura: 2026-11-26.** Todos los datos de este documento están **verificados por
 medición directa** (hash, CRC-32, tamaño, lectura del directorio central del ZIP, `HEAD` HTTP
@@ -16,7 +16,7 @@ Artefactos mecánicos asociados:
 
 ---
 
-## 1. Resumen ejecutivo
+# #1. Executive Summary
 
 1. **El Language Server (LS) de Antigravity existe en tres formas distintas**, y confundirlas
    es el error más común:
@@ -42,7 +42,7 @@ Artefactos mecánicos asociados:
 
 ---
 
-## 2. Los productos y dónde vive el LS
+# #2. The products and where the LS lives
 
 | Producto | Canal | Versión | Plataformas | ¿Lleva el LS? | Forma |
 |---|---|---|---|---|---|
@@ -53,7 +53,7 @@ Artefactos mecánicos asociados:
 | **Antigravity core (tar.gz)** | Mismo repo | v2.11.0, v2.14.0, v2.15.0, v2.15.1 | android arm64 | **Sí** | `language_server` / `libserver-*.so` |
 | **Antigravity-Mobile / FleetStation** | Repo de terceros `mohgomaa-art/Antigravity-Mobile` | v1.0.4 | android + windows portable | **No** (el APK no trae LS) | Producto independiente |
 
-### 2.1 El CLI oficial: el LS embebido
+# ## 2.1 The official CLI: the embedded LS
 
 Descubierto en `https://antigravity.google/cli/install.sh`, que documenta la plataforma y
 descarga un **manifiesto JSON por plataforma**:
@@ -104,7 +104,7 @@ antigravity: go1.28-20261102-RC01 cl/1012564305 +298f53e483
 
 ---
 
-## 3. Los 14 Language Servers distintos
+# #3. The 14 different Language Servers
 
 Huella = CRC-32 del contenido **descomprimido** (obtenida leyendo el directorio central del ZIP
 por HTTP Range, sin descargar el APK) + tamaño + `sha256` cuando se descargó el binario.
@@ -131,7 +131,7 @@ por HTTP Range, sin descargar el APK) + tamaño + `sha256` cuando se descargó e
 
 ---
 
-## 4. Cronología real (las etiquetas NO son cronológicas)
+# #4. Actual chronology (tags are NOT chronological)
 
 El orden de publicación real (API de GitHub, campo `published_at`) es:
 
@@ -158,9 +158,9 @@ disminuir el número de etiqueta.
 
 ---
 
-## 5. Diferencias al extremo detalle entre versiones
+# # 5. Differences in extreme detail between versions
 
-### 5.1 El LS cambia aunque el tamaño no cambie
+# ## 5.1 LS changes even if the size does not change
 
 Parejas con **tamaño idéntico pero contenido distinto** (esto es lo que hace que «el mismo
 tamaño» no sirva como huella):
@@ -176,7 +176,7 @@ tamaño» no sirva como huella):
 ⇒ **El CRC-32 del `.so` dentro del APK es la única huella fiable y barata** (se obtiene con
 una petición `Range` de pocos KB sobre el directorio central del ZIP).
 
-### 5.2 La línea «core» y la línea «APK» son **builds distintos** del mismo LS
+# ## 5.2 The "core" line and the "APK" line are **different builds** of the same LS
 
 Los tres core tarballs (`v2.14.0`, `v2.15.0`, `v2.15.1`) contienen un `language_server`
 **idéntico entre sí** (`sha256=88be1976…`, CRC-32 `22eed086`), pero **distinto** del
@@ -196,7 +196,7 @@ Diferencia medida: **4 037 bytes en 1 332 tramos**. Los tramos son de dos tipos:
 ⇒ El build «core» es el que sirve para **escritorio/servidor** (redirección por navegador) y el
 del APK el de **app Android** (esquema `antigravity://`).
 
-### 5.3 Diferencial de inventario de funciones (3 builds)
+# ## 5.3 Feature Inventory Differential (3 builds)
 
 | | v2.11.0 vanilla | v2.4.1 (analizado) | CLI 1.5.18 (android-arm) |
 |---|---|---|---|
@@ -246,9 +246,9 @@ líneas de origen (`validator.go:39/79/113/122/176` en v2.11.0 → `:39/79/122/1
 
 ---
 
-## 6. Las versiones más primigenias
+# # 6. The earliest versions
 
-### 6.1 CLI: 102 versiones, desde 1.0.0
+# ## 6.1 CLI: 102 versions, since 1.0.0
 
 El subcomando `agy changelog` del propio CLI oficial entrega el historial completo:
 
@@ -263,7 +263,7 @@ El subcomando `agy changelog` del propio CLI oficial entrega el historial comple
   una publicación con ese número.
 * Fichero íntegro: `/workspace/scratch/cli_changelog.txt`.
 
-### 6.2 Qué se puede y qué no se puede obtener del pasado
+# ## 6.2 What can and cannot be obtained from the past
 
 | Obtenido | Cómo |
 |---|---|
@@ -281,7 +281,7 @@ El subcomando `agy changelog` del propio CLI oficial entrega el historial comple
 
 ---
 
-## 7. El parche «region-bypass», a nivel de instrucción
+# #7. The “region-bypass” patch, at the instruction level
 
 Comparación byte a byte del binario analizado contra el **vanilla de la misma versión**
 (`antigravity.apk` v2.4.1, CRC-32 `56ecf991`):
@@ -321,7 +321,7 @@ y del binario **parcheado**:
 Es decir: **`LDRB wN, [x0, #8]` → `MOV wN, #1`**, y el `TBZ`/`TBNZ` siguiente se reescribe
 para que el flujo no salte.
 
-### 7.2 Qué campo es el offset 0x08
+# ## 7.2 Which field is offset 0x08
 
 Verificado contra el descriptor de tipos real (`runtime._type = 0x8ddad20`,
 `Size_=0xA8=168`, `Kind=Struct`, `Fields[12] = 0x8ddad80`):
@@ -341,7 +341,7 @@ Verificado contra el descriptor de tipos real (`runtime._type = 0x8ddad20`,
 backend marcó con `has_valid_auth = false`.** Ése es el bypass: en regiones no soportadas el
 backend responde sin auth válida y el parche la maquilla como válida.
 
-### 7.3 Los otros dos puntos son colaterales del mismo patrón
+# ## 7.3 The other two points are collaterals of the same pattern
 
 | VA | Función | `fichero:línea` | Efecto del parche |
 |---|---|---|---|
@@ -353,7 +353,7 @@ El criterio del parcheador **no** es puramente de bytes: en el vanilla hay **625
 `LDRB wN,[x0,#8]` y **70** de ellas van seguidas de un `TBZ`/`TBNZ` sobre el mismo registro;
 sólo **3** se parchean ⇒ la selección fue **semántica** (el campo `has_valid_auth`).
 
-### 7.4 Confirmación cruzada en otra versión
+# ## 7.4 Cross commit to another version
 
 El tarball «core» v2.11.0 trae el par vanilla y el parcheado del **mismo** LS
 (`libserver-vanilla.so` / `libserver-patched.so`, 166 940 904 B cada uno). Su parche es:
@@ -375,7 +375,7 @@ función afectada es **la misma**:
 
 ---
 
-## 8. Espionaje dinámico (observación en ejecución)
+# #8. Dynamic spying (running observation)
 
 El CLI oficial **linux-x64** es un ejecutable x86-64 nativo y **se puede ejecutar en esta
 máquina**. Observaciones:
@@ -393,7 +393,7 @@ externaliza lógica a un proceso hijo o a un socket.
 
 ---
 
-## 9. Implicaciones para MegaDaemon
+# #9. Implications for MegaDaemon
 
 1. **El `.so` original ya no es necesario como punto de partida**: el CLI oficial 1.5.18 es un
    binario Go plano con el LS embebido, más nuevo y con **hash verificable por `sha512` en 9

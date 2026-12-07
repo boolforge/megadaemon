@@ -3,7 +3,7 @@
 MEASURED 2026-12-01 (`integracion/nativa-v2` @ `bc08583`).  The inventory is
 not a guess: `md-gates estado reference` walks the tree and prints it.
 
-## 0) What this directory IS
+# #0) What this directory IS
 
 It is **not** a copy of somebody else's code and **not** dead weight: it is
 the *conformance material*.  Two things live here:
@@ -19,7 +19,7 @@ the *conformance material*.  Two things live here:
    the JSON is the CONTRACT that the Rust code (`rust-core/src/ls_auth/`)
    has to satisfy.  `tools/ls_auth_contract_check.py` compares them.
 
-## 1) The map of the tree (17 files, 219 KB)
+# #1) The map of the tree (17 files, 219 KB)
 
 | file | lines | class | what it is |
 |---|---|---|---|
@@ -39,7 +39,7 @@ the *conformance material*.  Two things live here:
 | `go/lsauth/*_test.go` (3) | 332 | reference | the tests of the Go package |
 | `go/lsauth/go.mod` | 3 | asset | the module |
 
-## 2) Who uses it
+# #2) Who uses it
 
 | consumer | what it does with it |
 |---|---|
@@ -48,7 +48,7 @@ the *conformance material*.  Two things live here:
 | `tools/audit_v10.py` | audits the migration from the v10 engine |
 | `tools/backup.py` | reads the reference material of the backup formats |
 
-## 3) The rules (what has to be true)
+# #3) The rules (what has to be true)
 
 1. **The contract is the truth, not the implementation.**  When the Go
    package and the contract disagree, the CONTRACT wins and the Go package
@@ -64,7 +64,7 @@ the *conformance material*.  Two things live here:
    exactly what makes the Rust port auditable.  It is not a candidate for
    the nativization ratchet: rewriting it would destroy the reference.
 
-## 4) The commands
+# #4) The commands
 
 ```bash
 # the inventory of the tree
@@ -74,7 +74,7 @@ cargo run --release --manifest-path crates/gates/Cargo.toml -- estado reference
 python3 tools/ls_auth_contract_check.py
 ```
 
-## 5) What must NOT happen here
+# #5) What must NOT happen here
 
 * a *copy* of the Rust implementation (that is the opposite of a reference:
   it would rot in two places);

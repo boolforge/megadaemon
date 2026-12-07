@@ -1,5 +1,5 @@
-//! MegaDaemon v13.0 Zenith — Rizin 0.9.1 Multi-OS Disasm/Decomp Bridge + Frida DBI Script Generator + Root Process Inspector
-//! Eliminates JVM/Ghidra cold-start overhead on ARM64 mobile by integrating native C Rizin directly from Rust.
+// ! MegaDaemon v13.0 Zenith — Rizin 0.9.1 Multi-OS Disasm/Decomp Bridge + Frida DBI Script Generator + Root Process Inspector
+// ! Eliminates JVM/Ghidra cold-start overhead on ARM64 mobile by integrating native C Rizin directly from Rust.
 
 use crate::seere_v11;
 use serde::{Deserialize, Serialize};
@@ -19,7 +19,7 @@ pub struct FridaScriptResult {
 }
 
 /// Executes native `rizin` (already installed at $PREFIX/bin/rizin) for fast multi-OS analysis
-/// Supports ELF, PE/PE32+, Mach-O, DEX, ARM64, x86-64, MIPS, M68K, Z80, SuperH, DOS 16-bit.
+// / Supports ELF, PE/PE32+, Mach-O, DEX, ARM64, x86-64, MIPS, M68K, Z80, SuperH, DOS 16-bit.
 pub fn run_rizin_analysis(file_path: &str, mode: &str, arch_override: Option<&str>) -> Value {
     if !Path::new(file_path).exists() {
         return json!({"status": "error", "message": format!("File not found: {}", file_path)});
@@ -66,8 +66,8 @@ pub fn run_rizin_analysis(file_path: &str, mode: &str, arch_override: Option<&st
     }
 }
 
-/// Generates surgical Frida DBI instrumentation scripts (Interceptor.attach, NativeFunction, Stalker, Android JNI/Java)
-/// strictly for software inspection, runtime telemetry, emulator debugging, and localization research.
+// / Generates surgical Frida DBI instrumentation scripts (Interceptor.attach, NativeFunction, Stalker, Android JNI/Java)
+// / strictly for software inspection, runtime telemetry, emulator debugging, and localization research.
 pub fn generate_frida_script(
     mode: &str,
     module_name: &str,

@@ -32,7 +32,7 @@ This repository is a research implementation and reproducible fixture kit, not a
 - Ghidra script that imports only resolved addresses and preserves non-default/user-defined symbols.
 - Go fixture with interfaces, generics, closure, goroutine, reflection, `embed.FS`, embedded string and bytes; separate plugin fixture and host.
 
-## Explicitly not implemented
+# # Explicitly not implemented
 
 - Relocation-aware mapping for ELF/PE/Mach-O, Wasm parsing, load-bias/ASLR resolution and secondary text-section mapping; the current `object` adapter reports file-backed section ranges and section VAs only.
 - Automatic `pclntab` candidate scanning exists for little-endian Go 1.18/1.20 magic-family formats; deeper validation for all Go versions, moduledata scanning, runtime memory capture and plugin-chain node decoding are not implemented.
@@ -83,7 +83,7 @@ entrada), `mcp` (el SDK MCP de Google, transporte del language server) y
 `provider` (los clientes de modelo).  El TSV de anclajes tiene cinco columnas:
 `0x<va>`, nombre de simbolo, nombre real de Go, `fichero:linea` y etiqueta.
 
-## Build and test
+# # Build and test
 
 Requires Rust 1.85+ and Cargo (the `object` 0.41 dependency raises the MSRV). The generation environment did not contain `rustc` or `cargo`; therefore Rust source and tests could not be compiled or executed here. The Go 1.23.2 Linux/amd64 fixture was built and run; the plugin was loaded by its host. An independent Python structural checker validated four Go 1.23.2 targets: Linux/amd64 1,889/1,889, Linux/arm64 1,887/1,887, Windows/amd64 1,939/1,939, and Darwin/arm64 1,946/1,946 names resolved, with zero structural errors in each. These are Python checker results, not Rust parser results, and do not validate Go 1.27 support.
 

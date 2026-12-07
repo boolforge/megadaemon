@@ -1,4 +1,4 @@
-# Ocultación de root + módulos Magisk (Shamiko) + banco de pruebas
+# Root hiding + Magisk modules (Shamiko) + testbench
 
 > **Todo lo de este documento está MEASURED en el móvil** (Galaxy S21 Ultra
 > SM-G998B, Exynos 2100, Android 14, **Kitsune Mask 27.2**, Zygisk activo).
@@ -12,9 +12,9 @@
 
 ---
 
-## 1. Estado real de la ocultación HOY (medido)
+# #1. Actual Concealment Status TODAY (Measured)
 
-### 1.1 Lo que sí está oculto
+# ## 1.1 What is hidden
 
 | Señal | Valor medido | Veredicto |
 |---|---|---|
@@ -30,7 +30,7 @@ getprop ro.debuggable; getprop ro.build.tags; getprop ro.build.type; getprop ro.
 → 0 / release-keys / user / 1
 ```
 
-### 1.2 Lo que NO está oculto (esto es lo que detectan las apps)
+# ## 1.2 What is NOT hidden (this is what the apps detect)
 
 Medido **desde dentro del proceso de la app** (`/proc/<pid>/mounts` y
 `/proc/<pid>/root/...` del propio proceso, con su UID y su contexto SELinux
@@ -57,7 +57,7 @@ Por eso un detector que mira `su`, los binarios de Magisk o los montajes
 **falla**. La causa es que el DenyList de Magisk está **sin enforcement**
 (`denylist=0`) y el MagiskHide de Kitsune no unmounta el espejo de Magisk.
 
-### 1.3 Estado real de Magisk (medido)
+# ## 1.3 Actual Magisk Status (Measured)
 
 ```
 $ magisk -v
@@ -87,7 +87,7 @@ Módulos instalados en `/data/adb/modules/`: **25, todos ENABLED** (entre ellos
 
 ---
 
-## 2. La tabla app → señal → veredicto
+# #2. The app → signal → verdict table
 
 Cada fila se compone de tres mediciones independientes:
 
@@ -106,9 +106,9 @@ Cada fila se compone de tres mediciones independientes:
 
 ---
 
-## 3. El banco de pruebas (repetible)
+# #3. The test bench (repeatable)
 
-### 3.1 Qué hay y cómo se llama
+# ## 3.1 What is there and what is it called
 
 | Vía | Comando | Qué hace |
 |---|---|---|
@@ -128,7 +128,7 @@ tools/md-rootcheck <paquete>      # = megadaemon-core rootcheck <paquete>
 tools/md-magisk list|enable|disable|install
 ```
 
-### 3.2 (a) Prueba estática
+# ## 3.2 (a) Static test
 
 Se lee el APK **en el dispositivo** (el binario corre allí, así que usa E/S
 local y no baja el APK entero): se abre el ZIP, se extrae **la tabla de
@@ -141,7 +141,7 @@ Catálogo de señales vigiladas (`SIGNALS` en `root_occlusion.rs`):
 `build_props`, `proc_mounts`, `getprop`, `root_library`, `attestation`,
 `hook_framework`, `busybox`, `root_api`.
 
-### 3.3 (b) Prueba de runtime (la que de verdad importa)
+# ## 3.3 (b) Runtime testing (the one that really matters)
 
 Un `su` ejecutado desde root **no** prueba nada: se ejecuta en el namespace de
 init y con contexto `u:r:magisk:s0`. La prueba real:
@@ -155,7 +155,7 @@ init y con contexto `u:r:magisk:s0`. La prueba real:
 UID y contexto reales de los procesos medidos: `u:r:untrusted_app:s0`,
 `u:r:untrusted_app_25:s0`, `u:r:untrusted_app_30:s0`, `u:r:untrusted_app_32:s0`.
 
-### 3.4 (c) Prueba de ejecución
+# ## 3.4 (c) Test execution
 
 `logcat -c` → arranque de la app → 5 s → `logcat -d --pid=<pid>` filtrado por
 palabras clave (`root`, `magisk`, `supersu`, `busybox`, `xposed`, `frida`,
@@ -167,7 +167,7 @@ palabras clave (`root`, `magisk`, `supersu`, `busybox`, `xposed`, `frida`,
 
 ---
 
-## 4. Gestión real de módulos Magisk
+# #4. Real Magisk Module Management
 
 La gestión vive en `rust-core/src/magisk_module.rs` (instalar/validar) y en
 `android.rs` (tool MCP). Reglas implementadas:
@@ -193,7 +193,7 @@ megadaemon-core magisk install /data/local/tmp/megadaemon/modules/shamiko.zip --
 megadaemon-core magisk install /data/local/tmp/megadaemon/modules/shamiko.zip --real --enable
 ```
 
-### 4.1 Shamiko: descarga, verificación e instalación (medido)
+# ## 4.1 Shamiko: Download, Verification and Installation (Measured)
 
 **Descarga** (el PC es quien tiene red; el móvil no tiene `wget`/`curl` ni
 salida a Internet):
@@ -259,7 +259,7 @@ En este móvil `denylist=0` ⇒ ese requisito **ya se cumple**.
 **Estado real de Shamiko en el móvil**: `installed = false`, `zygisk = 1`,
 `denylist = 0`, `magiskhide = 1`.
 
-### 4.2 Qué queda pendiente del reinicio (y qué NO se ha tocado)
+# ## 4.2 What remains pending the reboot (and what has NOT been touched)
 
 | # | Paso | Estado |
 |---|---|---|
@@ -286,9 +286,9 @@ magisk --sqlite "INSERT OR REPLACE INTO policies (uid,policy,until,logging,notif
 
 ---
 
-## 5. El CSC (grabación nativa de llamadas)
+# #5. The CSC (native call recording)
 
-### 5.1 Estado verificado (medido)
+# ## 5.1 State verified (measured)
 
 | Qué | Valor medido |
 |---|---|
@@ -330,7 +330,7 @@ python3 tools/omc_codec.py feature <fichero.omc> CscFeature_VoiceCall_ConfigReco
 > es decir, grabación **desde el menú con el aviso al usuario**. Lo que el
 > módulo **no** hace es activar la grabación sin aviso.
 
-### 5.2 Cómo aplicar un valor nuevo (y comprobar que ha cambiado)
+# ## 5.2 How to apply a new value (and check that it has changed)
 
 El comando aplica, **verifica** y **no cambia nada por defecto**:
 
@@ -368,7 +368,7 @@ comprobar que el valor ha quedado aplicado. El `contents.db` se actualiza con
 el tamaño nuevo porque el framework **descarta** el CSC parcheado si el tamaño
 no cuadra.
 
-### 5.3 Marco legal (no se cambia por defecto)
+# ## 5.3 Legal framework (not changed by default)
 
 * **Art. 197 del Código Penal**: interceptar por parte de terceros las
   comunicaciones de otra persona sin autorización. La grabación de llamadas
@@ -386,7 +386,7 @@ no cuadra.
 
 ---
 
-## 6. Qué se ha tocado en el móvil (y qué no)
+# # 6. What has been touched on the mobile (and what has not)
 
 **Tocado (reversible):**
 

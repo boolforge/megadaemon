@@ -1,39 +1,39 @@
 #!/system/bin/sh
 # ---------------------------------------------------------------------------
-# FINALIZACION DEL MOVIL EN UN SOLO PEGADO (Termux, con root).
+# FINALIZATION OF THE MOBILE IN A SINGLE PASTE (Termux, with root).
 #
 #   curl -sL https://raw.githubusercontent.com/boolforge/megadaemon/main/deploy/phone_finalize.sh \
-#        -o /data/local/tmp/megadaemon/phone_finalize.sh
-#   su -mm -c 'sh /data/local/tmp/megadaemon/phone_finalize.sh'
+# -o /data/local/tmp/megadaemon/phone_finalize.sh
+# su -mm -c 'sh /data/local/tmp/megadaemon/phone_finalize.sh'
 #
-# Pasos:
-#   0) CREDENCIAL: copia el fichero de key al state_dir por defecto que mira
-#      el daemon (/data/user/0/com.agy/files/megadaemon/state/). Sin esto, el
-#      daemon responde 403 "API key invalida" a TODA la flota (la key es
-#      correcta; el daemon simply no la encuentra).
-#   1) Instala el binario ARM64 oficial (sha256 verificado, mv atomico,
-#      chmod 755 DESPUES del mv) y reinicia SOLO el daemon (no cloudflared).
-#   2) REPARCHE LEGAL DEL CSC: pone el valor CON AVISO
-#      ('RecordingAllowedByMenu,disclaimer_latin'). El valor a secas
-#      ('RecordingAllowed') deja la grabacion NATIVA AUTOMATICA Y SILENCIOSA
+# Steps:
+# 0) CREDENTIAL: copy the key file to the default state_dir that looks
+# the daemon (/data/user/0/com.agy/files/megadaemon/state/). Without this, the
+# daemon responds 403 "API key invalid" to the ENTIRE fleet (the key is
+# correct; the daemon simply cannot find it).
+# 1) Install the official ARM64 binary (verified sha256, atomic mv,
+# chmod 755 AFTER the mv) and restart ONLY the daemon (not cloudflared).
+# 2) CSC LEGAL REPATCH: sets the value WITH NOTICE
+# ('RecordingAllowedByMenu,disclaimer_latin'). The dry value
+# ('RecordingAllowed') leaves the NATIVE recording AUTOMATIC AND SILENT
 #      => en Espana es delito (art. 197 CP) y vulnera el GDPR.
-#   3) Reinicia el daemon y comprueba /health y el tunel (lo relanza si esta
-#      muerto: 530/000).
-#   4) Publica las mediciones: CSC, sha256 del cscfeature servido, valor de la
-#      feature, logcat del framework, binario, disco y RAM.
-#   5) Reinicio del sistema SOLO si se pide con REBOOT=1 (lo hace falta para
-#      que el framework lea el cscfeature parcheado).
+# 3) Restart the daemon and check /health and the tunnel (relaunch it if it is
+# dead: 530/000).
+# 4) Publish measurements: CSC, sha256 of the served cscfeature, value of the
+# feature, framework logcat, binary, disk and RAM.
+# 5) Reboot the system ONLY if requested with REBOOT=1 (it is necessary to
+# for the framework to read the patched cscfeature).
 #
-# Revertir el modulo CSC: touch /data/adb/modules/megadaemon_csc_recording/disable
-# y reiniciar.
+# Revert the CSC module: touch /data/adb/modules/megadaemon_csc_recording/disable
+# and reboot.
 # ---------------------------------------------------------------------------
 PREFIX=/data/local/tmp/megadaemon
 MOD=/data/adb/modules/megadaemon_csc_recording
 LOG=$PREFIX/phone_finalize.log
 DEF=/data/user/0/com.agy/files/megadaemon/state
-# Release: por defecto el ULTIMO publicado (v15.3).  Se puede fijar con
+# Release: by default the LAST released (v15.3).  It can be fixed with
 # RELEASE=<tag>.  MEASURED el 2026-11-21: el release estaba FIJO a un binario
-# viejo, asi que el "pegado unico" instalaba un daemon que ya no era el del
+# old, so the "single paste" installed a daemon that was no longer the one in the
 # repo => el usuario creia tener la ultima version y no la tenia.
 RELEASE="${RELEASE:-latest}"
 ASSET=megadaemon-core-android-arm64
@@ -41,8 +41,8 @@ REPO_URL="https://github.com/boolforge/megadaemon"
 REBOOT="${REBOOT:-0}"
 SHA256=""
 
-# Descarga con curl o, si el movil NO tiene curl (medido: el movil puede no
-# tenerlo), con el python3 de Termux/Antigravity.
+# Download with curl or, if the phone does NOT have curl (measured: the phone may not
+# have it), with Termux/Antigravity's python3.
 PY=""
 for c in /data/data/com.termux/files/usr/bin/python3 /data/data/com.agy/files/usr/bin/python3; do
   [ -x "$c" ] && PY="$c" && break
@@ -84,8 +84,8 @@ say "=== phone_finalize: inicio (log en $LOG) ==="
 say "0) credencial"
 KEYFILE=""
 KEY=""
-# La credencial puede estar en uno de estos sitios (no se sabe cual es el
-# "bueno": por eso el daemon recibe 403 con la key correcta en la mano).
+# The credential may be in one of these places (it is not known which is the
+# "good": that's why the daemon receives 403 with the correct key in hand).
 for cand in "$PREFIX/state/megadaemon_api.key" "$PREFIX/megadaemon_api.key" "$DEF/megadaemon_api.key"; do
   if [ -f "$cand" ]; then
     K2=$(tr -d '\r\n' < "$cand")
@@ -125,9 +125,9 @@ if [ "$RELEASE" = "latest" ]; then
   [ "$RELEASE" = "latest" ] && { say "   ABORTO: no se pudo resolver el release mas reciente"; RELEASE=""; }
 fi
 URL="$REPO_URL/releases/download/${RELEASE}/${ASSET}"
-# 1b) el sha256 sale del propio release (fichero .sha256 publicado), no de
+# 1b) sha256 comes from the release itself (published .sha256 file), not from
 #     una constante aqui => si el release cambia, la comprobacion sigue
-#     siendo valida (fail-closed si no cuadra).
+# being valid (fail-closed if it doesn't match).
 if dl "$REPO_URL/releases/download/${RELEASE}/${ASSET}.sha256" "$PREFIX/.sha256"; then
   SHA256=$(awk '{print $1}' "$PREFIX/.sha256" | head -1)
 fi
@@ -148,7 +148,7 @@ else
   say "   no se pudo descargar (se deja el actual)"
 fi
 
-# --- 2) reparche legal del CSC ----------------------------------------------
+# --- 2) CSC legal patch ----------------------------------------------
 say "2) reparche del CSC con el valor QUE AVISA"
 CODEC=/data/local/tmp/megadaemon/omc_codec.py
 if [ ! -f "$CODEC" ]; then
@@ -191,7 +191,7 @@ open(os.path.join(MOD,"cscfeature.xml"),"wb").write(datos)
 print("modulo actualizado:", len(datos), "B  valor:", VAL)
 PYX
 
-# --- 3) reinicio del daemon -------------------------------------------------
+# --- 3) daemon restart -------------------------------------------------
 say "3) reinicio SOLO del daemon (cloudflared no se toca)"
 PID=$(pidof megadaemon-core 2>/dev/null || echo 0)
 [ "$PID" != "0" ] && { say "   parando $PID"; kill "$PID"; }
