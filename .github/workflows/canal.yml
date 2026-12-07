@@ -21,6 +21,9 @@ on:
     # every 20 min: the mobile watchdog may have changed the tunnel
     - cron: "*/20 * * * *"
 
+permissions:
+  contents: read
+
 jobs:
   sondear:
     name: sondear el canal
