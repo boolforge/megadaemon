@@ -201,7 +201,10 @@ fn main() {
                 }
                 "catchup" => {
                     let hechos = megadaemon_core::mobile::antigravity::ejecutar_catchup(&acfg);
-                    println!("{}", serde_json::to_string_pretty(&hechos).unwrap_or_default());
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&hechos).unwrap_or_default()
+                    );
                     std::process::exit(0);
                 }
                 "supervisor" | "watch" => {
