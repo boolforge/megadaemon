@@ -432,12 +432,17 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - name: "the Rust toolchain (stable)"
+      - name: "the Rust toolchain (stable) + the Android target"
         run: |
           # MEASURED (2026-12-07, zizmor): the runner already has rustup,
           # so the action is superfluous.
           rustup toolchain install stable --profile minimal
           rustup default stable
+          # MEASURED (2026-12-07): WITHOUT this the whole job dies with
+          # E0463 "can't find crate for `std`: the `aarch64-linux-android`
+          # target may not be installed".  The toolchain action this step
+          # replaced installed the targets of the job; rustup has to be told.
+          rustup target add aarch64-linux-android
       - uses: nttld/setup-ndk@ed92fe6cadad69be94a966a7ee3271275e62f779 # v1.6.0
         id: ndk
         with:
@@ -751,12 +756,23 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - name: "the Rust toolchain (stable)"
+      - name: "the Rust toolchain (stable) + the target of the matrix"
+        env:
+          # MEASURED (2026-12-07, zizmor): a value of the matrix expanded
+          # inside a run: is a template injection by definition, so it
+          # travels in the environment and the script quotes it.
+          TARGET: ${{ matrix.target }}
         run: |
           # MEASURED (2026-12-07, zizmor): the runner already has rustup,
           # so the action is superfluous.
           rustup toolchain install stable --profile minimal
           rustup default stable
+          # MEASURED (2026-12-07): WITHOUT this the aarch64 leg dies with
+          # E0463 "can't find crate for `core`: the
+          # `aarch64-unknown-linux-gnu` target may not be installed", and
+          # the release is skipped.  The toolchain action this step replaced
+          # installed the targets of the matrix; rustup has to be told.
+          rustup target add "$TARGET"
       - name: Cache de cargo
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -1114,12 +1130,17 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - name: "the Rust toolchain (stable)"
+      - name: "the Rust toolchain (stable) + the aarch64 glibc target"
         run: |
           # MEASURED (2026-12-07, zizmor): the runner already has rustup,
           # so the action is superfluous.
           rustup toolchain install stable --profile minimal
           rustup default stable
+          # MEASURED (2026-12-07): WITHOUT this the payload dies with E0463
+          # "can't find crate for `core`: the `aarch64-unknown-linux-gnu`
+          # target may not be installed".  The toolchain action this step
+          # replaced installed the target; rustup has to be told.
+          rustup target add aarch64-unknown-linux-gnu
       - name: Dependencias (cross-gcc para glibc; libclang para bindgen)
         run: |
           sudo apt-get update
