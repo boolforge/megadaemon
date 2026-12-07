@@ -8,7 +8,8 @@
 // ! anything (the same mistake, not repeated).
 
 use crate::{
-    arnes, higiene, knobs, lang, lex, nativo, propietario, secretos, sintaxis, ui, unsafe_gate, yaml,
+    arnes, higiene, knobs, lang, lex, nativo, propietario, secretos, sintaxis, tests_vivos, ui,
+    unsafe_gate, yaml,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -194,6 +195,11 @@ pub fn todos(real: &Path) -> Vec<(&'static str, bool)> {
 
     // --- the hygiene: a module declared twice and one undeclared ---------
     out.push(("higiene", higiene::self_test()));
+
+    // --- the live tests: a crate whose tests are all commented out --------
+    // MEASURED (2026-12-06): 318 tests in 13 crates were left commented out
+    // by a copy and nobody noticed: the gate has to FIND that.
+    out.push(("tests-vivos", tests_vivos::self_test()));
 
     // --- the knobs: a documented knob that nobody reads ------------------
     out.push(("knobs", knobs::self_test()));

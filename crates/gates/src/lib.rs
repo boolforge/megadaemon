@@ -43,6 +43,7 @@ pub mod propietario;
 pub mod python_ratchet;
 pub mod knobs;
 pub mod sintaxis;
+pub mod tests_vivos;
 pub mod tipos;
 pub mod ui;
 pub mod ui_textos;
@@ -86,6 +87,7 @@ pub fn main_como_binario() -> ExitCode {
         "self-test" => autotest::cmd(&args[1..], &raiz_repo()),
         "tipos" => tipos::cmd(&args[1..], &raiz_repo()),
         "sintaxis" => sintaxis::cmd(&args[1..], &raiz_repo()),
+        "tests-vivos" => tests_vivos::cmd(&args[1..], &raiz_repo()),
         "propietario" => propietario::cmd(&args[1..], &raiz_repo()),
         "secretos" => secretos::cmd(&args[1..], &raiz_repo()),
         "medir" => medir::cmd(&args[1..], &raiz_repo()),
@@ -126,6 +128,7 @@ fn usage() {
     println!("md-gates propietario                     (document yes, copy no)");
     println!("md-gates ui                              (the static checks of the cockpit UI)");
     println!("md-gates sintaxis                        (every .rs is parsed with rustfmt)");
+    println!("md-gates tests-vivos                      (no crate with its tests commented out)");
     println!("md-gates yaml <fichero.yml>...           (the linter of the workflows)");
     println!("md-gates lex [--check] [ruta...]         (what is CODE and what is TEXT)");
     println!("md-gates medir [--json|--tabla]           (the meters of the unsafe)");
