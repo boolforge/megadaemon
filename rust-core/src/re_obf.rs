@@ -2019,11 +2019,11 @@ impl<'a> Interpreter<'a> {
             0x32..=0x37 => {
                 let a = rd(fr, as_reg(ins.a)).as_int();
                 let b = rd(fr, as_reg(ins.b)).as_int();
-                self.branch(info, &decoded, con_return, ins, fr, a, b, next, false)
+                self.branch(info, decoded, con_return, ins, fr, a, b, next, false)
             }
             0x38..=0x3d => {
                 let a = rd(fr, as_reg(ins.a)).as_int();
-                self.branch(info, &decoded, con_return, ins, fr, a, Some(0), next, true)
+                self.branch(info, decoded, con_return, ins, fr, a, Some(0), next, true)
             }
             0x44..=0x4a => {
                 // Semántica Dalvik MEDIDA: `aget-char vAA, vBB, vCC` →

@@ -1127,7 +1127,7 @@ impl DataDb {
         // a knob by the call WITH parentheses (`datos::busqueda_max()`): with
         // the parentheses removed, the gate thought nobody read the knob and
         // it BLOCKED.  The form with the parentheses stays.
-        let limit = limit.unwrap_or_else(|| datos::busqueda_max()).max(1) as i64;
+        let limit = limit.unwrap_or_else(datos::busqueda_max).max(1) as i64;
         let expression = fts_expression(query);
         if expression.is_empty() {
             return Ok(Vec::new());
@@ -1456,7 +1456,7 @@ impl DataDb {
     /// The conversations, the most recent first (the knob
     /// `datos.filas_pagina` is the default size of the page).
     pub fn list_conversations(&self, limit: Option<u64>) -> DbResult<Vec<ConversationRow>> {
-        let limit = limit.unwrap_or_else(|| datos::filas_pagina()).max(1) as i64;
+        let limit = limit.unwrap_or_else(datos::filas_pagina).max(1) as i64;
         let mut stmt = self.conn.prepare(
             "SELECT c.id, c.remote_id, c.title, c.updated_at, c.msg_count, s.code
                FROM conversations c JOIN sources s ON s.id = c.source_id

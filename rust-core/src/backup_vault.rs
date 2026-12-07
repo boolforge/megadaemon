@@ -935,8 +935,7 @@ fn normalize_rel(rel: &str) -> Result<String, String> {
     Ok(parts.join("/"))
 }
 
-/// Recorre un directorio recogiendo ficheros regulares (sin symlinks).
-
+// Recorre un directorio recogiendo ficheros regulares (sin symlinks).
 // ---------------------------------------------------------------------------
 // Sellado (cifrado)
 // ---------------------------------------------------------------------------

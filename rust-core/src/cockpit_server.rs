@@ -65,11 +65,11 @@ pub fn state_dir() -> String {
 }
 
 // True while the state directory is being resolved from the configuration.
-///
-/// The configuration file lives IN the state directory, so resolving the
-/// state directory from the configuration calls itself: this flag is what
-/// stops the recursion (while it is resolving, the answer is the default
-/// directory).
+//
+// The configuration file lives IN the state directory, so resolving the
+// state directory from the configuration calls itself: this flag is what
+// stops the recursion (while it is resolving, the answer is the default
+// directory).
 thread_local! {
     static RESOLVIENDO_ESTADO: Cell<bool> = const { Cell::new(false) };
 }
@@ -1409,11 +1409,11 @@ fn cors_allowed(origin: &str, host: &str) -> bool {
 }
 
 // The CANONICAL v2 route of the current request (if v1 is outdated).
-///
-/// MEASURED (2026-12-03): the unique route registry (api_registry) is now
-/// I knew which v1 routes are outdated, but that was not said in the
-/// ANSWER.  Now the answer takes X-MegaDaemon-Canonical: the
-/// Client knows where to migrate without having to look at the documentation.
+//
+// MEASURED (2026-12-03): the unique route registry (api_registry) is now
+// I knew which v1 routes are outdated, but that was not said in the
+// ANSWER.  Now the answer takes X-MegaDaemon-Canonical: the
+// Client knows where to migrate without having to look at the documentation.
 thread_local! {
     static CANONICA_ACTUAL: std::cell::RefCell<String> = std::cell::RefCell::new(String::new());
 }

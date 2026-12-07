@@ -1015,7 +1015,7 @@ fn purga_cache_fichas() {
 /// mobile does not need.  This walk hands one sidecar at a time and drops
 /// it, so the peak is ONE sidecar.
 ///
-/// The order is the same as `fichas()` (by sha256) so the behaviour does not
+/// The order is the same as `fichas()` (by sha256) so the behavior does not
 /// change.
 pub fn cada_ficha<T>(mut f: impl FnMut(Ficha) -> T) -> Vec<T> {
     let dir = vault_dir();

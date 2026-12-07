@@ -610,7 +610,7 @@ fn parse_relative_date(text: &str, now: i64) -> Option<ParsedDate> {
     // "el lunes", "la próxima semana", "la semana que viene"
     for (i, wd) in WEEKDAYS_ES.iter().enumerate() {
         if tokens.iter().any(|t| t == wd) {
-            let current = ((now.div_euclid(86_400) + 3) % 7); // 0 = lunes
+            let current = (now.div_euclid(86_400) + 3) % 7; // 0 = lunes
             let target = i as i64;
             let mut delta = (target - current + 7) % 7;
             if delta == 0 {

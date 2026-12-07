@@ -430,7 +430,7 @@ pub fn argon2_hash_inner(
                         })
                     };
                     let mut rel = (pseudo_rand & 0xFFFF_FFFF) as u64;
-                    rel = rel * rel >> 32;
+                    rel = (rel * rel) >> 32;
                     // `area - 1` envuelve en u32 (como en el C de referencia) y
                     // la resta final también (aritmética de u64).
                     rel = ((area.wrapping_sub(1)) as u64)

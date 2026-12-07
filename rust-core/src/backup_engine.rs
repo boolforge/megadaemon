@@ -609,7 +609,7 @@ pub fn classify(rel: &str) -> EntryKind {
 /// (`com.foo.bar-1a2B3c4D` ⇒ `com.foo.bar`).
 pub fn package_from_app_dir(dir_name: &str) -> String {
     match dir_name.rfind('-') {
-        Some(i) if dir_name.len() - i - 1 >= 6 => dir_name[..i].to_string(),
+        Some(i) if dir_name.len() - i > 6 => dir_name[..i].to_string(),
         _ => dir_name.to_string(),
     }
 }

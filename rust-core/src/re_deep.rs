@@ -1910,7 +1910,7 @@ pub fn decode_code(insns: &[u16]) -> Vec<DecodedInsn> {
         let op = (u0 & 0xff) as u8;
         // --- payloads (nop con ident 0x0100/0x0200/0x0300) --------------- //
         if op == 0x00 && (u0 >> 8) != 0 {
-            let ident = (u0 >> 8);
+            let ident = u0 >> 8;
             let w = match ident {
                 0x01 => 4 + 2 * insns.get(i + 1).copied().unwrap_or(0) as usize,
                 0x02 => 2 + 4 * insns.get(i + 1).copied().unwrap_or(0) as usize,

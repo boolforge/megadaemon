@@ -394,7 +394,7 @@ fn decode_mutf8(bytes: &[u8]) -> String {
         let c = cps[j];
         if (0xD800..=0xDBFF).contains(&c) {
             if j + 1 < cps.len() && (0xDC00..=0xDFFF).contains(&cps[j + 1]) {
-                let combined = 0x1_0000 + (((c - 0xD800) as u32) << 10) + (cps[j + 1] - 0xDC00);
+                let combined = 0x1_0000 + ((c - 0xD800) << 10) + (cps[j + 1] - 0xDC00);
                 out.push(char::from_u32(combined).unwrap_or('\u{FFFD}'));
                 j += 2;
                 continue;
@@ -1381,7 +1381,7 @@ fn read_encoded_value(bytes: &[u8], pos: &mut usize) -> Result<String, String> {
             return v as i64;
         }
         let shift = 64 - 8 * n;
-        (((v << shift) as i64) >> shift)
+        ((v << shift) as i64) >> shift
     };
 
     let value = match value_type {
@@ -3149,7 +3149,7 @@ fn find_encrypted_strings(dex: &DexFile) -> Vec<EncryptedString> {
                             let element_width = code.insns[target as usize + 1] as usize;
                             let size = code.insns[target as usize + 2] as usize
                                 | ((code.insns[target as usize + 3] as usize) << 16);
-                            let units = (size.saturating_mul(element_width) + 1) / 2;
+                            let units = size.saturating_mul(element_width).div_ceil(2);
                             let data: Vec<u16> = code
                                 .insns
                                 .iter()

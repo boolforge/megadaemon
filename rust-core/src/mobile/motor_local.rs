@@ -1,33 +1,33 @@
-//! El motor local del agente (llama-server), supervisado por el supervisor.
+//! The local agent engine (llama-server), supervised by the supervisor.
 //!
-//! POR QUE EXISTE
+//! WHY IT EXISTS
 //! --------------
-//! MEASURED (2026-12-03, movil): el supervisor de SHELL tenia una funcion
-//! "ensure_llama_server" (arranca el llama-server con su modelo y un
-//! keeper) y el supervisor de RUST **no tenia ninguna**.  Como el runtime
-//! nativo es el que corre en el movil, el motor local nunca se levantaba:
-//! el chat caia a la nube (y si la nube estaba en pausa por cuota, el chat
-//! estaba muerto) y el agente no tenia motor propio.
+//! MEASURED (2026-12-03, mobile): SHELL supervisor had a role
+//! "ensure_llama_server" (starts the llama-server with its model and a
+//! keeper) and the RUST supervisor **didn't have any**.  Like runtime
+//! native is the one who runs on the mobile, the local engine never got up:
+//! the chat fell to the cloud (and if the cloud was paused due to quota, the chat
+//! was dead) and the agent did not have his own engine.
 //!
-//! Este es el equivalente en Rust, con la diferencia importante: **todo lo
-//! que decide se puede testear sin dispositivo** (las rutas candidatas, el
-//! modelo, los argumentos y el motivo de cada "no").
+//! This is the equivalent in Rust, with the important difference: **everything
+//! that decides can be tested without a device** (the candidate routes, the
+//! model, the arguments and the reason for each "no").
 //!
-//! LAS REGLAS (medidas, no inventadas)
+//! THE RULES (measurements, not invented)
 //! -----------------------------------
-//! * El LLM local usa el puerto **8081**: el 8080 es el alias del cockpit
-//!   (si el llama-server lo toma, el cockpit desaparece del 8080).
-//! * Si ya hay algo escuchando en el puerto, **no se toca** (puede ser otro
-//!   proceso legitimo).
-//! * Si no hay binario, **no es un fallo**: se avisa UNA vez y se sigue (la
-//!   cascada de nube es el camino normal).
-//! * Si hay binario pero **no hay modelo .gguf**, no se arranca (el
-//!   llama-server arrancaria y petaria al cargar el modelo).
-//! * El movil va justo de RAM: 4 hilos, contexto 4096, sin GPU.
+//! * The local LLM uses port **8081**: 8080 is the cockpit alias
+//! (if the call-server takes it, the cockpit disappears from the 8080).
+//! * If there is already something listening on the port, **it is not touched** (it may be another
+//! legitimate process).
+//! * If there is no binary, **it is not a failure**: it is warned ONCE and it continues (the
+//! cloud waterfall is the normal path).
+//! * If there is binary but **no .gguf model**, it does not start (the
+//! llama-server would start and crash when loading the model).
+//! * The phone uses only RAM: 4 threads, context 4096, without GPU.
 
 use std::path::{Path, PathBuf};
 
-/// El puerto del motor local (NO el del cockpit).
+/// The local engine port (NOT the cockpit one).
 pub const PUERTO_LLM_LOCAL: u16 = 8081;
 
 // ---------------------------------------------------------------------------
@@ -52,7 +52,7 @@ fn hilos_config() -> u32 {
 /// The layers of the LLM that go to the GPU (0 = the policy decides).
 ///
 /// MEASURED (2026-12-05, the phone SM-G998B): this device has no Vulkan
-/// device and no OpenCL platform, so the policy always decides 0.  The knob
+/// device and no OpenCL platform, so the policy always decides 0. The knob
 /// is the manual override for a device that DOES have a GPU.
 fn capas_gpu_config() -> u32 {
     crate::effective_config::u64_de("movil.motor_local_gpu_capas", 0) as u32
@@ -116,17 +116,17 @@ fn modelos_candidatos() -> Vec<String> {
     }
 }
 
-/// Las rutas donde puede estar el binario del motor local.
+/// The paths where the local engine binary can be.
 ///
-/// El primero es el sandbox de Antigravity (donde vive el runtime real del
-/// movil); el segundo, la instalacion propia; el tercero, el legacy.
+/// The first is the Antigravity sandbox (where the actual runtime of the game lives).
+/// mobile); the second, the own installation; the third, the legacy.
 pub const BINARIOS_CANDIDATOS: &[&str] = &[
     "/data/data/com.agy/files/runtime/bin/llama-server",
     "/data/data/com.agy/files/usr/bin/llama-server",
     "/data/adb/megadaemon/runtime/bin/llama-server",
 ];
 
-/// Las carpetas donde puede estar el modelo.
+/// The folders where the model can be.
 pub const MODELOS_CANDIDATOS: &[&str] = &[
     "/data/data/com.agy/files/models",
     "/data/adb/megadaemon/models",
@@ -136,27 +136,27 @@ pub const MODELOS_CANDIDATOS: &[&str] = &[
 ///
 /// MEASURED (2026-12-05, the phone): Qwen3-1.7B is the winner of the
 /// measurement (the biggest model that fits in the RAM of the phone); the
-/// resolver serves the best model of the catalog that fits in the RAM that
+/// solve serves the best model of the catalog that fits in the RAM that
 /// is free, and this constant is only the fallback of the fallback.
 pub const MODELO_POR_DEFECTO: &str = "Qwen3-1.7B-Q4_K_M.gguf";
 
-/// Que decidio el supervisor respecto al motor local.
+/// What did the supervisor decide regarding the local engine.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Decision {
-    /// Ya estaba vivo: no se toca nada.
+    /// He was already alive: nothing is touched.
     YaVivo,
-    /// No hay binario en el movil: se avisa una vez y se sigue.
+    /// There is no binary on mobile: you warn once and continue.
     SinBinario(String),
-    /// Hay binario pero no hay modelo: no se arranca.
+    /// There is binary but there is no model: it does not start.
     SinModelo(String),
-    /// Se ha arrancado el motor local.
+    /// The local engine has been started.
     Arrancado(String),
-    /// El arranque fallo (motivo real).
+    /// Startup failed (real reason).
     Fallo(String),
 }
 
 impl Decision {
-    /// Nombre estable (informes y estado).
+    /// Stable name (reports and status).
     pub fn as_str(&self) -> &'static str {
         match self {
             Decision::YaVivo => "ya_vivo",
@@ -167,7 +167,7 @@ impl Decision {
         }
     }
 
-    /// El motivo (vacio si no hay).
+    /// The reason (empty if there is none).
     pub fn motivo(&self) -> &str {
         match self {
             Decision::YaVivo => "",
@@ -176,24 +176,24 @@ impl Decision {
         }
     }
 
-    /// El motor local va a estar disponible?
+    /// Will the local engine be available?
     pub fn disponible(&self) -> bool {
         matches!(self, Decision::YaVivo | Decision::Arrancado(_))
     }
 }
 
-/// El binario del motor local, si existe y es ejecutable.
+/// The local engine binary, if it exists and is executable.
 ///
-/// MEASURED (2026-12-03): se comprueba que sea EJECUTABLE, no solo que
-/// exista: un fichero sin permiso de ejecucion hace que el arranque falle
-/// con un error incomprensible.
+/// MEASURED (2026-12-03): it is verified that it is EXECUTABLE, not only that
+/// exists: a file without execution permission causes the boot to fail
+/// with an incomprehensible error.
 pub fn resolver_binario() -> Option<PathBuf> {
     let candidatos: Vec<String> = binarios_candidatos();
     let refs: Vec<&str> = candidatos.iter().map(|s| s.as_str()).collect();
     resolver_binario_en(&refs)
 }
 
-/// Lo mismo, pero con la lista de candidatos (para testearlo).
+/// The same, but with the list of candidates (to test it).
 pub fn resolver_binario_en(candidatos: &[&str]) -> Option<PathBuf> {
     for c in candidatos {
         let p = Path::new(c);
@@ -229,16 +229,16 @@ pub struct EntornoGpu {
 
 /// The environment of the engine with the GPU of the phone, if there is one.
 ///
-/// MEASURED (2026-12-05, the phone SM-G998B, Mali-G78): the engine CAN use the
+/// MEASURED (2026-12-05, the phone SM-G998B, Mali-G78): the CAN engine use the
 /// GPU through Mesa PanVK (Vulkan 1.3) — `--list-devices` prints
 /// `Vulkan0: Mali-G78 MC14 (3525 MiB)` — but two things have to be true:
 ///
 /// * `VK_ICD_FILENAMES` has to point at the ICD of PanVK: the vendor blob
 ///   does NOT export the ICD interface (`vk_icdGetInstanceProcAddr`) and the
-///   Android HAL is not reachable from the namespace of the app;
+/// Android HAL is not reachable from the namespace of the app;
 /// * `LD_LIBRARY_PATH` has to start with a directory that has the SYSTEM
 ///   `libbinder_ndk.so`: the app ships a stub with that name that shadows the
-///   real one and breaks the load of the driver.
+/// real one and breaks the load of the driver.
 ///
 /// And the wrapper of the app (`runtime/bin/llama-server`) exports its own
 /// `LD_LIBRARY_PATH`, so the environment of the daemon does NOT reach the
@@ -280,17 +280,17 @@ pub fn entorno_gpu_en(dir: &Path, bin: &Path) -> Option<EntornoGpu> {
     })
 }
 
-/// El modelo local, si existe.
+/// The local model, if it exists.
 ///
-/// Se prefiere el modelo por defecto (0,5 B) y, si no esta, el primer
-/// ".gguf" que aparezca (orden alfabetico: el resultado es estable).
+/// The default model (0.5 B) is preferred and, if it is not there, the first
+/// ".gguf" to appear (alphabetical order: the result is stable).
 pub fn resolver_modelo() -> Option<PathBuf> {
     let carpetas: Vec<String> = modelos_candidatos();
     let refs: Vec<&str> = carpetas.iter().map(|s| s.as_str()).collect();
     resolver_modelo_en(&refs, &modelo_por_defecto())
 }
 
-/// Lo mismo, pero con las carpetas y el modelo por defecto (para testearlo).
+/// The same, but with the default folders and model (to test it).
 pub fn resolver_modelo_en(carpetas: &[&str], por_defecto: &str) -> Option<PathBuf> {
     for dir in carpetas {
         let d = Path::new(dir);
@@ -317,7 +317,7 @@ pub fn resolver_modelo_en(carpetas: &[&str], por_defecto: &str) -> Option<PathBu
     None
 }
 
-/// El fichero existe y es ejecutable?
+/// Does the file exist and is it executable?
 pub fn es_ejecutable(p: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
     match std::fs::metadata(p) {
@@ -326,18 +326,18 @@ pub fn es_ejecutable(p: &Path) -> bool {
     }
 }
 
-/// Hay algo escuchando en el puerto del motor local?
+/// Is there anything listening at the local engine port?
 ///
-/// Si la respuesta es si, **no se toca nada**: puede ser otro proceso
-/// legitimo (o el propio motor, ya arrancado).
+/// If the answer is yes, **nothing is touched**: it may be another process
+/// legitimate (or the engine itself, already started).
 ///
-/// MEASURED (2026-12-05, el movil): el motor tarda en abrir el puerto (carga
-/// el modelo) y el supervisor lo tomaba por MUERTO: lo relanzaba en cada
+/// MEASURED (2026-12-05, mobile): the motor takes a while to open the port (charging
+/// the model) and the supervisor took it for DEAD: he relaunched it every
 /// vuelta del bucle => dos motores, mas RAM, y el guardian los mataba.  El
-/// motor NACE Y MUERE, NACE Y MUERE (159 zombis en 15 min).
+/// engine BORN AND DIES, BORN AND DIES (159 zombies in 15 min).
 ///
-/// Ahora, si el puerto todavia no esta abierto, se mira tambien el PROCESO:
-/// si el motor esta arrancando, esta VIVO y no se relanza (el backoff del
+/// Now, if the port is not yet open, also look at the PROCESS:
+/// If the engine is starting, it is LIVE and does not restart (the engine backoff).
 /// supervisor, `supervisor.rs:1346`, es lo que decide cuando se reintenta).
 pub fn puerto_ocupado(puerto: u16) -> bool {
     use std::net::{SocketAddr, TcpStream};
@@ -351,12 +351,12 @@ pub fn puerto_ocupado(puerto: u16) -> bool {
     motor_arrancando()
 }
 
-/// El motor local esta ARRANCANDO (el proceso existe aunque el puerto aun no
-/// este abierto)?
+/// The local engine is STARTING (the process exists even though the port is not yet
+/// is it open)?
 ///
-/// Se mira el EJECUTABLE del proceso (argv[0]), no cualquier argumento: si no,
-/// una descarga de modelos o un banco con el nombre del motor en la linea de
-/// comandos se haria pasar por el motor.
+/// It looks at the EXECUTABLE of the process (argv[0]), not any argument: otherwise,
+/// a download of models or a bank with the name of the engine in the line of
+/// commands would be passed through the motor.
 fn motor_arrancando() -> bool {
     crate::procs::procesos().iter().any(|p| {
         p.argv
@@ -366,10 +366,10 @@ fn motor_arrancando() -> bool {
     })
 }
 
-/// Los argumentos del motor local.
+/// The arguments of the local engine.
 ///
-/// MEDIDO (2026-12-03): los mismos que usaba el shell en el movil:
-/// 4 hilos y contexto 4096 (el movil va justo de RAM) y sin GPU (-ngl 0).
+/// MEASURED (2026-12-03): the same ones used by the shell on mobile:
+/// 4 threads and context 4096 (the phone uses only RAM) and without GPU (-ngl 0).
 ///
 /// MEASURED (2026-12-05, the phone SM-G998B): the GPU of this device has NO
 /// ICD registered, so llama.cpp finds no Vulkan device and no OpenCL
@@ -482,7 +482,7 @@ pub fn plan_del_motor(modelo: &Path) -> crate::accelerator_policy::Plan {
     plan
 }
 
-/// La linea de comando completa (para el log y para los tests).
+/// The complete command line (for the log and for the tests).
 pub fn linea_comando(bin: &Path, modelo: &Path, puerto: u16, contexto: u32, hilos: u32) -> String {
     let mut parts = vec![bin.to_string_lossy().to_string()];
     for a in argumentos(puerto, contexto, hilos) {
@@ -495,10 +495,10 @@ pub fn linea_comando(bin: &Path, modelo: &Path, puerto: u16, contexto: u32, hilo
     parts.join(" ")
 }
 
-/// Que se haria, **sin arrancar nada**.
+/// What would be done, **without starting anything**.
 ///
-/// Es la parte TESTEABLE: la decision se puede comprobar en un movil que no
-/// tiene ni binario ni modelo, en un CI y en un portatil.
+/// It is the TESTABLE part: the decision can be verified on a mobile phone that does not
+/// It has neither binary nor model, on an IC and on a laptop.
 pub fn decidir(
     puerto_ocupado: bool,
     binario: Option<PathBuf>,
@@ -536,8 +536,8 @@ mod tests {
 
     #[test]
     fn sin_binario_no_es_un_fallo_sino_una_decision() {
-        // La decision REAL (la que toma el supervisor), no una de mentira:
-        // sin binario no es un fallo, la cascada de nube es el camino normal.
+        // The REAL decision (the one made by the supervisor), not a fake one:
+        // without binary is not a failure, cloud cascade is the normal path.
         let d = decidir(false, None, None);
         assert_eq!(d.as_str(), "sin_binario");
         assert!(!d.disponible());
@@ -595,7 +595,7 @@ mod tests {
         let d = tmpdir("exec");
         let f = d.join("llama-server");
         fs::write(&f, b"x").unwrap();
-        // Sin permiso de ejecucion: NO es un binario valido.
+        // No execute permission: NOT a valid binary.
         assert!(!es_ejecutable(&f));
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(&f, fs::Permissions::from_mode(0o755)).unwrap();
@@ -627,7 +627,7 @@ mod tests {
 
     #[test]
     fn el_binario_se_resuelve_de_la_lista() {
-        // Los candidatos son RUTAS COMPLETAS del binario (como en el shell:
+        // Candidates are FULL PATHS of the binary (as in the shell:
         // /data/data/com.agy/files/runtime/bin/llama-server, ...).
         let d = tmpdir("bin");
         let f = d.join("llama-server");
@@ -637,7 +637,7 @@ mod tests {
         let ruta = f.to_string_lossy().to_string();
         let p = resolver_binario_en(&[ruta.as_str()]).unwrap();
         assert!(p.to_string_lossy().ends_with("llama-server"));
-        // Un candidato que no existe NO se inventa.
+        // A candidate that does not exist is NOT invented.
         assert!(resolver_binario_en(&["/no/existe/llama-server"]).is_none());
         let _ = fs::remove_dir_all(&d);
     }
@@ -696,8 +696,8 @@ mod tests {
 
     #[test]
     fn el_puerto_del_motor_no_es_el_del_cockpit() {
-        // MEDIDO (2026-12-03): si el motor toma el 8080, el cockpit
-        // desaparece de su alias.
+        // MEASURED (2026-12-03): if the engine takes the 8080, the cockpit
+        // disappears from his alias.
         assert_eq!(PUERTO_LLM_LOCAL, 8081);
     }
 }

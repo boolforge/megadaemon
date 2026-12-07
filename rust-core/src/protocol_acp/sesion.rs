@@ -23,13 +23,13 @@ use std::sync::{Mutex, OnceLock};
 use super::super::acp_schema::{ContentBlock, SessionId, StopReason};
 
 // El almacén de sesiones SQLite **por hilo**.
-///
-/// MEASURED (2026-11-28): en los TESTS `state_dir()` es un temporal **por
-/// hilo** ⇒ el almacén tiene que ser por hilo también: si fuese global, el
-/// primer hilo que lo abriera fijaría el camino y los demás tests
-/// escribirían en el estado de otro (el mismo bug que ya corrigió
-/// `state_dir.rs`).  En producción hay un único estado y SQLite abre la misma
-/// base desde varios hilos sin problema (WAL + `busy_timeout`).
+//
+// MEASURED (2026-11-28): en los TESTS `state_dir()` es un temporal **por
+// hilo** ⇒ el almacén tiene que ser por hilo también: si fuese global, el
+// primer hilo que lo abriera fijaría el camino y los demás tests
+// escribirían en el estado de otro (el mismo bug que ya corrigió
+// `state_dir.rs`).  En producción hay un único estado y SQLite abre la misma
+// base desde varios hilos sin problema (WAL + `busy_timeout`).
 thread_local! {
     static STORE: RefCell<Option<crate::acp_session_store::AcpSesionStore>> =
         RefCell::new(None);

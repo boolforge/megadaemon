@@ -3110,19 +3110,19 @@ pub fn execute_chat_with(
     )
 }
 
-/// Core of the waterfall WITH **tools** and WITH **conversation already set up**.
-///
-/// MEASURED (2026-11-26, mobile): the Antigravity language server sends its
-/// `functionDeclarations` (18 herramientas) y espera recibir `functionCall`.
-/// The provider, on the other hand, only returns tool calls if the request contains
-/// `tools`: sin ese campo el modelo responde con su protocolo de TEXTO
-/// (`<invoke name="...">{...}</invoke>`) y el agente enseña la llamada en vez
-/// de ejecutarla.
-///
-/// - `tools`: herramientas en formato OpenAI (`{type,function:{name,…}}`).
-/// - `mensajes`: conversación completa en formato OpenAI.  Si viene `Some`,
-/// is used as is (⇒ the tool loop retains the
-///   `assistant.tool_calls` y el `role:"tool"` con el resultado).
+// Core of the waterfall WITH **tools** and WITH **conversation already set up**.
+//
+// MEASURED (2026-11-26, mobile): the Antigravity language server sends its
+// `functionDeclarations` (18 herramientas) y espera recibir `functionCall`.
+// The provider, on the other hand, only returns tool calls if the request contains
+// `tools`: sin ese campo el modelo responde con su protocolo de TEXTO
+// (`<invoke name="...">{...}</invoke>`) y el agente enseña la llamada en vez
+// de ejecutarla.
+//
+// - `tools`: herramientas en formato OpenAI (`{type,function:{name,…}}`).
+// - `mensajes`: conversación completa en formato OpenAI.  Si viene `Some`,
+// is used as is (⇒ the tool loop retains the
+//   `assistant.tool_calls` y el `role:"tool"` con el resultado).
 // ==================================================================
 // NATIVE GEMINI (MEASURED 2026-11-28, mobile)
 // ==================================================================

@@ -200,7 +200,7 @@ pub fn parse_struct_at_offset(
     let mut out_fields = Vec::new();
     for d in &defs {
         let ftype = d.field_type.as_str();
-        let (sz, val_str) = if ftype == "u8" && cursor + 1 <= buf.len() {
+        let (sz, val_str) = if ftype == "u8" && cursor < buf.len() {
             let v = buf[cursor];
             (1, format!("0x{:02X} ({})", v, v))
         } else if ftype == "u16le" && cursor + 2 <= buf.len() {

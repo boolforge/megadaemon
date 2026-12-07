@@ -973,7 +973,7 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
                                         .filter_map(|p| p.as_str())
                                         .collect::<Vec<&str>>()
                                         .join("\n");
-                                    let adjs = chatgpt_adjuntos(&msg);
+                                    let adjs = chatgpt_adjuntos(msg);
                                     if text.trim().is_empty() && adjs.is_empty() {
                                         continue;
                                     }
