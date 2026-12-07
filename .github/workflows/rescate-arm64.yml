@@ -79,13 +79,13 @@ jobs:
           # La libc del ARM64: el daemon de Linux ARM64 es dinamico.
           sudo dpkg --add-architecture arm64
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libc6:arm64 libgcc-s1:arm64 \\
+          sudo apt-get install -y -qq libc6:arm64 libgcc-s1:arm64 \
             || motivo="no se pudo instalar la libc de ARM64 (libc6:arm64)"
           # MEASURED (2026-12-07): en el runner de GitHub el paquete
           # qemu-user-static no tiene candidato de instalacion, asi que se
           # prueban las dos variantes y se usa la que haya.
-          sudo apt-get install -y -qq qemu-user-static \\
-            || sudo apt-get install -y -qq qemu-user \\
+          sudo apt-get install -y -qq qemu-user-static \
+            || sudo apt-get install -y -qq qemu-user \
             || echo "::warning::no se pudo instalar qemu-user (puede que ya este en la imagen)"
           qemu=$(command -v qemu-aarch64-static || command -v qemu-aarch64 || true)
           if [ -n "$qemu" ]; then
@@ -191,8 +191,8 @@ jobs:
           # quedar intacto, en el .prev.
           printf 'el binario que estaba en servicio\n' > "$install/megadaemon-core"
           chmod 755 "$install/megadaemon-core"
-          "$bin" --state-dir "$state" --install-dir "$install" \\
-                 --repo boolforge/megadaemon --asset megadaemon-core-linux-arm64 \\
+          "$bin" --state-dir "$state" --install-dir "$install" \
+                 --repo boolforge/megadaemon --asset megadaemon-core-linux-arm64 \
                  --port 18100 --timeout 180
           # El binario instalado es EXACTAMENTE el asset publicado.
           esperado=$(awk '{print $1}' "$RUNNER_TEMP/arm64/megadaemon-core-linux-arm64.sha256")
@@ -222,8 +222,8 @@ jobs:
           printf 'el binario que estaba en servicio\n' > "$install/megadaemon-core"
           chmod 755 "$install/megadaemon-core"
           antes=$(sha256sum "$install/megadaemon-core" | awk '{print $1}')
-          "$bin" --state-dir "$state" --install-dir "$install" \\
-                 --repo boolforge/megadaemon --asset megadaemon-core-android-arm64 \\
+          "$bin" --state-dir "$state" --install-dir "$install" \
+                 --repo boolforge/megadaemon --asset megadaemon-core-android-arm64 \
                  --port 18101 --timeout 180
           codigo=$?
           if [ "$codigo" -eq 0 ]; then
@@ -245,8 +245,8 @@ jobs:
       - name: "el veredicto del job"
         run: |
           set -uo pipefail
-          if [ "${steps.fuego.outputs.ok}}" != "true" ]; then
-            echo "::error::NO SE HA PODIDO PROBAR EL BINARIO ARM64: ${steps.fuego.outputs.motivo}}"
+          if [ "$${ steps.fuego.outputs.ok }" != "true" ]; then
+            echo "::error::NO SE HA PODIDO PROBAR EL BINARIO ARM64: $${ steps.fuego.outputs.motivo }"
             echo "::error::el runner no puede emular ARM64 (o la glibc es vieja): este job no puede salir en verde"
             exit 1
           fi
