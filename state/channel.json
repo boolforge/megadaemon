@@ -1,7 +1,18 @@
 {
   "canonical": "https://mdtmfnc.duckdns.org/channel.json",
-  "credenciales": null,
+  "credenciales": {
+    "drive": {
+      "estado": null,
+      "sha16": null
+    },
+    "github": {
+      "estado": "ok",
+      "sha16": "145c99938ee89116"
+    },
+    "ok": false,
+    "ts": 1796682095
+  },
   "duckdns": null,
-  "quick": "https://mag-stage-incredible-marijuana.trycloudflare.com",
-  "ts": "2026-12-07T22:20:51Z"
+  "quick": "https://parish-inche",
+  "ts": "2026-12-07T22:21:47Z"
 }
