@@ -167,6 +167,171 @@ fn matar(pids: &[i32]) -> usize {
     n
 }
 
+/// One harvested key: the provider, its fingerprint (sha16) and where it came from.
+///
+/// The VALUE never leaves this process: it goes only into the HTTP request to
+/// the provider, and what is printed and journaled is the fingerprint.
+struct Clave {
+    proveedor: String,
+    huella: String,
+    origen: String,
+    valor: String,
+}
+
+/// The places where a key of a provider can be.
+fn sitios_de(proveedor: &str) -> (Vec<String>, Vec<String>) {
+    let envs: Vec<String> = match proveedor {
+        "google" => vec!["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_API_KEY"],
+        "openrouter" => vec!["OPENROUTER_API_KEY"],
+        "openai" => vec!["OPENAI_API_KEY"],
+        "minimax" => vec!["MINIMAX_API_KEY"],
+        "anthropic" => vec!["ANTHROPIC_API_KEY"],
+        _ => vec![],
+    }
+    .into_iter()
+    .map(String::from)
+    .collect();
+    let archivos: Vec<String> = [
+        "/data/adb/megadaemon/state",
+        "/data/adb/megadaemon/md-secrets",
+        "/data/adb/megadaemon/.secrets",
+        "/sdcard/megadaemon",
+        "/data/data/com.termux/files/home/.config/megadaemon",
+    ]
+    .iter()
+    .map(|d| format!("{d}/{proveedor}.key"))
+    .collect();
+    (envs, archivos)
+}
+
+/// Harvests the keys of the providers: the environment first, then the files.
+fn cosechar() -> Vec<Clave> {
+    let mut out = Vec::new();
+    for proveedor in ["google", "openrouter", "openai", "minimax", "anthropic"] {
+        let (envs, archivos) = sitios_de(proveedor);
+        let mut encontrado: Option<(String, String)> = None;
+        for e in &envs {
+            if let Ok(v) = std::env::var(e) {
+                if !v.trim().is_empty() {
+                    encontrado = Some((v.trim().to_string(), format!("env {e}")));
+                    break;
+                }
+            }
+        }
+        if encontrado.is_none() {
+            for a in &archivos {
+                if let Ok(v) = std::fs::read_to_string(a) {
+                    if !v.trim().is_empty() {
+                        encontrado = Some((v.trim().to_string(), a.clone()));
+                        break;
+                    }
+                }
+            }
+        }
+        if let Some((valor, origen)) = encontrado {
+            let huella = checksum::sha256_bytes(valor.as_bytes());
+            out.push(Clave {
+                proveedor: proveedor.to_string(),
+                huella: huella[..16.min(huella.len())].to_string(),
+                origen,
+                valor,
+            });
+        }
+    }
+    out
+}
+
+/// A POST of JSON with headers; the body of the answer as text.
+fn post_json(url: &str, cabeceras: &[(&str, &str)], cuerpo: &str) -> Result<String, String> {
+    let config = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(120)))
+        .http_status_as_error(false)
+        .build();
+    let agente = ureq::Agent::new_with_config(config);
+    let mut peticion = agente.post(url).header("Content-Type", "application/json");
+    for (nombre, valor) in cabeceras {
+        peticion = peticion.header(nombre, valor);
+    }
+    let resp = peticion.send(cuerpo.as_bytes()).map_err(|e| format!("{e}"))?;
+    let estado = resp.status().as_u16();
+    let mut cuerpo = resp.into_body();
+    let texto = cuerpo.read_to_string().map_err(|e| format!("{e}"))?;
+    if estado >= 300 {
+        return Err(format!("HTTP {estado}: {}", texto.chars().take(400).collect::<String>()));
+    }
+    Ok(texto)
+}
+
+/// Google Gemini: the key goes in the URL, the answer in candidates[0].
+fn preguntar_google(clave: &str, modelo: &str, texto: &str) -> Result<String, String> {
+    let url = format!(
+        "https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={clave}"
+    );
+    let cuerpo = serde_json::json!({
+        "contents": [ { "parts": [ { "text": texto } ] } ]
+    })
+    .to_string();
+    let respuesta = post_json(&url, &[], &cuerpo)?;
+    let v: serde_json::Value = serde_json::from_str(&respuesta).map_err(|e| format!("{e}"))?;
+    v.pointer("/candidates/0/content/parts/0/text")
+        .and_then(|t| t.as_str())
+        .map(String::from)
+        .ok_or_else(|| format!("respuesta sin texto: {}", respuesta.chars().take(300).collect::<String>()))
+}
+
+/// Any OpenAI-compatible endpoint (OpenRouter included).
+fn preguntar_openai(base: &str, clave: &str, modelo: &str, texto: &str) -> Result<String, String> {
+    let url = format!("{base}/chat/completions");
+    let cuerpo = serde_json::json!({
+        "model": modelo,
+        "messages": [ { "role": "user", "content": texto } ]
+    })
+    .to_string();
+    let auth = format!("Bearer {clave}");
+    let respuesta = post_json(&url, &[("Authorization", auth.as_str())], &cuerpo)?;
+    let v: serde_json::Value = serde_json::from_str(&respuesta).map_err(|e| format!("{e}"))?;
+    v.pointer("/choices/0/message/content")
+        .and_then(|t| t.as_str())
+        .map(String::from)
+        .ok_or_else(|| format!("respuesta sin contenido: {}", respuesta.chars().take(300).collect::<String>()))
+}
+
+/// Asks the SaaS providers that have a harvested key, in order of preference.
+fn preguntar_saas(texto: &str) -> Option<(String, String, Result<String, String>)> {
+    for c in cosechar() {
+        match c.proveedor.as_str() {
+            "google" => {
+                let r = preguntar_google(&c.valor, "gemini-2.0-flash", texto);
+                return Some((format!("google ({})", c.huella), "gemini-2.0-flash".to_string(), r));
+            }
+            "openrouter" => {
+                // The free models of OpenRouter, in order: the first that answers wins.
+                for modelo in [
+                    "google/gemma-3-27b-it:free",
+                    "meta-llama/llama-3.3-70b-instruct:free",
+                    "deepseek/deepseek-chat:free",
+                ] {
+                    let r = preguntar_openai("https://openrouter.ai/api/v1", &c.valor, modelo, texto);
+                    if r.is_ok() {
+                        return Some((format!("openrouter ({})", c.huella), modelo.to_string(), r));
+                    }
+                }
+                return Some((
+                    format!("openrouter ({})", c.huella),
+                    "free".to_string(),
+                    Err("ningun modelo libre respondio".to_string()),
+                ));
+            }
+            "openai" => {
+                let r = preguntar_openai("https://api.openai.com/v1", &c.valor, "gpt-4o-mini", texto);
+                return Some((format!("openai ({})", c.huella), "gpt-4o-mini".to_string(), r));
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 /// The options of the run.
 struct Opts {
     install_dir: PathBuf,
@@ -768,12 +933,40 @@ fn prompt_cmd(o: &Opts) -> i32 {
     }
     println!("\n===== PROMPT (copialo y enviamelo) =====\n{texto}\n===== FIN =====");
     if let Some(url) = &o.llm_url {
-        say("llm", &format!("preguntando a {url} (modelo {})", o.llm_model));
+        say("llm", &format!("preguntando al endpoint keyless {url} (modelo {})", o.llm_model));
         match preguntar_llm(url, &o.llm_model, &texto) {
             Ok(r) => println!("\n===== RESPUESTA DEL MODELO =====\n{r}\n===== FIN ====="),
             Err(e) => say("llm", &format!("el modelo no respondio: {e}")),
         }
+    } else {
+        match preguntar_saas(&texto) {
+            Some((proveedor, modelo, Ok(r))) => {
+                say("llm", &format!("respondio {proveedor} con {modelo}"));
+                record(&o.state_dir, "llm", true, &format!("{proveedor} {modelo}"));
+                println!("\n===== RESPUESTA DEL MODELO ({proveedor}) =====\n{r}\n===== FIN =====");
+            }
+            Some((proveedor, modelo, Err(e))) => {
+                say("llm", &format!("{proveedor} con {modelo} no respondio: {e}"));
+                record(&o.state_dir, "llm", false, &format!("{proveedor}: {e}"));
+            }
+            None => say("llm", "no hay ninguna clave de proveedor: usa harvest para ver donde se buscan, o --llm-url para un endpoint keyless"),
+        }
     }
+    0
+}
+
+/// What the harvest found: the provider, the fingerprint and where it came from.
+fn harvest_cmd() -> i32 {
+    let claves = cosechar();
+    if claves.is_empty() {
+        say("harvest", "no se encontro ninguna clave de proveedor");
+        say("harvest", "se buscan en el entorno (GEMINI_API_KEY, OPENROUTER_API_KEY, OPENAI_API_KEY, MINIMAX_API_KEY, ANTHROPIC_API_KEY) y en /data/adb/megadaemon/{state,md-secrets,.secrets}/<proveedor>.key y /sdcard/megadaemon/<proveedor>.key");
+        return 1;
+    }
+    for c in &claves {
+        say("harvest", &format!("{} huella {} de {}", c.proveedor, c.huella, c.origen));
+    }
+    say("harvest", "las claves NUNCA se imprimen: solo su huella sha16");
     0
 }
 
@@ -861,7 +1054,7 @@ fn main() {
     let o = parse_args();
     if o.cmd == "help" {
         println!("md-oneliner {VERSION}");
-        println!("usos: recover | reinstall | repair | provide | enable <adb|ssh> | update | analyze | diagnose | deep | prompt | clean | self-update");
+        println!("usos: recover | reinstall | repair | provide | enable <adb|ssh> | update | analyze | harvest | diagnose | deep | prompt | clean | self-update");
         println!("opciones: --install-dir D --state-dir S --repo R --port P --llm-url URL --llm-model M --no-self-update");
         std::process::exit(0);
     }
@@ -881,6 +1074,7 @@ fn main() {
             c
         }
         "analyze" => analyze(&o),
+        "harvest" => harvest_cmd(),
         "diagnose" | "deep" => {
             println!("{}", informe(&o));
             0
