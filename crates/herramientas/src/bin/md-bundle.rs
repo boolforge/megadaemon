@@ -39,14 +39,13 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 // / The files of the stack (the same ones the daemon carries inside).
-const STACK: [&str; 7] = [
+const STACK: [&str; 6] = [
     "99-megadaemon.sh",
     "97-megadaemon-keeper.sh",
     "98-cloudflared.sh",
     "91-adb-tcp.sh",
     "antigravity-task-runner.sh",
     "antigravity-task-supervisor.sh",
-    "tunnel-watchdog.sh",
 ];
 
 // /The files of the Web UI.

@@ -34,7 +34,7 @@ use std::path::PathBuf;
 // / The order is the INVERSE of the starting order: the one who restarts stops first.
 pub const ROLES: [(&str, &str); 5] = [
     ("keeper", "97-megadaemon-keeper"),
-    ("watchdog", "tunnel-watchdog"),
+    ("watchdog", "md-watchdog-tunel"),
     ("supervisor", "99-megadaemon"),
     ("cloudflared", "cloudflared"),
     ("daemon", "megadaemon-core"),

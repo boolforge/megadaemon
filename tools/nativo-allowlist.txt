@@ -40,7 +40,7 @@ deploy/magisk-mitm-sqlite/uninstall.sh|25|queda|MODULO MAGISK: Magisk ejecuta es
 deploy/magisk_csc_recording/post-fs-data.sh|30|queda|MODULO MAGISK: Magisk ejecuta estos guiones en el boot (irreducible); su logica se nativiza DENTRO.
 deploy/mdo.sh|185|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 deploy/megadaemon-connect.sh|92|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-deploy/megadaemon-oneliner.sh|2671|queda|PORTON: es lo PRIMERO que corre en el movil (aun no hay binario). Irreducible; su logica migra al binario nativo.
+deploy/megadaemon-oneliner.sh|2657|queda|PORTON: es lo PRIMERO que corre en el movil (aun no hay binario). Irreducible; su logica migra al binario nativo.
 deploy/migrate_to_un1ca.sh|190|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 deploy/patch_csc_recording.sh|36|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 deploy/phone-recover-from-pc.sh|291|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).

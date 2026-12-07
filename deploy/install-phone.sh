@@ -230,15 +230,6 @@ install_extras() {
         fi
         say "script de recuperación instalado: $PREFIX/phone-recover.sh"
     fi
-    if [ -f "$REPO_ROOT/deploy/tunnel-watchdog.sh" ]; then
-        if [ "$ON_PHONE" = "1" ]; then
-            cp -f "$REPO_ROOT/deploy/tunnel-watchdog.sh" "$PREFIX/tunnel-watchdog.sh" 2>/dev/null \
-                && chmod 755 "$PREFIX/tunnel-watchdog.sh" 2>/dev/null
-        else
-            adb push "$REPO_ROOT/deploy/tunnel-watchdog.sh" "$PREFIX/tunnel-watchdog.sh" >/dev/null 2>&1 \
-                && adb shell "chmod 755 $PREFIX/tunnel-watchdog.sh" >/dev/null 2>&1
-        fi
-    fi
     if [ -f "$REPO_ROOT/deploy/98-cloudflared.sh" ]; then
         if [ "$ON_PHONE" = "1" ]; then
             cp -f "$REPO_ROOT/deploy/98-cloudflared.sh" "$CFT_SERVICE" 2>/dev/null \

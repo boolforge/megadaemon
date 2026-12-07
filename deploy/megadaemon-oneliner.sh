@@ -100,24 +100,6 @@ TIMEOUT_S=120
 # THE installer KILLED (MEASURED 2026-11-30, bank).
 BUNDLE_DIR=""
 BUNDLE_LOCAL=""
-# La COPIA de toda la salida a un fichero con nombre (pide el jefe):
-#   sh -c 'curl ... | sh -s -- --log instalacion.md'
-#   MD_LOG=instalacion.md sh -c 'curl ... | sh'
-LOG_COPIA="${MD_LOG:-}"
-
-# "--log nombre" (con espacio) se normaliza a "--log=nombre": el bucle de
-# opciones de abajo no puede coger el argumento siguiente.
-_n=0
-while [ "$_n" -lt "$#" ]; do
-  _a="$1"; shift
-  if [ "$_a" = "--log" ] && [ "$_n" -lt "$#" ]; then
-    _v="$1"; shift
-    set -- "$@" "--log=$_v"
-  else
-    set -- "$@" "$_a"
-  fi
-  _n=$((_n + 1))
-done
 
 for a in "$@"; do
   case "$a" in
@@ -135,49 +117,9 @@ for a in "$@"; do
     --token=*)                 GH_TOKEN="${a#*=}" ;;
     --bundle-dir=*)            BUNDLE_DIR="${a#*=}" ;;
     --bundle=*)                BUNDLE_LOCAL="${a#*=}" ;;
-    --log=*)                   LOG_COPIA="${a#*=}" ;;
-    --log)                     LOG_COPIA="${MD_LOG_ESPERA:-}" ;;
     -h|--help) sed -n '2,70p' "$SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) printf 'opción desconocida: %s\n' "$a" >&2; exit 2 ;;
   esac
-# --- la COPIA de toda la salida a un fichero con nombre ---------------------
-# MEDIDO (2026-12-07, el jefe): el one-liner solo escribia en pantalla y el
-# log del instalador solo cogia lo que pasaba por say(): los AVISOS y la
-# salida cruda de los comandos (los JSON) se perdian, y para tener la sesion
-# completa habia que lanzar "script" a mano.
-#
-# Aqui se copia TODO (stdout y stderr) a un fichero con el nombre pedido,
-# sin tocar el resto del script: un FIFO + tee.  Si algo falla (no hay
-# mkfifo, no se puede escribir) el script SIGUE y lo dice: la salida por
-# pantalla nunca se pierde.
-#
-# MEDIDO (la prueba del mecanismo): el trap cierra los descriptores ANTES
-# de esperar al tee (si no, el tee espera un EOF que no llega porque el
-# escritor sigue abierto y el script se queda colgado).
-if [ -n "$LOG_COPIA" ]; then
-  case "$LOG_COPIA" in
-    /*) RUTA_LOG="$LOG_COPIA" ;;
-    *)  RUTA_LOG="$PWD/$LOG_COPIA" ;;
-  esac
-  DIR_LOG="${RUTA_LOG%/*}"
-  [ "$DIR_LOG" = "$RUTA_LOG" ] && DIR_LOG="."
-  if mkdir -p "$DIR_LOG" 2>/dev/null && : >>"$RUTA_LOG" 2>/dev/null; then
-    FIFO_LOG="${TMPDIR:-/tmp}/md-oneliner-log.$$"
-    if command -v mkfifo >/dev/null 2>&1 && command -v tee >/dev/null 2>&1 \
-       && mkfifo "$FIFO_LOG" 2>/dev/null; then
-      tee -a "$RUTA_LOG" <"$FIFO_LOG" &
-      TEE_PID=$!
-      exec >"$FIFO_LOG" 2>&1
-      trap 'exec 1>&- 2>&-; wait "$TEE_PID" 2>/dev/null; rm -f "$FIFO_LOG" 2>/dev/null' EXIT INT TERM
-      printf '[%s] copia de toda la salida en: %s\n' "$(date -u +%H:%M:%S)" "$RUTA_LOG"
-    else
-      printf '[%s] AVISO: este shell no tiene mkfifo/tee: se sigue SIN copiar la salida\n' "$(date -u +%H:%M:%S)" >&2
-    fi
-  else
-    printf '[%s] AVISO: no se puede escribir en %s: se sigue SIN copiar la salida\n' "$(date -u +%H:%M:%S)" "$RUTA_LOG" >&2
-  fi
-fi
-
 done
 
 # Validación de las opciones numéricas (un `--reintentos=abc` rompería el
@@ -750,8 +692,6 @@ limpiar_stack_duplicado() {
   matar_tr_colgados
   # 1) cloudflared: the one who can resurrect the tunnel.
   dejar_uno "cloudflared" "cloudflared" "tunnel"
-  # 2) watchdog: the one who resurrects the cloudflared.
-  dejar_uno "tunnel-watchdog.sh" "watchdog"
   # 3) keeper: the one who resurrects the supervisor (with four keepers alive,
   # When the supervisor falls, the four fight to relaunch him and
   # four supervisors left).
@@ -1160,17 +1100,6 @@ instalar_stack() {
       fi
     done
   done
-  # The watchdog, to the prefix (it is launched by 98-cloudflared.sh with its environment).
-  for cand in "$st/deploy/tunnel-watchdog.sh" "$st/tunnel-watchdog.sh"; do
-    if existe "$cand"; then
-      if [ "$SOBRA_ROOT" = "1" ]; then
-        cp -f "$cand" "$PREFIX/tunnel-watchdog.sh" && chmod 755 "$PREFIX/tunnel-watchdog.sh"
-      else
-        r "cp -f '$cand' '$PREFIX/tunnel-watchdog.sh' && chmod 755 '$PREFIX/tunnel-watchdog.sh'" >/dev/null
-      fi
-      break
-    fi
-  done
 }
 
 # --- AUTOREPARACION -------------------------------------------------------
@@ -1185,7 +1114,6 @@ autorreparar() {
   for f in 99-megadaemon.sh 97-megadaemon-keeper.sh 98-cloudflared.sh 91-adb-tcp.sh; do
     ejecutable "/data/adb/service.d/$f" || { warn "falta /data/adb/service.d/$f"; faltan=1; }
   done
-  ejecutable "$PREFIX/tunnel-watchdog.sh" || { warn "falta el watchdog en el prefijo"; faltan=1; }
   ejecutable "$DOC" || { warn "falta el nucleo forense ($DOC)"; faltan=1; }
   if [ "$faltan" = "1" ] && [ -n "$STAGE" ] && [ -d "$STAGE" ]; then
     say "reponiendo el stack desde el bundle"
@@ -1470,7 +1398,7 @@ contar_procesos() {
   # ya usaban `r`; aqui faltaba el counting).
   CONTAR_DAEMONS=$(grep_proc megadaemon-core | wc -l | head -1 | tr -d ' \r\n')
   CONTAR_SUP=$(grep_proc 99-megadaemon.sh | wc -l | head -1 | tr -d ' \r\n')
-  CONTAR_WD=$(grep_proc tunnel-watchdog.sh | wc -l | head -1 | tr -d ' \r\n')
+  CONTAR_WD=$(grep_proc md-watchdog-tunel | wc -l | head -1 | tr -d ' \r\n')
   # El envoltorio `sh -c "… cloudflared …"` NO es un cloudflared: no cuenta.
   CONTAR_CF=$(grep_proc cloudflared | grep -v 'sh -c' | wc -l | head -1 | tr -d ' \r\n')
   [ -n "$CONTAR_DAEMONS" ] || CONTAR_DAEMONS=0
