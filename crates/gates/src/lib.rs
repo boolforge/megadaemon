@@ -34,6 +34,11 @@ pub mod higiene;
 pub mod incertidumbre;
 pub mod json_lite;
 pub mod lang;
+// The gate of English: how much of EVERY part of the project (code,
+// documentation, configuration, web, logs, workflows) is not in American
+// English.  It is what MegaDaemon and the CI use to measure the distance to
+// the goal of 100% American English.
+pub mod ingles;
 pub mod lex;
 pub mod medir;
 pub mod modulos;
@@ -79,6 +84,7 @@ pub fn main_como_binario() -> ExitCode {
         "knobs" => knobs::cmd(&args[1..], &raiz_repo()),
         "unsafe" => unsafe_gate::cmd(&args[1..], &raiz_repo()),
         "nativo" => nativo::cmd(&args[1..], &raiz_repo()),
+        "ingles" => ingles::cmd(&args[1..], &raiz_repo()),
         "arnes" => arnes::cmd(&args[1..], &raiz_repo()),
         "ui" => ui::cmd(&args[1..], &raiz_repo()),
         "yaml" => yaml::cmd(&args[1..], &raiz_repo()),

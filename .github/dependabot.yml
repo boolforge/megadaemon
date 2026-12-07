@@ -45,3 +45,43 @@ updates:
     schedule:
       interval: monthly
     open-pull-requests-limit: 3
+  - package-ecosystem: cargo
+    directory: /crates/coronel
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+  - package-ecosystem: cargo
+    directory: /crates/drive-oauth
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+  - package-ecosystem: cargo
+    directory: /crates/forense
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+  - package-ecosystem: cargo
+    directory: /crates/gates
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+  - package-ecosystem: cargo
+    directory: /crates/herramientas
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+  - package-ecosystem: cargo
+    directory: /crates/oneliner
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+  - package-ecosystem: cargo
+    directory: /crates/rescate
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+  - package-ecosystem: cargo
+    directory: /crates/tunnel-watchdog
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
